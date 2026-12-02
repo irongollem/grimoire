@@ -1,0 +1,904 @@
+{
+ "srd_a5e_bloodiron_band": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "It has no effect if your Strength is equal to or greater than 20.",
+  "unsaid": null
+ },
+ "srd_a5e_celestial_aegis": {
+  "verdict": "effects",
+  "evidence": "Your Strength score increases to 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_eye_of_elsewhere": {
+  "verdict": "effects",
+  "evidence": "your Intelligence score increases by 2 (to a maximum of 22)",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "int",
+    "op": "add",
+    "value": 2,
+    "max": 22,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_golden_chain_shirt": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 17,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "In addition, your Strength increases to 17, you have _advantage_  on Strength saving throws and ability checks, and your Carrying Capacity is determined as if your size is Gargantuan (8 times as much as normal).",
+  "unsaid": null
+ },
+ "srd_a5e_hopeful_slippers": {
+  "verdict": "not_simple",
+  "evidence": "While wearing these shoes as clogs, your Wisdom score increases by 2",
+  "unsaid": "Wisdom +2 as clogs by day, Charisma +2 as glass slippers by night"
+ },
+ "srd_a5e_impossible_cube": {
+  "verdict": "none",
+  "evidence": "When a creature with an Intelligence score of 6 or higher sees the cube for the first time",
+  "unsaid": null
+ },
+ "srd_a5e_infernal_carapace": {
+  "verdict": "effects",
+  "evidence": "Your Strength score increases to 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_iron_foe_mace": {
+  "verdict": "none",
+  "evidence": "if your Strength score is less than 16 you suffer",
+  "unsaid": null
+ },
+ "srd_a5e_j_rngreipr": {
+  "verdict": "effects",
+  "evidence": "Your Strength score is 19 while you wear these gauntlets.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_megingj_r": {
+  "verdict": "effects",
+  "evidence": "your Strength score changes to 25",
+  "unsaid": "Strength 27 with Mjolnir and Jarngreipr",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 25,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_raiment_of_the_devouring_king": {
+  "verdict": "not_simple",
+  "evidence": "Your Constitution score is increased to 20",
+  "unsaid": null
+ },
+ "srd_a5e_serveros_war_engine": {
+  "verdict": "not_simple",
+  "evidence": "Your Strength score becomes 21.",
+  "unsaid": null
+ },
+ "srd_a5e_skrivena_moc_whispering_blade": {
+  "verdict": "not_simple",
+  "evidence": "your Charisma score is decreased by 1d4",
+  "unsaid": null
+ },
+ "srd_a5e_sword_of_the_serpent": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_srd_2024_amulet_of_health": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "con",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "Your Constitution is 19 while you wear this amulet.",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_dwarvenkind": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "con",
+    "op": "add",
+    "value": 2,
+    "when": {
+     "attuned": true
+    },
+    "max": 20
+   }
+  ],
+  "evidence": "**Toughness.** Your Constitution increases by 2, to a maximum of 20.",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_giant_strength_cloud": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 27,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "| Belt of Giant Strength (cloud)          | 27   | Legendary |",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_giant_strength_fire": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 25,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "| Belt of Giant Strength (fire)           | 25   | Very Rare |",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_giant_strength_frost_or_stone": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 23,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "| Belt of Giant Strength (frost or stone) | 23   | Very Rare |",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_giant_strength_hill": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 21,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "| Belt of Giant Strength (hill)           | 21   | Rare      |",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_giant_strength_storm": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 29,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "| Belt of Giant Strength (storm)          | 29   | Legendary |",
+  "unsaid": null
+ },
+ "srd_srd_2024_cloak_of_the_bat": {
+  "verdict": "none",
+  "evidence": "While in that form, you retain your Intelligence, Wisdom, and Charisma scores.",
+  "unsaid": null
+ },
+ "srd_srd_2024_gauntlets_of_ogre_power": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "Your Strength is 19 while you wear these gauntlets.",
+  "unsaid": null
+ },
+ "srd_srd_2024_hammer_of_thunderbolts": {
+  "verdict": "not_simple",
+  "evidence": "The Strength score bestowed by your Belt of Giant Strength or Gauntlets of Ogre Power increases by 4, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_2024_headband_of_intellect": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "int",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ],
+  "evidence": "Your Intelligence is 19 while you wear this headband.",
+  "unsaid": null
+ },
+ "srd_srd_2024_manual_of_bodily_health": {
+  "verdict": "none",
+  "evidence": "If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Constitution increases by 2, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_2024_manual_of_gainful_exercise": {
+  "verdict": "none",
+  "evidence": "If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Strength increases by 2, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_2024_manual_of_quickness_of_action": {
+  "verdict": "none",
+  "evidence": "If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Dexterity increases by 2, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_2024_tome_of_clear_thought": {
+  "verdict": "none",
+  "evidence": "If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Intelligence increases by 2, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_2024_tome_of_leadership_and_influence": {
+  "verdict": "none",
+  "evidence": "If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Charisma increases by 2, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_2024_tome_of_understanding": {
+  "verdict": "none",
+  "evidence": "If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Wisdom increases by 2, to a maximum of 30.",
+  "unsaid": null
+ },
+ "srd_srd_amulet_of_health": {
+  "verdict": "effects",
+  "evidence": "Your Constitution score is 19 while you wear this amulet.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "con",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_cloud_giant_strength": {
+  "verdict": "effects",
+  "evidence": "While wearing this belt, your Strength score changes to a score granted by the belt.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 27,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_dwarvenkind": {
+  "verdict": "effects",
+  "evidence": "Your Constitution score increases by 2, to a maximum of 20.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "con",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_fire_giant_strength": {
+  "verdict": "effects",
+  "evidence": "While wearing this belt, your Strength score changes to a score granted by the belt.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 25,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_frost_giant_strength": {
+  "verdict": "effects",
+  "evidence": "While wearing this belt, your Strength score changes to a score granted by the belt.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 23,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_hill_giant_strength": {
+  "verdict": "effects",
+  "evidence": "While wearing this belt, your Strength score changes to a score granted by the belt.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 21,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_stone_giant_strength": {
+  "verdict": "effects",
+  "evidence": "While wearing this belt, your Strength score changes to a score granted by the belt.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 23,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_belt_of_storm_giant_strength": {
+  "verdict": "effects",
+  "evidence": "While wearing this belt, your Strength score changes to a score granted by the belt.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 29,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_cloak_of_the_bat": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_srd_gauntlets_of_ogre_power": {
+  "verdict": "effects",
+  "evidence": "Your Strength score is 19 while you wear these gauntlets.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_hammer_of_thunderbolts": {
+  "verdict": "not_simple",
+  "evidence": "While you are attuned to this weapon and holding it, your Strength score increases by 4 and can exceed 20, but not 30.",
+  "unsaid": null
+ },
+ "srd_srd_headband_of_intellect": {
+  "verdict": "effects",
+  "evidence": "Your Intelligence score is 19 while you wear this headband.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "int",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_absorption": {
+  "verdict": "effects",
+  "evidence": "Your Constitution score increases by 2, to a maximum of 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "con",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_agility": {
+  "verdict": "effects",
+  "evidence": "Your Dexterity score increases by 2, to a maximum of 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "dex",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_insight": {
+  "verdict": "effects",
+  "evidence": "Your Wisdom score increases by 2, to a maximum of 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "wis",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_intellect": {
+  "verdict": "effects",
+  "evidence": "Your Intelligence score increases by 2, to a maximum of 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "int",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_leadership": {
+  "verdict": "effects",
+  "evidence": "Your Charisma score increases by 2, to a maximum of 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "cha",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_strength": {
+  "verdict": "effects",
+  "evidence": "Your Strength score increases by 2, to a maximum of 20",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_manual_of_bodily_health": {
+  "verdict": "none",
+  "evidence": "your Constitution score increases by 2, as does your maximum for that score",
+  "unsaid": null
+ },
+ "srd_srd_manual_of_gainful_exercise": {
+  "verdict": "none",
+  "evidence": "your Strength score increases by 2, as does your maximum for that score",
+  "unsaid": null
+ },
+ "srd_srd_manual_of_quickness_of_action": {
+  "verdict": "none",
+  "evidence": "your Dexterity score increases by 2, as does your maximum for that score",
+  "unsaid": null
+ },
+ "srd_srd_potion_of_cloud_giant_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes for 1 hour.",
+  "unsaid": null
+ },
+ "srd_srd_potion_of_fire_giant_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes for 1 hour.",
+  "unsaid": null
+ },
+ "srd_srd_potion_of_frost_giant_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes for 1 hour.",
+  "unsaid": null
+ },
+ "srd_srd_potion_of_hill_giant_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes for 1 hour.",
+  "unsaid": null
+ },
+ "srd_srd_potion_of_stone_giant_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes for 1 hour.",
+  "unsaid": null
+ },
+ "srd_srd_potion_of_storm_giant_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes for 1 hour.",
+  "unsaid": null
+ },
+ "srd_srd_tome_of_clear_thought": {
+  "verdict": "none",
+  "evidence": "your Intelligence score increases by 2, as does your maximum for that score",
+  "unsaid": null
+ },
+ "srd_srd_tome_of_leadership_and_influence": {
+  "verdict": "none",
+  "evidence": "your Charisma score increases by 2, as does your maximum for that score",
+  "unsaid": null
+ },
+ "srd_srd_tome_of_understanding": {
+  "verdict": "none",
+  "evidence": "your Wisdom score increases by 2, as does your maximum for that score",
+  "unsaid": null
+ },
+ "srd_toh_argent_mantle": {
+  "verdict": "none",
+  "evidence": "you can use an action to increase your Charisma score to 20 for 10 minutes",
+  "unsaid": null
+ },
+ "srd_toh_knight_sergeant_s_surcoat": {
+  "verdict": "not_simple",
+  "evidence": "your Charisma score is 20.",
+  "unsaid": null
+ },
+ "srd_toh_pouch_of_runestones": {
+  "verdict": "none",
+  "evidence": "Make a DC 12 Wisdom check.",
+  "unsaid": null
+ },
+ "srd_vom_aurochs_bracers": {
+  "verdict": "effects",
+  "evidence": "Your Strength score is 19 while you wear these bracers.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 19,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_black_honey_buckle": {
+  "verdict": "none",
+  "evidence": "While you are in the form of a bear, you retain your Intelligence, Wisdom, and Charisma scores.",
+  "unsaid": null
+ },
+ "srd_vom_bludgeon_of_nightmares": {
+  "verdict": "none",
+  "evidence": "The first time you use this weapon to kill a creature that has an Intelligence score of 5 or higher",
+  "unsaid": null
+ },
+ "srd_vom_blue_rose": {
+  "verdict": "none",
+  "evidence": "When you consume a dose, your Intelligence, Wisdom, and Charisma scores are reduced by 1 each.",
+  "unsaid": null
+ },
+ "srd_vom_brown_honey_buckle": {
+  "verdict": "none",
+  "evidence": "While you are in the form of a bear, you retain your Intelligence, Wisdom, and Charisma scores.",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_the_bearfolk": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this cloak, your Constitution score is 15, and you have proficiency in the Athletics skill.",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_the_ram": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_wicked_wings": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_crown_of_the_pharaoh": {
+  "verdict": "effects",
+  "evidence": "Your Intelligence score is 25.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "int",
+    "op": "at_least",
+    "value": 25,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_draught_of_the_black_owl": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_fellforged_armor": {
+  "verdict": "effects",
+  "evidence": "your Strength score increases by 2",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "add",
+    "value": 2,
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_figurine_of_wondrous_power_amber_bee": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_basalt_cockatrice": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_coral_shark": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_hematite_aurochs": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_lapis_camel": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_marble_mistwolf": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_tin_dog": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_violet_octopoid": {
+  "verdict": "none",
+  "evidence": "Hematite Aurochs (Rare).",
+  "unsaid": null
+ },
+ "srd_vom_flask_of_epiphanies": {
+  "verdict": "none",
+  "evidence": "On a success, your Intelligence or Wisdom (your choice) increases by 1 for each ounce you consumed.",
+  "unsaid": null
+ },
+ "srd_vom_honey_buckle": {
+  "verdict": "none",
+  "evidence": "While you are in the form of a bear, you retain your Intelligence, Wisdom, and Charisma scores.",
+  "unsaid": null
+ },
+ "srd_vom_potion_of_ebbing_strength": {
+  "verdict": "none",
+  "evidence": "When you drink this potion, your Strength score changes to 25 for 1 hour.",
+  "unsaid": null
+ },
+ "srd_vom_potion_of_worg_form": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_ursa": {
+  "verdict": "effects",
+  "evidence": "Your Strength score increases by 2, to a maximum of 20.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_serpent_staff": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_serpents_scales": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_sharkskin_vest": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_shepherds_flail": {
+  "verdict": "not_simple",
+  "evidence": "While you are attuned to this weapon and holding it, your Charisma score increases by 4 and can exceed 20, but not 30.",
+  "unsaid": null
+ },
+ "srd_vom_skullcap_of_deep_wisdom": {
+  "verdict": "none",
+  "evidence": "In addition, each time you cast a spell from the cap, you must succeed on a DC 12 Intelligence saving throw or your Intelligence is reduced by 2 until you finish a long rest.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_giantkin": {
+  "verdict": "effects",
+  "evidence": "While holding this magic quarterstaff, your Strength score is 20.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "at_least",
+    "value": 20,
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_tarian_graddfeydd_ddraig": {
+  "verdict": "none",
+  "evidence": "DC 17 Dexterity saving throw",
+  "unsaid": null
+ },
+ "srd_vom_white_honey_buckle": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ },
+ "srd_vom_worg_salve": {
+  "verdict": "none",
+  "evidence": "you retain your Intelligence, Wisdom, and Charisma scores",
+  "unsaid": null
+ }
+}

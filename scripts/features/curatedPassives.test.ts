@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agree, checkReadings, findingsFor, planWrites, writesSql, type CuratedPassive, type FeatureText } from "./curatedPassives.ts";
+import { agree, appendScoresSql, checkReadings, findingsFor, planWrites, scoreFindings, writesSql, type CuratedPassive, type FeatureText } from "./curatedPassives.ts";
 
 const row = (over: Partial<FeatureText> = {}): FeatureText => ({
   id: "r1",
@@ -171,5 +171,22 @@ describe("items (#1305 wave 6)", () => {
     expect(sql).toContain("update public.library_items f");
     expect(sql).toContain("('srd_cloak_of_protection',");
     expect(sql).not.toContain("user_id");
+  });
+});
+
+describe("the ability score pass (#1305 wave 6b)", () => {
+  const amulet: CuratedPassive = { verdict: "effects", passive: [{ kind: "ability_score", ability: "con", op: "at_least", value: 19, when: { attuned: true } }], evidence: "x" };
+
+  // Bug caught: a score reading carrying a resistance would append it a second time to an item that has it from wave 6a.
+  it("refuses any effect but a score in this pass", () => {
+    expect(scoreFindings(amulet)).toEqual([]);
+    expect(scoreFindings({ ...amulet, passive: [...amulet.passive!, { kind: "defense", level: "resistance", damage_types: ["fire"], when: { attuned: true } }] })).toEqual(["passive[1].kind: the score pass writes only ability_score effects, not defense"]);
+  });
+
+  // Bug caught: the item kept only its score and lost the effects wave 6a gave it; or a rerun added the score twice.
+  it("appends to an item's existing effects, once", () => {
+    const sql = appendScoresSql([{ id: "srd_amulet_of_health", passive: amulet.passive! }]);
+    expect(sql).toContain("then f.mechanics -> 'passive' else '[]'::jsonb end) || v.passive");
+    expect(sql).toContain(`and not coalesce(f.mechanics -> 'passive' @> '[{"kind":"ability_score"}]'::jsonb, false)`);
   });
 });

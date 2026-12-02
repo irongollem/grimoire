@@ -61,7 +61,11 @@ export const USES_WORDS =
 export const SPELL_WORDS =
   /(cantrip|you can cast|you know the|cast the [a-z' ]+ spell|spell once|always (?:have|has) .* prepared|you learn the)/i;
 
-type Rule = "passive" | "uses" | "spells";
+/** Words an item sets or raises an ability score with ("your Strength score is 21", "increases your Constitution score by 2"). */
+export const SCORE_WORDS =
+  /(strength|dexterity|constitution|intelligence|wisdom|charisma) score|your (strength|dexterity|constitution|intelligence|wisdom|charisma) (is|becomes|changes to|increases)/i;
+
+type Rule = "passive" | "uses" | "spells" | "scores";
 
 const lacks = (rule: Rule, f: FeatureRow): boolean =>
   rule === "passive" ? f.mechanics?.passive === undefined
@@ -105,9 +109,9 @@ async function main(): Promise<void> {
   });
   const [command] = positionals;
   const rule = values.rule;
-  if (rule !== "passive" && rule !== "uses" && rule !== "spells") throw new Error("Say --rule passive, uses or spells.");
+  if (rule !== "passive" && rule !== "uses" && rule !== "spells" && rule !== "scores") throw new Error("Say --rule passive, uses, spells or scores.");
   const items = values.kinds === "item";
-  if (items && rule !== "passive") throw new Error("--kinds item reads only --rule passive: items carry no uses or spell grants yet.");
+  if (items !== (rule === "scores") && (items ? rule !== "passive" : true)) throw new Error("--kinds item reads --rule passive or scores; --rule scores reads only --kinds item.");
   const target = resolveServiceTarget(false);
   const { features, species } = items ? { features: [], species: [] } : await libraryOf(target, values.kinds);
   const itemRows = items ? await readAll<ItemRow>(target, "library_items", "select=id,name,item_type,rarity,requires_attunement,source,ruleset,description,mechanics") : [];
@@ -117,7 +121,9 @@ async function main(): Promise<void> {
 
   if (command === "worklist") {
     if (!values.out) throw new Error("worklist needs --out <file.json>.");
-    const list = items
+    const list = rule === "scores"
+      ? itemTexts(itemRows).filter((i) => SCORE_WORDS.test(i.text))
+      : items
       ? itemTexts(itemRows.filter((i) => i.mechanics?.passive === undefined)).filter((i) => values.all || PASSIVE_WORDS.test(i.text))
       : worklistOf(rule, features, species, values.all);
     writeFileSync(values.out, `${JSON.stringify(list, null, 2)}\n`);
@@ -137,7 +143,22 @@ async function main(): Promise<void> {
     let report: CheckReport;
     let body: string;
     let written: number;
-    if (rule === "passive") {
+    if (rule === "scores") {
+      const a = read(values.a) as passives.CuratedPassivesFile;
+      const b = read(values.b) as passives.CuratedPassivesFile;
+      const settled = settledRaw as passives.CuratedPassivesFile;
+      report = passives.checkReadings(a, b, rows, toggles, settled);
+      // Only score effects: anything else a reading wrote is a finding, and the row is not used.
+      for (const [id, entry] of Object.entries({ ...a, ...b, ...settled })) {
+        const extra = passives.scoreFindings(entry);
+        if (extra.length === 0) continue;
+        const had = report.findings[id];
+        report.findings[id] = had === undefined ? { a: extra, b: [] } : { a: [...had.a, ...extra], b: had.b };
+        report.usable = report.usable.filter((u) => u !== id);
+      }
+      const writes = passives.planWrites(report, a, settled);
+      [body, written] = [passives.appendScoresSql(writes), writes.length];
+    } else if (rule === "passive") {
       const a = read(values.a) as passives.CuratedPassivesFile;
       const settled = settledRaw as passives.CuratedPassivesFile;
       report = passives.checkReadings(a, read(values.b) as passives.CuratedPassivesFile, rows, toggles, settled);
@@ -162,7 +183,7 @@ async function main(): Promise<void> {
     if (command === "sql") {
       if (!values.out) throw new Error("sql needs --out <body.sql>.");
       writeFileSync(values.out, body);
-      console.log(`${written} rows gain ${rule === "passive" ? "passive effects" : rule === "uses" ? "uses" : "granted spells"}; body written to ${values.out}.`);
+      console.log(`${written} rows gain ${rule === "passive" ? "passive effects" : rule === "uses" ? "uses" : rule === "scores" ? "ability score effects" : "granted spells"}; body written to ${values.out}.`);
     }
     return;
   }

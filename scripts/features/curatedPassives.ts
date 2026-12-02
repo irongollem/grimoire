@@ -196,3 +196,27 @@ ${values}
    and not coalesce(f.mechanics ? 'passive', false);
 `;
 }
+
+/**
+ * The ability score pass (#1305 wave 6b): an item that sets or raises a score may already carry other effects (wave 6a), so
+ * its score effects are appended to them rather than written into an empty list. A reading here may hold only
+ * `ability_score` effects; an item that already has one is left as it is.
+ */
+export function scoreFindings(entry: CuratedPassive): string[] {
+  if (entry.verdict !== "effects") return [];
+  return (entry.passive ?? []).flatMap((effect, i) => (effect.kind === "ability_score" ? [] : [`passive[${i}].kind: the score pass writes only ability_score effects, not ${effect.kind}`]));
+}
+
+export function appendScoresSql(writes: readonly { id: string; passive: PassiveEffect[] }[]): string {
+  if (writes.length === 0) return "-- Nothing to write.\n";
+  const values = writes.map((w) => `  (${quote(w.id)}, ${quote(JSON.stringify(w.passive))}::jsonb)`).join(",\n");
+  return `update public.library_items f
+   set mechanics = jsonb_set(coalesce(f.mechanics, '{}'::jsonb), '{passive}',
+         (case when jsonb_typeof(f.mechanics -> 'passive') = 'array' then f.mechanics -> 'passive' else '[]'::jsonb end) || v.passive)
+  from (values
+${values}
+  ) as v(id, passive)
+ where f.id = v.id
+   and not coalesce(f.mechanics -> 'passive' @> '[{"kind":"ability_score"}]'::jsonb, false);
+`;
+}
