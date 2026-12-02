@@ -262,7 +262,7 @@ registerOptionalRule({
   summary: "Taking half your max HP in one hit forces a CON save or drop to 0.",
   description:
     "When a creature takes damage from a single source equal to or greater than **half its hit point maximum**, it must succeed on a **DC 15 Constitution saving throw** or suffer a random effect on the System Shock table.\n\n" +
-    "This rule emphasises the danger of powerful single hits and makes powerful creatures feel genuinely threatening.",
+    "**In a fight the runner starts,** a single hit of that size that leaves the creature standing adds a waiting card, \"Massive damage\", with the Constitution save (DC 15) and a note to roll the System Shock effect. It is judged on the whole hit (all its damage parts added up), never on two small hits, and not when the hit drops the creature to 0. Ask for the save, roll it or mark it, then apply the note or skip it, as with any waiting event.",
   dmOnly: false,
 });
 
@@ -274,7 +274,8 @@ registerOptionalRule({
     "NPCs and monsters may flee or surrender when things go badly for them.",
   description:
     "Whenever a significant threat occurs (a monster's ally is slain, the monster drops below half HP, or the situation clearly turns against it), the DM may call for a **DC 10 Wisdom saving throw**.\n\n" +
-    "On a failure the creature attempts to flee, surrenders, or becomes frightened at DM discretion. Mindless creatures, undead, and creatures immune to the frightened condition are unaffected.",
+    "On a failure the creature attempts to flee, surrenders, or becomes frightened at DM discretion. Mindless creatures, undead, and creatures immune to the frightened condition are unaffected.\n\n" +
+    "**In a fight the runner starts,** the card \"Morale\" waits for you when a monster or NPC on the opposition first drops below half its hit points, and when one of its side is slain. Each creature is asked once for each of the two causes, and a death among friends makes **one** card that lists every friend asked. Constructs, undead, creatures of Intelligence 3 or less, creatures that cannot be frightened and creatures whose morale you set to fight on are left out. The card only asks: a creature the app plays still breaks by its own tactics at its own point, and you decide what a failed save means.",
   dmOnly: false,
 });
 
@@ -285,7 +286,8 @@ registerOptionalRule({
   summary: "Critical hits and dropping to 0 HP can leave lasting wounds.",
   description:
     "When a character suffers a critical hit or is reduced to 0 hit points, the DM may roll on the **Lingering Injuries** table (DMG p.272) to determine a lasting consequence.\n\n" +
-    "Injuries heal when a character regains all their hit points, unless the description specifies otherwise. They add grim realism and make combat consequences feel lasting.",
+    "Injuries heal when a character regains all their hit points, unless the description specifies otherwise. They add grim realism and make combat consequences feel lasting.\n\n" +
+    "**In a fight the runner starts,** a character who takes the damage of a critical hit, or is reduced to 0 hit points, adds a waiting card \"Lingering injury\" (at most one for each blow) with a note to roll on your table's injuries. There is no save; apply the note to keep it on the character for the fight, or skip it.",
   dmOnly: false,
 });
 
@@ -297,6 +299,7 @@ registerOptionalRule({
     "Characters don't regain HP at the end of a long rest without spending Hit Dice.",
   description:
     "With this rule, characters regain Hit Dice (not hit points) at the end of a long rest. To regain hit points, a character must spend Hit Dice during or after a long rest (the normal benefit of rolling them during a short rest).\n\n" +
+    "**In the rest dialog,** a long rest then shows the hit dice roll of a short rest (roll them on screen or with your own dice), says \"You regain no hit points from the rest itself\", and heals only what the dice gave. The dice are spent first and the edition then gives back its share of them: half of the character's total, at least one, in 2014; every spent die in 2024. A short rest is as it was.\n\n" +
     "This makes healing resources more precious and encourages players to seek out healers, potions, and safe resting places.",
   dmOnly: false,
 });

@@ -24,6 +24,7 @@ import type { ConfirmedFight, FightFrame } from "@/lib/encounters/fightSync";
 import type { ShownDefense } from "@/rules/fight/tactics/shownDefenses";
 import type { ShownDeedDelta } from "@/rules/fight/tactics/shownThreat";
 import { toast } from "@/lib/toast";
+import { NO_TABLE_RULES, type TableRules } from "@/systems/dnd5e/optionalRules/tableRules";
 import { createFightLink } from "./encounterRunLink";
 import { createBatchPump } from "./encounterRunPump";
 
@@ -152,6 +153,13 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     randomizeInitiativeEachRound.value = value;
   }
 
+  /** The table's optional rules a fight reads (#911 wave 10b): set by the runner from the campaign's rows, like the flag above. */
+  const tableRules = ref<TableRules>(NO_TABLE_RULES);
+
+  function setTableRules(value: TableRules) {
+    tableRules.value = value;
+  }
+
   /** The table's edition, whose condition rules an initiative roll follows
    *  (Exhaustion, check disadvantage). Set by the runner on mount, like the
    *  random-initiative flag above; it starts at the app default until then. */
@@ -169,6 +177,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
       activeIndex: activeIndex.value,
       started: started.value,
       randomizeInitiativeEachRound: randomizeInitiativeEachRound.value,
+      rules: tableRules.value,
       ruleset: ruleset.value,
       lairEnabled: lairEnabled.value,
       lairOwnerInstanceId: lairOwnerInstanceId.value,
@@ -188,6 +197,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   function frame(): FightFrame {
     return {
       randomizeInitiativeEachRound: randomizeInitiativeEachRound.value,
+      rules: tableRules.value,
       ruleset: ruleset.value,
       lairEnabled: lairEnabled.value,
       lairOwnerInstanceId: lairOwnerInstanceId.value,
@@ -703,6 +713,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     rollingInitiative,
     randomizeInitiativeEachRound,
     setRandomizeInitiativeEachRound,
+    setTableRules,
     ruleset,
     setRuleset,
     reshuffleInitiative,

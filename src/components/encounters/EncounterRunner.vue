@@ -279,6 +279,7 @@ import { initiativePromptArgs } from "@/composables/encounters/initiativePrompt"
 import { useCombatantExtras } from "@/composables/encounters/useCombatantExtras";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
+import { tableRulesOf } from "@/systems/dnd5e/optionalRules/tableRules";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
 import { requestAudioTheme, releaseAudioTheme } from "@/lib/audio/audioTriggers";
 import { useEvergreenWildShape } from "@/composables/encounters/useEvergreenWildShape";
@@ -456,6 +457,13 @@ watch(
   () => isRuleEffectivelyEnabled(campaignRules.value, "random_initiative"),
   (on) => store.setRandomizeInitiativeEachRound(on),
   { immediate: true },
+);
+
+// The rules a fight reads (massive damage, morale, lingering injuries) are laid under it like the flag above.
+watch(
+  () => tableRulesOf(campaignRules.value ?? []),
+  (rules) => store.setTableRules(rules),
+  { immediate: true, deep: true },
 );
 
 // Turn timer — restarts whenever the active combatant or round changes.

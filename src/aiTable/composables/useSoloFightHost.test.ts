@@ -13,6 +13,7 @@ const fakes = vi.hoisted(() => ({
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => fakes.store }));
 vi.mock("@/composables/encounters/useFightCommands", () => ({ useFightCommands: () => fakes.fight }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2014") }) }));
+vi.mock("@/composables/rules/useOptionalRules", () => ({ useOptionalRules: () => ({ data: ref(undefined) }) }));
 
 const offer: ShieldOffer = { kind: "shield", reactorId: "me", attackerId: "orc", attack: "Greataxe", roll: { natural: 14, total: 19 }, armorClass: 16, shieldedArmorClass: 21, spell: "Shield", castLevel: 1, spends: "slot" };
 const paused = (o: ShieldOffer = offer, id = "offer-1"): TurnRun => ({ turn: null, outcomes: [], provokedPlayer: [], reactionOffered: o, reactionOfferId: id });
@@ -127,7 +128,7 @@ describe("useSoloFightHost: a creature's turn whose reaction answer was refused"
       encounterId: "enc-1", started: true, round: 1, factions: [], rollingInitiative: false, combatants: [orc, mira], sortedCombatants: [orc, mira],
       activeIndex: 0,
       get activeCombatant() { return this.combatants[this.activeIndex]; },
-      setRuleset: vi.fn(), setRevealState: vi.fn(), startCombat: vi.fn(), setInitiative: vi.fn(), nextTurn: vi.fn(),
+      setRuleset: vi.fn(), setTableRules: vi.fn(), setRevealState: vi.fn(), startCombat: vi.fn(), setInitiative: vi.fn(), nextTurn: vi.fn(),
     });
     fakes.store = store as unknown as Record<string, unknown>;
     fakes.fight = {

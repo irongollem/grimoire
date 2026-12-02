@@ -138,6 +138,12 @@ Two rules live in **Campaign Settings → Rules** alongside the rest of the opti
 - **Turn Timer**: set **Seconds per turn** and a countdown shows in the runner and on every player's encounter panel, resetting at the start of each turn. It's a soft nudge: it flashes when time runs out but never force-ends a turn or takes an action for you.
 - **Random Initiative Each Round**: re-rolls and re-sorts every combatant's initiative automatically at the start of each new round, with no prompts even in physical-dice mode.
 
+Three more rules from the same list put cards on the same waiting strip as **Put rules on creatures**, only once combat has started and only while the rule is on. They use the same **Ask for saves**, **Passed** / **Failed**, **Apply** and **Skip**, and what you apply shows on the creature until you press **End** or the fight ends:
+
+- **Massive Damage**: one hit worth half a creature's hit point maximum or more, counted as the whole hit, adds "Massive damage" with a Constitution save (DC 15) and a note to roll the System Shock effect. Nothing is asked when the hit drops the creature to 0.
+- **Morale**: a monster or NPC of the opposition that first drops below half its hit points, or whose side loses a creature, adds "Morale" with a Wisdom save (DC 10). Each creature is asked once for each cause, and one fall among friends makes one card for all of them. Undead, constructs, creatures of Intelligence 3 or less, those that cannot be frightened and those you set to fight on are left out. The card only asks: you decide what breaking means, and a creature the app plays still breaks by its own tactics.
+- **Lingering Injuries**: a character who takes a critical hit's damage or drops to 0 hit points adds "Lingering injury" (one per blow, no save) with a note to roll on your table's injuries.
+
 ## Going Live (player sync)
 
 Once a campaign is active, click **Go Live**. Players subscribed to the campaign see, in real time:

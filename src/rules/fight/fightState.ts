@@ -6,6 +6,7 @@ import type { DyingOutcome } from "../dying.ts";
 import type { EncounterTurnEvent, EncounterTurnState } from "../encounterTurn.ts";
 import type { TurnOptionKind } from "./terrain/options/types.ts";
 import type { ReactionOffer } from "./reactionOffer.ts";
+import type { TableRules } from "../../systems/dnd5e/optionalRules/tableRules.ts";
 
 /**
  * Everything a fight holds that a server must also hold to advance it: the
@@ -23,6 +24,11 @@ export interface FightState extends EncounterTurnState {
   eventsFired: string[];
   /** Events that came up and wait for the DM (#911): asked for, skipped or applied through the commands in `fightCommands`. */
   pendingEvents: PendingEvent[];
+  /**
+   * The table's optional rules a fight reads (#911 wave 10b). Like `randomizeInitiativeEachRound` they are the encounter's own setting, not
+   * saved with the row: the browser and the server both lay them under the fight, so `applyFightCommand` judges a hit the same way on both.
+   */
+  rules: TableRules;
 }
 
 /**

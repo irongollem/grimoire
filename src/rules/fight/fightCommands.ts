@@ -15,6 +15,7 @@ import { addDeeds, type ShownDeedDelta } from "./tactics/shownThreat.ts";
 import { joinFight } from "./fightSpawn.ts";
 import { applyPendingCommand, PENDING_COMMAND_TYPES, prunePending, type PendingCommand } from "./fightPending.ts";
 import type { FightEffect, FightState } from "./fightState.ts";
+import { withRuleEvents } from "./fightRuleEvents.ts";
 
 /**
  * The fight's own commands. Initiative has none of its own: `set_initiative`
@@ -136,8 +137,9 @@ export function applyFightCommand(state: FightState, command: FightCommand, deps
     eventsFired: state.eventsFired,
     pendingEvents: prunePending(state.pendingEvents, turn.combatants),
   };
-  if (!raised.some((e) => e.type === "check_events")) return { state: next, effects: raised };
+  if (!raised.some((e) => e.type === "check_events")) return { state: withRuleEvents(state, next, command, deps), effects: raised };
   const checked = checkFightEvents(next, deps);
   const effects: FightEffect[] = [...raised, ...checked.effects];
-  return { state: checked.state, effects };
+  // The optional rules judge what the command did, after the scripted events have had their say.
+  return { state: withRuleEvents(state, checked.state, command, deps), effects };
 }

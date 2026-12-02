@@ -67,8 +67,8 @@
           Your classes could not be loaded, so your hit dice are unknown. Close this and try again.
         </p>
 
-        <!-- Short rest: spend dice -->
-        <template v-if="mode === 'short'">
+        <!-- Short rest, or a long one under Slow Natural Healing: spend dice -->
+        <template v-if="spendsDice">
           <div v-if="rollable.length" class="flex items-center gap-2">
             <AppButton
               v-for="pool in rollable"
@@ -99,21 +99,18 @@
             </span>
           </div>
 
-          <!-- Inside the short-rest branch: a sibling here would take the
-               long-rest v-else below as its own. -->
-          <p v-if="(member.wildshapes_used ?? 0) > 0" class="flex items-center gap-1.5 text-caption text-muted-foreground">
-            <span class="text-elven-green">✓</span>
-            {{ wildShapeRules.shortRestRegain === 1 ? "One Wild Shape use restored" : "Wild Shape uses restored" }}
-          </p>
         </template>
 
+        <p v-if="mode === 'short' && (member.wildshapes_used ?? 0) > 0" class="flex items-center gap-1.5 text-caption text-muted-foreground">
+          <span class="text-elven-green">✓</span>
+          {{ wildShapeRules.shortRestRegain === 1 ? "One Wild Shape use restored" : "Wild Shape uses restored" }}
+        </p>
+
         <!-- Long rest: show dice recovery -->
-        <template v-else>
-          <p class="text-caption text-muted-foreground italic">
-            You regain {{ diceRecovered }} expended hit
-            {{ diceRecovered === 1 ? "die" : "dice" }} after sleeping.
-          </p>
-        </template>
+        <p v-if="mode === 'long'" class="text-caption text-muted-foreground italic">
+          You regain {{ diceRecovered }} expended hit
+          {{ diceRecovered === 1 ? "die" : "dice" }} after sleeping.
+        </p>
       </div>
 
       <!-- Long rest summary -->
@@ -121,7 +118,10 @@
         v-if="mode === 'long'"
         class="space-y-1 text-caption text-muted-foreground"
       >
-        <p class="flex items-center gap-1.5">
+        <p v-if="slowHealing" class="flex items-center gap-1.5">
+          You regain no hit points from the rest itself.
+        </p>
+        <p v-else class="flex items-center gap-1.5">
           <span class="text-elven-green">✓</span> Full HP restored
         </p>
         <p
@@ -183,6 +183,7 @@ import { abilityModifier } from "@/lib/utils";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { getExhaustionLevel, setExhaustionLevel } from "@/rules/conditions";
 import type { DieSize } from "@/lib/dice/dice";
+import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 
 const props = defineProps<{
@@ -224,6 +225,11 @@ const conMod = computed(() => Math.floor((props.member.con - 10) / 2));
 // One hit die per level spent on a class, not per character level: an unspent level has no die.
 const hitDiceTotal = computed(() => hitDice.value.total);
 
+// Slow Natural Healing (DMG): a long rest heals nothing by itself, and its hit dice are spent as a short rest's are. The database reads the
+// same rule (`take_spellcasting_rest`), so a dice list it is not owed is refused there.
+const slowHealing = useIsRuleEnabled("slow_natural_healing");
+const spendsDice = computed(() => props.mode === "short" || (props.mode === "long" && slowHealing.value));
+
 // ── Short rest roll state ─────────────────────────────────────────────────────
 
 const rolls = ref<{ rowId: string; value: number }[]>([]);
@@ -242,7 +248,8 @@ const leftAfter = (pool: HitDicePool) => pool.left - (Object.hasOwn(spentByRow.v
 const remainingAfterSpend = computed(() => hitDice.value.left - rolls.value.length);
 
 // A long rest gives back what the character's OWN edition says (2024 all, 2014 half the total), never more than was spent.
-const diceRecovered = computed(() => longRestHitDice(props.member.ruleset, hitDice.value));
+// Under Slow Natural Healing the dice are spent first, so what they leave is what the rest gives back from.
+const diceRecovered = computed(() => longRestHitDice(props.member.ruleset, { total: hitDiceTotal.value, left: remainingAfterSpend.value }));
 
 const { promptRoll } = usePromptedRoll();
 
@@ -274,7 +281,7 @@ const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditi
 const canConfirm = computed(() => classesReady.value && memberHp.value.known);
 
 const previewHp = computed(() => {
-  if (props.mode === "long") return memberHp.value.max;
+  if (props.mode === "long" && !slowHealing.value) return memberHp.value.max;
   return Math.min(
     memberHp.value.max,
     memberHp.value.current + totalHealing.value,
@@ -342,7 +349,8 @@ function confirm() {
     }
   }
 
-  if (props.mode === "short") emit("confirm", update, spentByRow.value, totalHealing.value);
+  // Only the dice heal on a short rest, and on a long one under Slow Natural Healing; any other long rest heals in full.
+  if (spendsDice.value) emit("confirm", update, spentByRow.value, totalHealing.value);
   else emit("confirm", update, {}, "full");
 }
 </script>

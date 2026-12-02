@@ -49,6 +49,9 @@ import { ownRecord } from "../_shared/fightSpells";
 import type { AppliedCondition } from "../../../src/types/condition.types";
 import type { ExploreParty } from "../../../src/types/exploreParty.types";
 import { hiddenCondition } from "../../../src/rules/fight/stances";
+import { NO_TABLE_RULES, type TableRules } from "../../../src/systems/dnd5e/optionalRules/tableRules";
+import { applyFightCommand } from "../../../src/rules/fight/fightCommands";
+import { fight as fightOf } from "../../../src/rules/fight/fightTestKit";
 
 function row(over: Partial<FightRow> = {}): FightRow {
   return {
@@ -172,6 +175,8 @@ function harness(
     xpLevelling?: boolean;
     /** The table plays with the Flanking rule. */
     flanking?: boolean;
+    /** The table's other fight rules (massive damage, morale, lingering injuries). */
+    rules?: Partial<TableRules>;
     /** The roster `buildRoster` answers with; the standard one when absent. */
     roster?: { combatants: RunCombatant[]; legendaryCaps?: Record<string, number> };
     /** The party members `buildRoster` accepts as the played one; any when absent. */
@@ -229,7 +234,7 @@ function harness(
         ruleset: options.ruleset ?? "2014",
         randomizeInitiativeEachRound: false,
         xpLevelling: options.xpLevelling ?? false,
-        rules: { flanking: options.flanking ?? false, encumbrance: false },
+        rules: { ...NO_TABLE_RULES, flanking: options.flanking ?? false, ...options.rules },
         monsters: [],
         npcs: [],
       };
@@ -6626,5 +6631,28 @@ describe("Flanking and Encumbrance on the server (#911 wave 10b)", () => {
     const light = harness(fight, { sources: SOURCES, players: NESSA_IN_PLATE, dieFaces: [12, 3, 4] });
     await runBatch(batch("b", save), light.deps);
     expect(hpOf(stored(light), "nessa")).toBe(37);
+  });
+});
+
+// #911 wave 10b: the optional rules' cards are made by `applyFightCommand`, which the server and the browser both run, so a hit reaches the
+// same waiting card with the same id on both. Bug caught: the server building its fight without the table's rules (no card at all), or
+// the two paths numbering a card differently, so a card the DM's screen shows is not the one the server saved.
+describe("the fight rules' waiting cards", () => {
+  const crowd = () => [pc("nessa", { hp: 30, max_hp: 30, initiative: 10, faction_id: "players" }), combatant("goblin", { hp: 10, max_hp: 10, initiative: 5, faction_id: "enemy" })];
+  const hit = { type: "adjust_hp", instanceId: "nessa", delta: -20, critical: true } as const;
+
+  it("saves the same cards, with the same ids, as the browser's own apply", async () => {
+    const rules: Partial<TableRules> = { massive_damage: true, lingering_injuries: true };
+    const h = harness(row({ combatants_live: crowd(), current_round: 1 }), { rules });
+    await runBatch(batch("m1", hit), h.deps);
+    const browser = applyFightCommand(fightOf(crowd(), [], { rules: { ...NO_TABLE_RULES, ...rules } }), hit, { monsters: [], npcs: [] }).state;
+    expect(stored(h).pending_events.map((p) => p.id)).toEqual(["rule:massive:nessa:0", "rule:lingering:nessa:0"]);
+    expect(stored(h).pending_events).toEqual(browser.pendingEvents);
+  });
+
+  it("saves no card at a table that plays without the rules", async () => {
+    const h = harness(row({ combatants_live: crowd(), current_round: 1 }));
+    await runBatch(batch("m2", hit), h.deps);
+    expect(stored(h).pending_events).toEqual([]);
   });
 });

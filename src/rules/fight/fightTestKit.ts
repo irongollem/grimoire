@@ -3,6 +3,7 @@ import type { EncounterEvent, RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import type { FightDeps } from "./fightEvents.ts";
 import type { FightState } from "./fightState.ts";
+import { NO_TABLE_RULES } from "@/systems/dnd5e/optionalRules/tableRules";
 
 export function combatant(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
   return {
@@ -40,6 +41,7 @@ export function fight(combatants: RunCombatant[], events: EncounterEvent[] = [],
     events,
     eventsFired: [],
     pendingEvents: [],
+    rules: NO_TABLE_RULES,
     ...over,
   };
 }

@@ -12,6 +12,11 @@ import type { FightState } from "./fightState.ts";
 /** Factions that stand with the table: the players' own, their allies and the bystanders. Anything else is the opposition. */
 const NOT_ENEMY_FACTIONS: ReadonlySet<string> = new Set(["players", "ally", "neutral"]);
 
+/** Whether a creature is on the opposition's side of the table: a monster or NPC that is not the players', their ally or a bystander. */
+export function isOpposition(c: RunCombatant): boolean {
+  return c.type !== "player" && !NOT_ENEMY_FACTIONS.has(c.faction_id);
+}
+
 /** Whether a creature is out of the fight for an effect's sake: a monster or NPC at 0 hit points. A character at 0 is dying, not gone. */
 function isDead(c: RunCombatant): boolean {
   return c.type !== "player" && c.hp <= 0;

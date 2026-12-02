@@ -475,6 +475,7 @@ function buildState(loaded: LoadedFight, row: StateSource): FightState {
     events: loaded.events,
     eventsFired: row.events_fired,
     pendingEvents: row.pending_events,
+    rules: loaded.rules,
   };
 }
 
