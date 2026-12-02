@@ -5,17 +5,18 @@
  *
  * Pure: no I/O, relative imports only.
  */
+import type { FeatureKind } from "../../src/rules/features/mechanics.types.ts";
 import { tiptapToPlainText } from "../../src/lib/tiptap/tiptapText.ts";
 
 /** A library row as the stack returns it. */
 export interface FeatureRow {
   id: string;
-  kind: "feature" | "species_trait";
+  kind: FeatureKind;
   name: string;
   source: string | null;
   ruleset: string | null;
   description: string | null;
-  mechanics: { passive?: unknown; uses?: unknown; activation?: string; toggle?: { key?: string } } | null;
+  mechanics: { passive?: unknown; uses?: unknown; activation?: string; toggle?: { key?: string }; grants?: { spells?: unknown } } | null;
 }
 
 export interface SpeciesRow {
@@ -29,7 +30,7 @@ export interface SpeciesRow {
 /** A row to read, as a worklist gives it. */
 export interface FeatureText {
   id: string;
-  kind: "feature" | "species_trait";
+  kind: FeatureKind;
   name: string;
   source: string;
   ruleset: string | null;

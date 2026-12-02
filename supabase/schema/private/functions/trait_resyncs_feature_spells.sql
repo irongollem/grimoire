@@ -13,7 +13,7 @@ declare
 begin
   for v_member in
     select pm.id from public.party_members pm
-     where exists (select 1 from private.character_features(pm.id) held where held.feature_id = new.id and held.class_name is null)
+     where exists (select 1 from private.character_features(pm.id) held where held.feature_id = new.id)
        and (pm.campaign_id = new.campaign_id or new.campaign_id is null)
   loop
     perform private.try_sync_feature_spells(v_member);

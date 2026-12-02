@@ -47,6 +47,24 @@ import { useSpellIndex } from "@/composables/spells/useSpellIndex";
 import type { FeatureSpellInput } from "./featureGrants";
 import type { FeatureGrants } from "@/rules/features/mechanics.types";
 
+/**
+ * The fixed spells this level writes itself: the feats' only. A class or subclass feature's fixed spells
+ * come from the server's sync (`private.owed_feature_spells`), which also honours the grant's `level`;
+ * writing them here too would put a second copy on the sheet.
+ */
+export function fixedFeatSpells(
+  granted: readonly GrantedFeature[],
+  featAbility: (featureId: string) => AbilityKey | undefined,
+): NonNullable<FeatureSpellInput["fixed"]> {
+  return granted
+    .flatMap((g) => g.grant.kind === "feat" ? [{
+      featureName: g.feature.name,
+      sourceType: "feat" as const,
+      spells: g.mechanics.grants?.spells ?? [],
+      featAbilityChoice: g.grant.via === "level" ? featAbility(g.feature.id) : undefined,
+    }] : []);
+}
+
 export interface LevelUpFeaturesInput {
   member: () => PartyMember;
   /**
@@ -271,14 +289,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
   ]);
   const featureGrants = computed<(FeatureGrants | undefined)[]>(() => grantedNow.value.map((g) => g.mechanics.grants));
   const featureSpells = computed<Omit<FeatureSpellInput, "existingSpellIds">>(() => ({
-    fixed: grantedNow.value.map((g) => ({
-      featureName: g.feature.name,
-      sourceType: g.grant.kind === "feat" ? "feat" : "other",
-      spells: g.mechanics.grants?.spells ?? [],
-      featAbilityChoice: g.grant.kind === "feat" && g.grant.via === "level"
-        ? (chosenFeatAbility(resolved.value.record, g.feature.id) ?? undefined)
-        : undefined,
-    })),
+    fixed: fixedFeatSpells(grantedNow.value, (featureId) => chosenFeatAbility(resolved.value.record, featureId) ?? undefined),
     due: due.value,
     values: input.values.value,
     isFeat: (id) => featuresById.value.get(id)?.kind === "feat",

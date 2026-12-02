@@ -135,6 +135,7 @@ function describeChoice(choice: FeatureChoice): string {
 
 function describeSpellGrant(grant: FeatureSpellGrant, spellName: string): string {
   const parts = [spellName];
+  if (grant.level !== undefined) parts.push(`from level ${grant.level}`);
   if (grant.casting_ability === FEAT_ABILITY) parts.push("uses the ability increased by this feat");
   else if (grant.casting_ability) parts.push(ability(grant.casting_ability));
   if (grant.free_cast) {

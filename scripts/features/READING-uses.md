@@ -54,7 +54,9 @@ One JSON object, row `id` to entry:
   - `{ "kind": "class_level", "multiplier": 1 }`: a pool equal to your level in this class.
   - `{ "kind": "by_level", "values": { "1": 2, "6": 3 } }`: a table of counts by level in the granting class.
 - **`recharge`**: when spent uses come back. "Until you finish a long rest" is `"long"`; "a short or long rest" is
-  `"short"` (a long rest restores short-rest uses too); "at dawn" is `"dawn"`.
+  `"short"` (a long rest restores short-rest uses too); "at dawn" is `"dawn"`. **"Once per day", "N times per day",
+  "once a day" with no rest named is `"long"`**: an adventuring day ends with a long rest, and that is how a table plays
+  it (the maintainer, 2 Dec 2026).
 - **`pool`**: `true` only when the row is a pool of points spent in chosen amounts ("a pool of healing power", "you
   have 5 points"). A count of uses is `false`.
 - **`short_rest_regain`**: a long-rest limit that also gives back some uses on a short rest ("you regain one expended

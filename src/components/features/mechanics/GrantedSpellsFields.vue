@@ -17,6 +17,18 @@
         />
       </div>
 
+      <MechField label="From level (empty: from the start)" class="w-32">
+        <AppInput
+          :model-value="grant.level ?? ''"
+          type="number"
+          min="1"
+          max="20"
+          tone="card"
+          size="body"
+          @update:model-value="setLevel(grant, $event)"
+        />
+      </MechField>
+
       <MechField label="Casting ability">
         <AppSelect :model-value="grant.casting_ability ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setAbility(grant, $event)">
           <option value="">Default</option>
@@ -123,6 +135,13 @@ function updateGrant(grant: FeatureSpellGrant) {
 function setAbility(grant: FeatureSpellGrant, value: FeatureSpellGrant["casting_ability"] | "") {
   const { casting_ability: _ability, ...rest } = grant;
   updateGrant(value ? { ...rest, casting_ability: value } : rest);
+}
+
+function setLevel(grant: FeatureSpellGrant, value: string | number) {
+  const { level: _level, ...rest } = grant;
+  const level = typeof value === "number" ? value : value.trim() === "" ? Number.NaN : Number(value);
+  // Only a level a character can reach is kept; anything else is no level, which the parser would drop anyway.
+  updateGrant(Number.isInteger(level) && level >= 1 && level <= 20 ? { ...rest, level } : rest);
 }
 
 function toggleFreeCast(grant: FeatureSpellGrant, enabled: boolean) {

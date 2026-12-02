@@ -104,6 +104,11 @@ CREATE TRIGGER custom_subclasses_guard_content_author BEFORE UPDATE ON public.cu
 CREATE TRIGGER custom_subclasses_resync_characters AFTER UPDATE OF granted_spells, spell_variants ON public.custom_subclasses FOR EACH ROW WHEN (((old.granted_spells IS DISTINCT FROM new.granted_spells) OR (old.spell_variants IS DISTINCT FROM new.spell_variants))) EXECUTE FUNCTION private.custom_subclasses_resync_characters();
 
 --
+-- Name: custom_subclasses custom_subclasses_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER custom_subclasses_resync_feature_spells AFTER UPDATE OF features ON public.custom_subclasses FOR EACH ROW WHEN ((old.features IS DISTINCT FROM new.features)) EXECUTE FUNCTION private.class_definition_resyncs_feature_spells();
+
+--
 -- Name: custom_subclasses custom_subclasses_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER custom_subclasses_signal_delete AFTER DELETE ON public.custom_subclasses REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

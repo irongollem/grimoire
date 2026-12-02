@@ -24,7 +24,9 @@ CREATE FUNCTION private.owed_feature_spells(p_member_id uuid) RETURNS TABLE(feat
                 on t.ruleset = pm.ruleset and t.conceptual_key = s.conceptual_key and t.level = s.level
           where s.id = g.entry ->> 'spell_id' and s.ruleset is distinct from pm.ruleset having count(*) = 1),
         g.entry ->> 'spell_id') as spell_id) given
-   where held.class_name is null and f.kind <> 'feat'
+   where f.kind <> 'feat'
+     -- A grant "from level N" holds once the holder's level (the granting class's, or the character's) reaches N.
+     and (coalesce(g.entry ->> 'level', '') !~ '^[0-9]{1,2}$' or held.holder_level >= (g.entry ->> 'level')::integer)
      and (exists (select 1 from public.library_spells s where s.id = given.spell_id)
        or exists (select 1 from public.spells s
                    where s.id::text = given.spell_id

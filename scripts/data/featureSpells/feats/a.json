@@ -1,0 +1,41 @@
+{
+ "209d7f8b-ba58-4b93-8feb-6b8dca4bb17b": {
+  "verdict": "none",
+  "evidence": "You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list.",
+  "unsaid": null
+ },
+ "30454146-8777-42ad-a609-fe577a199e7a": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Prestidigitation"
+   }
+  ],
+  "evidence": "You learn the _Prestidigitation_ Cantrip, but can only produce the extremely minor effects below that involve the element of your chosen elemental tribe:",
+  "unsaid": "only the minor effects listed for the chosen tribe's element"
+ },
+ "da16f7b3-57e9-400c-8763-2001069aaa82": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Treeheal",
+    "casting_ability": "wis"
+   },
+   {
+    "name": "Speak with Animals",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "short_rest"
+    }
+   }
+  ],
+  "evidence": "You also learn the *speak with animals* spell and can cast it once without expending a spell slot.",
+  "unsaid": "two other druid cantrips of your choice"
+ },
+ "ff6dcbfd-739e-4566-81f3-51d8793f2519": {
+  "verdict": "none",
+  "evidence": "You know the hidden paths of settlements and roads.",
+  "unsaid": null
+ }
+}

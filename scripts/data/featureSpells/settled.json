@@ -1,0 +1,301 @@
+{
+ "5ec87ab6-9fe0-4e3b-bb39-269f3dab5047": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": "Settled: Divine Smite is always prepared by the class, and its free cast is the feature’s own uses (uses.free_spell); a granted copy would track it twice."
+ },
+ "cfdf285d-88e1-48bf-b08c-8e00a79ec1d8": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "spare the dying",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "bless",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the spare the dying cantrip. When you reach 3rd level, you can cast the bless spell once with this trait and regain the ability to do so when you finish a long rest.",
+  "unsaid": "Settled: the text gives Charisma to both spells."
+ },
+ "ca32c1a3-9202-4522-b8ca-88667da8729c": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Commune",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    },
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "You can cast *commune* without preparing the spell or expending a spell slot.",
+  "unsaid": "Settled: the feature itself starts at 10th level, so the spell needs no level of its own. Settled: a class feature's spell is cast with its class's spellcasting ability (Druid: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "8984139b-805b-41b8-96ca-c246a7aacaa4": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Mage Hand",
+    "casting_ability": "int"
+   }
+  ],
+  "evidence": "You learn the cantrip _mage hand_ and two additional cantrips of your choice, picking from the wizard spell list.",
+  "unsaid": "two further cantrips are a choice Settled: Intelligence is this subclass’s spellcasting ability for its wizard spells."
+ },
+ "91aa82a4-707a-4b4c-a8af-39439a9e3b9a": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Poison Spray",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "Animal Friendship",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Suggestion",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Poison Spray cantrip. You can also cast Animal Friendship once per Long Rest without a spell slot, but it can target only snakes. At 3rd level, you can cast Suggestion once per Long Rest without a spell slot.",
+  "unsaid": "Animal Friendship can target only snakes. Settled: the grant is right; that Animal Friendship works only on snakes stays prose."
+ },
+ "99af9c80-791d-473e-8b92-6bc5b1e43e29": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Poison Spray",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "Animal Friendship",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Suggestion",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Poison Spray cantrip. You can also cast Animal Friendship once per Long Rest without a spell slot, but it can target only snakes. At 3rd level, you can cast Suggestion once per Long Rest without a spell slot.",
+  "unsaid": "Animal Friendship can target only snakes. Settled: the grant is right; that Animal Friendship works only on snakes stays prose."
+ },
+ "c785d0a2-ae8a-4ddf-8122-ab584b921c95": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Acid Splash",
+    "level": 2,
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "At 2nd level, you learn the *acid splash* cantrip.",
+  "unsaid": "The Circle spells table is a prepared list, not listed here. Settled: the named cantrip is given; the circle spell table is the subclass’s prepared list, not a grant. Settled: a class feature's spell is cast with its class's spellcasting ability (Druid: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "eed98b2f-44c9-426a-ba7e-bad9c22662e5": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "true strike",
+    "level": 2,
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "At 2nd level, you learn the true strike cantrip.",
+  "unsaid": "The circle spells table (levels 3 to 9) is always prepared and is not listed here. Settled: the named cantrip is given; the circle spell table is the subclass’s prepared list, not a grant. Settled: a class feature's spell is cast with its class's spellcasting ability (Druid: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "b8f3623d-a4d7-474d-b42c-e04c8381222a": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Disguise Self",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Disguise Self and Hex, each once per Long Rest without a spell slot.",
+  "unsaid": "Can also cast them using spell slots of the right level. Settled: the library has no 2014 Hex, so only Disguise Self is given."
+ },
+ "02126745-a829-433a-aadd-99116b035a11": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "mage hand",
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "When you choose this domain at 1st level, you learn the *mage hand* cantrip and gain proficiency in the Nature skill.",
+  "unsaid": "The hand can be invisible and controlled as a bonus action. Settled: a class feature's spell is cast with its class's spellcasting ability (Cleric: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "1dbbe5d8-e597-4111-b03d-b4e4df1a07d3": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "poison spray",
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "When you choose this domain at 1st level, you learn the *poison spray* cantrip.",
+  "unsaid": "Settled: a class feature's spell is cast with its class's spellcasting ability (Cleric: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "1e17aa59-3804-42f3-90cb-4f014e747342": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Dispel Magic",
+    "casting_ability": "int"
+   },
+   {
+    "name": "Counterspell",
+    "casting_ability": "int"
+   }
+  ],
+  "evidence": "You always have the spells *Dispel Magic* and *Counterspell* prepared.",
+  "unsaid": "No spell slot is expended when you fail to stop an opposing spell with either; Dispel Magic can also be cast as a Bonus Action. Settled: a class feature's spell is cast with its class's spellcasting ability (Wizard: Intelligence), so a multiclass character's attack and DC come from the right class."
+ },
+ "339549ab-4f91-4487-8b6e-9f3c2916f3b3": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Message",
+    "level": 2,
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "At 2nd level when you choose this circle, you learn the *message* cantrip.",
+  "unsaid": "Settled: a class feature's spell is cast with its class's spellcasting ability (Druid: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "56450e28-0ec3-44a9-b705-6fa03470b3aa": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Summon Dragon",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    },
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You can cast *Summon Dragon* without a Material component.",
+  "unsaid": "Needs no Material component; can be modified so it does not require Concentration (duration 1 minute). Settled: a class feature's spell is cast with its class's spellcasting ability (Sorcerer: Charisma), so a multiclass character's attack and DC come from the right class."
+ },
+ "5d864b19-adcf-4fce-b9cf-d67518e4a893": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "druidcraft",
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "Starting at 1st level, you learn the *druidcraft* cantrip, and you gain proficiency in the Animal Handling skill.",
+  "unsaid": "Settled: a class feature's spell is cast with its class's spellcasting ability (Warlock: Charisma), so a multiclass character's attack and DC come from the right class."
+ },
+ "cb83054d-fad8-46a3-ac1a-3539925d83ad": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Find Steed",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    },
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You always have the *Find Steed* spell prepared.",
+  "unsaid": "Settled: a class feature's spell is cast with its class's spellcasting ability (Paladin: Charisma), so a multiclass character's attack and DC come from the right class."
+ },
+ "ce9e2e55-7894-449f-a8b5-3d66eaef5b02": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Power Word Heal",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "Power Word Kill",
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You therefore always have the *Power Word Heal* and *Power Word Kill* spells prepared.",
+  "unsaid": "When you cast either spell, you can target a second creature within 10 feet of the first target. Settled: a class feature's spell is cast with its class's spellcasting ability (Bard: Charisma), so a multiclass character's attack and DC come from the right class."
+ },
+ "d6ab5b70-c927-42a8-8227-56d67f3295ab": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Speak with Animals",
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "While learning this ancient tongue, you also unlocked the magic of communicating with animals; you always have the *Speak with Animals* spell prepared.",
+  "unsaid": "Settled: a class feature's spell is cast with its class's spellcasting ability (Druid: Wisdom), so a multiclass character's attack and DC come from the right class."
+ },
+ "ee8134a0-d0f6-4cba-b8aa-245412a04814": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "shillelagh",
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You gain proficiency with shields, and you learn the *shillelagh* cantrip.",
+  "unsaid": "Counts as a warlock cantrip and does not count against cantrips known. Settled: a class feature's spell is cast with its class's spellcasting ability (Warlock: Charisma), so a multiclass character's attack and DC come from the right class."
+ },
+ "fb72e5e5-8e30-4b00-a597-5647899e9f21": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Contact Other Plane",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    },
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "Now you can communicate directly; you always have the *Contact Other Plane* spell prepared.",
+  "unsaid": "You automatically succeed on the spell’s saving throw when cast with this feature. Settled: a class feature's spell is cast with its class's spellcasting ability (Warlock: Charisma), so a multiclass character's attack and DC come from the right class."
+ },
+ "fd9d2dda-5f25-40e8-a018-86425ca2d874": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Shillelagh",
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "You learn three cantrips: *shillelagh* and two other cantrips of your choice from the druid spell list.",
+  "unsaid": "Two other cantrips are a free choice. Settled: a class feature's spell is cast with its class's spellcasting ability (Underfoot: Wisdom), so a multiclass character's attack and DC come from the right class."
+ }
+}
