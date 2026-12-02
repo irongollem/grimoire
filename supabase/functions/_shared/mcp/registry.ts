@@ -29,6 +29,7 @@ import {
   itemBasesProblem,
   itemMechanicsProblem,
 } from "./itemRulesShape.ts";
+import { deriveWornSlot, WORN_SLOTS } from "../../../../src/lib/inventory/wornSlot.ts";
 import { resolveMonsterSpellcasting } from "./monsterSpellcasting.ts";
 import type { ToolContext } from "./tools.ts";
 import { NPC_MEMORY_KINDS, SECRET_ENTITY_TYPES } from "../npcMemories.ts";
@@ -83,6 +84,32 @@ export interface FieldDef {
   transform?: (value: object) => object;
   /** Short hint surfaced in the tool description. */
   description?: string;
+}
+
+/** The word that clears an item's worn slot: a null field means "leave unchanged" over MCP, so "none" says "worn nowhere". */
+const NO_WORN_SLOT = "none";
+
+/**
+ * An item's worn slot over MCP (#1305): "none" is stored as null; on create, a caller that names no slot gets the one its
+ * words place it on (`deriveWornSlot`, read once here and stored), as every other creation path does.
+ */
+export function resolveItemWornSlot(
+  _ctx: ToolContext,
+  fields: Record<string, unknown>,
+  existing: { id: string } | null,
+): Promise<Record<string, unknown>> {
+  if (fields.worn_slot === NO_WORN_SLOT) return Promise.resolve({ ...fields, worn_slot: null });
+  if (existing !== null || fields.worn_slot !== undefined) return Promise.resolve(fields);
+  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : []);
+  return Promise.resolve({
+    ...fields,
+    worn_slot: deriveWornSlot({
+      name: typeof fields.name === "string" ? fields.name : "",
+      item_type: typeof fields.item_type === "string" ? fields.item_type : "gear",
+      subtype: typeof fields.subtype === "string" ? fields.subtype : null,
+      tags: strings(fields.tags),
+    }),
+  });
 }
 
 /**
@@ -619,6 +646,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     extraListColumns: ["item_type", "rarity"],
     campaignScope: "shared",
     embedOnWrite: { fn: "embed-content", entity: "item" },
+    prepareWrite: resolveItemWornSlot,
     imageFields: { image: "image_url", mundane: "mundane_image_url" },
     create: {
       fields: {
@@ -691,6 +719,15 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
           description: "Spells this item casts — ids from `search`/`list` of type spell.",
         },
         is_arcane_focus: { type: "boolean" },
+        worn_slot: {
+          type: "enum",
+          values: [...WORN_SLOTS, NO_WORN_SLOT],
+          description: 'Where the item is worn on the paper doll, or "none" for nowhere. Left out on create, it is read from the name, type and tags.',
+        },
+        is_ration: {
+          type: "boolean",
+          description: "One unit is a day's food for one traveller (setting out draws one per day).",
+        },
         description: { type: "text" },
         mundane_description: {
           type: "text",

@@ -21,6 +21,16 @@ describe("generatedItemPayload", () => {
     expect(generatedItemPayload(result({ name: "Orb of Stars", item_type: "wondrous_item" }), null).worn_slot).toBeNull();
   });
 
+  // Bug caught: a generated Shortbow saved with the ammunition property and no ammo tag, so it fired "any" ammunition (#1305).
+  it("tags a generated launcher with its ammunition, keeping the tags the model gave", () => {
+    expect(generatedItemPayload(result({ name: "Shortbow of Gales", item_type: "weapon", properties: ["ammunition"], tags: ["magic"] }), null).tags).toEqual(["magic", "arrow"]);
+  });
+
+  it("flags a generated provision named Rations as a ration, and nothing else", () => {
+    expect(generatedItemPayload(result({ name: "Rations (1 day)", item_type: "provision" }), null).is_ration).toBe(true);
+    expect(generatedItemPayload(result({ name: "Rations (1 day)", item_type: "gear" }), null).is_ration).toBe(false);
+  });
+
   // Bug caught: the armour or its effects not reaching the row, so a generated +1 plate wore as nothing.
   it("writes armor and the effects as mechanics.passive", () => {
     const row = generatedItemPayload(result({ armor: plate, effects: [plusOne] }), null);

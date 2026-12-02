@@ -6,6 +6,7 @@
 // src/, so they are copies of src/types/item.types.ts, src/types/crafting.types.ts and
 // src/lib/dice/dice.ts, held equal by src/types/inventionEnumMirror.test.ts.
 
+import type { WornSlot } from "../../../../src/lib/inventory/wornSlot.ts";
 import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
 import type { ItemArmor, WeaponMagic } from "../../../../src/types/itemRules.types.ts";
 import type { DefenseBypass } from "../../../../src/types/statBlock.types.ts";
@@ -117,6 +118,10 @@ export interface InventionNewItem {
   weapon?: WeaponMagic;
   properties: string[];
   tags: string[];
+  /** Where the item is worn, read once from its words when the draft is built (`deriveWornSlot`); approve copies it to `items.worn_slot`. */
+  worn_slot: WornSlot | null;
+  /** One unit is a day's food for one traveller; approve copies it to `items.is_ration`. */
+  is_ration: boolean;
 }
 
 export interface InventionOutput {

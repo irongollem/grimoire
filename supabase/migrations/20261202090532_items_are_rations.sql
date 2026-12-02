@@ -16,8 +16,10 @@ alter table public.library_items add column is_ration boolean not null default f
 comment on column public.items.is_ration is 'One unit is a day''s food for one traveller (setting out, #1102).';
 comment on column public.library_items.is_ration is 'One unit is a day''s food for one traveller (setting out, #1102).';
 
-update public.library_items set is_ration = true where 'ration' = any(tags);
-update public.items set is_ration = true where 'ration' = any(tags);
+-- The tag, or the name the old rule read ("Rations (1 day)", anything starting "rations"): a DM's own "Rations" item
+-- that was never tagged counted on the road until now, and still does.
+update public.library_items set is_ration = true where 'ration' = any(tags) or name ~* '^\s*rations\M';
+update public.items set is_ration = true where 'ration' = any(tags) or name ~* '^\s*rations\M';
 
 update public.library_items set tags = array_remove(tags, 'ration') where 'ration' = any(tags);
 update public.items set tags = array_remove(tags, 'ration') where 'ration' = any(tags);

@@ -3,6 +3,7 @@ import { isWeaponType, type ItemInsert } from "@/types/item.types";
 import { vetGeneratedItemRules } from "@/ai/itemRulesPrompt";
 import type { ItemArmor } from "@/types/itemRules.types";
 import { deriveWornSlot } from "@/lib/inventory/wornSlot";
+import { isRationName, withLauncherAmmoTag } from "@/lib/library/open5eImport";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
 /** An armour kind goes only on an item of that type: a shield's bonus on a "armor" row, or body armour on a ring, would wear as something it is not. */
@@ -42,7 +43,8 @@ export function generatedItemPayload(result: ItemAiGenerated, campaignId: string
     description: result.description ? toTiptapJson(result.description) : "",
     mundane_description: result.mundane_description ? toTiptapJson(result.mundane_description) : null,
     source: "Grimoire:AI",
-    tags: result.tags ?? [],
+    tags: withLauncherAmmoTag(result.tags ?? [], result.properties ?? [], result.name),
+    is_ration: isRationName(result.name) && result.item_type === "provision",
     image_url: result.image_url ?? null,
     image_focal_point: null,
     curse_description: result.curse_description ?? null,

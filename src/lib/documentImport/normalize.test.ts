@@ -382,6 +382,14 @@ describe("mapExtractedItem", () => {
     expect(mapExtractedItem({ name: "Orb of Stars", item_type: "wondrous_item" }, CAMPAIGN_ID, PROVENANCE).row.worn_slot).toBeNull();
   });
 
+  // Bug caught: an imported "Hand Crossbow" with the ammunition property got no ammo tag, so it fired "any" ammunition once names stopped being read (#1305).
+  it("tags an imported launcher with its ammunition and flags Rations as a ration", () => {
+    expect(mapExtractedItem({ name: "Hand Crossbow", item_type: "weapon", properties: ["ammunition"] }, CAMPAIGN_ID, PROVENANCE).row.tags).toEqual(["bolt"]);
+    expect(mapExtractedItem({ name: "Dagger", item_type: "weapon", properties: ["finesse"] }, CAMPAIGN_ID, PROVENANCE).row.tags).toEqual([]);
+    expect(mapExtractedItem({ name: "Rations (1 day)", item_type: "provision" }, CAMPAIGN_ID, PROVENANCE).row.is_ration).toBe(true);
+    expect(mapExtractedItem({ name: "Honey Cake", item_type: "provision" }, CAMPAIGN_ID, PROVENANCE).row.is_ration).toBe(false);
+  });
+
   // Regression, kept at the mapper level rather than only on `resolveEnum`:
   // "very rare" contains "rare" and "uncommon" contains "common", so a
   // first-match scan silently downgraded both. The helper is covered in

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchOpen5eItems, magicArmorMechanics, magicWeaponMechanics, mapOpen5eV2Armor, mapOpen5eV2Weapon, mapOpen5eV2MagicItem } from "@/lib/library/open5eImport";
+import { fetchOpen5eItems, isRationName, launcherAmmoTag, withLauncherAmmoTag, magicArmorMechanics, magicWeaponMechanics, mapOpen5eV2Armor, mapOpen5eV2Weapon, mapOpen5eV2MagicItem } from "@/lib/library/open5eImport";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -93,6 +93,43 @@ describe("weapon mastery extraction", () => {
     };
     expect(mapOpen5eV2MagicItem(boots, new Map()).worn_slot).toBe("feet");
     expect(mapOpen5eV2MagicItem({ ...boots, name: "Orb of Dragonkind" }, new Map()).worn_slot).toBeNull();
+  });
+});
+
+describe("launcher ammo tags and rations, read once at import (#1305)", () => {
+  it.each([
+    ["Longbow", "arrow"], ["Shortbow", "arrow"], ["Light Crossbow", "bolt"], ["Hand Crossbow", "bolt"], ["Sling", "bullet"], ["Blowgun", "needle"],
+  ])("%s fires %s", (name, tag) => expect(launcherAmmoTag(name)).toBe(tag));
+
+  it("names no ammunition for a launcher it does not know", () => expect(launcherAmmoTag("Hand Cannon")).toBeNull());
+
+  // Bug caught: a Longbow imported with the ammunition property and no ammo tag, so the name-free weaponAmmoTag took it for "any" ammunition.
+  it("adds the launcher's tag to a weapon with the ammunition property, keeping tags already there", () => {
+    expect(withLauncherAmmoTag(["magic"], ["ammunition"], "Longbow")).toEqual(["magic", "arrow"]);
+    expect(withLauncherAmmoTag([], ["ammunition"], "Longbow of Warning")).toEqual(["arrow"]);
+    expect(withLauncherAmmoTag(["bolt"], ["ammunition"], "Longbow")).toEqual(["bolt"]);
+    expect(withLauncherAmmoTag([], ["finesse"], "Hand Crossbow")).toEqual([]);
+  });
+
+  it("tags an imported Longbow and a magic Longbow (+1) arrow", () => {
+    const base = {
+      key: "srd-2024_longbow", name: "Longbow", document: srd2024Document,
+      properties: [{ property: { name: "Ammunition", type: null }, detail: "Range 150/600; Arrow" }],
+      damage_type: { name: "Piercing", key: "piercing" }, damage_dice: "1d8", range: 150, long_range: 600, is_simple: false, is_improvised: false,
+    };
+    expect(mapOpen5eV2Weapon(base).tags).toEqual(["arrow"]);
+    const magic = {
+      key: "srd-2024_longbow-plus-1", name: "Longbow (+1)", desc: "", category: { name: "Weapon", key: "weapon" }, rarity: { name: "Uncommon", key: "uncommon" },
+      weapon: { key: base.key, name: "Longbow", properties: base.properties, damage_type: base.damage_type, damage_dice: "1d8", is_simple: false, is_improvised: false },
+      armor: null, weight: null, cost: null, requires_attunement: false, attunement_detail: null, document: srd2024Document,
+    };
+    expect(mapOpen5eV2MagicItem(magic, new Map([[base.key, base]])).tags).toEqual(["arrow"]);
+  });
+
+  // Bug caught: the old "Rations" name rule dropped with no flag in its place, so an imported Rations stopped feeding the road.
+  it("reads a name starting Rations as a ration, and no other", () => {
+    expect(isRationName("Rations (1 day)")).toBe(true);
+    expect(isRationName("Iron Rations")).toBe(false);
   });
 });
 

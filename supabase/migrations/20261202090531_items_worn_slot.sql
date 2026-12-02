@@ -9,7 +9,7 @@
 --    right place: one column on `items` and one on `library_items`, the rows that describe the item.
 -- 3. What does it replace? The slot-id tags, removed below in the same change, and the runtime name and word
 --    matching. The words are read once more, here, to fill the column; from now on an import sets the column from
---    the name once (src/lib/library/slotTags.ts) and the item editor sets it with a select.
+--    the name once (`deriveWornSlot`, src/lib/inventory/wornSlot.ts) and the item editor sets it with a select.
 --
 -- Body armour and rings keep going by `item_type` (armor, ring): those are already data.
 -- An item matching more than one slot takes the first in the doll's order, so a "Winter Cloak" also tagged as

@@ -133,6 +133,15 @@ describe("rarity, budget and adjustments", () => {
     expect(errors(raw({ mechanics: [{ kind: "teleport" }] }), ctx()).join(" ")).toContain("unknown kind");
     expect(errors(raw({ mechanics: [{ kind: "healing", dice: "lots" }] }), ctx()).join(" ")).toContain("cannot be read");
   });
+  it("sets where a new wondrous item is worn from its words, once, in the draft (approve copies it to the row)", () => {
+    expect(draft(raw({ mechanics: [] }, { item_type: "wondrous_item", name: "Cloak of Embers" }), ctx()).item.new?.worn_slot).toBe("shoulders");
+    expect(draft(raw({ mechanics: [] }, { item_type: "wondrous_item", name: "Singing Bird" }), ctx()).item.new?.worn_slot).toBeNull();
+  });
+  it("marks only a provision named Rations as a ration", () => {
+    expect(draft(raw({ mechanics: [] }, { item_type: "provision", name: "Rations (1 day)" }), ctx({ discipline: "cooking" })).item.new?.is_ration).toBe(true);
+    expect(draft(raw({ mechanics: [] }, { item_type: "provision", name: "Honey Cake" }), ctx({ discipline: "cooking" })).item.new?.is_ration).toBe(false);
+    expect(draft(raw({ mechanics: [] }, { item_type: "gear", name: "Rations Ledger" }), ctx({ discipline: "smithing" })).item.new?.is_ration).toBe(false);
+  });
   it("checks base stats of a new item", () => {
     const c = ctx({ discipline: "smithing" });
     expect(errors(raw({ mechanics: [] }, { item_type: "weapon", damage_dice: "2d8", damage_type: "slashing" }), c).join(" ")).toContain("at most 12");

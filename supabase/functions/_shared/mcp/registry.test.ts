@@ -6,6 +6,7 @@ import {
   fullColumns,
   IMAGE_WHICH_VALUES,
   IMAGEABLE_TYPES,
+  resolveItemWornSlot,
 } from "./registry.ts";
 import { ITEM_RARITIES, ITEM_TYPES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
 import { MONSTER_SIZES, MONSTER_TYPES } from "@/types/monster.types";
@@ -161,5 +162,32 @@ describe("party_member derived fields", () => {
   it("offers no writable proficiency_bonus: the column is dropped, so a write is rejected by PostgREST", () => {
     expect(def.create?.fields ?? {}).not.toHaveProperty("proficiency_bonus");
     expect(describeCreatableFields()).not.toContain("proficiency_bonus");
+  });
+});
+
+describe("item worn_slot and is_ration over MCP (#1305)", () => {
+  const ctx = {} as Parameters<typeof resolveItemWornSlot>[0];
+  const write = (fields: Record<string, unknown>, existing: { id: string } | null = null) => resolveItemWornSlot(ctx, fields, existing);
+
+  it("offers the seven slots plus none, and the ration flag, on create", () => {
+    const fields = ENTITY_REGISTRY.item.create!.fields;
+    expect(fields.worn_slot!.values).toEqual(["head", "neck", "shoulders", "hands", "waist", "feet", "clothes", "none"]);
+    expect(fields.is_ration!.type).toBe("boolean");
+  });
+
+  it("derives the slot on create when the caller names none (a Cloak made over MCP never reached the doll)", async () => {
+    expect((await write({ name: "Cloak of Embers", item_type: "wondrous_item" })).worn_slot).toBe("shoulders");
+  });
+
+  it("keeps a slot the caller names, even against the name", async () => {
+    expect((await write({ name: "Cloak of Embers", item_type: "wondrous_item", worn_slot: "neck" })).worn_slot).toBe("neck");
+  });
+
+  it("stores none as null, so a slot can be cleared", async () => {
+    expect((await write({ name: "Cloak", worn_slot: "none" }, { id: "i1" })).worn_slot).toBeNull();
+  });
+
+  it("does not derive on update, which would rewrite a slot the DM left alone", async () => {
+    expect("worn_slot" in (await write({ name: "Cloak of Embers" }, { id: "i1" }))).toBe(false);
   });
 });

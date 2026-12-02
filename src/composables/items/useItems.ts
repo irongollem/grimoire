@@ -300,6 +300,8 @@ export function useCustomizeLibraryItem() {
       image_url: item.image_url,
       image_focal_point: item.image_focal_point,
       is_arcane_focus: item.is_arcane_focus,
+      worn_slot: item.worn_slot,
+      is_ration: item.is_ration,
       curse_description: item.curse_description,
       mundane_description: item.mundane_description,
       mundane_image_url: item.mundane_image_url,
