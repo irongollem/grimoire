@@ -17,11 +17,11 @@
 -- maintainer's own homebrew rows, named here by id; on any other database those ids match nothing. A DM's own
 -- Moon-like subclass gets the rule by adding the effect in the feature editor, whatever the subclass is called.
 
+-- `provenance.imported` is left as it is: the row then differs from what the import last wrote, which is what keeps a
+-- re-import from writing its own mechanics (without the unlock) back over it (importBaseline.ts).
 create or replace function pg_temp.unlock_row(p_id uuid, p_system text) returns void language sql as $$
   update public.class_features f
-     set mechanics = next.mechanics,
-         provenance = case when f.provenance #> '{imported,mechanics}' = f.mechanics
-                           then jsonb_set(f.provenance, '{imported,mechanics}', next.mechanics) else f.provenance end
+     set mechanics = next.mechanics
     from (select jsonb_set(coalesce(x.mechanics, '{}'::jsonb), '{passive}',
                  (case when jsonb_typeof(x.mechanics -> 'passive') = 'array' then x.mechanics -> 'passive' else '[]'::jsonb end)
                  || jsonb_build_array(jsonb_build_object('kind', 'unlocks', 'system', p_system))) as mechanics
