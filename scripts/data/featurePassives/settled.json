@@ -1,0 +1,20 @@
+{
+ "3253247c-19a1-4ee6-ae3b-681862b59195": {
+  "verdict": "effects",
+  "passive": [
+   { "kind": "d20_mode", "test": { "roll": "check", "abilities": ["str"] }, "mode": "advantage", "when": { "toggle": "rage" } },
+   { "kind": "d20_mode", "test": { "roll": "save", "abilities": ["str"] }, "mode": "advantage", "when": { "toggle": "rage" } }
+  ],
+  "evidence": "While active, your Rage follows the rules below.",
+  "unsaid": "The resistance to bludgeoning, piercing and slashing is not written here: the rage toggle puts the Raging condition on the creature, and conditionEffects.ts gives that condition the resistance. Writing it here too would count it twice."
+ },
+ "6b92a88a-f9f1-490a-b86b-d14a05da4651": {
+  "verdict": "effects",
+  "passive": [
+   { "kind": "d20_mode", "test": { "roll": "check", "abilities": ["str"] }, "mode": "advantage", "when": { "toggle": "rage", "armor": "not_heavy" } },
+   { "kind": "d20_mode", "test": { "roll": "save", "abilities": ["str"] }, "mode": "advantage", "when": { "toggle": "rage", "armor": "not_heavy" } }
+  ],
+  "evidence": "You have advantage on Strength checks and Strength saving throws.",
+  "unsaid": "The resistance is not written here: the Raging condition the toggle imposes already gives it (conditionEffects.ts)."
+ }
+}
