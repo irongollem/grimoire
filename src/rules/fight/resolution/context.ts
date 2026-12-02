@@ -117,6 +117,12 @@ export interface ResolutionContext {
    */
   coverFor?(attacker: RunCombatant, target: RunCombatant): Cover | null;
   /**
+   * What the Flanking rule says of a melee attack by `attacker` on `target` (`flankingOffer`): the ally the map shows opposite it, "unknown"
+   * where there is no map position to read (the roll then offers the advantage to tick), or undefined. Absent when the table has the rule off
+   * or the context cannot tell, so a roll is as it always was.
+   */
+  flankingFor?(attacker: RunCombatant, target: RunCombatant): { ally: string } | "unknown" | undefined;
+  /**
    * The faction of the creature with this instance id, as the fight holds it now, or null when it is not in the fight.
    * It is how "you or your allies" is told (a condition that ends when the source's side damages the bearer). Absent
    * where the context cannot tell sides: then only the source creature itself counts as its side.

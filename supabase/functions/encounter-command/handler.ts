@@ -34,6 +34,7 @@ import { fightXp, type FightXpAward } from "../../../src/rules/fight/fightXp.ts"
 import { startedFromRound, type FightEffect, type FightState } from "../../../src/rules/fight/fightState.ts";
 import type { GearWrite, ThrownDrop } from "../../../src/rules/fight/pcAttacks/gear.ts";
 import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
+import type { TableRules } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import type { FightMap } from "../../../src/rules/fight/terrain/battleMap.ts";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe.ts";
 import { FightCommandError } from "./commandError.ts";
@@ -306,6 +307,8 @@ export interface LoadedFight {
   randomizeInitiativeEachRound: boolean;
   /** The campaign uses the Experience Points rule: ending a fight gives its XP (#1021 row 27). */
   xpLevelling: boolean;
+  /** The optional rules the fight reads beyond those above (`tableRulesOf`): Flanking decides a melee attack's advantage. */
+  rules: TableRules;
   monsters: Monster[];
   npcs: NpcListRow[];
 }
@@ -472,6 +475,7 @@ function buildState(loaded: LoadedFight, row: StateSource): FightState {
     events: loaded.events,
     eventsFired: row.events_fired,
     pendingEvents: row.pending_events,
+    rules: loaded.rules,
   };
 }
 
@@ -601,7 +605,7 @@ async function attempt(
     if (map === undefined) map = await deps.loadFightMap(request.encounterId);
     if (standIns === null) standIns = await deps.loadStandIns();
     return {
-      fightDeps, sources, players, map, standIns, factions: loaded.factions, rollDie: dice.rollDie, spells, spellsListed, posted: rolls, spent,
+      fightDeps, sources, players, map, standIns, factions: loaded.factions, rules: loaded.rules, rollDie: dice.rollDie, spells, spellsListed, posted: rolls, spent,
       judgeNote: played === null ? notes.ask : (key, request) => played.tape.note(key, () => notes.ask(key, request)),
       ...(played === null ? {} : { askPlayed: played.ask }),
     };

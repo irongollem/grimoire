@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerEncounterMapView from "./PlayerEncounterMapView.vue";
 
 // A 1000px image of 20 cells is 50px a square at scale 1; the host sits at the page origin in jsdom.
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 const h = vi.hoisted(() => ({
   phone: true,
   isMapLive: false,
@@ -74,7 +76,11 @@ vi.mock("@/composables/locations/useLocations", async () => {
   // The player-safe projection: only the place asked for, by id. No `is_battle_map`: a calibrated grid is enough to
   // play (#1125 decision 14).
   return {
-    usePlayerVisibleLocation: (id: unknown) => ({ data: computed(() => places[unref(id) as string] ?? null) }),
+    usePlayerVisibleLocation: (id: unknown) => ({
+      data: computed(() => places[unref(id) as string] ?? null),
+      isError: computed(() => false),
+      isLoading: computed(() => false),
+    }),
   };
 });
 vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => {
@@ -154,9 +160,9 @@ function combatant(id: string, name: string, x: number, y: number, extra: Record
   };
 }
 
-function setLive(activeId: string, locationId = "loc-1") {
+function setLive(activeId: string, locationId = "loc-1", structure: Record<string, unknown> = {}) {
   (live.value as { value: unknown }).value = {
-    id: "enc-1", location_id: locationId, current_round: 3, active_combatant_index: 0, active_combatant_instance_id: activeId,
+    id: "enc-1", location_id: locationId, ...structure, current_round: 3, active_combatant_index: 0, active_combatant_instance_id: activeId,
     combatants_live: [combatant("p-m1", "Wren", 2, 2, { movement_used: 0 }), combatant("g1", "Goblin", 10, 10)],
     magical_darkness: [], fog_mask: null, faction_colors: [],
   };
@@ -268,6 +274,28 @@ describe("what the phone shows of the map (epic #1133)", () => {
 
   // A fight in a room with no map of its own is drawn, and remembered, on its site's plan: the DM's screen writes the
   // memory under the site, so reading it under the room would show the phone a map that never lifts.
+  it("opens on the site's plan when the room is withheld from the player, and says so when the site is too (#1383)", () => {
+    const room = places["room-1"];
+    delete places["room-1"]; // the room is not listed for this player; only the state's structure names its site
+    try {
+      setLive("p-m1", "room-1", { location_type: "room", location_parent_id: "loc-1" });
+      const open = mountView();
+      expect(open.text()).not.toContain("Loading location");
+      expect(sightMock.memoryArgs).toEqual({ campaign: "c1", place: "loc-1" });
+      expect(open.find("[data-testid='fog']").exists()).toBe(true);
+      expect(open.text()).not.toContain("hasn't shared");
+      const site = places["loc-1"];
+      delete places["loc-1"];
+      try {
+        expect(mountView().text()).toContain("The DM hasn't shared this map yet.");
+      } finally {
+        places["loc-1"] = site;
+      }
+    } finally {
+      places["room-1"] = room;
+    }
+  });
+
   it("reads the memory of the site's map for a fight set in a room without a map of its own", () => {
     setLive("p-m1", "room-1");
     const wrapper = mountView();

@@ -251,3 +251,56 @@ describe("Archery: a bonus to attack rolls made with ranged weapons", () => {
     expect(entryWeapon({ structured: {} })).toBeUndefined();
   });
 });
+
+describe("Flanking (DMG 2014 ch. 8, the optional rule)", () => {
+  const poisoned = [{ name: "Poisoned" }];
+
+  // Bug caught: the ally the map found not turned into advantage, or its name left out of the reason the table reads.
+  it("gives a melee attack advantage and names the ally", () => {
+    const answer = attackRollMode({ ...base, attackerConditions: [], targetConditions: [], flanking: { ally: "Brenna" } });
+    expect(answer.mode).toBe("advantage");
+    expect(answer.reasons).toEqual(["Flanking: Brenna"]);
+  });
+
+  it("is nothing at all when the rule is off (no flanking given)", () => {
+    expect(attackRollMode({ ...base, attackerConditions: [], targetConditions: [] }).mode).toBe("normal");
+  });
+
+  // Bug caught: flanking applied to a ranged attack, which the rule does not cover ("melee attack rolls").
+  it("does not help a ranged attack", () => {
+    expect(attackRollMode({ ...base, delivery: "ranged", withinFiveFeet: false, attackerConditions: [], targetConditions: [], flanking: { ally: "Brenna" } }).mode).toBe("normal");
+  });
+
+  // PHB 2014 ch. 7: one advantage and one disadvantage cancel, so a Poisoned flanker rolls straight.
+  it("cancels against disadvantage from another source", () => {
+    const answer = attackRollMode({ ...base, attackerConditions: poisoned, targetConditions: [], flanking: { ally: "Brenna" } });
+    expect(answer.mode).toBe("normal");
+    expect([...answer.reasons].sort()).toEqual(["Flanking: Brenna (advantage)", "Poisoned (disadvantage)"]);
+  });
+
+  it("does not stack with another advantage", () => {
+    expect(attackRollMode({ ...base, attackerConditions: [], targetConditions: [{ name: "Stunned" }], flanking: { ally: "Brenna" } }).mode).toBe("advantage");
+  });
+
+  // With no positions to read the advantage is only offered: the answer stays straight, and accepting the offer makes it advantage.
+  it("offers the advantage to tick when no places are known, and applies it once accepted", () => {
+    const asked = attackAnswer({ ...base, attacker: { conditions: [] }, target: { conditions: [] }, flanking: "unknown" });
+    expect(asked.mode).toBe("normal");
+    expect(asked.offers.map((o) => o.source.label)).toEqual(["Flanking"]);
+    const taken = attackAnswer({ ...base, attacker: { conditions: [] }, target: { conditions: [] }, flanking: "unknown", accepted: asked.offers });
+    expect(taken.mode).toBe("advantage");
+    expect(taken.offers).toEqual([]);
+  });
+
+  it("offers nothing for a ranged attack, or when the rule is off", () => {
+    expect(attackAnswer({ ...base, delivery: "ranged", withinFiveFeet: false, attacker: { conditions: [] }, target: { conditions: [] }, flanking: "unknown" }).offers).toEqual([]);
+    expect(attackAnswer({ ...base, attacker: { conditions: [] }, target: { conditions: [] } }).offers).toEqual([]);
+  });
+
+  // The map's answer and the person's tick are one source: the roll is advantage once, not twice.
+  it("counts the map's ally and an accepted offer once", () => {
+    const offered = attackAnswer({ ...base, attacker: { conditions: [] }, target: { conditions: [] }, flanking: "unknown" }).offers;
+    const answer = attackAnswer({ ...base, attacker: { conditions: [] }, target: { conditions: [] }, flanking: { ally: "Brenna" }, accepted: offered });
+    expect(reasonLabels(answer.reasons, answer.mode)).toHaveLength(1);
+  });
+});

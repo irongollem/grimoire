@@ -34,8 +34,8 @@
         </div>
       </dl>
 
-      <div v-if="member.conditions.length" class="flex flex-wrap items-center gap-1.5">
-        <PlayerConditions :member="member" @roll="lastRoll = { ...$event }" />
+      <div v-if="member.conditions.length || activeEffectsOf(member).length" class="flex flex-wrap items-center gap-1.5">
+        <PlayerConditions :member="member" effects="detail" @roll="lastRoll = { ...$event }" />
       </div>
 
       <RouterLink :to="{ name: 'play-character' }" class="hearth-link">Full character sheet</RouterLink>
@@ -50,6 +50,7 @@ import HearthSection from "./HearthSection.vue";
 import PlayerConditions from "@/components/player/PlayerConditions.vue";
 import PlayerHpControls from "@/components/player/PlayerHpControls.vue";
 import RollToast, { type RollToastResult } from "@/components/common/feedback/RollToast.vue";
+import { activeEffectsOf } from "@/rules/activeEffects";
 import { useMemberVitals } from "@/composables/party/useMemberVitals";
 import type { PartyMember } from "@/types/party.types";
 

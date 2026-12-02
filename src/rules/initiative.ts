@@ -70,6 +70,8 @@ export type InitiativeCreature = InitiativeSource & {
   /** What the custom rules of its table do to it now (`ruleExtrasOf`): a level of a tracker that gives disadvantage on checks reaches the roll. */
   rules?: D20Creature["rules"];
   trackers?: D20Creature["trackers"];
+  /** How burdened it is under the Encumbrance rule (`D20Creature.burden`): Heavily encumbered gives disadvantage on a Dexterity check, and so on initiative. */
+  burden?: D20Creature["burden"];
 };
 
 /**
@@ -89,7 +91,7 @@ export function initiativeRoll(c: InitiativeCreature, ruleset: RulesetKey, picks
   if (ruleset === "2024" && c.surprised === true) situation.push(situational("surprised", "Surprised", "disadvantage", { roll: "initiative" }));
   situation.push(...pickedModes({ dm: picks.dmMode, player: picks.playerMode }));
   const ctx = { ruleset, test: { roll: "initiative" }, situation } as const;
-  const withoutFeatures: D20Creature = { conditions: c.conditions, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores, toggles: c.toggles, items: c.items, wearing: c.wearing, rules: c.rules, trackers: c.trackers };
+  const withoutFeatures: D20Creature = { conditions: c.conditions, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores, toggles: c.toggles, items: c.items, wearing: c.wearing, rules: c.rules, trackers: c.trackers, burden: c.burden };
   const answer = askD20(d20Subject({ ...withoutFeatures, features: c.features }), ctx);
   const unbaked = c.features === undefined || c.features.length === 0 ? answer.bonus : askD20(d20Subject(withoutFeatures), ctx).bonus;
   return { ...answer, modifier: initiativeModifier(c) + unbaked };

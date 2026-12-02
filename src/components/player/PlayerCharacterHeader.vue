@@ -280,6 +280,7 @@
 
 <script setup lang="ts">
 import { characterSenses, formatSenses } from "@/rules/characterSenses";
+import { ruleExtrasOf } from "@/rules/ruleEffects";
 import { useMemberSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { ref, computed, nextTick, type ComponentPublicInstance } from "vue";
 import { IconAdd, IconStar } from '@/lib/icons';
@@ -359,7 +360,7 @@ const speciesName = computed(() =>
 // Species darkvision and the character's own senses field, the better of each (what the map reads too).
 const { features: speciesFeatures } = useMemberSpeciesGrants(() => props.member);
 const sensesText = computed(() =>
-  formatSenses(characterSenses({ features: speciesFeatures.value, ruleset: props.member.ruleset, senses: props.member.senses })),
+  formatSenses(characterSenses({ features: speciesFeatures.value, ruleset: props.member.ruleset, senses: props.member.senses, rules: ruleExtrasOf(props.member.rule_effects).rules })),
 );
 
 const campaignStore = useCampaignStore();

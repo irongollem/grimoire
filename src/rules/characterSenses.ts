@@ -3,6 +3,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import { subjectOf } from "@/rules/features/classEngine";
 import { resolveSenses } from "@/systems/dnd5e/engine/resolve";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
+import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
 
 /** Feet per sense; 0 means the character does not have it. */
 export type SenseRanges = Record<SenseType, number>;
@@ -13,17 +14,21 @@ export type CharacterSenses = SenseRanges & { devilsSight: number };
 /**
  * What a character perceives beyond ordinary sight, in feet per sense: the better of what its features grant (the
  * species' and subrace's trait rows carry `sense` effects, #911 wave 3a) and what the character's own senses field
- * lists (items, spells). The two sources do not add up: 5e takes the larger range, never the sum.
+ * lists (items, spells), and what lasts on it. The sources do not add up: 5e takes the larger range, never the sum.
  */
 export function characterSenses(input: {
   /** The features whose `sense` effects count (a species' traits); none for a creature that has none. */
   features?: readonly EngineFeature[] | null;
   ruleset: RulesetKey;
   senses: string | null | undefined;
+  /** What the table's rules and what lasts on the character do to it (`ruleExtrasOf(member.rule_effects).rules`): Darkvision, cast on it, is one. */
+  rules?: readonly Sourced[];
 }): CharacterSenses {
   const out = { ...senseRanges(input.senses), devilsSight: devilsSightRange(input.senses) };
-  if (input.features && input.features.length > 0) {
-    const granted = resolveSenses(subjectOf(input.features, 0), { ruleset: input.ruleset }).value;
+  const features = input.features ? input.features : [];
+  const hasRules = input.rules !== undefined && input.rules.length > 0;
+  if (features.length > 0 || hasRules) {
+    const granted = resolveSenses({ ...subjectOf(features, 0), ...(hasRules ? { extra: input.rules } : {}) }, { ruleset: input.ruleset }).value;
     for (const sense of SENSE_TYPES) out[sense] = Math.max(out[sense], granted[sense] ?? 0);
     out.devilsSight = Math.max(out.devilsSight, granted.devils_sight ?? 0);
   }

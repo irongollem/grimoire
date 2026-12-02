@@ -6,6 +6,8 @@ import type { PartyMember } from "@/types/party.types";
 
 const classes = vi.hoisted(() => ({ rows: undefined as unknown[] | undefined }));
 const hpState = vi.hoisted(() => ({ known: true }));
+const rule = vi.hoisted(() => ({ slow: false }));
+vi.mock("@/composables/rules/useOptionalRules", async () => { const { computed } = await import("vue"); return { useIsRuleEnabled: (key: string) => computed(() => key === "slow_natural_healing" && rule.slow) }; });
 
 vi.mock("@/composables/party/useHpMax", async () => { const kit = await import("@/test/hpMaxFake"); return kit.hpMaxFake({ features: [kit.TOUGHNESS], known: () => hpState.known }); });
 vi.mock("@/composables/party/useCharacterClasses", () => ({
@@ -36,6 +38,7 @@ function sleep() {
 beforeEach(() => {
   classes.rows = undefined;
   hpState.known = true;
+  rule.slow = false;
 });
 
 // #1291 wave 2: the hit dice total is the levels spent on the class rows, so it is 0 until they load. A long rest
@@ -171,5 +174,62 @@ describe("RestDialog class resources line", () => {
   // Bug caught: the line was shown for any stored pool, so a character with Ki it never spent was told it was restored.
   it("is not shown when nothing is spent", () => {
     expect(linesOf({})).not.toContain("All class resources");
+  });
+});
+
+// Slow Natural Healing (DMG, #911 wave 10b): a long rest heals nothing by itself; its hit dice are spent as a short rest's are.
+describe("RestDialog under Slow Natural Healing", () => {
+  const sleepSlow = (over: Record<string, unknown> = {}, mode: "short" | "long" = "long") => {
+    classes.rows = [cls("c1", "Fighter", 4, 2)];
+    return mount(RestDialog, {
+      props: { member: { ...member, ...over } as unknown as PartyMember, mode, effectiveSpellSlots: [] },
+      global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+    });
+  };
+  const button = (w: ReturnType<typeof sleepSlow>, text: string) => w.findAll("button").find((b) => b.text().includes(text));
+
+  // Bug caught: the rule on, and the long rest still promising full hit points and offering no dice.
+  it("says the rest gives no hit points itself and offers the hit dice roll", () => {
+    rule.slow = true;
+    const w = sleepSlow();
+    expect(w.text()).toContain("You regain no hit points from the rest itself.");
+    expect(w.text()).not.toContain("Full HP restored");
+    expect(button(w, "Roll d10")).toBeDefined();
+  });
+
+  // Bug caught: the rule off changing a long rest (dice offered, or the full-heal line gone).
+  it("leaves a long rest as it was when the rule is off", () => {
+    const w = sleepSlow();
+    expect(w.text()).toContain("Full HP restored");
+    expect(w.text()).not.toContain("no hit points from the rest itself");
+    expect(button(w, "Roll d10")).toBeUndefined();
+  });
+
+  // Bug caught: the dice spent at the end of a long rest healing nothing, or the rest still healing "full".
+  it("heals only what the dice gave, and sends the dice spent", async () => {
+    rule.slow = true;
+    const w = sleepSlow();
+    await button(w, "Roll d10")?.trigger("click");
+    await flushPromises();
+    await button(w, "Sleep")?.trigger("click");
+    const [, hitDice, healing] = w.emitted("confirm")?.[0] ?? [];
+    expect(hitDice).toEqual({ c1: 1 });
+    expect(healing).toBe(5);
+  });
+
+  // Bug caught: a rest with no dice rolled still reading as a full heal.
+  it("heals nothing when no die was rolled", async () => {
+    rule.slow = true;
+    const w = sleepSlow();
+    await button(w, "Sleep")?.trigger("click");
+    const [, hitDice, healing] = w.emitted("confirm")?.[0] ?? [];
+    expect(hitDice).toEqual({});
+    expect(healing).toBe(0);
+  });
+
+  // Bug caught: the recovered-dice sentence counted dice before the rest spent them (4 levels, 2 used, 1 rolled: 2014 gives back half of 4).
+  it("counts the dice given back after the ones spent", () => {
+    rule.slow = true;
+    expect(sleepSlow().text()).toMatch(/regain 2 expended hit\s+dice/);
   });
 });

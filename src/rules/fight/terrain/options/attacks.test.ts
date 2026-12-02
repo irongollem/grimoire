@@ -23,6 +23,29 @@ describe("rule 1: attack", () => {
     expect(o?.summary).toBe("Attack Fresco with Greatclub from where Ogre stands");
   });
 
+  // DMG 2014 ch. 8 "Flanking": Brute (the Ogre's side) stands east of Fresco at (4,0). With the rule on the Ogre walks to (2,0), the square
+  // opposite him; (2,-1) and (2,1) are as near but are on a neighbouring side. Without it the top row wins the tie, as before.
+  // Bug caught: the rule on but the square chosen as ever, so advantage was never sought.
+  it("goes to the square opposite an ally when the table plays with Flanking, and says so", () => {
+    const combatants = [ogre(), fresco(3, 0), creature("brute", "Brute", "m", 4, 0)];
+    const flanking = find(run({ combatants, flanking: true }), "attack:actions:Greatclub:fresco");
+    expect(flanking?.destination).toEqual({ x: 2, y: 0 });
+    expect(flanking?.attack?.flankedBy).toBe("Brute");
+    expect(flanking?.summary).toContain("flanking with Brute");
+    const plain = find(run({ combatants }), "attack:actions:Greatclub:fresco");
+    expect(plain?.destination).toEqual({ x: 2, y: -1 });
+    expect(plain?.attack?.flankedBy).toBeUndefined();
+  });
+
+  it("does not seek a flank for a ranged attack", () => {
+    const bow: UsableAttack = { list: "actions", entry: attackEntry("Shortbow", { delivery: "ranged", range: { normal: 60 } }) };
+    // The Ogre already stands beside Fresco with Brute opposite: a melee swing from here would flank, a shot does not.
+    const o = find(run({ combatants: [ogre(2, 0), fresco(3, 0), creature("brute", "Brute", "m", 4, 0)], attacks: [bow], flanking: true }), "attack:actions:Shortbow:fresco");
+    expect(o?.attack?.flankedBy).toBeUndefined();
+    const melee = find(run({ combatants: [ogre(2, 0), fresco(3, 0), creature("brute", "Brute", "m", 4, 0)], flanking: true }), "attack:actions:Greatclub:fresco");
+    expect(melee?.attack?.flankedBy).toBe("Brute");
+  });
+
   it("prefers the square that provokes nothing over a nearer-looking one that does", () => {
     // Ogre (0,0). Chicory (0,1) is beside it with her reaction free. Fresco (2,0). The squares one step away that touch
     // Fresco are (1,-1), (1,0), (1,1). Chicory's reach covers (1,0) and (1,1) (touching her square), but stepping to (1,-1)

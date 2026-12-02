@@ -49,6 +49,9 @@ import { ownRecord } from "../_shared/fightSpells";
 import type { AppliedCondition } from "../../../src/types/condition.types";
 import type { ExploreParty } from "../../../src/types/exploreParty.types";
 import { hiddenCondition } from "../../../src/rules/fight/stances";
+import { NO_TABLE_RULES, type TableRules } from "../../../src/systems/dnd5e/optionalRules/tableRules";
+import { applyFightCommand } from "../../../src/rules/fight/fightCommands";
+import { fight as fightOf } from "../../../src/rules/fight/fightTestKit";
 
 function row(over: Partial<FightRow> = {}): FightRow {
   return {
@@ -170,6 +173,10 @@ function harness(
     sessions?: string[];
     /** The campaign uses the Experience Points rule. */
     xpLevelling?: boolean;
+    /** The table plays with the Flanking rule. */
+    flanking?: boolean;
+    /** The table's other fight rules (massive damage, morale, lingering injuries). */
+    rules?: Partial<TableRules>;
     /** The roster `buildRoster` answers with; the standard one when absent. */
     roster?: { combatants: RunCombatant[]; legendaryCaps?: Record<string, number> };
     /** The party members `buildRoster` accepts as the played one; any when absent. */
@@ -227,6 +234,7 @@ function harness(
         ruleset: options.ruleset ?? "2014",
         randomizeInitiativeEachRound: false,
         xpLevelling: options.xpLevelling ?? false,
+        rules: { ...NO_TABLE_RULES, flanking: options.flanking ?? false, ...options.rules },
         monsters: [],
         npcs: [],
       };
@@ -6548,5 +6556,103 @@ describe("events with effects", () => {
     ]) {
       expect(validateRequest({ ...ok, commands: [command] }).commands).toHaveLength(1);
     }
+  });
+});
+
+describe("Flanking and Encumbrance on the server (#911 wave 10b)", () => {
+  /** A wolf at (1,1) bites a victim at (2,1); a pack mate stands wherever `mateAt` says, or is not there. */
+  const flankField = (mateAt: { x: number; y: number } | null, over: { wolf?: Partial<RunCombatant>; mate?: Partial<RunCombatant>; victim?: RunCombatant } = {}) =>
+    row({
+      combatants_live: [
+        combatant("wolf", { monster_id: "m-wolf", faction_id: "m", hp: 11, max_hp: 11, initiative: 12, position: { x: 1, y: 1 }, ...over.wolf }),
+        over.victim ?? combatant("victim", { monster_id: "m-ox", faction_id: "p", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 2, y: 1 } }),
+        ...(mateAt === null ? [] : [combatant("mate", { monster_id: "m-wolf", faction_id: "m", hp: 11, max_hp: 11, initiative: 4, position: mateAt, ...over.mate })]),
+      ],
+    });
+  const bite = (targetId = "victim") => attack({ targetId });
+
+  // DMG 2014 ch. 8 "Flanking": the wolf and its mate are on opposite sides of the victim, so the bite has advantage: two d20s, 4 and 15, keep 15;
+  // 15 + 4 = 19 beats AC 13, and 1d6+2 with a 5 is 7 (40 -> 33).
+  // Bug caught: the rule ignored, a plain d20 of 4 (8) misses and the victim stays at 40.
+  it("gives a melee attack advantage from opposite an ally when the table plays with Flanking", async () => {
+    const h = harness(flankField({ x: 3, y: 1 }), { sources: SOURCES, flanking: true, dieFaces: [4, 15, 5] });
+    await runBatch(batch("b", bite()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(33);
+    expect(h.dieCalls).toBe(3);
+  });
+
+  // Bug caught: the table's rule flag not read, so every melee attack with an ally opposite had advantage.
+  it("fails if Flanking applies at a table that does not play with it", async () => {
+    const h = harness(flankField({ x: 3, y: 1 }), { sources: SOURCES, dieFaces: [4, 15, 5] });
+    await runBatch(batch("b", bite()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(40);
+    expect(h.dieCalls).toBe(1);
+  });
+
+  it("gives no advantage when the ally is beside the attacker and not opposite it, or cannot act", async () => {
+    const cases: [{ x: number; y: number }, Partial<RunCombatant>][] = [[{ x: 1, y: 0 }, {}], [{ x: 3, y: 1 }, { conditions: [{ name: "Stunned" }] }]];
+    for (const [mateAt, mate] of cases) {
+      const h = harness(flankField(mateAt, { mate }), { sources: SOURCES, flanking: true, dieFaces: [4, 15, 5] });
+      await runBatch(batch("b", bite()), h.deps);
+      expect(hpOf(stored(h), "victim")).toBe(40);
+    }
+  });
+
+  // Monsters flank a character as characters flank a monster. Nessa's chain mail and shield make AC 18: with advantage the d20s 2 and 20 keep the
+  // 20, a critical hit (2d6 = 3 + 4, + 2 = 9: 40 -> 31). Alone the 2 misses.
+  it("lets monsters flank a character too", async () => {
+    const nessa = pc("nessa", { hp: 40, max_hp: 40, faction_id: "p", position: { x: 2, y: 1 } });
+    const flanked = harness(flankField({ x: 3, y: 1 }, { victim: nessa }), { sources: SOURCES, players: NESSA_IN_PLATE, flanking: true, dieFaces: [2, 20, 3, 4] });
+    await runBatch(batch("b", bite("nessa")), flanked.deps);
+    expect(hpOf(stored(flanked), "nessa")).toBe(31);
+    const alone = harness(flankField(null, { victim: nessa }), { sources: SOURCES, players: NESSA_IN_PLATE, flanking: true, dieFaces: [2] });
+    await runBatch(batch("b", bite("nessa")), alone.deps);
+    expect(hpOf(stored(alone), "nessa")).toBe(40);
+  });
+
+  // Advantage and disadvantage cancel once, whatever their number (PHB 2014 ch. 7): the Poisoned wolf has disadvantage and flanking gives advantage, so one d20 (15 + 4 = 19) and 7 damage.
+  // Bug caught: flanking left out of the one composition, two d20s taken and the 4 kept.
+  it("cancels against disadvantage", async () => {
+    const h = harness(flankField({ x: 3, y: 1 }, { wolf: { conditions: [{ name: "Poisoned" }] } }), { sources: SOURCES, flanking: true, dieFaces: [15, 5] });
+    await runBatch(batch("b", bite()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(33);
+    expect(h.dieCalls).toBe(2);
+  });
+
+  // PHB 2014 ch. 5 "Variant: Encumbrance": Nessa heavily encumbered has disadvantage on a Dexterity saving throw: d20s 12 and 5 keep the 5, 5 + 2 = 7 fails DC 14 and takes all 2d6 = 7 (40 -> 33).
+  // Rule off (no burden on the sheets), the one 12 saves for half: 37.
+  it("rolls a heavily encumbered player's Dexterity save with disadvantage", async () => {
+    const fight = arena();
+    fight.combatants_live[1] = pc("nessa", { hp: 40, max_hp: 40 });
+    const save = { type: "resolve_save", attackerId: "wolf", list: "actions", action: "Burst", targetIds: ["nessa"] } as CommandRequest["commands"][number];
+    const heavy = harness(fight, { sources: SOURCES, players: { ...NESSA_IN_PLATE, burdens: { "pm-nessa": "heavily_encumbered" } }, dieFaces: [12, 5, 3, 4] });
+    await runBatch(batch("b", save), heavy.deps);
+    expect(hpOf(stored(heavy), "nessa")).toBe(33);
+    const light = harness(fight, { sources: SOURCES, players: NESSA_IN_PLATE, dieFaces: [12, 3, 4] });
+    await runBatch(batch("b", save), light.deps);
+    expect(hpOf(stored(light), "nessa")).toBe(37);
+  });
+});
+
+// #911 wave 10b: the optional rules' cards are made by `applyFightCommand`, which the server and the browser both run, so a hit reaches the
+// same waiting card with the same id on both. Bug caught: the server building its fight without the table's rules (no card at all), or
+// the two paths numbering a card differently, so a card the DM's screen shows is not the one the server saved.
+describe("the fight rules' waiting cards", () => {
+  const crowd = () => [pc("nessa", { hp: 30, max_hp: 30, initiative: 10, faction_id: "players" }), combatant("goblin", { hp: 10, max_hp: 10, initiative: 5, faction_id: "enemy" })];
+  const hit = { type: "adjust_hp", instanceId: "nessa", delta: -20, critical: true } as const;
+
+  it("saves the same cards, with the same ids, as the browser's own apply", async () => {
+    const rules: Partial<TableRules> = { massive_damage: true, lingering_injuries: true };
+    const h = harness(row({ combatants_live: crowd(), current_round: 1 }), { rules });
+    await runBatch(batch("m1", hit), h.deps);
+    const browser = applyFightCommand(fightOf(crowd(), [], { rules: { ...NO_TABLE_RULES, ...rules } }), hit, { monsters: [], npcs: [] }).state;
+    expect(stored(h).pending_events.map((p) => p.id)).toEqual(["rule:massive:nessa:0", "rule:lingering:nessa:0"]);
+    expect(stored(h).pending_events).toEqual(browser.pendingEvents);
+  });
+
+  it("saves no card at a table that plays without the rules", async () => {
+    const h = harness(row({ combatants_live: crowd(), current_round: 1 }));
+    await runBatch(batch("m2", hit), h.deps);
+    expect(stored(h).pending_events).toEqual([]);
   });
 });

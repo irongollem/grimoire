@@ -28,6 +28,9 @@
       <AppButton variant="link" tone="arcane" size="inline-xs" label="×" @click="removeCurse(curse)" />
     </span>
 
+    <!-- What a spell has put on the character: the DM may end it -->
+    <ActiveEffectChips :member="member" mode="end" />
+
     <template v-if="curseInputOpen">
       <AppInput
         ref="curseInputEl"
@@ -111,6 +114,7 @@
 import { ref, computed, nextTick } from "vue";
 import { IconAdd } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
+import ActiveEffectChips from "@/components/party/ActiveEffectChips.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
 import { useUpdatePartyMember } from "@/composables/party/useParty";

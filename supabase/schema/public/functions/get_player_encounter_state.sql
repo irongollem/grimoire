@@ -4,7 +4,7 @@
 --
 -- Name: get_player_encounter_state(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TABLE(id uuid, encounter_id uuid, campaign_id uuid, user_id uuid, is_running boolean, current_round integer, active_combatant_index integer, combatants_live jsonb, started_at timestamp with time zone, updated_at timestamp with time zone, events_fired jsonb, active_combatant_instance_id text, magical_darkness jsonb, location_id uuid, fired_player_events jsonb, faction_colors jsonb, pending_saves jsonb)
+CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TABLE(id uuid, encounter_id uuid, campaign_id uuid, user_id uuid, is_running boolean, current_round integer, active_combatant_index integer, combatants_live jsonb, started_at timestamp with time zone, updated_at timestamp with time zone, events_fired jsonb, active_combatant_instance_id text, magical_darkness jsonb, location_id uuid, fired_player_events jsonb, faction_colors jsonb, pending_saves jsonb, location_type public.location_type_enum, location_parent_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
@@ -179,7 +179,9 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
     ) as combatants_live,
     target.started_at,
     target.updated_at,
-    target.events_fired,
+    -- Without what the built-in rules remember (`rule:...`, morale's "fell below half" of a creature the players may not see).
+    coalesce((select jsonb_agg(e.value) from jsonb_array_elements(coalesce(target.events_fired, '[]'::jsonb)) e
+               where e.value #>> '{}' not like 'rule:%'), '[]'::jsonb) as events_fired,
     (select active.instance_id
        from active
       where exists (select 1 from projected where projected.instance_id = active.instance_id)
@@ -223,7 +225,15 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
        where (p ->> 'asked')::boolean and jsonb_typeof(p -> 'save') = 'object'
          and (p -> 'instance_ids') ? (c.combatant ->> 'instance_id')
          and private.acts_for_member(private.try_uuid(c.combatant ->> 'party_member_id'))
-    ), '[]'::jsonb)
+    ), '[]'::jsonb),
+    -- The structure of the battle place, nothing else (#1383): which kind of place it is and which place it hangs
+    -- off, so a room's battle map can be found on its site when the room itself is not listed for the player.
+    (select place.location_type
+       from public.encounters encounter join public.locations place on place.id = encounter.location_id
+      where encounter.id = target.encounter_id),
+    (select place.parent_id
+       from public.encounters encounter join public.locations place on place.id = encounter.location_id
+      where encounter.id = target.encounter_id)
   from target;
 $$;
 

@@ -64,6 +64,17 @@ export type SpellSlotEntry = {
 /** One custom rule's current effects on a character, as `public.rule_effects` answers them. */
 export type RuleEffectsRow = { rule_id: string; label: string | null; value: number | null; effects: unknown };
 
+/** When a thing that lasts on a character ends of itself: with the caster's concentration, at a rest, or only when somebody ends it. No clock. */
+export const ACTIVE_EFFECT_ENDS = ["concentration", "short_rest", "long_rest", "dismissed"] as const;
+export type ActiveEffectEnds = (typeof ACTIVE_EFFECT_ENDS)[number];
+
+/**
+ * One thing that lasts on a character (`party_members.active_effects`, #911 wave 10): a spell cast on it, or something its DM put there.
+ * `effects` is the spell's `while_active` as it was when cast, a snapshot a later edit of the spell does not change; it is served to every roll
+ * through `rule_effects`, so read it with `parsePassive`, never by hand. `by_member` is the caster, a character of the same table.
+ */
+export type ActiveEffect = { id: string; label: string; spell_id: string | null; by_member: string | null; ends: ActiveEffectEnds; effects: unknown };
+
 /** What is spent of one feature pool, and how it comes back: all on a short or long rest, `short_rest_regain` of a long-rest pool on a short one. */
 export type ResourceUse = { used: number; rest: "short" | "long"; short_rest_regain?: number };
 
@@ -170,6 +181,7 @@ type PartyMemberNarrowed =
   | "concentration"
   | "wildshape_state"
   | "portrait_focal_point"
+  | "active_effects"
   | "doll";
 
 /**
@@ -279,6 +291,12 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
     level_choices: LevelChoices;
     /** Levels the character holds and has not spent (`public.unspent_levels`, a computed field like `level`). Never written: the DM grants them. */
     unspent_levels: number;
+    /**
+     * What lasts on the character now (a spell cast on it). The database serves it to every roll through `rule_effects`; this list is for showing
+     * it and ending it (`end_active_effect`). Never written with the row: `put_spell_effect` puts one on. Absent on a hand-built row or a read
+     * cached before the column existed: use `activeEffectsOf`.
+     */
+    active_effects?: ActiveEffect[];
     concentration?: ConcentrationState | null;
     wildshape_state?: WildshapeState | null;
   };
@@ -289,13 +307,15 @@ export type ConcentrationState = {
   castAtLevel: number;
   startedRound: number | null;
   appliedEffectIds: string[];
+  /** When this cast began: casting the same spell again is a new cast, which ends what the last one held on others. Absent on a cast from before #911 wave 10. */
+  castAt?: string;
 };
 
 /**
  * `level` is derived (the class rows plus the levels held unspent), so it is never written; a character's classes are its
  * `character_classes` rows and its levels its `level_grants` (the database gives a new character its first).
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "rule_effects" | "unspent_levels" | "days_without_food" | "doll"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "rule_effects" | "active_effects" | "unspent_levels" | "days_without_food" | "doll"> & {
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
   days_without_food?: number;

@@ -1,5 +1,6 @@
 import { d20GearOf } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -21,6 +22,7 @@ export function useTableCheck(member: MaybeRefOrGetter<PartyMember | null | unde
   const { activeWildshape, beastMonster } = useWildshapeForm(member);
   const { jack } = useJackOfAllTrades(member);
   const { wornGearFor, isReady: gearReady } = useWornGear();
+  const { burdenFor } = useCarryBurden();
   const classes = useCharacterClasses(computed(() => toValue(member)?.id ?? null));
 
   return computed<CheckBonus | null>(() => {
@@ -28,6 +30,6 @@ export function useTableCheck(member: MaybeRefOrGetter<PartyMember | null | unde
     const asked = toValue(ask);
     if (!m || !asked || classes.data.value === undefined || !gearReady.value) return null;
     const scores = effectiveAbilityScores(m, { active: activeWildshape.value !== null, statBlock: beastMonster.value?.stat_block });
-    return checkBonus(asked, { member: m, scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, gear: d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null }) });
+    return checkBonus(asked, { member: m, scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, gear: d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null, burden: burdenFor(m, jack.value.features) }) });
   });
 }

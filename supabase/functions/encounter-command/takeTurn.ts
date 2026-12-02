@@ -260,7 +260,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const listed = listedSpellNames(block);
   const spellRecords = listed.length === 0 ? [] : await env.spellsListed(listed);
   const { options, attacks, spells } = assembleTurnOptions({
-    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
+    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round, flanking: env.rules.flanking,
   });
   if (options.length === 0) {
     // PHB 2014 ch. 9 "Surprise": a surprised creature cannot move or act on its first turn. Said for what it is.
@@ -305,7 +305,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const tired: RunCombatant = { ...mover, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
       const after = afterFirstCast(state.combatants, tired, state.ruleset);
       const later = assembleTurnOptions({
-        combatants: after.combatants, mover: after.mover, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
+        combatants: after.combatants, mover: after.mover, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round, flanking: env.rules.flanking,
       });
       return numbersFor(after.seenMover, after.seen, later.options, later.attacks, later.spells);
     }, (action) => allyEntryFeature(env.players, mover.party_member_id as string, action) !== null)

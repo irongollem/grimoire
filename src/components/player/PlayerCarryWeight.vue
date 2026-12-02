@@ -5,7 +5,7 @@
   >
     <!-- The character under its load (#975): its own doll's burden picture -->
     <DollFigure
-      v-if="burdenPicture"
+      v-if="showBurden && burdenPicture"
       :picture="burdenPicture"
       :alt="BURDEN_META[burdenLevel].label"
       class="w-12 shrink-0"
@@ -16,6 +16,7 @@
       <div class="flex items-center justify-between mb-1 gap-2">
         <!-- Burden label -->
         <span
+          v-if="showBurden"
           class="text-label font-semibold transition-colors"
           :class="BURDEN_META[burdenLevel].color"
         >
@@ -23,7 +24,7 @@
         </span>
 
         <!-- weight / capacity + powerful build -->
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
           <span
             v-if="carryTraitName"
             class="text-eyebrow text-ink-caution/70"
@@ -76,21 +77,23 @@
         <div class="h-1.5 rounded-full bg-muted/40 overflow-hidden">
           <div
             class="h-full rounded-full transition-all duration-300"
-            :class="carryColor"
+            :class="showBurden ? carryColor : 'bg-muted-foreground/60'"
             :style="{ width: carryPercent + '%' }"
           />
         </div>
         <!-- tick marks -->
         <div
+          v-if="showBurden"
           class="absolute top-0 h-1.5 w-px bg-foreground/20 pointer-events-none"
           :style="{ left: encumberedMarkerPct + '%' }"
         />
         <div
+          v-if="showBurden"
           class="absolute top-0 h-1.5 w-px bg-foreground/20 pointer-events-none"
           :style="{ left: heavyMarkerPct + '%' }"
         />
         <!-- threshold labels -->
-        <div class="relative h-3.5 mt-0.5" aria-hidden="true">
+        <div v-if="showBurden" class="relative h-3.5 mt-0.5" aria-hidden="true">
           <span
             class="absolute text-label text-muted-foreground/40 -translate-x-1/2 whitespace-nowrap"
             :style="{ left: encumberedMarkerPct + '%' }"
@@ -124,6 +127,7 @@ const BURDEN_META: Record<BurdenLevel, { label: string; color: string }> = {
 
 const {
   hasMember,
+  showBurden,
   burdenPicture,
   burdenLevel,
   carryTraitName,
@@ -141,6 +145,8 @@ const {
   capacityOverride,
 } = defineProps<{
   hasMember: boolean;
+  /** The table plays with the Encumbrance variant: only then are the burden's name, picture, bands and colour shown. Off, the sheet shows the weight and the capacity and no tier. */
+  showBurden: boolean;
   /** The doll picture for the current load; null while there is no character. */
   burdenPicture: DollPicture | null;
   burdenLevel: BurdenLevel;

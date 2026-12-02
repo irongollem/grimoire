@@ -25,6 +25,8 @@ const h = await vi.hoisted(async () => {
     extras: { value: {} as Record<string, unknown> },
   };
 });
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/useBreakpoint")>()),
   useIsMobile: () => isMobile,

@@ -6,6 +6,7 @@ import type { AttackStructure, MultiattackStep, StatBlockEntry } from "../../../
 import type { StatBlockListKey } from "../../../statBlock/parseAction.ts";
 import { isIncapacitated } from "../../../conditions.ts";
 import type { ReachCell } from "../reach.ts";
+import { flankingAlly } from "../flanking.ts";
 import { attackFrom, distanceFeet, DEFAULT_REACH_FEET, type Box, type ProvokedAttack } from "../sight.ts";
 import { COVER_WORDS, exposurePhrase, movementPart, provokesPhrase, stepsPhrase } from "./phrases.ts";
 import { boxOf, byPlace, cellsOf, compareExposure, COVER_RANK, emptyMovement, exposureAt, provokesOf, type Scene } from "./scene.ts";
@@ -57,17 +58,19 @@ export function plannedAttacks(attacks: readonly UsableAttack[]): Planned[] {
  * possible, the one with, in order, fewest opportunity attacks provoked; not long range; not close combat; least cover
  * for the target; most cover for the mover; fewest feet; then top-left first. Null when no square makes it possible.
  */
-export function bestAttackSquare(scene: Scene, planned: Planned, target: RunCombatant): { rc: ReachCell; facts: ReturnType<typeof attackFrom>; provokes: ProvokedAttack[] } | null {
+export function bestAttackSquare(scene: Scene, planned: Planned, target: RunCombatant): { rc: ReachCell; facts: ReturnType<typeof attackFrom>; provokes: ProvokedAttack[]; flankedBy: string | null } | null {
   const targetBox = boxOf(target);
   const limit = farthestFeet(planned.attack);
   const blockers = scene.others.filter((o) => o.instance_id !== target.instance_id).map(boxOf);
   const hostileBoxes = scene.hostiles.map((h) => ({ box: boxOf(h), incapacitated: isIncapacitated(h.conditions) }));
-  let best: { rc: ReachCell; facts: ReturnType<typeof attackFrom>; provokes: ProvokedAttack[] } | null = null;
+  let best: { rc: ReachCell; facts: ReturnType<typeof attackFrom>; provokes: ProvokedAttack[]; flankedBy: string | null } | null = null;
   const better = (a: NonNullable<typeof best>, b: NonNullable<typeof best>): boolean => {
     const keys: [number, number][] = [
       [a.provokes.length, b.provokes.length],
       [Number(a.facts.longRange), Number(b.facts.longRange)],
       [Number(a.facts.closeCombat), Number(b.facts.closeCombat)],
+      // Flanking (DMG 2014 ch. 8): advantage on a melee attack is worth a square, ahead of a little cover.
+      [Number(a.flankedBy === null), Number(b.flankedBy === null)],
       [COVER_RANK[a.facts.cover], COVER_RANK[b.facts.cover]],
     ];
     for (const [x, y] of keys) if (x !== y) return x < y;
@@ -80,20 +83,32 @@ export function bestAttackSquare(scene: Scene, planned: Planned, target: RunComb
     if (distanceFeet(attacker, targetBox) > limit) continue;
     const facts = attackFrom({ attacker, attack: planned.attack, target: targetBox, occluders: scene.map.occluders, others: blockers, hostiles: hostileBoxes });
     if (!facts.possible) continue;
-    const found = { rc, facts, provokes: provokesOf(scene, rc) };
+    const found = { rc, facts, provokes: provokesOf(scene, rc), flankedBy: flankedFrom(scene, planned.attack, rc.cell, target) };
     if (best === null || better(found, best)) best = found;
   }
   return best;
 }
 
+/**
+ * The ally that would flank `target` with the mover if it made a melee attack from `cell` (`flankingAlly`), or null: the table plays
+ * without the rule, the attack is not a melee one, or no ally stands opposite.
+ */
+function flankedFrom(scene: Scene, attack: AttackStructure, cell: { x: number; y: number }, target: RunCombatant): string | null {
+  if (scene.flanking === undefined || attack.delivery === "ranged") return null;
+  const mover = { ...scene.mover, position: cell };
+  const ally = flankingAlly({ attacker: mover, target, combatants: scene.others, factions: scene.flanking, occluders: scene.map.occluders });
+  return ally === null ? null : ally.name;
+}
+
 export function attackOption(scene: Scene, names: Map<string, string>, planned: Planned, target: RunCombatant, square: NonNullable<ReturnType<typeof bestAttackSquare>>): TurnOption {
-  const { rc, facts, provokes } = square;
+  const { rc, facts, provokes, flankedBy } = square;
   const targetName = names.get(target.instance_id);
   const withWhat = planned.steps === null ? planned.entry.name : `${planned.entry.name} (${stepsPhrase(planned.steps)})`;
   const notes = [
     facts.cover === "none" ? null : `${targetName} has ${COVER_WORDS[facts.cover]}`,
     facts.longRange ? "at long range" : null,
     facts.closeCombat ? "with an enemy within 5 ft" : null,
+    flankedBy === null ? null : `flanking with ${flankedBy}`,
   ].filter((n): n is string => n !== null);
   const feet = rc.feet;
   const stays = feet === 0 ? ` from where ${scene.mover.name} stands` : "";
@@ -105,7 +120,7 @@ export function attackOption(scene: Scene, names: Map<string, string>, planned: 
     destination: rc.cell,
     path: rc.path,
     feet,
-    attack: { list: planned.list, action: planned.entry.name, steps: planned.steps, distanceFeet: facts.distanceFeet, cover: facts.cover, longRange: facts.longRange, closeCombat: facts.closeCombat, hitChance: null, expectedDamage: null },
+    attack: { list: planned.list, action: planned.entry.name, steps: planned.steps, distanceFeet: facts.distanceFeet, cover: facts.cover, longRange: facts.longRange, closeCombat: facts.closeCombat, ...(flankedBy === null ? {} : { flankedBy }), hitChance: null, expectedDamage: null },
     distanceFeet: null,
     provokes,
     exposure,

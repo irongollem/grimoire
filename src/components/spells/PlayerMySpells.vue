@@ -334,6 +334,7 @@
     :metamagic-names="pendingResolution?.metamagicNames ?? []"
     @close="pendingResolution = null"
   />
+  <PutItOnDialog v-bind="putOnDialog" @confirm="confirmPutOn" @close="dismissPutOn" />
 </template>
 
 <script setup lang="ts">
@@ -368,6 +369,8 @@ import PlayerSpellModal from "@/components/spells/PlayerSpellModal.vue";
 import PlayerSpellSlotStrip from "@/components/spells/PlayerSpellSlotStrip.vue";
 import SpellUpcastPicker from "@/components/spells/SpellUpcastPicker.vue";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
+import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
+import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
 import { countPreparedAgainstLimit } from "@/rules/preparedSpellCount";
 import { castDamageRolls } from "@/rules/spellDamageScaling";
 import { availableSlotsForSpell, canCastWithSlot, type SpellSlotPool } from "@/rules/spellSlots";
@@ -424,6 +427,7 @@ const allEntries = computed(() =>
 const { mutate: removeSpell, isPending: isRemoving } = useRemoveCharacterSpellById();
 const { mutate: togglePreparedMutation, isPending: isToggling } = useTogglePrepared();
 const { mutateAsync: commitCast } = useCastCharacterSpell();
+const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } = useSpellEffectOffer();
 const { sendFlavorMessage, sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
@@ -799,6 +803,8 @@ async function castSpell(
     if (concentrationState) {
       await sendFlavorMessage(`begins concentrating on ${spell.name}`, spell.name).catch((e) => reportChatFailure(e, "announce the cast in the chat"));
     }
+    // What the spell does while it lasts goes on somebody once the cast has set the concentration it asks for.
+    await putOnAfterCast(spell, props.partyMemberId);
 
     if (spell.mechanics_reviewed !== false && spell.effects?.length) {
       openEffectResolution(entry, castLevel, metamagicNames);

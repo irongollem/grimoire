@@ -25,7 +25,7 @@ export const MAX_BATCH_COMMANDS = 50;
 export type FightRowFields = Pick<FightState, "combatants" | "round" | "activeIndex" | "eventsFired" | "lairFiredRounds" | "pendingEvents">;
 
 /** The encounter's settings a fight is played under. They do not come from the saved row, so they are laid under it at replay. */
-export type FightFrame = Pick<FightState, "randomizeInitiativeEachRound" | "ruleset" | "lairEnabled" | "lairOwnerInstanceId" | "events">;
+export type FightFrame = Pick<FightState, "randomizeInitiativeEachRound" | "ruleset" | "lairEnabled" | "lairOwnerInstanceId" | "events" | "rules">;
 
 export interface ConfirmedFight extends FightRowFields {
   /** The row's version when the server confirmed this. Only a higher one replaces it. */

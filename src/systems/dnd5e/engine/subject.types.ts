@@ -93,6 +93,11 @@ export interface EngineContext {
    */
   situation?: readonly Sourced[];
   /**
+   * Effects that would apply if a fact of the roll were known and that the caller cannot know (Flanking with no positions on
+   * the map): matched against the roll like any other, never applied, and listed in `D20Result.offers` for the person to accept.
+   */
+  offerable?: readonly Sourced[];
+  /**
    * Effects the person has accepted from `D20Result.offers`: a part of the roll the caller could not state turned out to
    * be so, and the effect that waited on it now joins the composition (`withOffers`). Not matched against the roll again.
    */

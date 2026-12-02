@@ -108,6 +108,12 @@ The one place that decides which character is `private.reader_of(campaign, play_
   The calendar, notice boards (the boards, not the places on them) and story facts are whole-campaign facts and are unchanged.
 - **A battle map outside the reader's audience** is read by id only while a fight is running on that place or on one of
   its rooms (`private.place_is_live`), never on `is_map_shared` alone.
+  A room the audience does not list stays withheld even then (it has no shared map of its own), so the fight's state
+  (`get_player_encounter_state`) also carries the structure of its place, `location_type` and `location_parent_id` and
+  nothing else (#1383), to the members and DM it already serves, only while the fight runs. The player's map and the
+  Encounter panel's "View battle map" read it through `usePlayerBattleSurface`, which finds the site by id and draws it
+  through `resolveBattleSurface`; when nothing readable is left the map says "The DM hasn't shared this map yet."
+  rather than staying on "Loading location…".
 
 The structure is held by `supabase/tests/audience_matrix.test.sql` (who sees what), `audience_decisions.test.sql` (the
 refusals, each beside the call it must still allow) and `audience_single_rule.test.sql` (no function tests an audience

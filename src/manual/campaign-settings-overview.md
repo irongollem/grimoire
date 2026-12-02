@@ -97,12 +97,12 @@ In the same way, **Campaign Settings** drops the **Classes** and **Species** tab
 | Awareness Rolls | Rolls a secret Perception d20 for each character when a session starts and keeps it until a Perception check is due. The DM sees it beside passive Perception; players never do. See [Party Tracker](#party-tracker). | Off |
 | **Crafting** | Turns on the **Workshop**: players gather recipes and craft items between sessions. See [Workshop Overview](#workshop-overview). | **On** |
 | **The Interlude** | Turns on downtime draws and activity cards between sessions. See [The Interlude: Downtime](#the-interlude-downtime). | **On** |
-| Encumbrance | Carried weight affects speed and imposes penalties past STR-based thresholds. | Off |
-| Flanking | Two allies on opposite sides of an enemy grant each other advantage. | Off |
-| Massive Damage | A single hit for half max HP or more forces a CON save against the System Shock table. | Off |
-| Morale | NPCs/monsters may flee or surrender when a fight turns against them. | Off |
-| Lingering Injuries | Crits and drops to 0 HP can roll a lasting injury from the DMG table. | Off |
-| Slow Natural Healing | Long rests restore Hit Dice, not HP: HP recovery requires spending them. | Off |
+| Encumbrance | The variant rule: a heavy pack slows a character (10 ft past 5 x Strength, 20 ft past 10 x Strength, none over capacity) and, from 10 x Strength, gives disadvantage on Strength, Dexterity and Constitution checks, weapon attacks and saves. It reaches every roll and speed, with the reason named, and only then does the Inventory show the burden. Characters only. | Off |
+| Flanking | A creature has advantage on melee attacks against an enemy when an ally of its stands on the opposite side. On a map with places it applies by itself and the roll names the ally; with no map, the attack's roll prompt offers it as a tick. Monsters flank too, and the AI looks for a flanking square. | Off |
+| Massive Damage | In a fight, one hit for half a creature's hit point maximum or more (the whole hit, not two small ones) that does not drop it to 0 adds a waiting "Massive damage" card: a Constitution save, DC 15, and a note to roll the System Shock effect. | Off |
+| Morale | In a fight, a monster or NPC on the opposition that first drops below half its hit points, or whose side loses a creature, adds a waiting "Morale" card with a Wisdom save, DC 10. Each creature is asked once for each cause, several friends share one card, and the undead, constructs, mindless creatures and those that cannot be frightened are left out. | Off |
+| Lingering Injuries | In a fight, a character who takes a critical hit's damage or drops to 0 hit points adds a waiting "Lingering injury" card (one per blow) with a note to roll on your table's injuries. | Off |
+| Slow Natural Healing | A long rest gives no hit points by itself. Its dialog offers the hit dice roll of a short rest instead, and heals only what the dice gave. See [Character, Inventory & Spells](#character-inventory-spells). | Off |
 
 **Crafting** and **The Interlude** are the two rules on by default: they gate the **Workshop** and **Interlude** items in the sidebar nav respectively. Turn either off here to hide that nav item and its data from players for this campaign.
 

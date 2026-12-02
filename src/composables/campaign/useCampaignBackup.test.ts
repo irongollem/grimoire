@@ -204,6 +204,27 @@ describe("executeImport restored campaign", () => {
   });
 });
 
+describe("executeImport what lasts on a character (#911 wave 10)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+    rpcCalls.length = 0;
+  });
+
+  // Bug caught: a backup restoring `active_effects` whose `by_member` ids name the old table's characters, which no character of the new campaign has.
+  it("restores a character with nothing on it", async () => {
+    const lasting = [{ id: "e1", label: "Longstrider", spell_id: "srd_srd_longstrider", by_member: "pm-9", ends: "short_rest", effects: [] }];
+    await executeImport(backupWith({ party_members: [{ ...member, active_effects: lasting }] }), "Restored");
+    expect(inserted.find((i) => i.table === "party_members")!.rows[0]).not.toHaveProperty("active_effects");
+  });
+
+  // Bug caught: a backup written before the column existed failing the restore.
+  it("restores a backup that has no such column", async () => {
+    await executeImport(backupWith({ party_members: [member] }), "Restored");
+    expect(inserted.find((i) => i.table === "party_members")!.rows).toHaveLength(1);
+  });
+});
+
 describe("executeImport custom rules and their tracker values", () => {
   beforeEach(() => {
     inserted.length = 0;

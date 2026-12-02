@@ -131,6 +131,9 @@
         <TraitList v-if="spell.higher_levels" title="At Higher Levels">
           <RichTextViewer :content="spell.higher_levels" />
         </TraitList>
+        <TraitList v-if="lastingLines.length" title="While it lasts">
+          <p v-for="line in lastingLines" :key="line">{{ line }}</p>
+        </TraitList>
 
         <!-- Classes + source -->
         <div
@@ -220,6 +223,7 @@ import { useNpcSpellCasters } from "@/composables/npcs/useNpcs";
 import { SCHOOL_TEXT, ATTACK_TYPES, spellLevelLabel, spellLevelOrdinal, spellTabFor } from "@/types/spell.types";
 import type { Spell } from "@/types/spell.types";
 import { conditionEffectSheetLine } from "@/lib/spells/conditionEffectText";
+import { useWhileActiveLines } from "@/composables/spells/useWhileActiveLines";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 
@@ -257,6 +261,7 @@ const castingFacts = computed(() => [
 ]);
 
 const conditionLine = computed(() => conditionEffectSheetLine(props.spell.condition_effect));
+const lastingLines = useWhileActiveLines(() => props.spell);
 
 const hasMechanics = computed(
   () =>

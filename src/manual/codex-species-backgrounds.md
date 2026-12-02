@@ -46,6 +46,7 @@ There is no checkbox for it. Add a trait to the species (for example "Shapechang
 
 - Characters of that species get a "Disguise" section on their character form (Identity tab) to set an "Appears as" species and variant.
 - On the Player Portal, the player has an appearance toggle to switch between true form and disguise.
+- A character also holds the disguise while a spell that unlocks it is on them (Disguise Self, Alter Self) or while it wears and is attuned to an item that does (the Hat of Disguise); when the spell ends or the item comes off, the disguise ends with it.
 - Every other player sees whichever form is currently active: two players at the same table can see genuinely different species for the same character, depending on what each one knows.
 
 ## Backgrounds

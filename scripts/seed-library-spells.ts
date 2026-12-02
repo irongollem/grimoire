@@ -46,6 +46,7 @@ import {
   DEFAULT_SRD_DOCUMENT_KEYS,
 } from "./lib/seed-helpers";
 import { pathToFileURL } from "node:url";
+import { SPELL_WHILE_ACTIVE } from "@/data/spellWhileActive";
 
 // ── library_spells table snapshot ────────────────────────────────────────────────
 
@@ -102,6 +103,14 @@ export function resolveSpellArt(spells: ReadonlyArray<SpellArtRow>): ResolvedSpe
     resolved.push({ id: spell.id, image_url: art.image_url, image_focal_point: art.image_focal_point });
   }
   return resolved;
+}
+
+/** Writes `SPELL_WHILE_ACTIVE` onto its library rows; an id that is not a row of this database changes nothing. */
+export async function putWhileActive(supabase: SupabaseClient): Promise<void> {
+  for (const [id, effects] of Object.entries(SPELL_WHILE_ACTIVE)) {
+    const { error } = await supabase.from("library_spells").update({ while_active: effects }).eq("id", id);
+    if (error) throw error;
+  }
 }
 
 async function backfillArt(supabase: SupabaseClient): Promise<void> {
@@ -217,6 +226,11 @@ async function main(): Promise<void> {
   }
   await upsertBatch(supabase, "library_spells", plan.rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
   console.log(`  Done — ${plan.rows.length} rows upserted.\n`);
+
+  // What a spell does while it lasts is the library's own (the import never reads it), put back from src/data/spellWhileActive.ts so a
+  // library seeded fresh has it as well as one the migration reached.
+  console.log("Step 2b: Putting back what the first spells do while they last…");
+  await putWhileActive(supabase);
 
   console.log("Step 3: Filling pictures from same-named spells…");
   await backfillArt(supabase);

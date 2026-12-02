@@ -134,6 +134,7 @@
           <AppButton variant="outline" size="md" label="Use my roll" :disabled="resolving || !typedDamageOk" @click="onDamage(typedDamage)" />
         </template>
       </div>
+      <p v-for="note in damageNotes" :key="note" class="text-caption text-muted-foreground" data-testid="solo-damage-note">{{ note }}</p>
       <p v-if="attackError" class="text-caption text-destructive" role="alert">{{ attackError }}</p>
     </section>
   </Teleport>
@@ -149,6 +150,9 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useDrawWeapon } from "@/aiTable/composables/useDrawWeapon";
+import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { dieRuleNotes } from "@/rules/features/damageRoll";
+import { weaponDiceFor } from "@/rules/features/resolve";
 import { usePcAttackRows } from "@/composables/encounters/usePcAttackRows";
 import type { PcAttackRow } from "@/types/pcAttack.types";
 import { useHotkeys } from "@/composables/useHotkeys";
@@ -261,7 +265,14 @@ const speedFeet = computed(() => feet.value.speedFeet);
 const dashFeet = computed(() => feet.value.dashFeet);
 const movedFeet = computed(() => (played.value?.movement_used === undefined ? 0 : played.value.movement_used));
 
-const attack = useSoloAttack({ attackerId: () => (played.value ? played.value.instance_id : ""), ruleset: () => ruleset.value, extras: () => d20Extras.value });
+// What the character's features do to a hit's dice (Great Weapon Fighting). Dice thrown at the table are rerolled by hand, so the card says so.
+const { granted } = useCharacterFeatures(computed(() => member));
+const weaponDice = (row: PcAttackRow) => (row.shape === null ? null : weaponDiceFor(granted.value, row.shape));
+const damageNotes = computed(() => {
+  const rules = attack.damageDiceRules.value;
+  return rules === null ? [] : dieRuleNotes(rules);
+});
+const attack = useSoloAttack({ attackerId: () => (played.value ? played.value.instance_id : ""), ruleset: () => ruleset.value, extras: () => d20Extras.value, weaponDice });
 const resolving = ref(false);
 const attackError = ref<string | null>(null);
 const busy = computed(() => resolving.value || attack.state.value.step === "to_hit" || attack.state.value.step === "damage");

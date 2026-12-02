@@ -1,6 +1,8 @@
 import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineFeature, EngineSubject, Wearing } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
+import type { BurdenLevel } from "../lib/inventory/pack.ts";
+import { encumbranceEffects } from "../systems/dnd5e/optionalRules/encumbranceEffects.ts";
 import { subjectOf } from "./features/classEngine.ts";
 
 /**
@@ -28,6 +30,11 @@ export interface D20Creature {
    * is a person's condition, not a worn thing, so a Wild Shaped character keeps them. Joins `items` in the engine's `extra`.
    */
   rules?: readonly Sourced[];
+  /**
+   * How burdened the character is, when the table plays with the Encumbrance variant and the pack could be weighed (`memberBurden`).
+   * Absent: the rule is off, or the weight is not known, in which case nothing is claimed. Not a worn thing, so a Wild Shape form keeps it.
+   */
+  burden?: BurdenLevel;
   /** The value of each custom rule's tracker by the rule's id, for an amount that reads one (`ruleExtrasOf`). */
   trackers?: Readonly<Record<string, number>>;
   /**
@@ -53,10 +60,11 @@ export function d20Subject(creature: D20Creature): EngineSubject {
     ...(creature.abilityScores === undefined ? {} : { abilityScores: creature.abilityScores }),
     ...(creature.toggles === undefined ? {} : { toggles: creature.toggles }),
   };
+  const extra = [...(creature.items === undefined ? [] : creature.items), ...(creature.rules === undefined ? [] : creature.rules), ...(creature.burden === undefined ? [] : encumbranceEffects(creature.burden))];
   return {
     ...subjectOf(creature.features === undefined ? [] : creature.features, creature.proficiencyBonus === undefined ? 0 : creature.proficiencyBonus, creature.level, base),
     conditions: creature.conditions,
-    ...(creature.items === undefined && creature.rules === undefined ? {} : { extra: [...(creature.items === undefined ? [] : creature.items), ...(creature.rules === undefined ? [] : creature.rules)] }),
+    ...(extra.length === 0 ? {} : { extra }),
     ...(creature.trackers === undefined ? {} : { trackers: creature.trackers }),
     ...(creature.wearing === undefined ? {} : creature.wearing === "unknown" ? { wornUnknown: true } : creature.wearing),
   };

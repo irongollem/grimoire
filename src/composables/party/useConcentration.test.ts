@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { PartyMember } from "@/types/party.types";
 
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 const h = vi.hoisted(() => ({
   promptRoll: vi.fn(),
   updateMember: vi.fn(),
@@ -106,5 +107,15 @@ describe("rollConcentrationSave", () => {
     const idle = { ...caster(), concentration: null } as unknown as PartyMember;
     expect(await concentration().rollConcentrationSave(idle, 10)).toBe(true);
     expect(h.promptRoll).not.toHaveBeenCalled();
+  });
+});
+
+describe("prepareConcentration", () => {
+  // Bug caught: casting the same spell again wrote the same concentration, so the database could not tell a new cast and left the
+  // first one's target holding the spell beside the second's.
+  it("stamps each cast, so casting the same spell again is a new one", async () => {
+    const idle = { ...caster(), concentration: null } as unknown as PartyMember;
+    const state = await concentration().prepareConcentration(idle, { id: "srd_fly", name: "Fly", level: 3 } as never);
+    expect(state?.castAt).toEqual(expect.any(String));
   });
 });

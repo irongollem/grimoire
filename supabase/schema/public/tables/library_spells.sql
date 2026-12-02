@@ -54,10 +54,12 @@ CREATE TABLE public.library_spells (
     effects jsonb,
     condition_effect jsonb,
     focal_point_checked_at timestamp with time zone,
+    while_active jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT library_spells_condition_effect_shape CHECK (((condition_effect IS NULL) OR ((jsonb_typeof(condition_effect) = 'object'::text) AND ((condition_effect ->> 'verdict'::text) = ANY (ARRAY['condition'::text, 'no_condition'::text, 'not_simple'::text]))))),
     CONSTRAINT library_spells_effect_schema_version_check CHECK ((effect_schema_version > 0)),
     CONSTRAINT library_spells_effects_array_check CHECK (((effects IS NULL) OR (jsonb_typeof(effects) = 'array'::text))),
-    CONSTRAINT library_spells_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text])))
+    CONSTRAINT library_spells_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
+    CONSTRAINT library_spells_while_active_array CHECK ((jsonb_typeof(while_active) = 'array'::text))
 );
 
 --
@@ -131,6 +133,11 @@ COMMENT ON COLUMN public.library_spells.focal_point_checked_at IS 'See library_m
 -- Name: COLUMN library_spells.mechanics_reviewed; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_spells.mechanics_reviewed IS 'True only when structured automation was checked against the source text.';
+
+--
+-- Name: COLUMN library_spells.while_active; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_spells.while_active IS 'PassiveEffect[] the spell puts on its target for as long as it lasts. Empty: nothing the rules can do.';
 
 --
 -- Name: TABLE library_spells; Type: ACL; Schema: public; Owner: -

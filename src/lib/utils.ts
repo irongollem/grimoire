@@ -104,18 +104,6 @@ export function parseSpeed(s: SpeedBlock | string | undefined | null): SpeedBloc
 
 // ── Carry weight helpers ───────────────────────────────────────────────────────
 
-/** Parse a D&D weight string like "3 lb.", "1/4 lb.", "0.5 lbs." → pounds as a number. */
-export function parseWeightLb(weight: number | string | null | undefined): number {
-  if (weight === null || weight === undefined) return 0;
-  if (typeof weight === "number") return weight;
-  const s = weight.toLowerCase().replace(/lbs?\.?/g, "").trim();
-  if (s.includes("/")) {
-    const [num, den] = s.split("/").map(Number);
-    return den ? num / den : 0;
-  }
-  return parseFloat(s) || 0;
-}
-
 export function formatWeightLb(w: number): string {
   return w % 1 === 0 ? `${w} lb` : `${w.toFixed(1)} lb`;
 }

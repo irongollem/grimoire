@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { resolveSpellArt } from "./seed-library-spells";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { SPELL_WHILE_ACTIVE } from "@/data/spellWhileActive";
+import { putWhileActive, resolveSpellArt } from "./seed-library-spells";
 
 const spell = (id: string, name: string, image_url: string | null = null, image_focal_point: { x: number; y: number } | null = null) => ({
   id,
@@ -34,5 +36,35 @@ describe("resolveSpellArt", () => {
 
   it("leaves a spell with no pictured namesake out of the result", () => {
     expect(resolveSpellArt([spell("a", "Orb", "orb.webp"), spell("z", "Lone")])).toEqual([]);
+  });
+});
+
+describe("putWhileActive", () => {
+  function fake(failOn?: string) {
+    const writes: Array<{ id: string; while_active: unknown }> = [];
+    const client = {
+      from: (table: string) => ({
+        update: (patch: { while_active: unknown }) => ({
+          eq: (_column: string, id: string) => {
+            if (table === "library_spells") writes.push({ id, while_active: patch.while_active });
+            return Promise.resolve({ error: id === failOn ? new Error("refused") : null });
+          },
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    return { client, writes };
+  }
+
+  // Bug caught: a freshly seeded library keeping an empty `while_active` on Longstrider, because only the migration (which ran before the rows existed) wrote it.
+  it("writes every seed onto its library row", async () => {
+    const { client, writes } = fake();
+    await putWhileActive(client);
+    expect(writes.map((w) => w.id).sort()).toEqual(Object.keys(SPELL_WHILE_ACTIVE).sort());
+    expect(writes.find((w) => w.id === "srd_srd_darkvision")?.while_active).toEqual(SPELL_WHILE_ACTIVE.srd_srd_darkvision);
+  });
+
+  // Bug caught: a refused write read as success, so the run reported a seeded library that had none of it.
+  it("says so when a write is refused", async () => {
+    await expect(putWhileActive(fake("srd_srd_fly").client)).rejects.toThrow("refused");
   });
 });

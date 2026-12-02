@@ -4,6 +4,7 @@ import type { FightCommand } from "@/rules/fight/fightCommands";
 import type { FightEffect, FightState } from "@/rules/fight/fightState";
 import { RAGING, ragingCondition } from "@/rules/fight/allies/features";
 import { combatant, deps, fight } from "@/rules/fight/fightTestKit";
+import { NO_TABLE_RULES } from "@/systems/dnd5e/optionalRules/tableRules";
 import {
   MAX_BATCH_COMMANDS,
   confirmAnswer,
@@ -20,7 +21,7 @@ import {
   type FightSync,
 } from "./fightSync";
 
-const frame: FightFrame = { randomizeInitiativeEachRound: false, ruleset: "2014", lairEnabled: false, lairOwnerInstanceId: null, events: [] };
+const frame: FightFrame = { randomizeInitiativeEachRound: false, rules: NO_TABLE_RULES, ruleset: "2014", lairEnabled: false, lairOwnerInstanceId: null, events: [] };
 
 function confirmedWith(hp: number, version: number): ConfirmedFight {
   const state = fight([combatant("ogre", { hp, max_hp: 30, initiative: 10 }), combatant("b", { initiative: 5 })]);
@@ -277,5 +278,16 @@ describe("a waiting event", () => {
     expect(queued.shown?.pendingEvents[0].results).toEqual({ ogre: { total: null, passed: true } });
     const read = observeRow(queued.sync, { ...withWaiting(2, { nessa: { total: 11, passed: false } }), appliedIds: [] });
     expect(replay(read, frame, deps()).pendingEvents[0].results).toEqual({ nessa: { total: 11, passed: false }, ogre: { total: null, passed: true } });
+  });
+});
+
+// #911 wave 10b: the rules ride in the frame, so a replay on the DM's screen raises the same card the server saves.
+// Bug caught: a frame that drops the rules, so the optimistic screen shows no card the server then adds.
+describe("the table's fight rules in a replay", () => {
+  it("raises the massive damage card from the frame's rules, and none without them", () => {
+    const confirmed = { ...confirmedWith(30, 1), combatants: [combatant("ogre", { hp: 30, max_hp: 30, initiative: 10, type: "player", party_member_id: "pm-ogre" })] };
+    const sync = { confirmed, pending: [{ id: "b", kind: "optimistic" as const, commands: [hit(-20)], sealed: false, folded: false, surfaced: [] }] };
+    expect(replay(sync, { ...frame, rules: { ...NO_TABLE_RULES, massive_damage: true } }, deps()).pendingEvents.map((p) => p.id)).toEqual(["rule:massive:ogre:0"]);
+    expect(replay(sync, frame, deps()).pendingEvents).toEqual([]);
   });
 });

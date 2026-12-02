@@ -18,6 +18,8 @@ import type { ReactionAnswer, ReactionOffer } from "@/rules/fight/reactionOffer"
 import { initiativeRoll } from "@/rules/initiative";
 import { cardFromAnswer, type CheckBonus } from "@/aiTable/lib/checkBonus";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
+import { useOptionalRules } from "@/composables/rules/useOptionalRules";
+import { tableRulesOf } from "@/systems/dnd5e/optionalRules/tableRules";
 import { isRetryable } from "@/lib/encounters/fightWire";
 
 /** How a fight at the table ended: by itself (nobody left to fight), or by the Dungeon Master's ruling. */
@@ -138,6 +140,9 @@ export function useSoloFightHost(options: {
   const toast = useToast();
   const { ruleset } = useTableRuleset();
   watch(ruleset, (r) => store.setRuleset(r), { immediate: true });
+  // The rules a fight reads, laid under it as in the runner; the server reads the same rows.
+  const { data: campaignRules } = useOptionalRules();
+  watch(() => tableRulesOf(campaignRules.value ?? []), (rules) => store.setTableRules(rules), { immediate: true, deep: true });
 
   const fight = useFightCommands(options.encounterId, { onLost: options.onLost });
 

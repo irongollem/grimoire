@@ -54,6 +54,10 @@
       <RichTextViewer :content="spell.higher_levels" />
     </AccordionSection>
 
+    <AccordionSection v-if="lastingLines.length" v-model:open="openSections.lasting" title="While it lasts">
+      <p v-for="line in lastingLines" :key="line" class="text-body text-foreground">{{ line }}</p>
+    </AccordionSection>
+
     <AccordionSection v-if="spell.classes?.length" v-model:open="openSections.classes" title="Classes">
       <p class="text-body text-foreground">{{ spell.classes.join(", ") }}</p>
     </AccordionSection>
@@ -102,6 +106,7 @@ import {
   spellDuration,
   spellRange,
 } from "@/lib/spells/spellFacts";
+import { useWhileActiveLines } from "@/composables/spells/useWhileActiveLines";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { SCHOOL_BG, spellLevelLabel, type Spell } from "@/types/spell.types";
 
@@ -122,6 +127,8 @@ const durationLine = computed(() =>
   needsConcentrationNote(spell) ? `${spellDuration(spell)} (concentration)` : spellDuration(spell),
 );
 
+const lastingLines = useWhileActiveLines(() => spell);
+
 const { labelFor } = useSourceTitles();
 const sourceLabel = computed(() => labelFor(spell.source, spell.source_title));
 
@@ -130,6 +137,7 @@ const sourceLabel = computed(() => labelFor(spell.source, spell.source_title));
 const openSections = reactive({
   description: true,
   higherLevels: true,
+  lasting: true,
   classes: true,
   source: true,
 });

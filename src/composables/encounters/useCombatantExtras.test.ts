@@ -6,6 +6,7 @@ import type { RunCombatant } from "@/types/encounter.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 
 const gate = { value: Promise.resolve() as Promise<void> };
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useCampaignGrants: () => ({ grantedFor: () => [], settled: () => gate.value }),
 }));

@@ -52,9 +52,11 @@ CREATE TABLE public.spells (
     provenance jsonb DEFAULT '{}'::jsonb NOT NULL,
     ai_provenance jsonb,
     condition_effect jsonb,
+    while_active jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT spells_condition_effect_shape CHECK (((condition_effect IS NULL) OR ((jsonb_typeof(condition_effect) = 'object'::text) AND ((condition_effect ->> 'verdict'::text) = ANY (ARRAY['condition'::text, 'no_condition'::text, 'not_simple'::text]))))),
     CONSTRAINT spells_level_check CHECK (((level >= 0) AND (level <= 9))),
-    CONSTRAINT spells_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
+    CONSTRAINT spells_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text])))),
+    CONSTRAINT spells_while_active_array CHECK ((jsonb_typeof(while_active) = 'array'::text))
 );
 
 --
@@ -162,6 +164,11 @@ COMMENT ON COLUMN public.spells.ai_provenance IS '{ generatorType, provider, mod
 -- Name: COLUMN spells.condition_effect; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.spells.condition_effect IS 'What the spell does besides damage (CuratedSpellCondition without evidence). Null: not said.';
+
+--
+-- Name: COLUMN spells.while_active; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.spells.while_active IS 'PassiveEffect[] the spell puts on its target for as long as it lasts. Empty: nothing the rules can do.';
 
 --
 -- Name: TABLE spells; Type: ACL; Schema: public; Owner: -

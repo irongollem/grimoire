@@ -7843,6 +7843,7 @@ export type Database = {
           tags: string[]
           target_description: string | null
           updated_at: string
+          while_active: Json
         }
         Insert: {
           aoe_shape?: string | null
@@ -7894,6 +7895,7 @@ export type Database = {
           tags?: string[]
           target_description?: string | null
           updated_at?: string
+          while_active?: Json
         }
         Update: {
           aoe_shape?: string | null
@@ -7945,6 +7947,7 @@ export type Database = {
           tags?: string[]
           target_description?: string | null
           updated_at?: string
+          while_active?: Json
         }
         Relationships: []
       }
@@ -10744,6 +10747,7 @@ export type Database = {
       }
       party_members: {
         Row: {
+          active_effects: Json
           active_infusions: Json
           age: string | null
           ai_speaks: boolean
@@ -10823,6 +10827,7 @@ export type Database = {
           wis: number
         }
         Insert: {
+          active_effects?: Json
           active_infusions?: Json
           age?: string | null
           ai_speaks?: boolean
@@ -10902,6 +10907,7 @@ export type Database = {
           wis?: number
         }
         Update: {
+          active_effects?: Json
           active_infusions?: Json
           age?: string | null
           ai_speaks?: boolean
@@ -14535,6 +14541,7 @@ export type Database = {
           target_description: string | null
           updated_at: string
           user_id: string
+          while_active: Json
         }
         Insert: {
           ai_provenance?: Json | null
@@ -14584,6 +14591,7 @@ export type Database = {
           target_description?: string | null
           updated_at?: string
           user_id: string
+          while_active?: Json
         }
         Update: {
           ai_provenance?: Json | null
@@ -14633,6 +14641,7 @@ export type Database = {
           target_description?: string | null
           updated_at?: string
           user_id?: string
+          while_active?: Json
         }
         Relationships: [
           {
@@ -16584,6 +16593,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      end_active_effect: {
+        Args: { p_effect_id: string; p_member_id: string }
+        Returns: undefined
+      }
       end_campaign_session: {
         Args: { p_campaign_id: string }
         Returns: undefined
@@ -16994,6 +17007,8 @@ export type Database = {
           id: string
           is_running: boolean
           location_id: string
+          location_parent_id: string
+          location_type: Database["public"]["Enums"]["location_type_enum"]
           magical_darkness: Json
           pending_saves: Json
           started_at: string
@@ -18088,6 +18103,10 @@ export type Database = {
         Returns: number
       }
       publish_demo_version: { Args: { p_campaign_id: string }; Returns: string }
+      put_spell_effect: {
+        Args: { p_caster_id: string; p_spell_id: string; p_target_id: string }
+        Returns: Json
+      }
       record_inactivity_notice: {
         Args: { p_sent: boolean; p_user_id: string }
         Returns: undefined

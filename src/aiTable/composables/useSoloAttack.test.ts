@@ -1,11 +1,12 @@
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { PcAttackRow } from "@/types/pcAttack.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import { useSoloAttack } from "./useSoloAttack";
 import type { D20Extras } from "@/rules/d20";
+import type { WeaponDiceRules } from "@/rules/features/resolve";
 import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
 import type { Monster } from "@/types/monster.types";
 import { damageDicePlan } from "@/rules/fight/pcAttacks/entry";
@@ -26,11 +27,11 @@ const sword = {
   damageType: "slashing", magic: NO_WEAPON_BONUSES, baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv",
 } as PcAttackRow;
 
-function setup(extras: D20Extras | null = {}) {
+function setup(extras: D20Extras | null = {}, weaponDice?: WeaponDiceRules) {
   setActivePinia(createPinia());
   const store = useEncounterRunStore();
   store.combatants = [combatant("mira", { type: "player", name: "Mira", faction_id: "p", ac: "15", hp: 30 }), combatant("orc", { name: "Orc" })];
-  const attack = useSoloAttack({ attackerId: () => "mira", ruleset: () => "2024", extras: () => extras });
+  const attack = useSoloAttack({ attackerId: () => "mira", ruleset: () => "2024", extras: () => extras, ...(weaponDice === undefined ? {} : { weaponDice: () => weaponDice }) });
   const orc = () => store.combatants.find((c) => c.instance_id === "orc");
   const mira = () => store.combatants.find((c) => c.instance_id === "mira");
   async function toHit(faces: number[], atTable = false, row: PcAttackRow = sword) {
@@ -41,6 +42,7 @@ function setup(extras: D20Extras | null = {}) {
   return { store, attack, orc, mira, toHit };
 }
 
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 describe("useSoloAttack roll to hit", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
@@ -167,6 +169,46 @@ describe("useSoloAttack damage", () => {
     const hp = a.orc()?.hp ?? 0;
     expect(hp).toBeGreaterThanOrEqual(HP - 11);
     expect(hp).toBeLessThanOrEqual(HP - 4);
+  });
+
+  describe("under Great Weapon Fighting (#1377)", () => {
+    const rerolls: WeaponDiceRules = { weapon: { rerollUpTo: 2, treatBelowAs: null }, all: { rerollUpTo: null, treatBelowAs: null } };
+    const floors: WeaponDiceRules = { weapon: { rerollUpTo: null, treatBelowAs: 3 }, all: { rerollUpTo: null, treatBelowAs: null } };
+
+    // Bug caught: the player's own damage ignored the style, while allies and the sheet applied it.
+    it("rerolls a low die of the weapon when the app rolls it", async () => {
+      const a = setup({}, rerolls);
+      await a.toHit([14]);
+      // The d8 shows a 1, and the reroll a 6.
+      const random = vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(5 / 8);
+      await a.attack.rollDamage({ roll: true });
+      random.mockRestore();
+      expect(a.orc()?.hp).toBe(HP - (6 + 3));
+    });
+
+    // Bug caught: the floor of the 2024 style left off dice the player typed.
+    it("counts a low die up to the floor, typed or rolled", async () => {
+      const a = setup({}, floors);
+      await a.toHit([14]);
+      await a.attack.rollDamage({ faces: [1], atTable: true });
+      expect(a.orc()?.hp).toBe(HP - (3 + 3));
+    });
+
+    // Bug caught: the board's note to reroll by hand missing, because the rules were not said for the hit that waits.
+    it("says which rules the waiting hit's dice are under, and none when no hit waits", async () => {
+      const a = setup({}, rerolls);
+      expect(a.attack.damageDiceRules.value).toBeNull();
+      await a.toHit([14]);
+      expect(a.attack.damageDiceRules.value).toEqual(rerolls);
+    });
+
+    // Bug caught: the app threw a die again for a player who had thrown it at the table.
+    it("leaves a die thrown at the table as it fell, for the player to reroll by hand", async () => {
+      const a = setup({}, rerolls);
+      await a.toHit([14]);
+      await a.attack.rollDamage({ faces: [1], atTable: true });
+      expect(a.orc()?.hp).toBe(HP - (1 + 3));
+    });
   });
 
   it("does nothing when there is no hit waiting for damage", async () => {

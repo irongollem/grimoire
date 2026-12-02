@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 const rpc = vi.fn();
 const promptRoll = vi.fn();
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) }, getCurrentUser: vi.fn() }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll }) }));
 vi.mock("@tanstack/vue-query", async (orig) => ({

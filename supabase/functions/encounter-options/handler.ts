@@ -19,6 +19,7 @@ import { ALLY_NEVER_OFFERED } from "../../../src/rules/fight/allies/profile.ts";
 import { allyStatBlock } from "../../../src/rules/fight/allies/statBlock.ts";
 import { playerD20Extras, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import { assembleTurnOptions } from "../_shared/turnOptionsFor.ts";
+import { NO_TABLE_RULES } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import { listedSpellNames } from "../../../src/rules/fight/spells/castNow.ts";
 import type { SpellRecord } from "../../../src/rules/fight/spells/spellChoice.ts";
 
@@ -57,6 +58,8 @@ export interface OptionsFight {
   factions: FactionSides;
   /** The fight's round, so the options shown match the turn the server would take (surprise, round 1). */
   round: number;
+  /** The table plays with the Flanking rule (`tableRulesOf`): the options prefer a square that flanks and weigh its advantage. Absent: the rule is off. */
+  flanking?: boolean;
   /** Whether the players' screens are in this fight (the lobby included): the row's `is_running`. */
   live: boolean;
 }
@@ -100,6 +103,7 @@ async function withPartyRows(fight: OptionsFight, deps: OptionsDeps): Promise<Ru
     events: [],
     eventsFired: [],
     pendingEvents: [],
+    rules: NO_TABLE_RULES,
   };
   const memberIds = partyMemberIdsOf(state);
   if (memberIds.length === 0) return fight.combatants;
@@ -143,6 +147,7 @@ export async function computeOptions(request: OptionsRequest, deps: OptionsDeps)
     map: mapInput === null ? null : fightMapOf(mapInput),
     factions: fight.factions,
     round: fight.round,
+    ...(fight.flanking === true ? { flanking: true } : {}),
     spellRecords,
   });
   const options = allyBlock === null ? assembled.options : assembled.options.filter((o) => !ALLY_NEVER_OFFERED.includes(o.kind));

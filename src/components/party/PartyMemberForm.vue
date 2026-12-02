@@ -123,6 +123,8 @@ import { darkvisionFeet } from "@/rules/speciesStats";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { holdsUnlock } from "@/rules/features/unlocks";
+import { activeEffectsOf } from "@/rules/activeEffects";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
@@ -194,7 +196,10 @@ const { granted: grantedFeatures } = useCharacterFeatures(toRef(() => props.memb
 const otherFeatures = computed(() =>
   engineFeaturesOf(grantedFeatures.value.filter((g) => g.grant.kind !== "species" && g.grant.kind !== "subrace")),
 );
-const canDisguise = computed(() => holdsUnlock([...speciesFeatures.value, ...otherFeatures.value], "disguise", formRuleset.value));
+const { wornGearFor } = useWornGear();
+const canDisguise = computed(() =>
+  holdsUnlock([...speciesFeatures.value, ...otherFeatures.value], "disguise", formRuleset.value, { active: activeEffectsOf(props.member), gear: wornGearFor(props.member.id) }),
+);
 const subraceOptions  = computed(() => selectedSpecies.value?.subraces?.map(sr => sr.name) ?? []);
 
 const selectedDisguiseSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id === form.disguise_species_id) ?? null);

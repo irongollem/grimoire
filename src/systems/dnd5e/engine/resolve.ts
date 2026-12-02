@@ -128,7 +128,9 @@ export function resolveD20(subject: EngineSubject, ctx: EngineContext & { test: 
   ]);
   // An effect that waits on worn gear nobody has stated is offered whenever it would otherwise cover the roll (wildcard match).
   const waiting = awaitingWorn(subject, ctx).filter(isD20).filter((s) => matchesD20(s.effect.test, test, "wildcard"));
-  const offers = dedupeBySource([...candidates.filter((s) => !matchesD20(s.effect.test, test) && matchesD20(s.effect.test, test, "wildcard")), ...waiting].filter((s) => !taken.has(sourceKey(s))));
+  // A fact the caller cannot know (`ctx.offerable`) is offered when the roll it is about is this one.
+  const offerable = (ctx.offerable === undefined ? [] : ctx.offerable).filter((s) => isD20(s) && matchesD20(s.effect.test, test));
+  const offers = dedupeBySource([...candidates.filter((s) => !matchesD20(s.effect.test, test) && matchesD20(s.effect.test, test, "wildcard")), ...waiting, ...offerable].filter((s) => !taken.has(sourceKey(s))));
   const { mode, reasons: modeReasons } = composeMode(applies);
   // An amount is the BEARER's: a bonus the target's `against` effect gives (an ability modifier, its proficiency) is worked out
   // from the target, not from the creature rolling.

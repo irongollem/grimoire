@@ -18,7 +18,11 @@ import { choiceExtras } from "@/rules/items/weaponMagic";
 import { creatureKindOf } from "@/rules/fight/spells/creatureKind";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { attackRollMode, entryWeapon } from "@/rules/combat/attackRoll";
+import { useFlanking } from "@/composables/encounters/useFlanking";
 import type { D20Extras } from "@/rules/d20";
+import type { WeaponDiceRules } from "@/rules/features/resolve";
+import { applyDieRules } from "@/lib/dice/dieRules";
+import type { RolledFaces } from "@/lib/dice/diceRules";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { sourceKey } from "@/systems/dnd5e/engine/compose";
 import type { RollOffer } from "@/lib/dice/diceRules";
@@ -75,10 +79,13 @@ export interface SoloAttackOptions {
    * until they have loaded, when nothing can be rolled (`toHitCard` is null).
    */
   extras: () => D20Extras | null;
+  /** What the features the played character holds do to the dice of this attack's damage (Great Weapon Fighting, `weaponDiceFor`); null for none. */
+  weaponDice?: (row: PcAttackRow) => WeaponDiceRules | null;
 }
 
 export function useSoloAttack(options: SoloAttackOptions) {
   const store = useEncounterRunStore();
+  const { flanking } = useFlanking();
   const state = ref<SoloAttackState>({ step: "idle" });
 
   function combatant(id: string): RunCombatant {
@@ -117,6 +124,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
       // The played character's features join its d20 rolls; nobody else in a solo fight has any.
       creatureFor: (c) => (c.instance_id === options.attackerId() ? (options.extras() ?? {}) : {}),
       live: (c) => store.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
+      ...flanking,
       // What a hit's damage limited to a kind of creature ("an extra 3d6 against dragons") is judged by: the monster row behind the creature.
       kindOf: (c) => creatureKindOf(c, { monsters: store.availableMonsters }),
       factionOf: (id) => store.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
@@ -214,6 +222,8 @@ export function useSoloAttack(options: SoloAttackOptions) {
     const facts = extras === null ? null : attackFacts(row, targetId);
     if (extras === null || facts === null) return null;
     const attacker = { ...extras, conditions: facts.attacker.conditions };
+    // The Flanking rule, asked as `rollToHit` asks it: the ally the map shows, or the tick when no place is known.
+    const flank = facts.delivery === "melee" && flanking.flankingFor !== undefined ? flanking.flankingFor(facts.attacker, facts.target) : undefined;
     const answer = attackRollMode({
       attacker,
       target: { conditions: facts.target.conditions },
@@ -224,6 +234,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
       withinFiveFeet: facts.near,
       hostileWithinFiveFeetOfAttacker: facts.ranged.hostileWithinFiveFeetOfAttacker,
       longRange: facts.ranged.longRange,
+      ...(flank === undefined ? {} : { flanking: flank }),
       ruleset: options.ruleset(),
     });
     return { answer, attacker, bonus: facts.attack.bonus };
@@ -318,20 +329,24 @@ export function useSoloAttack(options: SoloAttackOptions) {
     const faceFor = (sides: DieSize): number => {
       const face = supplied === null ? rollDie(sides) : supplied[used];
       used += 1;
-      math.dice.push({ sides, face });
       return face;
     };
     state.value = { step: "resolving" };
     try {
       const ctx = context(async (ask) => {
-        const faces: number[] = [];
-        for (const [sides, count] of Object.entries(ask.counts)) {
-          for (let i = 0; i < (count ?? 0); i++) faces.push(faceFor(Number(sides) as DieSize));
+        const thrown: RolledFaces = {};
+        for (const [size, count] of Object.entries(ask.counts)) {
+          const sides = Number(size) as DieSize;
+          thrown[sides] = Array.from({ length: count ?? 0 }, () => faceFor(sides));
         }
+        // Dice rolled here are rerolled here. Dice thrown at the table are what stands after the player rerolled them by hand (the board
+        // says which), so only a floor is laid over those.
+        const ruled = applyDieRules(thrown, ask.dieRules ?? [], supplied === null ? rollDie : null);
+        for (const [size, faces] of Object.entries(ruled.faces)) for (const face of faces ?? []) math.dice.push({ sides: Number(size) as DieSize, face });
         math.modifier += ask.modifier;
-        return { result: damageFromFaces(faces, ask.modifier, ask.label), byPerson: supplied !== null };
+        return { result: damageFromFaces(Object.values(ruled.faces).flatMap((faces) => faces ?? []), ask.modifier, ask.label), byPerson: supplied !== null };
       });
-      const amounts = await rollDamageParts(ctx, { parts, critical: before.critical, label: `${before.row.name} damage`, senderName: attacker.name, silent: true });
+      const amounts = await rollDamageParts(ctx, { parts, critical: before.critical, label: `${before.row.name} damage`, senderName: attacker.name, silent: true, diceRules: options.weaponDice === undefined ? null : options.weaponDice(before.row) });
       if (!amounts) throw new Error("The damage roll came back empty");
       const applied = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), magical: entry.structured.attack.weapon?.magical, critical: before.critical, attacker });
       spend(attacker.instance_id);
@@ -343,5 +358,11 @@ export function useSoloAttack(options: SoloAttackOptions) {
     }
   }
 
-  return { state: readonly(state), toHitCard, aim, strike, cancel, pickTarget, rollToHit: rollToHitWith, rollDamage: rollDamageWith };
+  /** What the character's features do to the dice of the hit waiting for its damage (Great Weapon Fighting); null for none, or no hit waiting. */
+  const damageDiceRules = computed<WeaponDiceRules | null>(() => {
+    const s = state.value;
+    return s.step === "damage" && options.weaponDice !== undefined ? options.weaponDice(s.row) : null;
+  });
+
+  return { state: readonly(state), damageDiceRules, toHitCard, aim, strike, cancel, pickTarget, rollToHit: rollToHitWith, rollDamage: rollDamageWith };
 }

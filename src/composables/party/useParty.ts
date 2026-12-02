@@ -249,6 +249,34 @@ export function useCastCharacterSpell() {
   });
 }
 
+/**
+ * A spell its caster has cast, put on a character of the table (#911 wave 10): the database copies the spell's `while_active` onto the
+ * target, and every roll that reads the target's rules reads it. One of a spell at a time: casting it again replaces it. A concentration
+ * spell is put on only once the cast has set the caster's concentration, which the database checks.
+ */
+export function usePutSpellEffect() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ casterId, spellId, targetId }: { casterId: string; spellId: string; targetId: string }) => {
+      const { error } = await supabase.rpc("put_spell_effect", { p_caster_id: casterId, p_spell_id: spellId, p_target_id: targetId });
+      if (error) throw error;
+    },
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }), queryClient.invalidateQueries({ queryKey: [MY_CHARS_KEY] })]),
+  });
+}
+
+/** Ends what lasts on a character: its player, the player of whoever cast it, or the DM. */
+export function useEndActiveEffect() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ memberId, effectId }: { memberId: string; effectId: string }) => {
+      const { error } = await supabase.rpc("end_active_effect", { p_member_id: memberId, p_effect_id: effectId });
+      if (error) throw error;
+    },
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }), queryClient.invalidateQueries({ queryKey: [MY_CHARS_KEY] })]),
+  });
+}
+
 function useSorcererRpc(name: "activate_innate_sorcery" | "end_innate_sorcery" | "restore_sorcery_points") {
   const queryClient = useQueryClient();
   return useMutation({

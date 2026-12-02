@@ -54,7 +54,11 @@ serve(withCors(async (req: Request) => {
           .maybeSingle();
         if (error) throw new Error(`encounter_state: ${error.message}`);
         if (!data) return null;
+        // No row is the rule's default, which is off.
+        const rule = await admin.from("campaign_rules").select("enabled").eq("campaign_id", campaignId).eq("rule_key", "flanking").maybeSingle();
+        if (rule.error) throw new Error(`campaign_rules: ${rule.error.message}`);
         return {
+          flanking: rule.data !== null && rule.data.enabled === true,
           version: data.version as number,
           combatants: data.combatants_live as RunCombatant[],
           round: Number(data.current_round),

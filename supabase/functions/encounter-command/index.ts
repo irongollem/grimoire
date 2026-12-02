@@ -28,6 +28,7 @@ import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
 import type { EncounterEvent } from "../../../src/types/encounter.types.ts";
 import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
 import { idClock } from "../../../src/rules/fight/fightSpawn.ts";
+import { TABLE_RULE_KEYS, tableRulesOf } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import {
   FightCommandError,
   MAX_BODY_CHARACTERS,
@@ -99,7 +100,7 @@ serve(withCors(async (req: Request) => {
     // The runner reads the same rules.
     const { data: rules, error: ruleError } = await admin
       .from("campaign_rules").select("rule_key, enabled")
-      .eq("campaign_id", campaignId).in("rule_key", ["random_initiative", "xp_levelling"]);
+      .eq("campaign_id", campaignId).in("rule_key", ["random_initiative", "xp_levelling", ...TABLE_RULE_KEYS]);
     if (ruleError) throw new Error(`campaign_rules: ${ruleError.message}`);
     // No row means the rule's own default, which is off for both.
     const ruleOn = (key: string) => (rules as { rule_key: string; enabled: boolean }[]).some((r) => r.rule_key === key && r.enabled);
@@ -126,6 +127,7 @@ serve(withCors(async (req: Request) => {
           ruleset: gameSystemEdition(campaign.game_system) ?? DEFAULT_RULESET,
           randomizeInitiativeEachRound: ruleOn("random_initiative"),
           xpLevelling: ruleOn("xp_levelling"),
+          rules: tableRulesOf(rules as { rule_key: string; enabled: boolean }[]),
           monsters,
           npcs,
         };

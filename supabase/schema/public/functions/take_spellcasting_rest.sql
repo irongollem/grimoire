@@ -15,6 +15,7 @@ declare
   v_choices jsonb;
   v_ruleset text;
   v_sorcerer_level integer;
+  v_slow_healing boolean;
 begin
   if p_rest not in ('short', 'long') then raise exception 'Invalid rest type'; end if;
   select * into v_member from public.party_members where id = p_party_member_id for update;
@@ -45,7 +46,11 @@ begin
   end if;
 
   v_ruleset := private.party_member_ruleset(v_member.id);
-  if p_rest = 'short' then
+  -- Slow Natural Healing (DMG): a long rest heals nothing by itself, and hit dice may be spent at its end as at a short one's.
+  -- They are spent before the rest gives any back.
+  v_slow_healing := exists (select 1 from public.campaign_rules r
+                             where r.campaign_id = v_member.campaign_id and r.rule_key = 'slow_natural_healing' and r.enabled);
+  if p_rest = 'short' or v_slow_healing then
     -- The dice rolled, by class row: {"<class row id>": 2}.
     if jsonb_typeof(p_hit_dice) is distinct from 'object' or exists (
       select 1 from jsonb_each(p_hit_dice) d
@@ -55,9 +60,10 @@ begin
     ) then raise exception 'Not that many hit dice left' using errcode = '22023'; end if;
     update public.character_classes cc set hit_dice_used = cc.hit_dice_used + private.slot_count(p_hit_dice -> cc.id::text)
      where cc.party_member_id = p_party_member_id and p_hit_dice ? cc.id::text;
-  elsif v_ruleset = '2024' then
+  end if;
+  if p_rest = 'long' and v_ruleset = '2024' then
     update public.character_classes set hit_dice_used = 0 where party_member_id = p_party_member_id and hit_dice_used > 0;
-  else
+  elsif p_rest = 'long' then
     -- 2014: half the character's hit dice, at least one, the largest dice first.
     select greatest(1, sum(cc.levels) / 2)::integer into v_hit_dice from public.character_classes cc where cc.party_member_id = p_party_member_id;
     update public.character_classes cc set hit_dice_used = cc.hit_dice_used - back.n
@@ -100,7 +106,11 @@ begin
     spell_slots_used = v_member.spell_slots_used,
     temporary_spell_slots = v_member.temporary_spell_slots,
     resources_used = v_resources,
-    class_choices = v_choices
+    class_choices = v_choices,
+    -- A long rest is a sleep, and concentration ends with it (and what it holds on others, by the trigger of #1394).
+    concentration = case when p_rest = 'long' then null else concentration end,
+    -- What a spell or the DM put on the character and a rest of this length outlasts.
+    active_effects = private.effects_without(active_effects, case when p_rest = 'short' then array['short_rest'] else array['short_rest', 'long_rest'] end)
   where id = p_party_member_id;
 
   update public.character_spells set uses_remaining = uses_per_day

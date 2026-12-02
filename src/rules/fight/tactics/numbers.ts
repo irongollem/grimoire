@@ -215,6 +215,8 @@ function answerOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCo
     withinFiveFeet: near,
     hostileWithinFiveFeetOfAttacker: facts.closeCombat === true,
     longRange: facts.longRange === true,
+    // Flanking, where the options found an ally opposite from this square (only a table with the rule on has one).
+    ...(facts.flankedBy === undefined || facts.flankedBy === null ? {} : { flanking: { ally: facts.flankedBy } }),
     ruleset: ctx.ruleset,
   });
 }

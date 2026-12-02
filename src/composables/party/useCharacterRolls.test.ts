@@ -9,6 +9,8 @@ import type { PartyMember } from "@/types/party.types";
 import { setExhaustionLevel } from "@/rules/conditions";
 import { jackByMode } from "@/test/jackOfAllTrades";
 
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
+vi.mock("@/composables/rules/useOptionalRules", async () => (await import("@/test/optionalRulesFake")).optionalRulesOffFake());
 const h = vi.hoisted(() => ({
   promptRoll: vi.fn(),
   updateMember: vi.fn(),

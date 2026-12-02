@@ -1,7 +1,7 @@
-import type { PartyInventoryItem } from "@/types/inventory.types";
-import type { Item } from "@/types/item.types";
-import { inventoryItemRef } from "@/lib/itemRef";
-import { parseWeightLb } from "@/lib/utils";
+import type { PartyInventoryItem } from "../../types/inventory.types.ts";
+import type { Item } from "../../types/item.types.ts";
+import { inventoryItemRef } from "../itemRef.ts";
+import { parseWeightLb } from "../weightLb.ts";
 
 /**
  * A character's pack, cut out of the campaign's inventory rows. Pure so the character
@@ -106,10 +106,21 @@ export type BurdenLevel = "unencumbered" | "encumbered" | "heavily_encumbered" |
 export const ENCUMBERED_AT = 33.33;
 export const HEAVY_AT = 66.67;
 
-export function burdenLevel(percent: number): BurdenLevel {
-  if (percent >= 100) return "over_encumbered";
-  if (percent >= HEAVY_AT) return "heavily_encumbered";
-  if (percent >= ENCUMBERED_AT) return "encumbered";
+/** How full the pack is, 0 to 100, against the effective capacity (which honours an override); 0 where the capacity is not above 0. */
+export function carryPercent(weight: number, capacity: number): number {
+  return capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
+}
+
+/**
+ * The band a load is in. PHB 2014's variant counts a load "in excess of" 5 x and 10 x Strength, which are a third and two thirds of
+ * the capacity, and a character is over only past the capacity itself: exactly at a line is the band below it. Worked on the weight,
+ * never on a rounded percentage, so a load right at a line is never pushed over it.
+ */
+export function burdenOfLoad(weight: number, capacity: number): BurdenLevel {
+  if (!(capacity > 0)) return "unencumbered";
+  if (weight > capacity) return "over_encumbered";
+  if (weight * 3 > capacity * 2) return "heavily_encumbered";
+  if (weight * 3 > capacity) return "encumbered";
   return "unencumbered";
 }
 

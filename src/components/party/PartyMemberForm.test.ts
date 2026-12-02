@@ -9,10 +9,14 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import { jackByMode } from "@/test/jackOfAllTrades";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
+import type { WornGear } from "@/rules/armorClass";
+import type { Item } from "@/types/item.types";
+import type { ActiveEffect } from "@/types/party.types";
 
 const rows = ref<CharacterClass[]>([]);
 const speciesFeatures = ref<EngineFeature[]>([]);
 const heldFeatures = ref<GrantedFeature[]>([]);
+const wornGear = ref<WornGear[]>([]);
 const update = vi.fn();
 
 // The AI table is released to chosen accounts only; these tests are not about it, so it is closed here.
@@ -43,6 +47,8 @@ vi.mock("@/composables/features/useSpeciesGrants", () => ({
 vi.mock("@/composables/features/useCharacterFeatures", () => ({
   useCharacterFeatures: () => ({ granted: heldFeatures }),
 }));
+// What the hero wears (an item that unlocks the disguise counts, #911 wave 10); nothing unless a test dresses it.
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => wornGear.value }) }));
 vi.mock("@/composables/party/useCharacterPool", () => ({ useDetachCharacter: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useArmorClass: () => ({ acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }),
@@ -106,7 +112,7 @@ describe("PartyMemberForm disguise (#911 wave 9)", () => {
     feature: { id: "f", name: "F" } as GrantedFeature["feature"], mechanics: { passive: [disguise] }, grant, scalingValue: null,
   });
   const canDisguise = () => mountForm(member("2024")).findComponent({ name: "PartyMemberIdentityTab" }).props("canDisguise");
-  beforeEach(() => { rows.value = []; speciesFeatures.value = []; heldFeatures.value = []; });
+  beforeEach(() => { rows.value = []; speciesFeatures.value = []; heldFeatures.value = []; wornGear.value = []; });
 
   // Bug caught: the Disguise section read a flag on the species, so a trait that unlocks it did nothing.
   it("is offered when the species the form picked has a trait that unlocks it", () => {
@@ -125,6 +131,17 @@ describe("PartyMemberForm disguise (#911 wave 9)", () => {
     heldFeatures.value = [held({ kind: "species", speciesName: "Changeling", subraceName: null })];
     speciesFeatures.value = [];
     expect(canDisguise()).toBe(false);
+  });
+
+  // Bug caught: a character under Disguise Self, or wearing an attuned Hat of Disguise, offered no Disguise section on its form.
+  it("is offered while a spell that unlocks it is on the character, and while an attuned hat is worn", () => {
+    const lasting: ActiveEffect = { id: "e", label: "Disguise Self", spell_id: "s", by_member: null, ends: "short_rest", effects: [disguise] };
+    expect(mountForm({ ...member("2024"), active_effects: [lasting] } as PartyMember).findComponent({ name: "PartyMemberIdentityTab" }).props("canDisguise")).toBe(true);
+    const hat = { id: "hat", name: "Hat of Disguise", mechanics: { passive: [{ ...disguise, when: { attuned: true } }] } } as unknown as Item;
+    wornGear.value = [{ slot: "head", attuned: false, item: hat, equipped: true, identified: true }];
+    expect(canDisguise()).toBe(false);
+    wornGear.value = [{ slot: "head", attuned: true, item: hat, equipped: true, identified: true }];
+    expect(canDisguise()).toBe(true);
   });
 });
 

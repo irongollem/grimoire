@@ -8,18 +8,11 @@ CREATE FUNCTION private.member_rule_effects(p_member_id uuid) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(jsonb_agg(jsonb_build_object('rule_id', r.id,
-           'value', case when r.is_player_visible or fx.effects::text like '%"tracker"%' then v.value end,
-           'label', case when r.is_player_visible then r.title || ': ' || (lv.level ->> 'label') end, 'effects', fx.effects)
-         order by r.title, r.id), '[]'::jsonb)
-    from public.party_members pm
-    join public.rules r on r.campaign_id = pm.campaign_id and r.tracker ->> 'type' = 'level'
-    left join public.party_member_tracker_state s on s.party_member_id = pm.id and s.rule_id = r.id
-    cross join lateral (select coalesce(s.value, private.tracker_start(r.tracker)) as value) v
-    cross join lateral (select private.tracker_level(r.tracker, v.value, pm) as level) lv
-    cross join lateral (select nullif(case when r.is_player_visible then private.as_array(lv.level -> 'effects')
-                                           else private.without_notes(lv.level -> 'effects') end, '[]'::jsonb) as effects) fx
-   where pm.id = p_member_id and fx.effects is not null;
+  -- The custom rules first, then what lasts on the character (a spell, its DM): one list, so every roll that reads the rules reads both.
+  select private.table_rule_effects(p_member_id) || coalesce((
+    select jsonb_agg(jsonb_build_object('rule_id', e.entry ->> 'id', 'value', null, 'label', e.entry ->> 'label', 'effects', e.entry -> 'effects') order by e.n)
+      from public.party_members pm, jsonb_array_elements(pm.active_effects) with ordinality as e(entry, n)
+     where pm.id = p_member_id and private.as_array(e.entry -> 'effects') <> '[]'::jsonb), '[]'::jsonb);
 $$;
 
 --

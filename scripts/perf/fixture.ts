@@ -117,8 +117,9 @@ async function main() {
   ).split("\n")[0];
   const campaign = quote(campaignId);
 
-  // Party: three characters, each with its class pinned to the official
-  // definition like the app's own character creation does.
+  // Party: three characters, each with a class of the campaign's own that grants one feature at level 1. Not the official
+  // definitions: theirs list features only on a database that holds the library, so the same journey read one more request
+  // there than in CI (#1381). A class of the fixture's own reads the same on every machine, and a real character has features.
   sql(
     db,
     `with camp as (
@@ -131,13 +132,20 @@ async function main() {
                       ('Perf Rogue',   'Perf Player',  1),
                       ('Perf Cleric',  'Player Three', 2)) as v(name, player_name, sort_order)
        returning id, name, ruleset
+     ), feature as (
+       insert into public.class_features (user_id, campaign_id, name, kind, description)
+       values (${dm}, ${campaign}, 'Perf Knack', 'feature', 'A feature every fixture class grants, so the sheets read the features they hold.')
+       returning id
+     ), classes as (
+       insert into public.custom_classes (user_id, campaign_id, class_name, hit_die, features)
+       select ${dm}, ${campaign}, v.class_name, 10, jsonb_build_object('1', jsonb_build_array(feature.id::text))
+         from feature, (values ('Perf Fighter Class'), ('Perf Rogue Class'), ('Perf Cleric Class')) as v(class_name)
+       returning id, class_name
      )
      insert into public.character_classes (party_member_id, class_name, class_definition_id, class_definition_kind, levels, is_primary)
-     select m.id, c.class_name, sc.id, 'system', 4, true
+     select m.id, cl.class_name, cl.id, 'custom', 4, true
        from members m
-       join (values ('Perf Fighter', 'Fighter'), ('Perf Rogue', 'Rogue'), ('Perf Cleric', 'Cleric')) as c(member_name, class_name)
-         on c.member_name = m.name
-       join public.system_classes sc on sc.class_name = c.class_name and sc.ruleset = m.ruleset;`,
+       join classes cl on cl.class_name = m.name || ' Class';`,
   );
   const characterId = sql(db, `select id from public.party_members where campaign_id = ${campaign} and name = 'Perf Rogue'`);
 

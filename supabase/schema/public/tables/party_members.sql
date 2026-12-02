@@ -82,6 +82,8 @@ CREATE TABLE public.party_members (
     spell_slots_used jsonb DEFAULT '{}'::jsonb NOT NULL,
     temporary_spell_slots jsonb DEFAULT '{}'::jsonb NOT NULL,
     resources_used jsonb DEFAULT '{}'::jsonb NOT NULL,
+    active_effects jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT party_members_active_effects_shape CHECK (private.is_active_effects(active_effects)),
     CONSTRAINT party_members_born_shape CHECK ((((born_month IS NULL) = (born_day IS NULL)) AND ((born_month IS NULL) OR (born_year IS NOT NULL)) AND ((born_month IS NULL) OR (born_month >= 1)) AND ((born_day IS NULL) OR (born_day >= 1)))),
     CONSTRAINT party_members_coins_valid CHECK (private.valid_coins(coins)),
     CONSTRAINT party_members_conditions_are_records CHECK (((jsonb_typeof(conditions) = 'array'::text) AND (NOT jsonb_path_exists(conditions, '$[*]?((@.type() != "object" || !(exists (@."name"))) || @."name".type() != "string")'::jsonpath)))),
@@ -192,6 +194,16 @@ CREATE CONSTRAINT TRIGGER party_members_arrival_levels_insert AFTER INSERT ON pu
 CREATE CONSTRAINT TRIGGER party_members_arrival_levels_move AFTER UPDATE OF campaign_id ON public.party_members DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.campaign_id IS NOT NULL) AND (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.settle_arrival_levels();
 
 --
+-- Name: party_members party_members_concentration_ends_effects; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_concentration_ends_effects AFTER UPDATE OF concentration ON public.party_members FOR EACH ROW WHEN ((((old.concentration ->> 'spellId'::text) IS NOT NULL) AND (((old.concentration ->> 'spellId'::text) IS DISTINCT FROM (new.concentration ->> 'spellId'::text)) OR ((old.concentration ->> 'castAt'::text) IS DISTINCT FROM (new.concentration ->> 'castAt'::text))))) EXECUTE FUNCTION private.concentration_ends_effects();
+
+--
+-- Name: party_members party_members_drop_unheld_disguise; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_drop_unheld_disguise AFTER UPDATE OF active_effects, species_id, subrace, class_choices ON public.party_members FOR EACH ROW WHEN ((new.disguise_species_id IS NOT NULL)) EXECUTE FUNCTION private.member_drops_unheld_disguise();
+
+--
 -- Name: party_members party_members_entity_mentions; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_entity_mentions AFTER INSERT OR DELETE OR UPDATE OF physical_description, personality_traits, ideals, bonds, flaws, notes, campaign_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.sync_entity_mentions('party-member', 'physical_description', 'personality_traits', 'ideals', 'bonds', 'flaws', 'notes');
@@ -292,6 +304,11 @@ CREATE TRIGGER party_members_signal_leave AFTER UPDATE OF campaign_id ON public.
 CREATE TRIGGER party_members_signal_update AFTER UPDATE ON public.party_members REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
 
 --
+-- Name: party_members party_members_start_without_effects; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_start_without_effects BEFORE INSERT ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.new_member_holds_no_effects();
+
+--
 -- Name: party_members party_members_sync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_sync_feature_spells AFTER INSERT OR UPDATE OF species_id, subrace, background_id, class_choices ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.member_syncs_feature_spells();
@@ -336,6 +353,11 @@ CREATE POLICY party_members_update ON public.party_members FOR UPDATE USING ((((
   WHERE ((cm.party_member_id = party_members.id) AND (cm.user_id = ( SELECT auth.uid() AS uid))))))))) WITH CHECK ((((( SELECT auth.uid() AS uid) = user_id) AND ((campaign_id IS NULL) OR private.is_campaign_member(campaign_id))) OR ((( SELECT auth.uid() AS uid) = owner_user_id) OR ((campaign_id IS NOT NULL) AND private.is_campaign_dm(campaign_id)) OR ((campaign_id IS NOT NULL) AND private.is_campaign_member(campaign_id) AND (EXISTS ( SELECT 1
    FROM public.campaign_members cm
   WHERE ((cm.party_member_id = party_members.id) AND (cm.user_id = ( SELECT auth.uid() AS uid)))))))));
+
+--
+-- Name: COLUMN party_members.active_effects; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_members.active_effects IS 'What lasts on the character now: [{id, label, spell_id, by_member, ends: concentration | short_rest | long_rest | dismissed, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. Served to every roll through rule_effects.';
 
 --
 -- Name: COLUMN party_members.age; Type: COMMENT; Schema: public; Owner: -
