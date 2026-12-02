@@ -66,7 +66,6 @@
         :origin-x="gridOrigin.x"
         :origin-y="gridOrigin.y"
         :combatants="tokens"
-        :figures="dollFigures"
         :factions="factions"
         :draggable-instance-ids="draggable"
         :selected-instance-ids="foeIds ?? pickedSet"
@@ -127,7 +126,6 @@ import BattleMapTokenLayer from "@/components/encounters/BattleMapTokenLayer.vue
 import PlayTableMarks from "@/components/encounters/play/PlayTableMarks.vue";
 import PlayToolbelt from "@/components/encounters/play/PlayToolbelt.vue";
 import type { PlayTool } from "@/components/encounters/play/playTypes";
-import { useCombatantDollFigures } from "@/composables/encounters/useCombatantDollFigures";
 import { useSoloFightMap } from "@/aiTable/composables/useSoloFightMap";
 
 /**
@@ -180,7 +178,6 @@ const {
   onTarget: (id) => emit("target", id),
 });
 watch(sight, (cells) => emit("sight", cells), { immediate: true });
-const dollFigures = useCombatantDollFigures(() => tokens.value);
 </script>
 
 <style scoped>

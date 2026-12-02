@@ -1,8 +1,9 @@
 // Circular token renderer shared by The Mint (token forge / print queue)
 // and the VTT battle map. One source of truth for ring + portrait + name arc.
-// The picture is a portrait (cropped), a cutout (drawn whole), or a figure: a
-// rectangle cut from a sprite sheet, which is how a character's paper doll
-// becomes a token that follows what it wears (#975).
+// The picture is a portrait (cropped close on the face), a cutout (drawn whole),
+// or a figure: a rectangle cut from a sprite sheet, which is how a character's
+// paper doll becomes a token that follows what it wears (#975). The battle map
+// draws only portraits; the Token Forge also draws cutouts and figures.
 
 import type { RevealState } from "@/types/encounter.types";
 
@@ -17,8 +18,8 @@ export interface TokenEntity {
   // right for a portrait/picture that was never composed to stand alone.
   // "contain" draws the whole image (a cutout: the figure alone on a
   // transparent background) scaled to fit inside the ring instead of
-  // cropped; focalPoint is ignored in that mode. See resolveTokenArt in
-  // src/lib/battlemap/tokenArt.ts for the field this drives.
+  // cropped; focalPoint is ignored in that mode. The Token Forge's cutouts use
+  // it (see resolveTokenArt in src/lib/battlemap/tokenArt.ts).
   imageFit?: "cover" | "contain";
   // A figure cut from a sprite sheet (a paper doll). Wins over imageUrl and is
   // always drawn "contain", like a cutout. Structural on purpose: the doll
@@ -145,8 +146,6 @@ export async function drawToken(
       return;
     }
     if (img) {
-      const diam = ir * 2;
-      const aspect = img.naturalWidth / img.naturalHeight;
       let dw: number;
       let dh: number;
       let drawX: number;
@@ -159,21 +158,11 @@ export async function drawToken(
         drawX = r.x;
         drawY = r.y;
       } else {
-        if (aspect > 1) {
-          dh = diam;
-          dw = diam * aspect;
-        } else {
-          dw = diam;
-          dh = diam / aspect;
-        }
-
-        const fp = entity.focalPoint;
-        drawX = fp
-          ? Math.min(cx - ir, Math.max(cx + ir - dw, cx - (fp.x / 100) * dw))
-          : cx - dw / 2;
-        drawY = fp
-          ? Math.min(cy - ir, Math.max(cy + ir - dh, cy - (fp.y / 100) * dh))
-          : cy - dh / 2;
+        const r = coverRect(img.naturalWidth, img.naturalHeight, ir, cx, cy, entity.focalPoint);
+        dw = r.w;
+        dh = r.h;
+        drawX = r.x;
+        drawY = r.y;
       }
       ctx.drawImage(img, drawX, drawY, dw, dh);
     }
@@ -190,6 +179,41 @@ export async function drawToken(
   if (showName) {
     drawNameArc(ctx, entity.name, S, ir);
   }
+}
+
+/** How far a portrait is magnified past "shorter side fills the disc", so a
+ *  token reads as the face, not the whole picture (maintainer, 2 Dec 2026). */
+export const FACE_ZOOM = 2.2;
+
+/** Where a portrait's face usually sits (percent), used when the picture has
+ *  no focal point of its own: the centre of a portrait is the chest. */
+export const DEFAULT_FACE_FOCAL_POINT = { x: 50, y: 25 };
+
+/**
+ * The cover crop: the image scaled so its shorter side is FACE_ZOOM discs wide,
+ * placed so the focal point lands on the disc's centre, then clamped so the
+ * picture always covers the disc (a focal point near an edge stops at the edge
+ * rather than showing empty corners).
+ */
+export function coverRect(
+  width: number,
+  height: number,
+  innerRadius: number,
+  cx: number,
+  cy: number,
+  focalPoint: { x: number; y: number } | null,
+): { x: number; y: number; w: number; h: number } {
+  const diam = innerRadius * 2 * FACE_ZOOM;
+  const aspect = width / height;
+  const w = aspect > 1 ? diam * aspect : diam;
+  const h = aspect > 1 ? diam : diam / aspect;
+  const fp = focalPoint ?? DEFAULT_FACE_FOCAL_POINT;
+  return {
+    x: Math.min(cx - innerRadius, Math.max(cx + innerRadius - w, cx - (fp.x / 100) * w)),
+    y: Math.min(cy - innerRadius, Math.max(cy + innerRadius - h, cy - (fp.y / 100) * h)),
+    w,
+    h,
+  };
 }
 
 /**

@@ -15,7 +15,6 @@ import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import { hitPointsToMax } from "../lib/dice/dice.ts";
 import { sizeToFootprint } from "../lib/battlemap/tokenFootprint.ts";
-import { resolveTokenArt } from "../lib/battlemap/tokenArt.ts";
 import type { RunCombatant, EventTrigger } from "../types/encounter.types.ts";
 import type { Monster, MonsterStatBlock } from "../types/monster.types.ts";
 import type { NpcListRow } from "../types/npc.types.ts";
@@ -223,7 +222,6 @@ export function buildMonsterCombatants(monster: Monster, opts: MonsterSpawnOptio
       reveal_state: "hidden",
       portrait_url: monster.image_url ?? null,
       portrait_focal_point: monster.portrait_focal_point ?? null,
-      token_url: resolveTokenArt(monster)?.tokenUrl,
       size: monster.size,
       footprint: sizeToFootprint(monster.size),
       ...(legendaryCap !== undefined && {
@@ -269,7 +267,6 @@ export function buildNpcCombatants(npc: NpcListRow, opts: NpcSpawnOptions): RunC
       reveal_state: "hidden",
       portrait_url: npc.portrait_url ?? null,
       portrait_focal_point: npc.portrait_focal_point ?? null,
-      token_url: resolveTokenArt(npc)?.tokenUrl,
       size: npc.size,
       footprint: sizeToFootprint(npc.size),
     });

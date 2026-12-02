@@ -66,7 +66,6 @@
         :origin-x="gridOrigin.x"
         :origin-y="gridOrigin.y"
         :combatants="liveCombatants"
-        :figures="dollFigures"
         :factions="factionColors"
         :active-instance-id="activeInstanceId"
         :draggable-instance-ids="draggableSet"
@@ -159,7 +158,6 @@ import { liveState } from "@/composables/encounters/useEncounterLive";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { useAuthStore } from "@/stores/auth";
 import BattleMapTokenLayer from "@/components/encounters/BattleMapTokenLayer.vue";
-import { useCombatantDollFigures } from "@/composables/encounters/useCombatantDollFigures";
 import BattleMapFogLayer from "@/components/encounters/BattleMapFogLayer.vue";
 import BattleMapStack from "@/components/encounters/BattleMapStack.vue";
 import { usePartySight } from "@/composables/encounters/usePartySight";
@@ -286,7 +284,6 @@ const liveCombatants = computed<RunCombatant[] | null>(() => {
   // Your own token always; any other only where the party sees it right now.
   return partyVisibleCombatants(list, sight.value, ownInstanceId.value);
 });
-const dollFigures = useCombatantDollFigures(() => liveCombatants.value ?? []);
 const activeInstanceId = computed(() => {
   const list = liveState.value?.combatants_live;
   if (!list) return null;

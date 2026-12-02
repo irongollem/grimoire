@@ -1,5 +1,4 @@
 import { sizeToFootprint } from "../../../lib/battlemap/tokenFootprint.ts";
-import { resolveTokenArt } from "../../../lib/battlemap/tokenArt.ts";
 import { combatStats } from "../../encounterCombatLogic.ts";
 import { getNpcDisplayFocalPoint, getNpcDisplayName, getNpcDisplayPortrait } from "../../../lib/npcDisplay.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
@@ -55,8 +54,6 @@ export function bystandersOf(
       reveal_state: "revealed",
       portrait_url: getNpcDisplayPortrait(npc),
       portrait_focal_point: getNpcDisplayFocalPoint(npc) ?? null,
-      // The cut-out figure is the character's true look: under a disguise the token is the disguise's portrait.
-      token_url: getNpcDisplayPortrait(npc) === npc.portrait_url ? resolveTokenArt(npc)?.tokenUrl : undefined,
       position: null,
       size: npc.size,
       footprint: sizeToFootprint(npc.size),

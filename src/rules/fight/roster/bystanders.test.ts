@@ -32,8 +32,6 @@ describe("bystandersOf", () => {
   // Bug caught: a disguised NPC's true name and portrait on the roster and map.
   it("shows a concealed NPC under the disguise", () => {
     const [b] = bystandersOf([npc("a", { disguise_name: "Old Beggar", disguise_portrait_url: "beggar.png", cutout_url: "true-figure.png" })], "room", []);
-    // The cut-out figure is their true look, so the token falls back to the disguise's portrait.
-    expect(b.token_url).toBeUndefined();
     expect(b.name).toBe("Old Beggar");
     expect(b.portrait_url).toBe("beggar.png");
   });

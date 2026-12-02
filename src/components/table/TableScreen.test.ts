@@ -18,7 +18,6 @@ vi.mock("@/composables/encounters/useMapCanvas", () => ({
   }),
 }));
 vi.mock("@/composables/encounters/useCombatantMinis", () => ({ useCombatantMinis: () => ref(new Map()) }));
-vi.mock("@/composables/encounters/useCombatantDollFigures", () => ({ useCombatantDollFigures: () => ref(new Map()) }));
 vi.mock("@/composables/table/useTableChannel", () => ({
   useTableChannel: () => ({ pings: h.pings, measures: ref([]), drawings: ref([]), connected: ref(true) }),
 }));

@@ -3,6 +3,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   drawToken,
   containRect,
+  coverRect,
+  FACE_ZOOM,
+  DEFAULT_FACE_FOCAL_POINT,
   type TokenEntity,
   DEFAULT_TOKEN_RING_COLOR,
 } from "@/lib/tokenRenderer";
@@ -214,8 +217,8 @@ describe("drawToken — image cache (regression guard)", () => {
 
 // ── imageFit: "contain" (cutouts) vs "cover" (portraits/pictures) ──────────
 // A cutout is the whole figure on a transparent background, so it draws
-// scaled-to-fit rather than cropped — see src/lib/battlemap/tokenArt.ts for
-// where the "contain" fit comes from.
+// scaled-to-fit rather than cropped (the Token Forge draws these, see
+// src/lib/battlemap/tokenArt.ts).
 
 describe("drawToken — imageFit", () => {
   // happy-dom's Image doesn't auto-fire load for blob: URLs (same issue the
@@ -273,59 +276,52 @@ describe("drawToken — imageFit", () => {
     expect(draw.w / draw.h).toBeCloseTo(2, 5);
   });
 
-  it("defaults to 'cover' when imageFit is omitted, filling the full diameter", async () => {
-    stubImageWithSize(100, 200); // same tall image as the first contain case
+  it("draws a cover token through the close face crop, not the old shorter-side-fills-the-disc crop", async () => {
+    stubImageWithSize(100, 200);
     const { canvas, rec } = makeCanvas(512);
     await drawToken(canvas, { ...baseEntity, imageUrl: "blob:cover-default" });
 
     const ir = 512 / 2 - 20;
-    const diam = ir * 2;
     const draw = rec.drawImageArgs.at(-1)!;
-    expect(draw.w).toBeCloseTo(diam, 5);
-  });
-
-  // 100x200 portrait on a 512 token: ring centre 256, inner radius 236, so the
-  // image is drawn 472 wide and 944 tall and the picture can slide 472px.
-  // A focal point is the spot (in % of the image) that should sit at the ring's
-  // centre, held so the picture never leaves a gap inside the ring.
-  it.each([
-    [{ x: 50, y: 50 }, -216], // y: 256 - 0.5 * 944, free to centre
-    [{ x: 50, y: 0 }, 20], // the top edge of the picture meets the top of the ring (256 - 236)
-    [{ x: 50, y: 100 }, -452], // the bottom edge meets the bottom of the ring (256 + 236 - 944)
-    [null, -216], // no focal point centres the picture
-  ])("places a tall portrait with focal point %j at y %i", async (focalPoint, expectedY) => {
-    stubImageWithSize(100, 200);
-    const { canvas, rec } = makeCanvas(512);
-    await drawToken(canvas, { ...baseEntity, imageUrl: `blob:cover-focal-${expectedY}-${focalPoint?.y}`, focalPoint });
-
-    const draw = rec.drawImageArgs.at(-1)!;
-    expect(draw.y).toBeCloseTo(expectedY, 5);
-    expect(draw.x).toBeCloseTo(256 - 236, 5); // 472 wide: exactly the ring's width, so no horizontal slack
+    expect(draw.w).toBeCloseTo(ir * 2 * FACE_ZOOM, 5);
+    expect(draw.w).toBeGreaterThan(ir * 2);
   });
 });
 
-describe("drawToken — focal point across a wide picture", () => {
-  // 200x100 on the same 512 token: drawn 944 wide by 472 tall, free to slide 472px sideways.
-  it.each([
-    [50, -216],
-    [0, 20],
-    [100, -452],
-  ])("places a wide picture with focal point x=%i at x %i", async (x, expectedX) => {
-    class StubImage {
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      naturalWidth = 200;
-      naturalHeight = 100;
-      set src(_v: string) {
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    vi.stubGlobal("Image", StubImage);
-    const { canvas, rec } = makeCanvas(512);
-    await drawToken(canvas, { ...baseEntity, imageUrl: `blob:wide-focal-${x}`, focalPoint: { x, y: 50 } });
-    vi.unstubAllGlobals();
+// Disc of inner radius 100 centred on (100, 100), so it spans 0..200. With
+// FACE_ZOOM 2.2 the shorter side of the picture is 440 wide. A focal point is
+// the spot (% of the image) that lands on the disc's centre, held so the
+// picture never leaves a gap inside the disc.
+describe("coverRect", () => {
+  it("zooms a tall portrait to FACE_ZOOM discs wide and centres a mid focal point on the disc", () => {
+    const r = coverRect(100, 200, 100, 100, 100, { x: 50, y: 50 });
+    expect(FACE_ZOOM).toBe(2.2);
+    expect([r.w, r.h]).toEqual([440, 880].map((n) => expect.closeTo(n, 5)));
+    expect(r.x).toBeCloseTo(100 - 0.5 * 440, 5);
+    expect(r.y).toBeCloseTo(100 - 0.5 * 880, 5);
+  });
 
-    expect(rec.drawImageArgs.at(-1)!.x).toBeCloseTo(expectedX, 5);
+  it.each([
+    [{ x: 50, y: 0 }, 0], // top edge of the picture meets the top of the disc, not below it
+    [{ x: 50, y: 100 }, -680], // bottom edge meets the bottom of the disc: 200 - 880
+  ])("stops a tall portrait with focal point %j at the edge, y %i, so no gap shows", (focalPoint, expectedY) => {
+    expect(coverRect(100, 200, 100, 100, 100, focalPoint).y).toBeCloseTo(expectedY, 5);
+  });
+
+  it.each([
+    [0, 0],
+    [100, -680],
+  ])("stops a wide picture with focal point x=%i at the edge, x %i", (x, expectedX) => {
+    const r = coverRect(200, 100, 100, 100, 100, { x, y: 50 });
+    expect([r.w, r.h]).toEqual([expect.closeTo(880, 5), expect.closeTo(440, 5)]);
+    expect(r.x).toBeCloseTo(expectedX, 5);
+  });
+
+  it("aims at where a face usually is (y 25), not the chest, when there is no focal point", () => {
+    const r = coverRect(100, 200, 100, 100, 100, null);
+    expect(DEFAULT_FACE_FOCAL_POINT).toEqual({ x: 50, y: 25 });
+    expect(r.y).toBeCloseTo(100 - 0.25 * 880, 5); // -120, where the centre would be -340
+    expect(r.x).toBeCloseTo(-120, 5);
   });
 });
 

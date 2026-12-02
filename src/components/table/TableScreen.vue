@@ -54,7 +54,6 @@
           :active-instance-id="activeInstanceId"
           :draggable-instance-ids="NOBODY"
           :portrait-overrides="portraitOverrides"
-          :figures="dollFigures"
         />
 
         <PlayTableMarks
@@ -91,7 +90,6 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import BattleMapFogLayer from "@/components/encounters/BattleMapFogLayer.vue";
 import BattleMapStack from "@/components/encounters/BattleMapStack.vue";
 import BattleMapTokenLayer from "@/components/encounters/BattleMapTokenLayer.vue";
-import { useCombatantDollFigures } from "@/composables/encounters/useCombatantDollFigures";
 import { useCombatantMinis } from "@/composables/encounters/useCombatantMinis";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { useTableChannel } from "@/composables/table/useTableChannel";
@@ -188,7 +186,6 @@ const gridOrigin = computed(() =>
 const gridStrokeOpacity = computed(() => surface.calibration.grid_opacity ?? DEFAULT_GRID_OPACITY);
 
 const portraitOverrides = useCombatantMinis(() => combatants);
-const dollFigures = useCombatantDollFigures(() => combatants);
 
 // The map's size gives the caller the grid sight is computed over.
 watch(

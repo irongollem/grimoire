@@ -81,7 +81,6 @@ vi.mock("@/composables/encounters/useMapCanvas", async () => {
   };
 });
 vi.mock("@/composables/encounters/useCombatantMinis", () => ({ useCombatantMinis: () => ref(new Map()) }));
-vi.mock("@/composables/encounters/useCombatantDollFigures", () => ({ useCombatantDollFigures: () => ref(new Map()) }));
 
 import PlayMap from "./PlayMap.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
