@@ -363,9 +363,23 @@ export function featsSql(): string {
   const values = allRows()
     .map((r) => `  (${q(r.name)}, ${q(r.ruleset)}, ${q(r.conceptual_key)}, ${q(r.source_record_key)}, ${r.feat_category === null ? "null" : q(r.feat_category)}, ${r.prerequisite === null ? "null" : q(r.prerequisite)}, ${qj(r.prerequisites)}, ${qj(r.ability_increase)}, ${qj(r.mechanics)}, ${q(r.description)})`)
     .join(",\n");
-  return `insert into public.class_features
+  return `-- A spell a feat grants outright is named by its library id, which a database without the library (a fresh replay, CI) lacks:
+-- such a grant is left out rather than written dangling (supabase/checks/content_integrity.sql). Production has every one.
+create function pg_temp.known_spells(m jsonb) returns jsonb language sql stable as $$
+  select case
+    when jsonb_typeof(m #> '{grants,spells}') is distinct from 'array' then m
+    else coalesce(
+      (select jsonb_set(m, '{grants,spells}', jsonb_agg(g.value order by g.ordinality))
+         from jsonb_array_elements(m #> '{grants,spells}') with ordinality g
+        where exists (select 1 from public.library_spells s where s.id = g.value ->> 'spell_id')
+       having count(*) > 0),
+      m #- '{grants,spells}')
+  end
+$$;
+
+insert into public.class_features
   (name, kind, ruleset, conceptual_key, source, source_document_key, source_record_key, feat_category, prerequisite, prerequisites, ability_increase, mechanics, description, repeatable, provenance)
-select v.name, 'feat', v.ruleset, v.conceptual_key, '${SOURCE_KEY}', '${SOURCE_KEY}', v.source_record_key, v.feat_category, v.prerequisite, v.prerequisites, v.ability_increase, v.mechanics, v.description, false,
+select v.name, 'feat', v.ruleset, v.conceptual_key, '${SOURCE_KEY}', '${SOURCE_KEY}', v.source_record_key, v.feat_category, v.prerequisite, v.prerequisites, v.ability_increase, pg_temp.known_spells(v.mechanics), v.description, false,
        jsonb_build_object('document', jsonb_build_object('key', '${SOURCE_KEY}', 'publisher', jsonb_build_object('name', 'Dungeon Grimoire')))
   from (values
 ${values}

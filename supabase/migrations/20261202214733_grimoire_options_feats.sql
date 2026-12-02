@@ -22,9 +22,23 @@ values ('grimoire-options', null, 'Grimoire Options', 'Dungeon Grimoire', '{}',
         null, null, true, true, 99)
 on conflict (key) do nothing;
 
+-- A spell a feat grants outright is named by its library id, which a database without the library (a fresh replay, CI) lacks:
+-- such a grant is left out rather than written dangling (supabase/checks/content_integrity.sql). Production has every one.
+create function pg_temp.known_spells(m jsonb) returns jsonb language sql stable as $$
+  select case
+    when jsonb_typeof(m #> '{grants,spells}') is distinct from 'array' then m
+    else coalesce(
+      (select jsonb_set(m, '{grants,spells}', jsonb_agg(g.value order by g.ordinality))
+         from jsonb_array_elements(m #> '{grants,spells}') with ordinality g
+        where exists (select 1 from public.library_spells s where s.id = g.value ->> 'spell_id')
+       having count(*) > 0),
+      m #- '{grants,spells}')
+  end
+$$;
+
 insert into public.class_features
   (name, kind, ruleset, conceptual_key, source, source_document_key, source_record_key, feat_category, prerequisite, prerequisites, ability_increase, mechanics, description, repeatable, provenance)
-select v.name, 'feat', v.ruleset, v.conceptual_key, 'grimoire-options', 'grimoire-options', v.source_record_key, v.feat_category, v.prerequisite, v.prerequisites, v.ability_increase, v.mechanics, v.description, false,
+select v.name, 'feat', v.ruleset, v.conceptual_key, 'grimoire-options', 'grimoire-options', v.source_record_key, v.feat_category, v.prerequisite, v.prerequisites, v.ability_increase, pg_temp.known_spells(v.mechanics), v.description, false,
        jsonb_build_object('document', jsonb_build_object('key', 'grimoire-options', 'publisher', jsonb_build_object('name', 'Dungeon Grimoire')))
   from (values
   ('Artificer Initiate', '2014', 'artificer_initiate', 'grimoire-options_artificer_initiate_2014', null, null, null, null, '{"choices":[{"key":"artificer_initiate_cantrip","label":"Artificer Initiate cantrip","pick":{"kind":"spell","lists":["Artificer"],"level":0,"free_cast":false,"casting_ability":"int"},"count":{"kind":"per_grant","amount":1},"replace_on_level_up":false},{"key":"artificer_initiate_spell","label":"Artificer Initiate spell","pick":{"kind":"spell","lists":["Artificer"],"level":1,"free_cast":true,"casting_ability":"int"},"count":{"kind":"per_grant","amount":1},"replace_on_level_up":false}]}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Gadgets and workshop know-how have taught you a few tricks that look a lot like tinkering."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Pick one cantrip and one 1st-level spell from the Artificer list. Intelligence is your spellcasting ability for both."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"The 1st-level spell is free to cast once, and that use comes back after a long rest. Spell slots can power it too."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Choose a type of artisan''s tools and become proficient with it. Those tools also work as your focus for spells you cast with Intelligence."}]}]}]}]}'),
