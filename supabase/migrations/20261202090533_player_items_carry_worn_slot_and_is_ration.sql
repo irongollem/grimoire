@@ -1,5 +1,5 @@
 -- #1305 wave 1: the player's projection of a DM's own items carries the two new item fields, `worn_slot`
--- (20261202005112) and `is_ration` (20261202011019). The function returns `setof public.items` from an explicit
+-- (20261202090531) and `is_ration` (20261202090532). The function returns `setof public.items` from an explicit
 -- column list, so a column added to `items` must be added here in table order, or every player read of a carried item
 -- fails with "structure of query does not match function result type". Neither field is secret: where an item is
 -- worn and whether it is a ration are visible on the item in hand. Body otherwise that of 20261201084744.

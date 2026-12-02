@@ -54,7 +54,7 @@ export function upgradeItemArmor(item: Row): Row {
 /**
  * An item of a file written before the worn slot was a column (#1305, 2 Dec 2026): the DM's word for where it is worn was a
  * tag equal to a slot id ("feet"). The first such tag in the doll's order becomes `worn_slot` and the slot tags are removed, as
- * migration 20261202005112 did to the stored rows. A `worn_slot` the file already has wins. The words in a name are not read here:
+ * migration 20261202090531 did to the stored rows. A `worn_slot` the file already has wins. The words in a name are not read here:
  * a file that never said where an item is worn keeps saying so.
  */
 export function upgradeItemWornSlot(item: Row): Row {
