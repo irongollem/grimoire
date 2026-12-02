@@ -1,0 +1,67 @@
+{
+ "srd_a5e_bow_of_the_viper": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   },
+   "spells": [
+    {
+     "name": "protection from poison",
+     "cost": 2
+    },
+    {
+     "name": "shillelagh",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The bow of the viper has 4 charges and regains 1d4 expended charges each dawn.",
+  "unsaid": "Settled: thorn whip is also cast for charges, but the library has no such spell of this edition."
+ },
+ "srd_vom_staff_of_the_four_winds": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Circle of Wind",
+     "cost": 1
+    },
+    {
+     "name": "Feather Fall",
+     "cost": 1
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    },
+    {
+     "name": "Wind Tunnel",
+     "cost": 1
+    },
+    {
+     "name": "Wind Walk",
+     "cost": 6
+    },
+    {
+     "name": "Wind Wall",
+     "cost": 3
+    },
+    {
+     "name": "Wresting Wind",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": "Wind lash can be cast without spending charges. Settled: storm god's doom is also cast for charges, but the library has no such spell of this edition."
+ }
+}

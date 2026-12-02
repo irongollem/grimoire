@@ -27,6 +27,7 @@ import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { resolveServiceTarget, serviceHeaders, type ServiceTarget } from "../lib/dev-stack.ts";
 import * as passives from "./curatedPassives.ts";
+import * as chargesPass from "./curatedCharges.ts";
 import * as spellsPass from "./curatedSpells.ts";
 import * as uses from "./curatedUses.ts";
 import { FEATURE_KINDS } from "../../src/rules/features/mechanics.types.ts";
@@ -65,7 +66,10 @@ export const SPELL_WORDS =
 export const SCORE_WORDS =
   /(strength|dexterity|constitution|intelligence|wisdom|charisma) score|your (strength|dexterity|constitution|intelligence|wisdom|charisma) (is|becomes|changes to|increases)/i;
 
-type Rule = "passive" | "uses" | "spells" | "scores";
+/** Words an item's charges are stated with ("This wand has 7 charges", "expend 1 of its charges"). */
+export const CHARGE_WORDS = /\bcharges?\b/i;
+
+type Rule = "passive" | "uses" | "spells" | "scores" | "charges";
 
 const lacks = (rule: Rule, f: FeatureRow): boolean =>
   rule === "passive" ? f.mechanics?.passive === undefined
@@ -109,19 +113,24 @@ async function main(): Promise<void> {
   });
   const [command] = positionals;
   const rule = values.rule;
-  if (rule !== "passive" && rule !== "uses" && rule !== "spells" && rule !== "scores") throw new Error("Say --rule passive, uses, spells or scores.");
+  if (rule !== "passive" && rule !== "uses" && rule !== "spells" && rule !== "scores" && rule !== "charges") throw new Error("Say --rule passive, uses, spells, scores or charges.");
   const items = values.kinds === "item";
-  if (items !== (rule === "scores") && (items ? rule !== "passive" : true)) throw new Error("--kinds item reads --rule passive or scores; --rule scores reads only --kinds item.");
+  const itemRules: readonly Rule[] = ["passive", "scores", "charges"];
+  if (items ? !itemRules.includes(rule) : rule === "scores" || rule === "charges") {
+    throw new Error("--kinds item reads --rule passive, scores or charges; scores and charges read only --kinds item.");
+  }
   const target = resolveServiceTarget(false);
   const { features, species } = items ? { features: [], species: [] } : await libraryOf(target, values.kinds);
-  const itemRows = items ? await readAll<ItemRow>(target, "library_items", "select=id,name,item_type,rarity,requires_attunement,source,ruleset,description,mechanics") : [];
+  const itemRows = items ? await readAll<ItemRow & { charges: number | null }>(target, "library_items", "select=id,name,item_type,rarity,requires_attunement,source,ruleset,description,mechanics,charges") : [];
   /** The rows a pass reads, before its own filter: every library item, or every feature row of the kinds asked for. */
   const allTexts = (): FeatureText[] => (items ? itemTexts(itemRows) : featureTexts(features, species));
   const toggles = new Set(features.flatMap((f) => (f.mechanics?.toggle?.key ? [f.mechanics.toggle.key] : [])));
 
   if (command === "worklist") {
     if (!values.out) throw new Error("worklist needs --out <file.json>.");
-    const list = rule === "scores"
+    const list = rule === "charges"
+      ? itemTexts(itemRows.filter((i) => i.charges === null)).filter((i) => CHARGE_WORDS.test(i.text))
+      : rule === "scores"
       ? itemTexts(itemRows).filter((i) => SCORE_WORDS.test(i.text))
       : items
       ? itemTexts(itemRows.filter((i) => i.mechanics?.passive === undefined)).filter((i) => values.all || PASSIVE_WORDS.test(i.text))
@@ -143,7 +152,14 @@ async function main(): Promise<void> {
     let report: CheckReport;
     let body: string;
     let written: number;
-    if (rule === "scores") {
+    if (rule === "charges") {
+      const library = await readAll<spellsPass.LibrarySpell>(resolveServiceTarget(false), "library_spells", "select=id,name,ruleset,source");
+      const a = read(values.a) as chargesPass.CuratedChargesFile;
+      const settled = settledRaw as chargesPass.CuratedChargesFile;
+      report = chargesPass.checkReadings(a, read(values.b) as chargesPass.CuratedChargesFile, rows, library, settled);
+      const writes = chargesPass.planWrites(report, rows, library, a, settled, read(values.b) as chargesPass.CuratedChargesFile);
+      [body, written] = [chargesPass.writesSql(writes), writes.length];
+    } else if (rule === "scores") {
       const a = read(values.a) as passives.CuratedPassivesFile;
       const b = read(values.b) as passives.CuratedPassivesFile;
       const settled = settledRaw as passives.CuratedPassivesFile;
@@ -183,7 +199,7 @@ async function main(): Promise<void> {
     if (command === "sql") {
       if (!values.out) throw new Error("sql needs --out <body.sql>.");
       writeFileSync(values.out, body);
-      console.log(`${written} rows gain ${rule === "passive" ? "passive effects" : rule === "uses" ? "uses" : rule === "scores" ? "ability score effects" : "granted spells"}; body written to ${values.out}.`);
+      console.log(`${written} rows gain ${rule === "passive" ? "passive effects" : rule === "uses" ? "uses" : rule === "scores" ? "ability score effects" : rule === "charges" ? "charges" : "granted spells"}; body written to ${values.out}.`);
     }
     return;
   }

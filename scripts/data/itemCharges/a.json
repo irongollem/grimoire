@@ -1,0 +1,5563 @@
+{
+ "srd_a5e_aegis_of_the_eternal_moon": {
+  "verdict": "not_simple",
+  "evidence": "This item has 3 charges and regains 1 charge each night at moonrise.",
+  "unsaid": "recharge at moonrise has no matching time"
+ },
+ "srd_a5e_amulet_of_the_pleasing_bouquet": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The amulet has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_angurvadal_the_stream_of_anguish": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "burning hands",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "_Angurvadal_ has 5 charges and regains 1d4 + 1 charges each dawn.",
+  "unsaid": "Each charge spent after the first raises the spell's level by 1."
+ },
+ "srd_a5e_assembling_armor": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   }
+  },
+  "evidence": "This item has 6 charges and regains 1d4 each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_bow_of_the_viper": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   },
+   "spells": [
+    {
+     "name": "protection from poison",
+     "cost": 2
+    },
+    {
+     "name": "shillelagh",
+     "cost": 2
+    },
+    {
+     "name": "thorn whip",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The bow of the viper has 4 charges and regains 1d4 expended charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_box_of_bees": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The box has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_bubble_wand": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "dancing lights",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The wand has 7 charges and regains 1d6+1 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_candle_of_the_surreptitious_scholar": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The candle has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": "Expending all 3 charges creates an effect identical to light."
+ },
+ "srd_a5e_cane_of_chaos": {
+  "verdict": "not_simple",
+  "evidence": "The _Cane of Chaos_ begins with a number of charges equal to your proficiency bonus and regains 1d6 charges each dawn (to a maximum number of charges equal to your level + 1, or your CR + 1).",
+  "unsaid": null
+ },
+ "srd_a5e_charcoal_stick_of_aversion": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The charcoal has 2 charges and regains 1 charge each dusk.",
+  "unsaid": null
+ },
+ "srd_a5e_cord_of_spirit_stealing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "spells": [
+    {
+     "name": "false life",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "When you reduce a hostile sapient creature to 0 hit points, the cord gains 1 charge (to a maximum of 5).",
+  "unsaid": "Gains charges by killing sapient creatures; extra charges raise the spell's level."
+ },
+ "srd_a5e_death_s_essence_pendant": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   }
+  },
+  "evidence": "This small black pendant has 5 charges and regains 1d4 charges each day at dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_doorbreaker": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "knock",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "_Doorbreaker_ has 3 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_dread_caduceus": {
+  "verdict": "not_simple",
+  "evidence": "The _Dread Caduceus_ has 2d10 charges and regains 1d10 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_elemental_quiver": {
+  "verdict": "charges",
+  "charges": {
+   "max": 20,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+2"
+   }
+  },
+  "evidence": "The quiver has 20 charges and regains 1d4+2 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_explorer_s_chalk": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The _explorer’s chalk_ has 6 charges and regains 1d6 expended charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_flask_of_inebriation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "The flask has 2 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_focusing_eye": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1"
+   },
+   "spells": [
+    {
+     "name": "detect thoughts",
+     "cost": 2
+    },
+    {
+     "name": "clairvoyance",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The eye has 3 charges and regains 1 charge each dusk.",
+  "unsaid": null
+ },
+ "srd_a5e_glass_ring": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "The ring has 2 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_goblin_mask": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This mask has 5 charges.",
+  "unsaid": "Regains charges daily at sunrise."
+ },
+ "srd_a5e_hand_of_the_night": {
+  "verdict": "not_simple",
+  "evidence": "The first time you perform such a feat, the glove gains 3 charges that replenish each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_handy_halter": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "find steed",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This noosed strap (also known as the Halter of Clydno Eiddyn as it was long stapled to the foot of his bed) has 3 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_hope_s_final_light": {
+  "verdict": "not_simple",
+  "evidence": "The lantern can only hold a maximum of 10 charges at one time.",
+  "unsaid": null
+ },
+ "srd_a5e_idol_of_light": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   },
+   "spells": [
+    {
+     "name": "dispel magic",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "It has 10 charges and regains 1d6 + 4 charges each day if exposed to the light of dawn.",
+  "unsaid": "Recharges only if exposed to the light of dawn. Daylight-like light costs 2 charges."
+ },
+ "srd_a5e_inkpot_of_the_thrifty_apprentice": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The inkpot has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_inspiring_pahu": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "This drum has 2 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_iron_foe_mace": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   }
+  },
+  "evidence": "The mace has 4 charges and regains 1d4 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_j_rngreipr": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The gloves have 5 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_l_vateinn": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d8+4"
+   },
+   "spells": [
+    {
+     "name": "hideous laughter",
+     "cost": 1
+    },
+    {
+     "name": "speak with animals",
+     "cost": 1
+    },
+    {
+     "name": "pass without trace",
+     "cost": 2
+    },
+    {
+     "name": "dispel magic",
+     "cost": 3
+    },
+    {
+     "name": "speak with plants",
+     "cost": 3
+    },
+    {
+     "name": "confusion",
+     "cost": 4
+    },
+    {
+     "name": "glibness",
+     "cost": 8
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Charm person, disguise self and vicious mockery cast without charges. Death Rune and Flame Rune cost 1 charge each."
+ },
+ "srd_a5e_library_scarf": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The scarf has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_listening_quills": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The quill has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_marble_of_direction": {
+  "verdict": "charges",
+  "charges": {
+   "max": 1
+  },
+  "evidence": "The marble has 1 charge.",
+  "unsaid": null
+ },
+ "srd_a5e_mindblade": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   },
+   "spells": [
+    {
+     "name": "animate dead",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The dagger has 4 charges and regains 1d4 expended charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_mirror_shield": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The shield has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_mj_lnir": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "call lightning",
+     "cost": 2
+    },
+    {
+     "name": "control weather",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The warhammer has 5 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_mug_of_warming": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "The mug has 3 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_perfect_disguise": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   },
+   "spells": [
+    {
+     "name": "disguise self",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "These glasses have 3 charges and regain 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_phoenix_feather_cap": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "short_rest",
+    "regain": "all"
+   }
+  },
+  "evidence": "In addition, the cap has 2 charges.",
+  "unsaid": "Fly at will without charges."
+ },
+ "srd_a5e_prospector_s_pick": {
+  "verdict": "charges",
+  "charges": {
+   "max": 8,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d8"
+   }
+  },
+  "evidence": "The pick has 8 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_quick_canoe_paddle": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "This paddle has 2 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_raiment_of_the_devouring_king": {
+  "verdict": "not_simple",
+  "evidence": "You gain a pool of 8 charges that can be spent to fuel the _Raiment of the Devouring King’s_ magical properties (save DC 19, +11 to hit with spell attacks).",
+  "unsaid": null
+ },
+ "srd_a5e_rhinam_life_gem": {
+  "verdict": "not_simple",
+  "evidence": "Gems can hold a maximum of 10 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_rod_of_entropy": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The rod has 3 charges and regains 1d3 expended charges at dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_sail_of_the_black_opal": {
+  "verdict": "not_simple",
+  "evidence": "The sail has 3 charges and regains 1 charge for every hour spent submerged in seawater.",
+  "unsaid": null
+ },
+ "srd_a5e_sea_witch_s_amulet": {
+  "verdict": "not_simple",
+  "evidence": "The amulet has 3 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_second_light_lantern": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1"
+   }
+  },
+  "evidence": "The lantern has 4 charges and regains 1 charge each dusk.",
+  "unsaid": null
+ },
+ "srd_a5e_serveros_war_engine": {
+  "verdict": "not_simple",
+  "evidence": "The _Serveros War Engine_ begins with 1d20 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_skofnung": {
+  "verdict": "not_simple",
+  "evidence": "Skofnung has 12 charges and regains 2d6 charges per week.",
+  "unsaid": null
+ },
+ "srd_a5e_snake_eye_bones": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "The dice have 2 charges and regain 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_spirit_trapping_camera": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "The spirit-trapping camera has 3 charges and regains 1 each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_staff_of_gravity_bending": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   },
+   "spells": [
+    {
+     "name": "feather fall",
+     "cost": 1
+    },
+    {
+     "name": "jump",
+     "cost": 1
+    },
+    {
+     "name": "levitate",
+     "cost": 2
+    },
+    {
+     "name": "telekinesis",
+     "cost": 5
+    },
+    {
+     "name": "reverse gravity",
+     "cost": 7
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges and regains 1d6+4 expended charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_staff_of_the_web_tender": {
+  "verdict": "charges",
+  "charges": {
+   "max": 8,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+2",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "animal friendship",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "The staff has 8 charges and regains 1d6+2 expended charges each dawn.",
+  "unsaid": "Each additional charge affects one additional spider. 5 charges summon a phase spider."
+ },
+ "srd_a5e_subtle_mage_gloves": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The gloves have 4 charges and regain 1d3 charges each dawn.",
+  "unsaid": "Expends charges equal to a cast spell's level to cast it without components."
+ },
+ "srd_a5e_sword_of_the_serpent": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "polymorph",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The sword has 3 charges and regains all expended charges at dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_tome_of_the_endless_tale": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The tome has 3 charges and regains 1d3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_transforming_wand": {
+  "verdict": "charges",
+  "charges": {
+   "max": 13,
+   "recharge": {
+    "when": "dawn",
+    "regain": "2d6",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "polymorph",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 13 charges.",
+  "unsaid": null
+ },
+ "srd_a5e_tyrfing_the_thrice_cursed_sword_of_tragedy": {
+  "verdict": "not_simple",
+  "evidence": "Tyrfing has 9 charges, which it does not regain while attuned to a creature.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_cobwebs": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The wand has 10 charges and regains 1d6+4 charges each dusk.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_elocution": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "This wand has 5 charges and regains 1d4+1 expended charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_erudition": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 5 charges and regains 1d4+1 expended charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_magic_missile": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "magic missile",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges and regains 1d6+1 expended charges each dawn.",
+  "unsaid": "Each additional charge raises the spell slot level by one."
+ },
+ "srd_a5e_wand_of_the_scribe": {
+  "verdict": "not_simple",
+  "evidence": "The _wand of the scribe_ has 1d6 charges and regains 3 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_warpblade": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "misty step",
+     "cost": 1
+    },
+    {
+     "name": "dimension door",
+     "cost": 2
+    },
+    {
+     "name": "teleport",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "_Warpblade_ has 5 charges and regains 1d4+1 charges each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_waystone": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "A _waystone_ has 3 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_a5e_whispering_stones": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "speak with dead",
+     "cost": 1
+    },
+    {
+     "name": "spirit guardians",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "A _Whispering Stone_ begins with 6 charges and regains 1d4+1 charges each dusk.",
+  "unsaid": "Sending and divination are cast without charges."
+ },
+ "srd_a5e_wig_of_styling": {
+  "verdict": "charges",
+  "charges": {
+   "max": 2,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1"
+   }
+  },
+  "evidence": "This wig has 2 charges and regains 1 charge each dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_cube_of_force": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   },
+   "spells": [
+    {
+     "name": "Mage Armor",
+     "cost": 1
+    },
+    {
+     "name": "Shield",
+     "cost": 1
+    },
+    {
+     "name": "Tiny Hut",
+     "cost": 3
+    },
+    {
+     "name": "Private Sanctum",
+     "cost": 4
+    },
+    {
+     "name": "Resilient Sphere",
+     "cost": 4
+    },
+    {
+     "name": "Wall of Force",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The cube starts with 10 charges, and it regains 1d6 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_cubic_gate": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Gate",
+     "cost": 1
+    },
+    {
+     "name": "Plane Shift",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The cube has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_dragon_orb": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+3"
+   },
+   "spells": [
+    {
+     "name": "Cure Wounds",
+     "cost": 4,
+     "level": 9
+    },
+    {
+     "name": "Daylight",
+     "cost": 1
+    },
+    {
+     "name": "Death Ward",
+     "cost": 2
+    },
+    {
+     "name": "Scrying",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The orb has 7 charges and regains 1d4 + 3 expended charges daily at dawn.",
+  "unsaid": "Detect Magic costs 0 charges."
+ },
+ "srd_srd_2024_eyes_of_charming": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "They have 3 charges.",
+  "unsaid": "Each additional charge raises the spell level by one."
+ },
+ "srd_srd_2024_figurine_of_wondrous_power_ivory_goats": {
+  "verdict": "not_simple",
+  "evidence": "It has 24 charges, and each hour or portion thereof it spends in goat form costs 1 charge.",
+  "unsaid": "Charges return only after 7 days."
+ },
+ "srd_srd_2024_gem_of_brightness": {
+  "verdict": "charges",
+  "charges": {
+   "max": 50
+  },
+  "evidence": "This prism has 50 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_gem_of_seeing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This gem has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_hammer_of_thunderbolts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The weapon has 5 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_helm_of_teleportation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Teleport",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This helm has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_luck_blade": {
+  "verdict": "not_simple",
+  "evidence": "The weapon has 1d3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_mace_of_terror": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This magic weapon has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_medallion_of_thoughts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   },
+   "spells": [
+    {
+     "name": "Detect Thoughts",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The medallion has 5 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_nine_lives_stealer": {
+  "verdict": "not_simple",
+  "evidence": "The weapon has 1d8 + 1 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_pipes_of_haunting": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "These pipes have 3 charges and regain 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_pipes_of_the_sewers": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The pipes have 3 charges and regain 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_animal_influence": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Animal Friendship",
+     "cost": 1
+    },
+    {
+     "name": "Fear",
+     "cost": 1
+    },
+    {
+     "name": "Speak with Animals",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_elemental_command": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The ring has 5 charges and regains 1d4 + 1 expended charges daily at dawn.",
+  "unsaid": "Spells and their costs depend on the linked Elemental Plane."
+ },
+ "srd_srd_2024_ring_of_evasion": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_shooting_stars": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   },
+   "spells": [
+    {
+     "name": "Faerie Fire",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The ring has 6 charges and regains 1d6 expended charges daily at dawn.",
+  "unsaid": "Dancing Lights and Light are cast without charges."
+ },
+ "srd_srd_2024_ring_of_the_ram": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This ring has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_three_wishes": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "spells": [
+    {
+     "name": "Wish",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "While wearing this ring, you can expend 1 of its 3 charges to cast Wish from it.",
+  "unsaid": null
+ },
+ "srd_srd_2024_robe_of_scintillating_colors": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This robe has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_scarab_of_protection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 12
+  },
+  "evidence": "The scarab has 12 charges.",
+  "unsaid": "The scarab is destroyed when its last charge is expended."
+ },
+ "srd_srd_2024_staff_of_charming": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d8+2",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1
+    },
+    {
+     "name": "Command",
+     "cost": 1
+    },
+    {
+     "name": "Comprehend Languages",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_fire": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Burning Hands",
+     "cost": 1
+    },
+    {
+     "name": "Fireball",
+     "cost": 3
+    },
+    {
+     "name": "Wall of Fire",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_frost": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Cone of Cold",
+     "cost": 5
+    },
+    {
+     "name": "Fog Cloud",
+     "cost": 1
+    },
+    {
+     "name": "Ice Storm",
+     "cost": 4
+    },
+    {
+     "name": "Wall of Ice",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_healing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Cure Wounds",
+     "cost": 1
+    },
+    {
+     "name": "Lesser Restoration",
+     "cost": 2
+    },
+    {
+     "name": "Mass Cure Wounds",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": "Cure Wounds costs 1 charge per spell level, maximum 4."
+ },
+ "srd_srd_2024_staff_of_power": {
+  "verdict": "charges",
+  "charges": {
+   "max": 20,
+   "recharge": {
+    "when": "dawn",
+    "regain": "2d8+4"
+   },
+   "spells": [
+    {
+     "name": "Cone of Cold",
+     "cost": 5
+    },
+    {
+     "name": "Fireball",
+     "cost": 5,
+     "level": 5
+    },
+    {
+     "name": "Globe of Invulnerability",
+     "cost": 6
+    },
+    {
+     "name": "Hold Monster",
+     "cost": 5
+    },
+    {
+     "name": "Levitate",
+     "cost": 2
+    },
+    {
+     "name": "Lightning Bolt",
+     "cost": 5,
+     "level": 5
+    },
+    {
+     "name": "Magic Missile",
+     "cost": 1
+    },
+    {
+     "name": "Ray of Enfeeblement",
+     "cost": 1
+    },
+    {
+     "name": "Wall of Force",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "This staff has 20 charges and can be wielded as a magic Quarterstaff that grants a +2 bonus to attack rolls and damage rolls made with it.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_striking": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   }
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_swarming_insects": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Giant Insect",
+     "cost": 4
+    },
+    {
+     "name": "Insect Plague",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_the_magi": {
+  "verdict": "charges",
+  "charges": {
+   "max": 50,
+   "recharge": {
+    "when": "dawn",
+    "regain": "4d6+2"
+   },
+   "spells": [
+    {
+     "name": "Conjure Elemental",
+     "cost": 7
+    },
+    {
+     "name": "Dispel Magic",
+     "cost": 3
+    },
+    {
+     "name": "Fireball",
+     "cost": 7,
+     "level": 7
+    },
+    {
+     "name": "Flaming Sphere",
+     "cost": 2
+    },
+    {
+     "name": "Ice Storm",
+     "cost": 4
+    },
+    {
+     "name": "Invisibility",
+     "cost": 2
+    },
+    {
+     "name": "Knock",
+     "cost": 2
+    },
+    {
+     "name": "Lightning Bolt",
+     "cost": 7,
+     "level": 7
+    },
+    {
+     "name": "Passwall",
+     "cost": 5
+    },
+    {
+     "name": "Plane Shift",
+     "cost": 7
+    },
+    {
+     "name": "Telekinesis",
+     "cost": 5
+    },
+    {
+     "name": "Wall of Fire",
+     "cost": 4
+    },
+    {
+     "name": "Web",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "This staff has 50 charges and can be wielded as a magic Quarterstaff that grants a +2 bonus to attack rolls and damage rolls made with it.",
+  "unsaid": "Arcane Lock, Detect Magic, Enlarge/Reduce, Light, Mage Hand and Protection from Evil and Good cost 0 charges."
+ },
+ "srd_srd_2024_staff_of_the_woodlands": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   },
+   "spells": [
+    {
+     "name": "Animal Friendship",
+     "cost": 1
+    },
+    {
+     "name": "Awaken",
+     "cost": 5
+    },
+    {
+     "name": "Barkskin",
+     "cost": 2
+    },
+    {
+     "name": "Locate Animals or Plants",
+     "cost": 2
+    },
+    {
+     "name": "Pass without Trace",
+     "cost": 2
+    },
+    {
+     "name": "Speak with Animals",
+     "cost": 1
+    },
+    {
+     "name": "Speak with Plants",
+     "cost": 3
+    },
+    {
+     "name": "Wall of Thorns",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "This staff has 6 charges and can be wielded as a magic Quarterstaff that grants a +2 bonus to attack rolls and damage rolls made with it.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_withering": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This staff has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_talisman_of_pure_good": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7
+  },
+  "evidence": "The talisman has 7 charges.",
+  "unsaid": "The talisman is destroyed when the last charge is expended."
+ },
+ "srd_srd_2024_talisman_of_ultimate_evil": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6
+  },
+  "evidence": "The talisman has 6 charges.",
+  "unsaid": "The talisman is destroyed when the last charge is expended."
+ },
+ "srd_srd_2024_trident_of_fish_command": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Dominate Beast",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This magic weapon has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_binding": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Hold Monster",
+     "cost": 5
+    },
+    {
+     "name": "Hold Person",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_enemy_detection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_fear": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "spells": [
+    {
+     "name": "Command",
+     "cost": 1
+    },
+    {
+     "name": "Fear",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_fireballs": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Fireball",
+     "cost": 1,
+     "level": 3
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Up to 3 charges may be expended, each beyond the first raising the spell level by one."
+ },
+ "srd_srd_2024_wand_of_lightning_bolts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Lightning Bolt",
+     "cost": 1,
+     "level": 3
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Up to 3 charges may be expended, each beyond the first raising the spell level by one."
+ },
+ "srd_srd_2024_wand_of_magic_detection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Detect Magic",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_magic_missiles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Magic Missile",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Up to 3 charges may be expended, each beyond the first raising the spell level by one."
+ },
+ "srd_srd_2024_wand_of_paralysis": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_polymorph": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Polymorph",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_secrets": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This wand has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_web": {
+  "verdict": "not_simple",
+  "evidence": "The table indicates how many charges you must expend to cast the spell.",
+  "unsaid": "The text gives no number of charges."
+ },
+ "srd_srd_2024_wand_of_wonder": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_winged_boots": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   }
+  },
+  "evidence": "These boots have 4 charges and regain 1d4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_cube_of_force": {
+  "verdict": "charges",
+  "charges": {
+   "max": 36,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d20"
+   }
+  },
+  "evidence": "The cube starts with 36 charges, and it regains 1d20 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_cubic_gate": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "gate",
+     "cost": 1
+    },
+    {
+     "name": "plane shift",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The cube has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_eyes_of_charming": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "charm person",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "They have 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_figurine_of_wondrous_power_ivory_goats": {
+  "verdict": "not_simple",
+  "evidence": "It has 24 charges, and each hour or portion thereof it spends in beast form costs 1 charge.",
+  "unsaid": null
+ },
+ "srd_srd_gem_of_brightness": {
+  "verdict": "charges",
+  "charges": {
+   "max": 50
+  },
+  "evidence": "This prism has 50 charges.",
+  "unsaid": null
+ },
+ "srd_srd_gem_of_seeing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This gem has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_hammer_of_thunderbolts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The hammer also has 5 charges.",
+  "unsaid": null
+ },
+ "srd_srd_helm_of_teleportation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "teleport",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This helm has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_luck_blade": {
+  "verdict": "not_simple",
+  "evidence": "The sword has 1d4 - 1 charges.",
+  "unsaid": null
+ },
+ "srd_srd_mace_of_terror": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This magic weapon has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_medallion_of_thoughts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "detect thoughts",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The medallion has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_nine_lives_stealer": {
+  "verdict": "not_simple",
+  "evidence": "The sword has 1d8 + 1 charges.",
+  "unsaid": null
+ },
+ "srd_srd_orb_of_dragonkind": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+3"
+   },
+   "spells": [
+    {
+     "name": "cure wounds",
+     "cost": 3,
+     "level": 5
+    },
+    {
+     "name": "daylight",
+     "cost": 1
+    },
+    {
+     "name": "death ward",
+     "cost": 2
+    },
+    {
+     "name": "scrying",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The orb has 7 charges and regains 1d4 + 3 expended charges daily at dawn.",
+  "unsaid": "Detect magic is cast without charges."
+ },
+ "srd_srd_pipes_of_haunting": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "They have 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_pipes_of_the_sewers": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The pipes have 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_animal_influence": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "animal friendship",
+     "cost": 1
+    },
+    {
+     "name": "fear",
+     "cost": 1
+    },
+    {
+     "name": "speak with animals",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_elemental_command": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "dominate monster",
+     "cost": 2
+    },
+    {
+     "name": "chain lightning",
+     "cost": 3
+    },
+    {
+     "name": "gust of wind",
+     "cost": 2
+    },
+    {
+     "name": "wind wall",
+     "cost": 1
+    },
+    {
+     "name": "stone shape",
+     "cost": 2
+    },
+    {
+     "name": "stoneskin",
+     "cost": 3
+    },
+    {
+     "name": "wall of stone",
+     "cost": 3
+    },
+    {
+     "name": "burning hands",
+     "cost": 1
+    },
+    {
+     "name": "fireball",
+     "cost": 2
+    },
+    {
+     "name": "wall of fire",
+     "cost": 3
+    },
+    {
+     "name": "create or destroy water",
+     "cost": 1
+    },
+    {
+     "name": "control water",
+     "cost": 3
+    },
+    {
+     "name": "ice storm",
+     "cost": 2
+    },
+    {
+     "name": "wall of ice",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The ring has 5 charges.",
+  "unsaid": "Which spells are available depends on the linked plane and on helping slay an elemental of that plane."
+ },
+ "srd_srd_ring_of_evasion": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_shooting_stars": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   },
+   "spells": [
+    {
+     "name": "faerie fire",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The ring has 6 charges for the following other properties.",
+  "unsaid": "Dancing lights and light are cast at will without charges. Ball Lightning costs 2 charges; Shooting Stars costs 1 to 3."
+ },
+ "srd_srd_ring_of_the_ram": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_three_wishes": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "spells": [
+    {
+     "name": "wish",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "While wearing this ring, you can use an action to expend 1 of its 3 charges to cast the _wish_ spell from it.",
+  "unsaid": null
+ },
+ "srd_srd_robe_of_scintillating_colors": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This robe has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_scarab_of_protection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 12
+  },
+  "evidence": "The scarab has 12 charges.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_charming": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d8+2"
+   },
+   "spells": [
+    {
+     "name": "charm person",
+     "cost": 1
+    },
+    {
+     "name": "command",
+     "cost": 1
+    },
+    {
+     "name": "comprehend languages",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "While holding this staff, you can use an action to expend 1 of its 10 charges to cast _charm person_, _command_, _or comprehend languages_ from it using your spell save DC.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_fire": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "burning hands",
+     "cost": 1
+    },
+    {
+     "name": "fireball",
+     "cost": 3
+    },
+    {
+     "name": "wall of fire",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_frost": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "cone of cold",
+     "cost": 5
+    },
+    {
+     "name": "fog cloud",
+     "cost": 1
+    },
+    {
+     "name": "ice storm",
+     "cost": 4
+    },
+    {
+     "name": "wall of ice",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_healing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "cure wounds",
+     "cost": 1
+    },
+    {
+     "name": "lesser restoration",
+     "cost": 2
+    },
+    {
+     "name": "mass cure wounds",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": "Cure wounds costs 1 charge per spell level, up to 4th."
+ },
+ "srd_srd_staff_of_power": {
+  "verdict": "charges",
+  "charges": {
+   "max": 20,
+   "recharge": {
+    "when": "dawn",
+    "regain": "2d8+4"
+   },
+   "spells": [
+    {
+     "name": "cone of cold",
+     "cost": 5
+    },
+    {
+     "name": "fireball",
+     "cost": 5,
+     "level": 5
+    },
+    {
+     "name": "globe of invulnerability",
+     "cost": 6
+    },
+    {
+     "name": "hold monster",
+     "cost": 5
+    },
+    {
+     "name": "levitate",
+     "cost": 2
+    },
+    {
+     "name": "lightning bolt",
+     "cost": 5,
+     "level": 5
+    },
+    {
+     "name": "magic missile",
+     "cost": 1
+    },
+    {
+     "name": "ray of enfeeblement",
+     "cost": 1
+    },
+    {
+     "name": "wall of force",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The staff has 20 charges for the following properties.",
+  "unsaid": "Power Strike costs 1 charge. Retributive Strike destroys the staff."
+ },
+ "srd_srd_staff_of_striking": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   }
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_swarming_insects": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "giant insect",
+     "cost": 4
+    },
+    {
+     "name": "insect plague",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges and regains 1d6 + 4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_the_magi": {
+  "verdict": "charges",
+  "charges": {
+   "max": 50,
+   "recharge": {
+    "when": "dawn",
+    "regain": "4d6+2"
+   },
+   "spells": [
+    {
+     "name": "conjure elemental",
+     "cost": 7
+    },
+    {
+     "name": "dispel magic",
+     "cost": 3
+    },
+    {
+     "name": "fireball",
+     "cost": 7,
+     "level": 7
+    },
+    {
+     "name": "flaming sphere",
+     "cost": 2
+    },
+    {
+     "name": "ice storm",
+     "cost": 4
+    },
+    {
+     "name": "invisibility",
+     "cost": 2
+    },
+    {
+     "name": "knock",
+     "cost": 2
+    },
+    {
+     "name": "lightning bolt",
+     "cost": 7,
+     "level": 7
+    },
+    {
+     "name": "passwall",
+     "cost": 5
+    },
+    {
+     "name": "plane shift",
+     "cost": 7
+    },
+    {
+     "name": "telekinesis",
+     "cost": 5
+    },
+    {
+     "name": "wall of fire",
+     "cost": 4
+    },
+    {
+     "name": "web",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The staff has 50 charges for the following properties.",
+  "unsaid": "Casts arcane lock, detect magic, enlarge/reduce, light, mage hand and protection from evil and good without charges."
+ },
+ "srd_srd_staff_of_the_woodlands": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   },
+   "spells": [
+    {
+     "name": "animal friendship",
+     "cost": 1
+    },
+    {
+     "name": "awaken",
+     "cost": 5
+    },
+    {
+     "name": "barkskin",
+     "cost": 2
+    },
+    {
+     "name": "locate animals or plants",
+     "cost": 2
+    },
+    {
+     "name": "speak with animals",
+     "cost": 1
+    },
+    {
+     "name": "speak with plants",
+     "cost": 3
+    },
+    {
+     "name": "wall of thorns",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Pass without trace is cast without charges."
+ },
+ "srd_srd_staff_of_withering": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This staff has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_talisman_of_pure_good": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7
+  },
+  "evidence": "The talisman has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_talisman_of_ultimate_evil": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6
+  },
+  "evidence": "The talisman has 6 charges.",
+  "unsaid": null
+ },
+ "srd_srd_trident_of_fish_command": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "dominate beast",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "It has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_binding": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "hold monster",
+     "cost": 5
+    },
+    {
+     "name": "hold person",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_enemy_detection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_fear": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_fireballs": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "fireball",
+     "cost": 1,
+     "level": 3
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Each charge beyond the first raises the spell's level by one."
+ },
+ "srd_srd_wand_of_lightning_bolts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "lightning bolt",
+     "cost": 1,
+     "level": 3
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Each charge beyond the first raises the spell's level by one."
+ },
+ "srd_srd_wand_of_magic_detection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "detect magic",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_magic_missiles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "magic missile",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Each charge beyond the first raises the spell's level by one."
+ },
+ "srd_srd_wand_of_paralysis": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_polymorph": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "polymorph",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_secrets": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_web": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "web",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_wonder": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_toh_heartglow_lantern": {
+  "verdict": "not_simple",
+  "evidence": "The creature1s hit-point maximum is reduced by an amount equal to the creature1s proficiency bonus, and the lantern gains charges equal to that amount.",
+  "unsaid": null
+ },
+ "srd_toh_medic_s_sash": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "spare the dying",
+     "cost": 1
+    },
+    {
+     "name": "cure wounds",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The sash has 3 charges.",
+  "unsaid": null
+ },
+ "srd_toh_stormheart_bow": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The bow has 5 charges for the following other properties.",
+  "unsaid": null
+ },
+ "srd_toh_victory_banner": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The banner has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_alchemical_lantern": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dusk",
+    "regain": "all"
+   }
+  },
+  "evidence": "This hooded lantern has 3 charges and regains all expended charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_amulet_of_whirlwinds": {
+  "verdict": "charges",
+  "charges": {
+   "max": 9
+  },
+  "evidence": "The amulet has 9 charges.",
+  "unsaid": null
+ },
+ "srd_vom_ankh_of_aten": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "This golden ankh is about 12 inches long and has 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_ashwood_wand": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The wand has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_baleful_wardrums": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The drums have 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_big_dipper": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The rod has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_bituminous_orb": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   }
+  },
+  "evidence": "This orb has 6 charges and regains 1d6 daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_black_phial": {
+  "verdict": "not_simple",
+  "evidence": "This black stone phial has a tightly fitting stopper and 3 charges.",
+  "unsaid": "Charges return daily at midnight."
+ },
+ "srd_vom_blacktooth": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1"
+   },
+   "spells": [
+    {
+     "name": "guiding bolt",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "This black ivory, rune-carved wand has 7 charges.",
+  "unsaid": "Each additional charge raises the spell slot level by one."
+ },
+ "srd_vom_blood_mark": {
+  "verdict": "charges",
+  "charges": {
+   "max": 1
+  },
+  "evidence": "It holds 1 charge, visible as a red glow in the center of the coin.",
+  "unsaid": "A charge is replenished by a pint of pledged blood in a 10-minute ritual."
+ },
+ "srd_vom_bone_skeleton_key": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "arcane lock",
+     "cost": 2
+    },
+    {
+     "name": "detect poison and disease",
+     "cost": 1
+    },
+    {
+     "name": "knock",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The key has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_book_of_ebon_tides": {
+  "verdict": "not_simple",
+  "evidence": "The book has 15 charges, and it regains 2d6 + 3 expended charges daily in the twilight before dawn.",
+  "unsaid": "Charges return in the twilight before dawn."
+ },
+ "srd_vom_brawn_armor": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The armor has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_breaker_lance": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The lance has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_buckle_of_blasting": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "In addition, the buckle has 5 charges, and it regains 1d4 + 1 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_butter_of_disbelief": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "grease",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "It has 3 charges.",
+  "unsaid": "The butter disappears if the last charge is expended."
+ },
+ "srd_vom_chalk_of_exodus": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10
+  },
+  "evidence": "The chalk has 10 charges.",
+  "unsaid": "The chalk becomes nonmagical when the last charge is used."
+ },
+ "srd_vom_chronomancers_pocket_clock": {
+  "verdict": "not_simple",
+  "evidence": "This golden pocketwatch has 3 charges and regains 1d3 expended charges daily at midnight.",
+  "unsaid": "Charges return daily at midnight."
+ },
+ "srd_vom_clacking_teeth": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The jaw has 3 charges and regains 1d3 expended charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_petals": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The cloak has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_squirrels": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "It has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": "It casts legion of rabid squirrels for 1 charge."
+ },
+ "srd_vom_cloak_of_the_eel": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_clockwork_gauntlet": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "It has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_clockwork_pendant": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "blur",
+     "cost": 1
+    },
+    {
+     "name": "haste",
+     "cost": 1
+    },
+    {
+     "name": "slow",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This pendant resembles an ornate, miniature clock and has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_clockwork_spider_cloak": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "It has 3 charges.",
+  "unsaid": "Charges return each day at sunset."
+ },
+ "srd_vom_commanders_visage": {
+  "verdict": "not_simple",
+  "evidence": "The mask has 7 charges for the following properties, and it regains 1d6 + 1 expended charges daily at midnight.",
+  "unsaid": "Charges return daily at midnight."
+ },
+ "srd_vom_consuming_rod": {
+  "verdict": "charges",
+  "charges": {
+   "max": 8,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+2"
+   }
+  },
+  "evidence": "The mace has 8 charges, and it recovers 1d6 + 2 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_copper_skeleton_key": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_crystal_skeleton_key": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "arcane lock",
+     "cost": 2
+    },
+    {
+     "name": "detect magic",
+     "cost": 1
+    },
+    {
+     "name": "dimension door",
+     "cost": 3
+    },
+    {
+     "name": "knock",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The key has 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_crystal_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "color spray",
+     "cost": 1
+    },
+    {
+     "name": "confusion",
+     "cost": 4
+    },
+    {
+     "name": "hypnotic pattern",
+     "cost": 3
+    },
+    {
+     "name": "prismatic spray",
+     "cost": 7
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": "Also confound senses (3), jeweled fissure (3) and prismatic ray (5) from Deep Magic."
+ },
+ "srd_vom_dancing_floret": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The floret has 3 charges for the following other properties.",
+  "unsaid": null
+ },
+ "srd_vom_deaths_mirror": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The ring has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_devils_barb": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d6",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "darkvision",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The wand has 6 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_dread_scarab": {
+  "verdict": "charges",
+  "charges": {
+   "max": 9
+  },
+  "evidence": "The scarab has 9 charges.",
+  "unsaid": "The scarab is destroyed when its last charge is expended."
+ },
+ "srd_vom_earrings_of_the_agent": {
+  "verdict": "charges",
+  "charges": {
+   "max": 1,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "Each hoop has 1 charge and provides a different magical effect.",
+  "unsaid": null
+ },
+ "srd_vom_ebon_shards": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d6+4"
+   }
+  },
+  "evidence": "The shards have 10 charges and give you access to a powerful array of Void magic spells.",
+  "unsaid": "Casts living shadows (5), maddening whispers (2) and void strike (3) from Deep Magic; crushing curse costs no charges."
+ },
+ "srd_vom_eldritch_rod": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The rod has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_elemental_wraps": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   }
+  },
+  "evidence": "The wraps have 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_exsanguinating_blade": {
+  "verdict": "charges",
+  "charges": {
+   "max": 1
+  },
+  "evidence": "The dagger can hold 1 charge at a time.",
+  "unsaid": "It gains a charge on a natural 20 against a creature that has blood."
+ },
+ "srd_vom_figurine_of_wondrous_power_amber_bee": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_basalt_cockatrice": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_coral_shark": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_hematite_aurochs": {
+  "verdict": "not_simple",
+  "evidence": "It has 24 charges, and each hour or portion thereof it spends in beast form costs 1 charge.",
+  "unsaid": "Charges return only after 7 days."
+ },
+ "srd_vom_figurine_of_wondrous_power_lapis_camel": {
+  "verdict": "not_simple",
+  "evidence": "It has 24 charges, and each hour or portion thereof it spends in camel form costs 1 charge.",
+  "unsaid": "Charges return only after 7 days."
+ },
+ "srd_vom_figurine_of_wondrous_power_marble_mistwolf": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_tin_dog": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_figurine_of_wondrous_power_violet_octopoid": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "srd_vom_freerunner_rod": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The rod has 10 charges, and it regains 1d6 + 4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_frungilator": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The wand has 5 charges and regains 1d4 + 1 charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_fulminar_bracers": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The bracers have 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_glass_wand_of_leng": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "arcane lock",
+     "cost": 2
+    },
+    {
+     "name": "disguise self",
+     "cost": 1
+    },
+    {
+     "name": "tongues",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "This wand has 5 charges and regains 1d4 + 1 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_goblin_shield": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "It has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_gremlins_paw": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d4+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "bane",
+     "cost": 1
+    },
+    {
+     "name": "bestow curse",
+     "cost": 3
+    },
+    {
+     "name": "hideous laughter",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The wand has 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_hallowed_effigy": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   }
+  },
+  "evidence": "The totem has 10 charges, and it regains 1d6 + 4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_hangmans_noose": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "hold monster",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This noose has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_harmonizing_instrument": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This instrument has 3 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_hazelwood_wand": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The wand has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_headdress_of_majesty": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The headdress has 5 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_hexen_blade": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "disguise self",
+     "cost": 1
+    },
+    {
+     "name": "hypnotic pattern",
+     "cost": 3
+    },
+    {
+     "name": "mirror image",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The sword has 5 charges and regains 1d4 + 1 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_honey_trap": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "It has 7 charges, and it regains 1d6 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_howling_rod": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The rod has 5 charges for the following properties, and it regains 1d4 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_impact_club": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This magic weapon has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_kraken_clutch_ring": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "Black Tentacles",
+     "cost": 2
+    },
+    {
+     "name": "Call Lightning",
+     "cost": 1
+    },
+    {
+     "name": "Control Weather",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The ring has 5 charges, and it regains 1d4 + 1 expended charges daily at dawn, as long as it was immersed in water for at least 1 hour since the previous dawn.",
+  "unsaid": "Regaining charges requires immersion in water for at least 1 hour since the previous dawn."
+ },
+ "srd_vom_language_pyramid": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The pyramid has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_lightning_rod": {
+  "verdict": "not_simple",
+  "evidence": "The rod can hold up to 6 charges, but it has 0 charges when you first attune to it.",
+  "unsaid": null
+ },
+ "srd_vom_locket_of_dragon_vitality": {
+  "verdict": "not_simple",
+  "evidence": "The vial holds 3 charges of dragon blood that are automatically expended when you reach certain health thresholds.",
+  "unsaid": null
+ },
+ "srd_vom_lucky_coin": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This worn, clipped copper piece has 6 charges.",
+  "unsaid": null
+ },
+ "srd_vom_mantle_of_blood_vengeance": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This red silk cloak has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_matryoshka_dolls": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The dolls have a combined total of 5 charges, and the dolls regain all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_molten_hellfire_armor": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "This more powerful version of hellfire armor has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_moonfield_lens": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3+1"
+   }
+  },
+  "evidence": "It has 4 charges, and it regains 1d3 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_oakwood_wand": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Detect Poison and Disease",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The wand has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_oni_mask": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1
+    },
+    {
+     "name": "Invisibility",
+     "cost": 2
+    },
+    {
+     "name": "Sleep",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The mask has 6 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_phoenix_ember": {
+  "verdict": "not_simple",
+  "evidence": "The stone has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_pipes_of_madness": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "They have 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_arcane_adjustment": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The ring has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_bravado": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "This polished brass ring has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_imperious_command": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The ring has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_sealing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "It has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_spell_negation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Counterspell",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_stored_vitality": {
+  "verdict": "not_simple",
+  "evidence": "The ring can store up to 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_the_frost_knight": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The ring has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_bubbles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This rod has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_deflection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The rod has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_icicles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The rod has 5 charges and regains 1d4 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_reformation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The rod has 5 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_repossession": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The rod has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_swarming_skulls": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The rod has 5 charges and regains 1d4 + 1 expended charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_the_mariner": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The rod has 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_thorns": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   },
+   "spells": [
+    {
+     "name": "Spike Growth",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The rod has 5 charges and regains 1d4 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_rowan_staff": {
+  "verdict": "not_simple",
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_sand_suit": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "This armor has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_scrimshaw_comb": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Invisibility",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "It has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_searing_whip": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The whip has 3 charges, and it regains 1d3 expended charges daily at dawn or when exposed to a daylight spell for 1 minute.",
+  "unsaid": "It also regains charges when exposed to a daylight spell for 1 minute."
+ },
+ "srd_vom_seelie_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1
+    },
+    {
+     "name": "Conjure Woodland Beings",
+     "cost": 4
+    },
+    {
+     "name": "Disguise Self",
+     "cost": 1
+    },
+    {
+     "name": "Pass without Trace",
+     "cost": 2
+    },
+    {
+     "name": "Tree Stride",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Vicious mockery can be cast without spending charges."
+ },
+ "srd_vom_selkets_bracer": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   }
+  },
+  "evidence": "The bracer has 4 charges and regains 1d4 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_serpent_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Cloudkill",
+     "cost": 5
+    },
+    {
+     "name": "Detect Poison and Disease",
+     "cost": 1
+    },
+    {
+     "name": "Poisoned Volley",
+     "cost": 2
+    },
+    {
+     "name": "Protection from Poison",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Poison spray can be cast without spending charges."
+ },
+ "srd_vom_shepherds_flail": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The flail also has 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_shimmer_ring": {
+  "verdict": "charges",
+  "charges": {
+   "max": 6,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   }
+  },
+  "evidence": "The ring has 6 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_silver_skeleton_key": {
+  "verdict": "not_simple",
+  "evidence": "The key has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_skullcap_of_deep_wisdom": {
+  "verdict": "not_simple",
+  "evidence": "This cap has 9 charges.",
+  "unsaid": null
+ },
+ "srd_vom_soldras_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Faerie Fire",
+     "cost": 1
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "It has 3 charges.",
+  "unsaid": "Once daily it can regain 1 expended charge by exposing the staff's pearl to moonlight for 1 minute."
+ },
+ "srd_vom_spear_of_the_stilled_heart": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dusk",
+    "regain": "all"
+   }
+  },
+  "evidence": "The spear has 3 charges, and it regains all expended charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_spider_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Giant Insect",
+     "cost": 4
+    },
+    {
+     "name": "Spider Climb",
+     "cost": 2
+    },
+    {
+     "name": "Web",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_binding": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Arcane Lock",
+     "cost": 2
+    },
+    {
+     "name": "Hold Monster",
+     "cost": 5
+    },
+    {
+     "name": "Hold Person",
+     "cost": 2
+    },
+    {
+     "name": "Lock Armor",
+     "cost": 2
+    },
+    {
+     "name": "Planar Binding",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_camazotz": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   },
+   "spells": [
+    {
+     "name": "Darkness",
+     "cost": 2
+    },
+    {
+     "name": "Dominate Monster",
+     "cost": 8
+    },
+    {
+     "name": "Flame Strike",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "It has 10 charges and regains 1d6 + 4 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_channeling": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "This plain, wooden staff has 5 charges and regains 1d4 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_desolation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Thunderwave",
+     "cost": 1
+    },
+    {
+     "name": "Shatter",
+     "cost": 2
+    },
+    {
+     "name": "Circle of Death",
+     "cost": 6
+    },
+    {
+     "name": "Disintegrate",
+     "cost": 6
+    },
+    {
+     "name": "Earthquake",
+     "cost": 8
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_dissolution": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Blight",
+     "cost": 4
+    },
+    {
+     "name": "Disintegrate",
+     "cost": 6
+    },
+    {
+     "name": "Shatter",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_fate": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Augury",
+     "cost": 2
+    },
+    {
+     "name": "Bane",
+     "cost": 1
+    },
+    {
+     "name": "Bless",
+     "cost": 1
+    },
+    {
+     "name": "Remove Curse",
+     "cost": 3
+    },
+    {
+     "name": "Divination",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Guidance can be cast without spending charges."
+ },
+ "srd_vom_staff_of_feathers": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Conjure Animals",
+     "cost": 3
+    },
+    {
+     "name": "Fly",
+     "cost": 3
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_giantkin": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_ice_and_fire": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Flaming Sphere",
+     "cost": 2
+    },
+    {
+     "name": "Freezing Sphere",
+     "cost": 6
+    },
+    {
+     "name": "Sleet Storm",
+     "cost": 3
+    },
+    {
+     "name": "Wall of Fire",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_master_lu_po": {
+  "verdict": "charges",
+  "charges": {
+   "max": 12,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6"
+   },
+   "spells": [
+    {
+     "name": "Scorching Ray",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The staff has 12 charges and regains 1d6 expended charges daily at dawn.",
+  "unsaid": "On a 20 after expending the last charge it regains 1d10 + 2 charges."
+ },
+ "srd_vom_staff_of_midnight": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Circle of Death",
+     "cost": 6
+    },
+    {
+     "name": "Darkness",
+     "cost": 2
+    },
+    {
+     "name": "Vampiric Touch",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": "Chill touch can be cast without spending charges."
+ },
+ "srd_vom_staff_of_minor_curses": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This twisted, wooden staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_parzelon": {
+  "verdict": "charges",
+  "charges": {
+   "max": 20,
+   "recharge": {
+    "when": "dusk",
+    "regain": "2d8+4"
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1
+    },
+    {
+     "name": "Dominate Person",
+     "cost": 5
+    },
+    {
+     "name": "Lightning Bolt",
+     "cost": 3
+    },
+    {
+     "name": "Locate Creature",
+     "cost": 4
+    },
+    {
+     "name": "Locate Object",
+     "cost": 2
+    },
+    {
+     "name": "Magic Missile",
+     "cost": 1
+    },
+    {
+     "name": "Scrying",
+     "cost": 5
+    },
+    {
+     "name": "Suggestion",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The staff has 20 charges for the following properties.",
+  "unsaid": "On a 20 after expending the last charge it regains 1d8 + 2 charges."
+ },
+ "srd_vom_staff_of_portals": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Arcane Lock",
+     "cost": 2
+    },
+    {
+     "name": "Dimension Door",
+     "cost": 4
+    },
+    {
+     "name": "Knock",
+     "cost": 2
+    },
+    {
+     "name": "Passwall",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges and regains 1d6 + 4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_scrying": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Detect Thoughts",
+     "cost": 2
+    },
+    {
+     "name": "Locate Creature",
+     "cost": 4
+    },
+    {
+     "name": "Locate Object",
+     "cost": 2
+    },
+    {
+     "name": "Scrying",
+     "cost": 5
+    },
+    {
+     "name": "True Seeing",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_spores": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Speak with Plants",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_the_armada": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d8+2",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Control Water",
+     "cost": 4
+    },
+    {
+     "name": "Fog Cloud",
+     "cost": 1
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    },
+    {
+     "name": "Water Walk",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges and regains 1d8 + 2 expended charges daily at dawn.",
+  "unsaid": "Ray of frost can be cast without spending charges."
+ },
+ "srd_vom_staff_of_the_artisan": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Animate Objects",
+     "cost": 5
+    },
+    {
+     "name": "Fabricate",
+     "cost": 4
+    },
+    {
+     "name": "Floating Disk",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Mending can be cast without spending charges."
+ },
+ "srd_vom_staff_of_the_cephalopod": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Black Tentacles",
+     "cost": 4
+    },
+    {
+     "name": "Conjure Animals",
+     "cost": 3
+    },
+    {
+     "name": "Darkness",
+     "cost": 2
+    },
+    {
+     "name": "Water Breathing",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_the_four_winds": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Circle of Wind",
+     "cost": 1
+    },
+    {
+     "name": "Feather Fall",
+     "cost": 1
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    },
+    {
+     "name": "Storm God's Doom",
+     "cost": 3
+    },
+    {
+     "name": "Wind Tunnel",
+     "cost": 1
+    },
+    {
+     "name": "Wind Walk",
+     "cost": 6
+    },
+    {
+     "name": "Wind Wall",
+     "cost": 3
+    },
+    {
+     "name": "Wresting Wind",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": "Wind lash can be cast without spending charges."
+ },
+ "srd_vom_staff_of_the_peaks": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Control Weather",
+     "cost": 8
+    },
+    {
+     "name": "Fault Line",
+     "cost": 6
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    },
+    {
+     "name": "Ice Storm",
+     "cost": 4
+    },
+    {
+     "name": "Jump",
+     "cost": 1
+    },
+    {
+     "name": "Snow Boulder",
+     "cost": 4
+    },
+    {
+     "name": "Wall of Stone",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_the_scion": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Augury",
+     "cost": 2
+    },
+    {
+     "name": "Barkskin",
+     "cost": 2
+    },
+    {
+     "name": "Confusion",
+     "cost": 4
+    },
+    {
+     "name": "Entangle",
+     "cost": 1
+    },
+    {
+     "name": "Wall of Fire",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_the_unhatched": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d4+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Bane",
+     "cost": 1
+    },
+    {
+     "name": "Protection from Evil and Good",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The staff has 5 charges for the following properties.",
+  "unsaid": "Chill touch and minor illusion can be cast without spending charges."
+ },
+ "srd_vom_staff_of_the_white_necromancer": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "False Life",
+     "cost": 1
+    },
+    {
+     "name": "Gentle Repose",
+     "cost": 2
+    },
+    {
+     "name": "Heartstop",
+     "cost": 2
+    },
+    {
+     "name": "Death Ward",
+     "cost": 4
+    },
+    {
+     "name": "Raise Dead",
+     "cost": 5
+    },
+    {
+     "name": "Revivify",
+     "cost": 3
+    },
+    {
+     "name": "Shared Sacrifice",
+     "cost": 2
+    },
+    {
+     "name": "Speak with Dead",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": "Bless the dead and spare the dying can be cast without spending charges."
+ },
+ "srd_vom_staff_of_thorns": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Barkskin",
+     "cost": 2
+    },
+    {
+     "name": "Entangle",
+     "cost": 1
+    },
+    {
+     "name": "Speak with Plants",
+     "cost": 3
+    },
+    {
+     "name": "Spike Growth",
+     "cost": 2
+    },
+    {
+     "name": "Wall of Thorns",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_staff_of_voices": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Divine Word",
+     "cost": 7
+    },
+    {
+     "name": "Magic Mouth",
+     "cost": 2
+    },
+    {
+     "name": "Speak with Animals",
+     "cost": 1
+    },
+    {
+     "name": "Speak with Dead",
+     "cost": 3
+    },
+    {
+     "name": "Speak with Plants",
+     "cost": 3
+    },
+    {
+     "name": "Word of Recall",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Vicious mockery can be cast without spending charges."
+ },
+ "srd_vom_staff_of_winter_and_ice": {
+  "verdict": "charges",
+  "charges": {
+   "max": 20,
+   "recharge": {
+    "when": "dawn",
+    "regain": "2d8+4"
+   },
+   "spells": [
+    {
+     "name": "Boreas's Breath",
+     "cost": 2
+    },
+    {
+     "name": "Cone of Cold",
+     "cost": 5
+    },
+    {
+     "name": "Curse of Boreas",
+     "cost": 6
+    },
+    {
+     "name": "Ice Storm",
+     "cost": 4
+    },
+    {
+     "name": "Flurry",
+     "cost": 1
+    },
+    {
+     "name": "Freezing Fog",
+     "cost": 3
+    },
+    {
+     "name": "Freezing Sphere",
+     "cost": 6
+    },
+    {
+     "name": "Frostbite",
+     "cost": 5
+    },
+    {
+     "name": "Frozen Razors",
+     "cost": 3
+    },
+    {
+     "name": "Gliding Step",
+     "cost": 1
+    },
+    {
+     "name": "Sleet Storm",
+     "cost": 3
+    },
+    {
+     "name": "Snow Boulder",
+     "cost": 4
+    },
+    {
+     "name": "Triumph of Ice",
+     "cost": 7
+    },
+    {
+     "name": "Wall of Ice",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "The staff has 20 charges for the following properties.",
+  "unsaid": "Chill touch and ray of frost can be cast without spending charges. On a 20 after expending the last charge it regains 1d8 + 2 charges."
+ },
+ "srd_vom_stolen_thunder": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The drum has 10 charges for the following properties.",
+  "unsaid": "It also regains 1 expended charge for every 10 thunder damage you ignore due to its resistance or immunity."
+ },
+ "srd_vom_stone_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Earthskimmer",
+     "cost": 4
+    },
+    {
+     "name": "Entomb",
+     "cost": 6
+    },
+    {
+     "name": "Flesh to Stone",
+     "cost": 6
+    },
+    {
+     "name": "Meld into Stone",
+     "cost": 3
+    },
+    {
+     "name": "Stone Shape",
+     "cost": 4
+    },
+    {
+     "name": "Stoneskin",
+     "cost": 4
+    },
+    {
+     "name": "Wall of Stone",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": "Pummelstone and true strike can be cast without spending charges."
+ },
+ "srd_vom_stonedrift_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Animate Objects",
+     "cost": 5
+    },
+    {
+     "name": "Earthquake",
+     "cost": 8
+    },
+    {
+     "name": "Passwall",
+     "cost": 5
+    },
+    {
+     "name": "Stone Shape",
+     "cost": 4
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_stygian_crook": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dusk",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Bestow Curse",
+     "cost": 3
+    },
+    {
+     "name": "Blight",
+     "cost": 4
+    },
+    {
+     "name": "Contagion",
+     "cost": 5
+    },
+    {
+     "name": "False Life",
+     "cost": 1
+    },
+    {
+     "name": "Hallow",
+     "cost": 5
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_vom_sword_of_volsung": {
+  "verdict": "not_simple",
+  "evidence": "The sword regains all expended charges after you slay any dragon.",
+  "unsaid": null
+ },
+ "srd_vom_timeworn_timepiece": {
+  "verdict": "not_simple",
+  "evidence": "The timepiece has 3 charges, and it regains 1d3 expended charges daily at midnight.",
+  "unsaid": null
+ },
+ "srd_vom_tipstaff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The weapon has 5 charges, and it regains 1d4 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_torc_of_the_comet": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   }
+  },
+  "evidence": "The torc has 4 charges.",
+  "unsaid": null
+ },
+ "srd_vom_trick_shot_mirror": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "Each mirror has 3 charges, and it regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_trident_of_the_yearning_tide": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   },
+   "spells": [
+    {
+     "name": "Conjure Animals",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "The trident has 3 charges for the following other properties.",
+  "unsaid": null
+ },
+ "srd_vom_tyrants_whip": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "Command",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "This wicked whip has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_umbral_staff": {
+  "verdict": "not_simple",
+  "evidence": "The staff has 20 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_unseelie_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1
+    },
+    {
+     "name": "Conjure Woodland Beings",
+     "cost": 4
+    },
+    {
+     "name": "Confusion",
+     "cost": 4
+    },
+    {
+     "name": "Invisibility",
+     "cost": 2
+    },
+    {
+     "name": "Teleport",
+     "cost": 7
+    }
+   ]
+  },
+  "evidence": "The staff has 10 charges for the following properties.",
+  "unsaid": "Vicious mockery can be cast without spending charges."
+ },
+ "srd_vom_wand_of_accompaniment": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Irresistible Dance",
+     "cost": 3
+    }
+   ]
+  },
+  "evidence": "It has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_bristles": {
+  "verdict": "none",
+  "evidence": "The wand is comprised of 10 individual bristles, and as long as the wand has 1 bristle, it regrows 2 bristles daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_depth_detection": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1"
+   }
+  },
+  "evidence": "This simple wooden wand has 7 charges and regains 1d6 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_direction": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_drowning": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The wand has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_extinguishing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "This charred and blackened wooden wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_fermentation": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The wand has 7 charges and regains 1d6 + 1 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_flame_control": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_giggles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_guidance": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "Guidance",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_harrowing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The wand has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_ignition": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_plant_destruction": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand of petrified wood has 7 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_relieved_burdens": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_resistance": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "Resistance",
+     "cost": 1
+    }
+   ]
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_revealing": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The wand has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_tears": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "The wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_the_timekeeper": {
+  "verdict": "charges",
+  "charges": {
+   "max": 5,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4+1"
+   }
+  },
+  "evidence": "The wand has 5 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_treasure_finding": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "The wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_vapors": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Fog Cloud",
+     "cost": 1,
+     "level": 1
+    }
+   ]
+  },
+  "evidence": "The wand has 7 charges for the following properties.",
+  "unsaid": "Each additional charge raises the spell slot level by one."
+ },
+ "srd_vom_wand_of_windows": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This clear, crystal wand has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_webbed_staff": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   }
+  },
+  "evidence": "This staff has 10 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_vom_wolf_brush": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d8+2"
+   },
+   "spells": [
+    {
+     "name": "Wall of Thorns",
+     "cost": 6
+    }
+   ]
+  },
+  "evidence": "The weapon has 10 charges for the following other properties.",
+  "unsaid": "It also regains 1 charge when exposed to powerful magical sunlight, and 1 charge each round it remains exposed."
+ },
+ "srd_vom_wolfbite_ring": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d3"
+   }
+  },
+  "evidence": "The ring has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_wraithstone": {
+  "verdict": "not_simple",
+  "evidence": "The stone has 6 charges if the creature is Large or smaller, 10 charges if the creature is Huge, and 12 charges if the creature is Gargantuan.",
+  "unsaid": null
+ },
+ "srd_vom_ziphian_eye_amulet": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   }
+  },
+  "evidence": "It has 3 charges, and it regains all expended charges daily at dawn.",
+  "unsaid": null
+ }
+}
