@@ -99,6 +99,6 @@ export function usePlayerHandout(
   return useQuery({
     queryKey: () => [PLAYER_HANDOUTS_KEY, "one", toValue(id), toValue(chapterId) ?? "first", tableUi.playingAsMemberId] as const,
     queryFn: () => fetchHandout(toValue(id), toValue(chapterId) ?? null, tableUi.playingAsMemberId),
-    enabled: () => !!campaign.activeCampaignId && !!(tableUi.playingAsMemberId ?? auth.linkedPartyMemberId),
+    enabled: () => !!toValue(id) && !!campaign.activeCampaignId && !!(tableUi.playingAsMemberId ?? auth.linkedPartyMemberId),
   });
 }

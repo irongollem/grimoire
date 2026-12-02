@@ -18,7 +18,7 @@ A notice board is a wall your players can read: a tavern's cork board, an outpos
 | Draft | A notice you are still writing. Drafts are not on the board, and players never see them |
 | Offer | The quest and the handout a notice gives the party when it is taken |
 | Shown to players | Players can open the board from their portal and read it |
-| Present now | The board opens on every player's screen, and notices can be taken from it |
+| Present to the table | The board opens on the screen of every player who has it, and notices can be taken from it |
 
 ## Making a board
 
@@ -59,9 +59,9 @@ Leave both empty and the notice is just something to read. Nothing it reveals is
 
 The **Hidden from players** and **Shown to players** switch decides whether players can open the board from their portal. A hidden board does not exist for them.
 
-**Present now** is for the table. It opens the board on every player's screen at once, like walking up to it together, and it is the only time notices can be taken. Players can always read a shown board, but they can only **Take this notice** while you are presenting. That is deliberate: taking a notice reveals a quest to everyone, so it happens when you decide the table is at the board. Click **Stop presenting** to close it on every screen. Players can still read it from the portal.
+**Present to the table** is for the table, and it is the same button you use for a person, a place or a handout. It opens the board on the screen of every player who has it, like walking up to it together, and it is the only time notices can be taken. Players can always read a shown board, but they can only **Take this notice** while you are presenting. That is deliberate: taking a notice reveals a quest to everyone, so it happens when you decide the table is at the board. Click **Stop** to take it off the table. A board that is open on a player's phone stays there, saying "Your DM has moved on", until that player closes it, and they can still read it from the portal. Presenting is not revealing: the button is greyed out until a player has the board.
 
-Only one board per campaign is presented at a time. Presenting another takes the first one down. Hiding a board also stops presenting it.
+Only one thing per campaign is presented at a time. Presenting another board, or a person or a place, takes the first one down. Hiding a board also stops presenting it.
 
 ## When a notice is taken
 

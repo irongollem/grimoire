@@ -16,6 +16,19 @@
               @update:model-value="(v) => update(i, { name: String(v) })"
             />
           </label>
+          <label v-if="leveled" class="flex items-center gap-2">
+            <span class="text-label font-semibold text-muted-foreground">GAINED AT LEVEL</span>
+            <AppInput
+              :model-value="entry.level ?? 1"
+              type="number"
+              min="1"
+              max="20"
+              tone="filled"
+              size="body"
+              class="w-20"
+              @update:model-value="(v) => update(i, { level: levelOf(v) })"
+            />
+          </label>
           <RichTextEditor
             :model-value="entry.description"
             placeholder="Description…"
@@ -64,6 +77,8 @@ defineProps<{
   max?: number;
   /** The edition the species belongs to, for the mechanics fields that differ between them. */
   ruleset?: RulesetKey;
+  /** Show the level a trait is gained at: a species' traits come with the character's level, a background's feature does not. */
+  leveled?: boolean;
 }>();
 
 const model = defineModel<SpeciesTraitDraft[]>({ default: () => [] });
@@ -99,6 +114,12 @@ function remove(i: number) {
   const arr = [...model.value];
   arr.splice(i, 1);
   model.value = arr;
+}
+
+/** A level is a whole number from 1 to 20; anything else typed leaves it at 1. */
+function levelOf(v: string | number): number {
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.min(20, Math.max(1, n)) : 1;
 }
 
 function update(i: number, change: Partial<SpeciesTraitDraft>) {

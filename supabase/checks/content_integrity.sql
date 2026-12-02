@@ -25,7 +25,7 @@
 -- COVERAGE NOTE (#583). The referrer list below was derived by scanning every
 -- text/jsonb column in `public` for values carrying a shared id, NOT by reading
 -- the code. That scan found eight live referrers this file had always missed:
--- all five jsonb ones, entity_notes.entity_id, and the three granted_spells
+-- all five jsonb ones, entity_notes.entity_id, and the granted_spells
 -- columns. Re-run the scan before any future id transition — it is the only way
 -- to find references the compiler cannot see:
 --
@@ -214,14 +214,12 @@ select check_name, cnt from (
   -- granted_spells is a jsonb array of {spell_id, ...} objects on three
   -- separate tables, all three feeding the level-up spell picker. The string
   -- fallback covers any legacy element stored as a bare id.
-  union all select 'species.granted_spells[].spell_id -> library_spells',
-    (select count(*) from species sp
+  union all select 'class_features.mechanics.grants.spells[].spell_id -> library_spells',
+    (select count(*) from class_features f
        cross join lateral jsonb_array_elements(
-         case when jsonb_typeof(sp.granted_spells) = 'array' then sp.granted_spells else '[]'::jsonb end) as g
-       cross join lateral (select coalesce(g->>'spell_id',
-         case when jsonb_typeof(g) = 'string' then g#>>'{}' end) as sid) x
-       where x.sid is not null and x.sid !~ '^[0-9a-f]{8}-'
-         and not exists (select 1 from library_spells s where s.id = x.sid))
+         case when jsonb_typeof(f.mechanics #> '{grants,spells}') = 'array' then f.mechanics #> '{grants,spells}' else '[]'::jsonb end) as g
+       where g->>'spell_id' is not null and g->>'spell_id' !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_spells s where s.id = g->>'spell_id'))
   union all select 'custom_subclasses.granted_spells[].spell_id -> library_spells',
     (select count(*) from custom_subclasses cs
        cross join lateral jsonb_array_elements(

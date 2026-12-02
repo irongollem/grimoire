@@ -6,17 +6,6 @@ import type { FeatureMechanics } from "../rules/features/mechanics.types.ts";
 
 export type SpeciesSize = "tiny" | "small" | "medium" | "large";
 
-export type SpeciesSpellGrant = {
-  spell_id: string | null;     // null = free player pick (e.g. High Elf cantrip)
-  spell_name: string;          // display name; for free picks, describes the choice
-  uses_per_day: number | null; // null = at will
-  resets_on: "long_rest" | "short_rest" | null;
-  min_level: number;           // character level required (default 1)
-  source_label: string;        // e.g. "High Elf — Cantrip"
-  subrace: string | null;      // null = all subraces; string = specific subrace name
-  casting_ability?: "int" | "wis" | "cha" | null;
-};
-
 export type SpeciesSpeed = {
   walk?: number;
   fly?: number;
@@ -43,6 +32,8 @@ export interface SpeciesTraitDraft {
   name: string;
   description: string;
   mechanics: FeatureMechanics;
+  /** The character level it is gained at: the key of the `features` map it is listed under. Absent: level 1. */
+  level?: number;
 }
 
 /**
@@ -79,7 +70,7 @@ type SpeciesLoose =
 
 export type Species = Omit<
   SpeciesRow,
-  SpeciesLoose | "size" | "speed" | "ability_score_increases" | "features" | "subraces" | "focal_point" | "granted_spells"
+  SpeciesLoose | "size" | "speed" | "ability_score_increases" | "features" | "subraces" | "focal_point"
 > &
   VersionedContentMetadata & {
     /** Tiptap JSON in `description`. */
@@ -92,7 +83,6 @@ export type Species = Omit<
     features: SpeciesFeatureMap;
     subraces: SpeciesSubrace[] | null;
     focal_point: { x: number; y: number } | null;
-    granted_spells: SpeciesSpellGrant[];
     ai_provenance?: AiProvenance | null;
   };
 

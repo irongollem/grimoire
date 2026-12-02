@@ -43,6 +43,11 @@ export function useLevelUpSpellSlots(opts: {
    * tables here only supply display totals. The slot change is read with the same arguments.
    */
   requirementArgs: ComputedRef<LevelUpSpellRequirementArgs>;
+  /**
+   * Whether the class (or its subclass) grants a feature that unlocks a spellbook by this level (`mapsUnlock`). Its spells
+   * are the ones written into the book each level, which the server counts; a spellbook has no "known" total to show.
+   */
+  spellbook?: ComputedRef<boolean>;
 }) {
   const {
     customClass, systemClass, levelInChosenClass,
@@ -107,10 +112,9 @@ export function useLevelUpSpellSlots(opts: {
     return e instanceof Error ? e.message : "Could not load this level's spell picks.";
   });
 
+  /** What the class knows after this level; null for a spellbook, whose book is written to, not capped, and has no such total. */
   const spellsKnownTotal = computed(() => {
-    if (chosenClassName.value === "Wizard" && definitionKind.value === "system") {
-      return levelInChosenClass.value <= 0 ? 0 : 6 + (levelInChosenClass.value - 1) * 2;
-    }
+    if (opts.spellbook?.value === true) return null;
     const policyTable = revisedPolicy.value?.casterType === "prepared"
       ? revisedPolicy.value.prepared
       : null;

@@ -6,7 +6,7 @@ import type { UnreadItem } from "@/composables/player/usePlayerUnread";
 const items = ref<UnreadItem[]>([]);
 const npcEnabled = vi.fn<() => boolean>();
 const placeEnabled = vi.fn<() => boolean>();
-const npcs = ref<{ id: string; name: string | null }[] | undefined>(undefined);
+const npcs = ref<{ id: string; name: string | null; player_visible_fields: string[] }[] | undefined>(undefined);
 const places = ref<{ id: string; name: string }[] | undefined>(undefined);
 
 vi.mock("@/composables/player/usePlayerUnread", () => ({ usePlayerUnread: () => ({ items }) }));
@@ -41,7 +41,7 @@ describe("HearthNewForYou", () => {
   // Bug caught: three new people read as three identical "Someone new" rows.
   it("names a new person and a new place from the lists the player may read", () => {
     items.value = [npc, place];
-    npcs.value = [{ id: "n1", name: "Bram the ferryman" }];
+    npcs.value = [{ id: "n1", name: "Bram the ferryman", player_visible_fields: ["name"] }];
     places.value = [{ id: "l1", name: "The Sunken Mill" }];
     const text = mountList().text();
     expect(text).toContain("Bram the ferryman");
@@ -53,7 +53,7 @@ describe("HearthNewForYou", () => {
   it("keeps the generic title while the list loads or when the name is hidden", () => {
     items.value = [npc];
     expect(mountList().text()).toContain("Someone new");
-    npcs.value = [{ id: "n1", name: null }];
+    npcs.value = [{ id: "n1", name: null, player_visible_fields: [] }];
     expect(mountList().text()).toContain("Someone new");
   });
 

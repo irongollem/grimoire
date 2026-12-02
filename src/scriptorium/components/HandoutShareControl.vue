@@ -9,6 +9,8 @@
       :title="canShare ? undefined : unavailableHint"
       @click="openDialog"
     />
+    <!-- Shown beside Give, because giving decides who has it and presenting puts it in front of them (#1299). -->
+    <PresentControl v-if="canShare" kind="handout" :id="handout.id" />
     <span v-if="!canShare" class="text-caption text-muted-foreground">
       <template v-if="!handout.campaign_id">
         Only a campaign's documents can be given.
@@ -37,6 +39,7 @@
 import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import HandoutShareDialog from "@/scriptorium/components/HandoutShareDialog.vue";
 import type { ShareableHandout } from "@/scriptorium/composables/useHandoutShare";
 import { useCampaignStore } from "@/stores/campaign";

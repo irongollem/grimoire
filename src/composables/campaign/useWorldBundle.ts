@@ -1,3 +1,4 @@
+import { settleTraitSpells } from "@/lib/campaign/restoreTraitSpells";
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
 import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
 import { upgradeItemArmor } from "@/lib/campaign/legacyItems";
@@ -586,6 +587,10 @@ export async function buildBundle(opts: BuildBundleOptions): Promise<GrimoireBun
   if (bundle.species?.length) {
     const traitIds = bundle.species.flatMap((sp) => speciesTraitIds(sp as unknown as Pick<Species, "features" | "subraces">));
     bundle.species_traits = (await fetchByIds("class_features", [...new Set(traitIds)])).map(stripCampaignRow);
+    // And the homebrew spells those traits give; a library spell is everybody's already.
+    const have = new Set((bundle.spells ?? []).map((spell) => spell.id as string));
+    const given = [...new Set(bundle.species_traits.flatMap(traitSpellIds))].filter((id) => isUuid(id) && !have.has(id));
+    if (given.length) bundle.spells = [...(bundle.spells ?? []), ...(await fetchByIds("spells", given)).map(stripLibraryRow)];
   }
 
   return {
@@ -712,9 +717,31 @@ function remapFeatureMap(map: unknown, idMap: IdMap): Record<string, string[]> {
   );
 }
 
-/** A trait row of a bundled species, owned by the importer and scoped to the importing campaign like the species it belongs to. */
+/**
+ * A trait row of a bundled species, owned by the importer and scoped to the importing campaign like the species it belongs to. The
+ * homebrew spells it gives are named by the importer's own copies of them.
+ */
 export function remapSpeciesTraitForImport(row: Row, ctx: ImportRemapCtx): Row {
-  return remapLibraryRowForImport(row, ctx);
+  return remapLibraryRowForImport({ ...row, mechanics: withTraitSpells(row.mechanics, (id) => ctx.idMap.get(id) ?? id) }, ctx);
+}
+
+type TraitMechanics = { grants?: { spells?: unknown } } | null | undefined;
+
+/** The spells a trait row gives (`mechanics.grants.spells`), by id. */
+function traitSpellIds(row: Row): string[] {
+  const spells = (row.mechanics as TraitMechanics)?.grants?.spells;
+  return Array.isArray(spells) ? spells.map((entry) => (entry as Row | null)?.spell_id).filter((id): id is string => typeof id === "string") : [];
+}
+
+/** The mechanics with each given spell's id put through `rename`. */
+function withTraitSpells(mechanics: unknown, rename: (id: string) => string): unknown {
+  const grants = (mechanics as TraitMechanics)?.grants;
+  if (!grants || !Array.isArray(grants.spells)) return mechanics;
+  const spells = grants.spells.map((entry: unknown) => {
+    const id = (entry as Row | null)?.spell_id;
+    return typeof id === "string" ? { ...(entry as Row), spell_id: rename(id) } : entry;
+  });
+  return { ...(mechanics as Row), grants: { ...grants, spells } };
 }
 
 /**
@@ -927,6 +954,14 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
     }
   }
 
+  // Spells before the species whose traits give them and the characters that know them, so a trait finds its spell. Imported whenever
+  // characters import, even if not explicitly toggled; a species on its own brings the ones its traits give (below). campaign_id
+  // rescopes them to this campaign.
+  const spellsImported = includeTypes.has("spells") || includeTypes.has("party_members");
+  if (bundle.spells?.length && spellsImported) {
+    await batchInsert("spells", bundle.spells.map((sp) => remapSpellForImport(sp, ctx)));
+  }
+
   // Species before party_members (species_id / disguise_species_id FKs).
   // Imported whenever characters import, even if not explicitly toggled.
   // Match-by-name: if the importer already has a species with the same name,
@@ -952,6 +987,9 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
     }
     // The trait rows of the species that arrive, before the species that list them; a species the importer already had keeps its own.
     const traitsToInsert = (bundle.species_traits ?? []).filter((row) => speciesInserted.has(row.id as string));
+    const given = new Set(traitsToInsert.flatMap(traitSpellIds));
+    const spellsOfTraits = spellsImported ? [] : (bundle.spells ?? []).filter((sp) => given.has(sp.id as string));
+    if (spellsOfTraits.length) await batchInsert("spells", spellsOfTraits.map((sp) => remapSpellForImport(sp, ctx)));
     if (traitsToInsert.length) await batchInsert("class_features", traitsToInsert.map((row) => remapSpeciesTraitForImport(row, ctx)));
     if (speciesToInsert.length) await batchInsert("species", speciesToInsert);
   }
@@ -1020,7 +1058,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
           return sharedIds.has(sid) || ctx.idMap.has(sid);
         })
         .map((cs) => remapCharacterSpellForImport(cs, ctx));
-      await batchInsert("character_spells", spellsToInsert);
+      await batchInsert("character_spells", await settleTraitSpells(spellsToInsert));
     }
   }
 
@@ -1150,12 +1188,6 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
     await batchInsert("items", bundle.items.map((item) => remapLibraryRowForImport(upgradeItemArmor(item), ctx)));
   }
 
-  // Imported whenever characters import, even if not explicitly toggled —
-  // character_spells reference them. campaign_id rescopes them to this campaign.
-  if (bundle.spells?.length && (includeTypes.has("spells") || includeTypes.has("party_members"))) {
-    await batchInsert("spells", bundle.spells.map((sp) => remapSpellForImport(sp, ctx)));
-  }
-
   if (includeTypes.has("scriptorium_documents") && bundle.scriptorium_documents?.length) {
     const books = remapScriptoriumBooksForImport(bundle, idMap, userId);
     await batchInsert("scriptorium_documents", books.documents);
@@ -1242,7 +1274,7 @@ export function upgradeBundleCoins(bundle: GrimoireBundle): GrimoireBundle {
  */
 export function upgradeBundleSpecies(bundle: GrimoireBundle): GrimoireBundle {
   if (!bundle.species?.some(isRetiredSpecies)) return bundle;
-  const upgraded = upgradeRetiredSpecies(bundle.species);
+  const upgraded = upgradeRetiredSpecies(bundle.species, bundle.species_traits ?? []);
   return { ...bundle, species: upgraded.species, species_traits: [...(bundle.species_traits ?? []), ...upgraded.traits] };
 }
 

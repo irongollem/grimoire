@@ -11,7 +11,7 @@
 // them, so a lost race never leaves a half-announced fight behind.
 
 import type { FactionSides } from "../../../src/rules/fight/sides.ts";
-import type { EncounterEvent, RunCombatant } from "../../../src/types/encounter.types.ts";
+import type { EncounterEvent, PendingEvent, RunCombatant } from "../../../src/types/encounter.types.ts";
 import type { PartyMemberUpdate } from "../../../src/types/party.types.ts";
 import { sheetsRead, sheetSpends, type SheetSpend, type SheetsRead } from "../../../src/rules/fight/allies/sheetSpend.ts";
 import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
@@ -153,6 +153,10 @@ function validateLifecycleCommand(command: Record<string, unknown>): void {
   }
 }
 
+const MAX_ID_LENGTH = 200;
+const isShortId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= MAX_ID_LENGTH;
+const isIdList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= MAX_OPENED_COMBATANTS && value.every(isShortId);
+
 /** The fight's own commands read strings and arrays the reducer's never do, so the ones a crash would follow are checked here. */
 function validateOwnCommand(command: Record<string, unknown>): void {
   switch (command.type) {
@@ -186,6 +190,21 @@ function validateOwnCommand(command: Record<string, unknown>): void {
       if (typeof command.instanceId !== "string" || !isShownDeedDelta(command.deed)) {
         throw new FightCommandError(400, "show_deed needs an instanceId and a deed of non-negative numbers.");
       }
+      break;
+    case "ask_event_saves":
+    case "apply_event":
+      if (!isShortId(command.id) || !isIdList(command.instanceIds)) throw new FightCommandError(400, `${command.type} needs the id of a waiting event and a list of instanceIds.`);
+      break;
+    case "set_event_result":
+      // A total is what a person rolled (the database's own answer_event_save takes -20 to 80), or null when the DM only says passed or failed.
+      if (!isShortId(command.id) || !isShortId(command.instanceId) || typeof command.passed !== "boolean"
+        || !(command.total === null || (Number.isInteger(command.total) && (command.total as number) >= -20 && (command.total as number) <= 80))) {
+        throw new FightCommandError(400, "set_event_result needs an id, an instanceId, passed true or false, and a total from -20 to 80 or null.");
+      }
+      break;
+    case "skip_event":
+    case "end_fight_effect":
+      if (!isShortId(command.id)) throw new FightCommandError(400, `${command.type} needs the id of an event.`);
       break;
     case "adopt_stats":
       if (typeof command.instanceId !== "string" || !isRecord(command.stats)) throw new FightCommandError(400, "adopt_stats needs an instanceId and stats.");
@@ -250,6 +269,11 @@ export interface FightRow {
   active_combatant_index: number;
   events_fired: string[];
   lair_fired_rounds: number[];
+  /**
+   * The events that came up and wait for the DM (#911 wave 7). A player's own roll for one is written on this column by the database
+   * (`answer_event_save`), which raises the row's version, so a batch that read the row before it saves nothing and reads again.
+   */
+  pending_events: PendingEvent[];
   applied_command_ids: string[];
   /** Only whether the players' screens are in this fight; a saved fight that is not shown to them is still a fight. */
   is_running: boolean;
@@ -293,6 +317,7 @@ export interface FightWrite {
   active_combatant_index: number;
   events_fired: string[];
   lair_fired_rounds: number[];
+  pending_events: PendingEvent[];
   applied_command_ids: string[];
   /** Written only by a batch that pauses a turn (the pending Reaction) or finishes or closes one (null); left out, the column is untouched. */
   pending_reaction?: PendingReaction | null;
@@ -398,6 +423,7 @@ export interface LiveFightView {
   active_combatant_index: number;
   events_fired: string[];
   lair_fired_rounds: number[];
+  pending_events: PendingEvent[];
 }
 
 export interface BatchResult {
@@ -421,11 +447,12 @@ function viewOf(row: LiveFightView): LiveFightView {
     active_combatant_index: row.active_combatant_index,
     events_fired: row.events_fired,
     lair_fired_rounds: row.lair_fired_rounds,
+    pending_events: row.pending_events,
   };
 }
 
 /** The row's own fields a fight state is built from; a fight about to be opened has no row yet and passes its first roster. */
-type StateSource = Pick<FightRow, "combatants_live" | "current_round" | "active_combatant_index" | "events_fired" | "lair_fired_rounds">;
+type StateSource = Pick<FightRow, "combatants_live" | "current_round" | "active_combatant_index" | "events_fired" | "lair_fired_rounds" | "pending_events">;
 
 function buildState(loaded: LoadedFight, row: StateSource): FightState {
   return {
@@ -444,6 +471,7 @@ function buildState(loaded: LoadedFight, row: StateSource): FightState {
     lairFiredRounds: row.lair_fired_rounds,
     events: loaded.events,
     eventsFired: row.events_fired,
+    pendingEvents: row.pending_events,
   };
 }
 
@@ -693,6 +721,7 @@ function writeOf(state: FightState, previousIds: string[], batchId: string): Fig
     active_combatant_index: state.activeIndex,
     events_fired: state.eventsFired,
     lair_fired_rounds: state.lairFiredRounds,
+    pending_events: state.pendingEvents,
     applied_command_ids: [...previousIds, batchId].slice(-APPLIED_IDS_KEPT),
   };
 }
@@ -727,6 +756,7 @@ async function openFight(request: CommandRequest, command: Extract<LifecycleComm
     active_combatant_index: 0,
     events_fired: [],
     lair_fired_rounds: [],
+    pending_events: [],
   };
   let state = buildState(loaded, fresh);
   if (Object.keys(legendaryCaps).length > 0) {
@@ -812,7 +842,7 @@ async function runLifecycle(
   if (command.type === "abandon") {
     // Hit points and conditions stay as they were; only the rolls, which belonged to this fight, are cleared.
     const state = buildState(loaded, row);
-    const next = { ...writeOf(state, row.applied_command_ids, request.batchId), is_running: false, ended_at: deps.nowIso(), ...clearPending(row) } satisfies FightWrite & Partial<FightLifecycleWrite>;
+    const next = { ...writeOf(state, row.applied_command_ids, request.batchId), is_running: false, ended_at: deps.nowIso(), pending_events: [], ...clearPending(row) } satisfies FightWrite & Partial<FightLifecycleWrite>;
     const saved = await deps.saveFight(row.id, row.version, next);
     if (!saved) return null;
     const failures = await performAll(clearInitiativeWrites(playerMemberIds(row.combatants_live), deps));
@@ -824,7 +854,7 @@ async function runLifecycle(
   const context = await deps.loadEndContext(command.siteId === undefined ? null : command.siteId);
   // The saved roster is the authority for where the tokens stand: the browser's store does not hear a player moving their own token.
   const writeBack = [...endWriteBack(state.combatants, context, deps), ...xpWrite(state.combatants, loaded, deps)];
-  const next = { ...writeOf(state, row.applied_command_ids, request.batchId), is_running: false, ended_at: deps.nowIso(), ...clearPending(row) } satisfies FightWrite & Partial<FightLifecycleWrite>;
+  const next = { ...writeOf(state, row.applied_command_ids, request.batchId), is_running: false, ended_at: deps.nowIso(), pending_events: [], ...clearPending(row) } satisfies FightWrite & Partial<FightLifecycleWrite>;
   const saved = await deps.saveFight(row.id, row.version, next);
   if (!saved) return null;
   const failures = await performAll(writeBack);
@@ -1009,7 +1039,7 @@ async function runBatchOnce(request: CommandRequest, deps: BatchDeps, settleFail
       // under the same version rule as any save, and the batch id is NOT recorded so a retried send is offered again rather than taken for applied.
       const paused = await deps.saveFight(row.id, row.version, {
         combatants_live: row.combatants_live, current_round: row.current_round, active_combatant_index: row.active_combatant_index,
-        events_fired: row.events_fired, lair_fired_rounds: row.lair_fired_rounds, applied_command_ids: row.applied_command_ids,
+        events_fired: row.events_fired, lair_fired_rounds: row.lair_fired_rounds, pending_events: row.pending_events, applied_command_ids: row.applied_command_ids,
         pending_reaction: pendingOf(turn, run, e.offer, request.batchId, answering === null ? null : request.batchId),
       });
       if (!paused) continue;

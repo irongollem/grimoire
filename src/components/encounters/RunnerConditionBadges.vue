@@ -33,6 +33,19 @@
     />
   </span>
 
+  <!-- What an applied event is doing to it, until the DM ends it or the fight does (#911 wave 7). -->
+  <AppButton
+    v-for="fx in combatant.fight_effects ?? []"
+    :key="fx.id"
+    variant="tinted"
+    tone="caution"
+    emphasis="soft"
+    size="xs"
+    :tooltip="`${fx.label}. End it from the combat tools`"
+    :aria-label="fx.label"
+    data-testid="fight-effect-chip"
+  >{{ fx.label }}</AppButton>
+
   <AppButton
     v-if="pcConcentration"
     variant="tinted"

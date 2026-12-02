@@ -73,6 +73,14 @@
       </label>
     </div>
 
+    <!-- What the DM presents also goes to the Table screen (#1299) -->
+    <div>
+      <AppCheckbox v-model="form.presents_on_table_screen" label="Show what I present on the Table screen" label-role="caption" label-weight="semibold" />
+      <p class="text-caption text-muted-foreground mt-0.5 ml-7">
+        When on, a person, place, handout or notice board you present to the table also fills the Table screen, but only if the whole party may see it. A running fight always comes first.
+      </p>
+    </div>
+
     <!-- Save -->
     <DraftConflictNotice :fields="conflictLabels" :on-discard="reset" />
     <div class="flex justify-end pt-1">
@@ -100,6 +108,7 @@ import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotic
 import type { Campaign } from "@/types/campaign.types";
 import SettingChoiceList from "@/components/campaign/SettingChoiceList.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import DemoCampaignPanel from "@/components/campaign/DemoCampaignPanel.vue";
@@ -140,6 +149,7 @@ function buildForm(c: Campaign | null) {
     table_violence: c?.table_violence ?? "standard",
     immersive_rolls: c?.immersive_rolls ?? false,
     battle_map_show_tokens: c?.battle_map_show_tokens ?? true,
+    presents_on_table_screen: c?.presents_on_table_screen ?? false,
   };
 }
 
@@ -160,6 +170,7 @@ const CONFLICT_LABELS: Record<keyof CampaignForm, string> = {
   table_violence: "AI table violence",
   immersive_rolls: "Immersive Rolls",
   battle_map_show_tokens: "VTT tokens",
+  presents_on_table_screen: "Show presented things on the Table screen",
 };
 const conflictLabels = computed(() => conflicts.value.map((key) => CONFLICT_LABELS[key]));
 
@@ -174,6 +185,7 @@ function campaignRow(f: CampaignForm) {
     table_violence: f.table_violence,
     immersive_rolls: f.immersive_rolls,
     battle_map_show_tokens: f.battle_map_show_tokens,
+    presents_on_table_screen: f.presents_on_table_screen,
   };
 }
 

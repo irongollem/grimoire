@@ -2,6 +2,8 @@ import { ref, computed, watch, onUnmounted, toValue, type MaybeRefOrGetter } fro
 import { supabase } from "@/lib/supabase";
 import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/rings";
 import { useCampaignStore } from "@/stores/campaign";
+import { useFightEffectsStore } from "@/stores/fightEffects";
+import { heldEffectsByMember } from "@/rules/fight/heldEffects";
 import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from "@/types/encounter.types";
 
 // ── Module-level singleton for running encounters ──────────────────────────────
@@ -388,6 +390,7 @@ export function refreshLiveState(encounterId: string): void {
 // ── Player composable ──────────────────────────────────────────────────────────
 export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | null>) {
   let subscribedCampaignId: string | null = null;
+  const fightEffects = useFightEffectsStore();
 
   async function fetchRunning(id: string) {
     const { data, error } = await supabase.rpc("get_player_encounter_state", {
@@ -403,9 +406,15 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     // itself is followed as the Dungeon Master's own row. That fight is never shared with players, so this
     // projection answers "no fight" on every ring, and writing that over the followed row sent the board back to
     // stale squares: a token just moved shot home. While a follower holds the row, it is the follower's.
-    if (followers.size > 0) return;
+    if (followers.size > 0) {
+      fightEffects.clear();
+      return;
+    }
     liveState.value = (data ?? [])[0] ?? null;
     liveStateLoaded.value = true;
+    // What an applied event does to the characters this player plays, for their own rolls (#911 wave 7).
+    if (liveState.value === null) fightEffects.clear();
+    else fightEffects.set(heldEffectsByMember(liveState.value.combatants_live));
   }
 
   function subscribe(id: string): void {
@@ -452,6 +461,8 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     subscribedCampaignId = null;
     stopPlayerRings?.();
     stopPlayerRings = null;
+    // Nobody reads the fight any more, so nothing would ever end what it does to the characters.
+    fightEffects.clear();
   }
 
   watch(

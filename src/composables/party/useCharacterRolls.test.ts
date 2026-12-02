@@ -1,6 +1,8 @@
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import { useCharacterRolls } from "./useCharacterRolls";
+import { useFightEffectsStore } from "@/stores/fightEffects";
 import { liveState } from "@/composables/encounters/useEncounterLive";
 import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
@@ -71,6 +73,11 @@ beforeEach(() => {
   h.settledJack = "none";
   h.landed = false;
   h.extra = [];
+});
+
+// A roll reads what the fight's events do to the character from a store, which a test of the roll holds empty.
+beforeEach(() => {
+  setActivePinia(createPinia());
 });
 
 describe("rollAbility", () => {
@@ -353,5 +360,19 @@ describe("useCharacterRolls: every d20 asks the engine", () => {
     const bard = { ...sheet, saving_throw_proficiencies: [] } as unknown as PartyMember;
     await useCharacterRolls(() => bard).rollAbility("str", "Strength", 0);
     expect(h.promptRoll.mock.calls[0][0].modifier).toBe(2);
+  });
+});
+
+describe("what the fight's events do to the character", () => {
+  const gas = { id: "gas:0", label: "Poison gas", shown: true, effects: [{ kind: "d20_mode", test: { roll: "save" }, mode: "disadvantage" }] } as never;
+
+  // The player's own phone is the one place that learns of the effect, from the store the fight's projection fills: their saves are
+  // rolled at disadvantage with it, and only for the character it is on.
+  it("fails if a character's save ignores the effect held for them, or takes one held for another", () => {
+    useFightEffectsStore().set({ "pm-1": [gas] });
+    expect(useCharacterRolls(() => member).rolls.save("con").mode).toBe("disadvantage");
+    expect(useCharacterRolls(() => ({ ...member, id: "pm-2" })).rolls.save("con").mode).toBe("normal");
+    useFightEffectsStore().clear();
+    expect(useCharacterRolls(() => member).rolls.save("con").mode).toBe("normal");
   });
 });

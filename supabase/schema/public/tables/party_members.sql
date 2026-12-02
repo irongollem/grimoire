@@ -292,6 +292,11 @@ CREATE TRIGGER party_members_signal_leave AFTER UPDATE OF campaign_id ON public.
 CREATE TRIGGER party_members_signal_update AFTER UPDATE ON public.party_members REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
 
 --
+-- Name: party_members party_members_sync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_sync_feature_spells AFTER INSERT OR UPDATE OF species_id, subrace, background_id, class_choices ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.member_syncs_feature_spells();
+
+--
 -- Name: party_members party_members_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_updated_at BEFORE UPDATE ON public.party_members FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

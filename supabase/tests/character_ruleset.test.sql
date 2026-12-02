@@ -197,7 +197,7 @@ set local role authenticated;
 select pg_temp.as_user(2);
 
 select throws_ok($$ select public.activate_innate_sorcery('94300000-0000-4000-8000-0000000000e1') $$,
-  'P0001', 'Innate Sorcery requires a 2024 Sorcerer',
+  'P0001', 'This character has no Innate Sorcery',
   'a 2014 Sorcerer cannot use a 2024 feature');
 select lives_ok($$ select public.take_spellcasting_rest('94300000-0000-4000-8000-0000000000e1', 'long') $$,
   'a character with no campaign can take a long rest');

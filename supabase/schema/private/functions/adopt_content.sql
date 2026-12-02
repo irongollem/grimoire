@@ -139,9 +139,10 @@ begin
       end if;
     end if;
   end if;
-  if p_kind = 'species' and jsonb_typeof(v_row -> 'granted_spells') = 'array' then
+  -- The spells a feature gives are references to spell rows: adopted the same way, and one that cannot come is left out.
+  if p_kind = 'feat' and jsonb_typeof(v_row #> '{mechanics,grants,spells}') = 'array' then
     v_grants := '[]'::jsonb;
-    for v_grant in select * from jsonb_array_elements(v_row -> 'granted_spells') loop
+    for v_grant in select * from jsonb_array_elements(v_row #> '{mechanics,grants,spells}') loop
       if private.try_uuid(v_grant ->> 'spell_id') is not null then
         v_spell := private.adopt_content('spell', private.try_uuid(v_grant ->> 'spell_id'), p_campaign_id, p_owner);
         if v_spell is null then
@@ -151,7 +152,7 @@ begin
       end if;
       v_grants := v_grants || jsonb_build_array(v_grant);
     end loop;
-    v_row := v_row || jsonb_build_object('granted_spells', v_grants);
+    v_row := jsonb_set(v_row, '{mechanics,grants,spells}', v_grants);
   end if;
 
   execute format('insert into public.%I select (jsonb_populate_record(null::public.%I, $1)).*', v_table, v_table)

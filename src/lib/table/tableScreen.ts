@@ -20,8 +20,19 @@ export type DisguisableNpc = Pick<
 /** The name players are given for a creature they have not seen. */
 export const UNSEEN_NAME = "???";
 
+/**
+ * What an applied event does to a creature, as the table may read it (#911 wave 7): the name of an event the players may see, and
+ * never its rules (the server gives those only to the person who plays the character). An event the DM keeps hidden is not listed.
+ */
+function withSharedEffects(c: RunCombatant): RunCombatant {
+  const { fight_effects: held, ...rest } = c;
+  const shown = (held ?? []).filter((fx) => fx.shown).map((fx) => ({ id: fx.id, label: fx.label, shown: true, effects: [] }));
+  return shown.length > 0 ? { ...rest, fight_effects: shown } : rest;
+}
+
 /** One creature as the table may see it, or null when the table may not know it exists. */
-function asTheTableSees(c: RunCombatant, npcs: ReadonlyMap<string, DisguisableNpc>): RunCombatant | null {
+function asTheTableSees(raw: RunCombatant, npcs: ReadonlyMap<string, DisguisableNpc>): RunCombatant | null {
+  const c = withSharedEffects(raw);
   if (c.type === "player") return { ...c, ac: "", curses: [] };
   const state = c.reveal_state ?? "hidden";
   if (state === "hidden") return null;
@@ -39,6 +50,8 @@ function asTheTableSees(c: RunCombatant, npcs: ReadonlyMap<string, DisguisableNp
       initiative_bonus: undefined,
       party_member_id: undefined,
       companion_id: undefined,
+      // The server's opaque combatant carries no effects at all: even a named one would say who is behind the "???".
+      fight_effects: undefined,
       name: UNSEEN_NAME,
       portrait_url: null,
       portrait_focal_point: null,

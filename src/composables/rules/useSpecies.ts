@@ -5,7 +5,7 @@ import { readJson } from "@/lib/readJson";
 import type { Tables } from "@/types/database.generated";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { Species, SpeciesInsert, SpeciesSubrace, SpeciesSubraceDraft, SpeciesTraitDraft, SpeciesUpdate } from "@/types/species.types";
-import { featureMapOf, speciesTraitIds, traitIdsOf, traitRowsOf } from "@/rules/speciesTraits";
+import { featureMapOfDrafts, speciesTraitIds, traitIdsOf, traitLevelsOf, traitRowsOf } from "@/rules/speciesTraits";
 import { deleteFeatureRows, saveFeatureRows, type FeatureRowScope } from "@/composables/features/saveFeatureRows";
 import { fetchFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
@@ -46,7 +46,6 @@ function speciesFromLibraryRow(row: Tables<"library_species">): Species {
     features: readJson<Species["features"]>(row.features),
     subraces: readJson<Species["subraces"]>(row.subraces),
     focal_point: readJson<Species["focal_point"]>(row.focal_point),
-    granted_spells: readJson<Species["granted_spells"]>(row.granted_spells),
     provenance: readJson<Species["provenance"]>(row.provenance),
   };
 }
@@ -82,9 +81,9 @@ async function saveSpeciesTraits(
   const dropped = [...ownIds].filter((id) => !keptIds.has(id));
   return {
     dropped,
-    features: featureMapOf(own),
+    features: featureMapOfDrafts(traits, own),
     subraces: subraces
-      ? subraces.map(({ traits: _drafts, ...sub }, i) => ({ ...sub, features: featureMapOf(perSubrace[i]) }))
+      ? subraces.map(({ traits: _drafts, ...sub }, i) => ({ ...sub, features: featureMapOfDrafts(subraces[i]!.traits, perSubrace[i]!) }))
       : null,
   };
 }
@@ -355,14 +354,21 @@ export function useCloneLibrarySpecies() {
       const {
         name, description, size, avg_height, avg_weight, speed,
         ability_score_increases, languages, tags, source, subraces,
-        image_url, focal_point, is_shapeshifter, granted_spells,
+        image_url, focal_point,
         ruleset, conceptual_key, source_document_key, source_record_key,
         source_revision, source_license, provenance,
       } = librarySpecies;
       // The library's trait rows are nobody's to edit, so the clone gets rows of its own, copied.
       const rows = new Map((await fetchFeaturesByIds(speciesTraitIds(librarySpecies))).map((row) => [row.id, row]));
-      const draftsOf = (map: Species["features"] | null | undefined): SpeciesTraitDraft[] =>
-        traitRowsOf(map, rows).map((row) => ({ name: row.name, description: row.description ?? "", mechanics: row.mechanics }));
+      const draftsOf = (map: Species["features"] | null | undefined): SpeciesTraitDraft[] => {
+        const levels = traitLevelsOf(map);
+        return traitRowsOf(map, rows).map((row) => ({
+          name: row.name,
+          description: row.description ?? "",
+          mechanics: row.mechanics,
+          level: levels.get(row.id),
+        }));
+      };
       return createSpecies({
         name,
         description,
@@ -378,8 +384,6 @@ export function useCloneLibrarySpecies() {
         subraces: subraces?.map(({ features, ...sub }) => ({ ...sub, traits: draftsOf(features) })) ?? null,
         image_url,
         focal_point,
-        is_shapeshifter,
-        granted_spells,
         ruleset,
         conceptual_key,
         source_document_key,

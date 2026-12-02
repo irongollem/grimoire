@@ -22,7 +22,7 @@ const PlayMapStub = defineComponent({
   template: "<div data-testid='map' />",
 });
 const stubs = {
-  PlayBar: true, PlayToolsSheet: true, RunnerDueConditions: true, ResizeHandle: true, PlayUnplacedTray: true,
+  PlayBar: true, PlayToolsSheet: true, RunnerDueConditions: true, RunnerPendingEvents: true, ResizeHandle: true, PlayUnplacedTray: true,
   PlayInitiativeList: defineComponent({ emits: ["select"], template: "<button data-testid='pick-b' @click=\"$emit('select', 'b')\" />" }),
   PlayMap: PlayMapStub,
   PlayTurnCard: defineComponent({ name: "PlayTurnCard", emits: ["open-sheet", "back-to-start"], template: "<div data-testid='turn-card'><button data-testid='open' @click=\"$emit('open-sheet')\" /></div>" }),

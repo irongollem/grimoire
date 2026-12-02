@@ -26,7 +26,7 @@ function npcRow(id: string, locationId: string) {
 }
 
 function answerWith(combatants: Partial<RunCombatant>[], round: number) {
-  return { answer: { version: 1, state: { combatants_live: combatants, current_round: round, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [] }, effects: [], effectFailures: [] }, batchId: "b" };
+  return { answer: { version: 1, state: { combatants_live: combatants, current_round: round, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [] }, effects: [], effectFailures: [] }, batchId: "b" };
 }
 
 describe("useOpenRun", () => {
@@ -34,7 +34,7 @@ describe("useOpenRun", () => {
     setActivePinia(createPinia());
     reads.send.mockReset();
     net.invoke.mockReset();
-    net.invoke.mockResolvedValue({ data: { version: 2, state: { combatants_live: [], current_round: 0, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [] }, effects: [], effectFailures: [] }, error: null });
+    net.invoke.mockResolvedValue({ data: { version: 2, state: { combatants_live: [], current_round: 0, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [] }, effects: [], effectFailures: [] }, error: null });
     reads.encounter.value = { id: "enc-1", name: "Ambush", location_id: "room", factions: [], events: [], combatants: [], trap_ids: [], library_trap_ids: [], lair_enabled: false, lair_owner_def_id: null };
     reads.npcs.value = [npcRow("guard", "room"), npcRow("clerk", "elsewhere")];
   });
@@ -127,7 +127,7 @@ describe("sendLeftBehind", () => {
     const store = useEncounterRunStore();
     store.startFight(
       { encounterId: "enc-old", encounterName: "Old", factions: [], events: [], traps: [] },
-      { combatants: [{ instance_id: "ogre", type: "monster", name: "ogre", faction_id: "f", initiative: 10, hp: 20, max_hp: 30, ac: "12", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 0 }], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], version: 1 },
+      { combatants: [{ instance_id: "ogre", type: "monster", name: "ogre", faction_id: "f", initiative: 10, hp: 20, max_hp: 30, ac: "12", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 0 }], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
     );
     store.adjustHp("ogre", -4);
     return store;
@@ -135,7 +135,7 @@ describe("sendLeftBehind", () => {
 
   it("fails if the unsent changes of the last fight are not sent to that fight before another opens, or are sent twice", async () => {
     net.invoke.mockReset();
-    net.invoke.mockResolvedValue({ data: { version: 2, state: { combatants_live: [], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [] }, effects: [], effectFailures: [] }, error: null });
+    net.invoke.mockResolvedValue({ data: { version: 2, state: { combatants_live: [], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [] }, effects: [], effectFailures: [] }, error: null });
     const store = fightWithUnsent();
     const failed = vi.fn();
     await sendLeftBehind(store, "enc-new", failed);

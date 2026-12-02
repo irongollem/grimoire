@@ -37,7 +37,7 @@ describe("splitForReseed", () => {
     );
     expect(fresh).toEqual([]);
     expect(refresh).toHaveLength(1);
-    for (const column of ["image_url", "focal_point", "avg_height", "avg_weight", "granted_spells", "is_shapeshifter"]) {
+    for (const column of ["image_url", "focal_point", "avg_height", "avg_weight"]) {
       expect(refresh[0]).not.toHaveProperty(column);
     }
     expect(refresh[0]).toMatchObject({ speed: { walk: 25 }, subraces: null });
@@ -151,6 +151,14 @@ describe("saveTraitRows (a species' traits are feature rows, #911 wave 3a)", () 
     const saved = await saveTraitRows(setup().client as unknown as SupabaseClient, row());
     expect(saved.features).toEqual({ "1": ["f-spines", "f-curl"] });
     expect(saved).not.toHaveProperty("traits");
+  });
+
+  // Bug caught: a re-seed moved a level 3 trait to level 1, and dropped the row that gives the species its spells.
+  it("keeps a row's level and a row that is not the book's", async () => {
+    const fake = setup();
+    await fake.client.from("library_species").update({ features: { "1": ["f-spines", "f-gone"], "3": ["f-curl", "f-innate"] } }).eq("id", "ls-erina");
+    const saved = await saveTraitRows(fake.client as unknown as SupabaseClient, row());
+    expect(saved.features).toEqual({ "1": ["f-spines"], "3": ["f-curl", "f-innate"] });
   });
 
   // Bug caught: a trait the book dropped staying behind as an official row no species lists; and the delete reaching a row

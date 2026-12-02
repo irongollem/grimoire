@@ -113,3 +113,35 @@ describe("critFrom", () => {
     expect(rolls().critFrom(UNARMED_ATTACK)).toBe(20);
   });
 });
+
+describe("what the fight's events do to the character, on every roll", () => {
+  const held = (effects: unknown[]) => [{ id: "gas:0", label: "Poison gas", shown: true, effects }] as never;
+  const dis = (roll: string) => ({ kind: "d20_mode", test: { roll }, mode: "disadvantage" });
+
+  it("fails if a check, a save, an attack or initiative skips an effect held for the character", () => {
+    const rolls = testRolls({ dex: 14, initiative_bonus: 0 } as never, { fightEffects: held([dis("check"), dis("save"), dis("attack"), dis("initiative")]) });
+    expect(rolls.check("dex").mode).toBe("disadvantage");
+    expect(rolls.save("dex").mode).toBe("disadvantage");
+    expect(rolls.attack().mode).toBe("disadvantage");
+    expect(rolls.initiative().mode).toBe("disadvantage");
+    expect(testRolls({ dex: 14, initiative_bonus: 0 } as never).save("dex").mode).toBe("normal");
+  });
+
+  // A condition an event imposes is judged like the condition itself: Restrained gives an attacker disadvantage on its attacks.
+  it("fails if a condition an event imposes does not act on the character's own attack", () => {
+    const rolls = testRolls({}, { fightEffects: held([{ kind: "condition", name: "Restrained" }]) });
+    expect(rolls.attack().mode).toBe("disadvantage");
+    expect(rolls.creature().conditions).toEqual([{ name: "Restrained" }]);
+    // Poisoned gives disadvantage on ability checks, which the check's own conditions must carry.
+    expect(testRolls({ dex: 14 } as never, { fightEffects: held([{ kind: "condition", name: "Poisoned" }]) }).check("dex").mode).toBe("disadvantage");
+  });
+
+  // The character's own custom rule (+1 on saves) and the event's (+2) each count once.
+  it("fails if the event's rules replace the character's own or are counted twice", () => {
+    const bonus = (n: number) => ({ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: n }] });
+    const own = { rule_id: "r1", label: "Cold", value: 1, effects: [bonus(1)] };
+    const rolls = testRolls({ rule_effects: [own] } as never, { fightEffects: held([bonus(2)]) });
+    expect(rolls.save("con").bonus).toBe(3);
+    expect(testRolls({ rule_effects: [own] } as never).save("con").bonus).toBe(1);
+  });
+});

@@ -11,6 +11,9 @@ import {
   featIdsOf,
   featureIdsNeeded,
   grantedFeatures,
+  mapsUnlock,
+  poolHolder,
+  poolLevel,
   resourcePools,
   type GrantedClassInput,
 } from "./characterFeatures";
@@ -403,5 +406,64 @@ describe("fighting styles and given features", () => {
     expect(got[0]!.grant).toEqual({ kind: "granted", atLevel: null });
     expect(featureIdsNeeded([], { granted_features: ["bespoke"], feats: ["asi"] })).toEqual(["asi", "bespoke"]);
     expect(featIdsOf({ granted_features: ["bespoke"] })).toEqual([]);
+  });
+});
+
+// A pool the rule hangs on (#911 wave 9): holding it is the gate, whatever the class is called.
+describe("poolLevel and poolHolder", () => {
+  const points = (key: string) => ({ key, label: key, amount: { kind: "class_level", multiplier: 1 }, recharge: "long", pool: true }) as const;
+  const sorceryPool = feature("fom", "Font of Magic", { uses: points("sorcery_points") });
+  const tinyPool = feature("tiny", "Spark", { uses: points("sorcery_points") }, "feat");
+  const ki = feature("ki", "Ki", { uses: points("ki_points") });
+  const levelOf = (g: ReturnType<typeof grantedFeatures>, keys: string[]) => poolLevel(g, keys);
+
+  // Bug caught: the sorcery card keyed on the class NAME, so a custom class that grants the pool had none.
+  it("a custom class that grants the sorcery pool counts at its own level", () => {
+    const got = grantedFeatures({ ...base, characterLevel: 9, classes: [klass({ className: "Wild Mage", levels: 9, classMap: { "2": ["fom"] } })], featuresById: byId(sorceryPool) });
+    expect(levelOf(got, ["sorcery_points", "innate_sorcery"])).toBe(9);
+    expect(poolHolder(got, ["sorcery_points"])).toEqual({ className: "Wild Mage", level: 9 });
+  });
+
+  // Bug caught: a class that is merely called Monk got the ki list and a level, though nothing it grants holds the pool.
+  it("a class named Monk without the pool has none", () => {
+    const got = grantedFeatures({ ...base, classes: [klass({ className: "Monk", levels: 6, classMap: { "1": ["asi"] } })], featuresById: byId(asi) });
+    expect(levelOf(got, ["ki_points"])).toBe(0);
+    expect(poolHolder(got, ["ki_points"])).toBeNull();
+  });
+
+  // Bug caught: a feat carrying a few sorcery points made its bearer a sorcerer (the pool read off any grant, not a class's).
+  it("a feat that carries sorcery points does not make a sorcerer", () => {
+    const got = grantedFeatures({ classes: [klass({ className: "Fighter", levels: 5 })], featuresById: byId(tinyPool), classChoices: { feats: ["tiny"] }, levelChoices: {}, characterLevel: 5 });
+    expect(got).toHaveLength(1);
+    expect(levelOf(got, ["sorcery_points"])).toBe(0);
+  });
+
+  it("takes the highest level among the classes that hold the pool", () => {
+    const got = grantedFeatures({
+      ...base,
+      classes: [klass({ className: "Monk", levels: 3, classMap: { "1": ["ki"] } }), klass({ className: "Disciple", levels: 7, classMap: { "1": ["ki"] } })],
+      featuresById: byId(ki),
+    });
+    expect(poolHolder(got, ["ki_points"])).toEqual({ className: "Disciple", level: 7 });
+  });
+});
+
+describe("mapsUnlock", () => {
+  const book = feature("book", "Spellcasting", { passive: [{ kind: "unlocks", system: "spellbook" }] });
+  const plain = feature("plain", "Spellcasting", {});
+
+  // Bug caught: the level-up wizard counted a spellbook by the class name "Wizard".
+  it("a class whose map grants the spellbook row by the level has a spellbook, whatever it is called", () => {
+    expect(mapsUnlock([{ "1": ["book"] }], 1, byId(book), "spellbook")).toBe(true);
+  });
+
+  it("a row granted at a later level is not held yet, and a row without the unlock is not a spellbook", () => {
+    expect(mapsUnlock([{ "5": ["book"] }], 4, byId(book), "spellbook")).toBe(false);
+    expect(mapsUnlock([{ "1": ["plain"] }], 20, byId(plain), "spellbook")).toBe(false);
+  });
+
+  it("reads the subclass map too, and a map or id that is missing grants nothing", () => {
+    expect(mapsUnlock([null, { "3": ["book"] }], 3, byId(book), "spellbook")).toBe(true);
+    expect(mapsUnlock([{ "1": ["missing"] }, undefined], 3, byId(book), "spellbook")).toBe(false);
   });
 });

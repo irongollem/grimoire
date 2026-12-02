@@ -1,3 +1,4 @@
+import { settleTraitSpells } from "@/lib/campaign/restoreTraitSpells";
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
 import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
@@ -1209,15 +1210,16 @@ export async function executeImport(
         subclass_definition_id: r(cc.subclass_definition_id, idMap),
       })),
     );
+    // The trigger on party_members has given the characters their trait spells by now; `settleTraitSpells` leaves out the file's copies.
     await batchInsert(
       "character_spells",
-      backup.character_spells.map((cs) => ({
+      await settleTraitSpells(backup.character_spells.map((cs) => ({
         ...cs,
         id: r(cs.id, idMap),
         party_member_id: r(cs.party_member_id, idMap),
         source_class_id: r(cs.source_class_id, idMap),
         // spell_id kept as-is (user-library ref)
-      })),
+      }))),
     );
 
     // 24. Crafting recipe children

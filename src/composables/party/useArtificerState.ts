@@ -6,29 +6,25 @@ import { useUpdatePartyMember } from "@/composables/party/useParty";
 import type { PartyMember } from "@/types/party.types";
 import type { ArtificerInfusion } from "@/data/artificerInfusions";
 
-interface CharacterClass { class_name: string; levels: number }
-
 /** Infusion mechanics plus the campaign-supplied effect text (Tiptap JSON), if transcribed. */
 export interface ArtificerInfusionView extends ArtificerInfusion {
   description: string | null;
 }
 
+/**
+ * `artificerLevel` is the level of the class that holds the `infusion_slots` pool (`poolLevel`), 0 when the character
+ * holds none: holding the pool is what makes someone an infuser, whatever the class is called.
+ */
 export function useArtificerState(
   member: Ref<PartyMember>,
-  characterClasses: Ref<CharacterClass[] | undefined>,
+  artificerLevel: Ref<number>,
 ) {
   const { mutate: updateMember } = useUpdatePartyMember();
   const { data: partyInventory } = usePartyInventory();
+  // "Artificer" here is not a test of who may infuse (the pool is, above): it is the key the campaign's stored infusion
+  // texts hang on (`class_option_texts.class_name`), which a row written under it still needs to be found by.
   const { textByOption: infusionTexts } = useClassOptionTexts("Artificer", "infusions_known");
   const { mutate: saveOptionText } = useSaveClassOptionText("Artificer", "infusions_known");
-
-  const isArtificer = computed(() =>
-    (characterClasses.value ?? []).some(cc => cc.class_name === "Artificer"),
-  );
-
-  const artificerLevel = computed(() =>
-    (characterClasses.value ?? []).find(cc => cc.class_name === "Artificer")?.levels ?? 0,
-  );
 
   const memberInventoryItems = computed(() =>
     (partyInventory.value ?? []).filter(i => i.carried_by === member.value.id),
@@ -98,8 +94,6 @@ export function useArtificerState(
   }
 
   return {
-    isArtificer,
-    artificerLevel,
     memberInventoryItems,
     knownInfusions,
     localActiveInfusions,

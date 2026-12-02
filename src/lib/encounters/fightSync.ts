@@ -22,7 +22,7 @@ import { startedFromRound, type FightEffect, type FightState } from "@/rules/fig
 export const MAX_BATCH_COMMANDS = 50;
 
 /** The fields of a fight the server saves; everything else of a `FightState` is the encounter's own setting. */
-export type FightRowFields = Pick<FightState, "combatants" | "round" | "activeIndex" | "eventsFired" | "lairFiredRounds">;
+export type FightRowFields = Pick<FightState, "combatants" | "round" | "activeIndex" | "eventsFired" | "lairFiredRounds" | "pendingEvents">;
 
 /** The encounter's settings a fight is played under. They do not come from the saved row, so they are laid under it at replay. */
 export type FightFrame = Pick<FightState, "randomizeInitiativeEachRound" | "ruleset" | "lairEnabled" | "lairOwnerInstanceId" | "events">;

@@ -149,10 +149,13 @@ function pick(dbUrl: string, query: string): string[] {
 function setPresented(dbUrl: string, t: Target, present: boolean): string {
   const boards = fixtureBoardIds(dbUrl, t);
   if (boards.length === 0) return "No fixture board found. Run `npm run dev:notice-board` first.";
+  // What is on the table is the campaign's one entry (#1299); the trigger stamps presented_at when it changes.
   sql(
     dbUrl,
-    `update public.notice_boards set presented_at = ${present ? "now()" : "null"}
-      where id in (${boards.map(quote).join(",")})`,
+    present
+      ? `update public.campaigns set presented_notice_board_id = ${quote(boards[0])}, presented_at = now()
+          where id = ${quote(t.campaignId)}`
+      : `update public.campaigns set presented_notice_board_id = null where id = ${quote(t.campaignId)}`,
   );
   return present ? "Board is now on the table (presented)." : "Board is no longer presented.";
 }

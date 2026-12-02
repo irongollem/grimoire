@@ -242,6 +242,71 @@ describe("remapSpeciesForImport", () => {
     expect(upgradeBundleSpecies(current)).toBe(current);
   });
 
+  // Bug caught: a flagged species of an old file arriving as an ordinary one (its disguise gone) or the dropped column inserted
+  // as it came, which fails the whole import; and a species that already lists the trait getting a second one.
+  it("turns an old file's is_shapeshifter into a trait that unlocks the disguise, and drops the flag", () => {
+    const up = upgradeBundleSpecies(emptyBundle({
+      species: [
+        { id: "flagged", speed: { walk: 30 }, features: { "1": ["t"] }, is_shapeshifter: true },
+        { id: "plain", speed: { walk: 30 }, features: {}, is_shapeshifter: false },
+      ],
+    }));
+    const [flagged, plain] = up.species!;
+    expect(flagged).not.toHaveProperty("is_shapeshifter");
+    expect(plain).not.toHaveProperty("is_shapeshifter");
+    expect(plain!.features).toEqual({});
+    expect(up.species_traits).toHaveLength(1);
+    expect(up.species_traits![0]).toMatchObject({ name: "Shapechanger", kind: "species_trait", mechanics: { passive: [{ kind: "unlocks", system: "disguise" }] } });
+    // The trait is listed after what the species already had, so its other traits are kept.
+    expect((flagged!.features as Record<string, string[]>)["1"]).toEqual(["t", up.species_traits![0]!.id]);
+  });
+
+  // Bug caught: an old file's `granted_spells` inserted as it came (the column is gone: the whole import fails) or dropped, which
+  // loses every innate spell the species gave.
+  it("turns an old file's granted_spells into trait rows holding the spells, at their level and on their subrace", () => {
+    const up = upgradeBundleSpecies(emptyBundle({
+      species: [{
+        id: "tief",
+        speed: { walk: 30 },
+        features: { "1": ["t"] },
+        subraces: [{ name: "Fenborn", description: "", features: {} }],
+        granted_spells: [
+          { spell_id: "srd_thaumaturgy", spell_name: "Thaumaturgy", uses_per_day: null, min_level: 1, source_label: "Infernal Legacy", subrace: null },
+          { spell_id: "srd_hellish-rebuke", uses_per_day: 1, resets_on: "short_rest", min_level: 3, source_label: "Infernal Legacy", subrace: null, casting_ability: "cha" },
+          { spell_id: null, spell_name: "Any cantrip", min_level: 1, source_label: "Cantrip", subrace: null },
+          { spell_id: "srd_entangle", min_level: 5, source_label: "Fen Magic", subrace: "Fenborn" },
+          { spell_id: "srd_gone", min_level: 1, source_label: "Lost", subrace: "No Such Variant" },
+        ],
+      }],
+    }));
+    const species = up.species![0]!;
+    expect(species).not.toHaveProperty("granted_spells");
+    const byId = new Map(up.species_traits!.map((t) => [t.id as string, t]));
+    const at = (map: unknown, level: string) => ((map as Record<string, string[]>)[level] ?? []).map((id) => byId.get(id)!);
+    expect(at(species.features, "1").slice(1).map((t) => [t.name, t.mechanics])).toEqual([
+      ["Infernal Legacy", { grants: { spells: [{ spell_id: "srd_thaumaturgy" }] } }],
+      ["Cantrip", {}],
+    ]);
+    expect(at(species.features, "1")[2]!.description).toContain("a spell of your choice");
+    expect(at(species.features, "3").map((t) => [t.name, t.mechanics])).toEqual([
+      ["Infernal Legacy", { grants: { spells: [{ spell_id: "srd_hellish-rebuke", casting_ability: "cha", free_cast: { uses: 1, resets_on: "short_rest" } }] } }],
+    ]);
+    const sub = (species.subraces as Row[])[0]!;
+    expect(at(sub.features, "5").map((t) => [t.name, t.mechanics])).toEqual([["Fen Magic", { grants: { spells: [{ spell_id: "srd_entangle" }] } }]]);
+    // A variant the species no longer has gives its spells to nobody, as the old list did.
+    expect(up.species_traits!.some((t) => t.name === "Lost")).toBe(false);
+  });
+
+  it("adds no second trait to a flagged species whose bundled trait already unlocks the disguise", () => {
+    const loom = { id: "t", name: "Face Loom", kind: "species_trait", mechanics: { passive: [{ kind: "unlocks", system: "disguise" }] } };
+    const up = upgradeBundleSpecies(emptyBundle({
+      species: [{ id: "s", speed: { walk: 30 }, features: { "1": ["t"] }, is_shapeshifter: true }],
+      species_traits: [loom],
+    }));
+    expect(up.species_traits).toEqual([loom]);
+    expect(up.species![0]).not.toHaveProperty("is_shapeshifter");
+  });
+
   // Bug caught: the species arriving with the exporter's trait ids, which name rows the importer cannot read, so every trait
   // of an imported species would vanish. Each id becomes the importer's own copy of the row that travelled with it.
   it("points a species and its subraces at the importer's own copies of their trait rows", () => {
@@ -552,6 +617,7 @@ describe("character round-trip (export → import)", () => {
       })
       .map((cs) => remapCharacterSpellForImport(cs, ctx));
 
+
     // Lands unassigned (DM character), in the new campaign, owned by importer.
     expect(member.owner_user_id).toBeNull();
     expect(member.campaign_id).toBe("camp-new");
@@ -812,6 +878,45 @@ describe("buildBundle", () => {
     await expect(
       buildBundle({ campaignId: "c1", name: "Mere", description: "", selection: new Map() }),
     ).rejects.toThrow("Failed to read source campaign");
+  });
+});
+
+describe("the homebrew spells a species' traits give, in a bundle (#911 wave 10)", () => {
+  const SPELL = "11111111-1111-4111-8111-111111111111";
+  beforeEach(() => {
+    fake.reset();
+    auth.user = { id: "importer" };
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2024" }, { id: "c1", game_system: "dnd5e-2024", allows_mixed_rulesets: false }]);
+  });
+  const species = { id: "sp1", name: "Saltborn", speed: { walk: 30 }, features: { "1": ["t1"] }, subraces: null };
+  const trait = { id: "t1", name: "Born Salt", kind: "species_trait", mechanics: { passive: [], grants: { spells: [{ spell_id: SPELL, casting_ability: "cha" }, { spell_id: "srd_light" }] } } };
+  const bundle = () => emptyBundle({ game_system: "dnd5e-2024", species: [species], species_traits: [trait], spells: [{ id: SPELL, name: "Salt Light" }, { id: "22222222-2222-4222-8222-222222222222", name: "Unrelated" }] });
+
+  // Bug caught: the imported trait named the exporter's spell, so it gave nobody the spell, or gave it beside the imported one.
+  it("points the imported trait at the imported spell, which is there before it, and brings no other spell", async () => {
+    await executeImport({ bundle: bundle(), includeTypes: new Set(["species"]), campaignId: "camp-new" });
+    const spells = fake.rows("spells");
+    expect(spells.map((sp) => sp.name)).toEqual(["Salt Light"]);
+    expect(spells[0]?.id).not.toBe(SPELL);
+    expect(fake.rows("class_features")[0]?.mechanics).toEqual({ passive: [], grants: { spells: [{ spell_id: spells[0]?.id, casting_ability: "cha" }, { spell_id: "srd_light" }] } });
+    const order = fake.calls.map((c) => c.target);
+    expect(order).toContain("spells");
+    expect(order.indexOf("spells")).toBeLessThan(order.indexOf("class_features"));
+  });
+
+  it("brings no spell for a species the importer already has", async () => {
+    fake.seed("species", [{ id: "mine", user_id: "importer", name: "Saltborn" }]);
+    await executeImport({ bundle: bundle(), includeTypes: new Set(["species"]), campaignId: "camp-new" });
+    expect(fake.rows("spells")).toEqual([]);
+  });
+
+  // Bug caught: a species exported without its characters left its spells behind.
+  it("carries them with an exported species, and no library spell", async () => {
+    fake.seed("species", [{ ...species, user_id: "exporter", campaign_id: "c1" }]);
+    fake.seed("class_features", [{ ...trait, user_id: "exporter", campaign_id: "c1" }]);
+    fake.seed("spells", [{ id: SPELL, user_id: "exporter", campaign_id: "c1", name: "Salt Light" }]);
+    const made = await buildBundle({ campaignId: "c1", name: "Mere", description: "", selection: new Map([["species", ["sp1"]]]) });
+    expect(made.spells?.map((sp) => sp.id)).toEqual([SPELL]);
   });
 });
 

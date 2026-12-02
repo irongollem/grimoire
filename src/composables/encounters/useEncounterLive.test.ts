@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, nextTick, ref, watch } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import type { EncounterState, RunCombatant } from "@/types/encounter.types";
@@ -42,6 +43,7 @@ vi.mock("@/lib/campaignLiveSync/rings", () => ({
   },
 }));
 
+import { useFightEffectsStore } from "@/stores/fightEffects";
 import { liveRevision, liveState, updateCombatantPosition, useEncounterLive, usePlayerEncounterLive } from "./useEncounterLive";
 
 const tokenAt = (instance_id: string, position: { x: number; y: number } | null) =>
@@ -67,6 +69,11 @@ beforeEach(() => {
   rings.ring.length = 0;
   rings.reconcile.length = 0;
   liveState.value = null;
+});
+
+// A roll reads what the fight's events do to the character from a store, which a test of the roll holds empty.
+beforeEach(() => {
+  setActivePinia(createPinia());
 });
 
 describe("useEncounterLive loading", () => {
@@ -219,6 +226,32 @@ describe("usePlayerEncounterLive", () => {
     expect(seen).not.toContain(null);
     expect(liveState.value).toMatchObject({ encounter_id: "encounter-1", current_round: 2 });
     wrapper.unmount();
+  });
+
+  // The projection gives the rules of an applied event only for a character the caller plays; the player's own rolls read them from the store.
+  it("fails if the rules of the effects on the player's own character do not reach the store, or outlive the fight", async () => {
+    const mine = { instance_id: "c1", party_member_id: "pm-1", fight_effects: [{ id: "gas:0", label: "Gas", effects: [{ kind: "note", text: "x" }] }] };
+    const theirs = { instance_id: "c2", party_member_id: "pm-2", fight_effects: [{ id: "gas:0", label: "Gas" }] };
+    let served: unknown[] = [stateRow("e1", { combatants_live: [mine, theirs] })];
+    fake.onRpc("get_player_encounter_state", () => served);
+    mountPlayer(() => "campaign-1");
+    await flushPromises();
+    expect(useFightEffectsStore().byMember).toEqual({ "pm-1": [{ id: "gas:0", label: "Gas", shown: true, effects: [{ kind: "note", text: "x" }] }] });
+    served = [];
+    rings.ring.forEach((fire) => fire({ campaignId: "campaign-1", table: "encounter_state" }));
+    await flushPromises();
+    expect(useFightEffectsStore().byMember).toEqual({});
+  });
+
+  // Bug caught: the fight's effects kept on the character's rolls after the player screens closed, with nothing left to end them.
+  it("drops the effects when the reader goes away", async () => {
+    const mine = { instance_id: "c1", party_member_id: "pm-1", fight_effects: [{ id: "gas:0", label: "Gas", effects: [{ kind: "note", text: "x" }] }] };
+    fake.onRpc("get_player_encounter_state", () => [stateRow("e1", { combatants_live: [mine] })]);
+    const { wrapper } = mountPlayer(() => "campaign-1");
+    await flushPromises();
+    expect(Object.keys(useFightEffectsStore().byMember)).toEqual(["pm-1"]);
+    wrapper.unmount();
+    expect(useFightEffectsStore().byMember).toEqual({});
   });
 
   it("reads the player-safe projection of the campaign and re-reads on that campaign's ring, not another's", async () => {

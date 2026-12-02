@@ -23,6 +23,7 @@ CREATE TABLE public.character_spells (
     granted_by_subclass boolean DEFAULT false NOT NULL,
     pick_was_prepared boolean,
     pick_was_always_prepared boolean,
+    granted_by_feature uuid,
     CONSTRAINT character_spells_always_prepared_implies_prepared CHECK (((NOT always_prepared) OR is_prepared)),
     CONSTRAINT character_spells_always_prepared_is_a_class_spell CHECK (((NOT always_prepared) OR (source_type = 'class'::text))),
     CONSTRAINT character_spells_casting_ability_check CHECK (((casting_ability IS NULL) OR (casting_ability = ANY (ARRAY['int'::text, 'wis'::text, 'cha'::text])))),
@@ -39,6 +40,11 @@ ALTER TABLE ONLY public.character_spells
     ADD CONSTRAINT character_spells_pkey PRIMARY KEY (id);
 
 --
+-- Name: character_spells_granted_by_feature_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX character_spells_granted_by_feature_idx ON public.character_spells USING btree (granted_by_feature) WHERE (granted_by_feature IS NOT NULL);
+
+--
 -- Name: character_spells_granted_by_subclass_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX character_spells_granted_by_subclass_idx ON public.character_spells USING btree (source_class_id) WHERE granted_by_subclass;
@@ -52,6 +58,12 @@ CREATE UNIQUE INDEX character_spells_party_member_spell_source_class_key ON publ
 -- Name: character_spells_source_class_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX character_spells_source_class_idx ON public.character_spells USING btree (source_class_id);
+
+--
+-- Name: character_spells character_spells_granted_by_feature_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.character_spells
+    ADD CONSTRAINT character_spells_granted_by_feature_fkey FOREIGN KEY (granted_by_feature) REFERENCES public.class_features(id) ON DELETE CASCADE;
 
 --
 -- Name: character_spells character_spells_party_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -78,7 +90,7 @@ CREATE TRIGGER character_spells_guard_revised_preparation BEFORE UPDATE OF is_pr
 --
 -- Name: character_spells character_spells_guard_server_columns; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER character_spells_guard_server_columns BEFORE INSERT OR UPDATE OF granted_by_subclass, pick_was_prepared, pick_was_always_prepared, always_prepared, spell_id, source_type, source_class_id, source_label, party_member_id ON public.character_spells FOR EACH ROW EXECUTE FUNCTION private.guard_character_spell_server_columns();
+CREATE TRIGGER character_spells_guard_server_columns BEFORE INSERT OR UPDATE OF granted_by_subclass, granted_by_feature, pick_was_prepared, pick_was_always_prepared, always_prepared, spell_id, source_type, source_class_id, source_label, party_member_id ON public.character_spells FOR EACH ROW EXECUTE FUNCTION private.guard_character_spell_server_columns();
 
 --
 -- Name: character_spells character_spells_review_content_delete; Type: TRIGGER; Schema: public; Owner: -
@@ -176,6 +188,11 @@ CREATE POLICY character_spells_update ON public.character_spells FOR UPDATE USIN
    FROM (public.campaign_members cm_player
      JOIN public.campaign_members cm_dm ON (((cm_dm.campaign_id = cm_player.campaign_id) AND (cm_dm.role = 'dm'::text) AND (cm_dm.user_id = ( SELECT auth.uid() AS uid)))))
   WHERE (cm_player.party_member_id = character_spells.party_member_id)))));
+
+--
+-- Name: COLUMN character_spells.granted_by_feature; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.character_spells.granted_by_feature IS 'The feature (a species trait, a background''s feature, one the DM gave) whose grants.spells put this spell here. Written only by private.sync_feature_spells; null for a spell somebody added.';
 
 --
 -- Name: COLUMN character_spells.pick_was_always_prepared; Type: COMMENT; Schema: public; Owner: -

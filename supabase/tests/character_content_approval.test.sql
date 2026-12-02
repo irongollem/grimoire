@@ -65,10 +65,11 @@ insert into public.backgrounds (id, user_id, name, description, ruleset, open5e_
 insert into public.spells (id, user_id, name) values
   ('94400000-0000-4000-8000-000000000051', '94400000-0000-4000-8000-000000000002', 'Pia''s Spark'),
   ('94400000-0000-4000-8000-000000000053', '94400000-0000-4000-8000-000000000003', 'SAM SECRET SPELL');
-insert into public.species (id, user_id, name, granted_spells) values
-  ('94400000-0000-4000-8000-000000000061', '94400000-0000-4000-8000-000000000002', 'Pia''s Mothfolk',
-   '[{"spell_id": "94400000-0000-4000-8000-000000000051", "spell_name": "Pia''s Spark", "min_level": 1, "source_label": "Mothfolk", "subrace": null},
-     {"spell_id": "94400000-0000-4000-8000-000000000053", "spell_name": "Borrowed", "min_level": 1, "source_label": "Mothfolk", "subrace": null}]'::jsonb);
+insert into public.class_features (id, user_id, name, kind, mechanics) values
+  ('94400000-0000-4000-8000-000000000072', '94400000-0000-4000-8000-000000000002', 'Mothlight', 'species_trait',
+   '{"grants":{"spells":[{"spell_id":"94400000-0000-4000-8000-000000000051"},{"spell_id":"94400000-0000-4000-8000-000000000053"}]}}');
+insert into public.species (id, user_id, name, features) values
+  ('94400000-0000-4000-8000-000000000061', '94400000-0000-4000-8000-000000000002', 'Pia''s Mothfolk', '{"1":["94400000-0000-4000-8000-000000000072"]}');
 insert into public.class_features (id, user_id, name) values
   ('94400000-0000-4000-8000-000000000071', '94400000-0000-4000-8000-000000000002', 'Pia''s Knack');
 insert into public.custom_classes (id, user_id, class_name, features) values
@@ -283,15 +284,19 @@ select ok((pg_temp.pm('e2')).species_id <> '94400000-0000-4000-8000-000000000061
 select is((select s.user_id::text || ' / ' || s.campaign_id::text from public.species s where s.id::text = (pg_temp.pm('e2')).species_id),
   '94400000-0000-4000-8000-000000000001 / 94400000-0000-4000-8000-0000000000c1',
   'which the table''s DM owns, in this campaign');
-select is((select jsonb_array_length(s.granted_spells) from public.species s where s.id::text = (pg_temp.pm('e2')).species_id), 1,
-  'the copy grants one spell: the grant that named another DM''s private spell did not come along');
-select is((select sp.user_id::text || ' / ' || sp.name from public.species s, public.spells sp
-   where s.id::text = (pg_temp.pm('e2')).species_id and sp.id::text = s.granted_spells -> 0 ->> 'spell_id'),
+select is((select jsonb_array_length(f.mechanics #> '{grants,spells}') from public.species s, public.class_features f
+   where s.id::text = (pg_temp.pm('e2')).species_id and f.id::text = s.features -> '1' ->> 0), 1,
+  'the copy''s trait grants one spell: the grant that named another DM''s private spell did not come along');
+select is((select sp.user_id::text || ' / ' || sp.name from public.species s, public.class_features f, public.spells sp
+   where s.id::text = (pg_temp.pm('e2')).species_id and f.id::text = s.features -> '1' ->> 0
+     and sp.id::text = f.mechanics #>> '{grants,spells,0,spell_id}'),
   '94400000-0000-4000-8000-000000000001 / Pia''s Spark',
   'and it is the player''s own spell, copied with the species as the table''s own');
 select is((select count(*)::int from public.spells where name = 'SAM SECRET SPELL' and user_id <> '94400000-0000-4000-8000-000000000003'), 0,
   'nobody has a copy of the other DM''s spell');
-select is((select s.user_id::text || ' / ' || jsonb_array_length(s.granted_spells)::text from public.species s where s.id = '94400000-0000-4000-8000-000000000061'),
+select is((select s.user_id::text || ' / ' || jsonb_array_length(f.mechanics #> '{grants,spells}')::text
+   from public.species s, public.class_features f
+  where s.id = '94400000-0000-4000-8000-000000000061' and f.id = '94400000-0000-4000-8000-000000000072'),
   '94400000-0000-4000-8000-000000000002 / 2', 'the player''s original species is untouched');
 
 -- A class is its features. The DM is shown them, and "changed since you looked"

@@ -86,6 +86,11 @@ ALTER TABLE ONLY public.class_features
 CREATE TRIGGER class_features_guard_content_author BEFORE UPDATE ON public.class_features FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: class_features class_features_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER class_features_resync_feature_spells AFTER UPDATE OF mechanics, name ON public.class_features FOR EACH ROW WHEN (((new.kind <> 'feat'::text) AND (((old.mechanics #> '{grants,spells}'::text[]) IS DISTINCT FROM (new.mechanics #> '{grants,spells}'::text[])) OR ((old.name IS DISTINCT FROM new.name) AND ((new.mechanics #> '{grants,spells}'::text[]) IS NOT NULL))))) EXECUTE FUNCTION private.trait_resyncs_feature_spells();
+
+--
 -- Name: class_features class_features_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER class_features_signal_delete AFTER DELETE ON public.class_features REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

@@ -51,7 +51,6 @@ export function board(over: Partial<PlayerNoticeBoard> = {}): PlayerNoticeBoard 
     id: "board-1",
     name: "The Notice Board at The Pulled Sugar Inn",
     surface: "cork",
-    presented_at: null,
     scatter: [],
     location_ids: [],
     pins: [grellPoster, goatNote, ratsStub],

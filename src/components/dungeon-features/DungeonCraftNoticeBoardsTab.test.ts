@@ -10,7 +10,7 @@ import { useListLayout } from "@/composables/useListLayout";
 useVirtualGridViewport({ viewportPx: 1000000, itemPx: 200 });
 
 const boards = [
-  { id: "b1", name: "The Gilded Wall", surface: "cork", scatter: 1, is_revealed: true, presented_at: null },
+  { id: "b1", name: "The Gilded Wall", surface: "cork", scatter: 1, is_revealed: true },
 ];
 const pins = [
   { id: "p1", board_id: "b1", status: "up" },

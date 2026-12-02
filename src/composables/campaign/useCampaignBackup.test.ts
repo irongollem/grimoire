@@ -271,6 +271,30 @@ describe("executeImport levels as grants (#1298)", () => {
   });
 });
 
+describe("executeImport spells a trait gives (#911 wave 10)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+  const spellRow = { party_member_id: "pm-1", source_type: "racial", source_label: "Tiefling", source_class_id: null };
+  const restoredSpells = () => inserted.filter((i) => i.table === "character_spells").flatMap((i) => i.rows);
+
+  // Bug caught: the file's `granted_by_feature` sent as it came points at a feature row of the old campaign, which fails the
+  // whole restore. What the database already gave is left out by `settleTraitSpells` (its own test).
+  it("restores no spell with the old campaign's feature on it", async () => {
+    const backup = backupWith({
+      party_members: [member],
+      character_spells: [
+        { ...spellRow, id: "cs-1", spell_id: "srd_thaumaturgy", granted_by_feature: "feat-1" },
+        { ...spellRow, id: "cs-2", spell_id: "srd_light", source_type: "other", granted_by_feature: null },
+      ],
+    });
+    await executeImport(backup, "Restored");
+    expect(restoredSpells().map((r) => r.spell_id)).toEqual(["srd_thaumaturgy", "srd_light"]);
+    for (const row of restoredSpells()) expect(row).not.toHaveProperty("granted_by_feature");
+  });
+});
+
 describe("executeImport items on bases (#1359)", () => {
   beforeEach(() => {
     inserted.length = 0;

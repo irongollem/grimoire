@@ -4,8 +4,8 @@ import { parseCr } from "@/lib/utils";
 import { abilityMod } from "./abilityScore";
 import { hitPointsToMax } from "@/lib/dice/dice";
 import type { RulesetKey } from "@/types/ruleset.types";
-import { subjectOf, type WildShapeClassRow } from "./features/classEngine";
-import { has } from "@/systems/dnd5e/engine/resolve";
+import type { WildShapeClassRow } from "./features/classEngine";
+import { holdsUnlock } from "./features/unlocks";
 
 // Shared wild shape eligibility rules. These live here (not inlined per-view) so the
 // DM encounter runner, the player character sheet and the player bestiary all agree
@@ -127,7 +127,7 @@ export interface DruidProfile {
  * the sheet, the bestiary and the encounter runner cannot disagree about it.
  */
 function canWildShape(row: WildShapeClassRow, edition: RulesetKey): boolean {
-  return has("wild_shape", subjectOf(row.features, 0), { ruleset: edition }).value;
+  return holdsUnlock(row.features, "wild_shape", edition);
 }
 
 export function druidProfile(

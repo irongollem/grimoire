@@ -64,7 +64,9 @@ Click **Add** to script something that happens automatically or on demand. Each 
 
 **Trigger** (exact dropdown options): **Round Start**, **HP Threshold**, **On Death**, **Manual Only**.
 
-**Action** (exact dropdown options): **Spawn Combatants**, **Broadcast Message**. A third action type (an environment hazard that stays "in play" once it fires) exists in the runner, but you can't author one here; it only comes from the mid-fight Complication/Reinforcement generator described on the [Encounter Runner](#encounter-runner) page.
+**Action** (exact dropdown options): **Spawn Combatants**, **Broadcast Message**, **Put rules on creatures**. A fourth action type (an environment hazard that stays "in play" once it fires) exists in the runner, but you can't author one here; it only comes from the mid-fight Complication/Reinforcement generator described on the [Encounter Runner](#encounter-runner) page.
+
+**Put rules on creatures** is for a cave-in, poison gas or a cold snap: something that changes the rules for whoever it lands on until you end it or the fight ends. Pick who it is meant for (**Everyone**, **The party** or **The enemies**), optionally a save (**No save**, or an ability and a **DC**), and add the rules with **Add a rule**, the same rule editor the Codex uses. The event's name is what the players see on it, if you let them see it. The summary reads like "Cave-in: everyone, DC 13 Dexterity save, Prone". Firing it changes nothing by itself: it waits in the runner for you to apply or skip it (see the [Encounter Runner](#encounter-runner) page). Each rule is checked when you save, and an unfinished one stops the save with a message saying what is missing.
 
 Two checkboxes per event:
 

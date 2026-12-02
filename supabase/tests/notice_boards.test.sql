@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(48);
 
 -- notice_boards (20261015234112, #1064): the DM pins notices to a board; players read a revealed board only through
 -- get_player_notice_boards, which shows a pin's face and keeps its quest and handout back until it is taken; and while
@@ -124,7 +124,7 @@ select is(public.get_player_notice_boards('10640000-0000-4000-8000-000000000010'
 
 select set_config('request.jwt.claim.sub', '10640000-0000-4000-8000-000000000001', true);
 select lives_ok($$ update public.notice_boards set is_revealed = true where id = '10640000-0000-4000-8000-000000000070' $$, 'the DM reveals the board');
-select throws_ok($$ update public.notice_boards set presented_at = now() where id = '10640000-0000-4000-8000-000000000071' $$,
+select throws_ok($$ update public.campaigns set presented_notice_board_id = '10640000-0000-4000-8000-000000000071' where id = '10640000-0000-4000-8000-000000000010' $$,
   '23514', null, 'an unrevealed board cannot be presented');
 select lives_ok($$ update public.notice_boards set scatter = '[{"art": "scrap-1", "x": 0.2, "y": 0.3, "r": 12, "tack": "tack-red"}]'
                     where id = '10640000-0000-4000-8000-000000000070' $$, 'the DM scatters the board');
@@ -165,13 +165,14 @@ select throws_ok($$ select public.take_notice_board_pin('10640000-0000-4000-8000
 -- ── One board in front of the party at a time ─────────────────────────────────
 
 select set_config('request.jwt.claim.sub', '10640000-0000-4000-8000-000000000001', true);
-select lives_ok($$ update public.notice_boards set presented_at = now() where id = '10640000-0000-4000-8000-000000000070' $$, 'the DM presents the board');
-select lives_ok($$ update public.notice_boards set is_revealed = true, presented_at = now() where id = '10640000-0000-4000-8000-000000000071' $$,
+select lives_ok($$ update public.campaigns set presented_notice_board_id = '10640000-0000-4000-8000-000000000070' where id = '10640000-0000-4000-8000-000000000010' $$, 'the DM presents the board');
+select lives_ok($$ update public.notice_boards set is_revealed = true where id = '10640000-0000-4000-8000-000000000071' $$, 'the DM reveals the back room');
+select lives_ok($$ update public.campaigns set presented_notice_board_id = '10640000-0000-4000-8000-000000000071' where id = '10640000-0000-4000-8000-000000000010' $$,
   'the DM presents the back room');
-select is((select presented_at is null from public.notice_boards where id = '10640000-0000-4000-8000-000000000070'), true,
+select is((select presented_notice_board_id from public.campaigns where id = '10640000-0000-4000-8000-000000000010'), '10640000-0000-4000-8000-000000000071'::uuid,
   'presenting the back room takes the first board down');
-select lives_ok($$ update public.notice_boards set presented_at = now() where id = '10640000-0000-4000-8000-000000000070' $$, 'the DM presents the first board again');
-select is((select presented_at is null from public.notice_boards where id = '10640000-0000-4000-8000-000000000071'), true,
+select lives_ok($$ update public.campaigns set presented_notice_board_id = '10640000-0000-4000-8000-000000000070' where id = '10640000-0000-4000-8000-000000000010' $$, 'the DM presents the first board again');
+select is((select presented_notice_board_id from public.campaigns where id = '10640000-0000-4000-8000-000000000010'), '10640000-0000-4000-8000-000000000070'::uuid,
   'and the back room comes down');
 
 -- ── Taking ────────────────────────────────────────────────────────────────────

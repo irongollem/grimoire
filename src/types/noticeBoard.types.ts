@@ -20,8 +20,8 @@ export const NOTICE_PIN_SEALS = ["red", "black"] as const;
 export type NoticePinSeal = (typeof NOTICE_PIN_SEALS)[number];
 
 /**
- * A `notice_boards` row. `presented_at` is set while the DM presents the board (taking a notice works only then);
- * `scatter` is the leftover tacks and torn scraps behind the pins, placed when the DM asked for them
+ * A `notice_boards` row. Whether the DM is presenting it is the campaign's (`campaigns.presented_notice_board_id`,
+ * #1299; taking a notice works only then); `scatter` is the leftover tacks and torn scraps behind the pins, placed when the DM asked for them
  * (src/lib/noticeBoard/scatter.ts).
  */
 export type NoticeBoard = Omit<Tables<"notice_boards">, "surface" | "scatter"> & {
@@ -43,7 +43,7 @@ export type NoticeScatterPiece = {
 };
 
 export type NoticeBoardInsert = Pick<NoticeBoard, "campaign_id" | "name"> & Partial<Pick<NoticeBoard, "surface">>;
-export type NoticeBoardUpdate = Partial<Pick<NoticeBoard, "name" | "surface" | "is_revealed" | "presented_at" | "scatter">>;
+export type NoticeBoardUpdate = Partial<Pick<NoticeBoard, "name" | "surface" | "is_revealed" | "scatter">>;
 
 /**
  * A `notice_board_pins` row. `x` and `y` are a fraction (0..1) of the board's width and height; `headline` is a
@@ -127,7 +127,6 @@ export interface PlayerNoticeBoard {
   id: string;
   name: string;
   surface: NoticeBoardSurface;
-  presented_at: string | null;
   scatter: NoticeScatterPiece[];
   /** Places the board hangs at (location_placements), for the player's place panel. */
   location_ids: string[];

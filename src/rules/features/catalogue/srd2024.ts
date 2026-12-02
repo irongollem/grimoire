@@ -463,6 +463,8 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   "srd-2024_warlock_fiend-patron_hurl-through-hell": { uses: oncePerLongRest("hurl_through_hell", "Hurl Through Hell") },
 
   // Wizard
+  // A spellbook (#911 wave 9): the class learns two spells into it each level, whatever the class is called.
+  "srd-2024_wizard_spellcasting": { passive: [{ kind: "unlocks", system: "spellbook" }] },
   "srd-2024_wizard_arcane-recovery": { uses: oncePerLongRest("arcane_recovery", "Arcane Recovery") },
   "srd-2024_wizard_scholar": expertise(1),
   "srd-2024_wizard_ability-score-improvement": asi(),

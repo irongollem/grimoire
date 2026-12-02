@@ -32,6 +32,8 @@ const sightMock = vi.hoisted(() => ({
 }));
 const canvas = vi.hoisted(() => ({ panX: null as unknown, panY: null as unknown, scale: null as unknown }));
 
+// The save card the DM's asks land on is covered by its own test; this file is about the map.
+vi.mock("@/components/player/PlayerEventSave.vue", () => ({ default: { template: "<div />" } }));
 vi.mock("@/composables/encounters/useEncounterLive", async () => {
   const { ref } = await import("vue");
   live.value = ref(null);

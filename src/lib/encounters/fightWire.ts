@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import type { FightEffect } from "@/rules/fight/fightState";
 import type { ReactionAnswer } from "@/rules/fight/reactionOffer";
-import type { EncounterState, RunCombatant } from "@/types/encounter.types";
+import type { EncounterState, PendingEvent, RunCombatant } from "@/types/encounter.types";
 import type { ConfirmedFight, ObservedRow } from "./fightSync";
 
 /** The commands sent alone, each of which decides which other rows are touched (see the function's handler). */
@@ -40,6 +40,7 @@ export interface FightAnswer {
     active_combatant_index: number;
     events_fired: string[];
     lair_fired_rounds: number[];
+    pending_events: PendingEvent[];
   };
   effects: FightEffect[];
   /** Writes after the save that did not land (the fight itself is saved); empty when all went through. */
@@ -94,6 +95,7 @@ export function confirmedFromAnswer(answer: FightAnswer): ConfirmedFight {
     activeIndex: answer.state.active_combatant_index,
     eventsFired: answer.state.events_fired,
     lairFiredRounds: answer.state.lair_fired_rounds,
+    pendingEvents: answer.state.pending_events,
     version: answer.version,
   };
 }
@@ -103,13 +105,14 @@ export function confirmedFromAnswer(answer: FightAnswer): ConfirmedFight {
  * carry the columns a version check needs (the players' projection never does).
  */
 export function observedFromRow(row: EncounterState): ObservedRow | null {
-  if (row.version === undefined || row.applied_command_ids === undefined || row.lair_fired_rounds === undefined || row.events_fired === undefined) return null;
+  if (row.version === undefined || row.applied_command_ids === undefined || row.lair_fired_rounds === undefined || row.events_fired === undefined || row.pending_events === undefined) return null;
   return {
     combatants: row.combatants_live,
     round: row.current_round,
     activeIndex: row.active_combatant_index,
     eventsFired: row.events_fired,
     lairFiredRounds: row.lair_fired_rounds,
+    pendingEvents: row.pending_events,
     version: row.version,
     appliedIds: row.applied_command_ids,
   };

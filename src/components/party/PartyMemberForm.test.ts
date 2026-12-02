@@ -7,8 +7,12 @@ import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { jackByMode } from "@/test/jackOfAllTrades";
+import type { GrantedFeature } from "@/rules/features/characterFeatures";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 
 const rows = ref<CharacterClass[]>([]);
+const speciesFeatures = ref<EngineFeature[]>([]);
+const heldFeatures = ref<GrantedFeature[]>([]);
 const update = vi.fn();
 
 // The AI table is released to chosen accounts only; these tests are not about it, so it is closed here.
@@ -33,7 +37,11 @@ vi.mock("@/composables/party/useParty", () => ({
 }));
 // What the species the form has picked grants (its trait rows, read by id); none in these tests.
 vi.mock("@/composables/features/useSpeciesGrants", () => ({
-  useSpeciesGrants: () => ({ granted: ref([]), features: ref([]), isPending: ref(false) }),
+  useSpeciesGrants: () => ({ granted: ref([]), features: speciesFeatures, isPending: ref(false) }),
+}));
+// What the hero holds from its classes, feats and saved species.
+vi.mock("@/composables/features/useCharacterFeatures", () => ({
+  useCharacterFeatures: () => ({ granted: heldFeatures }),
 }));
 vi.mock("@/composables/party/useCharacterPool", () => ({ useDetachCharacter: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
@@ -88,6 +96,35 @@ describe("PartyMemberForm class line", () => {
     rows.value = [];
     await wrapper.vm.$nextTick();
     expect(wrapper.findComponent({ name: "PartyMemberIdentityTab" }).props("multiclassLabel")).toBe("");
+  });
+});
+
+describe("PartyMemberForm disguise (#911 wave 9)", () => {
+  const disguise = { kind: "unlocks", system: "disguise" } as const;
+  const engine = (id: string): EngineFeature => ({ feature: { id, name: id }, mechanics: { passive: [disguise] } });
+  const held = (grant: GrantedFeature["grant"]): GrantedFeature => ({
+    feature: { id: "f", name: "F" } as GrantedFeature["feature"], mechanics: { passive: [disguise] }, grant, scalingValue: null,
+  });
+  const canDisguise = () => mountForm(member("2024")).findComponent({ name: "PartyMemberIdentityTab" }).props("canDisguise");
+  beforeEach(() => { rows.value = []; speciesFeatures.value = []; heldFeatures.value = []; });
+
+  // Bug caught: the Disguise section read a flag on the species, so a trait that unlocks it did nothing.
+  it("is offered when the species the form picked has a trait that unlocks it", () => {
+    speciesFeatures.value = [engine("loom")];
+    expect(canDisguise()).toBe(true);
+  });
+
+  it("is offered for a class feature or a feat that unlocks it, and not otherwise", () => {
+    expect(canDisguise()).toBe(false);
+    heldFeatures.value = [held({ kind: "feat", via: "level", atLevel: 4 })];
+    expect(canDisguise()).toBe(true);
+  });
+
+  // Bug caught: the saved species' trait still counted after the form changed the species to one without it.
+  it("does not count the saved species' trait once the form has picked another species", () => {
+    heldFeatures.value = [held({ kind: "species", speciesName: "Changeling", subraceName: null })];
+    speciesFeatures.value = [];
+    expect(canDisguise()).toBe(false);
   });
 });
 

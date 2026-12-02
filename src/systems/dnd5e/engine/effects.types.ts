@@ -100,8 +100,12 @@ export type DefenseLevel = (typeof DEFENSE_LEVELS)[number];
 export const ALL_DAMAGE = "all";
 export const PROMPT_TRIGGERS = ["turn_start", "turn_end", "short_rest", "long_rest"] as const;
 export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
-/** What a feature, spell or item can switch on for its bearer. */
-export const UNLOCK_SYSTEMS = ["wild_shape", "sorcery", "infusions", "ki", "maneuvers", "favored_foe", "disguise", "pact_weapon"] as const;
+/**
+ * What a feature, spell or item can switch on for its bearer where no resource pool says it already (#911 wave 9). A rule
+ * whose feature holds a pool (`mechanics.uses.key`: sorcery_points, ki_points, infusion_slots, superiority_dice) is gated by
+ * holding that pool, so it needs no unlock.
+ */
+export const UNLOCK_SYSTEMS = ["wild_shape", "disguise", "pact_weapon", "spellbook"] as const;
 export type Unlock = (typeof UNLOCK_SYSTEMS)[number];
 /** What an `armor_restriction` can forbid the bearer to count: a kind of body armour, or a shield. */
 export const RESTRICTED_GEAR = ["light", "medium", "heavy", "shield"] as const;

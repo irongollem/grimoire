@@ -17,7 +17,7 @@ import type { ContentKind } from "@/composables/party/useCharacterContentReviews
  */
 type FieldFormat =
   | "rich" | "text" | "list" | "speed" | "dice" | "level"
-  | "abilities" | "grants" | "variants" | "features" | "nestedSpells";
+  | "abilities" | "variants" | "features" | "nestedSpells";
 interface FieldSpec {
   key: string;
   label: string;
@@ -35,7 +35,7 @@ const FIELDS: Record<ContentKind, FieldSpec[]> = {
     // A trait is a feature row the species lists (`nested_features`, read by the server beside the class's): its words
     // are here, and its effects (natural armour, a sense, carrying) are the row's mechanics.
     { key: "nested_features", label: "Traits", format: "features" },
-    { key: "granted_spells", label: "Spells it grants", format: "grants" },
+    { key: "nested_spells", label: "Spells it grants", format: "nestedSpells" },
     { key: "subraces", label: "Variants", format: "variants" },
     { key: "languages", label: "Languages", format: "list" },
   ],
@@ -48,6 +48,7 @@ const FIELDS: Record<ContentKind, FieldSpec[]> = {
     // A background's feature is a feature row it lists, and the origin feat it grants is a feat row it points at: the
     // server reads both beside a class's (`nested_features`, the feat at level 1), so their words are here.
     { key: "nested_features", label: "Feature and feat", format: "features" },
+    { key: "nested_spells", label: "Spells it grants", format: "nestedSpells" },
   ],
   class: [
     { key: "description", label: "Description", format: "rich" },
@@ -121,23 +122,6 @@ function abilitiesText(value: unknown): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-/** One line per innate spell: its name, how often, and from which level when that is not the first. */
-function grantList(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const lines: string[] = [];
-  for (const entry of value) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const grant = entry as Record<string, unknown>;
-    const name = nonEmptyString(grant.spell_name);
-    if (!name) continue;
-    const uses = typeof grant.uses_per_day === "number" ? `${grant.uses_per_day}/day` : "at will";
-    const from = typeof grant.min_level === "number" && grant.min_level > 1 ? `, from level ${grant.min_level}` : "";
-    const variant = nonEmptyString(grant.subrace);
-    lines.push(`${name} (${uses}${from})${variant ? `, ${variant} only` : ""}`);
-  }
-  return lines;
-}
-
 /** A variant, flattened into the trait list's shape so it reads the same way. Its traits are in `nested_features`. */
 function variantList(value: unknown): ContentTrait[] {
   if (!Array.isArray(value)) return [];
@@ -197,10 +181,6 @@ function rowFor(spec: FieldSpec, value: unknown): ContentRow | null {
     case "abilities": {
       const text = abilitiesText(value);
       return text ? { label, kind: "text", text } : null;
-    }
-    case "grants": {
-      const entries = grantList(value);
-      return entries.length > 0 ? { label, kind: "list", entries } : null;
     }
     case "variants": {
       const traits = variantList(value);

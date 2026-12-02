@@ -5,14 +5,17 @@ import { flushPromises } from "@vue/test-utils";
 import type { Spell, StructuredSpellEffect } from "@/types/spell.types";
 import SpellEffectResolver from "./SpellEffectResolver.vue";
 
-const mocks = vi.hoisted(() => ({ rolls: vi.fn(), sendRoll: vi.fn(), sendFlavor: vi.fn(), info: vi.fn(), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rolls: vi.fn(), flat: vi.fn(), cancelled: { value: false }, sendRoll: vi.fn(), sendFlavor: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({
   useCampaignMessages: () => ({ sendRoll: mocks.sendRoll, sendFlavorMessage: mocks.sendFlavor }),
 }));
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ info: mocks.info, error: mocks.error, fromError: (error: unknown) => String(error) }),
 }));
-vi.mock("@/lib/dice/roller", () => ({ rollParsed: (p: { modifier: number }) => { mocks.rolls(); return { total: 10 + p.modifier, breakdown: [] }; } }));
+vi.mock("@/lib/dice/roller", () => ({ rollParsed: (p: { modifier: number }) => { mocks.flat(); return { total: 10 + p.modifier, breakdown: [] }; } }));
+vi.mock("@/composables/dice/usePromptedRoll", () => ({
+  usePromptedRoll: () => ({ promptRoll: async (a: { modifier: number }) => { mocks.rolls(a); return mocks.cancelled.value ? null : { total: 10 + a.modifier, breakdown: [] }; } }),
+}));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
 
 const damageEffect: StructuredSpellEffect = {
@@ -93,6 +96,32 @@ describe("SpellEffectResolver resolving", () => {
   const setOutcome = async (w: ReturnType<typeof open>, target: number, outcome: string) => {
     await w.get(`select[aria-label="Target ${target} outcome"]`).setValue(outcome);
   };
+
+  // Bug caught: the app threw the damage itself, so a player with physical dice could not roll their own spell.
+  it("rolls through the prompt that takes the player's own dice, silently", async () => {
+    mocks.flat.mockReset();
+    await resolveButton(open()).trigger("click");
+    await flushPromises();
+    expect(mocks.rolls).toHaveBeenCalledWith(expect.objectContaining({ counts: { 6: 2 }, silent: true, isDamage: true }));
+    expect(mocks.flat).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: closing the prompt still posted the effect, with a total nobody rolled.
+  it("posts nothing when the prompt is closed without faces", async () => {
+    mocks.cancelled.value = true;
+    await resolveButton(open()).trigger("click");
+    await flushPromises();
+    mocks.cancelled.value = false;
+    expect(mocks.sendRoll).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a die the prompt has no field for was dropped from the total.
+  it("rolls an expression with a d3 whole, outside the prompt", async () => {
+    mocks.flat.mockReset();
+    await resolveButton(open({ spell: { ...reviewedSpell, effects: [{ ...damageEffect, dice: "1d6+1d3" }] } as Spell })).trigger("click");
+    await flushPromises();
+    expect(mocks.flat).toHaveBeenCalledTimes(1);
+  });
 
   it("rolls the effect only for the targets whose outcome it applies to", async () => {
     // The 2d6 fire damage is the failed-save outcome: the target who saved takes none of it.

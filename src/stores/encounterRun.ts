@@ -1,7 +1,7 @@
 import { ref, shallowRef, computed, onScopeDispose } from "vue";
 import type { Occluders } from "@/lib/battlemap/occlusion";
 import { defineStore } from "pinia";
-import type { RunCombatant, FactionDef, RevealState, EncounterEvent, WildshapeState } from "@/types/encounter.types";
+import type { RunCombatant, FactionDef, RevealState, EncounterEvent, PendingEvent, WildshapeState } from "@/types/encounter.types";
 import type { Monster, MonsterSize } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
 import type { TrapEntry } from "@/types/trap.types";
@@ -17,6 +17,7 @@ import { rollInitiativeValue, adoptedStatsFor } from "@/rules/encounterCombatLog
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
 import type { FightDeps } from "@/rules/fight/fightEvents";
+import { heldFightEffects } from "@/rules/fight/heldEffects";
 import { isTurnEvent, type FightEffect, type FightState } from "@/rules/fight/fightState";
 import { companionCombatant, idClock, spawnMonsters, spawnNpcs } from "@/rules/fight/fightSpawn";
 import type { ConfirmedFight, FightFrame } from "@/lib/encounters/fightSync";
@@ -79,6 +80,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   const moveHistory = ref<Record<string, MoveRecord[]>>({});
   const events = ref<EncounterEvent[]>([]);
   const eventsFired = ref<string[]>([]);
+  /** Events that came up and wait for the DM (#911 wave 7): asked for, skipped or applied through the fight's own commands. */
+  const pendingEvents = ref<PendingEvent[]>([]);
   const traps = ref<TrapEntry[]>([]);
   const availableMonsters = ref<Monster[]>([]);
   const availableNpcs = ref<NpcListRow[]>([]);
@@ -118,6 +121,9 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
       .filter((e) => eventsFired.value.includes(e.id))
       .flatMap((e) => e.actions.filter((a) => a.type === "environment_effect")),
   );
+
+  /** The applied events still on creatures, one entry each with who carries it: what the DM ends from (`end_fight_effect`). */
+  const fightEffects = computed(() => heldFightEffects(combatants.value));
 
   const activeCombatant = computed(() => sortedCombatants.value[activeIndex.value] ?? null);
 
@@ -169,6 +175,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
       lairFiredRounds: lairFiredRounds.value,
       events: events.value,
       eventsFired: eventsFired.value,
+      pendingEvents: pendingEvents.value,
     };
   }
 
@@ -198,6 +205,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     lairOwnerInstanceId.value = state.lairOwnerInstanceId;
     if (state.lairFiredRounds !== before.lairFiredRounds) lairFiredRounds.value = state.lairFiredRounds;
     if (state.eventsFired !== before.eventsFired) eventsFired.value = state.eventsFired;
+    if (state.pendingEvents !== before.pendingEvents) pendingEvents.value = state.pendingEvents;
     dropStaleChecks();
   }
 
@@ -561,6 +569,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     started.value = false;
     events.value = [];
     eventsFired.value = [];
+    pendingEvents.value = [];
     traps.value = [];
     availableMonsters.value = [];
     availableNpcs.value = [];
@@ -674,6 +683,9 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     started,
     events,
     eventsFired,
+    pendingEvents,
+    fightEffects,
+    dispatch,
     activeEnvironmentEffects,
     traps,
     availableMonsters,

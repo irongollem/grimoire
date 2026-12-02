@@ -4,7 +4,7 @@
 --
 -- Name: get_player_encounter_state(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TABLE(id uuid, encounter_id uuid, campaign_id uuid, user_id uuid, is_running boolean, current_round integer, active_combatant_index integer, combatants_live jsonb, started_at timestamp with time zone, updated_at timestamp with time zone, events_fired jsonb, active_combatant_instance_id text, magical_darkness jsonb, location_id uuid, fired_player_events jsonb, faction_colors jsonb)
+CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TABLE(id uuid, encounter_id uuid, campaign_id uuid, user_id uuid, is_running boolean, current_round integer, active_combatant_index integer, combatants_live jsonb, started_at timestamp with time zone, updated_at timestamp with time zone, events_fired jsonb, active_combatant_instance_id text, magical_darkness jsonb, location_id uuid, fired_player_events jsonb, faction_colors jsonb, pending_saves jsonb)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
@@ -107,6 +107,14 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
               'size', 'size_override'
             ]::text[]))
           || jsonb_build_object('ac', '', 'curses', '[]'::jsonb)
+          -- What an event of the fight does to it: the name when the event is the players' to see, and the rules of it only to whoever
+          -- plays this character, whose own rolls they change.
+          || case when jsonb_typeof(visible.combatant -> 'fight_effects') = 'array' then jsonb_build_object('fight_effects', coalesce((
+               select jsonb_agg(jsonb_build_object('id', fx ->> 'id', 'label', case when (fx ->> 'shown')::boolean then fx ->> 'label' end)
+                                || case when private.acts_for_member(private.try_uuid(visible.combatant ->> 'party_member_id')) then jsonb_build_object('effects', fx -> 'effects') else '{}'::jsonb end)
+                 from jsonb_array_elements(visible.combatant -> 'fight_effects') fx
+                where (fx ->> 'shown')::boolean or private.acts_for_member(private.try_uuid(visible.combatant ->> 'party_member_id'))), '[]'::jsonb))
+             else '{}'::jsonb end
           || case
             when npc.id is null then '{}'::jsonb
             else jsonb_build_object(
@@ -203,6 +211,18 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
       select jsonb_agg(jsonb_build_object('id', faction ->> 'id', 'color', faction ->> 'color'))
       from public.encounters encounter, jsonb_array_elements(coalesce(encounter.factions, '[]'::jsonb)) faction
       where encounter.id = target.encounter_id
+    ), '[]'::jsonb),
+    -- The saves the DM has asked the caller's own characters for, and which of them are rolled. Never the DC.
+    coalesce((
+      select jsonb_agg(jsonb_build_object('id', p ->> 'id', 'label', case when (p ->> 'shown')::boolean then p ->> 'label' end,
+               'ability', p -> 'save' ->> 'ability', 'instance_id', c.combatant ->> 'instance_id', 'name', c.combatant ->> 'name',
+               'party_member_id', c.combatant ->> 'party_member_id',
+               'total', p -> 'results' -> (c.combatant ->> 'instance_id') -> 'total'))
+        from jsonb_array_elements(target.pending_events) p
+        cross join lateral jsonb_array_elements(target.combatants_live) c(combatant)
+       where (p ->> 'asked')::boolean and jsonb_typeof(p -> 'save') = 'object'
+         and (p -> 'instance_ids') ? (c.combatant ->> 'instance_id')
+         and private.acts_for_member(private.try_uuid(c.combatant ->> 'party_member_id'))
     ), '[]'::jsonb)
   from target;
 $$;

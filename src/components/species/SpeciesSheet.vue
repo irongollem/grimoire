@@ -92,7 +92,9 @@
           <span class="inline-block text-label font-semibold bg-primary/10 text-primary rounded px-2 py-0.5 mb-1">
             {{ trait.name }}
           </span>
+          <span v-if="levelOf(species.features, trait.id) > 1" class="ml-1 text-caption text-muted-foreground">Level {{ levelOf(species.features, trait.id) }}</span>
           <RichTextViewer :content="trait.description" class="text-body" />
+          <MechanicsSummary v-if="trait.mechanics.grants?.spells?.length" :mechanics="trait.mechanics" class="mt-1" />
         </div>
       </div>
     </div>
@@ -121,7 +123,9 @@
               <span class="inline-block text-label font-semibold bg-muted/40 text-muted-foreground rounded px-2 py-0.5 mb-0.5">
                 {{ trait.name }}
               </span>
+              <span v-if="levelOf(sub.features, trait.id) > 1" class="ml-1 text-caption text-muted-foreground">Level {{ levelOf(sub.features, trait.id) }}</span>
               <RichTextViewer :content="trait.description" class="text-body" />
+              <MechanicsSummary v-if="trait.mechanics.grants?.spells?.length" :mechanics="trait.mechanics" class="mt-1" />
             </div>
           </div>
         </div>
@@ -142,6 +146,8 @@ import type { Species } from "@/types/species.types";
 import { asiToString, speciesSizeFromSubrace, speedLabels, subraceStatPills, walkSpeedFromSubrace } from "@/rules/speciesStats";
 import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import MechanicsSummary from "@/components/features/mechanics/MechanicsSummary.vue";
+import { traitLevelsOf } from "@/rules/speciesTraits";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SourceBadge from "@/components/common/entity/SourceBadge.vue";
@@ -152,6 +158,10 @@ const props = defineProps<{ species: Species; isShared?: boolean }>();
 
 const { rowsOf } = useSpeciesTraits(() => [props.species]);
 const speciesTraits = computed(() => rowsOf(props.species.features));
+/** The level a trait is gained at, 1 when the map does not say. */
+function levelOf(map: Species["features"], id: string): number {
+  return traitLevelsOf(map).get(id) ?? 1;
+}
 
 const { labelFor } = useSourceTitles();
 const { lowArt } = useLowArt();

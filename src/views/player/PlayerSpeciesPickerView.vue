@@ -81,29 +81,6 @@
         <p v-if="needsSubrace" class="text-caption text-muted-foreground italic">
           Choose a variant: it sets this species' speed.
         </p>
-
-        <!-- Free-pick spell grants -->
-        <div v-if="freePickGrants.length > 0">
-          <p class="text-eyebrow font-semibold text-muted-foreground mb-2">
-            SPELLS REQUIRING YOUR CHOICE
-          </p>
-          <div class="space-y-1">
-            <div
-              v-for="grant in freePickGrants"
-              :key="grant.spell_name"
-              class="flex items-center gap-2 px-2 py-1 rounded bg-tone-caution/10 border border-tone-caution/20"
-            >
-              <div class="h-1.5 w-1.5 rounded-full bg-tone-caution shrink-0" />
-              <span class="text-body text-foreground flex-1">{{ grant.spell_name }}</span>
-              <span class="text-caption-sm text-ink-caution">
-                {{ grant.uses_per_day === null ? "At will" : `${grant.uses_per_day}/day` }}
-              </span>
-            </div>
-          </div>
-          <p class="text-caption text-muted-foreground italic mt-1.5">
-            You'll be taken to your Innate Spells to add these manually.
-          </p>
-        </div>
       </div>
 
       <!-- Action buttons -->
@@ -113,7 +90,7 @@
           variant="primary"
           size="md"
           class="flex-1"
-          :disabled="saving || needsSubrace || meClasses === undefined"
+          :disabled="saving || needsSubrace"
           :title="needsSubrace ? 'Choose a variant first' : undefined"
           :label="saving ? 'Saving…' : 'Confirm & Apply'"
           @click="confirm"
@@ -127,11 +104,10 @@
 <script setup lang="ts">
 import PickerCharacterNotFound from "@/components/player/PickerCharacterNotFound.vue";
 import { ref, computed } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 import { useSpeciesUiStore } from "@/stores/ui/species";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { speciesGrantLevel } from "@/lib/party/speciesGrantLevel";
 import SpeciesList from "@/components/species/SpeciesList.vue";
 import ListFilterBar from "@/components/common/list/ListFilterBar.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
@@ -141,7 +117,6 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import type { Species } from "@/types/species.types";
-import { applySpeciesSpellGrants, removeSpeciesSpellGrants } from "@/composables/party/useCharacterSpells";
 import { usePickerCharacter } from "@/composables/party/usePickerCharacter";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { effectiveLanguages, effectiveSize, effectiveSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
@@ -158,18 +133,13 @@ const SIZE_OPTIONS = [
 const router = useRouter();
 const speciesUi = useSpeciesUiStore();
 const { mutateAsync: update } = useUpdatePartyMember();
+const queryClient = useQueryClient();
 
 // Member first, then the scope. Which character this acts on is decided once, for all
 // three pickers (usePickerCharacter): ?memberId= for a benched or pool character,
 // refused when it names nobody the viewer owns, else the active one.
 const { member: me, notFound, isOtherCharacter, afterChangeRoute } = usePickerCharacter();
-const { data: meClasses } = useCharacterClasses(computed(() => me.value?.id));
 
-/** The level species spells are granted at (`speciesGrantLevel`); refuses to guess before the class rows have loaded. */
-function grantLevel(): number {
-  if (meClasses.value === undefined) throw new Error("The character's classes have not loaded yet");
-  return speciesGrantLevel(meClasses.value);
-}
 // Species are build rules: the list shown is the character's edition (useRuleset.ts).
 provideCharacterRuleset(() => me.value);
 const { data: allSpecies } = useAllSpecies();
@@ -181,15 +151,6 @@ const currentSpeciesId = computed(() => me.value?.species_id ?? "");
 const pendingSpecies = ref<Species | null>(null);
 const selectedSubrace = ref("");
 const saving = ref(false);
-
-/** Free-pick grants relevant to the selected subrace that need manual spell selection */
-const freePickGrants = computed(() =>
-  (pendingSpecies.value?.granted_spells ?? []).filter(
-    (g) =>
-      g.spell_id === null &&
-      (g.subrace === null || g.subrace === (selectedSubrace.value || null)),
-  ),
-);
 
 /** Languages from the new species and variant that the member doesn't already have. */
 const languagesToAdd = computed(() => {
@@ -229,9 +190,6 @@ async function confirm() {
   if (!me.value || !pendingSpecies.value || needsSubrace.value) return;
   saving.value = true;
   try {
-    // Read before anything is written: it throws while the class rows are unknown, and thrown after the old species'
-    // spells were removed it would leave the character with none.
-    const level = grantLevel();
     // Strip the OLD species' grants before applying the new ones — otherwise a
     // Tiefling→Dwarf switch keeps Infernal + Thaumaturgy. Mirrors the background
     // picker's computeRemovals: drop old-species languages the new one doesn't
@@ -253,18 +211,11 @@ async function confirm() {
         ...(newWalk.value !== null ? { speed: newWalk.value } : {}),
       },
     });
-    // Drop the old species' innate spells, then seed the new species' grants
-    // (returns free-pick grants to surface to the player).
-    await removeSpeciesSpellGrants(me.value.id);
-    const freePicks = await applySpeciesSpellGrants(
-      me.value.id, pendingSpecies.value, level, selectedSubrace.value || null,
-    );
-    // Navigate to innate spells tab so player can complete any free-pick selections
-    if (freePicks.length > 0) {
-      router.push({ name: "play-spells", query: { tab: "innate", ...(isOtherCharacter.value ? { memberId: me.value.id } : {}) } });
-    } else {
-      router.push(afterChangeRoute(me.value));
-    }
+    // The database gives the new species' spells and takes the old one's (the trigger on party_members), so the
+    // spell lists only need reading again.
+    void queryClient.invalidateQueries({ queryKey: ["characterSpells", me.value.id] });
+    void queryClient.invalidateQueries({ queryKey: ["characterSpellsDetails", me.value.id] });
+    router.push(afterChangeRoute(me.value));
   } finally {
     saving.value = false;
   }

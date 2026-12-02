@@ -13,7 +13,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('93610000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -80,8 +80,11 @@ insert into public.character_spells (id, party_member_id, spell_id, source_type,
   ('93610000-0000-4000-8000-0000000000b2', '93610000-0000-4000-8000-0000000000e1',
    '93610000-0000-4000-8000-000000000053', 'feat', null, true, 'Fixture feat');
 
-insert into public.species (id, user_id, name, is_shapeshifter)
-values ('93610000-0000-4000-8000-0000000000d1', '93610000-0000-4000-8000-000000000001', 'Refusal Changeling', true);
+insert into public.class_features (id, user_id, name, kind, mechanics)
+values ('93610000-0000-4000-8000-0000000000d2', '93610000-0000-4000-8000-000000000001', 'Shapechanger', 'species_trait',
+  '{"passive":[{"kind":"unlocks","system":"disguise"}]}');
+insert into public.species (id, user_id, name, features)
+values ('93610000-0000-4000-8000-0000000000d1', '93610000-0000-4000-8000-000000000001', 'Refusal Changeling', '{"1":["93610000-0000-4000-8000-0000000000d2"]}');
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
   select set_config('request.jwt.claims',
@@ -133,8 +136,8 @@ select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-000000
 -- The shapeshifter pair used to answer a refused caller with a silent no-op;
 -- since 20260929220011 it raises like its siblings. The row is still read
 -- back, so a refusal that raised but wrote anyway would be caught.
-select throws_ok($$ select public.set_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000d1') $$,
-  'P0001', 'Access denied', 'set_shapeshifter_appearance by a stranger is refused');
+select throws_ok($$ select public.set_disguise('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000d1') $$,
+  'P0001', 'Access denied', 'set_disguise by a stranger is refused');
 select is(pg_temp.disguise(), null,
   'a stranger cannot disguise another player''s character');
 
@@ -156,32 +159,37 @@ select throws_ok($$ select public.set_character_spell_prepared('93610000-0000-40
 select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-0000000000e1', '{"level":8}'::jsonb) $$,
   '42501', 'apply_level_up: not authorized for member 93610000-0000-4000-8000-0000000000e1',
   'another player at the table cannot level the character up');
-select throws_ok($$ select public.clear_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1') $$,
-  'P0001', 'Access denied', 'clear_shapeshifter_appearance by another player is refused');
+select throws_ok($$ select public.clear_disguise('93610000-0000-4000-8000-0000000000e1') $$,
+  'P0001', 'Access denied', 'clear_disguise by another player is refused');
 
 -- ── Positive controls: Pia, whose character it is ────────────────────────────
 
 select pg_temp.as_user(2);
 
-select lives_ok($$ select public.set_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000d1') $$,
+select throws_ok($$ select public.set_disguise('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000d1') $$,
+  '42501', 'This character has nothing that changes its appearance', 'a character that holds no such feature cannot take a disguise');
+reset role;
+update public.party_members set species_id = '93610000-0000-4000-8000-0000000000d1' where id = '93610000-0000-4000-8000-0000000000e1';
+set local role authenticated;
+select lives_ok($$ select public.set_disguise('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000d1') $$,
   'the owner sets the disguise');
 select is(pg_temp.disguise(), 'Refusal Changeling',
   'the owner''s disguise took effect, so the stranger''s refusal was about who they are');
 select pg_temp.as_user(3);
-select throws_ok($$ select public.clear_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1') $$,
-  'P0001', 'Access denied', 'clear_shapeshifter_appearance by a stranger is refused');
+select throws_ok($$ select public.clear_disguise('93610000-0000-4000-8000-0000000000e1') $$,
+  'P0001', 'Access denied', 'clear_disguise by a stranger is refused');
 select is(pg_temp.disguise(), 'Refusal Changeling',
   'a stranger cannot clear another player''s disguise');
 select pg_temp.as_user(2);
-select lives_ok($$ select public.clear_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1') $$,
+select lives_ok($$ select public.clear_disguise('93610000-0000-4000-8000-0000000000e1') $$,
   'the owner clears the disguise');
 -- Bug caught: the species parameter typed uuid, so every library species (a text id) failed as a disguise.
-select lives_ok($$ select public.set_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1', 'grimoire_2024_aasimar') $$,
+select lives_ok($$ select public.set_disguise('93610000-0000-4000-8000-0000000000e1', 'grimoire_2024_aasimar') $$,
   'the owner may take a library species as a disguise');
 select is((select disguise_species_id from public.party_members where id = '93610000-0000-4000-8000-0000000000e1'),
   'grimoire_2024_aasimar', 'and the disguise is that species');
 -- Bug caught: any string accepted as a species, leaving a disguise no screen can name.
-select throws_ok($$ select public.set_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1', 'no_such_species') $$,
+select throws_ok($$ select public.set_disguise('93610000-0000-4000-8000-0000000000e1', 'no_such_species') $$,
   '22023', 'No such species', 'a species that does not exist is refused');
 
 select lives_ok($$ select public.activate_innate_sorcery('93610000-0000-4000-8000-0000000000e1') $$,

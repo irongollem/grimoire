@@ -5,6 +5,7 @@ import { attackRollMode } from "@/rules/combat/attackRoll";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import { characterInitiativeSource, initiativeRoll } from "@/rules/initiative";
 import { ruleExtrasOf } from "@/rules/ruleEffects";
+import { withFightEffects } from "@/rules/fight/fightEffects";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { d20Subject, type D20Creature } from "@/rules/d20";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
@@ -14,6 +15,7 @@ import { situational } from "@/systems/dnd5e/engine/situation";
 import { askD20, resolveCritRange, type D20Answer } from "@/systems/dnd5e/engine/resolve";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import type { AbilityScores } from "@/types/multiclass.types";
+import type { FightEffectOnCombatant } from "@/types/encounter.types";
 import type { D20Gear } from "@/composables/party/d20Gear";
 import type { PartyMember, SkillKey } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
@@ -86,23 +88,34 @@ export interface CharacterRollsSource {
    * caller knows no gear.
    */
   gear?: () => D20Gear;
+  /**
+   * What the fight's applied events do to this character now (`useFightEffectsStore().forMember`, #911 wave 7): their rules join its
+   * own and the conditions they impose count among its conditions, for every roll. Never on the sheet, so this is the one place a
+   * player's own phone learns of them. Absent where no fight is read (a sheet outside one).
+   */
+  fightEffects?: () => readonly FightEffectOnCombatant[];
   settled: () => Promise<void>;
 }
 
 /** The pure core of `useCharacterD20`: getters in, answers out. Component tests build it without any query. */
 export function characterRolls(src: CharacterRollsSource): CharacterRolls {
+  /** What the fight's events do to the character, in the shape `withFightEffects` reads. */
+  const fromFight = () => ({ fight_effects: src.fightEffects === undefined ? [] : [...src.fightEffects()] });
   function creature(): D20Creature {
     const member = src.member();
-    return {
-      conditions: member ? member.conditions : [],
-      features: src.features(),
-      level: src.level(),
-      proficiencyBonus: member ? member.proficiency_bonus : 0,
-      toggles: member ? [...activeToggles(member.class_choices)] : [],
-      abilityScores: src.scores(),
-      ...(src.gear === undefined ? {} : src.gear()),
-      ...ruleExtrasOf(member?.rule_effects),
-    };
+    return withFightEffects(
+      {
+        conditions: member ? member.conditions : [],
+        features: src.features(),
+        level: src.level(),
+        proficiencyBonus: member ? member.proficiency_bonus : 0,
+        toggles: member ? [...activeToggles(member.class_choices)] : [],
+        abilityScores: src.scores(),
+        ...(src.gear === undefined ? {} : src.gear()),
+        ...ruleExtrasOf(member?.rule_effects),
+      },
+      fromFight(),
+    );
   }
   const jack = () => jackOfAllTrades(src.features(), src.ruleset());
 
@@ -112,6 +125,8 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       const member = src.member();
       // A character that is not loaded has nothing to score a check by: a flat sheet, which no roll is made from.
       const source = member ?? { ...src.scores(), proficiency_bonus: 0 };
+      const own = ruleExtrasOf(member?.rule_effects);
+      const held = withFightEffects({ conditions: member ? member.conditions : [], ...own }, fromFight());
       return checkAnswer({
         source,
         jack: jack(),
@@ -120,7 +135,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         overrideScores: src.scores(),
         conditions: member ? member.conditions : [],
         level: src.level(),
-        gear: { ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member?.rule_effects) },
+        gear: { ...(src.gear === undefined ? {} : src.gear()), ...(held.rules === undefined ? {} : { rules: held.rules }), ...(own.trackers === undefined ? {} : { trackers: own.trackers }) },
       });
     },
     toolCheck(ability, proficient) {
@@ -164,7 +179,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, src.ruleset());
+      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, fromFight()), src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {

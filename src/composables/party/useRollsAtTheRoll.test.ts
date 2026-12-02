@@ -1,6 +1,7 @@
 import { defineComponent, h, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import type { PartyMember } from "@/types/party.types";
 
 const g = vi.hoisted(() => ({
@@ -34,6 +35,7 @@ vi.mock("@/composables/party/useJackOfAllTrades", async () => {
   };
 });
 
+import { useFightEffectsStore } from "@/stores/fightEffects";
 import { useRollsAtTheRoll } from "./useRollsAtTheRoll";
 
 const member = { id: "pm", class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, conditions: [] } as unknown as PartyMember;
@@ -52,6 +54,11 @@ beforeEach(() => {
   g.level = 4;
   g.gear = [];
   g.gearReady = true;
+});
+
+// A roll reads what the fight's events do to the character from a store, which a test of the roll holds empty.
+beforeEach(() => {
+  setActivePinia(createPinia());
 });
 
 describe("useRollsAtTheRoll", () => {
@@ -73,6 +80,16 @@ describe("useRollsAtTheRoll", () => {
     g.gear = [{ slot: "ring", attuned: true, equipped: true, identified: true, item: { id: "r", name: "Ring of Protection", item_type: "ring", armor: null, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] } } }];
     expect(await host()(member, async (r) => r.save("con", { kind: "concentration" }).bonus)).toBe(1);
     expect(await host()({ ...member, wildshape_state: { monster_id: "wolf" } } as unknown as PartyMember, async (r) => r.save("con", { kind: "concentration" }).bonus)).toBe(0);
+  });
+
+  // Bug caught: the DM's roll for a character read the player's store of fight effects (empty on that screen) and the sheet's conditions.
+  it("rolls with the combatant's own effects and conditions when it is given one, and then not the store's", async () => {
+    const effects = (value: number) => [{ id: "gas:0", label: "Gas", shown: true, effects: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value }] }] }];
+    useFightEffectsStore().set({ pm: effects(-5) as never });
+    const save = async (r: { save: (a: "con") => { bonus: number }; creature: () => { conditions: readonly { name: string }[] } }) => ({ bonus: r.save("con").bonus, conditions: r.creature().conditions.map((c) => c.name) });
+    expect(await host()(member, save, { conditions: [{ name: "Prone" }] as never, fight_effects: effects(-2) as never })).toEqual({ bonus: -2, conditions: ["Prone"] });
+    expect(await host()(member, save, { conditions: [] })).toEqual({ bonus: 0, conditions: [] });
+    expect(await host()(member, save)).toEqual({ bonus: -5, conditions: [] });
   });
 
   // Bug caught: a gear read that never lands (an error) hanging the roll for ever.

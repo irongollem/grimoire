@@ -11,12 +11,10 @@ CREATE TABLE public.notice_boards (
     name text NOT NULL,
     surface text DEFAULT 'cork'::text NOT NULL,
     is_revealed boolean DEFAULT false NOT NULL,
-    presented_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     scatter jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT notice_boards_name_check CHECK ((btrim(name) <> ''::text)),
-    CONSTRAINT notice_boards_presented_is_revealed CHECK (((presented_at IS NULL) OR is_revealed)),
     CONSTRAINT notice_boards_scatter_shape CHECK (((jsonb_typeof(scatter) = 'array'::text) AND (jsonb_array_length(scatter) <= 60))),
     CONSTRAINT notice_boards_surface_check CHECK ((surface = ANY (ARRAY['cork'::text, 'planks'::text])))
 );
@@ -50,9 +48,9 @@ ALTER TABLE ONLY public.notice_boards
     ADD CONSTRAINT notice_boards_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
--- Name: notice_boards notice_boards_present_one; Type: TRIGGER; Schema: public; Owner: -
+-- Name: notice_boards notice_boards_hidden_leaves_the_table; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER notice_boards_present_one AFTER INSERT OR UPDATE OF presented_at ON public.notice_boards FOR EACH ROW EXECUTE FUNCTION private.notice_board_present_one();
+CREATE TRIGGER notice_boards_hidden_leaves_the_table AFTER UPDATE OF is_revealed ON public.notice_boards FOR EACH ROW WHEN ((old.is_revealed AND (NOT new.is_revealed))) EXECUTE FUNCTION private.hidden_notice_board_leaves_the_table();
 
 --
 -- Name: notice_boards notice_boards_record_reveals; Type: TRIGGER; Schema: public; Owner: -

@@ -15,6 +15,7 @@ import {
   joinRowReferencedIds,
   libraryReferencedIds,
   referencedIds,
+  traitReferencedIds,
   type CopyJoinTable,
   type CopySetJoinRow,
   type DroppedReference,
@@ -211,6 +212,7 @@ async function resolveReferencedRows(
   table: BulkScopeTable,
   sourceRows: readonly Record<string, unknown>[],
   joinRows: readonly CopySetJoinRow[],
+  traitRows: readonly Record<string, unknown>[],
 ): Promise<Map<string, ReferencedRow>> {
   const idsByTable = new Map<string, Set<string>>();
   const addAll = (byTable: Record<string, string[]>): void => {
@@ -222,6 +224,8 @@ async function resolveReferencedRows(
   };
   for (const row of sourceRows) addAll(referencedIds(table, row));
   for (const { table: joinTable, row } of joinRows) addAll(joinRowReferencedIds(joinTable, row));
+  // A species gives spells through its trait rows.
+  addAll(traitReferencedIds(traitRows));
 
   const referenced = new Map<string, ReferencedRow>();
   const results = await Promise.all(
@@ -278,9 +282,9 @@ export async function loadCopySources({ table, ids }: LoadCopySourcesInput): Pro
     fetchRows(table, ids, "*"),
     JOIN_ENTITY_TABLES.has(table) ? fetchJoinRowsForBatch(table as "npcs" | "factions", ids) : Promise.resolve([]),
   ]);
-  const referenced = await resolveReferencedRows(table, sourceRows, joinRows);
   const traitIds = table === "species" ? [...new Set(sourceRows.flatMap(speciesTraitIds))] : [];
   const traitRows = traitIds.length ? await fetchRows("class_features", traitIds, "*") : [];
+  const referenced = await resolveReferencedRows(table, sourceRows, joinRows, traitRows);
   // The copy is owned by whoever is copying (see buildCopyPlan). No session
   // means no owner to give it, and RLS would reject the insert anyway — say
   // so here rather than letting a non-null assertion throw a TypeError two
@@ -322,9 +326,10 @@ export function planCopyFor(sources: CopySources, targetCampaignId: string | nul
   for (const row of sources.sourceRows) {
     const plan = buildCopyPlan(sources.table, row, targetCampaignId, sources.userId, sources.referenced);
     if (sources.table === "species") {
-      const own = copySpeciesTraits(plan.payload, sources.traitRows, targetCampaignId, sources.userId);
+      const own = copySpeciesTraits(plan.payload, sources.traitRows, targetCampaignId, sources.userId, sources.referenced);
       payloads.push(own.payload);
       featurePayloads.push(...own.rows);
+      dropped.push(...own.dropped);
     } else {
       payloads.push(plan.payload);
     }
@@ -342,8 +347,7 @@ export function planCopyFor(sources: CopySources, targetCampaignId: string | nul
  * depends on a fetch the target's own id gates.
  */
 export async function resolveUnenabledSources(
-  table: BulkScopeTable,
-  sourceRows: readonly Record<string, unknown>[],
+  traitRows: readonly Record<string, unknown>[],
   targetCampaignId: string | null,
 ): Promise<LibrarySourceNotice | null> {
   // "All campaigns" has no enabled-source list to consult, so there is nothing
@@ -351,10 +355,8 @@ export async function resolveUnenabledSources(
   if (targetCampaignId === null) return null;
 
   const slugs = new Set<string>();
-  for (const row of sourceRows) {
-    for (const ids of Object.values(libraryReferencedIds(table, row))) {
-      for (const id of ids) slugs.add(id);
-    }
+  for (const ids of Object.values(libraryReferencedIds(traitRows))) {
+    for (const id of ids) slugs.add(id);
   }
   if (!slugs.size) return null;
 

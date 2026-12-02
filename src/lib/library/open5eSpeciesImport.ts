@@ -223,10 +223,8 @@ export function buildCreateOnlyDefaults() {
     subraces: null,
     image_url: null,
     focal_point: null,
-    is_shapeshifter: false,
     avg_height: null,
     avg_weight: null,
-    granted_spells: [],
   };
 }
 

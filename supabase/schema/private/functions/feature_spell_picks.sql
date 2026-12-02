@@ -11,25 +11,9 @@ CREATE FUNCTION private.feature_spell_picks(p_class_row uuid) RETURNS TABLE(spel
   with class_row as (
     select * from public.character_classes where id = p_class_row
   ),
-  feature_maps as (
-    select definition.features from public.system_classes definition, class_row
-     where class_row.class_definition_kind = 'system' and definition.id = class_row.class_definition_id
-    union all
-    select definition.features from public.custom_classes definition, class_row
-     where class_row.class_definition_kind <> 'system' and definition.id = class_row.class_definition_id
-    union all
-    select definition.features from public.custom_subclasses definition, class_row
-     where definition.id = class_row.subclass_definition_id
-  ),
   -- Every (feature, class level that grants it) the row has reached.
   granted as (
-    select private.try_uuid(listed.feature_id) as feature_id, tier.lvl::integer as at_level
-      from feature_maps, class_row,
-           jsonb_each(case when jsonb_typeof(feature_maps.features) = 'object'
-                           then feature_maps.features else '{}'::jsonb end) tier(lvl, ids),
-           jsonb_array_elements_text(case when jsonb_typeof(tier.ids) = 'array'
-                                          then tier.ids else '[]'::jsonb end) listed(feature_id)
-     where case when tier.lvl ~ '^[0-9]{1,3}$' then tier.lvl::integer <= class_row.levels else false end
+    select g.feature_id, g.at_level from private.class_row_features(p_class_row) g
   ),
   spell_choices as (
     select feature.id as feature_id, granted.at_level, choice.ordinality as choice_index, choice.value as choice

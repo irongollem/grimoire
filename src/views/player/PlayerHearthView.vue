@@ -28,6 +28,7 @@
       <!-- A character handed over (#1059): what the sheet says, with its button. -->
       <CharacterCaretakingNotice :member="member" class="hearth-wide torn hearth-paper" />
       <HearthTableQuestions :member="member" class="hearth-wide" />
+      <HearthLevelToSpend class="hearth-wide" />
       <div class="hearth-col">
         <HearthWhileAway :member="member" active-only />
         <HearthVitals :member="member" />
@@ -48,6 +49,7 @@
     <div v-else class="hearth-board hearth-stack">
       <CharacterCaretakingNotice :member="member" class="hearth-wide torn hearth-paper" />
       <HearthTableQuestions :member="member" class="hearth-wide" />
+      <HearthLevelToSpend class="hearth-wide" />
       <div class="hearth-col">
         <HearthWhileAway :member="member" />
         <HearthDateStrip />
@@ -72,6 +74,7 @@ import HearthChecks from "@/components/player/hearth/HearthChecks.vue";
 import HearthCharacterCard from "@/components/player/hearth/HearthCharacterCard.vue";
 import HearthDateStrip from "@/components/player/hearth/HearthDateStrip.vue";
 import HearthFirstVisit from "@/components/player/hearth/HearthFirstVisit.vue";
+import HearthLevelToSpend from "@/components/player/hearth/HearthLevelToSpend.vue";
 import HearthLiveBanner from "@/components/player/hearth/HearthLiveBanner.vue";
 import HearthNewForYou from "@/components/player/hearth/HearthNewForYou.vue";
 import HearthNextSession from "@/components/player/hearth/HearthNextSession.vue";

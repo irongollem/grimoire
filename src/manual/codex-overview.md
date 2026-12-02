@@ -37,7 +37,7 @@ The Codex has six tabs (**Species**, **Backgrounds**, **Classes**, **Archetypes*
 
 1. **Classes** and **Archetypes** reference **Abilities**: each level assigns one or more abilities from the Abilities list, and those appear on the player's character sheet Features tab once they reach that level.
 2. **Archetypes** attach to a base class (one of the SRD classes or one of your own custom classes) and add their own features and (for casters) granted spells from their unlocking level onward.
-3. **Species** determine whether a character can use the shapeshifter disguise system (see [Species and Backgrounds](#species-and-backgrounds)).
+3. **Species** can give a character the shapeshifter disguise, through a trait that unlocks it (see [Species and Backgrounds](#species-and-backgrounds)).
 4. Character sheets pull from all five tabs during character creation and levelling: see [Creating Custom Classes](#creating-custom-classes) for the level-up side.
 
 ## Choosing which books appear

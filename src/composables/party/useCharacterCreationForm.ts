@@ -22,7 +22,6 @@ import { campaignToAttachAfterCreate } from "@/composables/party/characterCreati
 import { DEFAULT_WALK_SPEED, effectiveLanguages, effectiveSpeed } from "@/rules/speciesStats";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import type { SpeciesStatsSource } from "@/rules/speciesStats";
-import { applySpeciesSpellGrants } from "@/composables/party/useCharacterSpells";
 import type { PartyMember, SkillProfLevel, SaveKey } from "@/types/party.types";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/composables/useToast";
@@ -486,13 +485,10 @@ export function useCharacterCreationForm() {
     // What was sent is now the server copy; edits made during the request stay
     // unsaved until the refetch confirms it.
     serverDraft = cloneDraftValue(snapshot);
-    // Species spells that unlock with the character's level or subrace (an
-    // idempotent upsert); the ones that need a pick are offered inline.
-    if (selectedSpecies.value) {
-      await applySpeciesSpellGrants(
-        member.id, selectedSpecies.value, formLevel.value,
-        snapshot.form.subrace || member.subrace || null,
-      );
+    // A change of subrace gives or takes the subrace's spells in the database; read the spell lists again.
+    if (columns.subrace !== undefined) {
+      void queryClient.invalidateQueries({ queryKey: ["characterSpells", member.id] });
+      void queryClient.invalidateQueries({ queryKey: ["characterSpellsDetails", member.id] });
     }
   }
 
@@ -506,11 +502,6 @@ export function useCharacterCreationForm() {
       errorMessage: "Couldn't save the character",
     })
     : null;
-
-  /** Species spells the character may choose for itself and has not been offered a place for yet. */
-  const freeSpeciesPicks = computed(() => (selectedSpecies.value?.granted_spells ?? []).filter(
-    (g) => g.spell_id === null && g.min_level <= formLevel.value && (g.subrace === null || g.subrace === (f.subrace || null)),
-  ));
 
   /** Done: write what is pending, then go back to where the player came from. */
   async function finishEditing() {
@@ -680,9 +671,6 @@ export function useCharacterCreationForm() {
             .from("character_spells")
             .insert(originFeatSpellInserts(created.id, origin.spellRows), { defaultToNull: false });
           if (spellError) throw spellError;
-        }
-        if (selectedSpecies.value) {
-          await applySpeciesSpellGrants(created.id, selectedSpecies.value, 1, f.subrace || null);
         }
         // The background's equipment is a creation grant of the background, so it is saved with the character
         // and not with whatever class comes later. The class's own bundle is added when the class is known.
@@ -910,7 +898,7 @@ export function useCharacterCreationForm() {
     toggleBgSkillChoice,
     createCharacter, classTaken, finish,
     // editing: the form saves itself (null while creating)
-    autosave, finishEditing, freeSpeciesPicks,
+    autosave, finishEditing,
   };
 }
 

@@ -19,6 +19,7 @@
     </template>
     <template #actions>
       <NpcRevealControl v-if="preview" :npc="preview" />
+      <PresentControl v-if="preview" kind="npc" :id="preview.id" size="sm" />
       <AppButton
         variant="subtle"
         size="sm"
@@ -59,6 +60,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import EntityDetailModal from "@/components/common/overlays/EntityDetailModal.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import NpcRevealControl from "@/components/npcs/NpcRevealControl.vue";
 import NpcSheet from "@/components/npcs/NpcSheet.vue";
 import { useNpcOpening, useNpcs } from "@/composables/npcs/useNpcs";

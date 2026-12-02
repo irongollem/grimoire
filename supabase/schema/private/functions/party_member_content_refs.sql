@@ -29,7 +29,7 @@ CREATE FUNCTION private.party_member_content_refs(p_party_member_id uuid) RETURN
   union
   select 'spell', cs.spell_id
     from public.character_spells cs
-   where cs.party_member_id = p_party_member_id
+   where cs.party_member_id = p_party_member_id and cs.granted_by_feature is null  -- a given spell is reviewed with the trait that gives it
   union
   -- Every feat the character holds is in `feats` (level-up, creation and the origin feat all append to it, #976), and
   -- every feature given to this one character is in `granted_features` (#911 wave 5a).

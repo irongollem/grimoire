@@ -25,7 +25,11 @@ begin
   then raise exception 'Access denied'; end if;
   v_ruleset := private.party_member_ruleset(v_member.id);
   v_level := public.sorcerer_level(v_member);
-  if v_ruleset <> '2024' or v_level < 1 then raise exception 'Innate Sorcery requires a 2024 Sorcerer'; end if;
+  if v_ruleset <> '2024' or not exists (
+       select 1 from private.character_features(v_member.id) held
+         join public.class_features f on f.id = held.feature_id
+        where f.mechanics -> 'uses' ->> 'key' = 'innate_sorcery')
+  then raise exception 'This character has no Innate Sorcery'; end if;
 
   v_resources := v_member.resources_used;
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);

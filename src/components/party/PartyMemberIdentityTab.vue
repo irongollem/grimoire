@@ -66,8 +66,8 @@
       </select>
     </div>
 
-    <!-- Disguise species (shapeshifter only) -->
-    <div v-if="form.species_id && isShapeshifter" class="col-span-2 rounded-md border border-border/60 bg-muted/20 p-3 flex flex-col gap-3">
+    <!-- Disguise species (whoever holds a disguise) -->
+    <div v-if="form.species_id && canDisguise" class="col-span-2 rounded-md border border-border/60 bg-muted/20 p-3 flex flex-col gap-3">
       <div class="flex items-center justify-between">
         <span class="text-label-lg font-semibold text-muted-foreground uppercase">Disguise</span>
         <AppButton
@@ -191,7 +191,7 @@ const {
   speciesOptions,
   subraceOptions,
   disguiseSubraceOptions,
-  isShapeshifter = false,
+  canDisguise = false,
   multiclassLabel,
   level,
   unspentLevels,
@@ -207,7 +207,7 @@ const {
   speciesOptions: Array<{ id: string; name: string }>;
   subraceOptions: string[];
   disguiseSubraceOptions: string[];
-  isShapeshifter?: boolean;
+  canDisguise?: boolean;
   /** "Fighter 5 / Wizard 3"; empty for a classless character. */
   multiclassLabel: string;
   /** The character's level (its class rows plus its unspent levels). */

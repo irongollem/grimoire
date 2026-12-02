@@ -47,6 +47,7 @@
             <AppSelect v-model="editEventData.actionType" size="body" block>
               <option value="spawn_combatants">Spawn Combatants</option>
               <option value="broadcast_message">Broadcast Message</option>
+              <option value="effect">Put rules on creatures</option>
             </AppSelect>
             <template v-if="editEventData.actionType === 'spawn_combatants'">
               <EntityCombobox
@@ -70,6 +71,13 @@
               </div>
             </template>
             <AppInput v-if="editEventData.actionType === 'broadcast_message'" v-model="editEventData.message" tone="card" size="body" placeholder="Message to broadcast…" />
+            <EventEffectFields
+              v-if="editEventData.actionType === 'effect'"
+              v-model:targets="editEventData.effectTargets"
+              v-model:save-ability="editEventData.effectSaveAbility"
+              v-model:save-dc="editEventData.effectSaveDc"
+              v-model:effects="editEventData.effects"
+            />
           </div>
           <div class="flex items-center gap-3">
             <AppCheckbox
@@ -148,6 +156,7 @@
           <AppSelect v-model="newEvent.actionType" size="body" block>
             <option value="spawn_combatants">Spawn Combatants</option>
             <option value="broadcast_message">Broadcast Message</option>
+            <option value="effect">Put rules on creatures</option>
           </AppSelect>
           <template v-if="newEvent.actionType === 'spawn_combatants'">
             <EntityCombobox
@@ -171,6 +180,13 @@
             </div>
           </template>
           <AppInput v-if="newEvent.actionType === 'broadcast_message'" v-model="newEvent.message" tone="card" size="body" placeholder="Message to broadcast to players…" />
+          <EventEffectFields
+            v-if="newEvent.actionType === 'effect'"
+            v-model:targets="newEvent.effectTargets"
+            v-model:save-ability="newEvent.effectSaveAbility"
+            v-model:save-dc="newEvent.effectSaveDc"
+            v-model:effects="newEvent.effects"
+          />
         </div>
         <div class="flex items-center gap-3">
           <AppCheckbox
@@ -204,12 +220,17 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import EventEffectFields from "@/components/encounters/EventEffectFields.vue";
+import { describeEffectAction, effectActionOf, eventEffectsError } from "@/components/encounters/eventEffects";
+import { useToast } from "@/composables/useToast";
+import type { AbilityKey, PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type {
   CombatantDef,
   FactionDef,
   EncounterEvent,
   EventTrigger,
   EventAction,
+  EventTargets,
 } from "@/types/encounter.types";
 import type { Monster, MonsterIndexEntry } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
@@ -227,6 +248,7 @@ const props = defineProps<{
   factions: FactionDef[];
 }>();
 
+const toast = useToast();
 const localEvents = ref<EncounterEvent[]>(events.value.map((e) => ({ ...e })));
 
 watch(events, (next) => {
@@ -295,6 +317,7 @@ function eventSummary(event: EncounterEvent): string {
           .join(", ");
       }
       if (a.type === "environment_effect") return `Hazard: ${a.label}`;
+      if (a.type === "effect") return `${event.name}: ${describeEffectAction(a)}`;
       return `Broadcast: "${a.message}"`;
     })
     .join("; ");
@@ -330,8 +353,12 @@ const newEvent = ref({
   round: 2,
   combatant_def_id: "",
   pct: 50,
-  actionType: "spawn_combatants" as "spawn_combatants" | "broadcast_message",
+  actionType: "spawn_combatants" as "spawn_combatants" | "broadcast_message" | "effect",
   message: "",
+  effectTargets: "everyone" as EventTargets,
+  effectSaveAbility: "" as AbilityKey | "",
+  effectSaveDc: 13,
+  effects: [] as PassiveEffect[],
   spawnMonster: "",
   spawnCount: 1,
   spawnFaction: "enemy",
@@ -377,6 +404,14 @@ function buildActions(
         spawns: [{ monster_id: data.spawnMonster, count: data.spawnCount, faction_id: data.spawnFaction }],
       },
     ];
+  } else if (data.actionType === "effect") {
+    const problem = eventEffectsError(data.name, { effects: data.effects, saveAbility: data.effectSaveAbility, saveDc: data.effectSaveDc });
+    if (problem !== null) {
+      errorRef.value = problem;
+      toast.error(problem);
+      return null;
+    }
+    return [effectActionOf({ targets: data.effectTargets, saveAbility: data.effectSaveAbility, saveDc: data.effectSaveDc, effects: data.effects })];
   } else {
     if (!data.message.trim()) {
       errorRef.value = "Broadcast message cannot be empty.";
@@ -416,6 +451,10 @@ function addEvent() {
     pct: 50,
     actionType: "spawn_combatants",
     message: "",
+    effectTargets: "everyone",
+    effectSaveAbility: "",
+    effectSaveDc: 13,
+    effects: [],
     spawnMonster: "",
     spawnCount: 1,
     spawnFaction: "enemy",
@@ -434,8 +473,12 @@ const editEventData = ref({
   round: 2,
   combatant_def_id: "",
   pct: 50,
-  actionType: "spawn_combatants" as "spawn_combatants" | "broadcast_message",
+  actionType: "spawn_combatants" as "spawn_combatants" | "broadcast_message" | "effect",
   message: "",
+  effectTargets: "everyone" as EventTargets,
+  effectSaveAbility: "" as AbilityKey | "",
+  effectSaveDc: 13,
+  effects: [] as PassiveEffect[],
   spawnMonster: "",
   spawnCount: 1,
   spawnFaction: "enemy",
@@ -454,6 +497,10 @@ function startEditEvent(event: EncounterEvent) {
     pct: t.type === "combatant_hp_pct" ? t.pct : 50,
     actionType: (a?.type ?? "spawn_combatants") as typeof editEventData.value.actionType,
     message: a?.type === "broadcast_message" ? a.message : "",
+    effectTargets: a?.type === "effect" ? a.targets : "everyone",
+    effectSaveAbility: a?.type === "effect" && a.save !== null ? a.save.ability : "",
+    effectSaveDc: a?.type === "effect" && a.save !== null ? a.save.dc : 13,
+    effects: a?.type === "effect" ? [...a.effects] : [],
     spawnMonster: a?.type === "spawn_combatants" ? (a.spawns[0]?.monster_id ?? "") : "",
     spawnCount: a?.type === "spawn_combatants" ? (a.spawns[0]?.count ?? 1) : 1,
     spawnFaction: a?.type === "spawn_combatants" ? (a.spawns[0]?.faction_id ?? "enemy") : "enemy",

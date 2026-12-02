@@ -9,6 +9,7 @@ import type { NpcListRow } from "../../types/npc.types.ts";
 import type { Defenses, SrdConditionName } from "../../types/statBlock.types.ts";
 import type { DefenseBlock } from "./creatureDefenses.ts";
 import { boonArmorClass } from "./boons.ts";
+import { armorClassWithEvents } from "./fightEffects.ts";
 import { boxesWithinFiveFeet } from "./terrain/sight.ts";
 
 /**
@@ -38,6 +39,11 @@ export function effectiveArmorClass(c: RunCombatant, sheet?: { ac: number; beast
  * printed AC (a monster's, an NPC's, the form a character is Wild Shaped into) takes them on top. Null when the printed AC has no number.
  */
 export function attackedArmorClass(c: RunCombatant, sheet?: { ac: number; beastAc: string | null }): number | null {
+  const base = armorClassWithoutEvents(c, sheet);
+  return base === null ? null : armorClassWithEvents(base, c);
+}
+
+function armorClassWithoutEvents(c: RunCombatant, sheet?: { ac: number; beastAc: string | null }): number | null {
   if (c.type === "player" && sheet && sheet.beastAc === null) return sheet.ac;
   const printed = monsterArmorClass(effectiveArmorClass(c, sheet));
   return printed === null ? null : printed + boonArmorClass(c.conditions);

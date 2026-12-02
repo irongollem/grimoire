@@ -24,9 +24,7 @@ export interface UseSpellSearchOptions {
 /**
  * Debounced (300ms) dual-table spell name search — the custom `spells` table
  * plus the shared `library_spells` table, both scoped to the active campaign
- * ruleset. Shared by AddInnateSpellDialog and SpeciesSpellGrants so both
- * spell-grant search forms fetch the same narrow column set instead of each
- * maintaining its own byte-identical `select("*")` queryFn.
+ * ruleset. Used by AddInnateSpellDialog.
  */
 export function useSpellSearch(search: MaybeRefOrGetter<string>, options: UseSpellSearchOptions = {}) {
   const { limit = 20, enabled = true } = options;

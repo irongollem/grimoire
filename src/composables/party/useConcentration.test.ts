@@ -1,6 +1,7 @@
 import { defineComponent, h as el } from "vue";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import type { PartyMember } from "@/types/party.types";
 
 const h = vi.hoisted(() => ({
@@ -51,6 +52,11 @@ beforeEach(() => {
   h.features = [];
   h.gear = [];
   h.promptRoll.mockResolvedValue({ total: 12 });
+});
+
+// A roll reads what the fight's events do to the character from a store, which a test of the roll holds empty.
+beforeEach(() => {
+  setActivePinia(createPinia());
 });
 
 describe("rollConcentrationSave", () => {

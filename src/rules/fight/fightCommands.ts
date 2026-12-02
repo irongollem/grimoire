@@ -13,6 +13,7 @@ import { checkFightEvents, fireFightEvent, type FightDeps, type FightResult } fr
 import type { ShownDefense } from "./tactics/shownDefenses.ts";
 import { addDeeds, type ShownDeedDelta } from "./tactics/shownThreat.ts";
 import { joinFight } from "./fightSpawn.ts";
+import { applyPendingCommand, PENDING_COMMAND_TYPES, prunePending, type PendingCommand } from "./fightPending.ts";
 import type { FightEffect, FightState } from "./fightState.ts";
 
 /**
@@ -35,13 +36,16 @@ export type FightOwnCommand =
   /** A defense a blow just showed (#1021): what the fight remembers a creature to resist, be immune to or be vulnerable to. */
   | { type: "show_defense"; instanceId: string; damageType: string; defense: ShownDefense }
   /** A deed the fight just saw (#1021): damage dealt, a spell cast, an attack of one delivery. Adds to `shown_deeds`; adding nothing changes nothing. */
-  | { type: "show_deed"; instanceId: string; deed: ShownDeedDelta };
+  | { type: "show_deed"; instanceId: string; deed: ShownDeedDelta }
+  /** An event that came up waits for the DM (#911 wave 7): ask the players for its saves, record a roll, apply it, skip it, end what it did. */
+  | PendingCommand;
 
 export type FightCommand = EncounterTurnCommand | FightOwnCommand;
 
 /** Every type of the fight's own commands; the edge handler holds its accepted list equal to this at compile time. */
 export const FIGHT_OWN_COMMAND_TYPES = [
   "add_curse", "remove_curse", "set_reveal_state", "add_combatants", "adopt_stats", "fire_event", "check_events", "show_defense", "show_deed",
+  ...PENDING_COMMAND_TYPES,
 ] as const satisfies readonly FightOwnCommand["type"][];
 
 function isOwnCommand(command: FightCommand): command is FightOwnCommand {
@@ -111,6 +115,12 @@ function applyOwn(state: FightState, command: FightOwnCommand, deps: FightDeps):
       return fireFightEvent(state, command.eventId, deps);
     case "check_events":
       return checkFightEvents(state, deps);
+    case "ask_event_saves":
+    case "set_event_result":
+    case "apply_event":
+    case "skip_event":
+    case "end_fight_effect":
+      return { state: applyPendingCommand(state, command), effects: [] };
   }
 }
 
@@ -118,7 +128,14 @@ export function applyFightCommand(state: FightState, command: FightCommand, deps
   if (isOwnCommand(command)) return applyOwn(state, command, deps);
   const { state: turn, events: raised } = reduceEncounterTurn(state, command, deps);
   // The reducer owns the turn's fields; the events and what has fired are the fight's own and ride along.
-  const next: FightState = { ...state, ...turn, events: state.events, eventsFired: state.eventsFired };
+  // A creature the reducer took out of the fight leaves the waiting events with it.
+  const next: FightState = {
+    ...state,
+    ...turn,
+    events: state.events,
+    eventsFired: state.eventsFired,
+    pendingEvents: prunePending(state.pendingEvents, turn.combatants),
+  };
   if (!raised.some((e) => e.type === "check_events")) return { state: next, effects: raised };
   const checked = checkFightEvents(next, deps);
   const effects: FightEffect[] = [...raised, ...checked.effects];

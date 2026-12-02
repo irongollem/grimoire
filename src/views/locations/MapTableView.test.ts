@@ -40,11 +40,12 @@ import MapTableView from "./MapTableView.vue";
 const Fight = defineComponent({ name: "MapTableFight", props: ["encounterId"], template: "<div data-testid='fight' />" });
 const Explore = defineComponent({ name: "MapTableExplore", props: ["placeId"], template: "<div data-testid='explore' />" });
 
+const Presented = defineComponent({ name: "MapTablePresented", template: "<div data-testid='presented' />" });
 const Plain = defineComponent({ name: "MapTablePlainMap", props: ["placeId"], template: "<div data-testid='plain' />" });
 const Picture = defineComponent({ name: "MapTablePicture", props: ["placeId"], template: "<div data-testid='picture' />" });
 
 function mountView() {
-  return mount(MapTableView, { global: { stubs: { MapTableFight: Fight, MapTableExplore: Explore, MapTablePicture: Picture, MapTablePlainMap: Plain } } });
+  return mount(MapTableView, { global: { stubs: { MapTableFight: Fight, MapTableExplore: Explore, MapTablePicture: Picture, MapTablePlainMap: Plain, MapTablePresented: Presented } } });
 }
 
 describe("MapTableView", () => {
@@ -204,5 +205,20 @@ describe("the Table screen routes", () => {
     expect(paths).toContain("/locations/:id/table");
     expect(paths).not.toContain("/encounters/:id/table");
     expect(routes.find((r) => r.path === "/locations/:id/table")?.name).toBe("map-table");
+  });
+
+  describe("what the DM presents (#1299)", () => {
+    it("lies over the map when no fight runs", () => {
+      expect(mountView().find("[data-testid='presented']").exists()).toBe(true);
+    });
+
+    // Bug: a presentation covered a live fight, and the room could not see the map or whose turn it was.
+    it("never covers a live fight", () => {
+      h.running.value = { encounter_id: "e1" };
+      h.fightMap.value = "s1";
+      const w = mountView();
+      expect(w.find("[data-testid='fight']").exists()).toBe(true);
+      expect(w.find("[data-testid='presented']").exists()).toBe(false);
+    });
   });
 });

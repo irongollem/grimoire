@@ -618,41 +618,46 @@ describe("resolveUnenabledSources — unenabled library sources", () => {
   const LIBRARY_SPECIES = {
     id: "sp1",
     name: "Ashen Elf",
-    granted_spells: [{ spell_id: "srd_fireball", spell_name: "Fireball" }],
+    features: { "1": ["t1"] },
   };
+  // The spells a species gives are on its trait rows.
+  const TRAIT_ROW = { id: "t1", user_id: "user-1", campaign_id: null, kind: "species_trait", name: "Fire", mechanics: { grants: { spells: [{ spell_id: "srd_fireball" }] } } };
 
   it("names the content and the source when the target has not enabled it", async () => {
     queueSelect("species", [LIBRARY_SPECIES]);
+    queueSelect("class_features", [TRAIT_ROW]);
     const sources = await loadCopySources({ table: "species", ids: ["sp1"] });
     mocks.selectResponses.set("library_spells", [
       { data: [{ id: "srd_fireball", name: "Fireball", source: "toh", source_title: "Tome of Heroes" }], error: null },
     ]);
     mocks.eqResponses.set("campaign_enabled_sources", [{ data: [{ source_slug: "srd-2014" }], error: null }]);
 
-    const notice = await resolveUnenabledSources("species", sources.sourceRows, "camp-target");
+    const notice = await resolveUnenabledSources(sources.traitRows, "camp-target");
 
     expect(notice).toEqual({ names: ["Fireball"], sources: ["Tome of Heroes"] });
   });
 
   it("says nothing when the target campaign already has that source", async () => {
     queueSelect("species", [LIBRARY_SPECIES]);
+    queueSelect("class_features", [TRAIT_ROW]);
     const sources = await loadCopySources({ table: "species", ids: ["sp1"] });
     mocks.selectResponses.set("library_spells", [
       { data: [{ id: "srd_fireball", name: "Fireball", source: "toh", source_title: "Tome of Heroes" }], error: null },
     ]);
     mocks.eqResponses.set("campaign_enabled_sources", [{ data: [{ source_slug: "toh" }], error: null }]);
 
-    const notice = await resolveUnenabledSources("species", sources.sourceRows, "camp-target");
+    const notice = await resolveUnenabledSources(sources.traitRows, "camp-target");
     expect(notice).toBeNull();
   });
 
   it("does not consult enabled sources at all when copying to all campaigns", async () => {
     queueSelect("species", [LIBRARY_SPECIES]);
+    queueSelect("class_features", [TRAIT_ROW]);
     const sources = await loadCopySources({ table: "species", ids: ["sp1"] });
 
     // "All campaigns" is not a campaign, so there is no enabled-source list
     // that could make this true — the question is not asked rather than guessed.
-    const notice = await resolveUnenabledSources("species", sources.sourceRows, null);
+    const notice = await resolveUnenabledSources(sources.traitRows, null);
     expect(notice).toBeNull();
     expect(mocks.eqCalls).toEqual([]);
     expect(mocks.selectCalls.some((c) => c.table === "library_spells")).toBe(false);
@@ -661,7 +666,7 @@ describe("resolveUnenabledSources — unenabled library sources", () => {
   it("skips both reads entirely when nothing in the selection points at library content", async () => {
     queueSelect("traps", [{ id: "t1", name: "Pit" }]);
     const sources = await loadCopySources({ table: "traps", ids: ["t1"] });
-    const notice = await resolveUnenabledSources("traps", sources.sourceRows, "camp-target");
+    const notice = await resolveUnenabledSources(sources.traitRows, "camp-target");
     expect(notice).toBeNull();
     expect(mocks.eqCalls).toEqual([]);
   });
@@ -674,7 +679,6 @@ describe("copying a species copies its trait rows", () => {
     user_id: "user-1",
     name: "Stoutfolk",
     campaign_id: "camp-a",
-    granted_spells: [],
     features: { "1": ["t1", "official"] },
     subraces: [{ name: "Deep", features: { "1": ["t2"] } }],
   };

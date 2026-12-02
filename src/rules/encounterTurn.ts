@@ -20,6 +20,7 @@ import {
 } from "./conditionDurations.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import { rollAllInitiativeValues } from "./encounterCombatLogic.ts";
+import { withFightEffects } from "./fight/fightEffects.ts";
 import { findFirstActiveIndex, stepTurnIndex } from "./turnOrder.ts";
 import { addDeeds } from "./fight/tactics/shownThreat.ts";
 
@@ -305,7 +306,7 @@ function rechargeAtTurnStart(c: RunCombatant, deps: EncounterTurnDeps, events: E
 /** Re-roll everyone's initiative and hand the turn to the top of the freshly
  *  sorted order, refreshing that combatant's per-turn pools. */
 function reshuffle(state: EncounterTurnState, deps: EncounterTurnDeps, events: EncounterTurnEvent[]): EncounterTurnState {
-  const rolled = rollAllInitiativeValues(state.combatants, state.ruleset, deps.rollD20);
+  const rolled = rollAllInitiativeValues(state.combatants.map((c) => withFightEffects(c, c)), state.ruleset, deps.rollD20);
   let combatants = state.combatants.map((c) => ({ ...c, initiative: rolled.get(c.instance_id) ?? c.initiative }));
   const sorted = sortCombatantsByInitiative(combatants);
   const activeIndex = findFirstActiveIndex(sorted);
@@ -663,6 +664,8 @@ export function reduceEncounterTurn(
         next.combatants = replaceCombatant(next.combatants, { ...first, ...turnCounted(first) });
         next.combatants = runEdge(next.combatants, "start", first.instance_id, events);
       }
+      // An event set for round 1 comes up now, not after the first turn.
+      events.push({ type: "check_events", reason: "turn" });
       return done(next);
     }
     case "next_turn":

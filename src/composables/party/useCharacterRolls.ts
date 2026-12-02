@@ -14,6 +14,7 @@ import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
 import { effectiveAbilityScores, savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useFightEffectsStore } from "@/stores/fightEffects";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
 import { jackOfAllTradesBonus } from "@/rules/skillCheck";
 import type { SaveAbility } from "@/types/statBlock.types";
@@ -29,6 +30,7 @@ import type { PartyMember } from "@/types/party.types";
 export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | undefined>) {
   // Conditions are the table's rules (Exhaustion differs by edition), not the character's build.
   const { ruleset } = useTableRuleset();
+  const fightEffects = useFightEffectsStore();
   const { activeWildshape, beastMonster } = useWildshapeForm(member);
   const { jack, features, level, settled } = useJackOfAllTrades(member);
   // What worn gear does (a Ring of Protection's +1 to saves, noisy armour's Stealth disadvantage), handed to every d20 once.
@@ -52,6 +54,8 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
     level: () => level.value,
     scores: () => effectiveScores.value,
     ruleset: () => ruleset.value,
+    // What the fight's applied events do to this character, held by the player's own phone (never on the sheet).
+    fightEffects: () => fightEffects.forMember(toValue(member)?.id ?? ""),
     gear: () => {
       const m = toValue(member);
       return m ? d20GearOf(wornGearFor(m.id), { ready: isReady.value, shaped: activeWildshape.value !== null }) : {};

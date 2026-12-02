@@ -95,8 +95,9 @@ import { computed, ref, watch } from "vue";
 import type { Spell, SpellOutcome, StructuredSpellEffect } from "@/types/spell.types";
 import { effectsForCast, resolveSpellEffects } from "@/rules/spellEffects";
 import { groupSpellRolls, type ResolvedSpellEffect } from "@/rules/spellEffectRolls";
-import { parseExpression } from "@/lib/dice/dice";
+import { parseExpression, parsedToCounts } from "@/lib/dice/dice";
 import { rollParsed } from "@/lib/dice/roller";
+import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useToast } from "@/composables/useToast";
@@ -121,6 +122,7 @@ const emit = defineEmits<{ close: [] }>();
 const { sendRoll, sendFlavorMessage } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const toast = useToast();
+const { promptRoll } = usePromptedRoll();
 const { ruleset } = useRuleset();
 const targetCount = ref(1);
 const targets = ref<Array<{ id: number; name: string; outcome: SpellOutcome }>>([]);
@@ -242,7 +244,15 @@ async function resolveSelectedPhase() {
       if (!parsed) throw new Error(`Unsupported dice expression: ${group.dice}`);
       const abilityModifier = group.modifier === "spellcasting_ability" ? spellcastingModifier : (group.modifier ?? 0);
       const modifier = parsed.modifier + abilityModifier;
-      const rolled = rollParsed({ ...parsed, modifier });
+      const counts = parsedToCounts(parsed.terms);
+      // The player's own dice, thrown or digital. A flat amount has none to throw, and the prompt has no d3 or subtracted
+      // die, so an expression it cannot hold whole is rolled here. Posted per target below, so the roll itself is silent.
+      const held = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+      const rolled = held === 0 || parsed.terms.some((t) => t.count < 0) || held !== parsed.terms.reduce((sum, t) => sum + t.count, 0)
+        ? rollParsed({ ...parsed, modifier })
+        : await promptRoll({ counts, modifier, label: `${spell.name}: ${group.dice}`, isDamage: true, silent: true });
+      // A prompt closed without faces resolves nothing: no target is told half of the spell.
+      if (rolled === null) return;
       shared.set(group.key, { total: rolled.total, breakdown: rolled.breakdown, modifier });
     }
     const groupOf = new Map<ResolvedSpellEffect, string>();

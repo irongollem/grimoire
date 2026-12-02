@@ -22,6 +22,7 @@
       />
 
       <RunnerDueConditions />
+      <RunnerPendingEvents />
     </template>
 
     <!-- Initiative, and whoever the map has no square for. -->
@@ -108,6 +109,7 @@ import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import RunnerDueConditions from "../RunnerDueConditions.vue";
+import RunnerPendingEvents from "../RunnerPendingEvents.vue";
 import RunnerEntityDetail from "../RunnerEntityDetail.vue";
 import PlayBar from "./PlayBar.vue";
 import PlayInitiativeList from "./PlayInitiativeList.vue";

@@ -108,6 +108,7 @@
             />
           </template>
         </AudienceValueRevealControl>
+        <PresentControl v-if="npc?.id" kind="npc" :id="npc.id" />
         <!-- form= attribute submits the NpcDetail form from outside it -->
         <PageHeaderAction
           type="submit"
@@ -153,6 +154,7 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import type NpcDetailComponent from "@/components/npcs/NpcDetail.vue";
 import NpcDetailModal from "@/components/npcs/NpcDetailModal.vue";
 import NpcDetailMobile from "@/components/npcs/NpcDetailMobile.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import EntitySendMenu from "@/components/common/entity/EntitySendMenu.vue";
 import NpcAlterEgoControl from "@/components/npcs/NpcAlterEgoControl.vue";

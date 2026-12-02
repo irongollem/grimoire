@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerNoticeBoard from "./PlayerNoticeBoard.vue";
 import { board, grellPoster, goatNote, pin, ratsStub } from "./fixtures";
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   info: vi.fn(),
   error: vi.fn(),
+  presented: false,
 }));
 
 vi.mock("vue-router", async (importOriginal) => ({
@@ -18,6 +19,9 @@ vi.mock("vue-router", async (importOriginal) => ({
 }));
 vi.mock("@/composables/noticeBoards/usePlayerNoticeBoards", () => ({
   useTakeNoticePin: () => ({ mutateAsync: mocks.take, isPending: ref(false) }),
+}));
+vi.mock("@/composables/campaign/usePresentation", () => ({
+  useIsPresented: () => computed(() => mocks.presented),
 }));
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ success: mocks.success, info: mocks.info, error: mocks.error, fromError: (e: Error) => e.message }),
@@ -37,7 +41,8 @@ const stubs = {
   },
 };
 
-async function mountBoard(props: Parameters<typeof board>[0] = {}) {
+async function mountBoard(props: Parameters<typeof board>[0] = {}, presented = false) {
+  mocks.presented = presented;
   const w = mount(PlayerNoticeBoard, { props: { board: board(props) }, global: { stubs } });
   await w.get('[data-pin-id="pin-grell"]').trigger("click");
   return w;
@@ -63,13 +68,13 @@ describe("PlayerNoticeBoard take flow", () => {
   });
 
   it("drops the waiting hint once the board is presented", async () => {
-    const w = await mountBoard({ presented_at: "2026-10-15T20:00:00Z" });
+    const w = await mountBoard({}, true);
     expect(w.find("[data-take-hint]").exists()).toBe(false);
   });
 
   it("takes while presented: toast, quest action and the handout opens", async () => {
     mocks.take.mockResolvedValue({ outcome: "taken", taken_by_name: "Aria", quest_id: "q-grell", handout_id: "h-grell" });
-    const w = await mountBoard({ presented_at: "2026-10-15T20:00:00Z" });
+    const w = await mountBoard({}, true);
     const btn = w.findComponent({ name: "AppButton" });
     expect(btn.props("disabled")).toBe(false);
     await btn.trigger("click");
@@ -88,7 +93,7 @@ describe("PlayerNoticeBoard take flow", () => {
 
   it("a notice that carries only a handout does not claim a quest", async () => {
     mocks.take.mockResolvedValue({ outcome: "taken", taken_by_name: "Aria", quest_id: null, handout_id: "h-grell" });
-    const w = await mountBoard({ presented_at: "2026-10-15T20:00:00Z" });
+    const w = await mountBoard({}, true);
     await w.findComponent({ name: "AppButton" }).trigger("click");
     await flushPromises();
     expect(mocks.success).toHaveBeenCalledWith("You took the wanted poster for Grell Ashmantle.", undefined, undefined);
@@ -97,7 +102,7 @@ describe("PlayerNoticeBoard take flow", () => {
 
   it("losing a race is not an error: names the winner and still opens the handout", async () => {
     mocks.take.mockResolvedValue({ outcome: "already_taken", taken_by_name: "Chicory", quest_id: "q-grell", handout_id: "h-grell" });
-    const w = await mountBoard({ presented_at: "2026-10-15T20:00:00Z" });
+    const w = await mountBoard({}, true);
     await w.findComponent({ name: "AppButton" }).trigger("click");
     await flushPromises();
     expect(mocks.info).toHaveBeenCalledWith("Chicory got there first.");
@@ -107,7 +112,7 @@ describe("PlayerNoticeBoard take flow", () => {
 
   it("reports a real failure through the error toast", async () => {
     mocks.take.mockRejectedValue(new Error("Not at the table"));
-    const w = await mountBoard({ presented_at: "2026-10-15T20:00:00Z" });
+    const w = await mountBoard({}, true);
     await w.findComponent({ name: "AppButton" }).trigger("click");
     await flushPromises();
     expect(mocks.error).toHaveBeenCalledWith("Not at the table");

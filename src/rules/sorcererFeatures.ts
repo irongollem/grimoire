@@ -23,6 +23,16 @@ export function sorceryUses(member: Pick<PartyMember, "resources_used">, level: 
   };
 }
 
+/**
+ * Whether a spell is one Innate Sorcery boosts (its +1 save DC and its advantage on spell attacks): a spell of the class row
+ * that grants the sorcery pool (#911 wave 9), by the row's id and never by what the class is called, so a multiclass
+ * character's other spells are not boosted and a custom class that grants the pool is. `spellClassId` is the class row the
+ * spell is cast from, null when the character has no per-class casting to say (a single-class character).
+ */
+export function innateSorceryBoosts(spellClassId: string | null, sorceryClassId: string | null): boolean {
+  return sorceryClassId !== null && (spellClassId === null || spellClassId === sorceryClassId);
+}
+
 export function sorcerousRestorationAmount(level: number, current: number, maximum: number): number {
   if (level < 5) return 0;
   return Math.min(Math.floor(level / 2), Math.max(maximum - current, 0));

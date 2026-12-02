@@ -16,7 +16,6 @@ const board: NoticeBoard = {
   name: "The Notice Board at The Pulled Sugar Inn",
   surface: "cork",
   is_revealed: true,
-  presented_at: null,
   scatter: [],
   created_at: "",
   updated_at: "",

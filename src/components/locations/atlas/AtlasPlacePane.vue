@@ -134,6 +134,7 @@
           through the full edit form.
         -->
         <LocationRevealControl :location="location" />
+        <PresentControl kind="location" :id="location.id" size="sm" />
         <!--
           This place's ambience, on request; it keeps playing after the DM
           selects another place or leaves the Atlas entirely (see
@@ -337,6 +338,7 @@ import AtlasPlacePicture from "@/components/locations/atlas/AtlasPlacePicture.vu
 import AtlasTreeRow from "@/components/locations/atlas/AtlasTreeRow.vue";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import LocationDetailSections from "@/components/locations/place/LocationDetailSections.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import LocationRevealControl from "@/components/locations/place/LocationRevealControl.vue";
 import AtlasSiteLayerBar from "@/components/locations/atlas/AtlasSiteLayerBar.vue";
 import SiteReadinessMeter from "@/components/locations/site/SiteReadinessMeter.vue";

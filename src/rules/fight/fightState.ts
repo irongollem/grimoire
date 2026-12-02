@@ -1,5 +1,5 @@
 import type { DamageType } from "../../types/damage.types.ts";
-import type { EncounterEvent, RunCombatant } from "../../types/encounter.types.ts";
+import type { EncounterEvent, PendingEvent, RunCombatant } from "../../types/encounter.types.ts";
 import type { SaveAbility, SrdConditionName } from "../../types/statBlock.types.ts";
 import type { DefenseApplied } from "../combat/typedDamage.ts";
 import type { DyingOutcome } from "../dying.ts";
@@ -21,6 +21,8 @@ export interface FightState extends EncounterTurnState {
   events: EncounterEvent[];
   /** Ids of the events that have fired. Fire-once events are skipped while listed. */
   eventsFired: string[];
+  /** Events that came up and wait for the DM (#911): asked for, skipped or applied through the commands in `fightCommands`. */
+  pendingEvents: PendingEvent[];
 }
 
 /**

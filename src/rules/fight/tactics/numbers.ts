@@ -46,6 +46,7 @@ import { d20Subject } from "../../d20.ts";
 import { enemyBesideTarget } from "../allies/sneak.ts";
 import type { FactionSides } from "../sides.ts";
 import { autoFailsSave, saveRollMode, savesAgainst } from "../../combat/savingThrow.ts";
+import { effectiveConditions, withFightEffects } from "../fightEffects.ts";
 import type { D20Answer } from "../../../systems/dnd5e/engine/resolve.ts";
 import type { D20Creature, D20Extras } from "../../d20.ts";
 import { boonDie, boonMean } from "../boons.ts";
@@ -181,7 +182,7 @@ function averageOf(parts: readonly DamagePart[], target: RunCombatant, propertie
 
 /** A combatant as the d20 rules see it. */
 function creatureOf(c: RunCombatant, ctx: Pick<NumbersContext, "creatureFor">): D20Creature {
-  return { ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions };
+  return withFightEffects({ ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions }, c);
 }
 
 /** What a d20 answer's added dice average (Bless's d4 is 2.5), signed. */
@@ -297,7 +298,7 @@ interface SpellFound {
 
 /** The chance `target` fails a save of `ability` against `dc`: auto-fail, else the roll, else `UNKNOWN_SAVE_FAIL_CHANCE` when its bonus is not known. */
 function failChanceOf(target: RunCombatant, ability: SaveAbility, dc: number, ctx: NumbersContext, against?: readonly string[]): number {
-  if (autoFailsSave(target.conditions, ability)) return 1;
+  if (autoFailsSave(effectiveConditions(target), ability)) return 1;
   const bonus = ctx.saveBonusOf === undefined ? null : ctx.saveBonusOf(target, ability);
   if (bonus === null) return UNKNOWN_SAVE_FAIL_CHANCE;
   // Only a known bonus can take the d20 answer's bonus (the 2024 Exhaustion penalty, which the target's save pays like any roll)

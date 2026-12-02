@@ -48,6 +48,12 @@ CREATE TABLE public.campaigns (
     party_level smallint,
     table_violence text DEFAULT 'standard'::text NOT NULL,
     open_land_terrain text DEFAULT 'difficult'::text NOT NULL,
+    presented_npc_id uuid,
+    presented_location_id uuid,
+    presented_document_id uuid,
+    presented_notice_board_id uuid,
+    presented_at timestamp with time zone,
+    presents_on_table_screen boolean DEFAULT false NOT NULL,
     CONSTRAINT campaigns_climate_check CHECK ((climate = ANY (ARRAY['polar'::text, 'cold'::text, 'temperate'::text, 'warm'::text, 'tropical'::text, 'arid'::text, 'underground'::text]))),
     CONSTRAINT campaigns_currency_valid CHECK (private.valid_currency(currency)),
     CONSTRAINT campaigns_explore_party_shape CHECK (private.is_explore_party(explore_party)),
@@ -57,6 +63,7 @@ CREATE TABLE public.campaigns (
     CONSTRAINT campaigns_open_land_terrain_check CHECK ((open_land_terrain ~ '^[a-z0-9_]{1,40}$'::text)),
     CONSTRAINT campaigns_party_level_check CHECK (((party_level >= 1) AND (party_level <= 20))),
     CONSTRAINT campaigns_player_sight_check CHECK ((player_sight = ANY (ARRAY['shared'::text, 'own'::text]))),
+    CONSTRAINT campaigns_presents_one CHECK ((num_nonnulls(presented_npc_id, presented_location_id, presented_document_id, presented_notice_board_id) <= 1)),
     CONSTRAINT campaigns_table_shows_check CHECK ((table_shows = ANY (ARRAY['map'::text, 'picture'::text]))),
     CONSTRAINT campaigns_table_violence_check CHECK ((table_violence = ANY (ARRAY['gentle'::text, 'standard'::text, 'grim'::text]))),
     CONSTRAINT campaigns_weather_pins_is_array CHECK ((jsonb_typeof(weather_pins) = 'array'::text))
@@ -84,6 +91,26 @@ CREATE UNIQUE INDEX campaigns_ical_token_idx ON public.campaigns USING btree (ic
 CREATE UNIQUE INDEX campaigns_one_demo_per_user ON public.campaigns USING btree (user_id) WHERE (demo_source IS NOT NULL);
 
 --
+-- Name: campaigns_presented_document_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX campaigns_presented_document_id_idx ON public.campaigns USING btree (presented_document_id) WHERE (presented_document_id IS NOT NULL);
+
+--
+-- Name: campaigns_presented_location_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX campaigns_presented_location_id_idx ON public.campaigns USING btree (presented_location_id) WHERE (presented_location_id IS NOT NULL);
+
+--
+-- Name: campaigns_presented_notice_board_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX campaigns_presented_notice_board_id_idx ON public.campaigns USING btree (presented_notice_board_id) WHERE (presented_notice_board_id IS NOT NULL);
+
+--
+-- Name: campaigns_presented_npc_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX campaigns_presented_npc_id_idx ON public.campaigns USING btree (presented_npc_id) WHERE (presented_npc_id IS NOT NULL);
+
+--
 -- Name: campaigns_single_demo_template; Type: INDEX; Schema: public; Owner: -
 --
 CREATE UNIQUE INDEX campaigns_single_demo_template ON public.campaigns USING btree (demo_template) WHERE demo_template;
@@ -98,6 +125,30 @@ CREATE INDEX campaigns_user_id_idx ON public.campaigns USING btree (user_id);
 --
 ALTER TABLE ONLY public.campaigns
     ADD CONSTRAINT campaigns_current_location_id_fkey FOREIGN KEY (current_location_id) REFERENCES public.locations(id) ON DELETE SET NULL;
+
+--
+-- Name: campaigns campaigns_presented_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaigns
+    ADD CONSTRAINT campaigns_presented_document_id_fkey FOREIGN KEY (presented_document_id) REFERENCES public.scriptorium_documents(id) ON DELETE SET NULL;
+
+--
+-- Name: campaigns campaigns_presented_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaigns
+    ADD CONSTRAINT campaigns_presented_location_id_fkey FOREIGN KEY (presented_location_id) REFERENCES public.locations(id) ON DELETE SET NULL;
+
+--
+-- Name: campaigns campaigns_presented_notice_board_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaigns
+    ADD CONSTRAINT campaigns_presented_notice_board_id_fkey FOREIGN KEY (presented_notice_board_id) REFERENCES public.notice_boards(id) ON DELETE SET NULL;
+
+--
+-- Name: campaigns campaigns_presented_npc_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaigns
+    ADD CONSTRAINT campaigns_presented_npc_id_fkey FOREIGN KEY (presented_npc_id) REFERENCES public.npcs(id) ON DELETE SET NULL;
 
 --
 -- Name: campaigns campaigns_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -179,6 +230,11 @@ CREATE TRIGGER campaigns_review_content_blocklists AFTER UPDATE OF disabled_spec
 -- Name: campaigns campaigns_signal_update; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaigns_signal_update AFTER UPDATE ON public.campaigns REFERENCING NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION private.signal_campaign_row_change();
+
+--
+-- Name: campaigns campaigns_stamp_presentation; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaigns_stamp_presentation BEFORE INSERT OR UPDATE OF presented_npc_id, presented_location_id, presented_document_id, presented_notice_board_id, presented_at ON public.campaigns FOR EACH ROW EXECUTE FUNCTION private.stamp_campaign_presentation();
 
 --
 -- Name: campaigns campaigns_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -284,6 +340,16 @@ COMMENT ON COLUMN public.campaigns.party_level IS 'The level the party has reach
 -- Name: COLUMN campaigns.player_sight; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.campaigns.player_sight IS 'Whether every phone shows what the whole party sees (''shared'') or only its own character''s sight (''own'', for online play) (#1133).';
+
+--
+-- Name: COLUMN campaigns.presented_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaigns.presented_at IS 'When the thing now presented was put in front of the table: stamped by the server, null while nothing is presented. Writing any new value to it presents the same thing again.';
+
+--
+-- Name: COLUMN campaigns.presents_on_table_screen; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaigns.presents_on_table_screen IS 'Whether a presentation also shows on the Table screen. Off until the DM turns it on (#1299).';
 
 --
 -- Name: COLUMN campaigns.table_violence; Type: COMMENT; Schema: public; Owner: -

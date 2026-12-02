@@ -38,14 +38,6 @@
           <TagInput v-model="form.tags" placeholder="humanoid, fey, undead…" />
         </div>
 
-        <!-- Shapeshifter flag -->
-        <AppCheckbox
-          v-model="form.is_shapeshifter"
-          label="Shapeshifter (player can polymorph)"
-          label-tone="muted"
-            label-class="italic"
-        />
-
         <!-- Scope -->
         <CampaignScopeField v-model="form.campaign_id" />
       </div>
@@ -138,7 +130,7 @@
         </div>
 
         <!-- Traits -->
-        <SpeciesTraitSection v-model="form.traits" label="Racial Trait" :ruleset="traitRuleset" />
+        <SpeciesTraitSection v-model="form.traits" label="Racial Trait" leveled :ruleset="traitRuleset" />
 
         <!-- Subraces -->
         <div>
@@ -170,18 +162,10 @@
             </label>
             <RichTextEditor v-model="sub.description" placeholder="Subrace description…" />
             <SpeciesSubraceFields v-model="form.subraces[i]" />
-            <SpeciesTraitSection v-model="sub.traits" label="Subrace Trait" :ruleset="traitRuleset" />
+            <SpeciesTraitSection v-model="sub.traits" label="Subrace Trait" leveled :ruleset="traitRuleset" />
           </div>
           <AppButton variant="link" size="inline-xs" label="+ Add Subrace" @click="addSubrace" />
         </div>
-
-        <!-- Spell Grants -->
-        <SpeciesSpellGrants
-          :grants="form.grantedSpells"
-          :subrace-names="form.subraces.map((sr) => sr.name)"
-          @add="form.grantedSpells.push($event)"
-          @remove="form.grantedSpells.splice($event, 1)"
-        />
       </fieldset>
     </div>
   </div>
@@ -197,11 +181,9 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useCampaignStore } from "@/stores/campaign";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
-import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import SpeciesTraitSection from "@/components/species/SpeciesTraitSection.vue";
-import SpeciesSpellGrants from "@/components/species/SpeciesSpellGrants.vue";
 import SpeciesSubraceFields, { type SubraceStatsForm } from "@/components/species/SpeciesSubraceFields.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -212,7 +194,7 @@ import { useRuleset } from "@/composables/rules/useRuleset";
 import { checkMechanics } from "@/components/features/featureDraft";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
-import { speciesTraitIds, traitDraftOf } from "@/rules/speciesTraits";
+import { speciesTraitIds, traitDraftOf, traitLevelsOf } from "@/rules/speciesTraits";
 import { asiToString, DEFAULT_WALK_SPEED, setSpeedMode, speciesHasWalkSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
 
 const props = defineProps<{ species?: Species | null }>();
@@ -288,10 +270,8 @@ function makeForm(s?: Species | null) {
     })),
     image_url: s?.image_url ?? "",
     focal_point: s?.focal_point ?? null,
-    is_shapeshifter: s?.is_shapeshifter ?? false,
     avg_height: s?.avg_height ?? "",
     avg_weight: s?.avg_weight ?? "",
-    grantedSpells: (s?.granted_spells ?? []).map((g) => ({ ...g })),
     // Editing an existing species keeps whatever scope it already has —
     // including a stored `null` (global), which `s ? s.campaign_id : …`
     // preserves. `s?.campaign_id ?? activeCampaignId.value` would be wrong
@@ -328,9 +308,13 @@ function loadTraitDrafts() {
     if (traitRows.isError.value) saveError.value = "This species' traits could not be loaded, so it cannot be saved. Reload and try again.";
     return;
   }
-  form.traits = traitRows.rowsOf(s.features).map(traitDraftOf);
+  const draftsOf = (map: Species["features"]) => {
+    const levels = traitLevelsOf(map);
+    return traitRows.rowsOf(map).map((row) => traitDraftOf(row, levels.get(row.id)));
+  };
+  form.traits = draftsOf(s.features);
   (s.subraces ?? []).forEach((sr, i) => {
-    if (form.subraces[i]) form.subraces[i].traits = traitRows.rowsOf(sr.features).map(traitDraftOf);
+    if (form.subraces[i]) form.subraces[i].traits = draftsOf(sr.features);
   });
   loaded.value = JSON.parse(JSON.stringify({ traits: form.traits, subraces: form.subraces.map((sr) => sr.traits) }));
   loadedFor.value = s.id;
@@ -442,10 +426,8 @@ async function save() {
         : null,
       image_url: form.image_url || null,
       focal_point: form.focal_point,
-      is_shapeshifter: form.is_shapeshifter,
       avg_height: form.avg_height.trim() || null,
       avg_weight: form.avg_weight.trim() || null,
-      granted_spells: form.grantedSpells,
       campaign_id: form.campaign_id,
       ai_provenance: props.species?.ai_provenance ?? null,
     };
@@ -467,8 +449,7 @@ async function save() {
           prior.subraces
             ? prior.subraces.map(({ features: _features, ...sr }, i) => ({ ...sr, traits: loaded.value?.subraces[i] ?? [] }))
             : null,
-        ) ||
-        !deepEqual(payload.granted_spells, prior.granted_spells);
+        );
       if (contentChanged) payload.ai_provenance = markEdited(prior.ai_provenance);
     }
 

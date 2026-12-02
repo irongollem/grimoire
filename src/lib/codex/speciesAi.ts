@@ -1,5 +1,7 @@
 import { withStatedSenses } from "@/lib/library/traitSenses";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
+import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { AiProvenance } from "@/ai/provenance";
 import { DEFAULT_WALK_SPEED, speciesHasWalkSpeed } from "@/rules/speciesStats";
 import type { RulesetKey } from "@/types/ruleset.types";
@@ -133,6 +135,29 @@ function sanitizeTraits(raw: unknown, max: number): SpeciesTraitDraft[] {
   return out;
 }
 
+/** Words that say a trait is the species' shape-changing: "Shapechanger", "You can change your appearance". */
+const SHAPECHANGE_WORDS = /shape-?\s?(?:chang|shift)|change (?:your|its|their) (?:appearance|form|shape)|polymorph/i;
+
+/**
+ * The generator's `is_shapeshifter` answer, as a species states it now (#911 wave 9): a trait that unlocks the disguise.
+ * The trait the generator wrote in those words carries the effect; with none, one is added.
+ */
+function withDisguiseTrait(traits: SpeciesTraitDraft[]): SpeciesTraitDraft[] {
+  const unlock: PassiveEffect = { kind: "unlocks", system: "disguise" };
+  const own = traits.find((t) => SHAPECHANGE_WORDS.test(`${t.name} ${tiptapToPlainText(t.description)}`));
+  if (own) {
+    return traits.map((t) => (t === own ? { ...t, mechanics: { ...t.mechanics, passive: [...(t.mechanics.passive ?? []), unlock] } } : t));
+  }
+  return [
+    ...traits,
+    {
+      name: "Shapechanger",
+      description: toTiptapJson("You can change your appearance to that of another species."),
+      mechanics: { passive: [unlock] },
+    },
+  ];
+}
+
 function sanitizeSize(raw: unknown): SpeciesSize | null {
   return SPECIES_SIZES.find((s) => s === text(raw).toLowerCase()) ?? null;
 }
@@ -192,7 +217,8 @@ export function speciesInsertFromAi(ai: SpeciesAiResult, ctx: SpeciesDraftContex
     : { ...sanitizedSpeed, walk: DEFAULT_WALK_SPEED };
 
   // A natural armour base the model states becomes a trait that carries it as an `ac_base` effect, where the engine reads it.
-  const traits = sanitizeTraits(ai.traits, MAX_TRAITS);
+  const aiTraits = sanitizeTraits(ai.traits, MAX_TRAITS);
+  const traits = ai.is_shapeshifter === true ? withDisguiseTrait(aiTraits) : aiTraits;
   if (ac !== null && ac >= 10 && ac <= 20) {
     traits.push({
       name: "Natural Armor",
@@ -216,8 +242,6 @@ export function speciesInsertFromAi(ai: SpeciesAiResult, ctx: SpeciesDraftContex
     subraces,
     image_url: ctx.imageUrl ?? null,
     focal_point: null,
-    is_shapeshifter: ai.is_shapeshifter === true,
-    granted_spells: [],
     ruleset: ctx.ruleset,
     campaign_id: ctx.campaignId,
     ai_provenance: ai.ai_provenance ?? null,

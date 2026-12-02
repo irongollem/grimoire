@@ -24,29 +24,8 @@
         size="md"
         @update:model-value="(value) => setRevealed(value === 'shown')"
       />
-      <AppButton
-        v-if="board.is_revealed && !board.presented_at"
-        variant="primary"
-        size="md"
-        :icon="IconCast"
-        label="Present now"
-        tooltip="Opens this board on every player's screen so the table can take notices from it, until you stop presenting."
-        :disabled="presenting.isPending.value"
-        @click="present(true)"
-      />
-      <AppButton
-        v-else-if="board.presented_at"
-        variant="outline"
-        size="md"
-        :icon="IconCast"
-        label="Stop presenting"
-        tooltip="Closes the board on every player's screen. They can still read it from the portal."
-        :disabled="presenting.isPending.value"
-        @click="present(false)"
-      />
-      <span v-if="board.presented_at" class="text-caption font-semibold text-primary" role="status">
-        On every player's screen now
-      </span>
+      <!-- One action for every kind of thing the DM shows the table (#1299); a hidden board cannot be presented. -->
+      <PresentControl kind="noticeBoard" :id="board.id" />
       <AppButton
         variant="outline"
         size="md"
@@ -83,13 +62,13 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import { useAutosave } from "@/composables/useAutosave";
 import {
-  usePresentNoticeBoard,
   useSetNoticeBoardRevealed,
   useUpdateNoticeBoard,
 } from "@/composables/noticeBoards/useNoticeBoards";
-import { IconCast, IconEraser, IconShuffle } from "@/lib/icons";
+import { IconEraser, IconShuffle } from "@/lib/icons";
 import { scatterBoard } from "@/lib/noticeBoard/scatter";
 import type { NoticeBoard, NoticeBoardSurface, NoticePinFace, NoticeScatterPiece } from "@/types/noticeBoard.types";
 
@@ -102,7 +81,6 @@ const { board, pins } = defineProps<{
 const uid = useId();
 const update = useUpdateNoticeBoard();
 const reveal = useSetNoticeBoardRevealed();
-const presenting = usePresentNoticeBoard();
 
 const SURFACE_OPTIONS = [
   { value: "cork", label: "Cork, oak frame" },
@@ -139,9 +117,6 @@ function setSurface(surface: NoticeBoardSurface) {
 }
 function setRevealed(value: boolean) {
   if (value !== board.is_revealed) reveal.mutate({ boardId: board.id, revealed: value });
-}
-function present(value: boolean) {
-  presenting.mutate({ boardId: board.id, present: value });
 }
 // Worked out from the pins as they stand now and stored, so it stays put when a pin moves later; a fresh seed each
 // press, so pressing again re-rolls it.

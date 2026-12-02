@@ -99,6 +99,11 @@ CREATE TRIGGER character_classes_signal_insert AFTER INSERT ON public.character_
 CREATE TRIGGER character_classes_signal_update AFTER UPDATE ON public.character_classes REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('party_members', 'party_member_id');
 
 --
+-- Name: character_classes character_classes_sync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER character_classes_sync_feature_spells AFTER INSERT OR DELETE OR UPDATE OF levels ON public.character_classes FOR EACH ROW EXECUTE FUNCTION private.class_row_syncs_feature_spells();
+
+--
 -- Name: character_classes character_classes_sync_subclass_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER character_classes_sync_subclass_spells AFTER INSERT OR UPDATE OF levels, subclass_name, subclass_definition_id, subclass_variant ON public.character_classes FOR EACH ROW EXECUTE FUNCTION private.character_classes_sync_subclass_spells();

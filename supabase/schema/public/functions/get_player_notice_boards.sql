@@ -22,7 +22,6 @@ begin
              'id', b.id,
              'name', b.name,
              'surface', b.surface,
-             'presented_at', b.presented_at,
              'scatter', b.scatter,
              -- only the places the caller's character may see: an undiscovered place stays undiscovered
              'location_ids', coalesce((select jsonb_agg(lp.location_id)

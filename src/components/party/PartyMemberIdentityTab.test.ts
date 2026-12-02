@@ -111,11 +111,11 @@ describe("PartyMemberIdentityTab edits", () => {
   });
 
   describe("shapeshifter disguise", () => {
-    const shifter = { form: { ...form, species_id: "sp-1" }, isShapeshifter: true, allSpeciesMap: { "sp-9": "Elf" } };
+    const shifter = { form: { ...form, species_id: "sp-1" }, canDisguise: true, allSpeciesMap: { "sp-9": "Elf" } };
 
     it("only a shapeshifter with a species gets the disguise controls", () => {
       expect(mountTab("", 1, shifter).text()).toContain("Disguise");
-      expect(mountTab("", 1, { ...shifter, isShapeshifter: false }).text()).not.toContain("Disguise");
+      expect(mountTab("", 1, { ...shifter, canDisguise: false }).text()).not.toContain("Disguise");
       expect(mountTab("", 1, { ...shifter, form: form }).text()).not.toContain("Disguise");
     });
 

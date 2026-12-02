@@ -35,6 +35,7 @@ Beside the name, each button does one job:
 | Button | What it is for |
 | --- | --- |
 | **Reveal** (the eye) | Who among the players sees this place, and which parts of it (see Sharing a location with players, below). |
+| **Present to the table** | Puts this place in front of the players who already have it, as a card on their screens, until you press **Stop** (a card stays on a phone until its player closes it). Greyed out until a player has the place. |
 | **Explore** | Sites only: run the place at the table, room by room. |
 | **Details** | What the place is: name, type, sigil, parent, tags, era, ambience, description, player summary. It saves as you type; **Done** closes it. |
 

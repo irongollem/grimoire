@@ -26,8 +26,9 @@ import type { PartyMember } from "@/types/party.types";
  * features by `useFeaturesByIds` (no edition filter), so a table that names a
  * feature always finds it.
  */
-export function useCharacterFeatures(member: Ref<PartyMember>) {
-  const memberId = computed(() => member.value.id);
+export function useCharacterFeatures(member: Ref<PartyMember | null>) {
+  // A surface that has not found its character yet (a picker resolving it) gets nothing granted, and asks nothing.
+  const memberId = computed(() => member.value?.id ?? null);
   const classesQuery = useCharacterClasses(memberId);
   const defs = useClassDefinitionsByIds(() => classesQuery.data.value);
 
@@ -39,47 +40,50 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
   );
 
   // The character's species and subrace grant their trait rows beside the classes' features (#911 wave 3a).
-  const { data: speciesById } = useSpeciesByIds(() => [member.value.species_id]);
+  const { data: speciesById } = useSpeciesByIds(() => [member.value?.species_id]);
   const speciesInput = computed(() =>
-    speciesInputOf(member.value.species_id ? speciesById.value.get(member.value.species_id) : null, member.value.subrace),
+    speciesInputOf(member.value?.species_id ? speciesById.value.get(member.value.species_id) : null, member.value?.subrace),
   );
 
   // ...and so does the background its feature row (#911 wave 3b).
-  const { data: backgroundById } = useBackgroundsByIds(() => [member.value.background_id]);
+  const { data: backgroundById } = useBackgroundsByIds(() => [member.value?.background_id]);
   const backgroundInput = computed(() =>
-    backgroundInputOf(member.value.background_id ? backgroundById.value.get(member.value.background_id) : null),
+    backgroundInputOf(member.value?.background_id ? backgroundById.value.get(member.value.background_id) : null),
   );
 
-  const featureIds = computed(() => featureIdsNeeded(classInputs.value, member.value.class_choices, speciesInput.value, backgroundInput.value));
+  const featureIds = computed(() =>
+    member.value === null ? [] : featureIdsNeeded(classInputs.value, member.value.class_choices, speciesInput.value, backgroundInput.value),
+  );
   const featuresQuery = useFeaturesByIds(featureIds);
   const featuresById = computed(() => new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])));
 
   const granted = computed(() =>
-    grantedFeatures({
-      classes: classInputs.value,
-      species: speciesInput.value,
-      background: backgroundInput.value,
-      featuresById: featuresById.value,
-      classChoices: member.value.class_choices,
-      levelChoices: member.value.level_choices,
-      characterLevel: levelsSpent.value,
-    }),
+    member.value === null
+      ? []
+      : grantedFeatures({
+          classes: classInputs.value,
+          species: speciesInput.value,
+          background: backgroundInput.value,
+          featuresById: featuresById.value,
+          classChoices: member.value.class_choices,
+          levelChoices: member.value.level_choices,
+          characterLevel: levelsSpent.value,
+        }),
   );
 
-  const pools = computed(() => resourcePools(granted.value, poolContextOf(member.value, levelsSpent.value)));
+  const pools = computed(() =>
+    member.value === null ? [] : resourcePools(granted.value, poolContextOf(member.value, levelsSpent.value)),
+  );
 
   // The granting class's spell save DC and attack, for an effect that says "spell" (matched by class name).
   const spellcasting = computed(() =>
-    computeSpellcastingByClass(
-      member.value,
-      classesQuery.data.value ?? [],
-      defs.definitions.value,
-      member.value.ruleset,
-    ),
+    member.value === null
+      ? []
+      : computeSpellcastingByClass(member.value, classesQuery.data.value ?? [], defs.definitions.value, member.value.ruleset),
   );
 
   const actions = computed(() => actionsByActivation(granted.value, levelsSpent.value));
-  const activeToggles = computed(() => activeTogglesOf(member.value.class_choices));
+  const activeToggles = computed(() => member.value === null ? new Set<string>() : activeTogglesOf(member.value.class_choices));
 
   function riders(attack: AttackShape, slotLevel?: number) {
     return damageRidersFor(granted.value, attack, activeToggles.value, slotLevel);

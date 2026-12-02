@@ -12,7 +12,7 @@
     </div>
     <div class="flex items-center gap-2 px-3 py-2">
       <p class="min-w-0 flex-1 truncate text-heading-xs font-semibold text-foreground">{{ board.name }}</p>
-      <NoticeBoardStateChip v-if="board.presented_at !== null" state="presenting" label="Presenting now" />
+      <NoticeBoardStateChip v-if="presented" state="presenting" label="Presenting now" />
       <EntityNewDot :is-new="isNew" title="New" />
     </div>
   </RouterLink>
@@ -26,9 +26,11 @@ import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import NoticeBoardPin from "@/components/noticeBoard/NoticeBoardPin.vue";
 import NoticeBoardStateChip from "@/components/noticeBoard/NoticeBoardStateChip.vue";
 import NoticeBoardSurface from "@/components/noticeBoard/NoticeBoardSurface.vue";
+import { useIsPresented } from "@/composables/campaign/usePresentation";
 import { inReadingOrder } from "@/lib/noticeBoard/readingOrder";
 import type { PlayerNoticeBoard } from "@/types/noticeBoard.types";
 
 const { board, isNew = false } = defineProps<{ board: PlayerNoticeBoard; isNew?: boolean }>();
+const presented = useIsPresented("noticeBoard", () => board.id);
 const pins = computed(() => inReadingOrder(board.pins));
 </script>

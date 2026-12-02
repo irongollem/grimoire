@@ -54,7 +54,7 @@ function answerWith(combatants: RunCombatant[], over: Partial<FightAnswer["state
     batchId: "b",
     answer: {
       applied: true, version: 1, is_running: false, ended_at: null,
-      state: { combatants_live: combatants, current_round: 0, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], ...over },
+      state: { combatants_live: combatants, current_round: 0, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [], ...over },
       effects: [], effectFailures: [],
     },
   };
