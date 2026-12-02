@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMechanics } from "../../src/rules/features/mechanics.ts";
+import { OTHERS_NAMES } from "../../src/test/othersNames.ts";
 import { FEATS, allRows, featsSql } from "./feats.ts";
 
 const rows = allRows();
@@ -12,8 +13,12 @@ describe("Grimoire Options feats (#1296)", () => {
 
   // The authoring rule the issue sets: no named characters, places or books, and nothing that says where else it appears.
   it("names no one else's characters, places or books", () => {
-    const words = /tasha|xanathar|mordenkainen|bigby|tenser|evard|leomund|otiluke|forgotten realms|faer[uû]n|eberron|ravnica|wizards of the coast|\bwotc\b|player'?s handbook|\bphb\b|\btcoe\b|\bxgte\b/i;
-    for (const row of rows) expect(`${row.name} ${row.description}`).not.toMatch(words);
+    // Our own book cites no book at all, the core rules included, so it adds those to the shared list.
+    const books = /player'?s handbook|\bphb\b/i;
+    for (const row of rows) {
+      expect(`${row.name} ${row.description}`).not.toMatch(OTHERS_NAMES);
+      expect(`${row.name} ${row.description}`).not.toMatch(books);
+    }
   });
 
   // Bug caught: two rows with one record key, so the insert skips the second and a 2024 table never sees its feat.

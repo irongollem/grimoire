@@ -1,0 +1,54 @@
+-- #1296 wave 2: alternative class features.
+--
+-- 1. The optional rule `tashas_optional_features` is now `alternative_class_features`: the registry's key no longer
+--    names another publisher's book. A campaign's choice is stored per row in campaign_rules.rule_key, so every stored
+--    row moves to the new key here, in the same change that renames it in the code; nothing reads the old key after
+--    this. A backup taken earlier is translated when it is restored (src/lib/campaign/legacyRuleKeys.ts).
+--
+-- 2. Grimoire Options gains the 2014 class features a character may take in place of one their class gives:
+--    Deft Explorer, Favored Foe, Primal Awareness and Nature's Veil (Ranger) and Blessed Strikes (Cleric). Each is a
+--    class_features row with mechanics.replaces and replaces_class (#1286), written from what it does
+--    (scripts/grimoire-options/swaps.ts generates the insert below).
+--
+-- One fact, one place:
+--   Where does it live today? The swaps exist nowhere official; one DM's own Primal Awareness row stays theirs.
+--   Why no existing table? They are features, so they are class_features rows, the shape the engine already reads.
+--   What does it replace? The rule key is renamed in place, not copied; no table or column is added.
+
+update public.campaign_rules
+   set rule_key = 'alternative_class_features'
+ where rule_key = 'tashas_optional_features';
+
+-- A spell a feat grants outright is named by its library id, which a database without the library (a fresh replay, CI) lacks:
+-- such a grant is left out rather than written dangling (supabase/checks/content_integrity.sql). Production has every one.
+create or replace function pg_temp.known_spells(m jsonb) returns jsonb language sql stable as $$
+  select case
+    when jsonb_typeof(m #> '{grants,spells}') is distinct from 'array' then m
+    else coalesce(
+      (select jsonb_set(m, '{grants,spells}', jsonb_agg(g.value order by g.ordinality))
+         from jsonb_array_elements(m #> '{grants,spells}') with ordinality g
+        where exists (select 1 from public.library_spells s where s.id = g.value ->> 'spell_id')
+       having count(*) > 0),
+      m #- '{grants,spells}')
+  end
+$$;
+
+-- An alternative stands in for a feature an official 2014 row has. A database without the library (a fresh replay, CI)
+-- has none of them, so the option is left out there rather than written pointing at nothing (content_integrity.sql).
+insert into public.class_features
+  (name, kind, ruleset, conceptual_key, source, source_document_key, source_record_key, mechanics, description, provenance)
+select v.name, 'feature', '2014', v.conceptual_key, 'grimoire-options', 'grimoire-options', v.source_record_key, pg_temp.known_spells(v.mechanics), v.description,
+       jsonb_build_object('document', jsonb_build_object('key', 'grimoire-options', 'publisher', jsonb_build_object('name', 'Dungeon Grimoire')))
+  from (values
+  ('Deft Explorer', 'deft_explorer', 'grimoire-options_deft_explorer_2014', '{"choices":[{"key":"deft_explorer_expertise","label":"Deft Explorer expertise","pick":{"kind":"expertise","thieves_tools":false},"count":{"kind":"known","values":{"1":1}},"replace_on_level_up":false}],"passive":[{"kind":"speed","mode":"walk","op":"add","value":[{"kind":"by_level","values":{"1":0,"6":5}}]}],"uses":{"key":"deft_explorer_tireless","label":"Tireless","amount":{"kind":"by_level","values":{"1":0,"10":4,"13":5,"17":6}},"recharge":"long","pool":false},"replaces":"natural_explorer","replaces_class":"Ranger"}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"No single stretch of country raised you. You learned the road by walking it, and each year on it makes you harder to stop."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"1st level: two more languages of your choice, and expertise in one skill you are already proficient in (double your proficiency bonus on checks with it)."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"6th level: +5 feet of walking speed, and you climb and swim as fast as you walk."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"10th level: spend an action for 1d8 + your Wisdom modifier temporary hit points (at least 1), as many times between long rests as your proficiency bonus. Every short rest also takes one level of exhaustion off you."}]}]}]}]}'),
+  ('Favored Foe', 'favored_foe', 'grimoire-options_favored_foe_2014', '{"uses":{"key":"favored_foe","label":"Favored Foe","amount":{"kind":"proficiency"},"recharge":"long","pool":false},"scaling":{"label":"Favored Foe","values":{"1":"1d4","6":"1d6","14":"1d8"}},"riders":[{"label":"Favored Foe","dice":{"kind":"scaling"},"applies_to":"weapon","once_per_turn":true}],"replaces":"favored_enemy","replaces_class":"Ranger"}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"You don''t spend years studying one kind of enemy. You choose the one in front of you, and it learns what that means."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Land an attack roll on a creature and you may mark it. It stays marked for up to a minute while you hold your focus on it, exactly as you would hold a concentration spell."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Once a turn, when your attack damages the marked creature, roll one more die of the same damage type: a d4, a d6 from 6th level, a d8 from 14th."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Marks between long rests: your proficiency bonus."}]}]}]}]}'),
+  ('Primal Awareness', 'primal_awareness', 'grimoire-options_primal_awareness_2014', '{"grants":{"spells":[{"spell_id":"srd_srd_speak_with_animals","level":3,"casting_ability":"wis","free_cast":{"uses":1,"resets_on":"long_rest"}},{"spell_id":"srd_srd_speak_with_plants","level":9,"casting_ability":"wis","free_cast":{"uses":1,"resets_on":"long_rest"}},{"spell_id":"srd_srd_locate_creature","level":13,"casting_ability":"wis","free_cast":{"uses":1,"resets_on":"long_rest"}},{"spell_id":"srd_srd_commune_with_nature","level":17,"casting_ability":"wis","free_cast":{"uses":1,"resets_on":"long_rest"}}]},"replaces":"primeval_awareness","replaces_class":"Ranger"}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"The wild has many tongues, and as you grow you come to speak more of them."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Spells that join your ranger spells: speak with animals at 3rd level, speak with plants at 9th, locate creature at 13th, commune with nature at 17th. Each is always prepared and does not count against the ranger spells you know."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Each of them has one free casting, no slot needed, back after a long rest. Your spell slots can cast them too."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"At 5th level the spell beast sense, which lets you borrow an animal''s senses, belongs here as well. Grimoire''s open spell lists do not carry it, so a table that uses it adds it to the character''s spells by hand."}]}]}]}]}'),
+  ('Nature''s Veil', 'natures_veil', 'grimoire-options_natures_veil_2014', '{"activation":"bonus_action","uses":{"key":"natures_veil","label":"Nature''s Veil","amount":{"kind":"proficiency"},"recharge":"long","pool":false},"replaces":"hide_in_plain_sight","replaces_class":"Ranger"}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Leaf, mist and shadow close around you at a thought."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Bonus action: you are invisible until your next turn begins."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Uses between long rests: your proficiency bonus."}]}]}]}]}'),
+  ('Blessed Strikes', 'blessed_strikes', 'grimoire-options_blessed_strikes_divine_strike_2014', '{"riders":[{"label":"Blessed Strikes","dice":{"kind":"fixed","expression":"1d8"},"damage_type":"radiant","applies_to":"weapon","once_per_turn":true},{"label":"Blessed Strikes","dice":{"kind":"fixed","expression":"1d8"},"damage_type":"radiant","applies_to":"spell","once_per_turn":true}],"replaces":"divine_strike","replaces_class":"Cleric"}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Whatever your domain, your god''s favour now rides on both your blade and your cantrips."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"One extra 1d8 radiant damage a turn: add it to a weapon attack or a cantrip that has just damaged a creature."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Taken at 8th level, in place of the Divine Strike or the Potent Spellcasting your domain would give you."}]}]}]}]}'),
+  ('Blessed Strikes', 'blessed_strikes', 'grimoire-options_blessed_strikes_potent_spellcasting_2014', '{"riders":[{"label":"Blessed Strikes","dice":{"kind":"fixed","expression":"1d8"},"damage_type":"radiant","applies_to":"weapon","once_per_turn":true},{"label":"Blessed Strikes","dice":{"kind":"fixed","expression":"1d8"},"damage_type":"radiant","applies_to":"spell","once_per_turn":true}],"replaces":"potent_spellcasting","replaces_class":"Cleric"}'::jsonb, '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Whatever your domain, your god''s favour now rides on both your blade and your cantrips."}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"One extra 1d8 radiant damage a turn: add it to a weapon attack or a cantrip that has just damaged a creature."}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Taken at 8th level, in place of the Divine Strike or the Potent Spellcasting your domain would give you."}]}]}]}]}')
+  ) as v(name, conceptual_key, source_record_key, mechanics, description)
+ where not exists (select 1 from public.class_features f
+                    where f.user_id is null and f.source_document_key = 'grimoire-options' and f.source_record_key = v.source_record_key)
+   and exists (select 1 from public.class_features t
+                where t.user_id is null and t.kind = 'feature' and t.ruleset = '2014'
+                  and t.conceptual_key = v.mechanics ->> 'replaces' and not (t.mechanics ? 'replaces'));

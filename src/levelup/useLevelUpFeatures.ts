@@ -1,5 +1,6 @@
 import { computed, type ComputedRef, type Ref } from "vue";
 import { useAllFeatures, useFeaturesByIds } from "@/composables/rules/useFeatures";
+import { useSwapCandidates } from "@/composables/rules/useSwapCandidates";
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import { useWildShapeCandidates } from "@/composables/monsters/useWildShapeCandidates";
 import { wildShapeRulesFor } from "@/rules/wildshape";
@@ -25,7 +26,6 @@ import {
   type SwapOffer,
 } from "@/rules/features/levelUpChoices";
 import { isFightingStyleChoice } from "@/rules/features/fightingStyle";
-import { parseMechanics } from "@/rules/features/mechanics";
 import type { PrerequisiteCharacter } from "@/rules/features/prerequisites";
 import { dueKey, entryTakesFeat, type ChoiceValue } from "@/components/features/choiceValue";
 import type { ClassFeature } from "@/types/feature.types";
@@ -90,7 +90,7 @@ export interface LevelUpFeaturesInput {
   /** Whether the class being levelled has a spellcasting progression; decides how a feature's spell pick is stored. */
   classHasSpellcasting: ComputedRef<boolean>;
   armorProficiencies: ComputedRef<PrerequisiteCharacter["armorProficiencies"]>;
-  tashasOn: ComputedRef<boolean>;
+  alternativeFeaturesOn: ComputedRef<boolean>;
   values: Ref<Record<string, ChoiceValue>>;
   /** Replaced conceptual key -> replacement feature id, for the swaps taken. */
   swapPicks: Ref<Record<string, string>>;
@@ -110,6 +110,7 @@ const emptyFeatures: ClassFeature[] = [];
  */
 export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
   const { data: allFeatures } = useAllFeatures();
+  const swapCandidateRows = useSwapCandidates();
   const { options: metamagic } = useMetamagicOptions();
   const { weapons: masteryWeapons, idByName, nameById } = useMasteryWeapons(input.weaponProficiencies);
 
@@ -190,17 +191,14 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
   const due = computed<DueChoice[]>(() => choicesDue(dueInput(grantedAfter.value, withSwaps.value)));
 
   const swapOffers = computed<SwapOffer[]>(() => {
-    const candidates = (allFeatures.value ?? emptyFeatures)
-      .map((f) => ({ ...f, mechanics: parseMechanics(f.mechanics).mechanics }))
-      .filter((f) => f.mechanics.replaces !== undefined);
     return swapsOffered({
-      candidates,
+      candidates: swapCandidateRows.value,
       granted: grantedPlain.value,
       className: input.className.value,
       fromLevel: input.classLevel.value - 1,
       toLevel: input.classLevel.value,
       classChoices: baseChoices.value,
-      optionalRuleOn: input.tashasOn.value,
+      optionalRuleOn: input.alternativeFeaturesOn.value,
       ruleset: input.ruleset.value,
     });
   });

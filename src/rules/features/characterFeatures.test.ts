@@ -162,7 +162,7 @@ describe("grantedFeatures", () => {
   });
 });
 
-describe("Tasha's swaps", () => {
+describe("alternative class feature swaps", () => {
   const prim = { ...feature("prim", "Primeval Awareness", {}), conceptual_key: "primeval_awareness" } as ClassFeature;
   const natural = feature("natural", "Primal Awareness", { replaces: "primeval_awareness" });
   const ranger = klass({ className: "Ranger", levels: 3, classMap: { "3": ["prim", "natural"] } });

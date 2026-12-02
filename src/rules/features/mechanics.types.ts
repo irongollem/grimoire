@@ -387,8 +387,8 @@ export type FeatureMechanics = {
   passive?: PassiveEffect[];
   /**
    * An optional feature that may be taken instead of another of the same
-   * class (Tasha's swaps), named by that feature's `conceptual_key`. Offered
-   * only when the table enables `tashas_optional_features`.
+   * class (an alternative class feature), named by that feature's `conceptual_key`. Offered
+   * only when the table enables `alternative_class_features`.
    */
   replaces?: string;
   /** The class whose feature `replaces` names: the same key exists on several classes (`fighting-style`). Set together with `replaces`. */

@@ -175,7 +175,7 @@ export function featureIdsNeeded(
   }
   for (const id of featIdsOf(classChoices)) ids.add(id);
   for (const id of grantedFeatureIdsOf(classChoices)) ids.add(id);
-  // A Tasha's replacement sits in no class map, so its id is only known from the swap record.
+  // An alternative feature sits in no class map, so its id is only known from the swap record.
   for (const id of Object.values(swapsOf(classChoices))) ids.add(id);
   return [...ids];
 }

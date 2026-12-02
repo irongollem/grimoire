@@ -10,6 +10,7 @@ import {
   choicesDue,
   optionsFor,
   swapsAvailableOnSheet,
+  swapCandidates,
   swapsOffered,
   swapsTakenOnSheet,
   withSwap,
@@ -362,5 +363,27 @@ describe("optionsFor spell picks", () => {
   });
   it("narrows to the variant's list", () => {
     expect(optionsFor(pick, ctx({ spells, spellListVariant: "Wizard" })).map((o) => o.value)).toEqual(["s4", "s1"]);
+  });
+});
+
+describe("swapCandidates", () => {
+  const row = (id: string, user_id: string | null, book: string | null, mechanics: object) =>
+    ({ id, name: id, kind: "feature", user_id, source_document_key: book, conceptual_key: id, mechanics }) as unknown as ClassFeature;
+  const replaces = { replaces: "favored_enemy", replaces_class: "Ranger" };
+
+  // Bug caught: a table that never enabled Grimoire Options was offered its alternatives whenever the rule was on (#1296).
+  it("offers an official alternative only from a book the table has enabled", () => {
+    const official = row("foe", null, "grimoire-options", replaces);
+    expect(swapCandidates([official], ["grimoire-options"]).map((f) => f.id)).toEqual(["foe"]);
+    expect(swapCandidates([official], ["srd-2014"])).toEqual([]);
+  });
+
+  // Bug caught: the book gate hid a DM's own alternative, which has no book to enable.
+  it("always offers the table's own alternative", () => {
+    expect(swapCandidates([row("mine", "dm", null, replaces)], []).map((f) => f.id)).toEqual(["mine"]);
+  });
+
+  it("offers nothing that replaces nothing", () => {
+    expect(swapCandidates([row("plain", null, "grimoire-options", {})], ["grimoire-options"])).toEqual([]);
   });
 });
