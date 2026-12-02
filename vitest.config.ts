@@ -12,6 +12,10 @@ import path from "node:path";
 // infra/**: the Cloudflare Worker is plain JS with no build step and no
 // staging environment — a mistake in it is a site-wide broken-asset event,
 // so it is unit-tested here against fakes for the R2 binding and the origin.
+// The promo pipeline (scripts/promo) is the maintainer's own video tooling, run by hand and kept in source control only: no test of
+// it runs here or in CI, and nothing in the app imports it (the maintainer, 2 Dec 2026). Run its tests with `npm run promo:test`.
+const NOT_RUN = ["scripts/promo/**"];
+
 const TEST_FILES = [
   "src/**/*.{test,spec}.ts",
   "scripts/**/*.{test,spec}.ts",
@@ -81,7 +85,7 @@ export default defineConfig({
     },
     // Removes Web Animations from the test DOM — see the file for why.
     setupFiles: ["./vitest.setup.ts"],
-    exclude: ["node_modules", "dist", ".vercel"],
+    exclude: ["node_modules", "dist", ".vercel", ...NOT_RUN],
     // Explicit imports from "vitest" — no `globals: true` so TypeScript
     // doesn't need `"vitest/globals"` in tsconfig types.
     globals: false,
@@ -118,7 +122,7 @@ export default defineConfig({
           name: "node",
           environment: "node",
           include: TEST_FILES,
-          exclude: DOM_TEST_FILES,
+          exclude: [...DOM_TEST_FILES, ...NOT_RUN],
         },
       },
     ],
