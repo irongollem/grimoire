@@ -8,6 +8,7 @@ import { songs } from "./songs.ts";
 import { songsShort } from "./songs-short.ts";
 import { handoutsDm } from "./handouts-dm.ts";
 import { handoutsPlayer } from "./handouts-player.ts";
+import { mapTable } from "./map-table.ts";
 import { sessionDm } from "./session-dm.ts";
 import { sessionPlayer } from "./session-player.ts";
 import { sheetsDm } from "./sheets-dm.ts";
@@ -21,4 +22,4 @@ import { ytScriptorium } from "./yt-scriptorium.ts";
 import { ytSheets } from "./yt-sheets.ts";
 
 /** Every episode the recorder knows, by id. */
-export const EPISODES: Episode[] = [workshopDm, workshopPlayer, sheetsPlayer, sheetsDm, sessionDm, sessionPlayer, combatDm, combatPlayer, questsDm, questsPlayer, songs, songsShort, illuminator, handoutsDm, handoutsPlayer, ytGettingStarted, ytCombat, ytSheets, ytSession, ytScriptorium];
+export const EPISODES: Episode[] = [workshopDm, workshopPlayer, sheetsPlayer, sheetsDm, sessionDm, sessionPlayer, combatDm, combatPlayer, questsDm, questsPlayer, songs, songsShort, illuminator, handoutsDm, handoutsPlayer, mapTable, ytGettingStarted, ytCombat, ytSheets, ytSession, ytScriptorium];

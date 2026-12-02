@@ -49,6 +49,48 @@ describe("useAnchoredPopover", () => {
   }
   const press = (target: Element) => target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
 
+  it("stays open while a panel opened from inside it is used, though that panel hangs from body", async () => {
+    const onDismiss = vi.fn();
+    const w = await opened(onDismiss);
+    const nested = document.createElement("div");
+    nested.setAttribute("data-nested-popover", "");
+    const option = nested.appendChild(document.createElement("button"));
+    document.body.append(nested);
+    press(option);
+    expect(onDismiss).not.toHaveBeenCalled();
+    nested.remove();
+    w.unmount();
+  });
+
+  // Bug: Escape in the mixer's effect picker closed the mixer with it.
+  it("closes only the last panel opened on Escape, then the one before it", async () => {
+    const outer = vi.fn();
+    const inner = vi.fn();
+    const first = await opened(outer);
+    const second = await opened(inner);
+    const escape = async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      await nextTick();
+    };
+    await escape();
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    await escape();
+    expect(outer).toHaveBeenCalledTimes(1);
+    first.unmount();
+    second.unmount();
+  });
+
+  it("gives Escape back when the last panel is unmounted while open", async () => {
+    const outer = vi.fn();
+    const first = await opened(outer);
+    const second = await opened(() => {});
+    second.unmount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(outer).toHaveBeenCalledTimes(1);
+    first.unmount();
+  });
+
   it("dismisses on a press outside, but not on the panel or on the trigger that toggles it", async () => {
     const onDismiss = vi.fn();
     const w = await opened(onDismiss);

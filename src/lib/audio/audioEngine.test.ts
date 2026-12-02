@@ -88,8 +88,9 @@ class FakeAudioNode {
     return dest;
   }
 
-  disconnect(): void {
-    this.connections = [];
+  /** With no argument every connection goes; with a destination only that one, as in a browser. */
+  disconnect(dest?: FakeAudioNode): void {
+    this.connections = dest ? this.connections.filter((c) => c !== dest) : [];
   }
 }
 
@@ -113,10 +114,21 @@ class FakeBiquadFilterNode extends FakeAudioNode {
   type = "lowpass";
   frequency: FakeAudioParam;
   Q: FakeAudioParam;
+  /** Peaking gain in dB. */
+  gain: FakeAudioParam;
   constructor(clock: { currentTime: number }) {
     super();
     this.frequency = new FakeAudioParam(clock, 350);
     this.Q = new FakeAudioParam(clock, 1);
+    this.gain = new FakeAudioParam(clock, 0);
+  }
+}
+
+class FakeDelayNode extends FakeAudioNode {
+  delayTime: FakeAudioParam;
+  constructor(clock: { currentTime: number }) {
+    super();
+    this.delayTime = new FakeAudioParam(clock, 0);
   }
 }
 
@@ -156,6 +168,7 @@ class FakeAudioContext {
   sources: FakeMediaElementSource[] = [];
   convolvers: FakeConvolverNode[] = [];
   panners: FakeStereoPannerNode[] = [];
+  delays: FakeDelayNode[] = [];
   /** Counts IR construction so a test can prove the cache actually caches. */
   buffersCreated = 0;
   private wrapped = new WeakSet<HTMLAudioElement>();
@@ -178,6 +191,12 @@ class FakeAudioContext {
   createGain(): FakeGainNode {
     const node = new FakeGainNode(this);
     this.gains.push(node);
+    return node;
+  }
+
+  createDelay(): FakeDelayNode {
+    const node = new FakeDelayNode(this);
+    this.delays.push(node);
     return node;
   }
 
@@ -946,6 +965,281 @@ describe("audioEngine", () => {
 
       expect(afterFirstCave).toBeGreaterThan(afterGraph); // built once
       expect(ctx.buffersCreated).toBe(afterFirstCave);    // and then reused
+    });
+  });
+
+  describe("kettle (a preset with a body)", () => {
+    // The recipe the maintainer approved by ear, as an ffmpeg chain (numbers written out here on purpose, not read from the
+    // engine): highpass 80; peaking 620 Hz Q3 +9 dB; peaking 1700 Hz Q4 +6 dB; highpass 230;
+    // aecho=0.8:0.75:7|13|21:0.5|0.36|0.24; lowpass 2600 Q1.1; reverb send 0.16 with a 0.6 s tail.
+    // aecho scales the direct sound by 0.8 x 0.75 = 0.6 and each echo by decay x 0.75 = 0.375, 0.27, 0.18 (measured on an
+    // impulse with ffmpeg). A BiquadFilterNode takes lowpass/highpass Q in dB: 1.1 is 0.83 dB, 0.707 is -3.01 dB.
+    const BUTTERWORTH_DB = -3.0103;
+
+    /** The body stage's nodes, found by what they are, whichever target it was built for. */
+    function stageOf(ctx: FakeAudioContext, firstStageGain = 9) {
+      const [hp1, hp2] = ctx.filters.filter((f) => f.type === "highpass");
+      const [pk1, pk2] = ctx.filters.filter((f) => f.type === "peaking");
+      // The graph's 7 gains, then 2 per attached sound, then the stage's own: dry, out, one per slap.
+      const [dry, out, ...slaps] = ctx.gains.slice(firstStageGain, firstStageGain + 5);
+      return { hp1, hp2, pk1, pk2, dry, out, slaps, delays: ctx.delays };
+    }
+
+    it("shapes a sound the way the approved ffmpeg chain does", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      const { soundFilter, soundGain, reverbSend } = graphNodes(ctx);
+
+      engine.setEffect("s1", "kettle", 0);
+
+      const { hp1, hp2, pk1, pk2, dry, slaps, delays } = stageOf(ctx);
+      expect([hp1.frequency.value, hp2.frequency.value]).toEqual([80, 230]);
+      expect(hp1.Q.value).toBeCloseTo(BUTTERWORTH_DB, 3);
+      expect(hp2.Q.value).toBeCloseTo(BUTTERWORTH_DB, 3);
+      expect([pk1.frequency.value, pk1.Q.value, pk1.gain.value]).toEqual([620, 3, 9]);
+      expect([pk2.frequency.value, pk2.Q.value, pk2.gain.value]).toEqual([1700, 4, 6]);
+      expect(delays.map((d) => d.delayTime.value)).toEqual([0.007, 0.013, 0.021]);
+      expect(dry.gain.value).toBeCloseTo(0.6);
+      expect(slaps.map((g) => g.gain.value)).toEqual([0.375, 0.27, 0.18].map((v) => expect.closeTo(v, 5)));
+      expect(soundFilter.frequency.value).toBe(2600);
+      expect(soundFilter.Q.value).toBeCloseTo(0.83, 2);
+      expect(reverbSend.gain.value).toBeCloseTo(0.16);
+      // A preset must not be louder than the dry sound: measured over 57 voice takes, the shell raises peaks by up to 1.76x.
+      expect(soundGain.gain.value).toBeLessThanOrEqual(1 / 1.76);
+    });
+
+    it("puts the stage in the sound's path, so the voice really goes through it", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      const { soundFilter, soundGain } = graphNodes(ctx);
+
+      engine.setEffect("s1", "kettle", 0);
+
+      const { hp1, out } = stageOf(ctx);
+      expect(soundFilter.connections).toEqual([hp1]);
+      expect(out.connections).toContain(soundGain);
+      expect(reachableFrom(ctx.sources[0]).has(ctx.destination)).toBe(true);
+    });
+
+    it("gives a sound that never used kettle no body nodes at all", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      const before = [ctx.gains.length, ctx.filters.length, ctx.delays.length];
+
+      for (const preset of ["through_door", "cave", "sewer", "none"] as const) engine.setEffect("s1", preset, 0);
+      engine.setBusEffect("effects", "cave", 0);
+      engine.setMasterEffect("sewer", 0);
+
+      expect([ctx.gains.length, ctx.filters.length, ctx.delays.length]).toEqual(before);
+    });
+
+    it("only the target that chose kettle gets a stage", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      engine.attach("s2", makeAudioEl(), "effects");
+
+      engine.setEffect("s1", "kettle", 0);
+
+      // one stage: 3 delays, and the second sound's filter still feeds its own gain directly
+      expect(ctx.delays).toHaveLength(3);
+      const s2Filter = ctx.filters[5];
+      const s2Gain = ctx.gains[9];
+      expect(s2Filter.connections).toEqual([s2Gain]);
+    });
+
+    it("kettle then none returns every stage node to neutral and the sound to plain", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      const { soundFilter, soundGain, reverbSend } = graphNodes(ctx);
+      engine.setEffect("s1", "kettle", 0);
+
+      engine.setEffect("s1", "none", 0);
+
+      const { hp1, hp2, pk1, pk2, dry, slaps } = stageOf(ctx);
+      expect([hp1.frequency.value, hp2.frequency.value]).toEqual([10, 10]);
+      expect([pk1.gain.value, pk2.gain.value]).toEqual([0, 0]);
+      expect(dry.gain.value).toBe(1);
+      expect(slaps.map((g) => g.gain.value)).toEqual([0, 0, 0]);
+      expect(soundGain.gain.value).toBe(1);
+      expect(reverbSend.gain.value).toBe(0);
+      expect(soundFilter.frequency.value).toBe(22000);
+    });
+
+    it("kettle then cave leaves no kettle colour and uses the cave's own values", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      const { soundFilter, soundGain, reverbSend } = graphNodes(ctx);
+      engine.setEffect("s1", "kettle", 0);
+
+      engine.setEffect("s1", "cave", 0);
+
+      const { hp1, hp2, pk1, pk2, dry, slaps } = stageOf(ctx);
+      expect([hp1.frequency.value, hp2.frequency.value, pk1.gain.value, pk2.gain.value, dry.gain.value]).toEqual([10, 10, 0, 0, 1]);
+      expect(slaps.map((g) => g.gain.value)).toEqual([0, 0, 0]);
+      expect(soundFilter.frequency.value).toBe(900);
+      expect(soundFilter.Q.value).toBe(2.5);
+      expect(soundGain.gain.value).toBeCloseTo(0.65);
+      expect(reverbSend.gain.value).toBeCloseTo(0.55);
+    });
+
+    it("kettle again after none turns the same stage back on, without building a second", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+
+      engine.setEffect("s1", "kettle", 0);
+      engine.setEffect("s1", "none", 0);
+      engine.setEffect("s1", "kettle", 0);
+
+      expect(ctx.delays).toHaveLength(3);
+      expect(ctx.filters.filter((f) => f.type === "peaking")).toHaveLength(2);
+      expect(stageOf(ctx).pk1.gain.value).toBe(9);
+    });
+
+    it("is inserted neutral and moves in over the ramp, so switching it on does not click", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+
+      engine.setEffect("s1", "kettle", 500);
+
+      const { hp2, pk1, dry, slaps } = stageOf(ctx);
+      // at the moment of insertion it is neutral...
+      expect([hp2.frequency.value, pk1.gain.value, dry.gain.value, slaps[0].gain.value]).toEqual([10, 0, 1, 0]);
+      // ...half way through the ramp it is half way there...
+      expect(hp2.frequency.valueAt(0.25)).toBeCloseTo(120, 0);
+      expect(pk1.gain.valueAt(0.25)).toBeCloseTo(4.5, 1);
+      expect(slaps[0].gain.valueAt(0.25)).toBeCloseTo(0.1875, 3);
+      // ...and it lands on the recipe.
+      expect(hp2.frequency.valueAt(0.5)).toBe(230);
+    });
+
+    it("a bus effect gets the shell too, carrying the preset's gain because a bus has no gain stage after it", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "music");
+      const { musicFilter, ambientFilter, music } = graphNodes(ctx);
+
+      engine.setBusEffect("music", "kettle", 0);
+
+      const { hp1, out, dry, slaps } = stageOf(ctx);
+      expect(musicFilter.frequency.value).toBe(2600);
+      expect(musicFilter.connections).toEqual([hp1]);
+      expect(out.connections).toEqual([music]);
+      expect(dry.gain.value).toBeCloseTo(0.6 * 0.55);
+      expect(slaps[0].gain.value).toBeCloseTo(0.375 * 0.55);
+      expect(ambientFilter.connections).toHaveLength(1); // the other buses are untouched
+      expect(ctx.delays).toHaveLength(3);
+      expect(reachableFrom(ctx.sources[0]).has(ctx.destination)).toBe(true);
+    });
+
+    it("the master gets it too, and the master reverb hears the shaped voice rather than the raw one", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "music");
+      const { masterFilter, master, masterSend } = graphNodes(ctx);
+
+      engine.setMasterEffect("kettle", 0);
+
+      const { hp1, out, dry } = stageOf(ctx);
+      expect(masterFilter.connections).toEqual([hp1]);
+      expect(out.connections).toEqual(expect.arrayContaining([master, masterSend]));
+      expect(masterSend.gain.value).toBeCloseTo(0.16);
+      expect(dry.gain.value).toBeCloseTo(0.6 * 0.55);
+      expect(reachableFrom(ctx.sources[0]).has(ctx.destination)).toBe(true);
+
+      engine.setMasterEffect("none", 0);
+      expect(stageOf(ctx).dry.gain.value).toBe(1);
+      expect(masterSend.gain.value).toBe(0);
+    });
+
+    it("detaching a sound disconnects its stage", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      engine.setEffect("s1", "kettle", 0);
+      const { hp1, out, dry, slaps, delays } = stageOf(ctx);
+
+      engine.detach("s1");
+
+      for (const node of [hp1, out, dry, ...slaps, ...delays]) expect(node.connections).toEqual([]);
+    });
+
+    it("a rebuilt chain (new element) starts without the old stage and the old one is cut loose", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.attach("s1", makeAudioEl(), "effects");
+      engine.setEffect("s1", "kettle", 0);
+      const old = stageOf(ctx);
+
+      engine.attach("s1", makeAudioEl(), "effects");
+
+      expect(old.out.connections).toEqual([]);
+      expect(ctx.delays).toHaveLength(3); // nothing new was built
+      engine.setEffect("s1", "kettle", 0);
+      expect(ctx.delays).toHaveLength(6); // and choosing it again builds exactly one stage for the new chain
+    });
+
+    it("moving a sound to another bus keeps its one stage in the path", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      const el = makeAudioEl();
+      engine.attach("s1", el, "music");
+      engine.setEffect("s1", "kettle", 0);
+
+      engine.attach("s1", el, "ambient");
+
+      expect(ctx.delays).toHaveLength(3);
+      const { ambientFilter, musicFilter } = graphNodes(ctx);
+      const reach = reachableFrom(ctx.sources[0]);
+      expect(reach.has(stageOf(ctx).pk2)).toBe(true);
+      expect(reach.has(ambientFilter)).toBe(true);
+      expect(reach.has(musicFilter)).toBe(false);
+    });
+
+    it("a new AudioContext brings no stage with it: the rebuilt graph builds its own when kettle is chosen", async () => {
+      vi.resetModules();
+      const first = new FakeAudioContext();
+      const second = new FakeAudioContext();
+      let current: FakeAudioContext = first;
+      vi.doMock("@/lib/audio/audioContext", () => ({
+        getAudioContext: () => asAudioContext(current),
+        primeAudioContext: () => {},
+        resumeExistingAudioContext: () => {},
+      }));
+      const engine = (await import("@/lib/audio/audioEngine")).getAudioEngine();
+      engine.setMasterEffect("kettle", 0);
+      expect(first.delays).toHaveLength(3);
+
+      current = second;
+      engine.setMasterEffect("cave", 0);
+      // The old stage belongs to the old context: the new graph has none until kettle is chosen there.
+      expect(second.delays).toHaveLength(0);
+
+      engine.setMasterEffect("kettle", 0);
+      expect(second.delays).toHaveLength(3);
+      expect(second.filters.filter((f) => f.type === "peaking")).toHaveLength(2);
+    });
+
+    it("direct mode ignores it as it ignores every other effect", async () => {
+      const ctx = new FakeAudioContext();
+      const engine = await loadEngine(ctx);
+      engine.setDirectMode(true);
+      engine.attach("s1", makeAudioEl(), "effects");
+
+      engine.setEffect("s1", "kettle", 0);
+      engine.setBusEffect("effects", "kettle", 0);
+      engine.setMasterEffect("kettle", 0);
+
+      expect(ctx.delays).toHaveLength(0);
+      expect(ctx.gains).toHaveLength(0);
+      expect(ctx.filters).toHaveLength(0);
     });
   });
 
