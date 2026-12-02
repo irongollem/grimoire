@@ -269,8 +269,7 @@ const movedFeet = computed(() => (played.value?.movement_used === undefined ? 0 
 const { granted } = useCharacterFeatures(computed(() => member));
 const weaponDice = (row: PcAttackRow) => (row.shape === null ? null : weaponDiceFor(granted.value, row.shape));
 const damageNotes = computed(() => {
-  const s = attack.state.value;
-  const rules = s.step === "damage" ? weaponDice(s.row) : null;
+  const rules = attack.damageDiceRules.value;
   return rules === null ? [] : dieRuleNotes(rules);
 });
 const attack = useSoloAttack({ attackerId: () => (played.value ? played.value.instance_id : ""), ruleset: () => ruleset.value, extras: () => d20Extras.value, weaponDice });

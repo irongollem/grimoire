@@ -194,6 +194,14 @@ describe("useSoloAttack damage", () => {
       expect(a.orc()?.hp).toBe(HP - (3 + 3));
     });
 
+    // Bug caught: the board's note to reroll by hand missing, because the rules were not said for the hit that waits.
+    it("says which rules the waiting hit's dice are under, and none when no hit waits", async () => {
+      const a = setup({}, rerolls);
+      expect(a.attack.damageDiceRules.value).toBeNull();
+      await a.toHit([14]);
+      expect(a.attack.damageDiceRules.value).toEqual(rerolls);
+    });
+
     // Bug caught: the app threw a die again for a player who had thrown it at the table.
     it("leaves a die thrown at the table as it fell, for the player to reroll by hand", async () => {
       const a = setup({}, rerolls);
