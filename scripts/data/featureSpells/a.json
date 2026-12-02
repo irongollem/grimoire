@@ -1,0 +1,1525 @@
+{
+ "012b0c1d-55af-45a8-ae70-c17714c39372": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "01952f36-39d2-4286-bb81-14260948716e": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Acid Splash"
+   },
+   {
+    "name": "Create or Destroy Water",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You have Resistance to acid damage and know the Acid Splash cantrip. At 3rd level, you can cast Create or Destroy Water once per Long Rest.",
+  "unsaid": null
+ },
+ "02126745-a829-433a-aadd-99116b035a11": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "mage hand"
+   }
+  ],
+  "evidence": "When you choose this domain at 1st level, you learn the *mage hand* cantrip and gain proficiency in the Nature skill.",
+  "unsaid": "The hand can be invisible and controlled as a bonus action."
+ },
+ "04b9d12c-c47b-4343-be43-d569ac985a65": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "06a7c834-ab5a-4299-97c1-708a1b50912a": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "09c71e6d-97c4-4895-aa30-de83ca819c10": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "0c6bc93f-1c42-4173-8dae-26ba9aa81efe": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1041d637-5a37-45fb-9a08-47abf1565b0b": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "14a5bb23-7150-4a27-b543-434b8391fa90": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "169cca57-1075-4b38-b513-2f0fe808f883": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "thaumaturgy",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "hellish rebuke",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "darkness",
+    "level": 5,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the thaumaturgy cantrip. When you reach 3rd level, you can cast the hellish rebuke spell as a 2nd-level spell once with this trait and regain the ability to do so when you finish a long rest. When you reach 5th level, you can cast the darkness spell once with this trait and regain the ability to do so when you finish a long rest.",
+  "unsaid": "Hellish rebuke is cast as a 2nd-level spell."
+ },
+ "17b4bc75-5b88-4585-bae6-1936542c630c": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "1a3f425f-767a-4f53-93b3-8d5566af759c": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "1dbbe5d8-e597-4111-b03d-b4e4df1a07d3": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "poison spray"
+   }
+  ],
+  "evidence": "When you choose this domain at 1st level, you learn the *poison spray* cantrip.",
+  "unsaid": null
+ },
+ "1e17aa59-3804-42f3-90cb-4f014e747342": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Dispel Magic"
+   },
+   {
+    "name": "Counterspell"
+   }
+  ],
+  "evidence": "You always have the spells *Dispel Magic* and *Counterspell* prepared.",
+  "unsaid": "No spell slot is expended when you fail to stop an opposing spell with either; Dispel Magic can also be cast as a Bonus Action."
+ },
+ "22151ce4-b96e-4ac3-a8fa-9e46c283bc12": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "24989c60-756a-41cd-85e7-e5494207f890": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "28a87100-62e5-40e5-9dbe-6c71db5946f6": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "2e296fe0-c841-424d-9b56-0152dde2e1bc": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Fog Cloud",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Gust of Wind",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Create or Destroy Water",
+    "level": 5,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Fog Cloud once per Long Rest. At 3rd level you can also cast Gust of Wind, and at 5th level Create or Destroy Water, each once per Long Rest.",
+  "unsaid": null
+ },
+ "2edc22df-9cfb-419b-a154-4fa0281544be": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Shocking Grasp"
+   }
+  ],
+  "evidence": "You have Resistance to lightning damage and know the Shocking Grasp cantrip.",
+  "unsaid": null
+ },
+ "30715e83-015a-42f1-98d0-3f21b254a15f": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "339549ab-4f91-4487-8b6e-9f3c2916f3b3": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Message",
+    "level": 2
+   }
+  ],
+  "evidence": "At 2nd level when you choose this circle, you learn the *message* cantrip.",
+  "unsaid": null
+ },
+ "348a82b1-61dd-498b-88ac-10f03d25f335": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "371dbe9e-ef34-4de2-9065-bad446ea43a3": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Mage Hand",
+    "casting_ability": "int"
+   }
+  ],
+  "evidence": "You know the Mage Hand cantrip, and the hand is invisible when you cast it.",
+  "unsaid": null
+ },
+ "39b97b53-6d45-4365-8b17-29a68b2686e4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3c26d88a-77bc-4243-903c-97b92ea6fd98": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Gust of Wind",
+    "level": 3,
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Gust of Wind once per Long Rest, starting at 3rd level, without a spell slot.",
+  "unsaid": null
+ },
+ "3e8570fd-1b33-4a6d-b44b-133bade443a6": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "4258216e-c47c-43b0-8fdb-c0a237c36dfd": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "454615f8-b642-49c6-aa60-4d71418daf7f": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "46372d2b-88e9-4611-a799-671a16200363": {
+  "verdict": "not_simple",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "4bb4db8c-8325-4e23-9202-7d9f9c661381": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "4ec4354b-72f6-4a1e-8b35-401d4cd5439d": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "50387af4-5e67-4139-9af5-8b29d523b1a6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "52623a2c-d8ff-4f87-8ac5-e59d1052b5d8": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "55ade9c4-af98-4d08-a859-05df1e812999": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "55dbd006-64dc-4d0a-9965-7af53e5c8fec": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "56450e28-0ec3-44a9-b705-6fa03470b3aa": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Summon Dragon",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast *Summon Dragon* without a Material component.",
+  "unsaid": "Needs no Material component; can be modified so it does not require Concentration (duration 1 minute)."
+ },
+ "576eb3d5-7385-4391-a618-7bf22767d682": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Produce Flame"
+   },
+   {
+    "name": "Burning Hands",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Produce Flame cantrip. At 3rd level, you can cast Burning Hands once per Long Rest.",
+  "unsaid": null
+ },
+ "59d60029-48e2-44d8-9188-88493654fa0e": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "5cb4a8d4-9680-41b3-a01a-06bd1847483d": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Mage Hand",
+    "casting_ability": "int"
+   }
+  ],
+  "evidence": "You know the Mage Hand cantrip, and the hand is invisible when you cast it.",
+  "unsaid": null
+ },
+ "5ccb6e37-8558-49f9-8973-90598de97f88": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Fog Cloud",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Gust of Wind",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Create or Destroy Water",
+    "level": 5,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Fog Cloud once per Long Rest. At 3rd level you can also cast Gust of Wind, and at 5th level Create or Destroy Water, each once per Long Rest.",
+  "unsaid": null
+ },
+ "5d864b19-adcf-4fce-b9cf-d67518e4a893": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "druidcraft"
+   }
+  ],
+  "evidence": "Starting at 1st level, you learn the *druidcraft* cantrip, and you gain proficiency in the Animal Handling skill.",
+  "unsaid": null
+ },
+ "5ec87ab6-9fe0-4e3b-bb39-269f3dab5047": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Divine Smite",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You always have the *Divine Smite* spell prepared.",
+  "unsaid": null
+ },
+ "60d805ab-19c4-47c0-8405-3a2854093cc9": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Shield",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Detect Magic",
+    "level": 5,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "At 3rd level, you can cast Shield once per Long Rest without a spell slot. At 5th level, you can also cast Detect Magic once per Long Rest without a spell slot.",
+  "unsaid": null
+ },
+ "61b142c3-0ebe-4e75-9481-099dab8d74f6": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "6356f924-ad1a-4761-b92b-8927df5aa1c8": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "667ef90f-08df-4627-a64d-b4b9a53c09b7": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "692ee4fa-4b31-4922-bb78-3b285ba36051": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6a1892e7-7162-4bd6-bd22-42f543b1b43f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6a709edb-fbb9-4640-801a-cadeb3abc154": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "6c2bbece-0b48-4738-8ce1-9c91990e4410": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Thaumaturgy"
+   }
+  ],
+  "evidence": "You know the Thaumaturgy cantrip.",
+  "unsaid": "Uses the same spellcasting ability as the Fiendish Legacy trait."
+ },
+ "70c1273e-c738-4115-ad1c-eac96ade7a9c": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "71369668-dc34-4c59-b520-0fdc20df1255": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "71b406ef-9f21-4326-907e-bbd2af30f1cc": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "71fba7af-8789-4307-8731-55d9c0e74e79": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "728452ed-b2bf-48d4-a0b2-34db72ad13c8": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Druidcraft"
+   },
+   {
+    "name": "Faerie Fire",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Enlarge/Reduce",
+    "level": 5,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Druidcraft cantrip. At 3rd level, you can cast Faerie Fire once per Long Rest, and at 5th level, Enlarge/Reduce once per Long Rest, without spell slots.",
+  "unsaid": "Spellcasting ability is a choice of Intelligence, Wisdom or Charisma."
+ },
+ "736a2b52-a9b2-46f4-ba95-e93dd1083507": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "77791773-92a6-4679-b5eb-450bbe3a088a": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "777d1e57-5c27-4b3c-8d35-3610dc59bfdf": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7814b738-7f2d-4657-837f-6923d8149d10": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Produce Flame"
+   },
+   {
+    "name": "Burning Hands",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Produce Flame cantrip. At 3rd level, you can cast Burning Hands once per Long Rest.",
+  "unsaid": null
+ },
+ "798c6d78-56a9-4b92-b01a-30728bec7364": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "true strike",
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You know the true strike cantrip.",
+  "unsaid": "Cast as a bonus action a number of times equal to Charisma modifier (minimum once), regained on a long rest."
+ },
+ "7a044041-4451-4e98-a4cb-6f8e1968dd25": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "7f2af0fb-53f7-402b-a1e3-92446ccb1a2e": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8030dcb0-abd7-4a6d-b3de-00618855f0da": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "80ed7ea3-4cf0-425f-84a1-98d8be75d8d6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "81d00edf-9ef2-4188-b952-44c7322ec522": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Mage Hand",
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "You know the Mage Hand cantrip, and the hand is invisible when you cast it.",
+  "unsaid": null
+ },
+ "81e35804-f043-4dc2-aa77-873281b4dac4": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "84e094f3-442d-4c70-ab6e-c7e603bd25ca": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "85c423f9-8f7b-4626-bde4-6ff6493e356e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "88880908-7d5a-4a16-b954-a68dbe448642": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8984139b-805b-41b8-96ca-c246a7aacaa4": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Mage Hand"
+   }
+  ],
+  "evidence": "You learn the cantrip _mage hand_ and two additional cantrips of your choice, picking from the wizard spell list.",
+  "unsaid": "Two further cantrips are a free choice; Intelligence is the spellcasting ability."
+ },
+ "89eecf0b-1e4c-47f9-84bd-cb4c6d7f8859": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "8a9d444d-0460-4012-8018-528876cef80e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8b8c9d15-e7cc-4b22-9271-63025e84f97f": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Shield",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Detect Magic",
+    "level": 5,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "At 3rd level, you can cast Shield once per Long Rest without a spell slot. At 5th level, you can also cast Detect Magic once per Long Rest without a spell slot.",
+  "unsaid": null
+ },
+ "8c415bc8-44e9-4489-8581-b8b6bf760f77": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "8d0ef1d2-5056-4905-b952-a4c85fb1ee4f": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "909f338f-bc4e-44ca-b427-576c207608e1": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "91556f16-27c1-4712-a3c9-468bb85b029d": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Mage Hand",
+    "casting_ability": "wis"
+   }
+  ],
+  "evidence": "You know the Mage Hand cantrip, and the hand is invisible when you cast it.",
+  "unsaid": null
+ },
+ "91aa82a4-707a-4b4c-a8af-39439a9e3b9a": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Poison Spray",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "Animal Friendship",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Suggestion",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Poison Spray cantrip. You can also cast Animal Friendship once per Long Rest without a spell slot, but it can target only snakes. At 3rd level, you can cast Suggestion once per Long Rest without a spell slot.",
+  "unsaid": "Animal Friendship can target only snakes."
+ },
+ "93de2438-4ce2-4b84-8e83-fcff2c8bc7c6": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Gust of Wind",
+    "level": 3,
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Gust of Wind once per Long Rest, starting at 3rd level, without a spell slot.",
+  "unsaid": null
+ },
+ "93faffc9-9a4b-4ba9-88df-214f5794af75": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Shocking Grasp"
+   }
+  ],
+  "evidence": "You have Resistance to lightning damage and know the Shocking Grasp cantrip.",
+  "unsaid": null
+ },
+ "95cb1b61-29b9-42fa-9f41-e9e4825b4fd0": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "9672de40-4dae-46f0-9ace-7d1128d9a1b8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "972ba7d1-d922-4715-9dfc-eaff05659337": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "97493e1e-7ca1-43f3-afed-532b8086e4c1": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "99af9c80-791d-473e-8b92-6bc5b1e43e29": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Poison Spray",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "Animal Friendship",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Suggestion",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Poison Spray cantrip. You can also cast Animal Friendship once per Long Rest without a spell slot, but it can target only snakes. At 3rd level, you can cast Suggestion once per Long Rest without a spell slot.",
+  "unsaid": "Animal Friendship can target only snakes."
+ },
+ "9bf5fa3b-2e6d-4954-a805-530a06378480": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "9c5257c4-9949-4ddc-b3d4-c485b5200109": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9e21d577-bfec-4a4a-8d80-fbbb27fb37a4": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "a117055c-865d-4950-a716-47ca31675f30": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a236c502-8160-4276-9478-38c2fa349802": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a24f8f72-21d3-42f4-a606-1eb077755142": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a3099cfb-2c5f-47ff-93fa-38f77a9472f5": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Light",
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You know the Light cantrip.",
+  "unsaid": null
+ },
+ "a445136b-ec86-4eb0-9b78-17e48e54bd18": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Jump",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Misty Step",
+    "level": 5,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "At 3rd level, you can cast Jump once per Long Rest without a spell slot. At 5th level, you can also cast Misty Step once per Long Rest without a spell slot.",
+  "unsaid": null
+ },
+ "a67fc680-1ec4-4b83-92b8-345e9fa353e9": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Detect Magic",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Disguise Self",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Detect Magic and Disguise Self.",
+  "unsaid": "When casting Disguise Self you can appear up to 3 feet shorter."
+ },
+ "a7718413-10f5-472f-840e-05acfc51a20f": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "a77d06d3-5805-477b-92bd-295893fde7b4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a917548f-2855-4161-b60a-f8aa9b87f211": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "aa8b1e9e-e3f5-4edd-8755-456f2e1b683f": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ab76b8ac-ceec-478c-a41b-09b242482ef9": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "abc76951-4673-44bd-ae20-92b1b33f8731": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "af02a170-f043-4f8b-8562-cbe4480ffe50": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b0197f76-9989-49e8-bf1d-08c1388eec34": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b32a9d72-5912-40b9-8972-a18a72f4c990": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "b3f6639d-5af3-40ec-a6f3-26821c319ab4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b45ba5b4-07af-4c48-832b-cb81c5da8e5c": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "b6e4f068-16aa-4921-8a75-2cc7866c7544": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "b8f3623d-a4d7-474d-b42c-e04c8381222a": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Disguise Self",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Hex",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Disguise Self and Hex, each once per Long Rest without a spell slot.",
+  "unsaid": "Can also cast them using spell slots of the right level."
+ },
+ "b99d66e4-eb2a-4749-bd62-0ed2920f82ec": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "bb80aa26-f555-464e-bec3-8932d64d1dba": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "bdab6a8d-0986-4c72-8659-9274afa25fcf": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Acid Splash"
+   },
+   {
+    "name": "Create or Destroy Water",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You have Resistance to acid damage and know the Acid Splash cantrip. At 3rd level, you can cast Create or Destroy Water once per Long Rest.",
+  "unsaid": null
+ },
+ "bde4a293-5aec-4241-9d4c-b2c84b564109": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "be816683-b6a0-419a-a886-5866da5883b7": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c060784a-6339-43b2-9618-f506f18fdcaf": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Druidcraft"
+   },
+   {
+    "name": "Faerie Fire",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Enlarge/Reduce",
+    "level": 5,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the Druidcraft cantrip. At 3rd level, you can cast Faerie Fire once per Long Rest, and at 5th level, Enlarge/Reduce once per Long Rest, without spell slots.",
+  "unsaid": "Spellcasting ability is a choice of Intelligence, Wisdom or Charisma."
+ },
+ "c07a6cc7-99e9-4e6a-ac49-25b0838cb232": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c0b8a88e-0888-4beb-b70d-5be047117f52": {
+  "verdict": "not_simple",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "c43499d9-f350-444f-a02b-af577d3fca8a": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Levitate",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "At 3rd level, you can cast Levitate once per Long Rest.",
+  "unsaid": null
+ },
+ "c785d0a2-ae8a-4ddf-8122-ab584b921c95": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Acid Splash",
+    "level": 2
+   }
+  ],
+  "evidence": "At 2nd level, you learn the *acid splash* cantrip.",
+  "unsaid": "The Circle spells table is a prepared list, not listed here."
+ },
+ "ca09e34b-eeef-41b7-a436-9e511b104b13": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ca0dd657-0f5f-4cdb-89f8-b97269a6f18f": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ca32c1a3-9202-4522-b8ca-88667da8729c": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "commune",
+    "level": 10,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast *commune* without preparing the spell or expending a spell slot.",
+  "unsaid": "No need to prepare it."
+ },
+ "ca34d395-7558-4600-a813-6e5c6bd52370": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ca5e3af0-a256-4499-a173-3315be644827": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ca6112e6-0f92-4395-86d0-1466ec2ccfbe": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Pass Without Trace",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Pass Without Trace once per Long Rest, starting at 3rd level.",
+  "unsaid": null
+ },
+ "ca7fd427-a3e3-4dff-b0a1-a503d722d78c": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "cb83054d-fad8-46a3-ac1a-3539925d83ad": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Find Steed",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You always have the *Find Steed* spell prepared.",
+  "unsaid": null
+ },
+ "ce92f87f-5cde-4247-bf78-13d135d4645a": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ce9e2e55-7894-449f-a8b5-3d66eaef5b02": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Power Word Heal"
+   },
+   {
+    "name": "Power Word Kill"
+   }
+  ],
+  "evidence": "You therefore always have the *Power Word Heal* and *Power Word Kill* spells prepared.",
+  "unsaid": "When you cast either spell, you can target a second creature within 10 feet of the first target."
+ },
+ "cf9c891b-58bd-47f5-80ee-47d0526cb9b4": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Jump",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Misty Step",
+    "level": 5,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "At 3rd level, you can cast Jump once per Long Rest without a spell slot. At 5th level, you can also cast Misty Step once per Long Rest without a spell slot.",
+  "unsaid": null
+ },
+ "cfdf285d-88e1-48bf-b08c-8e00a79ec1d8": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "spare the dying",
+    "casting_ability": "cha"
+   },
+   {
+    "name": "bless",
+    "level": 3,
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the spare the dying cantrip. When you reach 3rd level, you can cast the bless spell once with this trait and regain the ability to do so when you finish a long rest.",
+  "unsaid": null
+ },
+ "d0cdd3f8-e1cd-497d-b5f9-3aacf84c4223": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "d14bd0a2-525e-40cd-9ea6-43b942b28348": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "d43add26-f0a8-47e6-a33e-2598a810d33a": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "d5c52da0-0fd9-417e-9b3c-ccff07d0e0f9": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "d5dbe9bf-1628-4ded-be87-0858f4213d10": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "d5e92245-e21a-4dde-8b8b-cc37eed5d91e": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d6aa446e-1b44-41ac-840c-5c3c1c9e92e2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d6ab5b70-c927-42a8-8227-56d67f3295ab": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Speak with Animals"
+   }
+  ],
+  "evidence": "While learning this ancient tongue, you also unlocked the magic of communicating with animals; you always have the *Speak with Animals* spell prepared.",
+  "unsaid": null
+ },
+ "d82e6cb7-3cae-4639-92e4-50a8cfa24fe7": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Light",
+    "casting_ability": "cha"
+   }
+  ],
+  "evidence": "You know the Light cantrip.",
+  "unsaid": null
+ },
+ "d92ae525-e0c0-47b3-a171-ff4d926724f8": {
+  "verdict": "not_simple",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "da31c912-8dc2-4df1-982d-cb7254473aa8": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "dae3cda9-e6e2-4c42-9104-bb177a648242": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Detect Magic",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Disguise Self",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Detect Magic and Disguise Self.",
+  "unsaid": "When casting Disguise Self you can appear up to 3 feet shorter."
+ },
+ "dbfff3e1-cc20-4beb-a5f8-29218b30ea90": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "e8a98084-2b84-405d-8c71-745c09cd154e": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Pass Without Trace",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Pass Without Trace once per Long Rest, starting at 3rd level.",
+  "unsaid": null
+ },
+ "ea2b3752-1e19-4d27-951d-fadf94061e08": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ebb93f24-f4ae-4c83-b9e8-8fd07137f360": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "poison spray",
+    "casting_ability": "int"
+   },
+   {
+    "name": "suggestion",
+    "level": 3,
+    "casting_ability": "int",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "tongues",
+    "level": 5,
+    "casting_ability": "int",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You know the poison spray cantrip. When you reach 3rd level, you can cast suggestion once with this trait and regain the ability to do so when you finish a long rest. When you reach 5th level, you can cast the tongues spell once and regain the ability to do so when you finish a long rest.",
+  "unsaid": null
+ },
+ "ebe45799-d21a-4062-8b69-0fd6e257e99e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ec51e819-217d-498c-b29f-ce7ab1689886": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "edd7d400-813b-4ed4-b286-80532802a2aa": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "ee8134a0-d0f6-4cba-b8aa-245412a04814": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "shillelagh"
+   }
+  ],
+  "evidence": "You gain proficiency with shields, and you learn the *shillelagh* cantrip.",
+  "unsaid": "Counts as a warlock cantrip and does not count against cantrips known."
+ },
+ "eebc1222-7e01-4fd1-97ab-9f75ed649db2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "eed98b2f-44c9-426a-ba7e-bad9c22662e5": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "true strike",
+    "level": 2
+   }
+  ],
+  "evidence": "At 2nd level, you learn the true strike cantrip.",
+  "unsaid": "The circle spells table (levels 3 to 9) is always prepared and is not listed here."
+ },
+ "f3cb4952-c386-40ca-a8f4-88d9f68aba69": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "f527e59a-81c7-4cd1-90cb-050e340611e8": {
+  "verdict": "not_simple",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "f5386071-bdba-4400-b6ec-0019ef46834e": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "f7ced815-4181-411c-8761-fb36e07960db": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Levitate",
+    "level": 3,
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "At 3rd level, you can cast Levitate once per Long Rest.",
+  "unsaid": null
+ },
+ "f94d9a64-21c8-44e4-b969-53454ca30f11": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Disguise Self",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   },
+   {
+    "name": "Hex",
+    "casting_ability": "cha",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "You can cast Disguise Self and Hex, each once per Long Rest without a spell slot.",
+  "unsaid": "Can also cast them using spell slots of the right level."
+ },
+ "f9ea24b1-0ddc-478a-acbc-1bb0bc6eaa8e": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "fb72e5e5-8e30-4b00-a597-5647899e9f21": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Contact Other Plane",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "long_rest"
+    }
+   }
+  ],
+  "evidence": "Now you can communicate directly; you always have the *Contact Other Plane* spell prepared.",
+  "unsaid": "You automatically succeed on the spell’s saving throw when cast with this feature."
+ },
+ "fbfaeefd-1420-4910-a419-49439dd4ba19": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "fc0b2dd9-8529-42b6-8e86-64df39c32b5e": {
+  "verdict": "not_simple",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "fc44727d-4993-4446-a864-2085f7b1509a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fd52a4da-5c2a-4373-ba25-b23d43c7cbc1": {
+  "verdict": "none",
+  "spells": [],
+  "evidence": null,
+  "unsaid": null
+ },
+ "fd9d2dda-5f25-40e8-a018-86425ca2d874": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Shillelagh"
+   }
+  ],
+  "evidence": "You learn three cantrips: *shillelagh* and two other cantrips of your choice from the druid spell list.",
+  "unsaid": "Two other cantrips are a free choice."
+ }
+}

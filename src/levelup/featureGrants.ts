@@ -102,9 +102,10 @@ export function mergeSkillChanges(
   return out;
 }
 
+/** A feat's spells, written when it is taken; every other feature's come from the server's sync (#1305 wave 4). */
 interface FixedSpellSource {
   featureName: string;
-  sourceType: "feat" | "other";
+  sourceType: "feat";
   spells: readonly FeatureSpellGrant[];
   featAbilityChoice?: AbilityKey;
 }

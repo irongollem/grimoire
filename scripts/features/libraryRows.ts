@@ -15,7 +15,7 @@ export interface FeatureRow {
   source: string | null;
   ruleset: string | null;
   description: string | null;
-  mechanics: { passive?: unknown; uses?: unknown; activation?: string; toggle?: { key?: string } } | null;
+  mechanics: { passive?: unknown; uses?: unknown; activation?: string; toggle?: { key?: string }; grants?: { spells?: unknown } } | null;
 }
 
 export interface SpeciesRow {

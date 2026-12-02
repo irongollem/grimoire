@@ -4,6 +4,7 @@
  *
  *   passive  `mechanics.passive`, what holding the row does to a number (wave 2; brief: scripts/features/READING.md)
  *   uses     `mechanics.uses`, how often the row can be used (wave 3; brief: scripts/features/READING-uses.md)
+ *   spells   `mechanics.grants.spells`, the named spells the row gives (wave 4; brief: scripts/features/READING-spells.md)
  *
  *   npm run features:rules -- worklist --rule <passive|uses> --out <file.json> [--all]
  *       The library rows (`class_features`, kinds feature and species_trait, `user_id is null`) that lack the rule, each
@@ -23,6 +24,7 @@ import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { resolveServiceTarget, serviceHeaders, type ServiceTarget } from "../lib/dev-stack.ts";
 import * as passives from "./curatedPassives.ts";
+import * as spellsPass from "./curatedSpells.ts";
 import * as uses from "./curatedUses.ts";
 import { featureTexts, type CheckReport, type FeatureRow, type FeatureText, type SpeciesRow } from "./libraryRows.ts";
 
@@ -50,12 +52,21 @@ export const PASSIVE_WORDS =
 export const USES_WORDS =
   /(once per|per (?:long|short) rest|until you finish a (?:long|short) rest|number of times equal|regain (?:all )?(?:expended|spent) uses|expended uses|times per day|once you use|you can't use (?:it|this|that feature) again)/i;
 
-type Rule = "passive" | "uses";
+/** Words a named spell is given with ("you know the light cantrip", "you can cast misty step"). */
+export const SPELL_WORDS =
+  /(cantrip|you can cast|you know the|cast the [a-z' ]+ spell|spell once|always (?:have|has) .* prepared|you learn the)/i;
+
+type Rule = "passive" | "uses" | "spells";
+
+const lacks = (rule: Rule, f: FeatureRow): boolean =>
+  rule === "passive" ? f.mechanics?.passive === undefined
+  : rule === "uses" ? f.mechanics?.uses === undefined
+  : f.mechanics?.grants?.spells === undefined;
 
 /** The rows a pass reads: those still without the rule, and (unless `all`) whose text names something it can write. */
 export function worklistOf(rule: Rule, features: readonly FeatureRow[], species: readonly SpeciesRow[], all: boolean): FeatureText[] {
-  const lacking = new Set(features.filter((f) => (rule === "passive" ? f.mechanics?.passive : f.mechanics?.uses) === undefined).map((f) => f.id));
-  const words = rule === "passive" ? PASSIVE_WORDS : USES_WORDS;
+  const lacking = new Set(features.filter((f) => lacks(rule, f)).map((f) => f.id));
+  const words = rule === "passive" ? PASSIVE_WORDS : rule === "uses" ? USES_WORDS : SPELL_WORDS;
   return featureTexts(features, species).filter((f) => lacking.has(f.id) && (all || words.test(f.text)));
 }
 
@@ -83,7 +94,7 @@ async function main(): Promise<void> {
   });
   const [command] = positionals;
   const rule = values.rule;
-  if (rule !== "passive" && rule !== "uses") throw new Error("Say --rule passive or --rule uses.");
+  if (rule !== "passive" && rule !== "uses" && rule !== "spells") throw new Error("Say --rule passive, uses or spells.");
   const { features, species } = await libraryOf(resolveServiceTarget(false));
   const toggles = new Set(features.flatMap((f) => (f.mechanics?.toggle?.key ? [f.mechanics.toggle.key] : [])));
 
@@ -113,6 +124,13 @@ async function main(): Promise<void> {
       report = passives.checkReadings(a, read(values.b) as passives.CuratedPassivesFile, rows, toggles, settled);
       const writes = passives.planWrites(report, a, settled);
       [body, written] = [passives.writesSql(writes), writes.length];
+    } else if (rule === "spells") {
+      const library = await readAll<spellsPass.LibrarySpell>(resolveServiceTarget(false), "library_spells", "select=id,name,ruleset,source");
+      const a = read(values.a) as spellsPass.CuratedSpellsFile;
+      const settled = settledRaw as spellsPass.CuratedSpellsFile;
+      report = spellsPass.checkReadings(a, read(values.b) as spellsPass.CuratedSpellsFile, rows, library, settled);
+      const writes = spellsPass.planWrites(report, rows, library, a, settled);
+      [body, written] = [spellsPass.writesSql(writes), writes.length];
     } else {
       const a = read(values.a) as uses.CuratedUsesFile;
       const settled = settledRaw as uses.CuratedUsesFile;
@@ -125,7 +143,7 @@ async function main(): Promise<void> {
     if (command === "sql") {
       if (!values.out) throw new Error("sql needs --out <body.sql>.");
       writeFileSync(values.out, body);
-      console.log(`${written} rows gain ${rule === "passive" ? "passive effects" : "uses"}; body written to ${values.out}.`);
+      console.log(`${written} rows gain ${rule === "passive" ? "passive effects" : rule === "uses" ? "uses" : "granted spells"}; body written to ${values.out}.`);
     }
     return;
   }

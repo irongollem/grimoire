@@ -333,6 +333,12 @@ export type FeatureChoice = {
 /** A spell a feature grants outright, rather than asking the player to choose from a list. */
 export type FeatureSpellGrant = {
   spell_id: string;
+  /**
+   * The level from which the grant holds: the granting class's level for a class feature, the character's for anything else
+   * (`private.owed_feature_spells`). Absent: from when the feature is held. Not read for a feat, whose spells are written once,
+   * when it is taken.
+   */
+  level?: number;
   /** For feats such as Telekinetic, use the ability the character chose to increase for this feat. */
   casting_ability?: "int" | "wis" | "cha" | typeof FEAT_ABILITY;
   /** A limited free cast tracked on the character's innate spell list. */

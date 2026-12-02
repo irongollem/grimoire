@@ -1,0 +1,59 @@
+-- #1305 wave 4: a class feature's granted spells reach whoever holds it, and a grant "from level N" waits for that level.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(7);
+
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
+  ('91305000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'w4-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+insert into public.campaigns (id, user_id, name, game_system) values
+  ('91305000-0000-4000-8000-000000000010', '91305000-0000-4000-8000-000000000001', 'Wave four', 'dnd5e-2024');
+insert into public.spells (id, user_id, campaign_id, name, level, casting_time, range, duration, description, classes) values
+  ('91305000-0000-4000-8000-000000000021', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Early Gift', 1, 'Action', 'Self', 'x', 'x', array['Wizard']),
+  ('91305000-0000-4000-8000-000000000022', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Late Gift', 2, 'Action', 'Self', 'x', 'x', array['Wizard']);
+insert into public.class_features (id, user_id, campaign_id, name, kind, mechanics) values
+  ('91305000-0000-4000-8000-000000000031', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Gifted', 'feat',
+   '{"grants":{"spells":[{"spell_id":"91305000-0000-4000-8000-000000000022"}]}}');
+insert into public.party_members (id, user_id, campaign_id, name, player_name, ruleset) values
+  ('91305000-0000-4000-8000-000000000051', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Wren', 'x', '2024');
+insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
+select '91305000-0000-4000-8000-000000000061', '91305000-0000-4000-8000-000000000051', 'Fighter', 3, true, id, 'system'
+  from public.system_classes where class_name = 'Fighter' and ruleset = '2024';
+
+-- A level-1 Fighter feature the character holds, given a grant for this test (rolled back with it).
+create temp table held_feature as
+select f.id, f.name from private.class_row_features('91305000-0000-4000-8000-000000000061') g
+  join public.class_features f on f.id = g.feature_id
+ order by f.name limit 1;
+
+create function pg_temp.rows() returns text language sql as $$
+  select string_agg(s.name || ':' || cs.source_type || ':' || (cs.source_label = (select name from held_feature)) || ':' || (cs.granted_by_feature is not null), ', ' order by s.name)
+    from public.character_spells cs join public.spells s on s.id::text = cs.spell_id
+   where cs.party_member_id = '91305000-0000-4000-8000-000000000051';
+$$;
+
+select ok((select count(*) from held_feature) = 1, 'the Fighter has a feature to carry the grant');
+
+update public.class_features set mechanics = jsonb_set(coalesce(mechanics, '{}'::jsonb), '{grants}', jsonb_build_object('spells', jsonb_build_array(
+    jsonb_build_object('spell_id', '91305000-0000-4000-8000-000000000021'),
+    jsonb_build_object('spell_id', '91305000-0000-4000-8000-000000000022', 'level', 5))))
+ where id = (select id from held_feature);
+-- Bug caught: a class feature's grant reached nobody already past its level, because only the level-up wizard wrote it.
+select is(pg_temp.rows(), 'Early Gift:other:true:true', 'a grant added to a class feature reaches who holds it, at once');
+-- Bug caught: a grant "from level 5" given at level 3.
+update public.character_classes set levels = 5 where id = '91305000-0000-4000-8000-000000000061';
+select is(pg_temp.rows(), 'Early Gift:other:true:true, Late Gift:other:true:true', 'a grant from level 5 comes at class level 5');
+update public.character_classes set levels = 4 where id = '91305000-0000-4000-8000-000000000061';
+select is(pg_temp.rows(), 'Early Gift:other:true:true', 'and goes when the level is taken back');
+-- A grant's level reads the class's level, not the character's: a level in another class does not bring it.
+insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
+select '91305000-0000-4000-8000-000000000062', '91305000-0000-4000-8000-000000000051', 'Rogue', 3, false, id, 'system'
+  from public.system_classes where class_name = 'Rogue' and ruleset = '2024';
+select is(pg_temp.rows() like '%Late Gift%', false, 'levels in another class do not count toward a class feature''s grant');
+-- A feat's spells stay the level-up wizard's: its casting ability is the player's pick there.
+update public.party_members set class_choices = '{"feats":["91305000-0000-4000-8000-000000000031"]}' where id = '91305000-0000-4000-8000-000000000051';
+select is(pg_temp.rows() like '%Late Gift%', false, 'a feat''s grant is not synced');
+delete from public.character_classes where party_member_id = '91305000-0000-4000-8000-000000000051';
+select is(pg_temp.rows(), null, 'losing the class takes its feature''s spells along');
+
+select * from finish();
+rollback;

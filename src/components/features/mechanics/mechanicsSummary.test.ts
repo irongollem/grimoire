@@ -178,3 +178,11 @@ describe("what a creature the app plays reads (#911 wave 8)", () => {
     expect(lines({ effect: { kind: "extra_action" } }, "Rolls")).toEqual(["One more action this turn"]);
   });
 });
+
+describe("a granted spell's level", () => {
+  // Bug caught: the summary hid the level, so a spell given at level 5 read as given at once.
+  it("says from which level the grant holds, after the spell's name", () => {
+    const groups = summarizeMechanics({ grants: { spells: [{ spell_id: "mist", level: 3, casting_ability: "cha" }] } }, new Map([["mist", "Misty Step"]]));
+    expect(groups.flatMap((g) => g.lines)).toEqual(["Misty Step, from level 3, CHA"]);
+  });
+});

@@ -576,6 +576,10 @@ function parseGrants(value: unknown, errors: string[]): FeatureGrants | null {
           return;
         }
         const grant: FeatureSpellGrant = { spell_id: spellId };
+        if (raw.level !== undefined) {
+          if (isCount(raw.level) && raw.level >= 1 && raw.level <= 20) grant.level = raw.level;
+          else errors.push(`${path}.level: expected a level from 1 to 20`);
+        }
         if (raw.casting_ability !== undefined) {
           if (raw.casting_ability === FEAT_ABILITY || raw.casting_ability === "int" || raw.casting_ability === "wis" || raw.casting_ability === "cha") {
             grant.casting_ability = raw.casting_ability as FeatureSpellGrant["casting_ability"];

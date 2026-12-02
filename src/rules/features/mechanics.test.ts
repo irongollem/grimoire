@@ -586,3 +586,21 @@ describe("weapon_dice", () => {
     }
   });
 });
+
+describe("a granted spell's level", () => {
+  const grantWith = (level: unknown) => parseMechanics({ grants: { spells: [{ spell_id: "misty_step", level }] } });
+
+  // Bug caught: the level was dropped on parse, so a spell meant for level 3 was given at once.
+  it("keeps a whole level from 1 to 20 and writes none when absent", () => {
+    expect(grantWith(3).mechanics.grants?.spells).toEqual([{ spell_id: "misty_step", level: 3 }]);
+    expect(grantWith(3).errors).toEqual([]);
+    expect(parseMechanics({ grants: { spells: [{ spell_id: "misty_step" }] } }).mechanics.grants?.spells).toEqual([{ spell_id: "misty_step" }]);
+  });
+
+  // Bug caught: an out-of-range or non-number level was stored, and the server compared against nonsense.
+  it.each([0, 21, "3", 2.5])("refuses %j and leaves the level out", (level) => {
+    const { mechanics, errors } = grantWith(level);
+    expect(errors).toEqual(["grants.spells[0].level: expected a level from 1 to 20"]);
+    expect(mechanics.grants?.spells).toEqual([{ spell_id: "misty_step" }]);
+  });
+});
