@@ -106,7 +106,7 @@ import {
   spellDuration,
   spellRange,
 } from "@/lib/spells/spellFacts";
-import { whileActiveLines } from "./whileActiveLines";
+import { useWhileActiveLines } from "@/composables/spells/useWhileActiveLines";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { SCHOOL_BG, spellLevelLabel, type Spell } from "@/types/spell.types";
 
@@ -127,7 +127,7 @@ const durationLine = computed(() =>
   needsConcentrationNote(spell) ? `${spellDuration(spell)} (concentration)` : spellDuration(spell),
 );
 
-const lastingLines = computed(() => whileActiveLines(spell));
+const lastingLines = useWhileActiveLines(() => spell);
 
 const { labelFor } = useSourceTitles();
 const sourceLabel = computed(() => labelFor(spell.source, spell.source_title));

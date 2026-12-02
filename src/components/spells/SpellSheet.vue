@@ -223,7 +223,7 @@ import { useNpcSpellCasters } from "@/composables/npcs/useNpcs";
 import { SCHOOL_TEXT, ATTACK_TYPES, spellLevelLabel, spellLevelOrdinal, spellTabFor } from "@/types/spell.types";
 import type { Spell } from "@/types/spell.types";
 import { conditionEffectSheetLine } from "@/lib/spells/conditionEffectText";
-import { whileActiveLines } from "./whileActiveLines";
+import { useWhileActiveLines } from "@/composables/spells/useWhileActiveLines";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 
@@ -261,7 +261,7 @@ const castingFacts = computed(() => [
 ]);
 
 const conditionLine = computed(() => conditionEffectSheetLine(props.spell.condition_effect));
-const lastingLines = computed(() => whileActiveLines(props.spell));
+const lastingLines = useWhileActiveLines(() => props.spell);
 
 const hasMechanics = computed(
   () =>
