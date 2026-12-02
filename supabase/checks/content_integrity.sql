@@ -214,6 +214,14 @@ select check_name, cnt from (
   -- granted_spells is a jsonb array of {spell_id, ...} objects on three
   -- separate tables, all three feeding the level-up spell picker. The string
   -- fallback covers any legacy element stored as a bare id.
+  -- #1296: an official alternative class feature names the feature it replaces by conceptual_key; a key no official
+  -- row of that edition has means the option is never offered.
+  union all select 'class_features.mechanics.replaces (official) -> class_features.conceptual_key',
+    (select count(*) from class_features o
+       where o.user_id is null and o.mechanics ? 'replaces'
+         and not exists (select 1 from class_features f
+                          where f.user_id is null and f.kind = 'feature' and f.ruleset is not distinct from o.ruleset
+                            and f.conceptual_key = o.mechanics->>'replaces' and not (f.mechanics ? 'replaces')))
   union all select 'class_features.mechanics.grants.spells[].spell_id -> library_spells',
     (select count(*) from class_features f
        cross join lateral jsonb_array_elements(
