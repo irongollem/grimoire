@@ -75,8 +75,8 @@ export function coverShade(attrs: Pick<CoverPageAttrs, "shade">): CoverShade {
 
 // ---------------------------------------------------------------------------
 // Internal HTML builders — each variant returns a ProseMirror renderHTML node
-// spec (array tuples). We use inline styles only so the PDF html2canvas render
-// captures them without a live stylesheet.
+// spec (array tuples). Inline styles only, so a cover renders the same wherever
+// it is mounted, with or without the editor's stylesheet.
 //
 // Static style strings are module-level constants — they never change and
 // hoisting avoids re-allocating arrays on every renderHTML call.
@@ -261,8 +261,8 @@ const INSIDE_SUBTITLE_STYLE =
   "color:var(--sc-ink,#1a1a1a);font-style:italic;margin:0;opacity:0.8;text-wrap:balance";
 
 function buildInside(attrs: CoverPageAttrs, editing: boolean): NodeSpec[] {
-  // When there's a background image use an <img> for proper CORS/html2canvas
-  // handling; otherwise fall back to a CSS background-image on a <div>.
+  // When there's a background image use an <img> (it carries its own CORS
+  // attribute); otherwise fall back to a CSS background-image on a <div>.
   const artEl: NodeSpec = attrs.backgroundImage
     ? ["img", { src: attrs.backgroundImage, class: "sc-cover-art", style: INSIDE_ART_IMG_STYLE, alt: "" }]
     : [

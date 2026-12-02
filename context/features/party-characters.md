@@ -1334,12 +1334,12 @@ The player can toggle their own disguise on/off using DB functions `set_disguise
 
 Both the DM (`/party/:partyMemberId/sheet` → `views/publishing/CharacterSheetView.vue`) and players (`/play` → `views/player/PlayerCharacterSheetView.vue`, own character only) can export a printable PDF. Both views are thin wrappers around the shared **`CharacterSheetExportPanel.vue`** (toolbar + live preview + export), which persists the export-screen prefs per character in `localStorage` (`cs-mode-*`, `cs-theme-*`, `cs-illus-theme-*`).
 
-The pipeline is `composables/party/useCharacterSheetPdf.ts` → off-screen `createApp()` → `html2canvas` → `jsPDF`. It iterates every `.cs-page` element the renderer emits, so adding pages requires no pipeline changes.
+The pipeline is `composables/party/useCharacterSheetPdf.ts` → off-screen `createApp()` → `lib/party/sheetPdf.ts`, which draws each page with `modern-screenshot` (JPEG, scale 2, quality 0.92, line clamps cut by hand as in Card Forge's `lineClamp.ts`) and places it full-bleed on a `pdf-lib` page sized in points (A4 595.28 × 841.89, Letter 612 × 792). html2canvas + jsPDF did this until 2 Dec 2026; they were dropped because both libraries were already in the app for Card Forge and the Scriptorium, html2canvas was unmaintained, and jsPDF was the only thing pulling core-js and canvg into the build. It iterates every `.cs-page` element the renderer emits, so adding pages requires no pipeline changes.
 
 **Two export modes:**
 
 - **Clean** (`CharacterSheetRenderer.vue`, one page) — the original CSS-themed sheet. Themes: `default · horror · fairy · adventure · sumie` (`SHEET_THEMES`), applied as `theme-<id>` classes over `assets/character-sheet.css`.
-- **Illustrated** (`components/character-sheet/illustrated/`, **front + back**, two pages) — fully-illustrated baked-PNG "plates" with live data laid over them as absolutely-positioned, `overflow:hidden` value-only overlay fields (the labels are painted into the plate). Themes: `classic · adventure · gothic · fairy · sumie` (`ILLUSTRATED_THEMES`).
+- **Illustrated** (`components/character-sheet/illustrated/`, **front + back**, two pages) — fully-illustrated baked WebP "plates" with live data laid over them as absolutely-positioned, `overflow:hidden` value-only overlay fields (the labels are painted into the plate). Themes: `classic · adventure · gothic · fairy · sumie` (`ILLUSTRATED_THEMES`).
 
 **Illustrated module layout** (`components/character-sheet/illustrated/`):
 

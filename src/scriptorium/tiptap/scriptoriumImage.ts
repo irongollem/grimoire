@@ -30,7 +30,8 @@ export const ScriptoriumImage = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      // Explicit pixel width — html2canvas needs the attribute, not just CSS
+      // Explicit pixel width as an attribute, not just CSS (first needed by the
+      // html2canvas PDF render that Paged.js replaced; documents carry it since)
       width: {
         default: "200",
         parseHTML: (el) => el.getAttribute("width") ?? "200",

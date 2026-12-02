@@ -10,6 +10,7 @@ import IllustratedSheetDocument from "@/components/character-sheet/illustrated/I
 import { PAGE_PX as ILLUSTRATED_PAGE_PX, type IllustratedTheme, type SheetPageSize, type SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
 import { fetchBackstoryOpening } from "@/lib/party/backstoryOpening";
 import { chunksArrived } from "@/lib/staleChunkRecovery";
+import { downloadBlob } from "@/lib/downloadBlob";
 
 /** Two distinct export styles: the CSS-themed "clean" sheets, and the fully
  *  illustrated baked-plate sheets (front + back). */
@@ -62,11 +63,6 @@ const PAGE_DIMS_PX: Record<SheetPageSize, { w: number; h: number }> = {
   Letter: { w: 816, h: 1056 },
 };
 
-const PAGE_DIMS_MM: Record<SheetPageSize, { w: number; h: number; format: string }> = {
-  A4:     { w: 210, h: 297, format: "a4" },
-  Letter: { w: 216, h: 279, format: "letter" },
-};
-
 export function useCharacterSheetPdf() {
   const isGenerating = ref(false);
 
@@ -102,7 +98,6 @@ export function useCharacterSheetPdf() {
     }
 
     const { w: pxW, h: pxH } = mode === "illustrated" ? ILLUSTRATED_PAGE_PX[pageSize] : PAGE_DIMS_PX[pageSize];
-    const { w: mmW, h: mmH, format } = PAGE_DIMS_MM[pageSize];
 
     // Create an off-screen container at exact page dimensions
     const container = document.createElement("div");
@@ -130,41 +125,26 @@ export function useCharacterSheetPdf() {
     app.mount(container);
 
     try {
-      // jspdf + html2canvas are ~590 kB together and are only ever needed once a
-      // user actually exports a sheet. Keep the lazy imports inside this cleanup
+      // The PDF code (pdf-lib + modern-screenshot) is only ever needed once a
+      // user actually exports a sheet. Keep the lazy import inside this cleanup
       // guard so a failed chunk request cannot leave the export permanently busy.
-      const modules = await Promise.all([import("jspdf"), import("html2canvas")]);
+      const modules = [await import("@/lib/party/sheetPdf")] as const;
       // A stale chunk resolves to `undefined` rather than rejecting — see
       // chunksArrived's docstring. Bail out quietly: no PDF is produced, but
       // the `finally` below still unmounts the off-screen render and clears
       // `isGenerating`, so the UI settles back to "Export PDF" rather than
       // claiming an export that never happened.
       if (!chunksArrived(modules)) return;
-      const [{ default: jsPDF }, { default: html2canvas }] = modules;
+      const [{ sheetPagesToPdf }] = modules;
 
       await nextTick();
       await document.fonts.ready;
 
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format });
-      const pages = container.querySelectorAll<HTMLElement>(".cs-page");
-
-      for (let i = 0; i < pages.length; i++) {
-        const canvas = await html2canvas(pages[i] as HTMLElement, {
-          scale: 2,
-          useCORS: true,
-          allowTaint: false,
-          width: pxW,
-          height: pxH,
-          windowWidth: pxW,
-          windowHeight: pxH,
-        });
-        const imgData = canvas.toDataURL("image/jpeg", 0.92);
-        if (i > 0) pdf.addPage(format);
-        pdf.addImage(imgData, "JPEG", 0, 0, mmW, mmH);
-      }
+      const pages = Array.from(container.querySelectorAll<HTMLElement>(".cs-page"));
+      const bytes = await sheetPagesToPdf(pages, pageSize, { w: pxW, h: pxH });
 
       const filename = `${member.name.replace(/\s+/g, "_")}_character_sheet.pdf`;
-      pdf.save(filename);
+      downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }), filename);
     } finally {
       app.unmount();
       document.body.removeChild(container);

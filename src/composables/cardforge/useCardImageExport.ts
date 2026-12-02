@@ -24,9 +24,9 @@ export interface CardImageRequest {
 /**
  * Saves one Card Forge card face as a PNG at print size (#1141).
  *
- * html2canvas, which the character sheet uses, repaints the DOM itself and
- * cannot draw what the card designs are made of (`color-mix`, `clip-path`,
- * `mask-image` icons, `filter`); it throws on the first `color-mix`.
+ * html2canvas, which the character sheet used until 2 Dec 2026, repaints the
+ * DOM itself and cannot draw what the card designs are made of (`color-mix`,
+ * `clip-path`, `mask-image` icons, `filter`); it throws on the first `color-mix`.
  * modern-screenshot instead serialises the card into an SVG `foreignObject`,
  * so the browser draws it exactly as on screen, and inlines the fonts the
  * card uses and every image it shows. Art comes from the CDN, which answers

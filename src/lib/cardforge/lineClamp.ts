@@ -1,5 +1,6 @@
 /**
- * Line-clamped text in a saved card image.
+ * Line-clamped text in a saved card image (and in a character sheet PDF,
+ * `lib/party/sheetPdf.ts`, whose illustrated prose boxes clamp the same way).
  *
  * Card backs clamp their flavor footer and their last ability entry with
  * `-webkit-line-clamp`, and the browser draws the "…" where it cuts. A saved
