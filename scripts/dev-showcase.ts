@@ -35,6 +35,8 @@
  * Usage (the app must be running for the publish step, `npm run dev`):
  *   npm run dev:showcase                          # app at http://localhost:5173
  *   npm run dev:showcase -- --app http://localhost:5180
+ *   npm run dev:showcase -- --no-invisible-wall   # leave out the invisible stub off the hall (a film must not show it as an unlit notch)
+ *   npm run dev:showcase -- --no-water-check      # accept a snapshot whose water has no motion (the water tile pack is missing)
  *   npm run dev:showcase -- --no-publish          # rows only, publish by hand
  *   npm run dev:showcase -- --check               # report what exists, change nothing
  */
@@ -89,7 +91,7 @@ interface Context {
   campaignName: string;
 }
 
-function resolveContext(): Omit<Context, "admin"> {
+function resolveContext(campaignOverride?: string): Omit<Context, "admin"> {
   const stack = readLocalStack();
   assertDemoKey("SERVICE_ROLE_KEY", stack.SERVICE_ROLE_KEY);
   const userId = sql(
@@ -98,9 +100,17 @@ function resolveContext(): Omit<Context, "admin"> {
   );
   if (!userId)
     throw new Error("No dm-fixture account. Run `npm run dev:auth` first.");
-  // The same campaign dev:auth gives the party: its "(fixture)" clone, the one the DM fixture has open.
-  const campaign = fixtureCampaign(stack.DB_URL, userId);
-  if (!campaign) throw new Error("dm-fixture has no fixture campaign. Run `npm run dev:auth` first.");
+  // The same campaign dev:auth gives the party: its "(fixture)" clone, the one the DM fixture has open, unless `--campaign`
+  // names another campaign the DM fixture owns (the promo Reels film the demo copy, which both fixtures share).
+  const campaign =
+    campaignOverride === undefined
+      ? fixtureCampaign(stack.DB_URL, userId)
+      : (() => {
+          const row = sql(stack.DB_URL, `select id, name from public.campaigns where id = ${quote(campaignOverride)} and user_id = ${quote(userId)}`);
+          const [id, name] = row.split("\t");
+          return row ? { id, name } : null;
+        })();
+  if (!campaign) throw new Error(campaignOverride === undefined ? "dm-fixture has no fixture campaign. Run `npm run dev:auth` first." : `dm-fixture owns no campaign ${campaignOverride}.`);
   return { stack, userId, campaignId: campaign.id, campaignName: campaign.name };
 }
 
@@ -191,11 +201,11 @@ function localObjectPath(url: string | null, bucket: string): string | null {
 }
 
 async function removeOldRows(ctx: Context): Promise<void> {
-  const { stack, userId, admin } = ctx;
+  const { stack, admin } = ctx;
   const q = (statement: string) => sql(stack.DB_URL, statement);
   const old = q(
     `select map_layer_url, map_layer_stand_url, map_layer_stand_live_url, map_url from public.locations
-      where user_id = ${quote(userId)} and name in (${quote(SITE_NAME)}, ${quote(BATTLEFIELD_NAME)})`,
+      where campaign_id = ${quote(ctx.campaignId)} and name in (${quote(SITE_NAME)}, ${quote(BATTLEFIELD_NAME)})`,
   );
   const paths = old
     .split("\n")
@@ -205,16 +215,16 @@ async function removeOldRows(ctx: Context): Promise<void> {
     .filter((p): p is string => p !== null);
   // Rooms, regions, ways and placements go with the site (they cascade); the encounter and NPC only point at it.
   q(
-    `delete from public.encounters where user_id = ${quote(userId)} and name = ${quote(ENCOUNTER_NAME)}`,
+    `delete from public.encounters where campaign_id = ${quote(ctx.campaignId)} and name = ${quote(ENCOUNTER_NAME)}`,
   );
   q(
-    `delete from public.npcs where user_id = ${quote(userId)} and name = ${quote(NPC_NAME)} and tags @> array[${quote(TAG)}]`,
+    `delete from public.npcs where campaign_id = ${quote(ctx.campaignId)} and name = ${quote(NPC_NAME)} and tags @> array[${quote(TAG)}]`,
   );
   q(
-    `delete from public.locations where user_id = ${quote(userId)} and name in (${quote(SITE_NAME)}, ${quote(BATTLEFIELD_NAME)})`,
+    `delete from public.locations where campaign_id = ${quote(ctx.campaignId)} and name in (${quote(SITE_NAME)}, ${quote(BATTLEFIELD_NAME)})`,
   );
   q(
-    `delete from public.dungeon_maps where user_id = ${quote(userId)} and name = ${quote(SITE_NAME)}`,
+    `delete from public.dungeon_maps where campaign_id = ${quote(ctx.campaignId)} and name = ${quote(SITE_NAME)}`,
   );
   if (paths.length > 0) {
     const { error } = await admin.storage.from("location-images").remove(paths);
@@ -227,6 +237,7 @@ async function removeOldRows(ctx: Context): Promise<void> {
 
 async function createDrawingAndSite(
   ctx: Context,
+  invisibleWall: boolean,
 ): Promise<{ mapId: string; siteId: string }> {
   const { admin, userId, campaignId } = ctx;
   const { data: map, error: mapError } = await admin
@@ -237,7 +248,7 @@ async function createDrawingAndSite(
       name: SITE_NAME,
       description:
         "Every Map Table feature on one map. Made by `npm run dev:showcase`.",
-      layers: buildShowcaseLayers(),
+      layers: buildShowcaseLayers({ invisibleWall }),
       metadata: {},
       default_pack_id: SHOWCASE_PACK_ID,
       darkness: SHOWCASE_DARKNESS,
@@ -475,10 +486,13 @@ async function main(): Promise<void> {
       check: { type: "boolean", default: false },
       "no-publish": { type: "boolean", default: false },
       app: { type: "string", default: "http://localhost:5173" },
+      campaign: { type: "string" },
+      "no-water-check": { type: "boolean", default: false },
+      "no-invisible-wall": { type: "boolean", default: false },
     },
     allowPositionals: false,
   });
-  const base = resolveContext();
+  const base = resolveContext(values.campaign);
   if (values.check === true) {
     report(base);
     return;
@@ -499,13 +513,14 @@ async function main(): Promise<void> {
     .filter(Boolean);
 
   await removeOldRows(ctx);
-  const { mapId, siteId } = await createDrawingAndSite(ctx);
+  const { mapId, siteId } = await createDrawingAndSite(ctx, values["no-invisible-wall"] !== true);
   console.log(`drawing ${mapId} and site ${siteId} created`);
 
   let chapelId = siteId;
   if (values["no-publish"] !== true) {
     await publishThroughApp({ dbUrl: ctx.stack.DB_URL, campaignId: ctx.campaignId, app, mapId, siteId });
-    assertSnapshotIsLive(ctx, siteId);
+    // The local library may lack the "water" tile pack (dev:library does not pull tile packs): the map then has no flowing water.
+    if (values["no-water-check"] !== true) assertSnapshotIsLive(ctx, siteId);
     const rooms = await finishPlan(ctx, siteId);
     chapelId = rooms.get(CHAPEL) ?? siteId;
   } else {

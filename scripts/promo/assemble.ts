@@ -8,7 +8,12 @@ import { join, resolve } from "node:path";
 import { canvasFor, homeView, planCamera, zoompanExpressions } from "./camera";
 import { backdropCard, baseCard, captionCard, introCard, maskCard, outroCard, renderCards, storyCard, subtitleCard, taglineCard } from "./compose/cards";
 import { levelGains } from "./compose/level";
-import { audibleEnd, durationOf, ffmpeg, hasAudio, leadingSilence, loudnessOf, STEREO_48K } from "./compose/ffmpeg";
+import { audibleEnd, durationOf, ffmpeg, hasAudio, INTERMEDIATE, leadingSilence, loudnessOf, STEREO_48K, TO_TV_RANGE, voicedSpansOf } from "./compose/ffmpeg";
+import { popCards, popCenterY, textAndPops } from "./compose/popLayers";
+import { halvesOf, renderSplitVideo, splitCards, splitCrop } from "./compose/splitVideo";
+import { loopInput } from "./compose/textLayers";
+import { planPops, type PlannedPop } from "./pops";
+import { playedInBody, validateShotRules } from "./shotRules";
 import { DEVICES } from "./devices";
 import { formatCanvas, layoutFor, type Layout } from "./layouts";
 import { chaptersText, srtText } from "./sidecars";
@@ -17,12 +22,6 @@ import { BED_DB, FULL_DB, SILENT_DB, THEME_MOTIF_END, gainExpression, planTheme 
 import { coverOffset, HOOK_LENGTH, hookWindow, planTimeline, VO_LEAD, type PlannedShot, type ShotInput, type Timeline } from "./timeline";
 import type { EpisodeManifest, Format, RecordedShot, Surface } from "./types";
 
-// Every piece in the standard video range, tagged so. The recordings come from the browser in full range, and a
-// card after a full-range shot was squeezed into the video range a second time when the pieces were joined: the
-// end card came out about 8% darker than the start card (10 Nov 2026).
-const INTERMEDIATE = ["-c:v", "libx264", "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", "30", "-g", "30", "-an"];
-/** Converts a recording to the standard video range, as every other piece already is. */
-const TO_TV_RANGE = "scale=out_range=tv";
 const WAV = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"];
 const BG = "0xf2ece0";
 
@@ -56,56 +55,16 @@ function canvasOf(shot: RecordedShot, format: Format | undefined) {
   return canvasFor(shot.size, { width: w.w, height: w.h });
 }
 
-/**
- * The caption, and where the layout has one the narration, as the last inputs of a
- * shot's filter graph (`first` is the index of the first of them), with the graph
- * that lays them over `[a]` and ends in `[v]`.
- */
-function textLayers(layout: Layout, p: PlannedShot, shot: RecordedShot, work: string, first: number): { inputs: string[]; graph: string } {
-  const loop = (file: string) => ["-loop", "1", "-framerate", "30", "-t", String(p.length), "-i", file];
-  const c = layout.caption;
-  const caption = loop(join(work, `caption-${p.id}.png`));
-  if (c.kind === "band") {
-    const over = `[a][${first}:v]overlay=0:${c.y}:format=auto`;
-    return layout.subtitles
-      ? {
-          inputs: [...caption, ...loop(join(work, `subtitle-${p.id}.png`))],
-          graph: `${over}[t];[t][${first + 1}:v]overlay=0:${layout.subtitles.y}:format=auto,format=yuv420p[v]`,
-        }
-      : { inputs: caption, graph: `${over},format=yuv420p[v]` };
-  }
-  if (c.kind === "panel") return { inputs: caption, graph: `[a][${first}:v]overlay=${c.x}:${c.y}:format=auto,format=yuv420p[v]` };
-  // A lower third (or a scene's title) fades in and out inside its window, so it does not pop on and off.
-  const FADE = 0.25;
-  const fadeIn = (input: number, [from, to]: [number, number], fade: number, label: string) =>
-    `[${input}:v]format=rgba,fade=t=in:st=${from}:d=${fade}:alpha=1,fade=t=out:st=${to - fade}:d=${fade}:alpha=1[${label}]`;
-  // A shot may time its own caption: a scene's line arrives with the view it names.
-  const layers: { file: string; at: [number, number]; fade: number; x: number; y: number }[] = [
-    // A scene's story lines come before its title, one at a time, in the title's place.
-    ...(shot.story ?? []).map((line, i) => ({ file: `story-${p.id}-${i}.png`, at: line.at, fade: 0.4, x: c.x, y: c.y })),
-    { file: `caption-${p.id}.png`, at: shot.captionAt ?? [c.from, c.to], fade: FADE, x: c.x, y: c.y },
-  ];
-  if (shot.tagline !== undefined) {
-    const slot = c.kind === "title" ? c.tagline : undefined;
-    if (slot === undefined) throw new Error(`Shot ${shot.id} has a tagline, and its layout has no slot for one.`);
-    // The second line comes in slower than the first: it follows a line already on screen rather than announcing one.
-    layers.push({ file: `tagline-${p.id}.png`, at: shot.tagline.at, fade: 0.6, x: slot.x, y: slot.y });
-  }
-  const fades = layers.map((l, i) => fadeIn(first + i, l.at, l.fade, `l${i}`));
-  const overlays = layers.map((l, i) => `[${i === 0 ? "a" : `o${i - 1}`}][l${i}]overlay=${l.x}:${l.y}:format=auto${i === layers.length - 1 ? ",format=yuv420p[v]" : `[o${i}]`}`);
-  return { inputs: layers.flatMap((l) => loop(join(work, l.file))), graph: [...fades, ...overlays].join(";") };
-}
-
 /** The silent screen-in-frame video for one shot. */
-function renderShotVideo(p: PlannedShot, shot: RecordedShot, format: Format | undefined, clip: string, work: string, out: string): void {
+function renderShotVideo(p: PlannedShot, shot: RecordedShot, format: Format | undefined, clip: string, work: string, out: string, pops: PlannedPop[] = []): void {
   const device: Surface = shot.device ?? "phone";
   const layout = layoutFor(format, device);
   const { x, y, w, h } = layout.window;
   const L = p.length;
   // A frozen last frame holds the screen, and with it wherever the camera ended.
   const hold = p.freeze > 0 ? `tpad=stop_mode=clone:stop_duration=${p.freeze},` : "";
-  const loop = (file: string) => ["-loop", "1", "-framerate", "30", "-t", String(L), "-i", file];
-  const words = (first: number) => textLayers(layout, p, shot, work, first);
+  const loop = (file: string) => loopInput(file, L);
+  const words = (first: number) => textAndPops(layout, p, shot, work, first, pops, popCenterY(device, false));
   const camera = (shot.camera?.length ?? 0) > 0 || layout.frame === "browser";
   if (!camera) {
     const text = words(3);
@@ -123,7 +82,7 @@ function renderShotVideo(p: PlannedShot, shot: RecordedShot, format: Format | un
     return;
   }
   // Camera: the screen goes onto its backdrop, zoompan crops a window out of that, and the window goes on the page.
-  if (device === "scene") throw new Error(`Shot ${shot.id} is a painted scene: it has no screen for a camera to move over.`);
+  if (device === "scene" || device === "footage") throw new Error(`Shot ${shot.id} is a ${device}: it has no screen for a camera to move over.`);
   const spec = DEVICES[device];
   const canvas = canvasOf(shot, format);
   if (!shot.size) throw new Error(`Shot ${shot.id} has no recorded size: re-film it.`);
@@ -211,7 +170,7 @@ interface BrandSeg { video: string; audio: string; length: number }
 
 /** The hook's source shot with the bait for its caption and none of its own words (story, tagline, narration). */
 function hookAs(source: RecordedShot, text: string): RecordedShot {
-  const { story: _story, tagline: _tagline, captionAt: _captionAt, chapter: _chapter, ...rest } = source;
+  const { story: _story, tagline: _tagline, captionAt: _captionAt, chapter: _chapter, pops: _pops, ...rest } = source;
   return { ...rest, id: "hook", caption: text, narration: "" };
 }
 
@@ -268,8 +227,13 @@ async function main() {
   const { id, root } = args;
   const dir = join(root, id);
   const recorded = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as EpisodeManifest;
-  // A hook-only shot (the finished result, filmed last) opens the Reel and is not played again in the body.
-  const manifest: EpisodeManifest = { ...recorded, shots: recorded.shots.filter((s) => !s.hookOnly) };
+  validateShotRules(recorded.shots, recorded.format, recorded.hook?.shot);
+  // A hook-only shot (the finished result, filmed last) opens the Reel and is not played again in the body; nor is
+  // a split-only shot, which plays as the lower half of the shot that pairs with it.
+  const manifest: EpisodeManifest = { ...recorded, shots: recorded.shots.filter(playedInBody) };
+  const pairOf = (s: RecordedShot): RecordedShot | null => (s.split ? (recorded.shots.find((o) => o.id === s.split?.with) ?? null) : null);
+  // A split shot's caption sits where a phone Reel's does, whatever the clips on show are.
+  const layoutOf = (s: RecordedShot) => layoutFor(format, s.split ? "phone" : s.device);
   // A picture-book scene carries no brand: its title is on the picture, and with no cards at either end
   // Instagram loops it without a seam.
   const brand = args.brand && manifest.brand !== false;
@@ -300,11 +264,16 @@ async function main() {
     ...devicesUsed.map((d) => baseCard(join(work, `base-${d}.png`), layoutFor(format, d))),
     ...devicesUsed.map((d) => maskCard(join(work, `mask-${d}.png`), layoutFor(format, d))),
     ...manifest.shots
-      .filter((s) => (s.camera?.length ?? 0) > 0 || layoutFor(format, s.device).frame === "browser")
+      .filter((s) => !s.split && ((s.camera?.length ?? 0) > 0 || layoutFor(format, s.device).frame === "browser"))
       .map((s) => backdropCard(join(work, `backdrop-${s.id}.png`), layoutFor(format, s.device), canvasOf(s, format))),
-    ...manifest.shots.map((s) => captionCard(join(work, `caption-${s.id}.png`), s.caption, layoutFor(format, s.device), s.chapter)),
     ...manifest.shots.flatMap((s) => {
-      const layout = layoutFor(format, s.device);
+      const other = pairOf(s);
+      return other ? splitCards(work, s.id, halvesOf(s, other)) : [];
+    }),
+    ...manifest.shots.flatMap((s) => (s.pops ?? []).length > 0 ? popCards(work, s.id, s.pops ?? []) : []),
+    ...manifest.shots.map((s) => captionCard(join(work, `caption-${s.id}.png`), s.caption, layoutOf(s), s.chapter)),
+    ...manifest.shots.flatMap((s) => {
+      const layout = layoutOf(s);
       return layout.subtitles ? [subtitleCard(join(work, `subtitle-${s.id}.png`), s.narration, layout)] : [];
     }),
     ...manifest.shots.flatMap((s) => (s.tagline ? [taglineCard(join(work, `tagline-${s.id}.png`), s.tagline.text, layoutFor(format, s.device))] : [])),
@@ -322,12 +291,16 @@ async function main() {
   const voFiles = manifest.shots.map((s) =>
     s.narration.trim() === "" ? null : findFirst(join(dir, "vo"), s.id, ["wav", "m4a", "mp3", "aif", "aiff"]),
   );
-  const inputs: ShotInput[] = manifest.shots.map((s, i) => ({
-    id: s.id,
-    clipDuration: durationOf(join(dir, s.file)),
-    voDuration: voFiles[i] ? durationOf(voFiles[i]) : null,
-    cues: s.cues,
-  }));
+  // A split shot plays as long as the longer of its two clips, and both clips' sounds play (they run together).
+  const inputs: ShotInput[] = manifest.shots.map((s, i) => {
+    const other = pairOf(s);
+    return {
+      id: s.id,
+      clipDuration: Math.max(durationOf(join(dir, s.file)), other ? durationOf(join(dir, other.file)) : 0),
+      voDuration: voFiles[i] ? durationOf(voFiles[i]) : null,
+      cues: [...s.cues, ...(other?.cues ?? [])],
+    };
+  });
   const opening = hookShot ? HOOK_LENGTH : (intro?.length ?? null);
   const tl = planTimeline({ shots: inputs, introLength: opening, outroLength: outro?.length ?? null });
 
@@ -340,6 +313,15 @@ async function main() {
       return null; // too short to measure: left as recorded
     }
   }));
+
+  // Word pops, timed from each shot's voice take (pops.ts).
+  const popPlans = manifest.shots.map((s, i): PlannedPop[] => {
+    if ((s.pops ?? []).length === 0) return [];
+    const vo = voFiles[i];
+    const { planned, skipped } = planPops({ narration: s.narration, pops: s.pops ?? [], voiced: vo ? voicedSpansOf(vo) : null, lead: VO_LEAD, length: tl.shots[i].length });
+    if (skipped.length > 0) console.warn(`Shot ${s.id}: no voice take yet, so the pops ${skipped.map((w) => `"${w}"`).join(", ")} are left out of this draft.`);
+    return planned;
+  });
 
   const videos: string[] = [];
   const voWavs: string[] = [];
@@ -357,7 +339,17 @@ async function main() {
     const vo = join(work, `vo-${i}.wav`);
     const fx = join(work, `fx-${i}.wav`);
     console.log(`shot ${p.id}: start ${p.start.toFixed(2)}s, length ${p.length.toFixed(2)}s${p.voStart === null ? " (no VO)" : ""}, ${p.cues.length} cue(s)`);
-    renderShotVideo(p, manifest.shots[i], format, join(dir, manifest.shots[i].file), work, v);
+    const shot = manifest.shots[i];
+    const other = pairOf(shot);
+    if (other) {
+      renderSplitVideo({
+        p, shot, halves: halvesOf(shot, other), crops: [splitCrop(shot), splitCrop(other)], work, out: v, pops: popPlans[i],
+        clips: [
+          { file: join(dir, shot.file), duration: durationOf(join(dir, shot.file)) },
+          { file: join(dir, other.file), duration: durationOf(join(dir, other.file)) },
+        ],
+      });
+    } else renderShotVideo(p, shot, format, join(dir, shot.file), work, v, popPlans[i]);
     renderVoWav(p, voFiles[i], voGains[i], vo);
     renderFxWav(manifest.carryCues ? { ...p, cues: [] } : p, fx);
     videos.push(v); voWavs.push(vo); fxWavs.push(fx);
