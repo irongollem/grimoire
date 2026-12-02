@@ -6,6 +6,10 @@ app. Episodes come in pairs, one from the DM's side and one from the player's,
 posted a few days apart. The `/promo-episode` skill writes and films a new
 pair; this page is how the pipeline works.
 
+`scripts/promo` is outside CI and every check a pull request runs (the maintainer, 2 Dec 2026): no unit test, type check or lint
+of it runs there, and nothing in the app imports it. Its tests run by hand with `npm run promo:test`. An app change can break it
+without any gate noticing, so run that before filming after a big change.
+
 ## Running it
 
 Needs the local stack and the demo campaign:
