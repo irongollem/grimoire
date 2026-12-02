@@ -171,7 +171,7 @@ import { useNookImages } from "@/composables/bookNook/useNookImages";
 import { useStudioClock } from "@/composables/bookNook/useStudioClock";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
-import { addTouchPlaced, gentler, targetKey, type StudioOp, type Target } from "@/lib/bookNook/edit";
+import { addTouchPlaced, hiddenAfterInsert, gentler, targetKey, type StudioOp, type Target } from "@/lib/bookNook/edit";
 import { replaceRoom } from "@/lib/bookNook/editRoom";
 import { PICTURE_ID } from "@/lib/bookNook/edit";
 import { layersOf } from "@/lib/bookNook/scene";
@@ -310,7 +310,9 @@ function addTouchAtCentre(kind: TouchKind) {
     index = placed.index;
     return placed.scene;
   });
-  if (index >= 0) selection.value = { kind: "effect", index };
+  if (index < 0) return;
+  hidden.value = hiddenAfterInsert(hidden.value, index);
+  selection.value = { kind: "effect", index };
 }
 
 // ── Framing ───────────────────────────────────────────────────────────────────────────────────────────────────

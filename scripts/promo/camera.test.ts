@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvasFor, homeView, GLIDE, MAX_ZOOM, MIN_PADDING, planCamera, viewAt, viewFor, zoompanExpressions, type Rect } from "./camera";
+import { canvasFor, homeView, GLIDE, START_SNAP, MAX_ZOOM, MIN_PADDING, planCamera, viewAt, viewFor, zoompanExpressions, type Rect } from "./camera";
 import { DEVICES } from "./devices";
 import { layoutFor } from "./layouts";
 
@@ -74,6 +74,21 @@ describe("viewFor", () => {
   it("an explicit padding is used instead of the default", () => {
     const target = { x: 400, y: 600, width: 1200, height: 300 };
     expect(viewFor(target, canvas, 400).width).toBeGreaterThan(viewFor(target, canvas, 30).width);
+  });
+});
+
+describe("a first move at the very start", () => {
+  const canvas = canvasFor({ width: 2880, height: 1800 }, { width: 2000, height: 1500 });
+  const target = { x: 400, y: 300, width: 900, height: 700 };
+
+  it("is where the shot starts: no glide in from the whole screen, which showed as a black wide frame", () => {
+    const glides = planCamera([{ t: START_SNAP - 0.05, rect: target }], canvas);
+    expect(viewAt(glides, canvas, 0)).toEqual(viewFor(target, canvas));
+  });
+
+  it("still glides when the move comes later", () => {
+    const glides = planCamera([{ t: START_SNAP + 0.5, rect: target }], canvas);
+    expect(viewAt(glides, canvas, 0)).toEqual(viewFor(null, canvas));
   });
 });
 

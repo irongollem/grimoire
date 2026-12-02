@@ -240,7 +240,7 @@
 import { computed, ref, watch } from "vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { IconClose, IconDice, IconEncounter, IconMap, IconScrollText } from '@/lib/icons';
-import { usePlayerVisibleLocation } from "@/composables/locations/useLocations";
+import { usePlayerBattleSurface } from "@/composables/encounters/usePlayerBattleSurface";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCompanions, useUpdateCompanion } from "@/composables/encounters/useCompanions";
@@ -274,7 +274,6 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { useToast } from "@/composables/useToast";
 import { takesPartInCombat } from "@/lib/encounters/companionCombat";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
-import { primaryImage } from "@/lib/locations/mapStack";
 
 defineEmits<{ close: [] }>();
 
@@ -283,15 +282,10 @@ const auth = useAuthStore();
 
 // Battle map availability
 // The battle location and the fired beats come from the player-safe projection: players cannot read the encounter row.
-const battleLocationIdRef = computed(() => liveState.value?.location_id ?? "");
-const { data: battleLocation } = usePlayerVisibleLocation(battleLocationIdRef);
-const canShowBattleMap = computed(
-  () =>
-    !!liveState.value &&
-    // A calibrated grid is enough (#1125 decision 14): `is_battle_map` no longer gates play. The Drawing counts as
-    // well as the Picture (#884).
-    !!primaryImage(battleLocation.value)?.calibration,
-);
+// A calibrated grid is enough (#1125 decision 14): `is_battle_map` no longer gates play. The room's own map or its
+// site's plan counts, listed room or not (#1383).
+const { status: battleStatus } = usePlayerBattleSurface();
+const canShowBattleMap = computed(() => battleStatus.value === "ready");
 // Player-visible pre-scripted events — shown as narrative beats in the combat panel
 const playerVisibleFiredEvents = computed<FiredPlayerEvent[]>(() =>
   liveState.value?.fired_player_events ? liveState.value.fired_player_events : [],

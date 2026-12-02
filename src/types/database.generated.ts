@@ -17019,6 +17019,8 @@ export type Database = {
           id: string
           is_running: boolean
           location_id: string
+          location_parent_id: string
+          location_type: Database["public"]["Enums"]["location_type_enum"]
           magical_darkness: Json
           pending_saves: Json
           started_at: string

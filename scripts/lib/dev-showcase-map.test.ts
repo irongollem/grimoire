@@ -131,6 +131,11 @@ describe("showcase map: every feature the Map Table plays is present", () => {
     const occlusion = collectOcclusion(layers, 0, 0);
     expect(occlusion.walls.some((w) => w.id === "8,10:W")).toBe(true);
   });
+
+  it("leaves the invisible stub out when asked, so no notch of unlit floor stands beside the arch", () => {
+    const occlusion = collectOcclusion(buildShowcaseLayers({ invisibleWall: false }), 0, 0);
+    expect(occlusion.walls.some((w) => w.id === "8,10:W" || w.id === "8,11:W")).toBe(false);
+  });
 });
 
 describe("showcase map: ground is stored as editable regions", () => {

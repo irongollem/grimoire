@@ -60,6 +60,7 @@
     "check:images": "tsx --tsconfig tsconfig.node.json --env-file=.env.local scripts/backfill-image-provenance.ts --fail-on-dead",
     "backfill:image-provenance": "tsx --tsconfig tsconfig.node.json --env-file=.env.local scripts/backfill-image-provenance.ts",
     "dev:demo": "tsx --tsconfig tsconfig.node.json --env-file=.env.local scripts/dev-demo-campaign.ts",
+    "promo:test": "vitest run --config vitest.promo.config.ts",
     "promo:record": "node scripts/heavy-lock.mjs \"promo recording\" -- 'tsx --tsconfig tsconfig.node.json scripts/promo/record.ts'",
     "promo:assemble": "tsx --tsconfig tsconfig.node.json scripts/promo/assemble.ts",
     "promo:voice": "tsx --env-file-if-exists=.env.local --tsconfig tsconfig.node.json scripts/promo/voice.ts",

@@ -29,11 +29,11 @@ export type Format = "reel" | "youtube";
 export type Device = "phone" | "tablet" | "desktop";
 
 /**
- * What a recorded shot shows: a screen filmed on a device, or a painted `scene`
- * drawn full-frame by scripts/promo/scenes, which no recorder films and no
- * screen surrounds.
+ * What a recorded shot shows: a screen filmed on a device, a painted `scene`
+ * drawn full-frame by scripts/promo/scenes, or `footage`, a real camera clip
+ * (`Shot.footage`). The last two have no screen around them.
  */
-export type Surface = Device | "scene";
+export type Surface = Device | "scene" | "footage";
 
 /** A part of the screen in device pixels, relative to the screen's top-left corner. */
 export interface ScreenRect {
@@ -138,7 +138,33 @@ export interface Shot {
    * no narration, and the hook must name it.
    */
   hookOnly?: true;
-  run(ctx: ShotContext): Promise<void>;
+  /**
+   * A real camera clip used as this shot, read from `promo-out/<episode>/real/<file>`. The recorder films nothing for
+   * it: it cuts `from`..`to` (seconds into the source, default the whole clip) at `speed` (default 1) into a full-frame
+   * clip, without the camera's sound (a child may be in it) or any metadata (location included). A shot with
+   * `footage` has no `run`, `startAt`, `device` or `account`.
+   */
+  footage?: { file: string; from?: number; to?: number; speed?: number };
+  /**
+   * Plays this shot's clip stacked over `with`'s, at the same time (the DM ticks, the player's phone updates), this
+   * shot on top. Narration and caption come from this shot. Reel format only. Neither clip's camera moves apply.
+   */
+  split?: { with: string };
+  /** Recorded so another shot can pair with it (`split`), but not played on its own. Needs a shot that pairs with it. */
+  splitOnly?: true;
+  /**
+   * Key words that pop up big over the shot as they are spoken, each for about 0.9 s. `at` (seconds into the shot)
+   * fixes the moment; without it the word is timed from the shot's voice take (`pops.ts`). A word that is not in the
+   * narration needs an `at`. Reel format only.
+   */
+  pops?: Pop[];
+  /** Drives the page. Absent only on a `footage` shot. */
+  run?(ctx: ShotContext): Promise<void>;
+}
+
+export interface Pop {
+  word: string;
+  at?: number;
 }
 
 export interface Episode {
@@ -193,6 +219,12 @@ export interface RecordedShot {
   id: string;
   /** Filmed for the hook only (`Shot.hookOnly`): not played in the body. */
   hookOnly?: true;
+  /** Recorded only to sit under another shot's `split`: not played on its own. */
+  splitOnly?: true;
+  /** Plays over `with`'s clip, stacked (`Shot.split`). */
+  split?: { with: string };
+  /** Key words popped over the shot (`Shot.pops`). */
+  pops?: Pop[];
   caption: string;
   narration: string;
   /** Relative to the episode folder: a silent 30 fps H.264 clip at the device's native pixel size. */

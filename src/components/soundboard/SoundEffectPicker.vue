@@ -21,9 +21,11 @@
       >
         <div
           v-if="open"
-          :style="popupStyle"
-          data-slip class="fixed z-9999 flex gap-1 bg-card border border-border rounded-lg p-1.5 shadow-xl"
-          :class="openUpward ? 'origin-bottom-right' : 'origin-top-right'"
+          ref="floatingRef"
+          :style="floatingStyle"
+          data-slip
+          data-nested-popover
+          class="z-9999 flex flex-wrap max-w-[calc(100vw-1rem)] gap-1 bg-card border border-border rounded-lg p-1.5 shadow-xl origin-right"
         >
           <AppButton
             v-for="opt in OPTIONS"
@@ -43,9 +45,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onUnmounted } from "vue";
+import { ref, computed } from "vue";
 import { IconWand } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import type { AudioEffectPreset } from "@/types/sound.types";
 
 const modelValue = defineModel<AudioEffectPreset>({ default: "none" });
@@ -60,12 +63,11 @@ const OPTIONS = [
   { value: "underwater"   as AudioEffectPreset, label: "Water"   },
   { value: "cave"         as AudioEffectPreset, label: "Cave"    },
   { value: "sewer"        as AudioEffectPreset, label: "Sewer"   },
+  { value: "kettle"       as AudioEffectPreset, label: "Kettle"  },
 ] as const;
 
 const anchorEl = ref<HTMLElement | null>(null);
 const open = ref(false);
-const openUpward = ref(true);
-const popupStyle = ref<Record<string, string>>({});
 
 const currentLabel = computed(
   () => OPTIONS.find((o) => o.value === modelValue.value)?.label ?? "Off",
@@ -76,51 +78,16 @@ const triggerTitle = computed(() => {
   return modelValue.value !== "none" ? `Effect${on}: ${currentLabel.value}. Click to change` : `Add audio effect${on === "" ? "" : ` to ${target}`}`;
 });
 
-function updatePosition() {
-  const el = anchorEl.value;
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  const panelW = 300; // approximate panel width
-  const panelH = 40;  // approximate panel height
-  const spaceBelow = window.innerHeight - rect.bottom;
-  openUpward.value = spaceBelow < panelH + 8 && rect.top > spaceBelow;
-
-  if (openUpward.value) {
-    popupStyle.value = {
-      bottom: `${window.innerHeight - rect.top + 4}px`,
-      right:  `${window.innerWidth - rect.right}px`,
-    };
-  } else {
-    popupStyle.value = {
-      top:   `${rect.bottom + 4}px`,
-      right: `${window.innerWidth - rect.right}px`,
-    };
-  }
-  // Clamp left edge so it doesn't run off-screen
-  const leftCandidate = rect.right - panelW;
-  if (leftCandidate < 8) {
-    popupStyle.value.right = "auto";
-    popupStyle.value.left  = "8px";
-  }
-}
-
-let removeListener: (() => void) | null = null;
-
 function closePicker() {
   open.value = false;
-  removeListener?.();
-  removeListener = null;
 }
 
+// Measured and kept on screen by the shared popover; this one guessed its own width, and an eighth button pushed it off
+// the left edge of a phone.
+const { floatingRef, floatingStyle } = useAnchoredPopover(anchorEl, open, closePicker);
+
 function toggle() {
-  if (open.value) { closePicker(); return; }
-  open.value = true;
-  nextTick(updatePosition);
-  setTimeout(() => {
-    const handler = () => closePicker();
-    document.addEventListener("click", handler, { once: true });
-    removeListener = () => document.removeEventListener("click", handler);
-  }, 0);
+  open.value = !open.value;
 }
 
 function pick(preset: AudioEffectPreset) {
@@ -128,5 +95,4 @@ function pick(preset: AudioEffectPreset) {
   closePicker();
 }
 
-onUnmounted(() => { removeListener?.(); });
 </script>

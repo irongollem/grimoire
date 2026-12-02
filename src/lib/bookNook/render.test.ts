@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { drawScene, frameImageKey, framedImages, FRAME_KEY, loadImages, type Images } from "./render.ts";
-import { cameraAt, parallax, screenFit, type Scene } from "./scene.ts";
+import { drawScene, frameImageKey, framedImages, FRAME_KEY, loadImages, momentImageKey, type Images } from "./render.ts";
+import { cameraAt, parallax, screenFit, type Layer, type Scene } from "./scene.ts";
 
 /** A canvas context that only writes down the transforms it is asked for. */
 function recorder(width: number, height: number) {
@@ -93,6 +93,17 @@ describe("loadImages", () => {
     // A missing layer still fails the load.
     await expect(loadImages({ ...scene, stack: [{ ...scene.stack[0], src: "bad.png" } as never] }, (s) => s)).rejects.toThrow(/missing/);
     warn.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  // Bug: the second picture of a moment was never fetched, so the swap drew nothing or threw at play time.
+  it("loads a become moment's second picture under its own key, and fails when it is missing", async () => {
+    vi.stubGlobal("Image", FakeImage);
+    const layer = scene.stack[0] as Layer;
+    const withMoment = (src: string): Scene => ({ ...scene, stack: [{ ...layer, moment: { change: { kind: "become", src, reveal: { kind: "fade" } }, duration: 1, hold: 1 } }] });
+    const out = await loadImages(withMoment("open.png"), (s) => s);
+    expect([...out.keys()].sort()).toEqual(["plate", momentImageKey("plate")].sort());
+    await expect(loadImages(withMoment("bad-open.png"), (s) => s)).rejects.toThrow(/bad-open\.png/);
     vi.unstubAllGlobals();
   });
 });

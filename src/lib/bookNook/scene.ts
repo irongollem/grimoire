@@ -143,6 +143,40 @@ export type Layer = {
   cast?: { light: string; depth: number; opacity: number; blur?: number };
   /** A soft dark ellipse under the anchor, so a part stands on the surface rather than floating over it. */
   shadow?: { rx: number; ry: number; opacity: number; dx?: number; dy?: number };
+  /** Something that happens to this part once, on a tap or at a set second of the loop (./moment.ts). */
+  moment?: Moment;
+};
+
+/** How a second picture, or a hidden part, comes in: a crossfade, or an edge drawing itself across from one side. */
+export type Reveal = { kind: "fade" } | { kind: "wipe"; from: "left" | "right" | "top" | "bottom" };
+
+/**
+ * A moment: a part changes once, holds, and goes back, so the nook still loops. The change is one of three kinds.
+ * `become` swaps the part to a second picture of itself (`src`, placed, sized and lit exactly as the first, so
+ * the swap stays in place); `appear` keeps the part hidden until the moment; `travel` sends it along a path once
+ * (`points` are offsets from `at`, at least two; the part goes outward only and stays at the end while it holds).
+ */
+export type Moment = {
+  change:
+    | { kind: "become"; src: string; reveal: Reveal }
+    | { kind: "appear"; reveal: Reveal }
+    | {
+        kind: "travel";
+        points: Point[];
+        turn?: boolean;
+        /** How large it is on arrival, as times its size at rest (absent, 1): a part that comes nearer grows as it comes. */
+        grow?: number;
+      };
+  /** Seconds of shudder before the change; absent or 0 means none. */
+  leadIn?: number;
+  /** Seconds the change takes; going back takes as long. */
+  duration: number;
+  /** Seconds the part stays changed before going back. */
+  hold: number;
+  /** Plays when a viewer taps the part. */
+  onTap?: boolean;
+  /** Plays at this second of every loop. */
+  at?: number;
 };
 
 /** Periods are seconds, rounded to a whole number of cycles per loop. */
@@ -232,6 +266,19 @@ export type Effect =
       size: [number, number];
       opacity: number;
       color: [number, number, number];
+    }
+  /** The water painted in a rectangle, moved (./water.ts). The rectangle's top edge is the far waterline. */
+  | {
+      kind: "water";
+      /** What the studio calls it, when the maker renamed it. */
+      name?: string;
+      area: Rect;
+      /** The picture's own: it is the picture's paint that moves. */
+      depth: number;
+      /** How much it ripples and glints; 1 is the preset. */
+      strength: number;
+      /** Whether the water also comes towards the viewer or goes away. */
+      flow: "still" | "towards" | "away";
     };
 
 /** One colour grade over the whole frame, so the parts and the plate read as one painting. */

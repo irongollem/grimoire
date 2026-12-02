@@ -19,11 +19,15 @@ A location shows one nook, and a nook belongs to one location. Your nook saves i
 
 ## The studio
 
-The **layers** are on the left, the picture is in the middle, and whatever you have selected is on the right. Everything you add is a layer: the room at the bottom, then cut-outs, then touches such as glow, steam, smoke, dust, embers, rain, snow, fireflies and falling leaves.
+The **layers** are on the left, the picture is in the middle, and whatever you have selected is on the right. Everything you add is a layer: the room at the bottom, then cut-outs, then touches such as glow, steam, smoke, dust, embers, rain, snow, fireflies, falling leaves and water.
 
 Switch between **Front** and **Side** at the top. Front is the picture as people will see it: drag things into place. Side is like a toy theatre seen from the edge. Each thing is a card, and you drag it nearer or further away to set its depth. You never type a depth; a thing that stands on another shares its depth, so they stay together.
 
 Each cut-out moves in a way named for what it does: **Flame**, **Cloth**, **Hanging**, **Wagging**, **Floating** or **Wandering**. **Wagging** swings quickly about the part's pin, so drag the pin (the dot) to where the part joins: a dog's tail wags from its root. Pick one and set its **Strength** and **Pace**. If you want to tune the exact numbers, they are tucked under **Exact**.
+
+**Water** moves the water already painted in your picture. Add the touch, drag the top edge of its box to the far waterline, and drag its other edges to cover the rest. The far shore stays still and the water ripples and glints more the nearer it is. Set **Where it goes** to **Nearer** or **Away** and the water travels as well, so a raft in front of it seems to sail. Make the raft, and anything else on the water, a cut-out of its own so it does not ripple along.
+
+Every touch that covers a part of the room, such as rain or dust, has a box you can drag, with a handle on each edge to size it.
 
 Shadows belong to the light, not to the person looking. Mark a cut-out as casting a shadow and choose the light it comes from. Near a flame the shadow falls away from the light and wavers with the flicker. It never stretches just because someone tilts their phone.
 
