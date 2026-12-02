@@ -51,6 +51,14 @@ describe("CharacterAiPlay", () => {
     expect(fake.rows("party_members").map((r) => [r.id, r.ai_speaks])).toEqual([["m1", true], ["m2", false]]);
   });
 
+  // Bug caught (2 Dec 2026): the DM's sheet for a character nobody plays still said the switch made them speak at the
+  // table, though at the table such a character now always speaks; the switch only reaches the campaign chat.
+  it("tells the Dungeon Master the switch is for the chat when nobody plays the character", async () => {
+    const dm = await mountPlay({ canSet: true, canPlay: true });
+    expect(dm.text()).toContain("The AI may speak for Wren in the campaign chat");
+    expect(dm.text()).toContain("Nobody plays Wren");
+  });
+
   // The DM's call and the DM's cost, but never without the player's word (the maintainer, 19 Nov 2026).
   it("lets the Dungeon Master have a character played only once its player allowed the AI to speak for it", async () => {
     const waiting = await mountPlay({ canPlay: true });

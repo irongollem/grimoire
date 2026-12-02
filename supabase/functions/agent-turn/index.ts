@@ -61,7 +61,7 @@ import { hitPointsWrite } from "../_shared/agent/hitPoints.ts";
 import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMakeIo.ts";
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
-import { afterUse, asCompanion, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings } from "./characterRows.ts";
+import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
 import { nameCore } from "../_shared/agent/nameCheck.ts";
 import { nextSessionNumber, openedSession, prologueFrom, sessionRow } from "./sessionRows.ts";
@@ -113,15 +113,17 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
   // The campaign the conversation is in, set when the handler loads it; the tools are pinned to it.
   let pinnedCampaignId: string | null = null;
 
-  // A party member as a speaker: only one whose player said the AI may speak for them and whose sheet says who
-  // they are (`companionSpeaks`). Anyone else is "no such speaker", and the narrator tells what they do instead.
+  // A party member as a speaker: only one the AI may speak for (their player said so, or nobody plays them:
+  // `aiMaySpeak`) and whose sheet says who they are (`companionSpeaks`). Anyone else is "no such speaker", and the narrator tells what they do instead.
   async function loadCompanionSpeaker(campaignId: string, memberId: string) {
-    const flag = await admin.from("party_members").select("id, ai_speaks").eq("id", memberId).eq("campaign_id", campaignId).maybeSingle();
+    const flag = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("id", memberId).eq("campaign_id", campaignId).maybeSingle();
     if (flag.error) throw flag.error;
     if (!flag.data) return null;
     const member = await loadPartyMember(admin, campaignId, memberId);
     if (member === null) return null;
-    const companion: Companion = { ...member, aiSpeaks: flag.data.ai_speaks === true };
+    const claim = await admin.from("campaign_members").select("id").eq("campaign_id", campaignId).eq("party_member_id", memberId).limit(1);
+    if (claim.error) throw claim.error;
+    const companion: Companion = asCompanion(member, flag.data, (claim.data ?? []).length > 0);
     if (!companionSpeaks(companion)) return null;
     const lived = await admin.from("party_member_memories").select("kind, body").eq("party_member_id", memberId).eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(COMPANION_MEMORIES);
     if (lived.error) throw lived.error;
@@ -375,11 +377,14 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     loadPlayerSheets: (campaignId, memberIds) => loadPlayerSheets(admin, campaignId, memberIds),
 
     async loadCompanions(campaignId, playedId) {
-      const { data, error } = await admin.from("party_members").select("id, ai_speaks").eq("campaign_id", campaignId).order("sort_order", { ascending: true }).limit(COMPANIONS_MAX + 1);
+      const { data, error } = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("campaign_id", campaignId).order("sort_order", { ascending: true }).limit(COMPANIONS_MAX + 1);
       if (error) throw error;
+      const claims = await admin.from("campaign_members").select("party_member_id").eq("campaign_id", campaignId).not("party_member_id", "is", null);
+      if (claims.error) throw claims.error;
+      const claimed = new Set((claims.data ?? []).map((c) => c.party_member_id as string));
       const loaded = await Promise.all(companionRows(data ?? [], playedId).map(async (row) => {
         const member = await loadPartyMember(admin, campaignId, row.id as string);
-        return member === null ? null : asCompanion(member, row);
+        return member === null ? null : asCompanion(member, row, claimed.has(row.id as string));
       }));
       return loaded.filter((c): c is Companion => c !== null);
     },

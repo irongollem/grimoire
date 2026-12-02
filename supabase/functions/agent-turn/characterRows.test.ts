@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COMPANIONS_MAX } from "../_shared/agent/companions.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import {
-  afterUse, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters,
+  afterUse, aiMaySpeak, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters,
   isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings,
 } from "./characterRows.ts";
 
@@ -76,5 +76,18 @@ describe("profileWithBelongings", () => {
   it("carries belongings after the profile only when there are some", () => {
     expect(profileWithBelongings("P", null)).toBe("P");
     expect(profileWithBelongings("P", "B")).toBe("P\n\nB");
+  });
+});
+
+describe("aiMaySpeak", () => {
+  // Bug caught (2 Dec 2026): a party nobody plays (the DM's own, as a demo's is) kept mute because no player had ticked
+  // the switch, while the player at the table begged them for a word; or another player's character voiced without
+  // their consent.
+  it("speaks for a character nobody plays, and for a played one only with their player's word", () => {
+    expect(aiMaySpeak({ is_dm_managed: true, owner_user_id: null, ai_speaks: false }, false)).toBe(true);
+    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: null, ai_speaks: false }, false)).toBe(true);
+    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: "u2", ai_speaks: false }, false)).toBe(false);
+    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: null, ai_speaks: false }, true)).toBe(false);
+    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: "u2", ai_speaks: true }, false)).toBe(true);
   });
 });

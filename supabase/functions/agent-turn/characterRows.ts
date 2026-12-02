@@ -73,8 +73,25 @@ export function companionRows(rows: readonly Row[], playedId: string | null): Ro
   return rows.filter((row) => row.id !== playedId).slice(0, COMPANIONS_MAX);
 }
 
-export function asCompanion<T extends object>(member: T, row: Row): T & Pick<Companion, "aiSpeaks"> {
-  return { ...member, aiSpeaks: row.ai_speaks === true };
+/** The columns `aiMaySpeak` reads, for every query that decides whether a party member speaks. */
+export const AI_SPEAKS_COLUMNS = "ai_speaks, is_dm_managed, owner_user_id";
+
+/**
+ * Whether the AI may speak as this party member. The consent is their player's (`ai_speaks`, set on the sheet): a
+ * voice made up for someone else's character is the one thing the table must not do. A character nobody plays (the
+ * Dungeon Master's own, with no player behind it, as the runner tells them apart) has no one else to ask: it is the
+ * DM's, and the DM is the one at the table. Requiring the switch for those left a demo's whole party mute while the
+ * player begged them for a word (2 Dec 2026).
+ */
+export function aiMaySpeak(row: Row, claimed: boolean): boolean {
+  // Played as the sheet tells it (`PartyMemberForm`'s `hasPlayer`): an owner, or a campaign member who claimed it.
+  const played = row.is_dm_managed !== true && (typeof row.owner_user_id === "string" || claimed);
+  return !played || row.ai_speaks === true;
+}
+
+/** `claimed`: a member of the campaign holds this character (`campaign_members.party_member_id`). */
+export function asCompanion<T extends object>(member: T, row: Row, claimed: boolean): T & Pick<Companion, "aiSpeaks"> {
+  return { ...member, aiSpeaks: aiMaySpeak(row, claimed) };
 }
 
 /** Whether a character's id is a character, or a party member, of this campaign decides where its memory is filed. */
