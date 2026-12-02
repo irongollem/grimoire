@@ -198,7 +198,9 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
     ) as combatants_live,
     target.started_at,
     target.updated_at,
-    target.events_fired,
+    -- Without what the built-in rules remember (`rule:...`, morale's "fell below half" of a creature the players may not see).
+    coalesce((select jsonb_agg(e.value) from jsonb_array_elements(coalesce(target.events_fired, '[]'::jsonb)) e
+               where e.value #>> '{}' not like 'rule:%'), '[]'::jsonb) as events_fired,
     (select active.instance_id
        from active
       where exists (select 1 from projected where projected.instance_id = active.instance_id)
