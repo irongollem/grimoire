@@ -112,8 +112,17 @@ describe("appear and travel", () => {
     expect(travelAt(down, momentAt(travel, 1)).rotate).toBeCloseTo(Math.PI / 2, 3);
     expect(travelAt({ ...down, turn: false }, momentAt(travel, 1)).rotate).toBe(0);
   });
+  // The Crossing's stone: drawn at its arrival size it was too large where it rested, so it grows as it comes.
+  it("grows as it goes, keeps its arrival size held and while it fades back, and stays its size without grow", () => {
+    const grows = { ...change, grow: 1.4 };
+    expect(travelAt(grows, momentAt(travel, 0)).scale).toBeCloseTo(1, 5);
+    expect(travelAt(grows, momentAt(travel, 1)).scale).toBeCloseTo(1.2, 2);
+    expect(travelAt(grows, momentAt(travel, 3)).scale).toBeCloseTo(1.4, 5);
+    expect(travelAt(grows, momentAt(travel, 5)).scale).toBeCloseTo(1.4, 5);
+    expect(travelAt(change, momentAt(travel, 1)).scale).toBe(1);
+  });
   it("stands still on a path with fewer than two points", () => {
-    expect(travelAt({ kind: "travel", points: [{ x: 5, y: 5 }] }, momentAt(travel, 1))).toEqual({ dx: 0, dy: 0, rotate: 0 });
+    expect(travelAt({ kind: "travel", points: [{ x: 5, y: 5 }] }, momentAt(travel, 1))).toEqual({ dx: 0, dy: 0, rotate: 0, scale: 1 });
   });
 });
 

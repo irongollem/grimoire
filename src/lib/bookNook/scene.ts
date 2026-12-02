@@ -160,7 +160,13 @@ export interface Moment {
   change:
     | { kind: "become"; src: string; reveal: Reveal }
     | { kind: "appear"; reveal: Reveal }
-    | { kind: "travel"; points: Point[]; turn?: boolean };
+    | {
+        kind: "travel";
+        points: Point[];
+        turn?: boolean;
+        /** How large it is on arrival, as times its size at rest (absent, 1): a part that comes nearer grows as it comes. */
+        grow?: number;
+      };
   /** Seconds of shudder before the change; absent or 0 means none. */
   leadIn?: number;
   /** Seconds the change takes; going back takes as long. */

@@ -101,9 +101,9 @@ export function momentAlpha(m: Moment, state: MomentState): number {
  */
 const ARRIVED = 1 - 1e-6;
 const samplers = new WeakMap<Point[], ReturnType<typeof pathSampler>>();
-export function travelAt(change: Extract<Moment["change"], { kind: "travel" }>, state: MomentState): { dx: number; dy: number; rotate: number } {
+export function travelAt(change: Extract<Moment["change"], { kind: "travel" }>, state: MomentState): { dx: number; dy: number; rotate: number; scale: number } {
   // A path under two points (one saved mid-drawing) has nowhere to go: the part stays where it is.
-  if (change.points.length < 2) return { dx: 0, dy: 0, rotate: 0 };
+  if (change.points.length < 2) return { dx: 0, dy: 0, rotate: 0, scale: 1 };
   let sampler = samplers.get(change.points);
   if (!sampler) {
     sampler = pathSampler(change.points, false);
@@ -111,7 +111,9 @@ export function travelAt(change: Extract<Moment["change"], { kind: "travel" }>, 
   }
   const u = Math.min(ARRIVED, state.phase === "returning" ? 1 : state.progress) * 0.5;
   const at = sampler(u);
-  return { dx: at.x, dy: at.y, rotate: change.turn ? at.angle : 0 };
+  // Grows with how far along it is, and keeps its arrival size while it fades back.
+  const scale = 1 + ((change.grow ?? 1) - 1) * Math.min(1, u * 2);
+  return { dx: at.x, dy: at.y, rotate: change.turn ? at.angle : 0, scale };
 }
 
 /**

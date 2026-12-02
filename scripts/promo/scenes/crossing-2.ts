@@ -34,8 +34,9 @@ export const crossing2: ReelScene = {
       ...stone,
       id: "next",
       at: on(532, 1006),
-      width: ((200 * 1254) / 1071) * k,
-      moment: { change: { kind: "travel", points: [{ x: 0, y: 0 }, { x: -18 * k, y: 58 * k }, { x: -30 * k, y: 122 * k }] }, duration: 2.0, hold: 20, at: SLIDE },
+      // Small where it rests, as far stones are, and grows into the dent as it comes.
+      width: ((172 * 1254) / 1071) * k,
+      moment: { change: { kind: "travel", grow: 1.3, points: [{ x: 0, y: 0 }, { x: -18 * k, y: 58 * k }, { x: -30 * k, y: 122 * k }] }, duration: 2.0, hold: 20, at: SLIDE },
     },
     // The stone in the dent, until it is picked up.
     { ...stone, id: "picked", at: on(502, 1128), width: ((262 * 1254) / 1071) * k, moment: { change: { kind: "become", src: "blank-tall.png", reveal: { kind: "fade" } }, duration: 0.3, hold: 20, at: PICK } },

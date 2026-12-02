@@ -159,14 +159,15 @@ function momentOf(layer: Layer, images: Images, t: number, clock: MomentClock | 
   return { moment, state, second };
 }
 
-/** What a moment adds to a part's own pose: the shudder, a travel along its path, and its opacity. */
-function momentPose(d: Drawn | null): { dx: number; dy: number; rotate: number; alpha: number } {
-  if (!d) return { dx: 0, dy: 0, rotate: 0, alpha: 1 };
-  const travel = d.moment.change.kind === "travel" ? travelAt(d.moment.change, d.state) : { dx: 0, dy: 0, rotate: 0 };
+/** What a moment adds to a part's own pose: the shudder, a travel along its path (growing as it goes), and its opacity. */
+function momentPose(d: Drawn | null): { dx: number; dy: number; rotate: number; scale: number; alpha: number } {
+  if (!d) return { dx: 0, dy: 0, rotate: 0, scale: 1, alpha: 1 };
+  const travel = d.moment.change.kind === "travel" ? travelAt(d.moment.change, d.state) : { dx: 0, dy: 0, rotate: 0, scale: 1 };
   return {
     dx: d.state.shake.dx + travel.dx,
     dy: d.state.shake.dy + travel.dy,
     rotate: d.state.shake.rotate + travel.rotate,
+    scale: travel.scale,
     alpha: momentAlpha(d.moment, d.state),
   };
 }
@@ -275,6 +276,8 @@ function drawLayer(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, im
   pose.dx += m.dx;
   pose.dy += m.dy;
   pose.rotate += m.rotate;
+  pose.scaleX *= m.scale;
+  pose.scaleY *= m.scale;
   pose.alpha *= m.alpha;
   const w = layer.width;
   const h = (w * img.naturalHeight) / img.naturalWidth;
