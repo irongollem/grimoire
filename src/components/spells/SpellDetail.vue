@@ -237,7 +237,7 @@ const { confirm } = useConfirm();
 import { useToast } from "@/composables/useToast";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { ref, computed, reactive, watch, toRefs } from "vue";
+import { ref, computed, defineAsyncComponent, reactive, watch, toRefs } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import { storeToRefs } from "pinia";
 import { buildEntityContext, toPlainText } from "@/ai/utils";
@@ -248,7 +248,6 @@ import SpellLevelAdvisorModal from "./SpellLevelAdvisorModal.vue";
 import SpellLevelAdvisorPanel from "./SpellLevelAdvisorPanel.vue";
 import SpellComponentsSection from "./SpellComponentsSection.vue";
 import SpellMechanicsSection from "./SpellMechanicsSection.vue";
-import SpellWhileActiveSection from "./SpellWhileActiveSection.vue";
 import { whileActiveError } from "@/rules/activeEffects";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import SpellClassesSection from "./SpellClassesSection.vue";
@@ -292,6 +291,9 @@ import type {
   DurationTier,
 } from "@/lib/spells/spellAdvisor";
 import { parseDamageExpression, type DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
+// Loaded with the editor's section that uses it: what a spell does while it lasts is worded by the feature editor, which a page that only
+// shows spells (an NPC's) loads for nothing else.
+const SpellWhileActiveSection = defineAsyncComponent(() => import("./SpellWhileActiveSection.vue"));
 
 const props = defineProps<{ spell: Spell | null; isShared?: boolean }>();
 const router = useRouter();
