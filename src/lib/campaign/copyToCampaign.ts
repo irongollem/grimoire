@@ -1,6 +1,7 @@
 import { reMintSecretIds } from "@/lib/tiptap/secretIds";
 import { nobodyAudience } from "@/lib/reveal";
 import { entryIdOf } from "@/lib/itemRef";
+import { itemSpellIds, parseItemMechanics } from "@/rules/items/itemRules";
 import type { BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope";
 
 /**
@@ -240,7 +241,7 @@ const SOURCE_IDENTITY_TABLES = new Set<BulkScopeTable>(["items", "spells", "mons
 export function referencedIds(table: BulkScopeTable, row: Record<string, unknown>): Record<string, string[]> {
   switch (table) {
     case "items": {
-      const ids = stringArray(row.spell_ids);
+      const ids = itemSpellIds(row.mechanics);
       return ids.length ? { spells: ids } : {};
     }
     case "monsters": {
@@ -470,8 +471,10 @@ export function buildCopyPlan(
 
   switch (table) {
     case "items": {
-      const { kept, droppedNames } = filterArrayRef(stringArray(row.spell_ids), targetCampaignId, referenced);
-      payload.spell_ids = kept;
+      // The spells an item casts are in its rules (#1403); one the target campaign cannot read is dropped from the list.
+      const { kept, droppedNames } = filterArrayRef(itemSpellIds(row.mechanics), targetCampaignId, referenced);
+      const mechanics = parseItemMechanics(row.mechanics).value;
+      if (mechanics.spells) payload.mechanics = { ...mechanics, spells: mechanics.spells.filter((s) => kept.includes(s.spell_id)) };
       if (droppedNames.length) {
         dropped.push({
           label: "Linked spells",

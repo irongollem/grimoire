@@ -580,7 +580,7 @@ export function mapExtractedItem(
     properties: payload.properties ?? [], // schema default '{}'
     charges: payload.charges ?? null,
     recharge: null,
-    spell_ids: [], // schema default '{}'; not extracted
+    // schema default '{}'; not extracted
     weapon_range: payload.weapon_range ?? null,
     versatile_damage: payload.versatile_damage ?? null,
     description: payload.description ?? "", // schema default ''; MECHANICAL — never capped, see file header of documentImport.types.ts

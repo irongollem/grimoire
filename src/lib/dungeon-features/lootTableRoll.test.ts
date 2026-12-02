@@ -81,7 +81,6 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
     weapon_range: null,
     versatile_damage: null,
     description: "",

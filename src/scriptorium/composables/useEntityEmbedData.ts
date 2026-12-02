@@ -59,7 +59,7 @@ import type { ScriptoriumTheme } from "@/scriptorium/types";
 import { fetchResolvedMonster, RESOLVED_MONSTER_QUERY_KEY } from "@/composables/monsters/useMonsters";
 import { fetchResolvedSpecies } from "@/composables/rules/useSpecies";
 import { speciesTraitIds } from "@/rules/speciesTraits";
-import { useCanonEmbedData } from "@/scriptorium/composables/useCanonEmbedData";
+import { itemSpellIds } from "@/rules/items/itemRules";import { useCanonEmbedData } from "@/scriptorium/composables/useCanonEmbedData";
 
 // ── Minimal unscoped row fetchers ────────────────────────────────────────────
 
@@ -299,7 +299,7 @@ export function useEntityEmbedData(
   const spellIds = () =>
     uniqueIds([
       ...spellIdsFromRefs(),
-      ...[...items.byId.value.values()].flatMap((i) => i?.spell_ids ?? []),
+      ...[...items.byId.value.values()].flatMap((i) => (i ? itemSpellIds(i.mechanics) : [])),
     ]);
   const spells = useRowsById(spellIds, "spells", fetchSpellRow);
 
@@ -327,7 +327,7 @@ export function useEntityEmbedData(
       case "item": {
         const item = items.byId.value.get(ref.id);
         if (!item) return undefined;
-        const itemSpells = (item.spell_ids ?? [])
+        const itemSpells = itemSpellIds(item.mechanics)
           .map((id) => spells.byId.value.get(id))
           .filter((s): s is Spell => !!s);
         const baseNames = ref.id === entryIdOf(ref.id) && hasBases(item) ? item.bases!.items.map((b) => bases.byId.value.get(b.item)?.name ?? b.item) : [];

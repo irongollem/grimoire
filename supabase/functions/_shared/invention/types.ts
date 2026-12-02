@@ -8,7 +8,7 @@
 
 import type { WornSlot } from "../../../../src/lib/inventory/wornSlot.ts";
 import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
-import type { ItemArmor, WeaponMagic } from "../../../../src/types/itemRules.types.ts";
+import type { ItemArmor, ItemRecharge, WeaponMagic } from "../../../../src/types/itemRules.types.ts";
 import type { DefenseBypass } from "../../../../src/types/statBlock.types.ts";
 
 export const ITEM_RARITIES = [
@@ -81,7 +81,7 @@ export type InventionMechanic =
   | { kind: "extra_damage"; dice: string; damage_type: string }
   | { kind: "healing"; dice: string }
   | { kind: "spell"; name: string; level: number } // level 0 = cantrip
-  | { kind: "charges"; max: number; recharge: string | null }
+  | { kind: "charges"; max: number; recharge: ItemRecharge | null }
   /** `unless`: the resistance does not count against damage with that property (nonmagical resistance is `["magical"]`). */
   | { kind: "resistance"; damage_type: string; unless?: DefenseBypass[] }
   | { kind: "advantage"; on: string };
@@ -108,7 +108,8 @@ export interface InventionNewItem {
   requires_attunement: boolean;
   attunement_requirements: string | null;
   charges: number | null;
-  recharge: string | null;
+  /** When the charges come back and how many, as data (#1403); never words. */
+  recharge: ItemRecharge | null;
   damage_rolls: DamageRoll[] | null;
   /** The mundane armour or shield, validated by `parseItemArmor`; a magic bonus is in `passive`, never here. */
   armor: ItemArmor | null;

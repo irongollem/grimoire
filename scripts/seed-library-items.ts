@@ -92,14 +92,13 @@ async function fetchOpen5eDocumentSummaries(): Promise<DocumentSummary[]> {
 // ── row shape ─────────────────────────────────────────────────────────────────
 
 /**
- * library_items row, seed-script side. `spell_ids` (not a library_items column — see
- * the migration), `campaign_id`, and `dm_notes` (per-user-only concerns, not
+ * library_items row, seed-script side. `campaign_id` and `dm_notes` (per-user-only concerns, not
  * meaningful on a shared/admin-only table) are dropped from `ItemInsert`.
  * `ruleset` is narrowed to `RulesetKey | null` (never `undefined`): API rows
  * always carry one of the two supported rulesets (unsupported-gamesystem
  * rows are filtered out below), bundled rows are explicitly `null`.
  */
-type SeededItem = Omit<ItemInsert, "spell_ids" | "campaign_id" | "dm_notes" | "ruleset"> & {
+type SeededItem = Omit<ItemInsert, "campaign_id" | "dm_notes" | "ruleset"> & {
   id: string;
   ruleset: RulesetKey | null;
 };
@@ -120,7 +119,7 @@ function isSupportedApiItem(item: ItemInsert): item is ItemInsert & { ruleset: R
 function mapApiRows(items: readonly ItemInsert[]): { rows: SeededItem[]; skipped: number } {
   const supported = items.filter(isSupportedApiItem);
   const rows: SeededItem[] = supported.map((item) => {
-    const { spell_ids: _spellIds, campaign_id: _campaignId, dm_notes: _dmNotes, ...rest } = item;
+    const { campaign_id: _campaignId, dm_notes: _dmNotes, ...rest } = item;
     return { ...rest, worn_slot: deriveWornSlot(item), id: stableSrdId(item.source_record_key) };
   });
   return { rows, skipped: items.length - supported.length };
@@ -147,7 +146,7 @@ function mapBundledRows(items: readonly StaticItemData[]): SeededItem[] {
   return items.map((item) => {
     const slug = slugifyKey(item.name);
     const sourceRecordKey = `${BUNDLED_SOURCE_DOCUMENT_KEY}:${slug}`;
-    const { spell_ids: _spellIds, campaign_id: _campaignId, dm_notes: _dmNotes, ...rest } = item;
+    const { campaign_id: _campaignId, dm_notes: _dmNotes, ...rest } = item;
     return {
       ...rest,
       worn_slot: deriveWornSlot(item),

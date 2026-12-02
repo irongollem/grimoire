@@ -2,7 +2,7 @@ import type { ItemAiGenerated } from "@/ai/types";
 import { isWeaponType, type ItemInsert } from "@/types/item.types";
 import { vetGeneratedItemRules } from "@/ai/itemRulesPrompt";
 import type { ItemArmor } from "@/types/itemRules.types";
-import { deriveWornSlot } from "@/lib/inventory/wornSlot";
+import { parseItemRecharge } from "@/rules/items/itemRules";import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { isRationName, withLauncherAmmoTag } from "@/lib/library/open5eImport";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
@@ -38,8 +38,7 @@ export function generatedItemPayload(result: ItemAiGenerated, campaignId: string
     weapon_range: result.weapon_range ?? null,
     versatile_damage: result.versatile_damage ?? null,
     charges: result.charges ?? null,
-    recharge: result.recharge ?? null,
-    spell_ids: [],
+    recharge: parseItemRecharge(result.recharge),
     description: result.description ? toTiptapJson(result.description) : "",
     mundane_description: result.mundane_description ? toTiptapJson(result.mundane_description) : null,
     source: "Grimoire:AI",

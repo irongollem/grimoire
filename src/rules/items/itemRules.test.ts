@@ -1,6 +1,6 @@
 import { MONSTER_TYPES } from "../../types/monster.types";
 import { describe, expect, it } from "vitest";
-import { parseItemArmor, parseItemBases, parseItemMechanics } from "./itemRules";
+import { formatItemRecharge, formatItemRecharged, itemRechargeProblem, itemSpellIds, parseItemArmor, parseItemBases, parseItemMechanics, parseItemRecharge } from "./itemRules";
 
 describe("parseItemArmor", () => {
   it("reads body armour with all its parts, and a shield", () => {
@@ -141,5 +141,108 @@ describe("parseItemBases", () => {
 
   it("refuses what is not an object", () => {
     expect(parseItemBases([]).errors).toEqual(["bases: expected an object or null"]);
+  });
+});
+
+describe("mechanics.spells", () => {
+  // Bug: a wand whose spell list is dropped on read casts nothing, or one with a bad entry keeps casting a spell that costs "banana" charges.
+  it("reads a spell with its cost and the level it is cast at", () => {
+    const spells = [{ spell_id: "srd_fireball", cost: 3, level: 5 }, { spell_id: "0a1b2c3d", cost: 0 }];
+    expect(parseItemMechanics({ spells })).toEqual({ value: { spells }, errors: [] });
+  });
+
+  it.each([
+    ["a missing id", { cost: 1 }, "spell_id"],
+    ["an empty id", { spell_id: " ", cost: 1 }, "spell_id"],
+    ["a fractional cost", { spell_id: "a", cost: 1.5 }, "cost"],
+    ["a negative cost", { spell_id: "a", cost: -1 }, "cost"],
+    ["no cost", { spell_id: "a" }, "cost"],
+    ["a level above 9", { spell_id: "a", cost: 1, level: 10 }, "level"],
+    ["an unknown key", { spell_id: "a", cost: 1, slots: 2 }, "slots"],
+    // Bug: "upcast": false or "yes" read as a wand that cannot upcast (or one that can), silently.
+    ["an upcast that is not true", { spell_id: "a", cost: 1, upcast: false }, "upcast"],
+    ["an upcast written as text", { spell_id: "a", cost: 1, upcast: "yes" }, "upcast"],
+  ])("refuses %s, naming the field, and keeps nothing", (_, entry, field) => {
+    const parsed = parseItemMechanics({ spells: [{ spell_id: "ok", cost: 1 }, entry] });
+    expect(parsed.value).toEqual({});
+    expect(parsed.errors.join(" ")).toContain(field);
+  });
+
+  // Bug: the upcast flag dropped on read, so a Wand of Fireballs can never take extra charges.
+  it("keeps upcast: true on an entry", () => {
+    const spells = [{ spell_id: "srd_fireball", cost: 1, level: 3, upcast: true }];
+    expect(parseItemMechanics({ spells })).toEqual({ value: { spells }, errors: [] });
+  });
+
+  it("refuses spells that are not a list", () => {
+    expect(parseItemMechanics({ spells: "fireball" }).errors).toEqual(["mechanics.spells: expected a list"]);
+  });
+
+  // Bug: a spell listed twice showing as two rows in the sheet and two fetches.
+  it("lists each spell id once", () => {
+    expect(itemSpellIds({ spells: [{ spell_id: "a", cost: 1 }, { spell_id: "b", cost: 2 }, { spell_id: "a", cost: 3 }] })).toEqual(["a", "b"]);
+    expect(itemSpellIds({})).toEqual([]);
+    expect(itemSpellIds(null)).toEqual([]);
+  });
+});
+
+describe("parseItemRecharge", () => {
+  // Bug: a recharge that reads as nothing, so the wand never comes back.
+  it.each([
+    [{ when: "dawn", regain: "1d6+1" }],
+    [{ when: "long_rest", regain: "all", destroy_on_last: true }],
+    [{ when: "dusk", regain: "3" }],
+    [{ when: "short_rest", regain: "2d4-1" }],
+  ])("reads %j whole", (value) => {
+    expect(parseItemRecharge(value)).toEqual(value);
+  });
+
+  // Bug: "1d4 at dusk" typed into the amount box saved as an amount, so the app rolled nothing.
+  it.each([
+    ["no time", { regain: "all" }],
+    ["a time that is not one", { when: "midnight", regain: "all" }],
+    ["words for the amount", { when: "dawn", regain: "1d4 charges" }],
+    ["an empty amount", { when: "dawn", regain: "" }],
+    ["a number for the amount", { when: "dawn", regain: 3 }],
+    ["destroy_on_last false", { when: "dawn", regain: "all", destroy_on_last: false }],
+    ["an unknown key", { when: "dawn", regain: "all", extra: 1 }],
+    ["text", "dawn"],
+    ["null", null],
+  ])("refuses %s", (_, value) => {
+    expect(parseItemRecharge(value)).toBeNull();
+  });
+
+  it("says why an edit cannot be saved only when there is one", () => {
+    expect(itemRechargeProblem(null)).toBeNull();
+    expect(itemRechargeProblem({ when: "dawn", regain: "1d6" })).toBeNull();
+    expect(itemRechargeProblem({ when: "dawn", regain: "lots" })).toMatch(/dice/);
+  });
+});
+
+describe("formatItemRecharge", () => {
+  // Bug: three screens wording the same recharge three ways.
+  it.each([
+    [{ when: "dawn", regain: "1d6+1" }, "Regains 1d6+1 at dawn"],
+    [{ when: "long_rest", regain: "all" }, "Regains all on a long rest"],
+    [{ when: "short_rest", regain: "2" }, "Regains 2 on a short rest"],
+    [{ when: "dusk", regain: "1d4", destroy_on_last: true }, "Regains 1d4 at dusk, and may be destroyed on the last charge"],
+  ] as const)("writes %j as %s", (recharge, text) => {
+    expect(formatItemRecharge(recharge)).toBe(text);
+  });
+});
+
+describe("parseItemsRecharged", () => {
+  // Bug caught: a malformed row from the rpc rendering as "undefined: +undefined charges".
+  // Bug caught: a flask back at its maximum read "+3 charges (3 left)" instead of saying it is full.
+  it("formatItemRecharged says full once an item is back at its maximum", () => {
+    expect(formatItemRecharged({ id: "f", name: "Breath Flask", regained: 3, left: 3, max: 3 })).toBe("Breath Flask: full");
+    expect(formatItemRecharged({ id: "w", name: "Wand", regained: 4, left: 6, max: 7 })).toBe("Wand: +4 charges (6 left)");
+  });
+
+  it("keeps the rows that read whole and drops the rest", async () => {
+    const { parseItemsRecharged } = await import("./itemRules");
+    expect(parseItemsRecharged({ items_recharged: [{ id: "a", name: "Wand", regained: 2, left: 5, max: 7 }, { id: "b", name: "Rod", regained: "x", left: 1 }, null] })).toEqual([{ id: "a", name: "Wand", regained: 2, left: 5, max: 7 }]);
+    expect(parseItemsRecharged(undefined)).toEqual([]);
+    expect(parseItemsRecharged({})).toEqual([]);
   });
 });

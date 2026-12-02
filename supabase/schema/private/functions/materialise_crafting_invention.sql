@@ -41,7 +41,10 @@ begin
       case when jsonb_typeof(v_new -> 'passive') = 'array' and jsonb_array_length(v_new -> 'passive') > 0 then jsonb_build_object('passive', v_new -> 'passive') else '{}'::jsonb end
         || case when jsonb_typeof(v_new -> 'weapon') = 'object' then jsonb_build_object('weapon', v_new -> 'weapon') else '{}'::jsonb end,
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'properties', '[]'::jsonb))), '{}'::text[]),
-      (v_new ->> 'charges')::int, v_new ->> 'recharge', coalesce(v_new ->> 'description', ''),
+      (v_new ->> 'charges')::int,
+      -- A recharge is data (#1403): the validator hands it over as { when, regain }, never words.
+      case when jsonb_typeof(v_new -> 'recharge') = 'object' then v_new -> 'recharge' end,
+      coalesce(v_new ->> 'description', ''),
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'tags', '[]'::jsonb))), '{}'::text[]),
       -- Where it is worn and whether it feeds a traveller, as the validator read them from the draft's words once (#1305).
       case when v_new ->> 'worn_slot' in ('head', 'neck', 'shoulders', 'hands', 'waist', 'feet', 'clothes')

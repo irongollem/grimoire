@@ -34,7 +34,7 @@
             <QualityBadge :quality="inv.quality" />
             <p v-if="summaryLine" class="text-body font-semibold text-foreground">{{ summaryLine }}</p>
             <p v-if="vaultItem?.requires_attunement && localIdentified" class="text-caption text-muted-foreground">
-              {{ vaultItem.attunement_requirements ? `Requires attunement ${vaultItem.attunement_requirements}` : "Requires attunement" }}
+              {{ attunementText(vaultItem.attunement_requirements) }}
             </p>
             <p v-if="inv.location === 'equipped'" class="text-caption text-muted-foreground">
               Equipped<span v-if="inv.is_attuned">, attuned</span>
@@ -80,9 +80,9 @@
                   v-if="hasCharges"
                   variant="subtle"
                   size="md"
-                  :disabled="currentCharges <= 0 || isUpdating"
+                  :disabled="currentCharges <= 0 || isUpdating || isCasting"
                   :label="`Spend a charge (${currentCharges} left)`"
-                  @click="spendCharge"
+                  @click="spendOne"
                 />
                 <AppButton
                   v-if="isConsumable"
@@ -127,7 +127,7 @@
               <p class="text-eyebrow font-semibold text-muted-foreground">Spells</p>
               <div class="divide-y divide-border">
                 <div
-                  v-for="spell in itemSpells"
+                  v-for="{ spell, entry } in itemSpells"
                   :key="spell.id"
                   class="flex items-center gap-2 py-2 first:pt-0 last:pb-0"
                 >
@@ -136,8 +136,23 @@
                   <!-- Name + level -->
                   <div class="flex-1 min-w-0">
                     <span class="text-body text-foreground">{{ spell.name }}</span>
-                    <span class="text-label text-muted-foreground ml-1.5">{{ spell.level === 0 ? 'Cantrip' : `Lvl ${spell.level}` }}</span>
+                    <span class="text-label text-muted-foreground ml-1.5">{{ spellLevelText(spell, entry) }}</span>
                   </div>
+                  <!-- An entry whose extra charges raise the level: the level is picked before the cast, and costs what it costs. -->
+                  <AppSelect
+                    v-if="extraMax(spell, entry) > 0"
+                    :model-value="extraFor(spell, entry)"
+                    tone="default"
+                    size="caption"
+                    weight="normal"
+                    class="shrink-0"
+                    :aria-label="`Level to cast ${spell.name} at`"
+                    @update:model-value="setExtra(spell, $event)"
+                  >
+                    <option v-for="n in extraMax(spell, entry) + 1" :key="n" :value="n - 1">
+                      {{ ordinal(castLevelFor(spell, entry, n - 1)) }} · {{ chargesText(entry.cost + n - 1) }}
+                    </option>
+                  </AppSelect>
                   <!-- Cast button -->
                   <AppButton
                     variant="tinted"
@@ -145,12 +160,12 @@
                     emphasis="soft"
                     size="md"
                     class="shrink-0"
-                    :disabled="!canCastSpell || isCasting"
-                    :tooltip="castButtonTitle"
-                    label="Cast"
+                    :disabled="castBlock(spell, entry) !== null || isCasting || isUpdating"
+                    :tooltip="castBlock(spell, entry) ?? castButtonTitle(spell, entry)"
+                    :label="castLabel(spell, entry)"
                     :icon="IconWand"
                     icon-size="xs"
-                    @click="castFromItem(spell)"
+                    @click="castSpell(spell, entry)"
                   />
                 </div>
               </div>
@@ -186,7 +201,7 @@
               />
 
               <p v-if="vaultItem?.recharge" class="text-caption text-muted-foreground italic">
-                {{ vaultItem.recharge }}
+                {{ formatItemRecharge(vaultItem.recharge) }}
               </p>
             </div>
 
@@ -394,10 +409,10 @@
 </template>
 
 <script setup lang="ts">
+import { attunementText } from "@/lib/items/attunementText";
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { IconAdd, IconHide, IconMinus, IconReveal, IconShop, IconWand } from '@/lib/icons';
-import { useQuery } from "@tanstack/vue-query";
 import CoinInput from "@/components/currency/CoinInput.vue";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { hasCoins, type Coins } from "@/lib/currency/currency";
@@ -417,25 +432,22 @@ import { itemSummaryLine, type EquipOption } from "@/components/inventory/itemDe
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import { useUpdateInventoryItem } from "@/composables/items/usePartyInventory";
+import { useSpendInventoryCharges } from "@/composables/items/useSpendInventoryCharges";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
-import { useParty } from "@/composables/party/useParty";
-import { useConcentration } from "@/composables/party/useConcentration";
-import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
+import { castBlockedReason, castCost, castLevelFor, chargesText, maxExtraCharges, useCastFromItem } from "@/composables/inventory/useCastFromItem";
+import { ordinal } from "@/lib/ordinal";
 import { useToast } from "@/composables/useToast";
-import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
-import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
-import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useMarkRead } from "@/composables/player/useReadItems";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
-import { supabase } from "@/lib/supabase";
-import { parseExpression, parsedToCounts } from "@/lib/dice/dice";
-import { rollParsed } from "@/lib/dice/roller";
+import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
+import { formatItemRecharge, parseItemMechanics } from "@/rules/items/itemRules";
 import { SCHOOL_BG } from "@/types/spell.types";
 import type { Spell } from "@/types/spell.types";
 import type { InventorySlot, ItemQuality, PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
+import type { ItemSpell } from "@/types/itemRules.types";
 import { entryIdOf } from "@/lib/itemRef";
 
 const props = defineProps<{
@@ -521,7 +533,20 @@ async function updateInventoryItem(args: Parameters<typeof updateInventoryItemRa
     toast.error(toast.fromError(error, "Couldn't save that change."));
   }
 }
+const { mutateAsync: spendInventoryCharges } = useSpendInventoryCharges();
 const isUpdating = ref(false);
+
+/** Spend charges only while the row still holds what this screen shows. False (with the user told, the count back from the server) when it does not or the write failed. */
+async function spendInventoryChargesOrTell(args: { id: string; from: number | null; to: number }): Promise<boolean> {
+  try {
+    if (await spendInventoryCharges(args)) return true;
+    toast.error("The charges changed on another screen; check and try again.");
+  } catch (error) {
+    toast.error(toast.fromError(error, "Couldn't spend the charges."));
+  }
+  syncCharges(); // the spend may have changed the cache; the refetch that follows re-syncs again
+  return false;
+}
 
 /** The roll modifiers come from the same table the craft uses, so the hint cannot drift from it. */
 const qualityHint = `${ITEM_QUALITIES.flatMap((q) => {
@@ -686,13 +711,12 @@ async function adjustQty(delta: number) {
   await updateInventoryItem({ id: props.inv.id, update: { quantity: next } });
 }
 
-async function spendCharge() {
+/** Spend one charge; the last of an item that may crumble on it asks the dice. */
+async function spendOne() {
   if (!props.inv || !props.vaultItem?.charges) return;
   isUpdating.value = true;
   try {
-    const next = Math.max(0, localCharges.value - 1);
-    localCharges.value = next; // optimistic update — renders immediately
-    await updateInventoryItem({ id: props.inv.id, update: { current_charges: next } });
+    await spendCharges(props.inv, props.vaultItem, 1);
   } finally {
     isUpdating.value = false;
   }
@@ -711,110 +735,72 @@ async function recharge() {
 
 // ── Item spells ───────────────────────────────────────────────────────────────
 
-const { data: itemSpells } = useQuery({
-  queryKey: computed(() => ["itemSpells", props.vaultItem?.spell_ids ?? []] as const),
-  queryFn: async ({ queryKey: [, ids] }) => {
-    if (!ids.length) return [] as Spell[];
-    const { data, error } = await supabase
-      .from("spells")
-      .select("*")
-      .in("id", ids)
-      .order("level")
-      .order("name");
-    if (error) throw error;
-    return data as Spell[];
-  },
-  enabled: computed(() => (props.vaultItem?.spell_ids?.length ?? 0) > 0 && localIdentified.value),
+// The spells the item casts are in its rules (`mechanics.spells`, #1403): each with what a casting costs and the level it is cast at.
+const itemSpellEntries = computed<ItemSpell[]>(() => {
+  const { spells } = parseItemMechanics(props.vaultItem?.mechanics).value;
+  return spells === undefined ? [] : spells;
 });
+const { data: itemSpellRows } = useSpellsByIds(() => (localIdentified.value ? itemSpellEntries.value.map((e) => e.spell_id) : []));
+const itemSpells = computed(() =>
+  itemSpellEntries.value
+    .flatMap((entry) => {
+      const spell = itemSpellRows.value.get(entry.spell_id);
+      return spell ? [{ spell, entry }] : [];
+    })
+    .sort((x, y) => x.spell.level - y.spell.level || x.spell.name.localeCompare(y.spell.name)),
+);
 
-const { sendFlavorMessage, sendRoll } = useCampaignMessages();
-const { reportChatFailure } = useChatSendFailure();
-const { promptRoll } = usePromptedRoll();
-
-const isScrollType = computed(() => props.vaultItem?.item_type === "scroll");
-
-/** Cast is possible when there is a carrier and enough charges / uses remaining. */
-const canCastSpell = computed(() => {
-  if (!props.inv?.carried_by) return false;
-  if (isScrollType.value) return props.inv.quantity > 0;
-  if (props.vaultItem?.charges) return localCharges.value > 0;
-  return true; // free cast (ring cantrip, etc.)
+const { cast, spendCharges, isCasting, putOn } = useCastFromItem({
+  charges: localCharges,
+  spend: spendInventoryChargesOrTell,
+  save: updateInventoryItem,
+  remove: (id) => emit("consume", id), // the parent removes the row
 });
+const { confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } = putOn;
 
-const castButtonTitle = computed(() => {
-  if (!props.inv?.carried_by) return "No carrier assigned";
-  if (isScrollType.value && props.inv.quantity <= 0) return "Scroll consumed";
-  if (props.vaultItem?.charges && localCharges.value <= 0) return "No charges remaining";
-  if (isScrollType.value) return "Cast and consume scroll";
-  if (props.vaultItem?.charges) return `Cast · spend 1 charge (${localCharges.value} remaining)`;
-  return "Cast (free use)";
-});
+function castBlock(_spell: Spell, entry: ItemSpell): string | null {
+  if (!props.inv || !props.vaultItem) return "No carrier assigned";
+  return castBlockedReason({ inventoryRow: props.inv, item: props.vaultItem, entry }, localCharges.value);
+}
 
-const isCasting = ref(false);
-const { data: party } = useParty();
-const { startConcentration } = useConcentration();
-const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } = useSpellEffectOffer();
+// The extra charges picked per spell, for an entry whose charges raise the level.
+const extraBySpell = ref<Record<string, number>>({});
+watch(() => props.inv?.id, () => { extraBySpell.value = {}; });
 
-async function castFromItem(spell: Spell) {
-  if (!props.inv || !canCastSpell.value || isCasting.value) return;
-  isCasting.value = true;
-  try {
-    // A concentration spell is concentrated on whether the caster or an item casts it (DMG "Spells Cast from Items").
-    const caster = props.inv.carried_by === null || party.value === undefined ? undefined : party.value.find((m) => m.id === props.inv?.carried_by);
-    if (spell.concentration && caster !== undefined && !(await startConcentration(caster, spell, { castAtLevel: spell.level }))) return;
-    // Flavor message
-    await sendFlavorMessage(`casts ${spell.name} from ${props.inv.name}`, "spell").catch((e) => reportChatFailure(e, "announce the cast in the chat"));
+function extraMax(spell: Spell, entry: ItemSpell): number {
+  return props.vaultItem ? maxExtraCharges(props.vaultItem, entry, spell, localCharges.value) : 0;
+}
 
-    // Auto-roll damage
-    if (spell.damage_rolls?.length) {
-      for (const dmg of spell.damage_rolls) {
-        const parsed = parseExpression(dmg.dice);
-        if (!parsed) continue;
-        const typeLabel = dmg.type ? ` ${dmg.type}` : "";
-        const label = `${spell.name} · ${dmg.dice}${typeLabel} damage`;
-        const counts = parsedToCounts(parsed.terms);
-        if (Object.keys(counts).length === 0) {
-          const { total, breakdown } = rollParsed(parsed);
-          sendRoll({ total, label, modifier: parsed.modifier, breakdown, isCrit: false, isFumble: false, isDamage: true }).catch((e) => reportChatFailure(e, "post the roll to the chat"));
-        } else {
-          await promptRoll({ counts, modifier: parsed.modifier, label, isDamage: true });
-        }
-      }
-    }
+/** The pick, held to what the charges now allow. */
+function extraFor(spell: Spell, entry: ItemSpell): number {
+  return Math.min(extraBySpell.value[spell.id] ?? 0, extraMax(spell, entry));
+}
 
-    // Auto-roll healing
-    if (spell.healing_dice) {
-      const parsed = parseExpression(spell.healing_dice);
-      if (parsed) {
-        const label = `${spell.name} · ${spell.healing_dice} healing`;
-        const counts = parsedToCounts(parsed.terms);
-        if (Object.keys(counts).length === 0) {
-          const { total, breakdown } = rollParsed(parsed);
-          sendRoll({ total, label, modifier: parsed.modifier, breakdown, isCrit: false, isFumble: false, isDamage: false }).catch((e) => reportChatFailure(e, "post the roll to the chat"));
-        } else {
-          await promptRoll({ counts, modifier: parsed.modifier, label, isDamage: false });
-        }
-      }
-    }
+function setExtra(spell: Spell, value: unknown) {
+  extraBySpell.value = { ...extraBySpell.value, [spell.id]: Number(value) };
+}
 
-    // What the spell does while it lasts goes on somebody before a scroll is used up, which closes this panel and the question with it.
-    if (props.inv.carried_by !== null) await putOnAfterCast(spell, props.inv.carried_by);
+/** The cost shows on the button when casting spends charges: "Cast · 3 charges". */
+function castLabel(spell: Spell, entry: ItemSpell): string {
+  const cost = props.vaultItem ? castCost(props.vaultItem, entry, extraFor(spell, entry)) : 0;
+  return cost > 0 ? `Cast · ${chargesText(cost)}` : "Cast";
+}
 
-    // Consume: scroll = remove/decrement qty; charged item = spend 1 charge
-    if (isScrollType.value) {
-      if (props.inv.quantity <= 1) {
-        emit("consume", props.inv.id); // parent removes the row
-      } else {
-        await updateInventoryItem({ id: props.inv.id, update: { quantity: props.inv.quantity - 1 } });
-      }
-    } else if (props.vaultItem?.charges) {
-      const next = Math.max(0, localCharges.value - 1);
-      localCharges.value = next; // optimistic
-      await updateInventoryItem({ id: props.inv.id, update: { current_charges: next } });
-    }
-  } finally {
-    isCasting.value = false;
-  }
+function castButtonTitle(spell: Spell, entry: ItemSpell): string {
+  if (props.vaultItem?.item_type === "scroll") return "Cast and consume scroll";
+  const cost = props.vaultItem ? castCost(props.vaultItem, entry, extraFor(spell, entry)) : 0;
+  return cost > 0 ? `Cast · spend ${chargesText(cost)} (${localCharges.value} remaining)` : "Cast (free use)";
+}
+
+/** "Cantrip", "Lvl 3", or "Lvl 3, cast at 5th level" when the item casts it above its own. */
+function spellLevelText(spell: Spell, entry: ItemSpell): string {
+  const own = spell.level === 0 ? "Cantrip" : `Lvl ${spell.level}`;
+  return entry.level !== undefined && entry.level > spell.level ? `${own}, cast at ${ordinal(entry.level)} level` : own;
+}
+
+async function castSpell(spell: Spell, entry: ItemSpell) {
+  if (!props.inv || !props.vaultItem) return;
+  await cast({ inventoryRow: props.inv, item: props.vaultItem, spell, entry, extra: extraFor(spell, entry) });
 }
 
 defineExpose({ openSell });

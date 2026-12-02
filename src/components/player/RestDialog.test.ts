@@ -234,3 +234,20 @@ describe("RestDialog under Slow Natural Healing", () => {
     expect(sleepSlow().text()).toMatch(/regain 2 expended hit\s+dice/);
   });
 });
+
+// Bug caught: a rest that recharged a wand saying nothing, so the player never learns what is back or how many are left.
+describe("RestDialog items recharged", () => {
+  const withRecharged = (recharged: { id: string; name: string; regained: number; left: number; max: number }[]) => mount(RestDialog, {
+    props: { member, mode: null, effectiveSpellSlots: [], recharged },
+    global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+  });
+
+  it("lists each item with what it got back and what it has left", () => {
+    const items = withRecharged([{ id: "i1", name: "Wand of Fireballs", regained: 4, left: 6, max: 7 }, { id: "i2", name: "Rod", regained: 1, left: 3, max: 7 }]).findAll("li").map((li) => li.text());
+    expect(items).toEqual(["✓ Wand of Fireballs: +4 charges (6 left)", "✓ Rod: +1 charge (3 left)"]);
+  });
+
+  it("lists nothing when no item was recharged", () => {
+    expect(withRecharged([]).findAll("li")).toHaveLength(0);
+  });
+});

@@ -1,5 +1,6 @@
 import { formatPrice, type CurrencyConfig } from "@/lib/currency/currency";
 import { craftingTimeText } from "./craftingTime";
+import { formatItemRecharge, parseItemRecharge } from "@/rules/items/itemRules";
 import { ITEM_RARITIES, ITEM_TYPES } from "@/types/item.types";
 import type {
   CraftingInvention,
@@ -93,7 +94,8 @@ function checkMechanic(m: unknown, i: number): void {
       return;
     case "charges":
       num(m, "max", where);
-      strOrNull(m, "recharge", where);
+      // A recharge is data (#1403), or null; the server has already refused words.
+      if (m.recharge !== null && parseItemRecharge(m.recharge) === null) fail(`${where}.recharge is not a recharge or null`);
       return;
     case "resistance":
       str(m, "damage_type", where);
@@ -199,7 +201,7 @@ export function inventionMechanicLine(m: InventionMechanic): string {
       return m.level === 0 ? `Casts ${m.name} (cantrip)` : `Casts ${m.name} (${ordinal(m.level)} level)`;
     case "charges": {
       const charges = `${m.max} ${m.max === 1 ? "charge" : "charges"}`;
-      return m.recharge ? `${charges}, recharge: ${m.recharge}` : charges;
+      return m.recharge ? `${charges}, ${formatItemRecharge(m.recharge).toLowerCase()}` : charges;
     }
     case "resistance":
       return `Resistance to ${m.damage_type} damage`;

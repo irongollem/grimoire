@@ -103,7 +103,7 @@ export function useGenerateRecipe() {
         properties: [],
         charges: null,
         recharge: null,
-        spell_ids: [],
+       
         description: resolution.draft.description ? toTiptapJson(resolution.draft.description) : "",
         source: "Grimoire:AI",
         tags: [],

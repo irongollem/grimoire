@@ -141,7 +141,7 @@ describe("describeCreatableFields", () => {
     expect(text).toContain("name*");
     expect(text).toContain("rarity(mundane|common|uncommon|rare|very_rare|legendary|artifact)");
     expect(text).toContain("tags[]");
-    expect(text).toContain("spell_ids[uuid]");
+    expect(text).toContain("audience_members[uuid]");
     expect(text).toContain("level#0-9"); // spell level, bounded by the CHECK constraint
     expect(text).toContain("concentration?");
     expect(text).toContain("damage_rolls[{dice,type}]");

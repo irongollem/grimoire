@@ -288,7 +288,6 @@ export function useCustomizeLibraryItem() {
       mastery: item.mastery,
       charges: item.charges,
       recharge: item.recharge,
-      spell_ids: item.spell_ids,
       weapon_range: item.weapon_range,
       versatile_damage: item.versatile_damage,
       description: item.description,

@@ -102,7 +102,7 @@ beforeEach(() => {
 // against the same loaded sources.
 describe("loadCopySources + planCopyFor", () => {
   it("resolves referenced rows and plans a target, reporting what would be dropped", async () => {
-    queueSelect("items", [{ id: "i1", spell_ids: ["spell-other"] }]);
+    queueSelect("items", [{ id: "i1", mechanics: { spells: [{ spell_id: "spell-other", cost: 1 }] } }]);
     queueSelect("spells", [{ id: "spell-other", name: "Mage Hand", campaign_id: "camp-other" }]);
 
     const sources = await loadCopySources({ table: "items", ids: ["i1"] });
@@ -121,8 +121,8 @@ describe("loadCopySources + planCopyFor", () => {
 
   it("merges the same label across multiple rows into one report", async () => {
     queueSelect("items", [
-      { id: "i1", spell_ids: ["spell-other"] },
-      { id: "i2", spell_ids: ["spell-other-2"] },
+      { id: "i1", mechanics: { spells: [{ spell_id: "spell-other", cost: 1 }] } },
+      { id: "i2", mechanics: { spells: [{ spell_id: "spell-other-2", cost: 1 }] } },
     ]);
     queueSelect("spells", [
       { id: "spell-other", name: "Mage Hand", campaign_id: "camp-other" },

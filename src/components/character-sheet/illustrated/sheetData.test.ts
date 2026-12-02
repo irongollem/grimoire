@@ -126,7 +126,6 @@ function item(overrides: Partial<Item> = {}): Item {
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
     description: "",
     source: null,
     tags: [],

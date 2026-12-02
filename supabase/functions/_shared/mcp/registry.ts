@@ -25,9 +25,12 @@ import {
   ITEM_ARMOR_SHAPE,
   ITEM_MECHANICS_DESCRIPTION,
   ITEM_MECHANICS_SHAPE,
+  ITEM_RECHARGE_DESCRIPTION,
+  ITEM_RECHARGE_SHAPE,
   itemArmorProblem,
   itemBasesProblem,
   itemMechanicsProblem,
+  itemRechargeShapeProblem,
 } from "./itemRulesShape.ts";
 import { deriveWornSlot, WORN_SLOTS } from "../../../../src/lib/inventory/wornSlot.ts";
 import { resolveMonsterSpellcasting } from "./monsterSpellcasting.ts";
@@ -711,12 +714,10 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
           description: "Max charges, or quantity for ammunition.",
         },
         recharge: {
-          type: "text",
-          description: 'e.g. "Regains 1d6+4 charges daily at dawn".',
-        },
-        spell_ids: {
-          type: "uuid[]",
-          description: "Spells this item casts — ids from `search`/`list` of type spell.",
+          type: "json",
+          shape: ITEM_RECHARGE_SHAPE,
+          check: itemRechargeShapeProblem,
+          description: ITEM_RECHARGE_DESCRIPTION,
         },
         is_arcane_focus: { type: "boolean" },
         worn_slot: {

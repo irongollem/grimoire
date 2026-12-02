@@ -1,7 +1,7 @@
 import { parseExpression } from "../../lib/dice/dice.ts";
 import { DAMAGE_TYPES } from "../../types/damage.types.ts";
 import { MONSTER_TYPES } from "../../types/monster.types.ts";
-import { ARMOR_CATEGORIES, type ArmorCategory, type ArmorMagic, type ItemArmor, type ItemBase, type ItemBases, type ItemMechanics, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
+import { ARMOR_CATEGORIES, type ArmorCategory, type ArmorMagic, type ItemArmor, type ItemBase, type ItemBases, type ItemMechanics, type ItemRecharge, type ItemSpell, RECHARGE_TIMES, type RechargeTime, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
 import { parsePassive } from "../features/parsePassive.ts";
 import { isMember, isRecord, type Rec } from "../features/parsePrimitives.ts";
 
@@ -119,16 +119,91 @@ function parseArmorMagic(value: unknown, errors: string[]): ArmorMagic | null {
   return errors.length > before ? null : (value as ArmorMagic);
 }
 
+/** The spells an item casts (#1403), read from untrusted jsonb; null with the reasons in `errors`. */
+function parseItemSpells(value: unknown, errors: string[]): ItemSpell[] | null {
+  if (!Array.isArray(value)) {
+    errors.push("mechanics.spells: expected a list");
+    return null;
+  }
+  const before = errors.length;
+  const spells: ItemSpell[] = [];
+  value.forEach((raw, i) => {
+    const path = `mechanics.spells[${i}]`;
+    if (!isRecord(raw)) {
+      errors.push(`${path}: expected an object`);
+      return;
+    }
+    unknownKeys(raw, ["spell_id", "cost", "level", "upcast"], path, errors);
+    const id = raw.spell_id;
+    const idOk = typeof id === "string" && id.trim() !== "";
+    if (!idOk) errors.push(`${path}.spell_id: expected a spell id`);
+    const costOk = isInt(raw.cost, 0, 1000);
+    if (!costOk) errors.push(`${path}.cost: expected a whole number of charges, 0 or more`);
+    if (raw.level !== undefined && !isInt(raw.level, 0, 9)) errors.push(`${path}.level: expected a whole number from 0 to 9, or leave it out`);
+    const upcastOk = raw.upcast === undefined || raw.upcast === true;
+    if (!upcastOk) errors.push(`${path}.upcast: expected true, or leave it out`);
+    if (idOk && costOk && upcastOk) {
+      spells.push({ spell_id: id, cost: raw.cost as number, ...(raw.level === undefined ? {} : { level: raw.level as number }), ...(raw.upcast === true ? { upcast: true as const } : {}) });
+    }
+  });
+  return errors.length > before ? null : spells;
+}
+
+/** What may be written as the number of charges that come back: "all", a whole number or dice. */
+export const RECHARGE_REGAIN = /^(all|\d+|\d+d\d+(?:[+-]\d+)?)$/;
+
+/**
+ * An item's `recharge` (#1403) read from untrusted jsonb: `{ when, regain, destroy_on_last? }`, or null for none. Anything
+ * that does not read whole is null: an item that recharges at the wrong time or by the wrong amount is worse than one that does not.
+ */
+export function parseItemRecharge(value: unknown): ItemRecharge | null {
+  if (!isRecord(value)) return null;
+  if (Object.keys(value).some((k) => k !== "when" && k !== "regain" && k !== "destroy_on_last")) return null;
+  if (!isMember(RECHARGE_TIMES, value.when)) return null;
+  if (typeof value.regain !== "string" || !RECHARGE_REGAIN.test(value.regain)) return null;
+  if (value.destroy_on_last !== undefined && value.destroy_on_last !== true) return null;
+  return { when: value.when, regain: value.regain, ...(value.destroy_on_last === true ? { destroy_on_last: true } : {}) };
+}
+
+/** Why a recharge being edited cannot be saved, or null when it can (including no recharge at all). */
+export function itemRechargeProblem(recharge: ItemRecharge | null): string | null {
+  if (recharge === null || parseItemRecharge(recharge) !== null) return null;
+  return "Charges that come back: write dice (1d6+1) or a whole number, or tick All of them.";
+}
+
+const RECHARGE_WHEN_TEXT: Record<RechargeTime, string> = { dawn: "at dawn", dusk: "at dusk", short_rest: "on a short rest", long_rest: "on a long rest" };
+
+/** How people read a recharge: "Regains 1d6+1 at dawn", "Regains all on a long rest, and may be destroyed on the last charge". One wording for every screen. */
+export function formatItemRecharge(recharge: ItemRecharge): string {
+  const text = `Regains ${recharge.regain} ${RECHARGE_WHEN_TEXT[recharge.when]}`;
+  return recharge.destroy_on_last ? `${text}, and may be destroyed on the last charge` : text;
+}
+
 /** An item's `mechanics`. A bad effect is reported and the whole value refused: an item with half its magic is worse than one with none. */
 export function parseItemMechanics(value: unknown): ParsedItemMechanics {
   const errors: string[] = [];
   if (!isRecord(value)) return { value: {}, errors: ["mechanics: expected an object"] };
-  unknownKeys(value, ["passive", "weapon", "armor"], "mechanics", errors);
+  unknownKeys(value, ["passive", "weapon", "armor", "spells"], "mechanics", errors);
   const passive = value.passive === undefined ? undefined : parsePassive(value.passive, errors, "mechanics.passive");
   const weapon = value.weapon === undefined ? undefined : parseWeaponMagic(value.weapon, errors);
   const armor = value.armor === undefined ? undefined : parseArmorMagic(value.armor, errors);
-  if (errors.length > 0 || passive === null || weapon === null || armor === null) return { value: {}, errors };
-  return { value: { ...(passive === undefined ? {} : { passive }), ...(weapon === undefined ? {} : { weapon }), ...(armor === undefined ? {} : { armor }) }, errors };
+  const spells = value.spells === undefined ? undefined : parseItemSpells(value.spells, errors);
+  if (errors.length > 0 || passive === null || weapon === null || armor === null || spells === null) return { value: {}, errors };
+  return {
+    value: {
+      ...(passive === undefined ? {} : { passive }),
+      ...(weapon === undefined ? {} : { weapon }),
+      ...(armor === undefined ? {} : { armor }),
+      ...(spells === undefined ? {} : { spells }),
+    },
+    errors,
+  };
+}
+
+/** The spells an item's rules name, in order, each once; none for rules that do not read whole (see `parseItemMechanics`). */
+export function itemSpellIds(mechanics: unknown): string[] {
+  const spells = parseItemMechanics(mechanics).value.spells ?? [];
+  return [...new Set(spells.map((s) => s.spell_id))];
 }
 
 export interface ParsedItemBases {
@@ -183,4 +258,23 @@ export function parseItemBases(value: unknown): ParsedItemBases {
   });
   if (errors.length > 0) return { value: null, errors };
   return { value: { ...(value.name === undefined ? {} : { name: value.name as string }), items }, errors };
+}
+
+/** What a rest gave back to one carried item (`take_spellcasting_rest` returns these as `items_recharged`). */
+export type ItemRecharged = { id: string; name: string; regained: number; left: number; max: number };
+
+/** The `items_recharged` of a rest, read from the rpc's untrusted json: the entries that read whole, in order. */
+export function parseItemsRecharged(value: unknown): ItemRecharged[] {
+  if (!isRecord(value) || !Array.isArray(value.items_recharged)) return [];
+  return value.items_recharged.flatMap((row: unknown) => {
+    if (!isRecord(row) || typeof row.id !== "string" || typeof row.name !== "string") return [];
+    if (!isInt(row.regained, 0, 100000) || !isInt(row.left, 0, 100000) || !isInt(row.max, 1, 100000)) return [];
+    return [{ id: row.id, name: row.name, regained: row.regained, left: row.left, max: row.max }];
+  });
+}
+
+/** "+4 charges (6 left)", or "full" once it is back at its maximum: what one item got back. */
+export function formatItemRecharged(row: ItemRecharged): string {
+  if (row.left >= row.max) return `${row.name}: full`;
+  return `${row.name}: +${row.regained} ${row.regained === 1 ? "charge" : "charges"} (${row.left} left)`;
 }

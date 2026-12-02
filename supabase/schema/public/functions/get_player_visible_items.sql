@@ -47,7 +47,6 @@ begin
     i.properties,
     i.charges,
     i.recharge,
-    i.spell_ids,
     case when v.item_id is not null and not v.all_identified then null else private.withhold_secret_blocks(i.description) end,
     i.source,
     i.tags,

@@ -7,7 +7,9 @@ import { persistReorder } from "@/lib/reorder";
 import { itemRefColumns } from "@/lib/itemRef";
 import type { PartyInventoryItem, PartyInventoryInsert, PartyInventoryUpdate } from "@/types/inventory.types";
 
-const QUERY_KEY = "party-inventory";
+/** The party inventory's query key, shared with the mutations that live in their own modules (useSpendInventoryCharges). */
+export const PARTY_INVENTORY_QUERY_KEY = "party-inventory";
+const QUERY_KEY = PARTY_INVENTORY_QUERY_KEY;
 
 async function fetchInventory(campaignId: string): Promise<PartyInventoryItem[]> {
   const { data, error } = await supabase

@@ -17,7 +17,7 @@ export function normalizeLibraryItem(row: Record<string, unknown>): Item {
     user_id: "",
     campaign_id: null,
     dm_notes: null,
-    spell_ids: [],
+   
     content: null,
     content_player_writable: false,
   } as unknown as Item;

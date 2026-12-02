@@ -43,8 +43,7 @@ function rowSql(o) {
     '${USER_ID}',
     false,
     false,
-    '{}'::text[],
-    '{}'::uuid[]
+    '{}'::text[]
   )`;
 }
 
@@ -55,7 +54,7 @@ const slice = items.slice(offset, offset + BATCH);
 
 const sql = `insert into items (
   name, item_type, rarity, description, dm_notes, mundane_description, tags, source,
-  campaign_id, user_id, requires_attunement, is_arcane_focus, properties, spell_ids
+  campaign_id, user_id, requires_attunement, is_arcane_focus, properties
 ) values
 ${slice.map(rowSql).join(",\n")}
 on conflict do nothing

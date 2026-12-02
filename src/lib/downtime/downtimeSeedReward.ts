@@ -82,7 +82,7 @@ export function itemInsertFromSeed(item: DowntimeSeedItem): Omit<ItemInsert, "ca
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: item.description,
     source: null,
     tags: [...item.tags],

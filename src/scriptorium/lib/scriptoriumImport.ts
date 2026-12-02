@@ -22,7 +22,7 @@ import { QUEST_STATUS_LABELS } from "@/types/quest.types";
 import type { ScriptoriumDocInsert, ScriptoriumDocType, ScriptoriumTheme, ScriptoriumPageSize } from "@/scriptorium/types";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { armorText } from "@/lib/items/armorText";
-import type { Defenses } from "@/types/statBlock.types";
+import { formatItemRecharge } from "@/rules/items/itemRules";import type { Defenses } from "@/types/statBlock.types";
 import { formatConditionImmunities, formatDefenseList } from "@/rules/statBlock/parseDefenses";
 import { entityArtFiguresHtml } from "./entityArt";
 import { footerTitleFor } from "@/scriptorium/lib/footerTitle";
@@ -988,7 +988,7 @@ const itemFormatter: AssetFormatter<{ item: Item; spells: Spell[]; baseNames?: r
         statRows.push(`<strong>Attunement</strong> Required${req}`);
       }
       if (item.charges) {
-        statRows.push(`<strong>Charges</strong> ${item.charges}${item.recharge ? ` · ${escapeHtml(item.recharge)}` : ""}`);
+        statRows.push(`<strong>Charges</strong> ${item.charges}${item.recharge ? ` · ${escapeHtml(formatItemRecharge(item.recharge))}` : ""}`);
       }
       if (spells.length) {
         statRows.push(`<strong>Spells</strong> ${spells.map((s) => `${escapeHtml(s.name)} (${spellLevelLabel(s.level)})`).join(", ")}`);

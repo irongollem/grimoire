@@ -1,0 +1,273 @@
+{
+ "srd_a5e_bow_of_the_viper": {
+  "verdict": "charges",
+  "charges": {
+   "max": 4,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d4"
+   },
+   "spells": [
+    {
+     "name": "protection from poison",
+     "cost": 2
+    },
+    {
+     "name": "shillelagh",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "The bow of the viper has 4 charges and regains 1d4 expended charges each dawn.",
+  "unsaid": "Settled: thorn whip is also cast for charges, but the library has no such spell of this edition."
+ },
+ "srd_a5e_idol_of_light": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4"
+   },
+   "spells": [
+    {
+     "name": "dispel magic",
+     "cost": 3,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "It has 10 charges and regains 1d6 + 4 charges each day if exposed to the light of dawn.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Recharges only if exposed to the light of dawn. Daylight-like light costs 2 charges."
+ },
+ "srd_srd_2024_eyes_of_charming": {
+  "verdict": "charges",
+  "charges": {
+   "max": 3,
+   "recharge": {
+    "when": "dawn",
+    "regain": "all"
+   },
+   "spells": [
+    {
+     "name": "Charm Person",
+     "cost": 1,
+     "level": 1,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "They have 3 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Each additional charge raises the spell level by one."
+ },
+ "srd_srd_2024_wand_of_fireballs": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Fireball",
+     "cost": 1,
+     "level": 3,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Up to 3 charges may be expended, each beyond the first raising the spell level by one."
+ },
+ "srd_srd_2024_wand_of_lightning_bolts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Lightning Bolt",
+     "cost": 1,
+     "level": 3,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Up to 3 charges may be expended, each beyond the first raising the spell level by one."
+ },
+ "srd_srd_2024_wand_of_magic_missiles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Magic Missile",
+     "cost": 1,
+     "level": 1,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Up to 3 charges may be expended, each beyond the first raising the spell level by one."
+ },
+ "srd_srd_wand_of_fireballs": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "fireball",
+     "cost": 1,
+     "level": 3,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Each charge beyond the first raises the spell's level by one."
+ },
+ "srd_srd_wand_of_lightning_bolts": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "lightning bolt",
+     "cost": 1,
+     "level": 3,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Each charge beyond the first raises the spell's level by one."
+ },
+ "srd_srd_wand_of_magic_missiles": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "magic missile",
+     "cost": 1,
+     "level": 1,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Each charge beyond the first raises the spell's level by one."
+ },
+ "srd_vom_blacktooth": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1"
+   },
+   "spells": [
+    {
+     "name": "guiding bolt",
+     "cost": 1,
+     "level": 1,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "This black ivory, rune-carved wand has 7 charges.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Each additional charge raises the spell slot level by one."
+ },
+ "srd_vom_staff_of_the_four_winds": {
+  "verdict": "charges",
+  "charges": {
+   "max": 10,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+4",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Circle of Wind",
+     "cost": 1
+    },
+    {
+     "name": "Feather Fall",
+     "cost": 1
+    },
+    {
+     "name": "Gust of Wind",
+     "cost": 2
+    },
+    {
+     "name": "Wind Tunnel",
+     "cost": 1
+    },
+    {
+     "name": "Wind Walk",
+     "cost": 6
+    },
+    {
+     "name": "Wind Wall",
+     "cost": 3
+    },
+    {
+     "name": "Wresting Wind",
+     "cost": 2
+    }
+   ]
+  },
+  "evidence": "This staff has 10 charges.",
+  "unsaid": "Wind lash can be cast without spending charges. Settled: storm god's doom is also cast for charges, but the library has no such spell of this edition."
+ },
+ "srd_vom_wand_of_vapors": {
+  "verdict": "charges",
+  "charges": {
+   "max": 7,
+   "recharge": {
+    "when": "dawn",
+    "regain": "1d6+1",
+    "destroy_on_last": true
+   },
+   "spells": [
+    {
+     "name": "Fog Cloud",
+     "cost": 1,
+     "level": 1,
+     "upcast": true
+    }
+   ]
+  },
+  "evidence": "The wand has 7 charges for the following properties.",
+  "unsaid": "Settled: each additional charge raises the spell level by one (upcast). Each additional charge raises the spell slot level by one."
+ }
+}

@@ -89,6 +89,31 @@ export type ItemMechanics = {
   passive?: PassiveEffect[];
   weapon?: WeaponMagic;
   armor?: ArmorMagic;
+  /** The spells the item casts, each for a number of its charges (#1403). */
+  spells?: ItemSpell[];
+};
+
+/** When spent charges come back. */
+export const RECHARGE_TIMES = ["dawn", "dusk", "short_rest", "long_rest"] as const;
+export type RechargeTime = (typeof RECHARGE_TIMES)[number];
+
+/** How spent charges come back (#1403): `regain` is "all", a whole number ("3") or dice ("1d6+1"). */
+export type ItemRecharge = {
+  when: RechargeTime;
+  regain: string;
+  /** Rolling a 1 on the last charge spent destroys the item (the wand's "may crumble to dust"). */
+  destroy_on_last?: true;
+};
+
+/** One spell an item casts: `spell_id` is a library spell id or a homebrew spell uuid, as text. */
+export type ItemSpell = {
+  spell_id: string;
+  /** Charges one casting spends. */
+  cost: number;
+  /** The level it is cast at, when the item casts it above its own. */
+  level?: number;
+  /** Each charge spent beyond `cost` raises the cast level by one (from `level`, else the spell's own), to at most 9th: a Wand of Fireballs. */
+  upcast?: true;
 };
 
 /** One base an entry comes on: the mundane library item it is made from, and the entry's picture on it. */

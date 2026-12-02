@@ -55,7 +55,7 @@
         <div v-if="item.charges" class="flex justify-between gap-2">
           <span class="text-muted-foreground shrink-0">Charges</span>
           <span class="text-foreground text-right">
-            {{ item.charges }}{{ item.recharge ? ` (${item.recharge})` : '' }}
+            {{ item.charges }}{{ item.recharge ? ` (${formatItemRecharge(item.recharge)})` : '' }}
           </span>
         </div>
         <!-- Properties -->
@@ -90,6 +90,7 @@ import { useItem, useResolvedItem, usePlayerItemProjection } from "@/composables
 import { isUuid } from "@/lib/library/contentIdentity";
 import { entryIdOf, splitItemRef } from "@/lib/itemRef";
 import { heldItem } from "@/rules/items/heldItem";
+import { formatItemRecharge } from "@/rules/items/itemRules";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import {
   ITEM_TYPE_LABELS,

@@ -16,6 +16,7 @@ declare
   v_ruleset text;
   v_sorcerer_level integer;
   v_slow_healing boolean;
+  v_items jsonb;
 begin
   if p_rest not in ('short', 'long') then raise exception 'Invalid rest type'; end if;
   select * into v_member from public.party_members where id = p_party_member_id for update;
@@ -125,7 +126,11 @@ begin
     perform public.open_spell_change_windows(p_party_member_id, 'long_rest');
   end if;
 
-  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'resources_used', v_resources, 'class_choices', v_choices);
+  -- The magic items the character carries get back what the rest gives them (#1403).
+  v_items := private.recharge_carried_items(p_party_member_id, p_rest);
+
+  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'resources_used', v_resources, 'class_choices', v_choices,
+                            'items_recharged', v_items);
 end;
 $$;
 

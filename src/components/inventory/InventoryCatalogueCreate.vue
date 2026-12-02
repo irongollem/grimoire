@@ -139,7 +139,7 @@ function manualPayload(campaignId: string): ItemInsert {
     armor: armorOfType(itemType.value, armor.value),
     mechanics: {},
     properties: [],
-    charges: null, recharge: null, spell_ids: [], description: description.value,
+    charges: null, recharge: null, description: description.value,
     source: null, tags: [], image_url: null, is_arcane_focus: false, curse_description: null,
   };
 }

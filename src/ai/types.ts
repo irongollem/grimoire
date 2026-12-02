@@ -2,7 +2,7 @@ import type { NpcStatus, NpcRelationship, SpellcastingAbility, SpellcastingBlock
 import type { MonsterType, MonsterSize, MonsterStatBlock } from "@/types/monster.types";
 import type { ProseStatBlockFields } from "@/rules/statBlock/structureStatBlock";
 import type { ItemType, ItemRarity } from "@/types/item.types";
-import type { SpellSchool } from "@/types/spell.types";
+import type { ItemRecharge } from "@/types/itemRules.types";import type { SpellSchool } from "@/types/spell.types";
 import type { DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
 import type { TrapType, TrapTrigger, TrapResetType, TrapSaveType, DamageEntry } from "@/types/trap.types";
 import type { AiProvenance } from "@/ai/provenance";
@@ -108,7 +108,8 @@ export interface ItemAiResult {
   weapon_range: string | null;
   versatile_damage: string | null;
   charges: number | null;
-  recharge: string | null;
+  /** The recharge as data (#1403); the generator's answer is read with `parseItemRecharge`, so anything else is none. */
+  recharge: ItemRecharge | null;
   /** Plain text — convert to Tiptap JSON before writing to form */
   description: string;
   /** Physical appearance before magical identification — null for mundane items */

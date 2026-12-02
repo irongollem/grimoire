@@ -1,11 +1,11 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import RestButtons from "./RestButtons.vue";
 import { testRolls } from "@/test/characterRolls";
 import type { PartyMember } from "@/types/party.types";
 
-const calls = vi.hoisted(() => ({ log: [] as unknown[], restFails: false, updateFails: false, savesFail: false, afterRest: null as null | (() => void), dialog: [{}, { c1: 1 }, 5] as unknown[], hpKnown: true, errors: [] as unknown[], rolled: [] as unknown[], total: 12 }));
+const calls = vi.hoisted(() => ({ log: [] as unknown[], restFails: false, updateFails: false, savesFail: false, afterRest: null as null | (() => void), dialog: [{}, { c1: 1 }, 5] as unknown[], hpKnown: true, errors: [] as unknown[], rolled: [] as unknown[], total: 12, restResult: undefined as unknown }));
 
 // The character's own save roll: the real engine over the member's rules, and a prompt that answers with `calls.total`.
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
@@ -30,6 +30,7 @@ vi.mock("@/composables/party/useParty", () => ({
       if (calls.restFails) throw new Error("Not that many hit dice left");
       calls.log.push({ rest: arg });
       calls.afterRest?.();
+      return calls.restResult;
     },
   }),
 }));
@@ -39,7 +40,8 @@ vi.mock("@/composables/useToast", () => ({
 
 // The dialog is not under test: it confirms what `calls.dialog` says, by default a rest that rolled one die of class row c1 for 5.
 const Dialog = defineComponent({
-  emits: ["confirm", "close"],
+  props: { recharged: { type: Array, default: () => [] } },
+  emits: ["confirm", "close", "doneRecharged"],
   setup(_p, { emit }) {
     return () => h("button", { class: "confirm", onClick: () => emit("confirm", ...calls.dialog) }, "confirm");
   },
@@ -52,7 +54,7 @@ function mountButtons(member: Partial<PartyMember> = {}) {
   });
 }
 
-beforeEach(() => { calls.updateFails = false; calls.savesFail = false; calls.afterRest = null; calls.hpKnown = true; calls.dialog = [{}, { c1: 1 }, 5]; calls.log = []; calls.errors = []; calls.restFails = false; calls.rolled = []; calls.total = 12; });
+beforeEach(() => { calls.updateFails = false; calls.savesFail = false; calls.afterRest = null; calls.hpKnown = true; calls.dialog = [{}, { c1: 1 }, 5]; calls.log = []; calls.errors = []; calls.restFails = false; calls.rolled = []; calls.total = 12; calls.restResult = undefined; });
 
 describe("RestButtons confirming a rest", () => {
   async function shortRest(w: ReturnType<typeof mountButtons>) {
@@ -171,5 +173,21 @@ describe("RestButtons after a rest, when a custom rule calls for a save", () => 
     await new Promise((r) => setTimeout(r));
     expect(dialogText()).toContain("13: Passed");
     w.unmount();
+  });
+});
+
+// Bug caught: the server's `items_recharged` dropped on the floor, so the dialog never hears what a rest gave back.
+describe("RestButtons handing on what the rest recharged", () => {
+  it("passes the items the rest recharged to the dialog, and clears them when read", async () => {
+    calls.restResult = { items_recharged: [{ id: "i1", name: "Wand", regained: 4, left: 6, max: 7 }, { id: 5 }] };
+    const w = mountButtons();
+    await w.find('button[aria-label="Rest"]').trigger("click");
+    await w.find(".confirm").trigger("click");
+    await flushPromises();
+    const dialog = w.findComponent(Dialog);
+    expect(dialog.props("recharged")).toEqual([{ id: "i1", name: "Wand", regained: 4, left: 6, max: 7 }]);
+    dialog.vm.$emit("doneRecharged");
+    await flushPromises();
+    expect(dialog.props("recharged")).toEqual([]);
   });
 });
