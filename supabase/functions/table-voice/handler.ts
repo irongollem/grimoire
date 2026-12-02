@@ -256,6 +256,9 @@ async function voiceFor(deps: TableVoiceDeps, app: AppVoices, session: Pick<Voic
   if (line.speaker.id !== null) {
     try {
       traits = line.role === "player" ? await deps.loadPlayerTraits(campaignId, line.speaker.id) : await deps.loadTraits(campaignId, line.speaker.id);
+      // A character with no record of the campaign's may be one of the rest of the party, played while their player is
+      // away: cast from their sheet like the player's own character, or a woman's sheet got a voice cast from everyone (#1397).
+      if (line.role === "character" && !traits.hasRecord) traits = await deps.loadPlayerTraits(campaignId, line.speaker.id);
     } catch (error) {
       console.error("table-voice: reading the speaker's record failed:", error);
     }
@@ -290,9 +293,10 @@ async function voiceFor(deps: TableVoiceDeps, app: AppVoices, session: Pick<Voic
   // Nothing filled on any service this stack has: the narrator's voice rather than silence.
   if (pool.length === 0) return { voice: narrator(), inputTokens: 0 };
 
-  // A player's character and someone with no record keep to the old, cheap way: the same voice every time from a key.
+  // A player's character, one of the party and someone with no record keep to the old, cheap way: the same voice
+  // every time from a key, narrowed by what a sheet says (a stranger has no sheet, so `traits` says nothing).
   if (npcId === null) {
-    const slot = pickByKey(line.speaker.id ?? line.speaker.name, pool, line.role === "player" ? traits : { sex: null, age: null });
+    const slot = pickByKey(line.speaker.id ?? line.speaker.name, pool, traits);
     return { voice: ref(slot), inputTokens: 0 };
   }
 

@@ -92,3 +92,28 @@ describe("hands: an entry on a base moves with its base (#1359)", () => {
     expect(fake.rows("party_inventory")).toMatchObject([{ ...flame("srd_greatsword") }]);
   });
 });
+
+describe("hands: the rest of the party hold things too (#1397)", () => {
+  const CHICORY = "pm-chicory";
+  beforeEach(() => {
+    fake.seed("party_members", [{ id: PM, campaign_id: C, coins: {}, name: "Toddy" }, { id: CHICORY, campaign_id: C, coins: {}, name: "Chicory" }]);
+  });
+
+  // Bug caught: only recorded characters were looked up, so handing a thing to a companion was refused as
+  // "No character with that id is in this campaign" (a stolen cookie for Chicory).
+  it("names a companion and moves a thing into their pack", async () => {
+    expect(await store.characterName(C, CHICORY)).toBe("Chicory");
+    fake.seed("party_inventory", [{ id: "pi-1", campaign_id: C, carried_by: PM, name: "Cookie", quantity: 1, item_id: null, library_item_id: null, base_library_item_id: null }]);
+    await store.apply(ctx, { kind: "from_player", to: { id: CHICORY, name: "Chicory" }, thing: "Cookie", quantity: 1 });
+    expect(fake.rows("party_inventory")).toMatchObject([{ carried_by: CHICORY, name: "Cookie", quantity: 1 }]);
+    expect(fake.rows("npc_inventory")).toEqual([]);
+  });
+
+  // Bug caught: a companion's thing read from (or taken out of) npc_inventory, where a party member holds nothing.
+  it("finds a companion's thing in their pack and hands it to the played character", async () => {
+    fake.seed("party_inventory", [{ id: "pi-2", campaign_id: C, carried_by: CHICORY, name: "Holy Symbol", quantity: 1, item_id: null, library_item_id: null, base_library_item_id: null }]);
+    expect(await store.belonging(C, CHICORY, "holy symbol")).toMatchObject({ rowId: "pi-2", owner: "Chicory" });
+    await store.apply(ctx, { kind: "to_player", from: { id: CHICORY, name: "Chicory" }, thing: "Holy Symbol", quantity: 1 });
+    expect(fake.rows("party_inventory")).toMatchObject([{ carried_by: PM, name: "Holy Symbol" }]);
+  });
+});

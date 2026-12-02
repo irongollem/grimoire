@@ -73,6 +73,8 @@ export interface TurnToolsInput {
   playedId?: string;
   /** The rest of the party, by id: a fact is never tied to one of them as if they were a character of the campaign's. */
   partyIds?: readonly string[];
+  /** The names of the rest of the party who only act (`companionSpeaks` false): no line of speech is made up for them. */
+  silentParty?: readonly string[];
   /** The names of the world's peoples, for the characters' own calls. */
   peoples: readonly string[];
   /**
@@ -234,6 +236,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     onSaid: (lines) => input.onSaid?.(lines),
     playerName: input.playerName,
     peoples: input.peoples,
+    silentParty: input.silentParty,
   });
 
   const partyIds = new Set([...(input.partyIds ?? []), ...(input.playedId === undefined ? [] : [input.playedId])]);
@@ -397,6 +400,8 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
       const parsed = parseHandOver(toolInput);
       if (!parsed.ok) return refused(parsed.error);
       const { direction, characterId, thing, quantity } = parsed.value;
+      // The other side is someone else: the played character's own id is "player", and nobody hands a thing to themselves.
+      if (characterId === hands.memberId) return refused("That id is the player's character: write \"player\" for them, and the other character's id for the other side.");
       if (direction === "to_player") {
         const held = await hands.store.belonging(campaignId, characterId, thing);
         // Not listed: what a character carries is theirs to know, not the narrator's.

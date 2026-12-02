@@ -646,6 +646,14 @@ describe("search", () => {
     expect(asked[1].or[0]).not.toContain("id.in");
   });
 
+  // Fails if the join to the parent is unnamed: `character_classes` also reaches `party_members` through
+  // `character_spells`, and PostgREST refuses the ambiguous embed (PGRST201), so every party-member search errored (#1397).
+  it("names the join to the parent by the child's own column", async () => {
+    const { ctx, asked } = searchCtx({ character_classes: [] });
+    await callTool(ctx, "search", { query: "wizard", types: ["party_member"], campaign_id: CAMPAIGN });
+    expect(asked[0].select[0]).toBe("party_member_id,parent:party_members!party_member_id!inner(campaign_id)");
+  });
+
   // Fails if an id from the child rows is interpolated unchecked: it could carry filter syntax into the `or`.
   it("never puts a non-UUID parent id into the filter", async () => {
     const { ctx, asked } = searchCtx({ character_classes: [{ party_member_id: "x),user_id.eq.y" }] });

@@ -209,7 +209,7 @@ describe("speakLine", () => {
     h.gone.add(SLOTS.oldMan.id);
     await speak(h);
     expect(h.spoken).toHaveLength(1);
-    expect(h.spoken[0].voiceId).not.toBe(SLOTS.oldMan.voiceId);
+    expect([SLOTS.womanA.voiceId, SLOTS.womanB.voiceId, SLOTS.girl.voiceId]).toContain(h.spoken[0].voiceId);
     expect(h.saved).toEqual([]);
     expect(h.asked).toEqual([]);
   });
@@ -507,6 +507,23 @@ describe("speakLine", () => {
     const h = harness();
     expect((await speak(h, { body: { ...BODY, role: "narrator" } })).ok).toBe(false);
     expect(h.spoken).toEqual([]);
+  });
+
+  // Bug caught (#1397): one of the party, speaking as a character, has no npc record, so their line was cast from
+  // every voice and a companion whose sheet says "she" answered in a man's voice.
+  it("casts one of the party's lines from their sheet", async () => {
+    // Several of the party, so a cast from everyone is sure to land on the man's voice for one of them.
+    for (let n = 0; n < 12; n++) {
+      const h = harness();
+      h.traits = NO_TRAITS;
+      h.deps.loadPlayerTraits = async () => ({ ...NO_TRAITS, sex: "woman" });
+      const id = `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+      const line = { role: "character" as const, speaker: { id, name: "Chicory" }, text: "What's missing?" };
+      const body = { ...BODY, speakerId: id, speakerName: "Chicory", text: line.text, how: null, key: lineKey(SECRET, SESSION, { ...line, how: null }) };
+      expect((await speak(h, { body })).ok).toBe(true);
+      expect([SLOTS.womanA.voiceId, SLOTS.womanB.voiceId, SLOTS.girl.voiceId]).toContain(h.spoken[0].voiceId);
+      expect(h.saved).toEqual([]);
+    }
   });
 
   // Bug caught: the player's own line cast from an NPC record lookup instead of their character.

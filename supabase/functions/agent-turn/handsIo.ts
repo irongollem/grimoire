@@ -40,9 +40,12 @@ export interface Held {
 export interface HandsStore {
   /** What the played character carries and what the place sells, with the campaign's coins. Throws when it cannot be read. */
   load(campaignId: string, memberId: string, placeId: string | null, beats: readonly { id: string; title: string }[]): Promise<{ possessions: Possessions; currency: CurrencyConfig }>;
-  /** A thing among a character's belongings, by name; null when they do not have it (or are not of this campaign). */
+  /**
+   * A thing among a character's belongings, by name; null when they do not have it (or are not of this campaign). The
+   * character is a recorded one (`npc_inventory`) or one of the rest of the party (`party_inventory`, `carried_by` them).
+   */
   belonging(campaignId: string, characterId: string, thing: string): Promise<(Held & { owner: string }) | null>;
-  /** The name of a character of this campaign as the party knows them; null when there is none. */
+  /** The name of a character of this campaign as the party knows them, a recorded one or one of the party; null when there is none. */
   characterName(campaignId: string, characterId: string): Promise<string | null>;
   /** A thing the played character carries, by name. */
   carried(campaignId: string, memberId: string, thing: string): Promise<Held | null>;
@@ -92,6 +95,28 @@ async function twinOf(admin: SupabaseClient, campaignId: string, npcId: string, 
   query = ref.itemId !== null ? query.eq("item_id", ref.itemId) : query.eq("library_item_id", ref.libraryItemId as string);
   query = ref.baseLibraryItemId !== null ? query.eq("base_library_item_id", ref.baseLibraryItemId) : query.is("base_library_item_id", null);
   return query.limit(1).maybeSingle();
+}
+
+/**
+ * Who holds things under an id: a recorded character, whose belongings are `npc_inventory` rows, or one of the party,
+ * whose pack is the `party_inventory` rows they carry (#1397: a stolen cookie could not be handed to Chicory, a
+ * companion, because only recorded characters were looked up). Null when the id is neither, in this campaign.
+ */
+type Holder = { kind: "npc"; name: string } | { kind: "member"; name: string };
+
+async function holderOf(admin: SupabaseClient, campaignId: string, characterId: string): Promise<Holder | null> {
+  const [npc, member] = await Promise.all([
+    admin.from("npcs").select("name, disguise_name, is_revealed").eq("id", characterId).eq("campaign_id", campaignId).maybeSingle(),
+    admin.from("party_members").select("name").eq("id", characterId).eq("campaign_id", campaignId).maybeSingle(),
+  ]);
+  if (npc.error) throw npc.error;
+  if (member.error) throw member.error;
+  if (npc.data) {
+    // A character still in disguise is named by the disguise: the line goes on the player's page.
+    const d = npc.data;
+    return { kind: "npc", name: typeof d.disguise_name === "string" && d.disguise_name !== "" && d.is_revealed !== true ? d.disguise_name : (d.name as string) };
+  }
+  return member.data ? { kind: "member", name: member.data.name as string } : null;
 }
 
 /** A name as an exact, case-blind match: the wildcards a model might type are taken as letters. */
@@ -154,21 +179,21 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
     },
 
     async belonging(campaignId, characterId, thing) {
-      const [owner, row] = await Promise.all([
-        store.characterName(campaignId, characterId),
-        admin.from("npc_inventory").select("id, name, quantity, item_id, library_item_id, base_library_item_id").eq("npc_id", characterId).eq("campaign_id", campaignId).ilike("name", exactly(thing)).gt("quantity", 0).limit(1).maybeSingle(),
-      ]);
+      const holder = await holderOf(admin, campaignId, characterId);
+      if (holder === null) return null;
+      if (holder.kind === "member") {
+        const held = await store.carried(campaignId, characterId, thing);
+        return held === null ? null : { ...held, owner: holder.name };
+      }
+      const row = await admin.from("npc_inventory").select("id, name, quantity, item_id, library_item_id, base_library_item_id").eq("npc_id", characterId).eq("campaign_id", campaignId).ilike("name", exactly(thing)).gt("quantity", 0).limit(1).maybeSingle();
       if (row.error) throw row.error;
-      if (owner === null || !row.data) return null;
-      return { rowId: row.data.id as string, name: row.data.name as string, quantity: row.data.quantity as number, ref: refOf(row.data), owner };
+      if (!row.data) return null;
+      return { rowId: row.data.id as string, name: row.data.name as string, quantity: row.data.quantity as number, ref: refOf(row.data), owner: holder.name };
     },
 
     async characterName(campaignId, characterId) {
-      const { data, error } = await admin.from("npcs").select("name, disguise_name, is_revealed").eq("id", characterId).eq("campaign_id", campaignId).maybeSingle();
-      if (error) throw error;
-      if (!data) return null;
-      // A character still in disguise is named by the disguise: the line goes on the player's page.
-      return typeof data.disguise_name === "string" && data.disguise_name !== "" && data.is_revealed !== true ? data.disguise_name : (data.name as string);
+      const holder = await holderOf(admin, campaignId, characterId);
+      return holder === null ? null : holder.name;
     },
 
     async carried(campaignId, memberId, thing) {
@@ -197,18 +222,27 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
       const { campaignId, memberId } = ctx;
       switch (change.kind) {
         case "to_player": {
+          const giver = await holderOf(admin, campaignId, change.from.id);
           const held = await store.belonging(campaignId, change.from.id, change.thing);
-          if (held === null) throw new Error("the giver no longer has the thing");
+          if (giver === null || held === null) throw new Error("the giver no longer has the thing");
           const quantity = Math.min(change.quantity, held.quantity);
           // Into the pack first, out of the giver's pockets second: a failure between the two loses nothing.
           await intoPack(ctx, { name: held.name, quantity, ref: held.ref });
-          await takeFrom("npc_inventory", campaignId, held, quantity);
+          await takeFrom(giver.kind === "member" ? "party_inventory" : "npc_inventory", campaignId, held, quantity);
           return;
         }
         case "from_player": {
           const held = await store.carried(campaignId, memberId, change.thing);
           if (held === null) throw new Error("the played character no longer has the thing");
           const quantity = Math.min(change.quantity, held.quantity);
+          const receiver = await holderOf(admin, campaignId, change.to.id);
+          if (receiver === null) throw new Error("the receiver is no longer of this campaign");
+          if (receiver.kind === "member") {
+            // Into the companion's pack: a row of their own, as anything put in a pack is (`intoPack`).
+            await intoPack({ ...ctx, memberId: change.to.id }, { name: held.name, quantity, ref: held.ref });
+            await takeFrom("party_inventory", campaignId, held, quantity);
+            return;
+          }
           // One row per item for a character: a second of the same item joins the first.
           // The same item on the same base: a Flame Tongue longsword does not join a Flame Tongue greatsword.
           const twin = refString(held.ref) === null
