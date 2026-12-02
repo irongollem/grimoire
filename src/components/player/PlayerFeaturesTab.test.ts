@@ -20,8 +20,6 @@ vi.mock("@/composables/party/useCharacterRuleset", () => ({ rulesetRules: () => 
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: computed(() => state.ruleset) }) }));
 vi.mock("@/composables/rules/useBackgrounds", () => ({ useBackground: () => ({ data: ref(null) }) }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutate: vi.fn(), mutateAsync: state.updateMember }) }));
-vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/features/useSpeciesGrants", () => ({ useSpeciesTraits: () => ({ rowsOf: () => [] }) }));
 vi.mock("@/composables/party/useMetamagic", () => ({ useMetamagicOptions: () => ({ optionsByName: ref(new Map()) }) }));
 vi.mock("@/composables/player/useRulesetReviews", () => ({
   useRulesetReviews: () => ({ data: ref([]) }),

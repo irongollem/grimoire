@@ -103,3 +103,36 @@ describe("CharacterFeaturesPanel owed choices (#1391)", () => {
     expect(w.findAll("button").some((b) => b.text() === "Choose")).toBe(false);
   });
 });
+
+describe("CharacterFeaturesPanel species traits (#1305 wave 3)", () => {
+  const uses = { key: "relentless_endurance", label: "Relentless Endurance", amount: { kind: "fixed", value: 1 }, recharge: "long", pool: false };
+  const trait: GrantedFeature = {
+    feature: feature("Relentless Endurance"), mechanics: { uses } as unknown as GrantedFeature["mechanics"],
+    grant: { kind: "species", speciesName: "Half-Orc", subraceName: null }, scalingValue: null,
+  };
+  const subraceTrait: GrantedFeature = { feature: feature("Fleet of Foot"), mechanics: {}, grant: { kind: "subrace", speciesName: "Elf", subraceName: "Wood Elf" }, scalingValue: null };
+  const pool = { key: "relentless_endurance", label: "Relentless Endurance", max: 1, recharge: "long" as const, shortRestRegain: null, pool: false, sources: ["Relentless Endurance"] };
+
+  function mountTraits(granted: GrantedFeature[]) {
+    return mount(CharacterFeaturesPanel, {
+      props: { granted, pools: [pool], remaining: (key: string) => (key === "relentless_endurance" ? 1 : null), classChoices: {}, pending: false, error: null },
+      global: { stubs: { RichTextViewer: true } },
+    });
+  }
+
+  // Bug caught: a species trait with limited uses was a line of text with nothing to spend, because traits were drawn
+  // by a plain list that never read their mechanics.
+  it("shows a species trait as a card under its species, with its uses to spend", () => {
+    const wrapper = mountTraits([classFeature, trait]);
+    expect(wrapper.text()).toContain("Species traits");
+    expect(wrapper.text()).toContain("Half-Orc");
+    const card = wrapper.findAll("article").find((a) => a.text().includes("Relentless Endurance"));
+    expect(card?.text()).toContain("1 / 1");
+  });
+
+  it("puts a subrace's traits under the subrace, and no species heading when the character has no traits", () => {
+    expect(mountTraits([subraceTrait]).text()).toContain("Subrace traits");
+    expect(mountTraits([subraceTrait]).text()).toContain("Wood Elf");
+    expect(mountTraits([classFeature]).text()).not.toContain("Species traits");
+  });
+});

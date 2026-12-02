@@ -1,0 +1,59 @@
+{
+ "266af8cd-dba9-4619-9e6c-17c38639e2ec": {
+  "verdict": "uses",
+  "uses": {
+   "amount": {
+    "kind": "fixed",
+    "value": 1
+   },
+   "recharge": "short",
+   "pool": false
+  },
+  "activation": "special",
+  "evidence": "Once you use this trait, you can't use it again until you finish a short or long rest.",
+  "unsaid": "Settled: the row is used when its trigger happens, not as an action, so it is a special activation (a row with uses and no activation reads as passive)."
+ },
+ "321d41ca-a898-4b92-a005-1c6d33ffe49f": {
+  "verdict": "uses",
+  "uses": {
+   "amount": {
+    "kind": "fixed",
+    "value": 1
+   },
+   "recharge": "long",
+   "pool": false
+  },
+  "activation": "special",
+  "evidence": "You can't use this feature again until you finish a long rest.",
+  "unsaid": "Settled: the row is used when its trigger happens, not as an action, so it is a special activation (a row with uses and no activation reads as passive)."
+ },
+ "3a914c20-a30a-4782-b4ad-13ee9129c3d5": {
+  "verdict": "uses",
+  "uses": {
+   "amount": {
+    "kind": "fixed",
+    "value": 1
+   },
+   "recharge": "long",
+   "pool": false
+  },
+  "activation": "special",
+  "evidence": "Once you use this trait, you can't do so again until you finish a Long Rest.",
+  "unsaid": "Settled: the row is used when its trigger happens, not as an action, so it is a special activation (a row with uses and no activation reads as passive)."
+ },
+ "9dad69c8-ff64-4f2b-b746-244eae7ac80a": {
+  "verdict": "uses",
+  "uses": {
+   "amount": {
+    "kind": "ability_mod",
+    "ability": "con",
+    "min": 1
+   },
+   "recharge": "long",
+   "pool": false
+  },
+  "activation": "special",
+  "evidence": "You can use this trait a number of times per day equal to your Constitution modifier (minimum of once), and you regain all expended uses when you finish a long rest.",
+  "unsaid": "Settled: the row is used when its trigger happens, not as an action, so it is a special activation (a row with uses and no activation reads as passive)."
+ }
+}

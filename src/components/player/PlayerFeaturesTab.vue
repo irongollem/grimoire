@@ -54,9 +54,6 @@
 
     <!-- ── Spell choices ─────────────────────────────────────────────────── -->
 
-    <!-- ── Racial / Subrace traits ───────────────────────────────────────────── -->
-    <PlayerRacialTraits v-if="racialTraitGroups.length" :groups="racialTraitGroups" />
-
     <!-- ── Languages & Tool Proficiencies ───────────────────────────────────── -->
     <PlayerProficienciesCard
       v-if="member.languages?.length || member.tool_proficiencies?.length"
@@ -129,8 +126,6 @@ import PlayerFlexibleCasting from "./PlayerFlexibleCasting.vue";
 import PlayerSorcererFeatures from "./PlayerSorcererFeatures.vue";
 import PlayerBattleMasterManeuvers from "./PlayerBattleMasterManeuvers.vue";
 import PlayerArtificerInfusions from "./PlayerArtificerInfusions.vue";
-import PlayerRacialTraits from "./PlayerRacialTraits.vue";
-import type { TraitGroup } from "./PlayerRacialTraits.vue";
 import PlayerExpandableList from "./PlayerExpandableList.vue";
 import type { ExpandableItem } from "./PlayerExpandableList.vue";
 import PlayerProficienciesCard from "./PlayerProficienciesCard.vue";
@@ -139,7 +134,6 @@ import SheetOptionalFeatures from "@/components/features/SheetOptionalFeatures.v
 import SheetExtraFeatures from "@/components/features/SheetExtraFeatures.vue";
 import CharacterFeaturesPanel from "@/components/features/CharacterFeaturesPanel.vue";
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
-import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { MetamagicOption } from "@/rules/metamagic";
 import { ELDRITCH_INVOCATIONS_MAP } from "@/data/eldritchInvocations";
 import type { EldritchInvocation } from "@/data/eldritchInvocations";
@@ -152,7 +146,6 @@ import { poolLevel } from "@/rules/features/characterFeatures";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useAllSpecies } from "@/composables/rules/useSpecies";
 import type { PartyMember, SaveKey } from "@/types/party.types";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
 import { useRuleset } from "@/composables/rules/useRuleset";
@@ -183,16 +176,6 @@ const canWrite = computed(() => props.canManage === true);
 const { data: linkedBackground } = useBackground(computed(() => props.member.background_id ?? ""));
 
 const { mutate: updateMember, mutateAsync: updateMemberAsync } = useUpdatePartyMember();
-const { data: allSpecies } = useAllSpecies();
-const linkedSpecies = computed(() =>
-  (allSpecies.value ?? []).find((s) => s.id === props.member.species_id) ?? null,
-);
-const linkedSubrace = computed(() =>
-  props.member.subrace && linkedSpecies.value?.subraces
-    ? (linkedSpecies.value.subraces.find(sr => sr.name === props.member.subrace) ?? null)
-    : null,
-);
-const speciesTraitRows = useSpeciesTraits(() => (linkedSpecies.value ? [linkedSpecies.value] : []));
 
 // ── Features, pools and uses ──────────────────────────────────────────────────
 
@@ -289,20 +272,6 @@ const knownInvocations = computed(() => {
   return names.map(n => ELDRITCH_INVOCATIONS_MAP.get(n)).filter((inv): inv is EldritchInvocation => !!inv);
 });
 
-// ── Racial trait groups (for PlayerRacialTraits) ───────────────────────────────
-
-const racialTraitGroups = computed<TraitGroup[]>(() => {
-  const groups: TraitGroup[] = [];
-  const speciesTraits = linkedSpecies.value ? speciesTraitRows.rowsOf(linkedSpecies.value.features) : [];
-  if (linkedSpecies.value && speciesTraits.length) {
-    groups.push({ heading: "Racial Traits", subheading: linkedSpecies.value.name, traits: speciesTraits });
-  }
-  const subraceTraits = linkedSubrace.value ? speciesTraitRows.rowsOf(linkedSubrace.value.features) : [];
-  if (linkedSubrace.value && subraceTraits.length) {
-    groups.push({ heading: "Variant Traits", subheading: linkedSubrace.value.name, traits: subraceTraits });
-  }
-  return groups;
-});
 
 // ── Expandable list items (for PlayerExpandableList) ──────────────────────────
 

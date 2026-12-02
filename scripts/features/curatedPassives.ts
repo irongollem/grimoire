@@ -12,21 +12,9 @@ import { jsonEqual } from "../../src/lib/library/importBaseline.ts";
 import type { PassiveEffect, PassiveEffectKind } from "../../src/systems/dnd5e/engine/effects.types.ts";
 import { DAMAGE_TYPES } from "../../src/types/damage.types.ts";
 import { SRD_CONDITION_NAMES } from "../../src/types/statBlock.types.ts";
+import { canon, checkReadingsWith, evidenceFindings, quote, type CheckReport, type FeatureText } from "./libraryRows.ts";
 
-/** A row to read, as the worklist gives it. */
-export interface FeatureText {
-  id: string;
-  kind: "feature" | "species_trait";
-  name: string;
-  source: string;
-  ruleset: string | null;
-  /** Plain text of the row's description. */
-  text: string;
-  /** The key of the row's own toggle (Rage), when it has one. A `when.toggle` may name any toggle a library feature defines. */
-  toggle: string | null;
-  /** For a trait: the species that lists it, with the speeds and size the species row already holds. */
-  species: { name: string; speed: Record<string, number>; size: string | null } | null;
-}
+export type { CheckReport, FeatureText } from "./libraryRows.ts";
 
 export type Verdict = "effects" | "none" | "not_simple";
 
@@ -74,8 +62,6 @@ const READABLE = new Set<string>(READABLE_KINDS);
 /** What a save may be "against", as the engine matches it (case-insensitively): a condition, a damage type or magic. */
 const AGAINST_WORDS = new Set<string>([...SRD_CONDITION_NAMES.map((c) => c.toLowerCase()), ...DAMAGE_TYPES, "magic"]);
 
-const squash = (s: string): string => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
-
 /** Every save filter, wherever it sits, for the `against` check. */
 function againstLists(effect: PassiveEffect): string[][] {
   if ((effect.kind === "d20_mode" || effect.kind === "d20_bonus" || effect.kind === "d20_floor") && effect.test.roll === "save") {
@@ -88,10 +74,7 @@ function againstLists(effect: PassiveEffect): string[][] {
 export function findingsFor(entry: CuratedPassive, row: FeatureText, toggles: ReadonlySet<string>): string[] {
   const out: string[] = [];
   if (!["effects", "none", "not_simple"].includes(entry.verdict)) out.push(`verdict: ${String(entry.verdict)} is not effects, none or not_simple`);
-  // Evidence is what an effect rests on; a none or not_simple entry writes nothing, so it needs none.
-  if (typeof entry.evidence !== "string" || entry.evidence.trim() === "") {
-    if (entry.verdict === "effects") out.push("evidence: missing");
-  } else if (!squash(row.text).includes(squash(entry.evidence))) out.push("evidence: not found word for word in the row's text");
+  out.push(...evidenceFindings(entry.evidence, entry.verdict === "effects", row.text));
 
   if (entry.verdict !== "effects") {
     if (entry.passive !== undefined && entry.passive.length > 0) out.push(`passive: a ${entry.verdict} entry carries no effects`);
@@ -121,18 +104,6 @@ export function findingsFor(entry: CuratedPassive, row: FeatureText, toggles: Re
 }
 
 /**
- * Canonical text of an effect, so two readings that list the same effects in another order agree. A list of words
- * (abilities, damage types, conditions, what a save is against) is a set, so it is compared sorted.
- */
-const canon = (value: unknown): string =>
-  JSON.stringify(value, (_key, v: unknown) => {
-    if (Array.isArray(v)) return v.every((x) => typeof x === "string") ? [...(v as string[])].sort() : v;
-    return v !== null && typeof v === "object"
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([x], [y]) => x.localeCompare(y)))
-      : v;
-  });
-
-/**
  * Two entries agree when they hold the same effects, in any order. `none` and `not_simple` both write nothing, so they
  * agree with each other. Evidence may differ.
  */
@@ -143,14 +114,6 @@ export function agree(a: CuratedPassive, b: CuratedPassive): boolean {
   return jsonEqual(left, right);
 }
 
-export interface CheckReport {
-  usable: string[];
-  disagree: string[];
-  onlyInOne: string[];
-  unknownRow: string[];
-  findings: Record<string, { a: string[]; b: string[] }>;
-}
-
 /** Two readings held against the rows' text and against each other; `settled` is a person's ruling, held to the text alone. */
 export function checkReadings(
   a: CuratedPassivesFile,
@@ -159,31 +122,7 @@ export function checkReadings(
   toggles: ReadonlySet<string>,
   settled: CuratedPassivesFile = {},
 ): CheckReport {
-  const report: CheckReport = { usable: [], disagree: [], onlyInOne: [], unknownRow: [], findings: {} };
-  for (const id of [...new Set([...Object.keys(a), ...Object.keys(b), ...Object.keys(settled)])].sort()) {
-    const row = rows.get(id);
-    if (row === undefined) {
-      report.unknownRow.push(id);
-      continue;
-    }
-    const ruled = settled[id];
-    if (ruled !== undefined) {
-      const found = findingsFor(ruled, row, toggles);
-      if (found.length > 0) report.findings[id] = { a: found, b: [] };
-      else report.usable.push(id);
-      continue;
-    }
-    const [inA, inB] = [a[id], b[id]];
-    if (inA === undefined || inB === undefined) {
-      report.onlyInOne.push(id);
-      continue;
-    }
-    const found = { a: findingsFor(inA, row, toggles), b: findingsFor(inB, row, toggles) };
-    if (found.a.length > 0 || found.b.length > 0) report.findings[id] = found;
-    else if (!agree(inA, inB)) report.disagree.push(id);
-    else report.usable.push(id);
-  }
-  return report;
+  return checkReadingsWith(a, b, rows, settled, (entry, row) => findingsFor(entry, row, toggles), agree);
 }
 
 /** The effects to write: the usable ids whose verdict is `effects`, from the ruling where there is one, else reading `a`. */
@@ -193,8 +132,6 @@ export function planWrites(report: CheckReport, a: CuratedPassivesFile, settled:
     .flatMap((entry, i) => (entry.verdict === "effects" && entry.passive ? [{ id: report.usable[i], passive: entry.passive }] : []))
     .sort((x, y) => x.id.localeCompare(y.id));
 }
-
-const quote = (s: string): string => `'${s.replace(/'/g, "''")}'`;
 
 /**
  * The migration body: each row gains its effects only while it is still a library row with no passive effects of its own,

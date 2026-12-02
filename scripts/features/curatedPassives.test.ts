@@ -9,6 +9,7 @@ const row = (over: Partial<FeatureText> = {}): FeatureText => ({
   ruleset: "2014",
   text: "You can see in dim light within 60 feet of you as if it were bright light.",
   toggle: null,
+  activation: null,
   species: { name: "Dwarf", speed: { walk: 25 }, size: "medium" },
   ...over,
 });

@@ -57,6 +57,21 @@
         @restore="(key: string, amount: number) => emit('restore', key, amount)"
       />
       <CharacterFeatureGroup
+        v-for="group in speciesGroups"
+        :key="group.title"
+        :title="group.title"
+        :subtitle="group.subtitle"
+        :features="group.features"
+        :pools="pools"
+        :remaining="remaining"
+        :class-choices="classChoices"
+        :names="names"
+        :readonly="readonly"
+        @spend="(key: string, amount: number) => emit('spend', key, amount)"
+        @restore="(key: string, amount: number) => emit('restore', key, amount)"
+        @navigate-spells="emit('navigate-spells')"
+      />
+      <CharacterFeatureGroup
         v-if="feats.length > 0"
         title="Feats"
         :features="feats"
@@ -137,7 +152,7 @@ const classGroups = computed<ClassGroup[]>(() => {
     if (isClassGrant(g.grant) && g.mechanics.choices?.some(isFightingStyleChoice) === true) classesWithStyleCard.add(g.grant.className);
   }
   for (const g of granted) {
-    // A species' traits are shown with the racial traits, not under a class.
+    // A species' traits have their own groups (`speciesGroups`), not a class's.
     if (!isClassGrant(g.grant)) continue;
     if (isFightingStyleOptionFeature(g.feature.id) && classesWithStyleCard.has(g.grant.className)) continue;
     const existing = groups.get(g.grant.className);
@@ -179,6 +194,24 @@ async function save(key: string, picks: string[]) {
 }
 
 const feats = computed(() => granted.filter((g) => g.grant.kind === "feat"));
+/**
+ * A species' traits and a chosen subrace's, as feature cards like any other (#1305 wave 3): a trait with uses shows its
+ * pips and spends them, one with passive effects lists what it does.
+ */
+const speciesGroups = computed(() => {
+  const groups: { title: string; subtitle: string | null; features: GrantedFeature[] }[] = [];
+  for (const kind of ["species", "subrace"] as const) {
+    const features = granted.filter((g) => g.grant.kind === kind);
+    const grant = features[0]?.grant;
+    if (grant === undefined || (grant.kind !== "species" && grant.kind !== "subrace")) continue;
+    groups.push(
+      kind === "species"
+        ? { title: "Species traits", subtitle: grant.speciesName, features }
+        : { title: "Subrace traits", subtitle: grant.subraceName, features },
+    );
+  }
+  return groups;
+});
 /** What was given to this one character outside its classes (`class_choices.granted_features`), under its own heading. */
 const extras = computed(() => granted.filter((g) => g.grant.kind === "granted"));
 

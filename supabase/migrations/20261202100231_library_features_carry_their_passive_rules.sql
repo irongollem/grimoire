@@ -7,7 +7,7 @@
 --    every other passive rule already lives (#911). No new column or table.
 -- 3. What does it replace? Nothing in the schema; the prose stays as the row's description.
 --
--- The data comes from scripts/features/feature-passives.ts: two independent readings of the 527 library rows whose text
+-- The data comes from scripts/features/feature-rules.ts (--rule passive): two independent readings of the 527 library rows whose text
 -- names something a passive effect can say, held to the rows' text by scripts/features/curatedPassives.ts. Only entries
 -- both readings agreed on (or a person settled, scripts/data/featurePassives/settled.json) are written; the readings are
 -- in the same folder. 54 rows gain effects. The two Rage rows carry only the Strength advantage: the Raging condition
