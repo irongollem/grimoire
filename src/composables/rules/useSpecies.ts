@@ -269,7 +269,7 @@ export function useSpeciesByIds(ids: MaybeRefOrGetter<readonly (string | null | 
   async function settled(): Promise<void> {
     if (wanted() && query.data.value === undefined) await query.suspense();
   }
-  return { data, isLoading: query.isLoading, settled };
+  return { data, isLoading: query.isLoading, error: query.error, settled };
 }
 
 /**

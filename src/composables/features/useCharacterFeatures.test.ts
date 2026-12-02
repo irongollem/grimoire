@@ -41,7 +41,7 @@ beforeEach(() => {
 function setup<T>(use: () => T): T {
   let out!: T;
   mount(defineComponent({ setup() { out = use(); return () => h("div"); } }), {
-    global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
+    global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }]] },
   });
   return out;
 }
@@ -62,5 +62,13 @@ describe("useCharacterFeatures reads a character's own class definitions by id",
     const fx = setup(() => useCharacterFeatures(ref(member)));
     await vi.waitFor(() => expect(fx.isPending.value).toBe(false));
     expect(fx.granted.value).toEqual([]);
+  });
+
+  // Bug caught: a failed read of the character's species was dropped, so its trait cards vanished with no error shown.
+  it("reports a failed species read as an error, not as a species without traits", async () => {
+    fake.seed("character_classes", []);
+    fake.failNext("species", { message: "species read failed" });
+    const fx = setup(() => useCharacterFeatures(ref({ ...member, species_id: "11111111-1111-4111-8111-111111111111" })));
+    await vi.waitFor(() => expect(fx.error.value?.message).toBe("species read failed"));
   });
 });
