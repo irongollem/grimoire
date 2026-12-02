@@ -40,13 +40,13 @@ export function useCharacterFeatures(member: Ref<PartyMember | null>) {
   );
 
   // The character's species and subrace grant their trait rows beside the classes' features (#911 wave 3a).
-  const { data: speciesById } = useSpeciesByIds(() => [member.value?.species_id]);
+  const { data: speciesById, error: speciesError } = useSpeciesByIds(() => [member.value?.species_id]);
   const speciesInput = computed(() =>
     speciesInputOf(member.value?.species_id ? speciesById.value.get(member.value.species_id) : null, member.value?.subrace),
   );
 
   // ...and so does the background its feature row (#911 wave 3b).
-  const { data: backgroundById } = useBackgroundsByIds(() => [member.value?.background_id]);
+  const { data: backgroundById, error: backgroundError } = useBackgroundsByIds(() => [member.value?.background_id]);
   const backgroundInput = computed(() =>
     backgroundInputOf(member.value?.background_id ? backgroundById.value.get(member.value.background_id) : null),
   );
@@ -94,6 +94,9 @@ export function useCharacterFeatures(member: Ref<PartyMember | null>) {
       classesQuery.error.value ??
       defs.error.value ??
       featuresQuery.error.value ??
+      // A failed species or background read must not read as "no traits": the panel shows the error instead.
+      speciesError.value ??
+      backgroundError.value ??
       null,
   );
   const isPending = computed(
