@@ -128,6 +128,9 @@ export const ROLL_KINDS = ["any", "attack", "check", "save", "initiative", "deat
 /** Whose roll an effect is about: the bearer's own (`by`), or a roll made against the bearer (`against`). */
 export type Side = "by" | "against";
 
+export const ABILITY_SCORE_OPS = ["at_least", "add"] as const;
+export type AbilityScoreOp = (typeof ABILITY_SCORE_OPS)[number];
+
 export type PassiveEffect = { when?: When; side?: Side } & (
   | { kind: "d20_mode"; test: D20Test; mode: "advantage" | "disadvantage" }
   | { kind: "d20_bonus"; test: D20Test; add: Amount[]; /** Dice added to the roll (Bless: 1d4). */ dice?: string }
@@ -158,6 +161,11 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   /** SRD condition names ("Poisoned"): the bearer cannot be given them by a save-imposed effect. */
   | { kind: "condition_immunity"; conditions: string[] }
   | { kind: "hp_max"; add: Amount[] }
+  /**
+   * An ability score while the source holds. `at_least`: the score is `value` unless already higher (Amulet of Health: Constitution 19).
+   * `add`: the score rises by `value`, never above `max` when given (and never lowered by it); `max` is not allowed on `at_least`.
+   */
+  | { kind: "ability_score"; ability: AbilityKey; op: AbilityScoreOp; value: number; max?: number }
   /** Added: the hit point maximum, after every `hp_max` add, is multiplied by `factor` (2014 Exhaustion 4: 0.5), rounded down. Factors multiply. */
   | { kind: "hp_max_multiply"; factor: number }
   /** The count at the nearest level at or below the granting class level; `only` limits it to one kind of attack. */
@@ -196,6 +204,7 @@ export const PASSIVE_EFFECT_KINDS = [
   "defense",
   "condition_immunity",
   "hp_max",
+  "ability_score",
   "hp_max_multiply",
   "attacks_per_action",
   "crit_range",

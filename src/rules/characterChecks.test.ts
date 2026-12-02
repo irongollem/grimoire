@@ -22,6 +22,35 @@ describe("effectiveAbilityScores", () => {
   });
 });
 
+describe("effectiveAbilityScores with effects", () => {
+  const amulet: Sourced = { effect: { kind: "ability_score", ability: "con", op: "at_least", value: 19 }, source: { kind: "item", id: "amulet", label: "Amulet of Health" } };
+  const noForm = { active: false, statBlock: null };
+  // Bug: passing effects changed callers who pass none.
+  it("is unchanged without effects", () => {
+    expect(effectiveAbilityScores(member, noForm)).toEqual(effectiveAbilityScores(member, noForm, []));
+    expect(effectiveAbilityScores(member, noForm).con).toBe(12);
+  });
+  // Bug: the amulet was never applied to the stored score.
+  it("lifts Constitution to 19 under an amulet and leaves the rest", () => {
+    expect(effectiveAbilityScores(member, noForm, [amulet])).toEqual({ str: 8, dex: 14, con: 19, int: 16, wis: 10, cha: 10 });
+  });
+  // Bug: the amulet beat the beast's own body, so a Wild Shaped druid kept Con 19 in a wolf with Con 12.
+  it("lets a Wild Shape form's Constitution win over the amulet", () => {
+    expect(effectiveAbilityScores(member, { active: true, statBlock: { str: 18, dex: 12, con: 11 } }, [amulet]).con).toBe(11);
+  });
+  // Bug: an effect with a when, handed in without a subject to answer it, applied unconditionally.
+  it("skips an effect that asks something when nobody can answer", () => {
+    const rage: Sourced = { ...amulet, effect: { ...amulet.effect, when: { toggle: "attuned_glow" } } };
+    expect(effectiveAbilityScores(member, noForm, [rage]).con).toBe(12);
+  });
+  // Bug: the subject handed in was dropped, so a gated effect never applied even with its toggle on.
+  it("answers an effect's when from the subject it is given", () => {
+    const rage: Sourced = { ...amulet, effect: { ...amulet.effect, when: { toggle: "glow" } } };
+    const on = { level: 5, proficiencyBonus: 3, abilityScores: member, conditions: [], features: [], armor: "none" as const, shield: null, toggles: ["glow"], speeds: {}, senses: {}, size: "medium" as const };
+    expect(effectiveAbilityScores(member, noForm, [rage], on).con).toBe(19);
+  });
+});
+
 describe("savingThrowEntries", () => {
   it("is undefined with no member", () => {
     expect(savingThrowEntries(null, { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 })).toBeUndefined();

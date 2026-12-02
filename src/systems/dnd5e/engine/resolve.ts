@@ -2,6 +2,7 @@ import type { RollMode } from "../dice/rollMode.ts";
 import {
   composeAc,
   composeAttacks,
+  composeAbilityScores,
   composeAutoCrit,
   composeBonus,
   composeCarrySize,
@@ -23,7 +24,7 @@ import {
 } from "./compose.ts";
 import { collectEffects } from "./collect.ts";
 import { conditionEffects } from "./conditionEffects.ts";
-import type { D20Roll, PassiveEffect, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
+import type { AbilityKey, D20Roll, PassiveEffect, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
 import type { EngineCondition, EngineContext, EngineSubject, SizeCategory } from "./subject.types.ts";
 
 /**
@@ -215,7 +216,15 @@ export function resolveHpMax(subject: EngineSubject, ctx: EngineContext, base: n
 }
 
 /**
- * Whether a hit on `ctx.target` is automatically critical: the target's `against` effects, within their distance.
+ * The six scores from the `stored` ones: what the given effects set or raise (Amulet of Health, a Belt of Giant Strength),
+ * each with the effects that moved it. `subject` answers each effect's `when`; `stored` is what it is built from, not read from it.
+ */
+export function resolveAbilityScores(stored: Readonly<Record<AbilityKey, number>>, effects: readonly Sourced[], subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): Record<AbilityKey, Resolved<number>> {
+  return composeAbilityScores(stored, effects, subject, ctx.ruleset);
+}
+
+/**
+ * Whether a hit on `ctx.target' is automatically critical: the target's `against` effects, within their distance.
  * The attacker is `subject`; only the roll's `within_five_feet` is read from it.
  */
 export function resolveAutoCrit(_attacker: EngineSubject, ctx: EngineContext): Resolved<boolean> {

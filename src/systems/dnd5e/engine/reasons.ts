@@ -1,5 +1,5 @@
 import type { RollMode } from "../dice/rollMode.ts";
-import type { Sourced } from "./effects.types.ts";
+import type { PassiveEffect, Sourced } from "./effects.types.ts";
 
 /**
  * Why a d20 came out as it did, as the sentences the DM reads (#911 wave 4). Pure; the same words in the browser and in
@@ -15,6 +15,16 @@ function labelOf(s: Sourced): string {
     if (effect.test.within_five_feet === false) return `${theirs} beyond 5 ft`;
   }
   return theirs;
+}
+
+const ABILITY_NAMES = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const;
+
+/** What an `ability_score` effect does, as it reads beside a number: "Constitution at least 19", "+2 Strength (max 22)". Empty for any other kind. */
+export function abilityScoreReading(effect: PassiveEffect): string {
+  if (effect.kind !== "ability_score") return "";
+  const name = ABILITY_NAMES[effect.ability];
+  if (effect.op === "at_least") return `${name} at least ${effect.value}`;
+  return `+${effect.value} ${name}${effect.max === undefined ? "" : ` (max ${effect.max})`}`;
 }
 
 const signed = (n: number): string => (n < 0 ? `${n}` : `+${n}`);
@@ -42,6 +52,8 @@ export function reasonLabels(reasons: readonly Sourced[], mode?: RollMode): stri
       if (effect.dice !== undefined) label = `${label} ${effect.dice.startsWith("-") ? "" : "+"}${effect.dice}`;
     } else if (effect.kind === "d20_floor") {
       label = `${label} (natural ${effect.min_die} at least)`;
+    } else if (effect.kind === "ability_score") {
+      label = `${label} (${abilityScoreReading(effect)})`;
     } else {
       continue;
     }

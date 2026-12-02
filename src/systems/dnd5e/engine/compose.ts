@@ -451,6 +451,46 @@ export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject
   return { value: Math.max(1, Math.floor(value)), reasons };
 }
 
+// ── Ability scores ────────────────────────────────────────────────────────────
+
+const ABILITIES: readonly AbilityKey[] = ["str", "dex", "con", "int", "wis", "cha"];
+
+/**
+ * One ability's score from the stored `base`: every `add` summed and capped by the smallest `max` among them (an add never
+ * lowers a score already above that cap), then the largest of that and every `at_least` value. Each source counts once.
+ * Takes effects already known to hold (`composeAbilityScores` filters them).
+ */
+export function composeAbilityScore(effects: readonly Sourced[], ability: AbilityKey, base: number): { value: number; reasons: Sourced[] } {
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "ability_score" && s.effect.ability === ability));
+  let added = base;
+  let cap = Infinity;
+  const moved: Sourced[] = [];
+  for (const s of reasons) {
+    if (s.effect.kind !== "ability_score" || s.effect.op !== "add") continue;
+    added += s.effect.value;
+    if (s.effect.max !== undefined) cap = Math.min(cap, s.effect.max);
+    moved.push(s);
+  }
+  let value = Math.max(base, Math.min(added, cap));
+  // Only what moved the number is a reason: an amulet the score already beat, or an add its cap swallowed, explains nothing.
+  let because: Sourced[] = value > base ? moved : [];
+  for (const s of reasons) {
+    if (s.effect.kind === "ability_score" && s.effect.op === "at_least" && s.effect.value > value) {
+      value = s.effect.value;
+      because = [s];
+    }
+  }
+  return { value, reasons: because };
+}
+
+/** All six scores from the stored ones, with the effects whose `when` holds for `subject`. */
+export function composeAbilityScores(stored: Readonly<Record<AbilityKey, number>>, effects: readonly Sourced[], subject: EngineSubject, ruleset?: "2014" | "2024"): Record<AbilityKey, { value: number; reasons: Sourced[] }> {
+  const applying = effects.filter((s) => s.effect.kind === "ability_score" && s.effect.side !== "against" && holds(s.effect.when, subject, ruleset));
+  const out = {} as Record<AbilityKey, { value: number; reasons: Sourced[] }>;
+  for (const ability of ABILITIES) out[ability] = composeAbilityScore(applying, ability, stored[ability]);
+  return out;
+}
+
 // ── Union ─────────────────────────────────────────────────────────────────────
 
 /** One damage defense a source gives, qualifiers kept: `damage_types` may be `["all"]`, `except` and `unless` as the effect says them. */

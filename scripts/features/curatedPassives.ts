@@ -54,6 +54,7 @@ export const READABLE_KINDS = [
   "defense",
   "condition_immunity",
   "hp_max",
+  "ability_score",
   "attacks_per_action",
   "crit_range",
 ] as const satisfies readonly PassiveEffectKind[];
