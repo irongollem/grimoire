@@ -16,7 +16,7 @@ ${fontFace("Fondamento", "fondamento", "fondamento-latin-400-normal.woff2")}`;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-interface Card {
+export interface Card {
   file: string;
   width: number;
   height: number;
@@ -152,7 +152,7 @@ export const captionCard = (file: string, text: string, layout: Layout, chapter?
       width: c.w,
       height: c.h,
       transparent: true,
-      body: `<div class="w"><div id="fit" data-lines="3">${esc(text)}</div><img class="mark" src="${LOGO_ON_DARK}" alt="Dungeon Grimoire"></div>`,
+      body: `<div class="w"><div id="fit" data-lines="3">${esc(text)}</div>${c.mark === false ? "" : `<img class="mark" src="${LOGO_ON_DARK}" alt="Dungeon Grimoire">`}</div>`,
       css: `.w{width:${c.w}px;height:${c.h}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${Math.round(c.h * 0.07)}px}
     #fit{text-align:center;text-wrap:balance;font:400 72px/1.2 'Fondamento',serif;color:#fbf3e2;
       text-shadow:0 0 5px rgba(30,18,10,.9),0 0 10px rgba(30,18,10,.85),0 0 22px rgba(30,18,10,.85),0 0 42px rgba(30,18,10,.6),0 2px 4px rgba(30,18,10,.7)}
