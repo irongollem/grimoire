@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { abilityMod } from "@/rules/armorClass";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { unarmedDamageBase, unarmedDamageText } from "@/rules/features/damageRoll";
 import type { PartyMember } from "@/types/party.types";
 
@@ -19,10 +20,12 @@ const { member, martialArtsDie } = defineProps<{
   martialArtsDie: string | null;
 }>();
 
+// The Strength and Dexterity in effect: a Belt of Giant Strength raises the unarmed strike.
+const { scoresOf } = useMemberScores();
 const damage = computed(() =>
   unarmedDamageBase({
-    strMod: abilityMod(member.str),
-    dexMod: abilityMod(member.dex),
+    strMod: abilityMod(scoresOf(member).str),
+    dexMod: abilityMod(scoresOf(member).dex),
     martialArtsDie,
   }),
 );

@@ -61,7 +61,7 @@
         <div class="flex items-center gap-1 flex-wrap">
           <TagChip class="inline-flex items-center gap-1" :title="acTitle(member)">AC {{ acOf(member) }}</TagChip>
           <TagChip class="inline-flex items-center gap-1" title="Passive Perception">
-            <IconReveal class="h-2.5 w-2.5" />{{ passiveScore(member, "perception", jackFor(member)) }}
+            <IconReveal class="h-2.5 w-2.5" />{{ passiveScore(member, "perception", jackFor(member), scoresOf(member)) }}
           </TagChip>
           <AwarenessRollButton
             v-if="awarenessOn"
@@ -72,7 +72,7 @@
             @use="spend.mutate([member.id])"
           />
           <TagChip class="inline-flex items-center gap-1" title="Passive Insight">
-            <IconMind class="h-2.5 w-2.5" />{{ passiveScore(member, "insight", jackFor(member)) }}
+            <IconMind class="h-2.5 w-2.5" />{{ passiveScore(member, "insight", jackFor(member), scoresOf(member)) }}
           </TagChip>
           <span v-if="member.inspiration" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/20 border border-primary/40 text-label text-primary">★ Insp.</span>
         </div>
@@ -103,6 +103,7 @@ import { useRules } from "@/composables/rules/useRules";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { useHpMax } from "@/composables/party/useHpMax";
 import { passiveScore } from "@/rules/skillCheck";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { activeEffectsOf } from "@/rules/activeEffects";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
@@ -132,6 +133,7 @@ const campaign = useCampaignStore();
 const { acFor, acBreakdownFor } = useArmorClass();
 // The maximum is what its rules make of the stored number, as on the sheet.
 const { hpFor } = useHpMax();
+const { scoresOf } = useMemberScores();
 const { jackFor } = useCampaignJackOfAllTrades();
 /** A wild-shaped member has the beast's AC, as everywhere else. */
 const acOf = (m: PartyMember) => m.wildshape_state?.beast_ac ?? acFor(m);

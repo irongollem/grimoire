@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { WornGear } from "@/rules/armorClass";
 import type { Item } from "@/types/item.types";
+import { characterHpMax } from "@/rules/hpMax";
+import { scoreGear } from "@/test/wornScoreGear";
 import type { Monster } from "@/types/monster.types";
 import { abilityCheckAsk, abilityKeyOf, attackAsk, composeD20, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
 
@@ -86,6 +88,13 @@ describe("memberD20Extras worn gear", () => {
     expect(saveBonusOf(memberD20Extras(member, [], form, { worn: [ring], ready: true }))).toBe(0);
   });
 
+  // Bug caught: the runner's Con save and every ability amount read the stored Constitution, so an attuned Amulet of Health changed nothing.
+  it("rolls with the scores the worn gear sets, only while attuned", () => {
+    const amulet = (attuned: boolean) => ({ worn: [scoreGear("Amulet of Health", "con", 19, attuned)], ready: true });
+    expect(memberD20Extras(member, [], null, amulet(true)).abilityScores?.con).toBe(19);
+    expect(memberD20Extras(member, [], null, amulet(false)).abilityScores?.con).toBe(12);
+  });
+
   // Bug caught: an inventory still loading read as "wears nothing", so an effect that asks about armour was judged on an empty wardrobe.
   it("says the gear is unknown until the inventory has loaded", () => {
     expect(memberD20Extras(member, [], null, { worn: [], ready: false }).wearing).toBe("unknown");
@@ -113,5 +122,20 @@ describe("an attack's critical range", () => {
   // Bug: a save or a check carried an attack's range, so a Champion's 19 critted a Dexterity save.
   it("leaves a check or a save at 20", () => {
     expect(compose(abilityCheckAsk("dex", "DEX", 3), [champion]).critFrom).toBeUndefined();
+  });
+});
+
+describe("memberD20Extras hit point maximum follows a raised Constitution", () => {
+  const amulet = scoreGear("Amulet of Health", "con", 19, true);
+  const maxOf = (extras: ReturnType<typeof memberD20Extras>) => characterHpMax({ member: { max_hp: 40 }, creature: { conditions: [], ...extras }, ruleset: "2014" }).max;
+  const tenCon = { ...member, con: 10 };
+  // Bug caught: the browser's maximum read the stored Con 10, so an attuned amulet added nothing (+4 a level, level 5 = +20).
+  it("adds the modifier gained per level, and nothing unattuned", () => {
+    expect(maxOf(memberD20Extras(tenCon, [], null, { worn: [amulet], ready: true }))).toBe(60);
+    expect(maxOf(memberD20Extras(tenCon, [], null, { worn: [scoreGear("Amulet of Health", "con", 19, false)], ready: true }))).toBe(40);
+  });
+  // Bug caught: a Wild Shape form (which leaves the gear out) dropped the +20 from the maximum.
+  it("keeps it in a Wild Shape form", () => {
+    expect(maxOf(memberD20Extras(tenCon, [], { str: 19, dex: 10, con: 14 }, { worn: [amulet], ready: true }))).toBe(60);
   });
 });

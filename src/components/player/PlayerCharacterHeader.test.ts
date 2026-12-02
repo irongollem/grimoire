@@ -14,6 +14,11 @@ vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data:
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => ref(false) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2014") }) }));
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(false) }) }));
+// The scores in effect (`useCharacterD20`): the character's own here, so a test states a Dexterity on the member and reads it back.
+vi.mock("@/composables/party/useCharacterRolls", async () => {
+  const { computed, toValue } = await import("vue");
+  return { useCharacterD20: (member: unknown) => ({ effectiveScores: computed(() => toValue(member as () => unknown)) }) };
+});
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: ref({ mode: "none", features: [] }) }) }));
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/party/useClassHitDice", () => ({ useClassHitDice: () => ({ hitDieOf: () => null }) }));

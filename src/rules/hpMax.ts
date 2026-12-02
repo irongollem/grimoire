@@ -5,8 +5,7 @@
 import type { RuleEffectsRow } from "../types/party.types.ts";
 import { ruleExtrasOf } from "./ruleEffects.ts";
 import { amountValue } from "../systems/dnd5e/engine/compose.ts";
-import { gearEffects, wearingOf, type WornGear } from "./armorClass.ts";
-import { effectiveAbilityScores } from "./characterChecks.ts";
+import { abilityMod, characterScores, gearEffects, wearingOf, type WornGear } from "./armorClass.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
 import type { Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
@@ -88,8 +87,25 @@ export function hpMaxTip(hp: HpMax): string {
 }
 
 /**
+ * What a Constitution raised by gear or features does to the maximum: the stored `max_hp` was built from the stored score, so the
+ * difference in modifier, once per level, comes on top (an Amulet of Health taking Con 10 to 19 is +4 a level). A Wild Shape form
+ * never counts (it changes no maximum), so only gear and features are asked. Nothing when the score is untouched. One rule for
+ * the server (`ownHpExtras`) and the browser (`memberD20Extras`).
+ */
+export function constitutionHpEffects(
+  member: AbilityScores & { ruleset?: RulesetKey | null },
+  from: { worn: readonly WornGear[]; features: readonly EngineFeature[]; levelsSpent: number },
+): Sourced[] {
+  const con = characterScores(member, { worn: from.worn, features: from.features }).con;
+  const perLevel = abilityMod(con) - abilityMod(member.con);
+  if (perLevel === 0) return [];
+  const source = { kind: "item", id: "constitution-score", label: `Constitution ${con}` } as const;
+  return [{ effect: { kind: "hp_max", add: [{ kind: "flat", value: perLevel * from.levelsSpent }] }, source }];
+}
+
+/**
  * What a character brings to its own hit point maximum, for a server that has its features and worn gear loaded: the features and
- * what the gear does and is, the levels spent, the proficiency bonus, its own scores (a Wild Shape form does not change the
+ * what the gear does and is, the levels spent, the proficiency bonus, its own scores with what its gear and features set or raise (a Wild Shape form does not change the
  * maximum) and the toggles it has on. The browser builds the same from `memberD20Extras`.
  */
 export function ownHpExtras(input: {
@@ -103,12 +119,12 @@ export function ownHpExtras(input: {
   const { member, levelsSpent, features, gear, rules } = input;
   return {
     features,
-    items: gearEffects(gear).effects,
+    items: [...gearEffects(gear).effects, ...constitutionHpEffects(member, { worn: gear, features, levelsSpent })],
     wearing: wearingOf(gear),
     ...ruleExtrasOf(rules),
     level: levelsSpent,
     proficiencyBonus: member.proficiency_bonus,
-    abilityScores: effectiveAbilityScores(member, { active: false, statBlock: null }),
+    abilityScores: characterScores(member, { worn: gear, features }),
     toggles: [...activeToggles(member.class_choices)],
   };
 }

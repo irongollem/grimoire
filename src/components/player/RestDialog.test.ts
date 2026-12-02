@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 import { ref } from "vue";
 import RestDialog from "./RestDialog.vue";
 import type { PartyMember } from "@/types/party.types";

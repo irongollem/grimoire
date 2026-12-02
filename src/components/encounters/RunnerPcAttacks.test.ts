@@ -13,6 +13,7 @@ const storedItems = ref<unknown[]>([]);
 const consumeWeaponCharge = vi.fn();
 const throwWeapon = vi.fn();
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: inventory }) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [] }) }));
 vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items: storedItems }) }));
 vi.mock("@/composables/encounters/useAmmoConsumption", () => ({
   useAmmoConsumption: () => ({

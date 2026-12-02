@@ -1,3 +1,6 @@
+import { composeAbilityScores } from "../systems/dnd5e/engine/compose.ts";
+import type { Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import type { EngineSubject } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AbilityScores } from "../types/multiclass.types.ts";
 import { abilityMod } from "./abilityScore.ts";
 import type { PartyMember, SaveKey } from "../types/party.types.ts";
@@ -17,18 +20,32 @@ function scoresOf(member: AbilityScores): AbilityScores {
 }
 
 /**
- * The scores a check or save uses. In a Wild Shape form the beast's STR, DEX and
- * CON replace the character's own while INT, WIS and CHA stay theirs. A form
- * whose stat block is not (yet) known leaves the character's scores alone.
+ * The scores a check or save uses. What `effects` set or raise (an Amulet of Health, a Belt of Giant Strength) is applied to the
+ * character's own scores first; then, in a Wild Shape form, the beast's STR, DEX and CON replace the result (a beast's body is its
+ * own) while INT, WIS and CHA stay theirs. A form whose stat block is not (yet) known leaves the character's scores alone.
+ * An effect with a `when` is answered by `subject` (its toggles, conditions, armour); without one a neutral subject answers (nothing toggled on, no conditions, no armour), so a gated effect does not apply.
  */
 export function effectiveAbilityScores(
   member: AbilityScores | null | undefined,
   form: { active: boolean; statBlock: Pick<AbilityScores, "str" | "dex" | "con"> | null | undefined },
+  effects: readonly Sourced[] = [],
+  subject?: EngineSubject,
+  ruleset?: "2014" | "2024",
 ): AbilityScores {
   if (!member) return FLAT_SCORES;
-  if (!form.active || !form.statBlock) return scoresOf(member);
+  const own = scoresOf(member);
+  const asked = effects.filter((s) => s.effect.kind === "ability_score");
+  const raised = asked.length === 0 ? own : applied(own, asked, subject, ruleset);
+  if (!form.active || !form.statBlock) return raised;
   const { str, dex, con } = form.statBlock;
-  return { ...scoresOf(member), str, dex, con };
+  return { ...raised, str, dex, con };
+}
+
+function applied(own: AbilityScores, effects: readonly Sourced[], subject: EngineSubject | undefined, ruleset: "2014" | "2024" | undefined): AbilityScores {
+  const base: EngineSubject = subject ?? { level: 1, proficiencyBonus: 2, abilityScores: own, conditions: [], features: [], armor: "none", shield: null, toggles: [], speeds: {}, senses: {}, size: "medium" };
+  // The character's edition answers an effect gated on one; with none given, such an effect does not hold.
+  const resolved = composeAbilityScores(own, effects, base, ruleset);
+  return { str: resolved.str.value, dex: resolved.dex.value, con: resolved.con.value, int: resolved.int.value, wis: resolved.wis.value, cha: resolved.cha.value };
 }
 
 /**

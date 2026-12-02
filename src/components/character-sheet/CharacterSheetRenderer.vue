@@ -46,8 +46,8 @@
         <div class="cs-section cs-ability-scores-section">
           <div class="cs-ability-scores">
             <div v-for="ab in ABILITIES" :key="ab.key" class="cs-ability-score">
-              <div class="cs-ability-modifier">{{ signedMod(member[ab.key]) }}</div>
-              <div class="cs-ability-value">{{ member[ab.key] }}</div>
+              <div class="cs-ability-modifier">{{ signedMod(scores[ab.key]) }}</div>
+              <div class="cs-ability-value">{{ scores[ab.key] }}</div>
               <div class="cs-ability-label">{{ ab.label }}</div>
             </div>
           </div>
@@ -119,7 +119,7 @@
               <div class="cs-combat-label">Armor Class</div>
             </div>
             <div class="cs-combat-stat">
-              <div class="cs-combat-value">{{ signedBonus(ownInitiativeModifier(member, jack)) }}</div>
+              <div class="cs-combat-value">{{ signedBonus(ownInitiativeModifier(member, jack, scores)) }}</div>
               <div class="cs-combat-label">Initiative</div>
             </div>
             <div class="cs-combat-stat">
@@ -337,6 +337,9 @@ const { member, inventory, classInput, theme = "default", speciesName = null, ba
   jack: JackOfAllTrades;
 }>();
 
+// The scores in effect (`numbers.scores`): everything derived on this sheet reads them, never the stored columns.
+const scores = computed(() => numbers.scores);
+
 const ABILITIES = [
   { key: "str" as const, label: "Strength" },
   { key: "dex" as const, label: "Dexterity" },
@@ -376,7 +379,7 @@ function signedBonus(n: number): string {
 }
 
 function saveBonus(key: keyof Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">): number {
-  const mod = abilityMod(member[key]);
+  const mod = abilityMod(scores.value[key]);
   const prof = member.saving_throw_proficiencies.includes(key) ? member.proficiency_bonus : 0;
   return mod + prof;
 }
@@ -388,14 +391,14 @@ function skillLevel(key: keyof SkillProficiencies): string {
 const classLine = computed(() => sheetClassLine(classInput.rows));
 
 function computedSkillBonus(sk: typeof SKILLS[number]): number {
-  return skillCheckBonus(member, sk.key, jack);
+  return skillCheckBonus(member, sk.key, jack, scores.value);
 }
 
-const passivePerception = computed(() => passiveScore(member, "perception", jack));
+const passivePerception = computed(() => passiveScore(member, "perception", jack, scores.value));
 
 const castingAbility = computed(() => sheetCastingAbility(member, classInput, member.ruleset));
 const castingMod = computed(() =>
-  castingAbility.value ? abilityMod(member[castingAbility.value]) : null,
+  castingAbility.value ? abilityMod(scores.value[castingAbility.value]) : null,
 );
 const spellAttack = computed(() =>
   castingMod.value !== null ? member.proficiency_bonus + castingMod.value : null,

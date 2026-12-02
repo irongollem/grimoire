@@ -4,6 +4,9 @@ const attemptCraft = vi.fn();
 const sendMessage = vi.fn();
 vi.mock("@/composables/crafting/useCrafting", () => ({ useAttemptCraft: () => ({ mutateAsync: attemptCraft }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendMessage }) }));
+const worn = vi.hoisted(() => ({ gear: [] as unknown[] }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => worn.gear }) }));
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ features: { value: [] } }) }));
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: vi.fn() }));
 const playOutcomeSting = vi.fn();
 const playWorkSound = vi.fn();
@@ -13,6 +16,7 @@ vi.mock("@/lib/crafting/workbenchAudio", async (orig) => ({
   playWorkSound: (d: string) => playWorkSound(d),
 }));
 
+import { scoreGear } from "@/test/wornScoreGear";
 import { useCraftAttempt } from "./useCraftAttempt";
 import { ref, type MaybeRefOrGetter } from "vue";
 import { buildIngredientSlots, type IngredientSlot } from "@/lib/crafting/ingredients";
@@ -176,6 +180,15 @@ describe("useCraftAttempt", () => {
     [10, 0],
   ])("takes the Strength modifier of a %i score as %i", (str, mod) => {
     expect(setupWith({ str }).abilityMod.value).toBe(mod);
+  });
+
+  // Bug caught: the craft rolled the stored score, so a Belt of Giant Strength never reached the Strength a smith rolls with (21 is +5).
+  it("rolls the score an attuned belt sets, not the stored one", () => {
+    worn.gear = [scoreGear("Belt of Hill Giant Strength", "str", 21, true)];
+    expect(setupWith({ str: 10 }).abilityMod.value).toBe(5);
+    worn.gear = [scoreGear("Belt of Hill Giant Strength", "str", 21, false)];
+    expect(setupWith({ str: 10 }).abilityMod.value).toBe(0);
+    worn.gear = [];
   });
 
   it("adds the proficiency bonus to the roll only when the player is proficient", async () => {

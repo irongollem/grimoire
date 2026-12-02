@@ -108,6 +108,7 @@
 import { computed, ref, toRef } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
 import { useToast } from "@/composables/useToast";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
@@ -241,16 +242,20 @@ function entryKey(entry: ActionEntry): string {
   return `${entry.featureId}:${entry.name}`;
 }
 
+// The scores in effect (gear and features over the stored ones), never the stored columns.
+const { scoresOf } = useMemberScores();
+
 /** This character's numbers for each entry that rolls something, by entry. */
 const resolutions = computed(() => {
   const out = new Map<string, EffectResolution>();
+  const held = scoresOf(member);
   const abilityMods = {
-    str: abilityMod(member.str),
-    dex: abilityMod(member.dex),
-    con: abilityMod(member.con),
-    int: abilityMod(member.int),
-    wis: abilityMod(member.wis),
-    cha: abilityMod(member.cha),
+    str: abilityMod(held.str),
+    dex: abilityMod(held.dex),
+    con: abilityMod(held.con),
+    int: abilityMod(held.int),
+    wis: abilityMod(held.wis),
+    cha: abilityMod(held.cha),
   };
   for (const list of Object.values(actions.value)) {
     for (const entry of list) {

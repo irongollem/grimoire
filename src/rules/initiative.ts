@@ -10,6 +10,7 @@ import { pickedModes, situational } from "../systems/dnd5e/engine/situation.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
 import type { WildshapeState } from "../types/encounter.types.ts";
+import type { AbilityScores } from "../types/multiclass.types.ts";
 import type { PartyMember } from "../types/party.types.ts";
 
 /**
@@ -107,62 +108,56 @@ export function losesFirstTurnToSurprise(c: { surprised?: boolean }, ruleset: Ru
   return ruleset === "2014" && round === 1 && c.surprised === true;
 }
 
-/** The six ability scores a character has. */
-type CharacterScores = Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">;
-
 /** The toggles a character has switched on; none for a source that holds no choices. */
 function togglesOf(member: Partial<Pick<PartyMember, "class_choices">>): string[] {
   return member.class_choices === undefined ? [] : [...activeToggles(member.class_choices)];
 }
 
-/** The scores an effect's ability amount reads: the character's own, with a worn Wild Shape form's DEX in place of theirs (both editions). */
-function scoresWorn(member: CharacterScores, wildshape: Pick<WildshapeState, "beast_dex"> | null | undefined): CharacterScores {
-  return { str: member.str, dex: wildshape ? wildshape.beast_dex : member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha };
-}
-
 /**
  * What a character adds to DEX for initiative: `initiative_bonus` (Alert and similar) and every flat bonus a feature gives an
  * initiative roll (Jack of All Trades 2014; SRD 5.2's covers a skill check only, so not this; a Gloom Stalker's Wisdom
- * modifier), asked of the engine as an initiative roll with the character's real scores (a worn Wild Shape form's DEX in place of
- * theirs). Baked into the combatant when it joins; `initiativeRoll` does not add it again.
+ * modifier), asked of the engine as an initiative roll with `scores`, the scores in effect (`characterScores`: what the gear and
+ * features set or raise, a worn Wild Shape form's Str, Dex and Con over them). Baked into the combatant when it joins;
+ * `initiativeRoll` does not add it again.
  */
 export function characterInitiativeExtra(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
-  wildshape?: Pick<WildshapeState, "beast_dex"> | null,
+  scores: AbilityScores,
 ): number {
-  const features = askD20(d20Subject({ conditions: [], features: jack.features, proficiencyBonus: member.proficiency_bonus, abilityScores: scoresWorn(member, wildshape), toggles: togglesOf(member) }), { ruleset: jack.ruleset, test: { roll: "initiative" } });
+  const features = askD20(d20Subject({ conditions: [], features: jack.features, proficiencyBonus: member.proficiency_bonus, abilityScores: scores, toggles: togglesOf(member) }), { ruleset: jack.ruleset, test: { roll: "initiative" } });
   return member.initiative_bonus + features.bonus;
 }
 
 /**
- * A character's own initiative, as a printed sheet shows it: their own DEX and
- * what they add to it, with no Wild Shape form and no passing condition.
+ * A character's own initiative, as a printed sheet shows it: the DEX in `scores` (with no Wild Shape form: hand the scores
+ * `characterScores` gives without one) and what they add to it, with no passing condition.
  */
 export function ownInitiativeModifier(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
+  scores: AbilityScores,
 ): number {
-  return initiativeModifier({ dex_mod: abilityMod(member.dex), initiative_extra: characterInitiativeExtra(member, jack) });
+  return initiativeModifier({ dex_mod: abilityMod(scores.dex), initiative_extra: characterInitiativeExtra(member, jack, scores) });
 }
 
 /**
- * A character, as an initiative source: their own DEX, what they add to it,
- * the Wild Shape form they wear, and their conditions. The combatant a fight
- * builds for them carries the same fields (`buildRunCombatants`).
+ * A character, as an initiative source: the DEX in `scores` (the scores in effect, a worn Wild Shape form's included, so the form
+ * is not swapped in again here), what they add to it, and their conditions. The combatant a fight builds for them carries the
+ * same fields (`buildRunCombatants`), but keeps the form apart, as a fight starts and ends it.
  */
 export function characterInitiativeSource(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus" | "wildshape_state" | "conditions"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus" | "conditions"> & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
+  scores: AbilityScores,
 ): InitiativeCreature & { conditions: readonly AppliedCondition[] } {
   return {
-    dex_mod: abilityMod(member.dex),
-    initiative_extra: characterInitiativeExtra(member, jack, member.wildshape_state),
-    wildshape: member.wildshape_state,
+    dex_mod: abilityMod(scores.dex),
+    initiative_extra: characterInitiativeExtra(member, jack, scores),
     conditions: member.conditions,
     features: jack.features,
     proficiencyBonus: member.proficiency_bonus,
-    abilityScores: scoresWorn(member, member.wildshape_state),
+    abilityScores: scores,
     toggles: togglesOf(member),
   };
 }

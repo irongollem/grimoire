@@ -6,6 +6,7 @@ import { useParty } from "@/composables/party/useParty";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { effectiveSize } from "@/rules/speciesStats";
+import { characterScores } from "@/rules/armorClass";
 import type { BurdenLevel } from "@/lib/inventory/pack";
 import { ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/encumbranceEffects";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
@@ -37,14 +38,14 @@ function useCarryBurdenImpl() {
   const party = useParty();
   const species = useSpeciesByIds(() => (on.value ? (party.data.value ?? []).map((m) => m.species_id) : []));
 
-  function burdenFor(member: Pick<PartyMember, "id" | "str" | "ruleset" | "carry_capacity_override" | "species_id" | "subrace">, features: readonly EngineFeature[]): BurdenLevel | undefined {
+  function burdenFor(member: Pick<PartyMember, "id" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "ruleset" | "carry_capacity_override" | "species_id" | "subrace">, features: readonly EngineFeature[]): BurdenLevel | undefined {
     const weigh = weighing.value;
     if (!on.value || weigh === null || !worn.isReady.value || worn.inventory.value === undefined) return undefined;
     const found = member.species_id === null ? null : species.data.value.get(member.species_id);
     // A species that has not loaded is not a Medium one: the capacity would be a guess.
     if (member.species_id !== null && found === undefined) return undefined;
     const weight = weigh.carriedWeight(worn.inventory.value, worn.items.value, member.id);
-    return weigh.burdenOfWeight(weight, { member, baseSize: found === null || found === undefined ? null : effectiveSize(found, member.subrace), features });
+    return weigh.burdenOfWeight(weight, { member, strength: characterScores(member, { worn: worn.wornGearFor(member.id), features }).str, baseSize: found === null || found === undefined ? null : effectiveSize(found, member.subrace), features });
   }
 
   /** `burdenFor` for a caller that holds the character's granted features (`grantedFor`), which are none until they load. */

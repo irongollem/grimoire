@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 import { mount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";

@@ -1,0 +1,110 @@
+{
+ "srd_srd_ioun_stone_absorption": {
+  "verdict": "effects",
+  "evidence": "Your Constitution score increases by 2, to a maximum of 20",
+  "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "con",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true,
+     "equipped": false
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_agility": {
+  "verdict": "effects",
+  "evidence": "Your Dexterity score increases by 2, to a maximum of 20",
+  "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "dex",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true,
+     "equipped": false
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_insight": {
+  "verdict": "effects",
+  "evidence": "Your Wisdom score increases by 2, to a maximum of 20",
+  "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "wis",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true,
+     "equipped": false
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_intellect": {
+  "verdict": "effects",
+  "evidence": "Your Intelligence score increases by 2, to a maximum of 20",
+  "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "int",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true,
+     "equipped": false
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_leadership": {
+  "verdict": "effects",
+  "evidence": "Your Charisma score increases by 2, to a maximum of 20",
+  "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "cha",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true,
+     "equipped": false
+    }
+   }
+  ]
+ },
+ "srd_srd_ioun_stone_strength": {
+  "verdict": "effects",
+  "evidence": "Your Strength score increases by 2, to a maximum of 20",
+  "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
+  "passive": [
+   {
+    "kind": "ability_score",
+    "ability": "str",
+    "op": "add",
+    "value": 2,
+    "max": 20,
+    "when": {
+     "attuned": true,
+     "equipped": false
+    }
+   }
+  ]
+ }
+}

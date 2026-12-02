@@ -11,9 +11,9 @@ import { playerD20Extras } from "./playerSheet.ts";
 const species = (id: string, size: Species["size"]) => ({ id, size, subraces: null, speed: null, languages: null }) as unknown as Pick<Species, "id" | "size" | "subraces" | "speed" | "languages">;
 const pack = (weight: number) => ({
   rows: [{ id: "r", item_id: null, library_item_id: "anvil", quantity: 1, carried_by: "pm", location: "backpack", is_container: false, container_id: null }] as unknown as PartyInventoryItem[],
-  items: [{ id: "anvil", weight, tags: [] }] as unknown as Item[],
+  items: [{ id: "anvil", weight, tags: [], mechanics: {} }] as unknown as Item[],
 });
-const member = (over: Partial<BurdenMember> = {}): BurdenMember => ({ id: "pm", str: 10, ruleset: "2014", species_id: "human", subrace: null, ...over });
+const member = (over: Partial<BurdenMember> = {}): BurdenMember => ({ id: "pm", str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ruleset: "2014", species_id: "human", subrace: null, ...over });
 
 describe("playerBurdens", () => {
   it("weighs each member's own pack against the capacity its species gives", () => {

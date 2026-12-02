@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
-import { atTheirMaximum, characterHpMax, combatantHpMax, hpMaxTip, rosterHpMax, shownHp } from "./hpMax.ts";
+import { atTheirMaximum, characterHpMax, combatantHpMax, hpMaxTip, ownHpExtras, rosterHpMax, shownHp } from "./hpMax.ts";
+import { scoreGear } from "../test/wornScoreGear.ts";
 
 const feature = (id: string, name: string, ...passive: PassiveEffect[]): EngineFeature => ({ feature: { id, name }, mechanics: { passive } });
 const toughness = feature("dwarven-toughness", "Dwarven Toughness", { kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] });
@@ -83,5 +84,36 @@ describe("atTheirMaximum", () => {
     expect(a).toMatchObject({ hp: 22, max_hp: 22 });
     expect(b).toBe(well);
     expect(tired).toMatchObject({ hp: 40, max_hp: 45 });
+  });
+});
+
+describe("ownHpExtras scores", () => {
+  const sheet = { str: 10, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, class_choices: {} };
+  const extras = (attuned: boolean) => ownHpExtras({ member: sheet, levelsSpent: 5, features: [], gear: [scoreGear("Amulet of Health", "con", 19, attuned)], rules: [] });
+  // Bug caught: the server's hit point maximum read the stored Constitution, so a feature that adds the Constitution modifier (Dwarven Toughness-like) ignored an Amulet of Health.
+  it("an attuned Amulet of Health makes the Constitution the maximum reads 19", () => {
+    expect(extras(true).abilityScores?.con).toBe(19);
+    expect(extras(false).abilityScores?.con).toBe(12);
+  });
+  it("a feature that adds the Constitution modifier reads it", () => {
+    const hardy = feature("hardy", "Hardy", { kind: "hp_max", add: [{ kind: "ability", ability: "con" }] });
+    const maxWith = (attuned: boolean) => characterHpMax({ member, creature: { ...extras(attuned), features: [hardy], conditions: [] }, ruleset: "2014" }).max;
+    // Con 12 to 19 is +3 a level over 5 levels (15), and the feature adds the new modifier (+4).
+    expect(maxWith(true)).toBe(59);
+    expect(maxWith(false)).toBe(41);
+  });
+});
+
+describe("a raised Constitution moves the maximum (ownHpExtras)", () => {
+  const sheet = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, class_choices: {} };
+  const maxWith = (gear: ReturnType<typeof scoreGear>[]) => characterHpMax({ member: { max_hp: 40 }, creature: { ...ownHpExtras({ member: sheet, levelsSpent: 5, features: [], gear, rules: [] }), conditions: [] }, ruleset: "2014" }).max;
+  // Bug caught: the stored maximum was built from Con 10, so an Amulet of Health (Con 19, +4) added nothing to it.
+  it("adds the modifier gained once per level while the amulet is attuned", () => {
+    expect(maxWith([scoreGear("Amulet of Health", "con", 19, true)])).toBe(60);
+  });
+  // Bug caught: an amulet not attuned still raised the maximum.
+  it("adds nothing unattuned or without gear", () => {
+    expect(maxWith([scoreGear("Amulet of Health", "con", 19, false)])).toBe(40);
+    expect(maxWith([])).toBe(40);
   });
 });

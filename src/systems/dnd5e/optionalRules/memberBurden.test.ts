@@ -10,7 +10,7 @@ const item = (id: string, weight: number, tags: string[] = []) => ({ id, weight,
 const row = (id: string, itemId: string, quantity: number, over: Partial<PartyInventoryItem> = {}) =>
   ({ id, item_id: null, library_item_id: itemId, quantity, carried_by: "pm", location: "backpack", is_container: false, container_id: null, ...over }) as unknown as PartyInventoryItem;
 
-const hero = { id: "pm", str: 10, ruleset: "2014" as const };
+const hero = { id: "pm", ruleset: "2014" as const };
 
 describe("carriedWeight", () => {
   it("adds up what one character carries, by quantity, and not what another carries or the stash", () => {
@@ -39,13 +39,13 @@ describe("burdenOfWeight", () => {
     [151, "over_encumbered"],
     [400, "over_encumbered"],
   ])("a Strength 10 medium character carrying %i lb is %s", (weight, tier) => {
-    expect(burdenOfWeight(weight, { member: hero, baseSize: "medium", features: [] })).toBe(tier);
+    expect(burdenOfWeight(weight, { member: hero, strength: 10, baseSize: "medium", features: [] })).toBe(tier);
   });
 
   // Capacity is doubled for each size above Medium: a Large character with Strength 10 carries 300.
   it("follows the size: Large carries twice as much before it is burdened", () => {
-    expect(burdenOfWeight(120, { member: hero, baseSize: "large", features: [] })).toBe("encumbered");
-    expect(burdenOfWeight(120, { member: hero, baseSize: "medium", features: [] })).toBe("heavily_encumbered");
+    expect(burdenOfWeight(120, { member: hero, strength: 10, baseSize: "large", features: [] })).toBe("encumbered");
+    expect(burdenOfWeight(120, { member: hero, strength: 10, baseSize: "medium", features: [] })).toBe("heavily_encumbered");
   });
 
   // A feature that counts the character as one size larger for carrying (Powerful Build), whatever it is called.
@@ -55,19 +55,25 @@ describe("burdenOfWeight", () => {
       classes: [], species: { speciesName: "T", subraceName: null, speciesMap: { "1": ["t"] }, subraceMap: null },
       featuresById: new Map([["t", heft]]), classChoices: {}, levelChoices: {}, characterLevel: 1,
     }));
-    expect(burdenOfWeight(120, { member: hero, baseSize: "medium", features })).toBe("encumbered");
+    expect(burdenOfWeight(120, { member: hero, strength: 10, baseSize: "medium", features })).toBe("encumbered");
+  });
+
+  // Bug caught: the capacity read the stored Strength, so a Belt of Giant Strength raised nothing a character could carry.
+  it("carries by the Strength it is given: 90 lb is no burden at Strength 20 and a burden at Strength 10", () => {
+    expect(burdenOfWeight(90, { member: hero, strength: 10, baseSize: "medium", features: [] })).toBe("encumbered");
+    expect(burdenOfWeight(90, { member: hero, strength: 20, baseSize: "medium", features: [] })).toBe("unencumbered");
   });
 
   it("follows the DM's override of the capacity", () => {
-    expect(burdenOfWeight(120, { member: { ...hero, carry_capacity_override: "*2" }, baseSize: "medium", features: [] })).toBe("encumbered");
-    expect(burdenOfWeight(1, { member: { ...hero, carry_capacity_override: "0" }, baseSize: "medium", features: [] })).toBe("unencumbered");
+    expect(burdenOfWeight(120, { strength: 10, member: { ...hero, carry_capacity_override: "*2" }, baseSize: "medium", features: [] })).toBe("encumbered");
+    expect(burdenOfWeight(1, { strength: 10, member: { ...hero, carry_capacity_override: "0" }, baseSize: "medium", features: [] })).toBe("unencumbered");
   });
 });
 
 describe("memberBurden", () => {
   it("is the carried weight against the capacity", () => {
     const rows = [row("a", "ingot", 8)];
-    expect(memberBurden({ member: hero, baseSize: "medium", features: [], rows, items: [item("ingot", 10)] })).toBe("encumbered");
-    expect(memberBurden({ member: hero, baseSize: "medium", features: [], rows, items: [item("ingot", 1)] })).toBe("unencumbered");
+    expect(memberBurden({ member: hero, strength: 10, baseSize: "medium", features: [], rows, items: [item("ingot", 10)] })).toBe("encumbered");
+    expect(memberBurden({ member: hero, strength: 10, baseSize: "medium", features: [], rows, items: [item("ingot", 1)] })).toBe("unencumbered");
   });
 });

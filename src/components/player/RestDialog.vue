@@ -179,7 +179,8 @@ import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { hitDicePools, longRestHitDice, type HitDicePool } from "@/rules/hitDicePools";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
-import { abilityModifier } from "@/lib/utils";
+import { abilityMod } from "@/rules/abilityScore";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { getExhaustionLevel, setExhaustionLevel } from "@/rules/conditions";
 import type { DieSize } from "@/lib/dice/dice";
@@ -221,7 +222,9 @@ const hitDice = computed(() => hitDicePools(characterClasses.value ?? [], hitDie
 const pools = computed(() => hitDice.value.pools);
 const rollable = computed(() => pools.value.filter((pool) => pool.die !== null && pool.total > 0));
 const singleDie = computed(() => (pools.value.length === 1 ? pools.value[0].die : null));
-const conMod = computed(() => Math.floor((props.member.con - 10) / 2));
+// The Constitution in effect (an Amulet of Health raises what a hit die heals).
+const { scoresOf } = useMemberScores();
+const conMod = computed(() => abilityMod(scoresOf(props.member).con));
 // One hit die per level spent on a class, not per character level: an unspent level has no die.
 const hitDiceTotal = computed(() => hitDice.value.total);
 
@@ -254,7 +257,7 @@ const diceRecovered = computed(() => longRestHitDice(props.member.ruleset, { tot
 const { promptRoll } = usePromptedRoll();
 
 const rollLabel = (pool: HitDicePool) =>
-  `Roll d${pool.die}${pools.value.length > 1 ? ` ${pool.className}` : ""} (${abilityModifier(props.member.con)})`;
+  `Roll d${pool.die}${pools.value.length > 1 ? ` ${pool.className}` : ""} (${conMod.value >= 0 ? `+${conMod.value}` : conMod.value})`;
 
 async function rollHitDie(pool: HitDicePool) {
   if (pool.die === null) return;

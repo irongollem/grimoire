@@ -34,6 +34,7 @@ vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
     }],
   }),
 }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [] }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ info: mocks.toastInfo, error: vi.fn(), fromError: (e: unknown) => String(e) }),

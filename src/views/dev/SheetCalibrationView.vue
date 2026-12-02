@@ -142,7 +142,8 @@ const PAGE_SIZES = ["A4", "Letter"] as const;
 
 // A sample Wizard 12 in 10 + Dex armour-free gear; calibration only needs a plausible number.
 const SAMPLE_AC = 17;
-const SAMPLE_NUMBERS = sheetNumbers({ member: { speed: 30, max_hp: 88, origin_grants: { species: null } }, creature: {}, ruleset: "2014" });
+const SAMPLE_SCORES = { str: 8, dex: 16, con: 14, int: 20, wis: 12, cha: 10 };
+const SAMPLE_NUMBERS = sheetNumbers({ member: { speed: 30, max_hp: 88, origin_grants: { species: null } }, creature: {}, scores: SAMPLE_SCORES, ruleset: "2014" });
 const SPECIES_NAME = "High Elf";
 const BACKGROUND_NAME = "Sage";
 
@@ -324,12 +325,7 @@ const sampleMember: PartyMember = {
   speed: 30,
   initiative_bonus: 2,
   current_initiative: null,
-  str: 8,
-  dex: 16,
-  con: 14,
-  int: 20,
-  wis: 12,
-  cha: 10,
+  ...SAMPLE_SCORES,
   proficiency_bonus: 4,
   origin_grants: { species: null, background: null },
   rule_effects: [],

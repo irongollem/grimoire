@@ -21,6 +21,7 @@ vi.mock("@/composables/items/usePartyInventory", () => ({
   useRemoveInventoryItem: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/composables/items/useItems", () => ({ usePlayerItemProjection: () => ({ data: ref(null) }) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [] }) }));
 vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items: stored }) }));
 vi.mock("@/composables/encounters/useThrownWeapon", () => ({ useThrownWeapon: () => ({ throwWeapon }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ is2024: ref(false) }) }));

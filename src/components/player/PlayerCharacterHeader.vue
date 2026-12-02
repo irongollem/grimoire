@@ -291,6 +291,7 @@ import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { characterSummary } from "@/lib/partyMemberDisplay";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useCharacterD20 } from "@/composables/party/useCharacterRolls";
 import { characterInitiativeSource, initiativeModifier } from "@/rules/initiative";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
 import { hitDicePools } from "@/rules/hitDicePools";
@@ -345,6 +346,8 @@ const props = defineProps<{
 }>();
 const { lowArt } = useLowArt();
 const { jack } = useJackOfAllTrades(() => props.member);
+// The scores in effect (gear, features and a Wild Shape form included): the DEX its initiative reads.
+const { effectiveScores } = useCharacterD20(() => props.member);
 const portraitOf = useFormPortraits(() => [props.wildshape]);
 const portrait = computed(() => portraitOf(props.member, props.wildshape));
 const emit = defineEmits<{
@@ -457,7 +460,7 @@ const displayAc    = computed(() => props.wildshape?.beast_ac     ?? memberAc.va
 
 // The one initiative rule (#1149): the form's DEX while shaped, plus bonus and Jack of All Trades.
 const initiativeDisplay = computed(() => {
-  const total = initiativeModifier(characterInitiativeSource(props.member, jack.value));
+  const total = initiativeModifier(characterInitiativeSource(props.member, jack.value, effectiveScores.value));
   return total >= 0 ? `+${total}` : `${total}`;
 });
 

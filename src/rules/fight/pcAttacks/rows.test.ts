@@ -26,6 +26,7 @@ function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[], options
   const byId = new Map(defs.map((d) => [d.id, d]));
   return pcAttackRowsOf({
     member: m,
+    scores: { str: m.str, dex: m.dex },
     inventory: held.filter((i) => i.carried_by === m.id),
     itemOf: (inv) => {
       const ref = inventoryItemRef(inv);
@@ -162,10 +163,19 @@ describe("pcAttackRowsOf", () => {
     expect(rows.custom[0].customDamage).toBe("6d6");
   });
 
+  // Bug caught: the attack rows read the stored Strength, so a Belt of Giant Strength never reached an attack's modifier.
+  it("reads the scores in effect, not the member's stored ones: a club at Strength 20 is +5, whatever the row holds", () => {
+    const m = member({ str: 10, dex: 10 });
+    const rows = pcAttackRowsOf({ member: m, scores: { str: 20, dex: 10 }, inventory: [hold("i1", "club", "Club")], itemOf: () => weapon("club", "Club", [], "1d4"), ammoFor: () => null });
+    const club = rows.melee.find((r) => r.name === "Club");
+    expect(club?.attackBonus).toBe(5 + 2);
+    expect(club?.damageDice).toBe("1d4+5");
+  });
+
   // The server's sheet row holds no level and no custom attacks. Bug caught: the rules reading `level` or
   // `custom_attacks` unguarded and throwing for the one caller the module was made pure for.
   it("works from a sheet row that carries no level and no custom attacks", () => {
-    const rows = pcAttackRowsOf({ member: { str: 10, dex: 10, proficiency_bonus: 3 }, inventory: [], itemOf: () => undefined, ammoFor: () => null });
+    const rows = pcAttackRowsOf({ member: { proficiency_bonus: 3 }, scores: { str: 10, dex: 10 }, inventory: [], itemOf: () => undefined, ammoFor: () => null });
     expect(rows.custom).toEqual([]);
     expect(rows.melee.find((r) => r.key === "unarmed")?.attackBonus).toBe(3);
   });

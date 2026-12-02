@@ -14,7 +14,9 @@ export function carriedWeight(rows: PartyInventoryItem[], items: readonly Item[]
 }
 
 export interface BurdenInput {
-  member: { str: number; ruleset: RulesetKey; carry_capacity_override?: string | null };
+  member: { ruleset: RulesetKey; carry_capacity_override?: string | null };
+  /** The Strength in effect (`characterScores`: a Belt of Giant Strength counts), which the capacity is worked from. */
+  strength: number;
   /** The species' size, and the features that may count the character as larger for carrying (Powerful Build): the capacity the sheet shows. */
   baseSize: SpeciesSize | null | undefined;
   features: readonly EngineFeature[];
@@ -28,7 +30,7 @@ export interface BurdenInput {
 export function burdenOfWeight(weight: number, input: BurdenInput): BurdenLevel {
   const { member } = input;
   const factor = carrySizeFactor(input.baseSize, input.features, member.ruleset);
-  const capacity = carryCapacity(member.str, factor, member.carry_capacity_override);
+  const capacity = carryCapacity(input.strength, factor, member.carry_capacity_override);
   return burdenOfLoad(weight, capacity);
 }
 

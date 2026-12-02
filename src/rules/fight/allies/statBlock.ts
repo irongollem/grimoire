@@ -5,6 +5,7 @@
 // is added to a hit by `resolve_attack` (`allySneakAttack`).
 // Pure and edge-importable (relative `.ts` imports only).
 
+import type { AbilityScores } from "../../../types/multiclass.types.ts";
 import type { MonsterStatBlock } from "../../../types/monster.types.ts";
 import type { PcCustomAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow } from "../../../types/pcAttack.types.ts";
 import { emptyDefenses, type StatBlockEntry } from "../../../types/statBlock.types.ts";
@@ -14,7 +15,7 @@ import { abilityMod } from "../../abilityScore.ts";
 import { attackEntryOf, UNARMED_KEY } from "../pcAttacks/entry.ts";
 import { pcAttackRowsOf } from "../pcAttacks/rows.ts";
 import type { AppliedCondition } from "../../../types/condition.types.ts";
-import { playerArmorClass, playerD20Extras, type PlayerSheets } from "../playerSheet.ts";
+import { playerArmorClass, playerD20Extras, scoresOfRow, type PlayerSheets } from "../playerSheet.ts";
 import { sheetSpeeds, speedText } from "../creatureSpeed.ts";
 import { allySpellcastingEntries, type CastTally } from "./spells.ts";
 import { availableAmmoFor, carriedGearOf, rangedAttackAvailable, rangedSpend, remainingOf, thrownAttackAvailable, thrownSpend, weaponChargesLeft, type AllySpend, type CarriedGear } from "../pcAttacks/gear.ts";
@@ -34,10 +35,10 @@ const IMPROVISED_KEY = "improvised";
  * is rolled). It applies only while `monkTraining` holds (no armor or shield, no weapon that is not a monk weapon). The die is the held feature's `scaling` (`use: "unarmed_die"`) and the unarmed damage
  * is the sheet's own `unarmedDamageBase`. Any other member's strike is the row as listed (a Wild Shaped member's attacks are the form's, so this is never reached for one).
  */
-function martialArtsRow(member: PlayerSheets["members"][number], row: AllyRow, training: MonkTraining): AllyRow {
-  const strMod = abilityMod(member.str);
-  const dexMod = abilityMod(member.dex);
-  const best = bestOfStrAndDex(member);
+function martialArtsRow(member: PlayerSheets["members"][number], scores: AbilityScores, row: AllyRow, training: MonkTraining): AllyRow {
+  const strMod = abilityMod(scores.str);
+  const dexMod = abilityMod(scores.dex);
+  const best = bestOfStrAndDex(scores);
   const unarmed = row.key === UNARMED_KEY;
   const averageOf = (dice: string): number => (parseExpression(dice)?.terms ?? []).reduce((sum, t) => sum + (t.count * (t.sides + 1)) / 2, 0);
   const signed = (n: number) => (n === 0 ? "" : n > 0 ? `+${n}` : String(n));
@@ -71,8 +72,10 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
   const member = sheets.members.find((m) => m.id === memberId);
   if (member === undefined) return null;
   const gear = carriedGearOf(sheets, memberId);
+  // The scores in effect: a Belt of Giant Strength is the Strength every strike below reads.
+  const scores = scoresOfRow(sheets, member);
   // The stack a shot is drawn from gives its magic (`availableAmmoFor`, the choice `rangedSpend` spends).
-  const rows = pcAttackRowsOf({ member, inventory: gear.inventory, itemOf: gear.itemOf, ammoFor: (tag) => availableAmmoFor(tag, gear) });
+  const rows = pcAttackRowsOf({ member, scores, inventory: gear.inventory, itemOf: gear.itemOf, ammoFor: (tag) => availableAmmoFor(tag, gear) });
   // Under a Monk's Martial Arts (`monkTraining`: no armor or shield, and every weapon held is a monk weapon) each weapon strike is a monk weapon's, as well as the Unarmed Strike.
   const training = monkTraining(sheets, memberId);
   // Entries are found by name, so a held dagger that can be stabbed and thrown names its throw apart.
@@ -82,7 +85,7 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
   const freeText = new Set(gear.inventory.filter((inv) => inventoryItemRef(inv) === null).map((inv) => inv.id));
   const take = (made: AllyRow, suffix: string) => {
     if (made.key === IMPROVISED_KEY || (made.weaponInvId !== null && freeText.has(made.weaponInvId))) return;
-    const row = training !== null && (made.kind === "melee" || made.kind === "thrown") ? martialArtsRow(member, made, training) : made;
+    const row = training !== null && (made.kind === "melee" || made.kind === "thrown") ? martialArtsRow(member, scores, made, training) : made;
     const entry = attackEntryOf(row);
     if (entry === null) return;
     const name = named.has(entry.name) ? `${entry.name}${suffix}` : entry.name;
@@ -278,6 +281,7 @@ export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: Ca
   if (member === undefined) return null;
   const armorClass = playerArmorClass(sheets, memberId, conditions);
   if (armorClass === null) return null;
+  const scores = scoresOfRow(sheets, member);
   const form = member.wildshape_state;
   if (form !== null) {
     const beast = sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null;
@@ -289,7 +293,7 @@ export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: Ca
       armor_class: armorClass,
       hit_points: "1",
       speed: beast.speed,
-      str: beast.str, dex: beast.dex, con: beast.con, int: member.int, wis: member.wis, cha: member.cha,
+      str: beast.str, dex: beast.dex, con: beast.con, int: scores.int, wis: scores.wis, cha: scores.cha,
       challenge_rating: "0",
       proficiency_bonus: proficiencyBonusOf(member),
       defenses: beast.defenses === undefined ? emptyDefenses() : beast.defenses,
@@ -312,7 +316,7 @@ export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: Ca
     hit_points: "1",
     // The speed as the sheet states it: Fast Movement, armor's penalty and the rest in it, no conditions (the fight puts those on).
     speed: speedText(sheetSpeeds({ member: { speed: member.speed, origin_grants: { species: null } }, creature: playerD20Extras(sheets, memberId), ruleset: member.ruleset }).speeds),
-    str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha,
+    ...scores,
     challenge_rating: "0",
     proficiency_bonus: proficiencyBonusOf(member),
     defenses: emptyDefenses(),

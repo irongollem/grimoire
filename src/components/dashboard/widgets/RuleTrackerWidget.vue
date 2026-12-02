@@ -76,6 +76,7 @@ import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RuleTrackerPanel from "@/components/rules/RuleTrackerPanel.vue";
 import { useRules } from "@/composables/rules/useRules";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useTrackerStates, useApplyTrackerDelta } from "@/composables/dashboard/useTrackerState";
 import { resolveRuleTracker, type RuleTrackerResolution } from "@/lib/dashboard/ruleTrackerCard";
@@ -124,6 +125,8 @@ const title = computed(() =>
   resolution.value?.state === "ready" ? resolution.value.rule.title : "Rule tracker",
 );
 
+const { scoresOf } = useMemberScores();
+
 interface MemberEntry {
   memberId: string;
   name: string;
@@ -148,14 +151,8 @@ const memberEntries = computed<MemberEntry[]>(() => {
       // touched this tracker, which reads as the tracker's starting value
       // (its `min` unless the rule set a `start` elsewhere), not zero.
       value: row?.value ?? trackerInitialValue(tracker),
-      abilityScores: {
-        str: member.str,
-        dex: member.dex,
-        con: member.con,
-        int: member.int,
-        wis: member.wis,
-        cha: member.cha,
-      },
+      // The scores in effect, so a tracker that scales with an ability reads the Strength a Belt of Giant Strength gives.
+      abilityScores: scoresOf(member),
     };
   });
 });

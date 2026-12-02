@@ -7,7 +7,6 @@ import { useHpDisplay } from "@/composables/player/useHpDisplay";
 import { useCharacterD20 } from "@/composables/party/useCharacterRolls";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
-import { effectiveAbilityScores } from "@/rules/characterChecks";
 import { characterInitiativeSource, initiativeModifier } from "@/rules/initiative";
 import { passiveScore } from "@/rules/skillCheck";
 import type { PartyMember } from "@/types/party.types";
@@ -27,17 +26,10 @@ export function useMemberVitals(member: MaybeRefOrGetter<PartyMember>) {
   const { activeWildshape: wildshape, beastMonster } = useWildshapeForm(member);
   const { jack } = useJackOfAllTrades(member);
   const { ac } = useMemberArmorClass(member);
-
-  const scores = computed(() =>
-    effectiveAbilityScores(toValue(member), {
-      active: wildshape.value !== null,
-      statBlock: beastMonster.value?.stat_block,
-    }),
-  );
+  const { rolls, effectiveScores: scores } = useCharacterD20(member);
 
   const armorClass = computed(() => wildshape.value?.beast_ac ?? ac.value);
-  const initiative = computed(() => initiativeModifier(characterInitiativeSource(toValue(member), jack.value)));
-  const { rolls } = useCharacterD20(member);
+  const initiative = computed(() => initiativeModifier(characterInitiativeSource(toValue(member), jack.value, scores.value)));
   const { ruleset } = useTableRuleset();
   const speed = computed(() => {
     const m = toValue(member);
@@ -51,7 +43,7 @@ export function useMemberVitals(member: MaybeRefOrGetter<PartyMember>) {
     );
   });
   const passivePerception = computed(() =>
-    passiveScore(toValue(member), "perception", jack.value, wildshape.value ? scores.value : undefined),
+    passiveScore(toValue(member), "perception", jack.value, scores.value),
   );
 
   const { hp: memberHp } = useMemberHpMax(member);

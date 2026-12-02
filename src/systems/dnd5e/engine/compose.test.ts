@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Amount, PassiveEffect, Sourced } from "./effects.types.ts";
-import { amountValue, atLevel, composeAc, composeAttacks, composeBonus, composeCarrySize, composeCritRange, composeDefenses, composeHpMax, composeMode, composeSenses, composeSpeed, dedupeBySource, holds, matchesD20, sumAmounts } from "./compose.ts";
+import { amountValue, atLevel, composeAbilityScores, composeAc, composeAttacks, composeBonus, composeCarrySize, composeCritRange, composeDefenses, composeHpMax, composeMode, composeSenses, composeSpeed, dedupeBySource, holds, matchesD20, sumAmounts } from "./compose.ts";
 import { has, resolveAc, resolveAttacksPerAction, resolveAutoCrit, resolveD20, resolveHpMax, resolveSpeed } from "./resolve.ts";
+import { reasonLabels } from "./reasons.ts";
 import type { EngineSubject } from "./subject.types.ts";
 
 const subject = (over: Partial<EngineSubject> = {}): EngineSubject => ({
@@ -521,5 +522,66 @@ describe("auto-crit against and unlocks", () => {
     const s = subject({ features: features([{ kind: "unlocks", system: "wild_shape" }]) });
     expect(has("wild_shape", s, { ruleset: "2024" }).value).toBe(true);
     expect(has("disguise", s, { ruleset: "2024" }).value).toBe(false);
+  });
+});
+
+describe("composeAbilityScores", () => {
+  const stored = { str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
+  const atLeast = (id: string, ability: "str" | "con", value: number) => from(id, { kind: "ability_score", ability, op: "at_least", value });
+  const add = (id: string, value: number, max?: number) => from(id, { kind: "ability_score", ability: "str", op: "add", value, ...(max === undefined ? {} : { max }) });
+  const str = (effects: Sourced[], base = 10, s = subject()) => composeAbilityScores({ ...stored, str: base }, effects, s)["str"];
+
+  // Bug: an at_least that assigned its value lowered a score already above it (a 20 Con read 19 under the amulet).
+  it("an at least never lowers a higher score", () => {
+    expect(composeAbilityScores({ ...stored, con: 20 }, [atLeast("amulet", "con", 19)], subject()).con.value).toBe(20);
+    expect(composeAbilityScores(stored, [atLeast("amulet", "con", 19)], subject()).con.value).toBe(19);
+  });
+  // Bug: the effect for one ability moved every ability.
+  it("moves only its own ability", () => {
+    const out = composeAbilityScores(stored, [atLeast("amulet", "con", 19)], subject());
+    expect(out.str.value).toBe(10);
+    expect(out.con.reasons).toHaveLength(1);
+    expect(out.str.reasons).toEqual([]);
+  });
+  // Bug: the cap was ignored, or an add lowered a score already above its max (a 23 read 22).
+  it("an add stops at its maximum and never lowers a score above it", () => {
+    expect(str([add("tome", 2, 22)], 21).value).toBe(22);
+    expect(str([add("tome", 2, 22)], 23).value).toBe(23);
+    expect(str([add("tome", 2)], 21).value).toBe(23);
+  });
+  // Bug: the adds were not summed, or one source's cap was ignored.
+  it("sums adds, each under its own maximum", () => {
+    expect(str([add("a", 2), add("b", 2)]).value).toBe(14);
+    expect(str([add("a", 2, 11), add("b", 2, 11)]).value).toBe(11);
+  });
+  // Bug: an Ioun stone's "to a maximum of 20" held back another item's uncapped +2 (18 read 20, not 22).
+  it("caps an add by its own maximum, not another's", () => {
+    expect(str([add("ioun", 2, 20), add("armor", 2)], 18).value).toBe(22);
+    expect(str([add("armor", 2), add("ioun", 2, 20)], 18).value).toBe(22);
+    expect(str([add("ioun", 2, 20), add("armor", 2)], 18).reasons.map((r) => r.source.id).sort()).toEqual(["armor", "ioun"]);
+  });
+  // Bug: the floor was applied before the adds, so a belt of 21 plus a +2 tome read 23 instead of the larger of 21 and 12.
+  it("takes the larger of the capped add and every at least", () => {
+    expect(str([add("tome", 2), atLeast("belt", "str", 21)]).value).toBe(21);
+    expect(str([add("tome", 2), atLeast("belt", "str", 11)], 10).value).toBe(12);
+    expect(str([atLeast("a", "str", 19), atLeast("b", "str", 21)]).value).toBe(21);
+  });
+  // Bug: one item collected twice (worn and attuned lists) added its bonus twice.
+  it("counts one source once", () => {
+    expect(str([add("tome", 2), add("tome", 2)]).value).toBe(12);
+  });
+  // Bug: an effect that does not hold (a toggle that is off) was applied anyway.
+  it("ignores an effect whose when does not hold", () => {
+    const gated = from("rage", { kind: "ability_score", ability: "str", op: "add", value: 4, when: { toggle: "raging" } });
+    expect(str([gated]).value).toBe(10);
+    expect(str([gated], 10, subject({ toggles: ["raging"] })).value).toBe(14);
+  });
+  // Bug: a Wild Shape or an effect against the bearer changed the bearer's own score.
+  it("ignores an effect aimed at others", () => {
+    expect(str([from("x", { kind: "ability_score", ability: "str", op: "add", value: 4, side: "against" })]).value).toBe(10);
+  });
+  // Bug: the reason beside the score was blank.
+  it("names the source and what it does", () => {
+    expect(reasonLabels(str([atLeast("Amulet of Health", "str", 19)]).reasons)).toEqual(["Amulet of Health (Strength at least 19)"]);
   });
 });

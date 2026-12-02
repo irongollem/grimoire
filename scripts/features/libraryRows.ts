@@ -27,10 +27,23 @@ export interface SpeciesRow {
   subraces: Array<{ name?: string; features?: Record<string, string[]> }> | null;
 }
 
-/** A row to read, as a worklist gives it. */
+/** A library item, as the stack returns it (#1305 wave 6). */
+export interface ItemRow {
+  id: string;
+  name: string;
+  item_type: string | null;
+  rarity: string | null;
+  requires_attunement: boolean | null;
+  source: string | null;
+  ruleset: string | null;
+  description: string | null;
+  mechanics: { passive?: unknown } | null;
+}
+
+/** A row to read, as a worklist gives it: a feature row, or a library item (`kind: "item"`). */
 export interface FeatureText {
   id: string;
-  kind: FeatureKind;
+  kind: FeatureKind | "item";
   name: string;
   source: string;
   ruleset: string | null;
@@ -42,6 +55,8 @@ export interface FeatureText {
   activation: string | null;
   /** For a trait: the species that lists it, with the speeds and size the species row already holds. */
   species: { name: string; speed: Record<string, number>; size: string | null } | null;
+  /** For an item: whether it must be attuned to work (its effects then hold `when.attuned`, else `when.equipped`). Null for a feature row. */
+  attunement: boolean | null;
 }
 
 export function speciesOfTraits(species: readonly SpeciesRow[]): Map<string, NonNullable<FeatureText["species"]>> {
@@ -70,9 +85,29 @@ export function featureTexts(features: readonly FeatureRow[], species: readonly 
       toggle: f.mechanics?.toggle?.key ?? null,
       activation: f.mechanics?.activation ?? null,
       species: f.kind === "species_trait" ? (owners.get(f.id) ?? null) : null,
+      attunement: null,
     }))
     .filter((f) => f.text !== "")
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.source.localeCompare(b.source) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+/** Library items as a reader sees them, with their type and rarity ahead of the text. */
+export function itemTexts(items: readonly ItemRow[]): FeatureText[] {
+  return items
+    .map((i): FeatureText => ({
+      id: i.id,
+      kind: "item",
+      name: [i.name, [i.item_type, i.rarity].filter(Boolean).join(", ")].filter(Boolean).join(" — "),
+      source: i.source ?? "",
+      ruleset: i.ruleset,
+      text: tiptapToPlainText(i.description).trim(),
+      toggle: null,
+      activation: null,
+      species: null,
+      attunement: i.requires_attunement === true,
+    }))
+    .filter((i) => i.text !== "")
+    .sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 const squash = (s: string): string => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();

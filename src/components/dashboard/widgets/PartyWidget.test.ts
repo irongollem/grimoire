@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 import { useLowArt } from "@/composables/useLowArt";
 import PartyWidget from "./PartyWidget.vue";
 import type { PartyMember } from "@/types/party.types";

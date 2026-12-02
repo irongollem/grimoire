@@ -21,7 +21,7 @@
     <CharacterDefenses :grants="defenseGrants" class="mt-2" />
     <div class="detail-divider" />
     <AbilityScoreTable
-      :scores="playerScores"
+      :scores="scores"
       :saves="playerSaves"
       :check-bonus="abilityCheckBonus"
       @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
@@ -148,6 +148,7 @@ import { fetchArtOverrideEntry } from "@/composables/library/useLibraryArtOverri
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { pickSpellcastingStats } from "@/types/multiclass.types";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 
 const { combatant, member, monsters, chatSilent = false } = defineProps<{
   combatant: RunCombatant;
@@ -194,8 +195,12 @@ const { jack } = useJackOfAllTrades(() => member);
 // The character's own definitions by id, not an edition-filtered list.
 const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
+// The scores in effect (worn gear and held features over the stored ones): saves, skills, the spell DC and the attack all read these.
+const { scoresOf } = useMemberScores();
+const scores = computed(() => scoresOf(member));
+
 const spellcastingByClass = computed(() => computeSpellcastingByClass(
-  member,
+  { ...scores.value, proficiency_bonus: member.proficiency_bonus },
   characterClasses.value ?? [],
   classDefinitions.value,
   ruleset.value,
@@ -218,13 +223,8 @@ const ABILITY_KEYS = [
   { key: "cha" as const, label: "CHA" },
 ];
 
-const playerScores = computed(() => ({
-  str: member.str ?? 10, dex: member.dex ?? 10, con: member.con ?? 10,
-  int: member.int ?? 10, wis: member.wis ?? 10, cha: member.cha ?? 10,
-}));
-
 function saveBonus(key: SaveKey): number {
-  const base = abilityMod(member[key]);
+  const base = abilityMod(scores.value[key]);
   return member.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
 }
 
@@ -264,7 +264,7 @@ function skillProf(key: string) {
 }
 
 const skillSource = computed(() => ({
-  ...playerScores.value,
+  ...scores.value,
   proficiency_bonus: profBonus.value,
   skill_proficiencies: member.skill_proficiencies,
 }));
@@ -275,7 +275,7 @@ function skillBonus(key: keyof SkillProficiencies): number {
 
 // Jack of All Trades on a plain check, shown on the ability table's buttons.
 const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", playerScores.value);
+  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", scores.value);
   return amount === 0 ? null : { amount, source: "Jack of All Trades" };
 });
 
@@ -301,7 +301,7 @@ const preparedOrKnownSpells = computed(() => {
 
 const spellSaveDc = computed(() => {
   const ability = primaryCasting.value?.castingAbility;
-  return 8 + profBonus.value + (ability ? abilityMod(member[ability]) : 0);
+  return 8 + profBonus.value + (ability ? abilityMod(scores.value[ability]) : 0);
 });
 
 // Spell attack bonus = proficiency + spellcasting modifier = save DC − 8.

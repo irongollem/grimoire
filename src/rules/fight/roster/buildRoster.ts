@@ -10,6 +10,8 @@ import type { PartyMember } from "../../../types/party.types.ts";
 import type { Companion } from "../../../types/companion.types.ts";
 import { characterInitiativeExtra } from "../../initiative.ts";
 import type { JackOfAllTrades } from "../../skillCheck.ts";
+import type { AbilityScores } from "../../../types/multiclass.types.ts";
+import { abilityMod } from "../../abilityScore.ts";
 
 /**
  * An encounter definition + the DM's rosters → the combatant list the runner
@@ -80,6 +82,12 @@ export interface RunCombatantSources {
    */
   jackFor: (member: RunPartyMember) => JackOfAllTrades;
   /**
+   * A hero's six scores with what their gear and features set or raise and NO Wild Shape form (`characterScores`): their Dexterity is
+   * the combatant's `dex_mod`, and their initiative bonus is asked of them. A form rides on `RunCombatant.wildshape` instead, as it
+   * starts and ends inside the fight.
+   */
+  scoresFor: (member: RunPartyMember) => AbilityScores;
+  /**
    * A hero's hit point maximum with what its features and gear add and NO conditions (`rosterHpMax`), seeded into the combatant. The
    * fight puts the combatant's own conditions on it (`combatantHpMax`), so a condition here would count twice. The party row's
    * `max_hp` stays the stored hit dice number; the fight never writes its own over it.
@@ -104,6 +112,7 @@ export function buildRunCombatants({
   species,
   acFor,
   jackFor,
+  scoresFor,
   maxHpFor,
 }: RunCombatantSources): RunCombatant[] {
   const combatants: RunCombatant[] = [];
@@ -112,6 +121,7 @@ export function buildRunCombatants({
     const member = party.find((m) => m.id === memberId);
     if (!member) continue;
     const memberSize = characterSize(member, species);
+    const scores = scoresFor(member);
     combatants.push({
       instance_id: `p-${member.id}`,
       type: "player",
@@ -136,9 +146,9 @@ export function buildRunCombatants({
         failures: member.death_save_failures ?? 0,
       },
       party_member_id: member.id,
-      dex_mod: Math.floor(((member.dex ?? 10) - 10) / 2),
+      dex_mod: abilityMod(scores.dex),
       // Alert and Jack of All Trades, so the runner rolls the number the sheet shows (#1149).
-      initiative_extra: characterInitiativeExtra(member, jackFor(member), member.wildshape_state),
+      initiative_extra: characterInitiativeExtra(member, jackFor(member), member.wildshape_state ? { ...scores, dex: member.wildshape_state.beast_dex } : scores),
       portrait_url: member.portrait_url ?? null,
       portrait_focal_point: member.portrait_focal_point ?? null,
       // A druid who took a form before the fight walks in wearing it. Left out,

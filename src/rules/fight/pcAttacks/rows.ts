@@ -5,6 +5,7 @@
 import { inventoryItemRef, type ItemRefColumns } from "../../../lib/itemRef.ts";
 import type { Item } from "../../../types/item.types.ts";
 import type { PartyInventoryItem } from "../../../types/inventory.types.ts";
+import type { AbilityScores } from "../../../types/multiclass.types.ts";
 import type { PartyMember } from "../../../types/party.types.ts";
 import type { PcCustomAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow } from "../../../types/pcAttack.types.ts";
 import { abilityMod } from "../../abilityScore.ts";
@@ -21,7 +22,7 @@ import { resolveOffhandAbilityDamage } from "../../../systems/dnd5e/engine/resol
 import type { EngineFeature } from "../../../systems/dnd5e/engine/subject.types.ts";
 
 /** The member fields the weapon rules read; a server sheet row fits (it holds no level or custom attacks). */
-export type PcAttackMember = Pick<PartyMember, "str" | "dex" | "proficiency_bonus"> & {
+export type PcAttackMember = Pick<PartyMember, "proficiency_bonus"> & {
   /** Levels spent on classes (the sum of the class rows): what the proficiency bonus falls back on. */
   levels_spent?: number;
   /** Absent for a sheet row that carries none: the member then has no custom attacks. */
@@ -43,6 +44,8 @@ export interface CarriedWeapon {
 
 export interface PcAttackRowsInput {
   member: PcAttackMember;
+  /** The scores in effect (`characterScores`: what the gear and features set or raise, a Wild Shape form's over them): the Strength and Dexterity every attack and damage modifier reads. */
+  scores: Pick<AbilityScores, "str" | "dex">;
   /** The inventory rows this member carries (held and not). */
   inventory: readonly PcCarriedRow[];
   /** The item a carried row points at, through its campaign or library id; undefined when it cannot be resolved. */
@@ -95,7 +98,7 @@ const isHeld = (inv: PcCarriedRow) => ["main_hand", "off_hand"].includes(inv.slo
 
 /** The attacks a party member can make right now, from what they hold. */
 export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
-  const { member, inventory } = input;
+  const { member, inventory, scores: held } = input;
   const mod = input.abilityMod ?? abilityMod;
   const prof = input.profBonus ?? proficiencyBonusOf(member);
 
@@ -128,13 +131,12 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
   const anyWeaponHeld = heldInventory.some(isWeaponHeld);
 
   const melee = (): PcMeleeAttackRow[] => {
-    const m = member;
-    const strMod = mod(m.str);
-    const dexMod = mod(m.dex);
+    const strMod = mod(held.str);
+    const dexMod = mod(held.dex);
     const bestMod = Math.max(strMod, dexMod);
     const unarmedDmg = 1 + strMod;
     const impDice = `1d4${signed(bestMod)}`;
-    const scores = { str: m.str, dex: m.dex, proficiencyBonus: prof };
+    const scores = { str: held.str, dex: held.dex, proficiencyBonus: prof };
     // Equipped melee weapons, built like the ranged and thrown rows from the shared weapon math.
     const weapons = heldInventory.flatMap((inv): PcMeleeAttackRow[] => {
       const item = heldItem(inv);
@@ -260,9 +262,8 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
   };
 
   const ranged = (): PcRangedAttackRow[] => {
-    const m = member;
-    const dexMod = mod(m.dex);
-    const strMod = mod(m.str);
+    const dexMod = mod(held.dex);
+    const strMod = mod(held.str);
     return heldInventory.flatMap((inv): PcRangedAttackRow[] => {
       const item = heldItem(inv);
       if (!item) return [];
@@ -307,10 +308,9 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
   // Thrown weapons (javelin, dagger, handaxe, spear) can be hurled at range. The STR-unless-finesse math comes
   // from the shared weaponAttack lib so it matches the player combat tab exactly.
   const thrown = (): PcThrownAttackRow[] => {
-    const m = member;
-    const scores = { str: m.str, dex: m.dex, proficiencyBonus: prof };
-    const strMod = mod(m.str);
-    const dexMod = mod(m.dex);
+    const scores = { str: held.str, dex: held.dex, proficiencyBonus: prof };
+    const strMod = mod(held.str);
+    const dexMod = mod(held.dex);
     return heldInventory.flatMap((inv): PcThrownAttackRow[] => {
       const item = heldItem(inv) ?? null;
       if (!isThrownWeapon(inv.name, item)) return [];

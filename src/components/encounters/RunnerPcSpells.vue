@@ -58,6 +58,7 @@ import { signedNum } from "@/lib/utils";
 import { castDamageRolls } from "@/rules/spellDamageScaling";
 import { availableSlotsForSpell } from "@/rules/spellSlots";
 import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useCastCharacterSpell } from "@/composables/party/useParty";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
@@ -90,14 +91,16 @@ const toast = useToast();
 const castingId = ref<string | null>(null);
 const lastCastLevels = ref<Record<string, number>>({});
 const pendingResolution = ref<{ spell: Spell; castLevel: number; modifier: number } | null>(null);
+// The scores in effect (gear and features over the stored ones): an innate spell casts off the ability the character has, not the one written.
+const { castingOf } = useMemberScores();
 function statsFor(entry: CharacterSpellEntry) {
   return pickSpellcastingStats(props.spellcastingByClass ?? [], entry.source_class_id);
 }
 function attackBonusFor(entry: CharacterSpellEntry): number | null {
-  return grantAttackBonus(entry, props.member, statsFor(entry), props.spellAttackBonus);
+  return grantAttackBonus(entry, castingOf(props.member), statsFor(entry), props.spellAttackBonus);
 }
 function saveDcFor(entry: CharacterSpellEntry): number | null {
-  return grantSaveDc(entry, props.member, statsFor(entry), props.spellSaveDc);
+  return grantSaveDc(entry, castingOf(props.member), statsFor(entry), props.spellSaveDc);
 }
 function openEffectResolution(entry: CharacterSpellEntry, castLevel = lastCastLevels.value[entry.id] ?? entry.spell.level) {
   pendingResolution.value = {

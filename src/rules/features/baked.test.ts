@@ -173,9 +173,9 @@ describe("a switched-on toggle on a check and on initiative", () => {
   // Bug caught: the initiative bonus baked when a combatant joins ignoring what is switched on, and a roll made under a toggle ignoring it.
   it("reaches the initiative a character carries and the initiative it rolls", () => {
     const member = (class_choices: Record<string, boolean>) => ({ ...scores, initiative_bonus: 0, proficiency_bonus: 2, wildshape_state: null, conditions: [], class_choices });
-    expect(characterInitiativeExtra(member({ focus_active: true }), jack)).toBe(5);
-    expect(characterInitiativeExtra(member({}), jack)).toBe(0);
-    expect(characterInitiativeSource(member({ focus_active: true }), jack).toggles).toEqual(["focus"]);
+    expect(characterInitiativeExtra(member({ focus_active: true }), jack, scores)).toBe(5);
+    expect(characterInitiativeExtra(member({}), jack, scores)).toBe(0);
+    expect(characterInitiativeSource(member({ focus_active: true }), jack, scores).toggles).toEqual(["focus"]);
     expect(initiativeRoll({ dex_mod: 0, features: [focus()], toggles: ["focus"], conditions: [] }, "2014").bonus).toBe(5);
     expect(initiativeRoll({ dex_mod: 0, features: [focus()], conditions: [] }, "2014").bonus).toBe(0);
   });

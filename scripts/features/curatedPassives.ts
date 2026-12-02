@@ -54,6 +54,7 @@ export const READABLE_KINDS = [
   "defense",
   "condition_immunity",
   "hp_max",
+  "ability_score",
   "attacks_per_action",
   "crit_range",
 ] as const satisfies readonly PassiveEffectKind[];
@@ -94,6 +95,12 @@ export function findingsFor(entry: CuratedPassive, row: FeatureText, toggles: Re
     for (const list of againstLists(effect)) {
       for (const word of list) if (!AGAINST_WORDS.has(word.toLowerCase())) out.push(`passive[${i}].test.against: "${word}" is not a condition, a damage type or magic`);
     }
+    // An item works only while it is worn or wielded, and attuned when it asks for it: an effect without that gate would
+    // act from the backpack.
+    if (row.kind === "item") {
+      const gate = row.attunement === true ? "attuned" : "equipped";
+      if (effect.when?.[gate] !== true) out.push(`passive[${i}].when.${gate}: an item's effect holds only while it is ${gate}`);
+    }
     // The species row holds its speeds: a trait restating one would count it twice.
     if (effect.kind === "speed" && row.species !== null && effect.op === "add" && effect.mode !== "all" && effect.mode in row.species.speed) {
       const value = effect.value.length === 1 && effect.value[0].kind === "flat" ? effect.value[0].value : null;
@@ -109,9 +116,46 @@ export function findingsFor(entry: CuratedPassive, row: FeatureText, toggles: Re
  */
 export function agree(a: CuratedPassive, b: CuratedPassive): boolean {
   if (a.verdict !== "effects" || b.verdict !== "effects") return a.verdict !== "effects" && b.verdict !== "effects";
-  const left = (a.passive ?? []).map(canon).sort();
-  const right = (b.passive ?? []).map(canon).sort();
+  const left = [...new Set((a.passive ?? []).flatMap(atoms).map(canon))].sort();
+  const right = [...new Set((b.passive ?? []).flatMap(atoms).map(canon))].sort();
   return jsonEqual(left, right);
+}
+
+/** One list of words per effect, split one word at a time: the engine treats a list as "any of these". */
+const SPLITTABLE: readonly [PassiveEffectKind, readonly string[]][] = [
+  ["defense", ["damage_types"]],
+  ["condition_immunity", ["conditions"]],
+];
+
+/**
+ * An effect as the single facts it states, for comparing two readings only (what is written is reading `a` as it is):
+ * "advantage on Persuasion and Intimidation checks" is the same rule written as one effect with two skills or as two
+ * effects with one each, since a roll is made with one skill, one ability, against what it resists. A test's words
+ * (skills, abilities, what a save is against) and a defense's damage types or an immunity's conditions are split.
+ */
+function atoms(effect: PassiveEffect): PassiveEffect[] {
+  if (effect.kind === "d20_mode" || effect.kind === "d20_bonus" || effect.kind === "d20_floor") {
+    const test = effect.test as Record<string, unknown>;
+    for (const key of ["skills", "abilities", "against"]) {
+      const list = test[key];
+      if (Array.isArray(list) && list.length > 1) {
+        return list.flatMap((word) => atoms({ ...effect, test: { ...test, [key]: [word] } } as PassiveEffect));
+      }
+    }
+    return [effect];
+  }
+  for (const [kind, keys] of SPLITTABLE) {
+    if (effect.kind !== kind) continue;
+    const record = effect as unknown as Record<string, unknown>;
+    for (const key of keys) {
+      const list = record[key];
+      // "all" with exceptions is one fact, not a list to split.
+      if (Array.isArray(list) && list.length > 1 && record.except === undefined) {
+        return list.map((word) => ({ ...record, [key]: [word] }) as unknown as PassiveEffect);
+      }
+    }
+  }
+  return [effect];
 }
 
 /** Two readings held against the rows' text and against each other; `settled` is a person's ruling, held to the text alone. */
@@ -138,16 +182,41 @@ export function planWrites(report: CheckReport, a: CuratedPassivesFile, settled:
  * so a row an admin or a DM-facing pass has filled since is left exactly as it is. `provenance.imported` is not moved: the
  * row then differs from what its import last wrote, which keeps a re-import from writing the old mechanics back.
  */
-export function writesSql(writes: readonly { id: string; passive: PassiveEffect[] }[]): string {
+export function writesSql(writes: readonly { id: string; passive: PassiveEffect[] }[], table: "class_features" | "library_items" = "class_features"): string {
   if (writes.length === 0) return "-- Nothing to write.\n";
-  const values = writes.map((w) => `  (${quote(w.id)}::uuid, ${quote(JSON.stringify(w.passive))}::jsonb)`).join(",\n");
-  return `update public.class_features f
-   set mechanics = jsonb_set(f.mechanics, '{passive}', v.passive)
+  // class_features ids are uuids; library_items ids are text.
+  const cast = table === "class_features" ? "::uuid" : "";
+  const values = writes.map((w) => `  (${quote(w.id)}${cast}, ${quote(JSON.stringify(w.passive))}::jsonb)`).join(",\n");
+  return `update public.${table} f
+   set mechanics = jsonb_set(coalesce(f.mechanics, '{}'::jsonb), '{passive}', v.passive)
+  from (values
+${values}
+  ) as v(id, passive)
+ where f.id = v.id${table === "class_features" ? "\n   and f.user_id is null" : ""}
+   and not coalesce(f.mechanics ? 'passive', false);
+`;
+}
+
+/**
+ * The ability score pass (#1305 wave 6b): an item that sets or raises a score may already carry other effects (wave 6a), so
+ * its score effects are appended to them rather than written into an empty list. A reading here may hold only
+ * `ability_score` effects; an item that already has one is left as it is.
+ */
+export function scoreFindings(entry: CuratedPassive): string[] {
+  if (entry.verdict !== "effects") return [];
+  return (entry.passive ?? []).flatMap((effect, i) => (effect.kind === "ability_score" ? [] : [`passive[${i}].kind: the score pass writes only ability_score effects, not ${effect.kind}`]));
+}
+
+export function appendScoresSql(writes: readonly { id: string; passive: PassiveEffect[] }[]): string {
+  if (writes.length === 0) return "-- Nothing to write.\n";
+  const values = writes.map((w) => `  (${quote(w.id)}, ${quote(JSON.stringify(w.passive))}::jsonb)`).join(",\n");
+  return `update public.library_items f
+   set mechanics = jsonb_set(coalesce(f.mechanics, '{}'::jsonb), '{passive}',
+         (case when jsonb_typeof(f.mechanics -> 'passive') = 'array' then f.mechanics -> 'passive' else '[]'::jsonb end) || v.passive)
   from (values
 ${values}
   ) as v(id, passive)
  where f.id = v.id
-   and f.user_id is null
-   and not f.mechanics ? 'passive';
+   and not coalesce(f.mechanics -> 'passive' @> '[{"kind":"ability_score"}]'::jsonb, false);
 `;
 }

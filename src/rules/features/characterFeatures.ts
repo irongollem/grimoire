@@ -487,12 +487,13 @@ export interface PoolContext {
 
 /** What a pool's maximum reads on a character: its proficiency bonus, its ability scores and the levels it has spent. */
 export function poolContextOf(
-  member: Pick<PartyMember, "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha">,
+  member: Pick<PartyMember, "proficiency_bonus">,
+  scores: Record<AbilityKey, number>,
   characterLevel: number,
 ): PoolContext {
   return {
     proficiencyBonus: member.proficiency_bonus,
-    abilityScores: { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha },
+    abilityScores: scores,
     characterLevel,
   };
 }

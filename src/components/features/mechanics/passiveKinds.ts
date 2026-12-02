@@ -15,6 +15,7 @@ import {
   type PassiveEffectKind,
   type When,
 } from "@/systems/dnd5e/engine/effects.types";
+import { abilityScoreReading } from "@/systems/dnd5e/engine/reasons";
 import { ABILITY_KEYS, ABILITY_LABELS } from "@/types/card.types";
 import { formatDefenseList } from "@/rules/statBlock/parseDefenses";
 import { DAMAGE_TYPES, type DamageType } from "@/types/damage.types";
@@ -357,6 +358,18 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     fields: [{ key: "add", label: "Adds", type: "amounts" }],
     blank: () => ({ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }),
     describe: (e) => (e.kind === "hp_max" ? `Hit point maximum + ${describeAmounts(e.add)}` : ""),
+  },
+  ability_score: {
+    label: "An ability score",
+    hint: "At least: Amulet of Health sets Constitution to 19 unless it is higher. Add: raises the score, up to the maximum.",
+    fields: [
+      { key: "ability", label: "Ability", type: "select", options: options(ABILITY_KEYS, ability) },
+      { key: "op", label: "How", type: "select", options: [{ value: "at_least", label: "At least" }, { value: "add", label: "Add" }] },
+      { key: "value", label: "Value", type: "number", min: 1, max: 30 },
+      { key: "max", label: "Maximum", type: "number", min: 1, max: 30, optional: true, showIf: (e) => e.op === "add" },
+    ],
+    blank: () => ({ kind: "ability_score", ability: "con", op: "at_least", value: 19 }),
+    describe: (e) => abilityScoreReading(e),
   },
   hp_max_multiply: {
     label: "Hit point maximum multiplied",

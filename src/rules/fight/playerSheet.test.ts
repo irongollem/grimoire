@@ -11,7 +11,8 @@ import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
 import { grantedOf, sheetsOf } from "../../test/playerSheets";
-import { NO_CASTING, playerArmorClass, playerD20Extras, playerHpMax, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
+import { scoreGear } from "../../test/wornScoreGear";
+import { NO_CASTING, playerAbilityModifier, playerArmorClass, playerD20Extras, playerHpMax, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
 function item(over: Partial<Item>): Item {
   return { id: "i1", user_id: "u1", name: "Item", item_type: "armor", rarity: "mundane", armor: null, mechanics: {}, tags: [], description: "", ...over } as Item;
@@ -227,5 +228,21 @@ describe("playerHpMax", () => {
     const s = sheets({ members: [row({ levels_spent: 5 })], granted: { "pm-nessa": grantedOf(toughness) } });
     expect(playerHpMax(s, "pm-nessa", held([{ name: "Exhaustion", level: 4 }]))?.max).toBe(22);
     expect(playerHpMax(s, "pm-nobody", held())).toBeNull();
+  });
+});
+
+describe("the scores the server rolls with", () => {
+  const amulet = scoreGear("Amulet of Health", "con", 19, true).item;
+  const attuned = (itemId: string, over: Partial<PartyInventoryItem> = {}): PartyInventoryItem => ({ ...worn(itemId, "neck"), is_attuned: true, ...over });
+  // Bug caught: the server's Con save read the stored Constitution, so an attuned Amulet of Health left the saving throw at +2 for Con 14.
+  it("a Constitution save uses the 19 an attuned Amulet of Health sets, and the stored 14 until it is attuned", () => {
+    const withItem = (inv: PartyInventoryItem) => sheets({ items: [amulet], inventory: [inv] });
+    expect(playerSaveBonus(withItem(attuned(amulet.id)), "pm-nessa", "con")).toBe(4);
+    expect(playerSaveBonus(withItem(attuned(amulet.id, { is_attuned: false })), "pm-nessa", "con")).toBe(2);
+  });
+  it("an ability check and the d20 extras read them too", () => {
+    const s = sheets({ items: [amulet], inventory: [attuned(amulet.id)] });
+    expect(playerAbilityModifier(s, "pm-nessa", "con")).toBe(4);
+    expect(playerD20Extras(s, "pm-nessa").abilityScores?.con).toBe(19);
   });
 });

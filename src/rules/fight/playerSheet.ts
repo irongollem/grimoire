@@ -17,8 +17,8 @@ import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
 import { monsterArmorClass } from "./targeting.ts";
-import { calculateAc, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
-import { effectiveAbilityScores, savingThrowEntries } from "../characterChecks.ts";
+import { calculateAc, characterScores, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
+import { savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
 import type { D20Extras } from "../d20.ts";
@@ -151,6 +151,24 @@ function memberRow(sheets: PlayerSheets, memberId: string): PlayerSheetRow | nul
 }
 
 /**
+ * The six scores this player rolls and fights with: the row's, what their worn gear and held features set or raise, and a Wild
+ * Shape form's Str, Dex and Con over them. The one path every server reader takes (`characterScores`). Null when the row was not read.
+ */
+export function playerScores(sheets: PlayerSheets, memberId: string): AbilityScores | null {
+  const member = memberRow(sheets, memberId);
+  return member ? scoresOfRow(sheets, member) : null;
+}
+
+/** The same scores for a row the caller already holds. */
+export function scoresOfRow(sheets: PlayerSheets, member: PlayerSheetRow): AbilityScores {
+  const memberId = member.id;
+  const form = member.wildshape_state;
+  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
+  const worn = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
+  return characterScores(member, { worn, features: memberFeatures(sheets, memberId), form: form !== null && beast !== null ? beast : null });
+}
+
+/**
  * The AC an attack on this player rolls against: the form's own while Wild Shaped (the beast's AC replaces the
  * character's, as `useMemberVitals` has it), otherwise the calculation over what they wear, the features they hold and
  * `conditions` (the combatant's own, as the fight holds them now). Either way the boons in `conditions` are in it, once.
@@ -175,10 +193,8 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditi
  */
 export function playerSaveBonus(sheets: PlayerSheets, memberId: string, ability: SaveAbility): number | null {
   const member = memberRow(sheets, memberId);
-  if (!member) return null;
-  const form = member.wildshape_state;
-  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
-  const scores = effectiveAbilityScores(member, { active: form !== null, statBlock: beast });
+  const scores = playerScores(sheets, memberId);
+  if (!member || !scores) return null;
   const entry = savingThrowEntries(member, scores)?.[ability];
   return entry ? entry.bonus : null;
 }
@@ -189,11 +205,8 @@ export function playerSaveBonus(sheets: PlayerSheets, memberId: string, ability:
  * that names a skill is not one the server can work out for a player. Null when the character's row was not read.
  */
 export function playerAbilityModifier(sheets: PlayerSheets, memberId: string, ability: SaveAbility): number | null {
-  const member = memberRow(sheets, memberId);
-  if (!member) return null;
-  const form = member.wildshape_state;
-  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
-  return abilityMod(effectiveAbilityScores(member, { active: form !== null, statBlock: beast })[ability]);
+  const scores = playerScores(sheets, memberId);
+  return scores ? abilityMod(scores[ability]) : null;
 }
 
 /**
@@ -203,10 +216,8 @@ export function playerAbilityModifier(sheets: PlayerSheets, memberId: string, ab
  */
 export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies): number | null {
   const member = memberRow(sheets, memberId);
-  if (!member) return null;
-  const form = member.wildshape_state;
-  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
-  const scores = effectiveAbilityScores(member, { active: form !== null, statBlock: beast });
+  const scores = playerScores(sheets, memberId);
+  if (!member || !scores) return null;
   const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
   return skillCheckBonus(source, skill, NO_JACK, scores);
 }
@@ -220,7 +231,6 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
   const member = memberRow(sheets, memberId);
   if (!member) return {};
   const form = member.wildshape_state;
-  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
   // The gear's effects (a Ring of Protection's save bonus, noisy armour's Stealth); none while Wild Shaped, where the form wears nothing, as for armour class.
   const gear = form ? [] : (wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? []);
   return {
@@ -233,7 +243,7 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
     ...(form ? {} : { wearing: wearingOf(gear) }),
     level: member.levels_spent,
     proficiencyBonus: member.proficiency_bonus,
-    abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: beast }),
+    abilityScores: scoresOfRow(sheets, member),
     toggles: [...activeToggles(member.class_choices)],
   };
 }

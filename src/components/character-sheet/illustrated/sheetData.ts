@@ -99,15 +99,17 @@ export function toFront(
   const pb = m.proficiency_bonus;
   const skillLevel = (k: string) =>
     (m.skill_proficiencies?.[k as keyof typeof m.skill_proficiencies] ?? "none") as FrontData["skills"][number]["level"];
-  const skillBonus = (sk: (typeof SKILLS)[number]) => skillCheckBonus(m, sk.key, jack);
+  // The scores in effect (`numbers.scores`): every number derived below reads these, never the stored columns.
+  const scores = numbers.scores;
+  const skillBonus = (sk: (typeof SKILLS)[number]) => skillCheckBonus(m, sk.key, jack, scores);
 
   // Casting stats — same derivation as the clean renderer.
   const castAbil = sheetCastingAbility(m, classInput, m.ruleset);
   const spell = castAbil
     ? {
         ability: castAbil.toUpperCase(),
-        atk: signed(pb + mod(m[castAbil] as number)),
-        dc: String(8 + pb + mod(m[castAbil] as number)),
+        atk: signed(pb + mod(scores[castAbil])),
+        dc: String(8 + pb + mod(scores[castAbil])),
       }
     : null;
 
@@ -127,7 +129,7 @@ export function toFront(
   };
   const findWeaponItem = (row: PartyInventoryItem) => itemOf(row) ?? null;
   const gear = { inventory: carried, itemOf };
-  const weaponScores = { str: m.str, dex: m.dex, proficiencyBonus: pb };
+  const weaponScores = { str: scores.str, dex: scores.dex, proficiencyBonus: pb };
 
   const classLine = sheetClassLine(classInput.rows);
 
@@ -139,15 +141,15 @@ export function toFront(
       m.alignment,
     ].filter(Boolean).join(" · "),
     abilities: ABIL.map((k) => {
-      const am = mod(m[k] as number);
+      const am = mod(scores[k]);
       const saveProf = (m.saving_throw_proficiencies ?? []).includes(k);
       return {
-        key: k, name: ABNAME[k], mod: signed(am), score: m[k] as number,
+        key: k, name: ABNAME[k], mod: signed(am), score: scores[k],
         save: signed(am + (saveProf ? pb : 0)), saveProf,
       };
     }),
     ac: String(ac),
-    init: signed(ownInitiativeModifier(m, jack)),
+    init: signed(ownInitiativeModifier(m, jack, scores)),
     speed: numbers.speed.walkFeet === null ? "" : String(numbers.speed.walkFeet),
     hp: { max: numbers.hpMax },
     hitdice: hitDicePool.length === 0

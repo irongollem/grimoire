@@ -11,7 +11,8 @@ import { ridersFor, riderDice, riderFlatValue, weaponDiceFor, type AttackShape, 
 import type { GrantedFeature } from "../../features/characterFeatures.ts";
 import { abilityMod } from "../../abilityScore.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
-import type { PlayerSheetRow, PlayerSheets } from "../playerSheet.ts";
+import type { AbilityScores } from "../../../types/multiclass.types.ts";
+import { scoresOfRow, type PlayerSheetRow, type PlayerSheets } from "../playerSheet.ts";
 import { featureReady, featureUse, heldFeatures, levelOfHeld, type FeatureRef } from "./features.ts";
 
 /** One piece of damage a rider adds to a hit: its dice (or a flat number) and its type (null: the weapon's own). */
@@ -23,10 +24,10 @@ export interface RiderHit {
 const memberOf = (sheets: PlayerSheets, memberId: string): PlayerSheetRow | undefined => sheets.members.find((m) => m.id === memberId);
 
 /** The rider's dice for this member, or null when it cannot be worked out here (a slot rider without a slot, a flat one that sums to nothing). A scaling value of "+2" is the flat number 2. */
-function partOf(granted: GrantedFeature, rider: DamageRider, member: PlayerSheetRow, slotLevel?: number): RiderHit | null {
+function partOf(granted: GrantedFeature, rider: DamageRider, member: PlayerSheetRow, scores: AbilityScores, slotLevel?: number): RiderHit | null {
   let dice: string | null;
   if (rider.dice.kind === "flat") {
-    const mods = { str: abilityMod(member.str), dex: abilityMod(member.dex), con: abilityMod(member.con), int: abilityMod(member.int), wis: abilityMod(member.wis), cha: abilityMod(member.cha) };
+    const mods = { str: abilityMod(scores.str), dex: abilityMod(scores.dex), con: abilityMod(scores.con), int: abilityMod(scores.int), wis: abilityMod(scores.wis), cha: abilityMod(scores.cha) };
     const value = riderFlatValue(rider, { classLevel: levelOfHeld(granted, member), proficiencyBonus: proficiencyBonusOf(member), abilityMods: mods });
     dice = value === null || value === 0 ? null : String(value);
   } else {
@@ -51,11 +52,12 @@ export interface OncePerTurnRider extends RiderHit {
 export function oncePerTurnRiders(sheets: PlayerSheets, memberId: string, shape: AttackShape | null): OncePerTurnRider[] {
   const member = memberOf(sheets, memberId);
   if (member === undefined || shape === null) return [];
+  const scores = scoresOfRow(sheets, member);
   const out: OncePerTurnRider[] = [];
   for (const g of heldFeatures(sheets, memberId)) {
     for (const rider of ridersFor(g.mechanics.riders ?? [], shape, new Set())) {
       if (rider.auto !== true || !rider.once_per_turn || rider.cost !== undefined || rider.requires_toggle !== undefined) continue;
-      const part = partOf(g, rider, member);
+      const part = partOf(g, rider, member, scores);
       if (part !== null) out.push({ ...part, needs: rider.needs === undefined ? null : rider.needs });
     }
   }
@@ -86,13 +88,14 @@ export function unconditionalOnceDice(riders: readonly OncePerTurnRider[]): stri
 export function alwaysOnRiders(sheets: PlayerSheets, memberId: string, shape: AttackShape | null, conditions: readonly AppliedCondition[], targetKind: string | null): RiderHit[] {
   const member = memberOf(sheets, memberId);
   if (member === undefined || shape === null) return [];
+  const scores = scoresOfRow(sheets, member);
   const on = toggleKeysOn(sheets, memberId, conditions);
   const out: RiderHit[] = [];
   for (const g of heldFeatures(sheets, memberId)) {
     for (const rider of ridersFor(g.mechanics.riders ?? [], shape, on)) {
       if (rider.auto !== true || rider.once_per_turn || rider.cost !== undefined || rider.with !== undefined) continue;
       if (rider.against !== undefined && (targetKind === null || !rider.against.includes(targetKind))) continue;
-      const part = partOf(g, rider, member);
+      const part = partOf(g, rider, member, scores);
       if (part !== null) out.push(part);
     }
   }
@@ -143,6 +146,7 @@ export interface Smite {
 export function smiteFor(sheets: PlayerSheets, memberId: string, shape: AttackShape | null, targetKind: string | null): Smite | null {
   const member = memberOf(sheets, memberId);
   if (member === undefined || shape === null) return null;
+  const scores = scoresOfRow(sheets, member);
   const held = heldFeatures(sheets, memberId);
   for (const g of held) {
     const rider = ridersFor(g.mechanics.riders ?? [], shape, new Set()).find((r) => r.cost !== undefined && r.cost.kind === "spell_slot" && r.dice.kind === "slot");
@@ -152,14 +156,14 @@ export function smiteFor(sheets: PlayerSheets, memberId: string, shape: AttackSh
     const free: FeatureRef | null = freeOf === undefined ? null : { featureId: freeOf.feature.id, action: null };
     const slot = free !== null ? undefined : member.spell_slots.filter((s) => s.level >= 1 && s.used < s.max).sort((a, b) => a.level - b.level)[0];
     if (free === null && slot === undefined) return null;
-    const base = partOf(g, rider, member, slot === undefined ? rider.dice.base_level : slot.level);
+    const base = partOf(g, rider, member, scores, slot === undefined ? rider.dice.base_level : slot.level);
     if (base === null) return null;
     const dice = [base];
     for (const h of held) {
       for (const r of ridersFor(h.mechanics.riders ?? [], shape, new Set())) {
         if (r.with !== rider.label || r.cost !== undefined) continue;
         if (r.against !== undefined && (targetKind === null || !r.against.includes(targetKind))) continue;
-        const part = partOf(h, r, member);
+        const part = partOf(h, r, member, scores);
         if (part !== null) dice.push(part);
       }
     }

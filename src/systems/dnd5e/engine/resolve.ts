@@ -215,7 +215,7 @@ export function resolveHpMax(subject: EngineSubject, ctx: EngineContext, base: n
 }
 
 /**
- * Whether a hit on `ctx.target` is automatically critical: the target's `against` effects, within their distance.
+ * Whether a hit on `ctx.target' is automatically critical: the target's `against` effects, within their distance.
  * The attacker is `subject`; only the roll's `within_five_feet` is read from it.
  */
 export function resolveAutoCrit(_attacker: EngineSubject, ctx: EngineContext): Resolved<boolean> {

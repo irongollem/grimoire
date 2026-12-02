@@ -298,6 +298,7 @@ import { ownPools } from "@/rules/hpMax";
 import { HP_MAX_UNKNOWN, useHpMax } from "@/composables/party/useHpMax";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { passiveScore } from "@/rules/skillCheck";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import type { Companion } from "@/types/companion.types";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
@@ -503,13 +504,16 @@ const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();
 const { jackFor } = useCampaignJackOfAllTrades();
 const jack = computed(() => jackFor(member));
-const passivePerception = computed(() => passiveScore(member, "perception", jack.value));
-const passiveInsight = computed(() => passiveScore(member, "insight", jack.value));
-const passiveInvestigation = computed(() => passiveScore(member, "investigation", jack.value));
-const passiveArcana = computed(() => passiveScore(member, "arcana", jack.value));
-const passiveHistory = computed(() => passiveScore(member, "history", jack.value));
-const passiveNature = computed(() => passiveScore(member, "nature", jack.value));
-const passiveReligion = computed(() => passiveScore(member, "religion", jack.value));
+// The scores in effect (gear and features over the stored ones): a passive score reads these.
+const { scoresOf } = useMemberScores();
+const scores = computed(() => scoresOf(member));
+const passivePerception = computed(() => passiveScore(member, "perception", jack.value, scores.value));
+const passiveInsight = computed(() => passiveScore(member, "insight", jack.value, scores.value));
+const passiveInvestigation = computed(() => passiveScore(member, "investigation", jack.value, scores.value));
+const passiveArcana = computed(() => passiveScore(member, "arcana", jack.value, scores.value));
+const passiveHistory = computed(() => passiveScore(member, "history", jack.value, scores.value));
+const passiveNature = computed(() => passiveScore(member, "nature", jack.value, scores.value));
+const passiveReligion = computed(() => passiveScore(member, "religion", jack.value, scores.value));
 
 function hpColor(current: number, max: number) {
   const pct = current / max;

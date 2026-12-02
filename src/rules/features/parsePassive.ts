@@ -1,4 +1,5 @@
 import {
+  ABILITY_SCORE_OPS,
   ALL_DAMAGE,
   DEFENSE_LEVELS,
   MOVEMENTS,
@@ -331,6 +332,15 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       const add = parseAmounts(v.add, `${path}.add`, errors);
       if (!add) return null;
       return add.length > 0 ? { kind, add } : bad("add: expected at least one amount");
+    }
+    case "ability_score": {
+      if (!isAbility(v.ability)) return bad(`ability: unknown ability '${String(v.ability)}'`);
+      if (!isMember(ABILITY_SCORE_OPS, v.op)) return bad(`op: expected at_least or add`);
+      if (!isCount(v.value) || v.value < 1 || v.value > 30) return bad("value: expected a whole number from 1 to 30");
+      if (v.max === undefined) return { kind, ability: v.ability, op: v.op, value: v.value };
+      if (v.op !== "add") return bad("max: only an add can have a maximum");
+      if (!isCount(v.max) || v.max < 1 || v.max > 30) return bad("max: expected a whole number from 1 to 30");
+      return { kind, ability: v.ability, op: v.op, value: v.value, max: v.max };
     }
     case "hp_max_multiply":
       return isFiniteNumber(v.factor) && v.factor > 0 ? { kind, factor: v.factor } : bad("factor: expected a number above 0");

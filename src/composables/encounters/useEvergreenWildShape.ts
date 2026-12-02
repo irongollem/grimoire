@@ -7,6 +7,9 @@ import { useToast } from "@/composables/useToast";
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import { wildShapeRowsOf } from "@/rules/features/classEngine";
 import { wildShapeRulesFor } from "@/rules/wildshape";
+import { characterScores } from "@/rules/armorClass";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { evergreenWildShapeRegain } from "@/rules/wildshapeEvergreen";
 
 /**
@@ -25,6 +28,7 @@ export function useEvergreenWildShape() {
   const { data: party } = useParty();
   const { data: classRows } = useAllCampaignCharacterClasses();
   const grants = useCampaignGrants();
+  const { wornGearFor } = useWornGear();
   const { ruleset } = useRuleset();
   const { mutateAsync: updatePartyMember } = useUpdatePartyMember();
   const toast = useToast();
@@ -43,7 +47,8 @@ export function useEvergreenWildShape() {
     // multiclass druid reads as a non-druid, so wait rather than judge early.
     if (!member || !classRows.value || !grants.ready.value) return;
     const rows = classRows.value.filter((row) => row.party_member_id === partyMemberId);
-    const rules = wildShapeRulesFor(member, wildShapeRowsOf(rows, grants.grantedFor(member)), ruleset.value);
+    const held = grants.grantedFor(member);
+    const rules = wildShapeRulesFor(characterScores(member, { worn: wornGearFor(member.id), features: engineFeaturesOf(held) }), wildShapeRowsOf(rows, held), ruleset.value);
     const next = evergreenWildShapeRegain(rules, member.wildshapes_used ?? 0);
     if (next === null) return;
     try {

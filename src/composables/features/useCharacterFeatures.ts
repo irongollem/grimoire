@@ -13,11 +13,13 @@ import {
   resourcePools,
   type GrantedClassInput,
 } from "@/rules/features/characterFeatures";
-import { backgroundInputOf, classInputsFor, speciesInputOf } from "@/rules/features/classEngine";
+import { backgroundInputOf, classInputsFor, engineFeaturesOf as engineFeaturesFrom, speciesInputOf } from "@/rules/features/classEngine";
 import { useBackgroundsByIds } from "@/composables/rules/useBackgrounds";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import type { AttackShape } from "@/rules/features/resolve";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
+import { characterScores } from "@/rules/armorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -71,15 +73,19 @@ export function useCharacterFeatures(member: Ref<PartyMember | null>) {
         }),
   );
 
+  // The scores in effect (what the worn gear and held features set or raise): a pool's maximum, a spell save DC and attack read these, never the stored columns.
+  const { wornGearFor } = useWornGear();
+  const scores = computed(() => (member.value === null ? null : characterScores(member.value, { worn: wornGearFor(member.value.id), features: engineFeaturesFrom(granted.value) })));
+
   const pools = computed(() =>
-    member.value === null ? [] : resourcePools(granted.value, poolContextOf(member.value, levelsSpent.value)),
+    member.value === null || scores.value === null ? [] : resourcePools(granted.value, poolContextOf(member.value, scores.value, levelsSpent.value)),
   );
 
   // The granting class's spell save DC and attack, for an effect that says "spell" (matched by class name).
   const spellcasting = computed(() =>
-    member.value === null
+    member.value === null || scores.value === null
       ? []
-      : computeSpellcastingByClass(member.value, classesQuery.data.value ?? [], defs.definitions.value, member.value.ruleset),
+      : computeSpellcastingByClass({ ...scores.value, proficiency_bonus: member.value.proficiency_bonus }, classesQuery.data.value ?? [], defs.definitions.value, member.value.ruleset),
   );
 
   const actions = computed(() => actionsByActivation(granted.value, levelsSpent.value));

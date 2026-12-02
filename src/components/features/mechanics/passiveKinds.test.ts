@@ -244,3 +244,12 @@ describe("the defense editor (#911 wave 6)", () => {
     expect(parseMechanics({ passive: [effect] }).errors).toEqual([]);
   });
 });
+
+describe("ability_score", () => {
+  // Bug: the amulet read as a blank bullet, and a new one started with a value the parser refuses.
+  it("reads in words and starts as an Amulet of Health", () => {
+    expect(describePassive({ kind: "ability_score", ability: "con", op: "at_least", value: 19 })).toBe("Constitution at least 19");
+    expect(describePassive({ kind: "ability_score", ability: "str", op: "add", value: 2, max: 22 })).toBe("+2 Strength (max 22)");
+    expect(newPassive("ability_score")).toEqual({ kind: "ability_score", ability: "con", op: "at_least", value: 19 });
+  });
+});

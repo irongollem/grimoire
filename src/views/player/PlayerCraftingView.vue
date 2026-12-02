@@ -220,6 +220,7 @@ import { useBreakpointColumns } from "@/composables/useGridColumns";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { useCraftingUiStore } from "@/stores/ui/crafting";
 import { craftingTimeText } from "@/lib/crafting/craftingTime";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import type { CraftingRecipe, CraftingDiscipline } from "@/types/crafting.types";
 
 const craftingUi = useCraftingUiStore();
@@ -237,10 +238,13 @@ const activeDiscipline = computed(() =>
   craftingUi.playerCraftingActiveTab === "all" ? null : getDiscipline(craftingUi.playerCraftingActiveTab as CraftingDiscipline),
 );
 
+const { scoresOf } = useMemberScores();
+
 // Ability modifier for a given discipline
 function abilityModFor(discipline: DisciplineConfig): number {
   if (!member.value) return 0;
-  const score = member.value[discipline.ability];
+  // The score in effect (a worn item can raise it), the one the attempt rolls with (`useCraftAttempt`).
+  const score = scoresOf(member.value)[discipline.ability];
   return Math.floor((score - 10) / 2);
 }
 

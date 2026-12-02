@@ -8,6 +8,7 @@ import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import { setExhaustionLevel } from "@/rules/conditions";
 import { jackByMode } from "@/test/jackOfAllTrades";
+import { scoreGear } from "@/test/wornScoreGear";
 
 vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 vi.mock("@/composables/rules/useOptionalRules", async () => (await import("@/test/optionalRulesFake")).optionalRulesOffFake());
@@ -47,7 +48,7 @@ vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   }),
 }));
 vi.mock("@/composables/party/useWildshapeForm", () => ({
-  useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf" } : null; } }, beastMonster: ref(null) }),
+  useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf", beast_dex: 16 } : null; } }, beastMonster: ref(null) }),
 }));
 vi.mock("@/composables/encounters/useEncounterLive", async () => {
   const { ref: vueRef } = await import("vue");
@@ -143,8 +144,10 @@ describe("rollInitiative", () => {
     // PHB 2014 Wild Shape: the beast's game statistics replace the druid's, DEX included. 3 + initiative_bonus 5 = 8.
     rolled(10);
     const shaped = { ...member, wildshape_state: { beast_dex: 16 } } as unknown as PartyMember;
+    h.shaped = true;
     await useCharacterRolls(() => shaped).rollInitiative();
     expect(h.promptRoll.mock.calls[0][0].modifier).toBe(8);
+    h.shaped = false;
   });
 
   it("Poisoned rolls it with disadvantage, as a DEX check", async () => {
@@ -217,6 +220,16 @@ describe("useCharacterRolls saving throws and worn items", () => {
       armor: null,
       mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] },
     },
+  });
+
+  // Bug caught: the sheet's Constitution save and every skill read the stored column, so an attuned Amulet of Health left a Con 10 save at +0 instead of +4.
+  it("the saves and the scores in effect use what an attuned Amulet of Health sets", () => {
+    h.gear = [scoreGear("Amulet of Health", "con", 19, true)];
+    const r = useCharacterRolls(() => wis12);
+    expect(r.effectiveScores.value.con).toBe(19);
+    expect(r.saves.value?.con.bonus).toBe(4);
+    h.gear = [scoreGear("Amulet of Health", "con", 19, false)];
+    expect(useCharacterRolls(() => wis12).saves.value?.con.bonus).toBe(0);
   });
 
   beforeEach(() => {

@@ -5,6 +5,7 @@ import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages"
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
+import { abilityMod } from "@/rules/abilityScore";
 import type { ConcentrationState, PartyMember } from "@/types/party.types";
 import type { Spell } from "@/types/spell.types";
 
@@ -106,9 +107,7 @@ export function useConcentration() {
   ): Promise<boolean> {
     if (!member.concentration || damage <= 0) return true;
     const dc = concentrationSaveDC(damage);
-    const conMod = Math.floor((member.con - 10) / 2);
     const pb = member.saving_throw_proficiencies?.includes("con") ? member.proficiency_bonus : 0;
-    const modifier = conMod + pb;
     const spellName = member.concentration.spellName;
     const label = `Con Save (concentration on ${spellName}, DC ${dc})`;
     const result = await withRolls(member, (rolls) =>
@@ -116,7 +115,8 @@ export function useConcentration() {
         counts: { 20: 1 },
         label,
         senderName: speakerName(member),
-        ...rolls.args(rolls.save("con", { kind: "concentration" }), modifier),
+        // The Constitution in effect, as the sheet's own save reads it (an Amulet of Health counts).
+        ...rolls.args(rolls.save("con", { kind: "concentration" }), abilityMod(rolls.scores().con) + pb),
       }),
     );
     if (!result) return true;
