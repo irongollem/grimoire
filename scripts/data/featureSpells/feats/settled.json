@@ -1,0 +1,21 @@
+{
+ "da16f7b3-57e9-400c-8763-2001069aaa82": {
+  "verdict": "spells",
+  "spells": [
+   {
+    "name": "Tree Heal",
+    "casting_ability": "wis"
+   },
+   {
+    "name": "Speak with Animals",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "short_rest"
+    }
+   }
+  ],
+  "evidence": "You also learn the *speak with animals* spell and can cast it once without expending a spell slot.",
+  "unsaid": "two other druid cantrips of your choice Settled: the text writes “treeheal”; the library spell is Tree Heal (Deep Magic)."
+ }
+}

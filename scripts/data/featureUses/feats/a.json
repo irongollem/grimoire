@@ -1,0 +1,17 @@
+{
+ "64537813-63f8-4743-9fd0-ea94ab8f8422": {
+  "verdict": "none",
+  "evidence": "You can use this benefit only once per turn.",
+  "unsaid": null
+ },
+ "eef52c69-a8ef-4f75-bf45-713be9ce579b": {
+  "verdict": "not_simple",
+  "evidence": "While in a city, once per day you can find an NPC who can make an Intelligence check with a +10 bonus to recall a fact.",
+  "unsaid": "once per day, no rest named"
+ },
+ "ef88edb2-da35-45b4-add6-42909ba396fb": {
+  "verdict": "none",
+  "evidence": "Once per turn when you hit a target with a weapon, you can roll the weapon's damage dice twice and use either roll against the target.",
+  "unsaid": null
+ }
+}

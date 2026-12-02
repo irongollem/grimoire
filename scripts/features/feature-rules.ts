@@ -6,7 +6,7 @@
  *   uses     `mechanics.uses`, how often the row can be used (wave 3; brief: scripts/features/READING-uses.md)
  *   spells   `mechanics.grants.spells`, the named spells the row gives (wave 4; brief: scripts/features/READING-spells.md)
  *
- *   npm run features:rules -- worklist --rule <passive|uses> --out <file.json> [--all]
+ *   npm run features:rules -- worklist --rule <passive|uses|spells> --out <file.json> [--all] [--kinds feat,background_feature]
  *       The library rows (`class_features`, kinds feature and species_trait, `user_id is null`) that lack the rule, each
  *       with its plain text. Without --all, only rows whose text names something the pass can write.
  *
@@ -26,6 +26,7 @@ import { resolveServiceTarget, serviceHeaders, type ServiceTarget } from "../lib
 import * as passives from "./curatedPassives.ts";
 import * as spellsPass from "./curatedSpells.ts";
 import * as uses from "./curatedUses.ts";
+import { FEATURE_KINDS } from "../../src/rules/features/mechanics.types.ts";
 import { featureTexts, type CheckReport, type FeatureRow, type FeatureText, type SpeciesRow } from "./libraryRows.ts";
 
 const PAGE = 1000;
@@ -70,8 +71,13 @@ export function worklistOf(rule: Rule, features: readonly FeatureRow[], species:
   return featureTexts(features, species).filter((f) => lacking.has(f.id) && (all || words.test(f.text)));
 }
 
-async function libraryOf(target: ServiceTarget): Promise<{ features: FeatureRow[]; species: SpeciesRow[] }> {
-  const features = await readAll<FeatureRow>(target, "class_features", "select=id,kind,name,source,ruleset,description,mechanics&user_id=is.null&kind=in.(feature,species_trait)");
+/** The kinds of library row a pass reads: class features and species traits by default (waves 2 to 4); feats and backgrounds' features with --kinds (wave 5). */
+const DEFAULT_KINDS = "feature,species_trait";
+
+async function libraryOf(target: ServiceTarget, kinds: string): Promise<{ features: FeatureRow[]; species: SpeciesRow[] }> {
+  const valid = kinds.split(",").every((k) => (FEATURE_KINDS as readonly string[]).includes(k));
+  if (!valid) throw new Error(`--kinds takes a comma-separated list of ${FEATURE_KINDS.join(", ")}.`);
+  const features = await readAll<FeatureRow>(target, "class_features", `select=id,kind,name,source,ruleset,description,mechanics&user_id=is.null&kind=in.(${kinds})`);
   const species = await readAll<SpeciesRow>(target, "library_species", "select=name,speed,size,features,subraces");
   return { features, species };
 }
@@ -90,12 +96,13 @@ async function main(): Promise<void> {
       settled: { type: "string" },
       report: { type: "string" },
       all: { type: "boolean", default: false },
+      kinds: { type: "string", default: DEFAULT_KINDS },
     },
   });
   const [command] = positionals;
   const rule = values.rule;
   if (rule !== "passive" && rule !== "uses" && rule !== "spells") throw new Error("Say --rule passive, uses or spells.");
-  const { features, species } = await libraryOf(resolveServiceTarget(false));
+  const { features, species } = await libraryOf(resolveServiceTarget(false), values.kinds);
   const toggles = new Set(features.flatMap((f) => (f.mechanics?.toggle?.key ? [f.mechanics.toggle.key] : [])));
 
   if (command === "worklist") {

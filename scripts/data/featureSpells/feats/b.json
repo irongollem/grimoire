@@ -1,0 +1,41 @@
+{
+ "209d7f8b-ba58-4b93-8feb-6b8dca4bb17b": {
+  "verdict": "none",
+  "evidence": "Choose a level 1 spell from the same list you selected for this feat's cantrips.",
+  "unsaid": null
+ },
+ "30454146-8777-42ad-a609-fe577a199e7a": {
+  "verdict": "spells",
+  "evidence": "You learn the _Prestidigitation_ Cantrip, but can only produce the extremely minor effects below that involve the element of your chosen elemental tribe:",
+  "spells": [
+   {
+    "name": "Prestidigitation"
+   }
+  ],
+  "unsaid": "only elemental effects of the chosen tribe"
+ },
+ "da16f7b3-57e9-400c-8763-2001069aaa82": {
+  "verdict": "spells",
+  "evidence": "You also learn the *speak with animals* spell and can cast it once without expending a spell slot.",
+  "spells": [
+   {
+    "name": "Treeheal",
+    "casting_ability": "wis"
+   },
+   {
+    "name": "Speak with Animals",
+    "casting_ability": "wis",
+    "free_cast": {
+     "uses": 1,
+     "resets_on": "short_rest"
+    }
+   }
+  ],
+  "unsaid": "also two other druid cantrips of your choice"
+ },
+ "ff6dcbfd-739e-4566-81f3-51d8793f2519": {
+  "verdict": "none",
+  "evidence": "In any town or city, you can find a quiet route through it that avoids crowds, checkpoints and watched gates, so long as you are not in a hurry.",
+  "unsaid": null
+ }
+}

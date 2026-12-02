@@ -1,0 +1,166 @@
+{
+ "008179f6-9438-481e-8903-65febd7b9a1c": {
+  "verdict": "none",
+  "evidence": "A request for a favor can be no longer than 20 words, and is passed up the chain to an undisclosed syndicate boss for approval.",
+  "unsaid": null
+ },
+ "01c10fe5-b962-4be5-9481-19de2b1f3e48": {
+  "verdict": "effects",
+  "evidence": "You have Truesight with a range of 60 feet.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "truesight",
+    "feet": 60
+   }
+  ]
+ },
+ "10da62ce-d4a5-4ff8-a9c3-aadfc076343c": {
+  "verdict": "none",
+  "evidence": "When you use your Shadow Traveler trait or cast misty step, you have advantage on the next attack you make before the end of your turn.",
+  "unsaid": null
+ },
+ "16816fa9-6718-4ebc-bb84-7587eb6280c2": {
+  "verdict": "effects",
+  "evidence": "You have advantage on saving throws against effects that cause you to suffer a level of exhaustion.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Exhaustion"
+     ]
+    },
+    "mode": "advantage"
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "death_save"
+    },
+    "mode": "advantage"
+   }
+  ]
+ },
+ "22f62799-62af-40c9-ad78-12e098a278d0": {
+  "verdict": "not_simple",
+  "evidence": "When a giant attacks you, any critical hit from it against you becomes a normal hit.",
+  "unsaid": null
+ },
+ "3c460b6b-2715-4677-8a82-6f5a2ffb3448": {
+  "verdict": "not_simple",
+  "evidence": "If actively seeking signs of a cult or dark following, you have an easier time locating and decoding the signs or social interactions that signify cult activity, gaining advantage on any ability checks to discover such details.",
+  "unsaid": null
+ },
+ "405af025-4b53-4d28-9657-8d7910e992e5": {
+  "verdict": "none",
+  "evidence": "You can survive on 1 gallon of water in hot conditions (or 1/2 gallon in normal conditions) without being forced to make Constitution saving throws, and you are considered naturally adapted to hot climates.",
+  "unsaid": null
+ },
+ "583789a3-3beb-4453-b057-90fac3357c07": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on attack rolls against a creature you are grappling.",
+  "unsaid": null
+ },
+ "5f42e1ea-860f-4317-8d5a-6c0a71186068": {
+  "verdict": "none",
+  "evidence": "When you cast a spell that deals cold damage, you gain resistance to cold damage until the start of your next turn.",
+  "unsaid": null
+ },
+ "64537813-63f8-4743-9fd0-ea94ab8f8422": {
+  "verdict": "not_simple",
+  "evidence": "You have Advantage on attack rolls against a creature Grappled by you.",
+  "unsaid": null
+ },
+ "75356655-4184-4b07-a9d5-18805ea30c10": {
+  "verdict": "not_simple",
+  "evidence": "The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.",
+  "unsaid": null
+ },
+ "76384d39-6832-4bca-b886-cd77de29929d": {
+  "verdict": "effects",
+  "evidence": "When you roll Initiative, you can add your Proficiency Bonus to the roll.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "initiative"
+    },
+    "add": [
+     {
+      "kind": "proficiency"
+     }
+    ]
+   }
+  ]
+ },
+ "7a2ab749-efd3-4b28-b2e4-741da188abc0": {
+  "verdict": "none",
+  "evidence": "You and one animal under your care can each carry additional Supply equal to your proficiency bonus.",
+  "unsaid": null
+ },
+ "863ae603-68e3-46f2-b144-9bf46c705b4a": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on Intelligence (Investigation) and Wisdom (Insight) checks to notice and discern hidden messages of a visual nature, such as the runes of a magic trap or the subtle hand signals passing between two individuals.",
+  "unsaid": null
+ },
+ "96748ce8-5c42-459d-823e-043517c59390": {
+  "verdict": "none",
+  "evidence": "As an action, you can howl to summon a wolf to assist you.",
+  "unsaid": null
+ },
+ "a59aa259-31c0-482a-977a-992ebf6c33e3": {
+  "verdict": "none",
+  "evidence": "You can have only one hunting companion at a time.",
+  "unsaid": null
+ },
+ "ae4ab895-828b-4a93-990e-4d8abf021974": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on Wisdom (Survival) checks made to track a creature you have seen in the past 24 hours.",
+  "unsaid": null
+ },
+ "b315eed7-751c-499f-995f-640ffce0edbf": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on Strength (Athletics) and Dexterity (Acrobatics) checks you make to escape from being grappled or restrained as long as you are being grappled or restrained by nonmagical vegetation or a beast's action such as a giant frog's bite or a spider's web.",
+  "unsaid": null
+ },
+ "bd92b787-8cc8-427e-9783-8e3b19b7540c": {
+  "verdict": "none",
+  "evidence": "When you buy a trade good and sell it elsewhere to a community in need of that good, you gain a 10% bonus to its sale price for every 100 miles between the buy and sell location (maximum of 50%).",
+  "unsaid": null
+ },
+ "d3166783-cd9a-49a2-9c3e-edcb9e58b758": {
+  "verdict": "none",
+  "evidence": "When you score a critical hit on a ranged attack roll, you can stun the target until the start of your next turn instead of doubling the damage.",
+  "unsaid": null
+ },
+ "e0b9bcae-7980-44f2-9750-ac169a9355f8": {
+  "verdict": "none",
+  "evidence": "When you navigate while traveling, pursuers have disadvantage on checks made to track your group.",
+  "unsaid": null
+ },
+ "eef52c69-a8ef-4f75-bf45-713be9ce579b": {
+  "verdict": "none",
+  "evidence": "While in a city, once per day you can find an NPC who can make an Intelligence check with a +10 bonus to recall a fact.",
+  "unsaid": null
+ },
+ "ef02985f-8adc-4f24-825b-381c197703f1": {
+  "verdict": "none",
+  "evidence": "If you don't perform a visible action, speak or be spoken to, or otherwise have attention drawn to you for at least 1 minute, creatures nearby have trouble remembering you are even in the room.",
+  "unsaid": null
+ },
+ "ef92bac0-4f18-4960-928d-ad679b592383": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on any saving throws triggered by ingesting an alcoholic or dangerous substance.",
+  "unsaid": null
+ },
+ "f33a1e79-e22a-4e85-838c-f95bcf0e13a4": {
+  "verdict": "not_simple",
+  "evidence": "While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant.",
+  "unsaid": "only in dim light or darkness"
+ }
+}
