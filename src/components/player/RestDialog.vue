@@ -166,11 +166,25 @@
       />
     </div>
   </AppModal>
+
+  <!-- What the rest gave back to the magic items carried: the rest is taken (and this dialog closed) before the server says. -->
+  <AppModal :open="recharged !== undefined && recharged.length > 0" size="sm" @close="$emit('doneRecharged')">
+    <ModalHeader title="Items recharged" :icon="IconWand" tone="primary" />
+    <ul class="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-1 text-body text-foreground">
+      <li v-for="row in recharged" :key="row.id" class="flex items-center gap-1.5">
+        <span class="text-elven-green">✓</span> {{ formatItemRecharged(row) }}
+      </li>
+    </ul>
+    <div class="flex shrink-0 justify-end gap-2 px-5 pb-5">
+      <AppButton variant="primary" size="sm" label="Done" @click="$emit('doneRecharged')" />
+    </div>
+  </AppModal>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { IconMoon, IconSun } from '@/lib/icons';
+import { IconMoon, IconSun, IconWand } from '@/lib/icons';
+import { formatItemRecharged, type ItemRecharged } from "@/rules/items/itemRules";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
@@ -191,6 +205,8 @@ const props = defineProps<{
   member: PartyMember;
   mode: "short" | "long" | null;
   effectiveSpellSlots: { level: number; max: number; used: number }[];
+  /** What the rest gave back to carried magic items, once it has been taken; nothing to show when empty or absent. */
+  recharged?: ItemRecharged[];
 }>();
 
 // The edition decides how much a short rest gives back.
@@ -201,6 +217,8 @@ const { rules: wildShapeRules } = useWildshapeDruid(
 
 const emit = defineEmits<{
   close: [];
+  /** The list of recharged items has been read. */
+  doneRecharged: [];
   /**
    * What the rest changes on the character, the hit dice rolled by class row id (a short rest; none on a long one), and how much it
    * heals. The hit points themselves are worked out once the rest is taken: it can move a tracker that changes the maximum.

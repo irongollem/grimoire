@@ -32,7 +32,7 @@ end;
 $$;
 revoke all on function private.roll_dice(text) from public;
 
--- What each carried item with spent charges gets back on this rest: [{ "id", "name", "regained", "left" }], and the rows
+-- What each carried item with spent charges gets back on this rest: [{ "id", "name", "regained", "left", "max" }], and the rows
 -- updated. An item the character does not carry, one that is full, or one whose recharge another rest gives, is untouched.
 create or replace function private.recharge_carried_items(p_member_id uuid, p_rest text) returns jsonb
 language plpgsql volatile
@@ -60,7 +60,7 @@ begin
     v_back := case when r.recharge ->> 'regain' = 'all' then r.max - r.had else private.roll_dice(r.recharge ->> 'regain') end;
     v_left := least(r.max, r.had + greatest(v_back, 0));
     update public.party_inventory set current_charges = case when v_left >= r.max then null else v_left end where id = r.id;
-    v_out := v_out || jsonb_build_array(jsonb_build_object('id', r.id, 'name', r.name, 'regained', v_left - r.had, 'left', v_left));
+    v_out := v_out || jsonb_build_array(jsonb_build_object('id', r.id, 'name', r.name, 'regained', v_left - r.had, 'left', v_left, 'max', r.max));
   end loop;
   return v_out;
 end;

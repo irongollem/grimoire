@@ -116,10 +116,7 @@
           v-if="shown.requires_attunement"
           class="font-stat text-base text-primary italic"
         >
-          Requires attunement
-          <span v-if="shown.attunement_requirements"
-            >- {{ shown.attunement_requirements }}</span
-          >
+          {{ attunementText(shown.attunement_requirements) }}
         </div>
 
         <!-- Which items it comes on; picking one previews the item held on it -->
@@ -287,6 +284,7 @@
 </template>
 
 <script setup lang="ts">
+import { attunementText } from "@/lib/items/attunementText";
 import TagChip from "@/components/common/TagChip.vue";
 import TagChips from "@/components/common/TagChips.vue";
 import { ref, computed } from "vue";

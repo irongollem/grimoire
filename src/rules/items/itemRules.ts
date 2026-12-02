@@ -255,3 +255,22 @@ export function parseItemBases(value: unknown): ParsedItemBases {
   if (errors.length > 0) return { value: null, errors };
   return { value: { ...(value.name === undefined ? {} : { name: value.name as string }), items }, errors };
 }
+
+/** What a rest gave back to one carried item (`take_spellcasting_rest` returns these as `items_recharged`). */
+export type ItemRecharged = { id: string; name: string; regained: number; left: number; max: number };
+
+/** The `items_recharged` of a rest, read from the rpc's untrusted json: the entries that read whole, in order. */
+export function parseItemsRecharged(value: unknown): ItemRecharged[] {
+  if (!isRecord(value) || !Array.isArray(value.items_recharged)) return [];
+  return value.items_recharged.flatMap((row: unknown) => {
+    if (!isRecord(row) || typeof row.id !== "string" || typeof row.name !== "string") return [];
+    if (!isInt(row.regained, 0, 100000) || !isInt(row.left, 0, 100000) || !isInt(row.max, 1, 100000)) return [];
+    return [{ id: row.id, name: row.name, regained: row.regained, left: row.left, max: row.max }];
+  });
+}
+
+/** "+4 charges (6 left)", or "full" once it is back at its maximum: what one item got back. */
+export function formatItemRecharged(row: ItemRecharged): string {
+  if (row.left >= row.max) return `${row.name}: full`;
+  return `${row.name}: +${row.regained} ${row.regained === 1 ? "charge" : "charges"} (${row.left} left)`;
+}

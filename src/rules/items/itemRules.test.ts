@@ -1,6 +1,6 @@
 import { MONSTER_TYPES } from "../../types/monster.types";
 import { describe, expect, it } from "vitest";
-import { formatItemRecharge, itemRechargeProblem, itemSpellIds, parseItemArmor, parseItemBases, parseItemMechanics, parseItemRecharge } from "./itemRules";
+import { formatItemRecharge, formatItemRecharged, itemRechargeProblem, itemSpellIds, parseItemArmor, parseItemBases, parseItemMechanics, parseItemRecharge } from "./itemRules";
 
 describe("parseItemArmor", () => {
   it("reads body armour with all its parts, and a shield", () => {
@@ -219,5 +219,21 @@ describe("formatItemRecharge", () => {
     [{ when: "dusk", regain: "1d4", destroy_on_last: true }, "Regains 1d4 at dusk, and may be destroyed on the last charge"],
   ] as const)("writes %j as %s", (recharge, text) => {
     expect(formatItemRecharge(recharge)).toBe(text);
+  });
+});
+
+describe("parseItemsRecharged", () => {
+  // Bug caught: a malformed row from the rpc rendering as "undefined: +undefined charges".
+  // Bug caught: a flask back at its maximum read "+3 charges (3 left)" instead of saying it is full.
+  it("formatItemRecharged says full once an item is back at its maximum", () => {
+    expect(formatItemRecharged({ id: "f", name: "Breath Flask", regained: 3, left: 3, max: 3 })).toBe("Breath Flask: full");
+    expect(formatItemRecharged({ id: "w", name: "Wand", regained: 4, left: 6, max: 7 })).toBe("Wand: +4 charges (6 left)");
+  });
+
+  it("keeps the rows that read whole and drops the rest", async () => {
+    const { parseItemsRecharged } = await import("./itemRules");
+    expect(parseItemsRecharged({ items_recharged: [{ id: "a", name: "Wand", regained: 2, left: 5, max: 7 }, { id: "b", name: "Rod", regained: "x", left: 1 }, null] })).toEqual([{ id: "a", name: "Wand", regained: 2, left: 5, max: 7 }]);
+    expect(parseItemsRecharged(undefined)).toEqual([]);
+    expect(parseItemsRecharged({})).toEqual([]);
   });
 });

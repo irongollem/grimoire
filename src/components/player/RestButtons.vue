@@ -32,7 +32,9 @@
     :member="member"
     :mode="restDialog"
     :effective-spell-slots="member.spell_slots"
+    :recharged="recharged"
     @close="restDialog = null"
+    @done-recharged="recharged = []"
     @confirm="onRestConfirm"
   />
 
@@ -53,6 +55,7 @@ import { d20Subject } from "@/rules/d20";
 import { effectPrompts, type EffectPrompt } from "@/rules/effectPrompts";
 import { useTakeSpellcastingRest, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
+import { parseItemsRecharged, type ItemRecharged } from "@/rules/items/itemRules";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 
 // The member is read again before a rest's saves are asked for (a rest moves a tracker, and a tracker decides what applies), so the
@@ -71,6 +74,7 @@ const { mutateAsync: takeSpellcastingRest } = useTakeSpellcastingRest();
 const toast = useToast();
 const resting = ref(false);
 const restDialog = ref<"short" | "long" | null>(null);
+const recharged = ref<ItemRecharged[]>([]);
 
 /** Opens the saves the rest calls for, when it calls for any: what a character's features, conditions and table rules hold for this rest. */
 async function askRestSaves(rest: "short" | "long") {
@@ -111,7 +115,7 @@ async function onRestConfirm(update: PartyMemberUpdate, hitDice: Record<string, 
     // The rest comes first: it spends the hit dice and refuses what is not there, and the healing they rolled is written only
     // once it has succeeded (a refused die must not still heal). spell_slots/resources_used are restored server-side too, and
     // RestDialog does not emit them: `update` carries only non-spell fields.
-    await takeSpellcastingRest({ partyMemberId: props.member.id, rest, hitDice });
+    recharged.value = parseItemsRecharged(await takeSpellcastingRest({ partyMemberId: props.member.id, rest, hitDice }));
   } catch (e) {
     toast.error(toast.fromError(e, "Couldn't finish the rest."));
     resting.value = false;

@@ -393,6 +393,26 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
   // The spells an item casts are named in its rules (#1403): the panel reads them from `mechanics.spells`.
   const wandOfFly = { id: "wand-1", name: "Wand of Flight", item_type: "wand", charges: null, mechanics: { spells: [{ spell_id: "srd_srd_fly", cost: 1 }] } };
 
+  // Bug caught: a cast button that hides what the cast costs, so a 5-charge Fireball reads like a 1-charge one.
+  it("shows the cost on the Cast button and spends that many charges", async () => {
+    mocks.spells = [spell({ concentration: false })];
+    const wand = { ...wandOfFly, charges: 7, mechanics: { spells: [{ spell_id: "srd_srd_fly", cost: 3 }] } };
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1", current_charges: 7 }), { vaultItem: wand });
+    await findButton(wrapper, "Cast · 3 charges").trigger("click");
+    await flushPromises();
+    expect(mocks.updateItem).toHaveBeenCalledWith({ id: "inv-1", update: { current_charges: 4 } });
+  });
+
+  // Bug caught: a Cast button that stays live with fewer charges than the cast costs.
+  it("disables Cast, and says why, when fewer charges are left than it costs", () => {
+    mocks.spells = [spell({ concentration: false })];
+    const wand = { ...wandOfFly, charges: 7, mechanics: { spells: [{ spell_id: "srd_srd_fly", cost: 3 }] } };
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1", current_charges: 2 }), { vaultItem: wand });
+    const button = findButton(wrapper, "Cast · 3 charges");
+    expect(button.props("disabled")).toBe(true);
+    expect(button.props("tooltip")).toBe("Needs 3 charges, 2 left");
+  });
+
   // Bug caught: a spell cast from an item putting its effect on nobody, because only the spell lists asked.
   it("puts what the spell does on somebody, from its carrier", async () => {
     mocks.spells = [spell({ concentration: false })];
