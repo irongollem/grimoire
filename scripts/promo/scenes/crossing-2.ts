@@ -8,7 +8,7 @@ const { on, lookAt, drawn, k } = stage({ k: 1.72, push: PUSH, loop: LOOP });
 const PICK = 4.0;
 const SLIDE = 7.2;
 // Measured on the painted plate: the dent's middle is (502, 1132) and 262 wide; the stone beyond it, taken off this copy
-// of the plate (`crs2-plate-cleared`), lay at (532, 1005), 185 wide. The stone's picture is 1071 of its 1254 pixels wide.
+// of the plate (`crs2-plate-cleared-2`, repainted so no odd patch is left where it was), lay at (532, 1005), 185 wide. The stone's picture is 1071 of its 1254 pixels wide.
 const stone = { kind: "layer", src: "crs2-stone.png", depth: 1, anchor: { x: 621 / 1254, y: 690 / 1254 } } as const;
 
 export const crossing2: ReelScene = {
@@ -28,7 +28,7 @@ export const crossing2: ReelScene = {
   captionAt: [10.7, 13.5],
   coverAt: 5.5,
   stack: [
-    { kind: "layer", id: "plate", src: "crs2-plate-cleared.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: drawn },
+    { kind: "layer", id: "plate", src: "crs2-plate-cleared-2.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: drawn },
     // The next one slides up to fill the gap it left.
     {
       ...stone,
