@@ -57,6 +57,14 @@ describe("spell picks and grants", () => {
       "Spells: 1st-level spells from the Cleric, Druid or Wizard lists, castable once per long rest without a slot, 2 each time",
     ]);
   });
+  it("names the schools and an open list (Fey Touched)", () => {
+    const groups = summarizeMechanics({
+      choices: [choice({ kind: "spell", lists: [], level: 1, free_cast: true, schools: ["divination", "enchantment"] })],
+    });
+    expect(groups[0].lines).toEqual([
+      "Spells: 1st-level divination or enchantment spells from any class's list, castable once per long rest without a slot, 2 each time",
+    ]);
+  });
   it("lists fixed grants", () => {
     expect(summarizeMechanics({ grants: { skills: ["arcana"], tools: ["Thieves' Tools"], languages: ["Elvish"] } })).toEqual([
       { heading: "Proficiency", lines: ["Skills: arcana", "Tools: Thieves' Tools", "Languages: Elvish"] },

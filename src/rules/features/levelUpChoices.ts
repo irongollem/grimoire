@@ -357,7 +357,7 @@ export interface OptionContext {
   /** The Warlock's Pact Boon, when known; absent means pact prerequisites are not checked. */
   pactBoon?: string | null;
   /** Readable spells a spell pick draws from; `classes` null means the spell names no class list. */
-  spells: readonly { id: string; name: string; level: number; classes: readonly string[] | null }[];
+  spells: readonly { id: string; name: string; level: number; school?: string; classes: readonly string[] | null }[];
   /** The variant of the feature whose choice is being asked ("Wizard" for Magic Initiate (Wizard)); null when it has none. */
   spellListVariant: string | null;
 }
@@ -380,9 +380,12 @@ export function resolveSpellLists(pick: Extract<ChoicePick, { kind: "spell" }>, 
 
 function spellOptions(pick: Extract<ChoicePick, { kind: "spell" }>, ctx: OptionContext): ChoiceOption[] {
   const lists = resolveSpellLists(pick, ctx.spellListVariant).map((l) => l.toLowerCase());
+  const schools = pick.schools?.map((s) => s.toLowerCase());
   return ctx.spells
     .filter((sp) => sp.level === pick.level)
-    .filter((sp) => sp.classes !== null && sp.classes.some((c) => lists.includes(c.toLowerCase())))
+    // No lists named: any class's list, so a spell that names no class is on offer too.
+    .filter((sp) => lists.length === 0 || (sp.classes !== null && sp.classes.some((c) => lists.includes(c.toLowerCase()))))
+    .filter((sp) => schools === undefined || (sp.school !== undefined && schools.includes(sp.school.toLowerCase())))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((sp) => opt(sp.id, sp.name));
 }

@@ -65,7 +65,7 @@
     <div v-else-if="choice.pick.kind === 'spell'" class="flex flex-col gap-3">
       <div class="flex flex-col gap-2">
         <p class="text-caption text-muted-foreground">
-          Spell lists to draw from. With several, a feat's variant (like Magic Initiate (Wizard)) picks one; otherwise the player may choose from all of them.
+          Spell lists to draw from. With several, a feat's variant (like Magic Initiate (Wizard)) picks one; otherwise the player may choose from all of them. Tick none for any class's list.
         </p>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
           <AppCheckbox
@@ -80,6 +80,19 @@
         <div class="flex items-center gap-2">
           <AppInput v-model="newList" tone="card" size="body" placeholder="Another class, like a homebrew one" @keydown.enter.prevent="addList" />
           <AppButton class="shrink-0" variant="outline" size="sm" :icon="IconAdd" icon-size="xs" label="Add list" :disabled="newList.trim() === ''" @click="addList" />
+        </div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <p class="text-caption text-muted-foreground">Schools allowed (Fey Touched: divination and enchantment). Tick none for every school.</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
+          <AppCheckbox
+            v-for="s in SPELL_SCHOOLS"
+            :key="s"
+            :model-value="choice.pick.schools?.includes(s) === true"
+            :label="s.charAt(0).toUpperCase() + s.slice(1)"
+            label-role="caption"
+            @update:model-value="setPick(toggleSpellSchool(spellPick(), s, $event))"
+          />
         </div>
       </div>
       <MechField label="Spell level">
@@ -136,6 +149,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import { SKILLS } from "@/types/party.types";
+import { SPELL_SCHOOLS } from "@/types/spell.types";
 import type { SkillKey } from "@/types/party.types";
 import {
   FEAT_CATEGORIES,
@@ -157,6 +171,7 @@ import {
   setSpellLevel,
   spellListChoices,
   toggleSpellList,
+  toggleSpellSchool,
 } from "./mechanicsDraft";
 import { numbersFromStrings, stringsFromNumbers } from "./byLevelRows";
 import ByLevelTable from "./ByLevelTable.vue";

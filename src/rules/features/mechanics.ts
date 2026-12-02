@@ -1,5 +1,6 @@
 import type { AbilityKey } from "../characterCreation.ts";
 import type { SkillKey } from "../../types/party.types.ts";
+import { SPELL_SCHOOLS, type SpellSchool } from "../../types/spell.types.ts";
 import {
   ACTIVATIONS,
   FEAT_CATEGORIES,
@@ -494,9 +495,10 @@ function parsePick(value: unknown, path: string, errors: string[]): ChoicePick |
         errors.push(`${path}.lists: expected a list of class names`);
         return null;
       }
+      // Empty means any class's list; a blank or repeated name is still a mistake.
       const lists = uniqueNames(value.lists);
-      if (lists.length === 0 || lists.length !== value.lists.length) {
-        errors.push(`${path}.lists: expected at least one non-empty class name`);
+      if (lists.length !== value.lists.length) {
+        errors.push(`${path}.lists: expected non-empty, distinct class names`);
         return null;
       }
       if (typeof value.level !== "number" || !Number.isInteger(value.level) || value.level < 0 || value.level > 9) {
@@ -507,8 +509,21 @@ function parsePick(value: unknown, path: string, errors: string[]): ChoicePick |
         errors.push(`${path}.free_cast: expected true or false`);
         return null;
       }
+      let schools: SpellSchool[] | undefined;
+      if (value.schools !== undefined) {
+        const raw: unknown = value.schools;
+        const known = Array.isArray(raw)
+          ? raw.map((s) => (typeof s === "string" ? SPELL_SCHOOLS.find((k) => k === s.trim().toLowerCase()) : undefined))
+          : [];
+        const valid = known.filter((s): s is SpellSchool => s !== undefined);
+        if (!Array.isArray(raw) || raw.length === 0 || valid.length !== raw.length || new Set(valid).size !== valid.length) {
+          errors.push(`${path}.schools: expected a non-empty list of distinct spell schools (${SPELL_SCHOOLS.join(", ")})`);
+          return null;
+        }
+        schools = valid;
+      }
       // Absent reads as false, like every other "does not do that" flag.
-      return { kind: "spell", lists, level: value.level, free_cast: value.free_cast === true };
+      return { kind: "spell", lists, level: value.level, free_cast: value.free_cast === true, ...(schools ? { schools } : {}) };
     }
     default:
       errors.push(`${path}: unknown kind '${String(value.kind)}'`);

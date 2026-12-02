@@ -1,5 +1,6 @@
 import type { AbilityKey } from "../characterCreation.ts";
 import type { SkillKey } from "../../types/party.types.ts";
+import type { SpellSchool } from "../../types/spell.types.ts";
 import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 
 /**
@@ -306,9 +307,12 @@ export type ChoicePick =
    * A class feature's picks become spells of the granting class, always prepared
    * (Arcane Initiate: wizard cantrips that count as cleric cantrips); a feat's picks
    * are spells of the feat. `free_cast`: a levelled pick may be cast once per long
-   * rest without a slot (Magic Initiate).
+   * rest without a slot (Magic Initiate). An empty `lists` means any class's list
+   * (Fey Touched: "a 1st-level spell of the divination or enchantment school").
+   * `schools`, when given, keeps only spells of those schools (lower-case, as
+   * `library_spells.school` stores them); absent means every school.
    */
-  | { kind: "spell"; lists: string[]; level: number; free_cast: boolean };
+  | { kind: "spell"; lists: string[]; level: number; free_cast: boolean; schools?: SpellSchool[] };
 
 export type ChoiceCount =
   /** Every level that grants this feature asks for `amount` more (ASI at 4, 8, 12; Expertise at 1 and 6). */
