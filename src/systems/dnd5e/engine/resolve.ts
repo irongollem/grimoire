@@ -2,7 +2,6 @@ import type { RollMode } from "../dice/rollMode.ts";
 import {
   composeAc,
   composeAttacks,
-  composeAbilityScores,
   composeAutoCrit,
   composeBonus,
   composeCarrySize,
@@ -24,7 +23,7 @@ import {
 } from "./compose.ts";
 import { collectEffects } from "./collect.ts";
 import { conditionEffects } from "./conditionEffects.ts";
-import type { AbilityKey, D20Roll, PassiveEffect, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
+import type { D20Roll, PassiveEffect, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
 import type { EngineCondition, EngineContext, EngineSubject, SizeCategory } from "./subject.types.ts";
 
 /**
@@ -213,14 +212,6 @@ export function has(unlock: Unlock, subject: EngineSubject, ctx: EngineContext):
 /** The hit point maximum from the stored `base`: what its rules add, then what multiplies it. */
 export function resolveHpMax(subject: EngineSubject, ctx: EngineContext, base: number): Resolved<number> {
   return composeHpMax(own(subject, ctx), subject, base);
-}
-
-/**
- * The six scores from the `stored` ones: what the given effects set or raise (Amulet of Health, a Belt of Giant Strength),
- * each with the effects that moved it. `subject` answers each effect's `when`; `stored` is what it is built from, not read from it.
- */
-export function resolveAbilityScores(stored: Readonly<Record<AbilityKey, number>>, effects: readonly Sourced[], subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): Record<AbilityKey, Resolved<number>> {
-  return composeAbilityScores(stored, effects, subject, ctx.ruleset);
 }
 
 /**
