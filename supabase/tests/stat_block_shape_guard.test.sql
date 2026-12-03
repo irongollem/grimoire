@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(19);
 
 -- #1017: the old client lives on in installed PWAs for days after a release, and
 -- every stat block it saves would crash the new client. The write guard
@@ -69,6 +69,55 @@ select throws_ok(
   '23514',
   null,
   'an update that brings old prose back is refused too'
+);
+
+-- #1407: the typed defenses keep one shape whoever writes them. The plants that crashed the editor held the
+-- damage-defense shape in condition_immunities, written by the service role over REST.
+select throws_ok(
+  $$insert into public.monsters (id, user_id, name, monster_type, stat_block)
+    values ('10170000-0000-4000-8000-000000000020', '10170000-0000-4000-8000-000000000001', 'Cradlecup', 'plant',
+            '{"defenses": {"resistances": [], "immunities": [], "vulnerabilities": [],
+                           "condition_immunities": [{"types": ["blinded", "deafened"]}]}}'::jsonb)$$,
+  '23514', null,
+  'condition immunities in the damage-defense shape are refused'
+);
+
+select throws_ok(
+  $$update public.monsters set stat_block = jsonb_set(stat_block, '{defenses,resistances}', '["fire"]')
+     where id = '10170000-0000-4000-8000-000000000012'$$,
+  '23514', null,
+  'a damage resistance that is a bare name instead of {types} is refused'
+);
+
+select throws_ok(
+  $$update public.monsters set stat_block = jsonb_set(stat_block, '{defenses,immunities}', '[{"types": "poison"}]')
+     where id = '10170000-0000-4000-8000-000000000012'$$,
+  '23514', null,
+  'a damage immunity whose types is not an array is refused'
+);
+
+select throws_ok(
+  $$update public.monsters set stat_block = stat_block #- '{defenses,vulnerabilities}'
+     where id = '10170000-0000-4000-8000-000000000012'$$,
+  '23514', null,
+  'a defenses object missing one of its lists is refused'
+);
+
+select throws_ok(
+  $$update public.monsters set stat_block = jsonb_set(stat_block, '{defenses,notes}', '["damage from spells"]')
+     where id = '10170000-0000-4000-8000-000000000012'$$,
+  '23514', null,
+  'notes that are not text are refused'
+);
+
+-- Positive control: the well-formed shape, every list filled, still saves.
+select lives_ok(
+  $$update public.monsters set stat_block = jsonb_set(stat_block, '{defenses}',
+      '{"resistances": [{"types": ["fire"], "unless": ["magical"]}], "immunities": [{"types": ["poison"]}],
+        "vulnerabilities": [{"types": ["cold"], "note": "while wet"}], "condition_immunities": ["Blinded", "Charmed"],
+        "notes": "damage from spells"}')
+     where id = '10170000-0000-4000-8000-000000000012'$$,
+  'well-formed defenses with every list filled still save'
 );
 
 -- #1055: a save's conditions each carry their own end. The old shape (names plus
