@@ -1,4 +1,4 @@
-import { ref, type Ref } from "vue";
+import { getCurrentScope, onScopeDispose, ref, type Ref } from "vue";
 import { useParty } from "@/composables/party/useParty";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
@@ -104,11 +104,14 @@ export function useCastFromItem(hooks: CastFromItemHooks) {
   /** The damage waiting on the rider picker. The cast is suspended on it, so a scroll is only used up after the damage is rolled or cancelled. */
   const pendingDamage = ref<PendingCastDamage | null>(null);
 
+  /** Rolled or cancelled, the cast carries on: the charge or scroll is spent because the spell was cast (as a slot is on the Spells tab), and a cancel only skips the damage roll. */
   function settleDamage() {
     const pending = pendingDamage.value;
     pendingDamage.value = null;
     pending?.settle();
   }
+  // A panel that goes away with the picker open would leave the cast suspended for good (isCasting stuck, scroll never used up), so closing it settles it like a cancel.
+  if (getCurrentScope()) onScopeDispose(settleDamage);
 
   async function rollLine(dice: string, label: string, isDamage: boolean) {
     const parsed = parseExpression(dice);

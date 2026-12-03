@@ -45,6 +45,17 @@ describe("RunnerPcSpells damage riders (#1409)", () => {
     expect(picker.props("senderName")).toBe("Ayla");
   });
 
+  // Bug caught: the picker rolling and posting its own damage but never telling the DM's last-roll banner, which kept showing the previous roll.
+  it("tells the last-roll display about each damage the picker rolled, and closes the picker", async () => {
+    const w = mountSpells(entry({}), features([{ id: "r" }]));
+    await w.find(".trait-dmg-btn").trigger("click");
+    const results = [{ total: 7, label: "Fire Bolt", modifier: 0, breakdown: [], isCrit: false, isFumble: false }, { total: 4, label: "Fire Bolt 2", modifier: 0, breakdown: [], isCrit: false, isFumble: false }];
+    w.findComponent(SpellDamagePicker).vm.$emit("rolled", results);
+    await w.vm.$nextTick();
+    expect(w.emitted("damage-rolled")).toEqual(results.map((r) => [r]));
+    expect(w.findComponent(SpellDamagePicker).exists()).toBe(false);
+  });
+
   // Bug caught: the picker replacing the roll for everyone, so a PC with no rider can no longer roll damage.
   it("emits roll-spell as before when no rider is offered", async () => {
     const w = mountSpells(entry({}), features([]));

@@ -457,6 +457,20 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
     expect(wrapper.findComponent({ name: "SpellDamagePicker" }).exists()).toBe(false);
   });
 
+  // Bug caught: the picker told the level the item cast at (entry level 4 plus one extra charge = 5) or the entry's level, so a rider
+  // keyed to the spell's own level (2) was offered or withheld wrongly.
+  it("hands the picker the spell's own level, not the entry's or the level it is cast at", async () => {
+    mocks.spells = [spell({ level: 2, concentration: false, damage_rolls: [{ dice: "8d6", type: "fire" }] })];
+    mocks.riders = [{ id: "r" }];
+    const wand = { ...wandOfFly, charges: 7, mechanics: { spells: [{ spell_id: "srd_srd_fly", cost: 1, level: 4, upcast: true }] } };
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1", current_charges: 7 }), { vaultItem: wand });
+    await wrapper.findComponent({ name: "AppSelect" }).vm.$emit("update:modelValue", 1);
+    await findButton(wrapper, "Cast · 2 charges").trigger("click");
+    await flushPromises();
+    expect(mocks.startConcentration).not.toHaveBeenCalled();
+    expect(wrapper.findComponent({ name: "SpellDamagePicker" }).props("spellLevel")).toBe(2);
+  });
+
   // Bug caught: the picker shown to a carrier who holds no rider, adding a step to every item cast.
   it("shows no picker when the carrier holds no rider", async () => {
     mocks.spells = [spell({ concentration: false, damage_rolls: [{ dice: "8d6", type: "fire" }] })];

@@ -142,9 +142,9 @@ export function useRiderChoice(input: {
   );
 
   /** What the ticked riders take from each pool, summed. */
-  function costs(): Map<string, number> {
+  function costs(riders: OfferedRider[] = chosen.value): Map<string, number> {
     const tally = new Map<string, number>();
-    for (const entry of chosen.value) {
+    for (const entry of riders) {
       const cost = entry.rider.cost;
       if (cost?.kind === "uses") tally.set(cost.key, (tally.get(cost.key) ?? 0) + cost.amount);
     }
@@ -162,11 +162,11 @@ export function useRiderChoice(input: {
     return true;
   }
 
-  /** Pay for the ticked riders after the dice were thrown: the slot of a slot rider, then the uses. A failure toasts; the roll stands. */
-  async function spendCosts(): Promise<void> {
-    const slot = slotRiderPicked.value ? chosenSlot.value : null;
+  /** Pay for the ticked riders (or only `riders`, when some of them dealt no damage) after the dice were thrown: the slot of a slot rider, then the uses. A failure toasts; the roll stands. */
+  async function spendCosts(riders: OfferedRider[] = chosen.value): Promise<void> {
+    const slot = riders.some(isSlotRider) ? chosenSlot.value : null;
     // Read the tally before anything is spent, since spending changes what is payable.
-    const tally = costs();
+    const tally = costs(riders);
     if (slot) {
       try {
         await spendSlot.mutateAsync({

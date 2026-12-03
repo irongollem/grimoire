@@ -48,7 +48,7 @@
       :can-crit="makesAttackRoll(entry.spell)"
       :sender-name="senderName"
       :silent="silent"
-      @rolled="pendingDamage = null"
+      @rolled="onPickerRolled($event)"
       @cancel="pendingDamage = null"
     />
   </div>
@@ -87,6 +87,7 @@ import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
 import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
 import SpellDamagePicker from "@/components/features/SpellDamagePicker.vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import type { RollResult } from "@/lib/dice/dice";
 import type { SpellDamageLine } from "@/composables/spells/useSpellDamageRoll";
 import { spellShape } from "@/rules/features/resolve";
 import { attackAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
@@ -138,6 +139,12 @@ function openEffectResolution(entry: CharacterSpellEntry, castLevel = lastCastLe
 
 /** The spell whose damage waits on the rider picker, with the lines it will roll. */
 const pendingDamage = ref<{ entryId: string; lines: SpellDamageLine[] } | null>(null);
+
+/** The picker posts its own roll, so the DM's last-roll banner is told from its results, as the roll-spell path sets it; the last line stays shown. */
+function onPickerRolled(results: RollResult[]) {
+  pendingDamage.value = null;
+  for (const result of results) emit("damage-rolled", result);
+}
 
 function makesAttackRoll(spell: Spell): boolean {
   return spell.attack_type === "melee_spell" || spell.attack_type === "ranged_spell";
@@ -224,6 +231,7 @@ async function cast(entry: CharacterSpellEntry) {
 
 const emit = defineEmits<{
   "roll-spell": [spell: Spell];
+  "damage-rolled": [result: RollResult];
   "roll-d20": [ask: RunnerD20Ask];
   "roll-spell-save": [spell: Spell, dc: number];
 }>();

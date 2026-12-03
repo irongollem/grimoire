@@ -77,7 +77,7 @@
           <li v-for="reminder in reminders" :key="reminder">{{ reminder }}</li>
         </ul>
 
-        <SpellRiderChecklist v-if="member && features" ref="riders" :member="member" :features="features" :spell-level="spell.level" />
+        <SpellRiderChecklist v-if="member && features && hasDamage" ref="riders" :member="member" :features="features" :spell-level="spell.level" />
 
         <AppButton
           variant="primary"
@@ -105,6 +105,8 @@ import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useToast } from "@/composables/useToast";
 import { metamagicReminders, metamagicTargetBonus } from "@/rules/metamagicPolicy";
 import { useRuleset } from "@/composables/rules/useRuleset";
+import type { RiderChoice } from "@/composables/features/useRiderChoice";
+import type { OfferedRider } from "@/rules/features/characterFeatures";
 import SpellRiderChecklist from "@/components/spells/SpellRiderChecklist.vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import type { PartyMember } from "@/types/party.types";
@@ -204,6 +206,9 @@ watch([targetCount, outcomeOptions, instance], () => {
   });
 }, { immediate: true });
 
+// A healing-only phase has no damage for a rider to join, so it is offered none.
+const hasDamage = computed(() => castEffects.value.some((effect) => effect.phase === selectedPhase.value && effect.kind === "damage"));
+
 const phaseSummary = computed(() => {
   const effects = castEffects.value.filter((effect) => effect.phase === selectedPhase.value);
   if (!effects.length) return "No structured effects occur in this phase.";
@@ -220,6 +225,14 @@ const phaseSummary = computed(() => {
 
 function phaseLabel(phase: StructuredSpellEffect["phase"]): string {
   return ({ cast: "On cast", impact: "Impact", turn_start: "Start of turn", turn_end: "End of turn", repeat: "Repeat" })[phase];
+}
+
+/** The damage parts of these ticked riders (a flat 0 adds nothing), read through the choice so they match what the checklist shows. */
+function ridersParts(choice: RiderChoice, entries: OfferedRider[]): { dice: string }[] {
+  return entries.flatMap((entry) => {
+    const dice = choice.expressionOf(entry);
+    return dice && choice.flatOf(entry) !== 0 ? [{ dice }] : [];
+  });
 }
 
 async function resolveSelectedPhase() {
@@ -248,15 +261,28 @@ async function resolveSelectedPhase() {
     // One roll per distinct group, shared by every target in it (PHB 2014 "Damage Rolls").
     const shared = new Map<string, { total: number; breakdown: ReturnType<typeof rollParsed>["breakdown"]; modifier: number }>();
     const groups = groupSpellRolls(resolved);
-    // The ticked riders add to the first damage group's one roll, so every target in it takes them with its multiplier.
-    const choice = riders.value?.choice ?? null;
+    // A rider that always applies joins the first damage group's one roll, so every target in it takes it with its multiplier. A once-per-turn
+    // rider, or one limited to creature types (`against`), lands on one target only, as the server deals it (resolve.ts castSpell).
+    const choice = hasDamage.value ? (riders.value?.choice ?? null) : null;
     if (choice && !choice.payable()) return;
     const riderGroup = choice && choice.chosen.value.length > 0 ? groups.find((g) => g.entries[0].effect.kind === "damage") : undefined;
+    const isTargeted = (entry: OfferedRider): boolean => entry.rider.once_per_turn || entry.rider.against !== undefined;
+    const sharedRiders = choice && riderGroup ? choice.chosen.value.filter((entry) => !isTargeted(entry)) : [];
+    const targetedRiders = choice && riderGroup ? choice.chosen.value.filter(isTargeted) : [];
+    // Throws one expression: the player's own dice, thrown or digital. A flat amount has none to throw, and the prompt has no d3 or subtracted
+    // die, so an expression it cannot hold whole is rolled here. Posted per target below, so the roll itself is silent. Null when the prompt closed.
+    const throwDice = async (parsed: NonNullable<ReturnType<typeof parseExpression>>, modifier: number, label: string) => {
+      const counts = parsedToCounts(parsed.terms);
+      const held = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+      return held === 0 || parsed.terms.some((t) => t.count < 0) || held !== parsed.terms.reduce((sum, t) => sum + t.count, 0)
+        ? rollParsed({ ...parsed, modifier })
+        : await promptRoll({ counts, modifier, label, isDamage: true, silent: true });
+    };
     for (const group of groups) {
       const parsed = parseExpression(group.dice);
       if (!parsed) throw new Error(`Unsupported dice expression: ${group.dice}`);
       if (group === riderGroup && choice) {
-        for (const part of choice.chosenParts.value) {
+        for (const part of ridersParts(choice, sharedRiders)) {
           const extra = parseExpression(part.dice);
           if (!extra) throw new Error(`Unsupported dice expression: ${part.dice}`);
           parsed.terms.push(...extra.terms);
@@ -265,21 +291,51 @@ async function resolveSelectedPhase() {
       }
       const abilityModifier = group.modifier === "spellcasting_ability" ? spellcastingModifier : (group.modifier ?? 0);
       const modifier = parsed.modifier + abilityModifier;
-      const counts = parsedToCounts(parsed.terms);
-      // The player's own dice, thrown or digital. A flat amount has none to throw, and the prompt has no d3 or subtracted
-      // die, so an expression it cannot hold whole is rolled here. Posted per target below, so the roll itself is silent.
-      const held = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
-      const rolled = held === 0 || parsed.terms.some((t) => t.count < 0) || held !== parsed.terms.reduce((sum, t) => sum + t.count, 0)
-        ? rollParsed({ ...parsed, modifier })
-        : await promptRoll({ counts, modifier, label: `${spell.name}: ${group.dice}`, isDamage: true, silent: true });
+      const rolled = await throwDice(parsed, modifier, `${spell.name}: ${group.dice}`);
       // A prompt closed without faces resolves nothing: no target is told half of the spell.
       if (rolled === null) return;
       shared.set(group.key, { total: rolled.total, breakdown: rolled.breakdown, modifier });
     }
-    // Paid after the dice were thrown, never before: a closed prompt above returned without costing anything.
-    if (choice && riderGroup) await choice.spendCosts();
+    // The first target of the rider's group that takes damage from it, in target order; none, and the rider is not rolled at all.
+    const damaged = riderGroup === undefined
+      ? []
+      : riderGroup.entries.filter((entry) => entry.effect.kind === "damage" && entry.effect.multiplier > 0).sort((a, b) => Number(a.targetId) - Number(b.targetId));
+    const landing = damaged[0];
+    const targetedLines: Array<{ total: number; label: string; modifier: number; breakdown: ReturnType<typeof rollParsed>["breakdown"]; isCrit: boolean }> = [];
+    if (choice && riderGroup && landing) {
+      const target = names.get(landing.targetId) ?? landing.targetId;
+      const isCrit = outcomes[landing.targetId] === "critical_hit";
+      for (const entry of targetedRiders) {
+        const parts = ridersParts(choice, [entry]);
+        if (parts.length === 0) continue;
+        const parsed = parseExpression(parts[0].dice);
+        if (!parsed) throw new Error(`Unsupported dice expression: ${parts[0].dice}`);
+        for (const part of parts.slice(1)) {
+          const extra = parseExpression(part.dice);
+          if (!extra) throw new Error(`Unsupported dice expression: ${part.dice}`);
+          parsed.terms.push(...extra.terms);
+          parsed.modifier += extra.modifier;
+        }
+        // A critical hit doubles the dice, never the flat bonus, as it does the group's own.
+        if (isCrit) parsed.terms.push(...parsed.terms.map((term) => ({ ...term })));
+        const rolled = await throwDice(parsed, parsed.modifier, `${spell.name}: ${entry.rider.label}`);
+        if (rolled === null) return;
+        const damageType = damageTypeOverride ?? entry.rider.damage_type ?? landing.effect.damageType;
+        targetedLines.push({
+          total: Math.floor(rolled.total * landing.effect.multiplier),
+          label: `${spell.name} · ${target}: damage${damageType ? ` (${damageType})` : ""} + ${entry.rider.label}${landing.effect.multiplier === 0.5 ? " · successful save, half" : ""}`,
+          modifier: parsed.modifier, breakdown: rolled.breakdown, isCrit,
+        });
+      }
+    }
+    // Paid after the dice were thrown, and only for a rider that dealt damage: a closed prompt returned above without costing anything, and a
+    // rider no target took damage from was never rolled.
+    if (choice) {
+      const paid = [...(riderGroup && damaged.length > 0 ? sharedRiders : []), ...(landing ? targetedRiders.filter((entry) => ridersParts(choice, [entry]).length > 0) : [])];
+      if (paid.length > 0) await choice.spendCosts(paid);
+    }
     // The chat line names what joined the roll, as every other spell roll does ("… + Potent Spellcasting").
-    const riderNames = choice && riderGroup ? choice.chosen.value.map((entry) => ` + ${entry.rider.label}`).join("") : "";
+    const riderNames = riderGroup && damaged.length > 0 ? sharedRiders.map((entry) => ` + ${entry.rider.label}`).join("") : "";
     const groupOf = new Map<ResolvedSpellEffect, string>();
     for (const group of groups) for (const entry of group.entries) groupOf.set(entry, group.key);
     for (const entry of resolved) {
@@ -295,6 +351,9 @@ async function resolveSelectedPhase() {
       } else if (effect.condition || effect.description) {
         await sendFlavorMessage(`${target}: ${effect.condition ?? effect.description}`, spell.name).catch((e) => reportChatFailure(e, "post the effect to the chat"));
       }
+    }
+    for (const line of targetedLines) {
+      await sendRoll({ total: line.total, label: line.label, modifier: line.modifier, breakdown: line.breakdown, isCrit: line.isCrit, isFumble: false, isDamage: true }).catch((e) => reportChatFailure(e, "post the roll to the chat"));
     }
   } catch (error) {
     toast.error(toast.fromError(error));

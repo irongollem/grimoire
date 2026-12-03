@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { effectScope, ref } from "vue";
 import { castBlockedReason, castCost, maxExtraCharges, useCastFromItem } from "./useCastFromItem";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
@@ -278,6 +278,21 @@ describe("useCastFromItem: a spell rider on the damage (#1409)", () => {
     api.settleDamage();
     await done;
     expect(remove).toHaveBeenCalledWith("inv-1");
+  });
+
+  // Bug caught: the panel closing with the picker open left the cast suspended for good: isCasting stuck true, the scroll never used up.
+  it("finishes the cast when the owning scope goes away with the picker open", async () => {
+    const scope = effectScope();
+    const remove = vi.fn();
+    const api = scope.run(() => useCastFromItem({ charges: ref(7), save: vi.fn(), spend: vi.fn().mockResolvedValue(true), remove, features: holding([{ id: "r" }]) }))!;
+    const done = api.cast({ inventoryRow: inv(), item: wand({ item_type: "scroll", charges: null }), spell: fireball(), entry: { spell_id: "fb", cost: 0 } });
+    await vi.waitFor(() => expect(api.pendingDamage.value).not.toBeNull());
+    expect(api.isCasting.value).toBe(true);
+    scope.stop();
+    await done;
+    expect(api.isCasting.value).toBe(false);
+    expect(remove).toHaveBeenCalledWith("inv-1");
+    expect(api.pendingDamage.value).toBeNull();
   });
 
   // Bug caught: the picker replacing the roll for every carrier, so one with no rider can no longer roll damage.

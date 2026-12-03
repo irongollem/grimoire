@@ -474,4 +474,92 @@ describe("SpellEffectResolver feature riders (#1409)", () => {
     mocks.cancelled.value = false;
     expect(riderMocks.spend).not.toHaveBeenCalled();
   });
+
+  describe("a rider that lands on one target, and what it costs", () => {
+    const blessed: DamageRider = { label: "Blessed Strikes", dice: { kind: "fixed", expression: "1d4" }, applies_to: "spell", once_per_turn: true };
+    const foe: DamageRider = { ...blessed, label: "Favored Foe", once_per_turn: false, against: ["fiend"] };
+    const paidSurge: DamageRider = { ...surge, applies_to: "spell" };
+    const twoTargets = { ...reviewedSpell, level: 1 } as Spell;
+    const openWith = (features: CharacterFeatures, spell: Spell = twoTargets) => mount(SpellEffectResolver, {
+      props: { spell, castLevel: 1, characterLevel: 5, member, features },
+      attachTo: document.body,
+      global: { stubs: { Teleport: true, transition: false } },
+    });
+    const labels = () => mocks.sendRoll.mock.calls.map((c) => c[0].label as string);
+
+    // Bug caught: a once-per-turn rider joined the shared roll, so a two-target spell dealt Blessed Strikes to both.
+    it("deals a once-per-turn rider to the first damaged target only, rolled on its own and posted once", async () => {
+      const w = openWith(featuresOf(grant("cleric", blessed)));
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(mocks.rolls.mock.calls.map((c) => c[0].counts)).toEqual([{ 6: 2 }, { 4: 1 }]);
+      const riderLines = labels().filter((l) => l.includes("Blessed Strikes"));
+      expect(riderLines).toEqual(["Burning Test · Target 1: damage (fire) + Blessed Strikes"]);
+      expect(labels().filter((l) => l.startsWith("Burning Test · Target 2: damage (fire)") && !l.includes("Blessed"))).toHaveLength(1);
+    });
+
+    // Bug caught: an `against` rider joined the shared roll, so it reached every target whatever its creature type.
+    it("deals a rider limited to creature types to one target, not all", async () => {
+      const w = openWith(featuresOf(grant("ranger", foe)));
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(mocks.rolls).toHaveBeenCalledTimes(2);
+      expect(labels().filter((l) => l.includes("Favored Foe"))).toHaveLength(1);
+    });
+
+    // Bug caught: the targeted rider landing at full strength on a target that saved for half, as the server halves it.
+    it("halves the targeted rider's roll when its target saved for half", async () => {
+      const halfSpell = { ...twoTargets, effects: [damageEffect, { ...damageEffect, id: "base-save-half", outcome: "successful_save", multiplier: 0.5 }] } as Spell;
+      const w = openWith(featuresOf(grant("cleric", blessed)), halfSpell);
+      await w.get('select[aria-label="Target 1 outcome"]').setValue("successful_save");
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      const line = mocks.sendRoll.mock.calls.map((c) => c[0]).find((c) => (c.label as string).includes("Blessed Strikes"));
+      expect(line).toMatchObject({ total: 5, label: "Burning Test · Target 1: damage (fire) + Blessed Strikes · successful save, half" });
+    });
+
+    // Bug caught: moving every rider to the targeted path, so an always-applies one stopped reaching the second target.
+    it("still gives a rider that always applies to both targets, in the one shared roll", async () => {
+      const w = openWith(featuresOf(grant("evoker", potent)), { ...twoTargets, level: 0 } as Spell);
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(mocks.rolls).toHaveBeenCalledTimes(1);
+      expect(labels().filter((l) => l.endsWith("+ Potent Spellcasting"))).toHaveLength(2);
+    });
+
+    // Bug caught: a rider's use spent although no target took damage from it (every target unharmed), costing the player for nothing.
+    it("spends nothing, and rolls no targeted rider, when no target takes damage", async () => {
+      const harmless = { ...twoTargets, effects: [{ ...damageEffect, multiplier: 0 }] } as Spell;
+      const costlyOnce: DamageRider = { ...blessed, label: "Costly Strike", cost: { kind: "uses", key: "channel", amount: 1 } };
+      const w = openWith(featuresOf(grant("holy", paidSurge), grant("cleric", costlyOnce)), harmless);
+      for (const box of w.findAll('input[type="checkbox"]')) await box.setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(riderMocks.spend).not.toHaveBeenCalled();
+      expect(mocks.rolls).toHaveBeenCalledTimes(1);
+      expect(labels().some((l) => l.includes("Costly Strike"))).toBe(false);
+    });
+
+    // Bug caught: a rider paid for although ticked, when the shared roll it joined dealt damage but the targeted one never rolled; the shared one pays once.
+    it("pays a shared rider once when it dealt damage", async () => {
+      const w = openWith(featuresOf(grant("holy", paidSurge)));
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(riderMocks.spend).toHaveBeenCalledTimes(1);
+      expect(riderMocks.spend).toHaveBeenCalledWith({ key: "channel", amount: 1 });
+    });
+
+    // Bug caught: the rider checklist offered on a healing-only spell, where there is no damage for it to join.
+    it("offers no rider checklist for a phase with no damage", () => {
+      const healing = { ...twoTargets, effects: [{ ...damageEffect, kind: "healing", dice: "2d4", damageType: null }] } as Spell;
+      const w = openWith(featuresOf(grant("holy", paidSurge)), healing);
+      expect(w.find('input[type="checkbox"]').exists()).toBe(false);
+      expect(openWith(featuresOf(grant("holy", paidSurge))).find('input[type="checkbox"]').exists()).toBe(true);
+    });
+  });
 });
