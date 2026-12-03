@@ -12,6 +12,7 @@ declare
   b jsonb := new.stat_block;
   k text;
   l text;
+  bad text;
 begin
   if b is null or jsonb_typeof(b) <> 'object' then
     return new;
@@ -30,6 +31,39 @@ begin
     b := b || jsonb_build_object('defenses', jsonb_build_object(
       'resistances', '[]'::jsonb, 'immunities', '[]'::jsonb, 'vulnerabilities', '[]'::jsonb, 'condition_immunities', '[]'::jsonb
     ));
+  end if;
+
+  -- #1407: the typed defenses have one shape, whoever writes them. Each list is checked for being an array
+  -- before its elements are read, in separate steps: SQL does not promise to short-circuit an OR, and
+  -- jsonb_array_elements raises on a non-array.
+  foreach k in array array['resistances', 'immunities', 'vulnerabilities', 'condition_immunities'] loop
+    if jsonb_typeof(b -> 'defenses' -> k) is distinct from 'array' then
+      bad := k;
+    elsif k = 'condition_immunities' then
+      if exists (select 1 from jsonb_array_elements(b -> 'defenses' -> k) c where jsonb_typeof(c) <> 'string') then
+        bad := k;
+      end if;
+    elsif exists (
+      select 1 from jsonb_array_elements(b -> 'defenses' -> k) e
+       where case
+               when jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'types') is distinct from 'array' then true
+               else exists (select 1 from jsonb_array_elements(e -> 'types') t where jsonb_typeof(t) <> 'string')
+             end
+    ) then
+      bad := k;
+    end if;
+    if bad is not null then
+      raise exception 'This stat block''s defenses are malformed.'
+        using errcode = 'check_violation',
+              detail = case bad
+                when 'condition_immunities' then 'defenses.condition_immunities must be an array of condition names, such as ["Blinded", "Charmed"] (#1407).'
+                else format('defenses.%s must be an array of {"types": [damage type, ...]} objects (#1407).', bad)
+              end;
+    end if;
+  end loop;
+  if b -> 'defenses' ? 'notes' and jsonb_typeof(b -> 'defenses' -> 'notes') <> 'string' then
+    raise exception 'This stat block''s defenses are malformed.'
+      using errcode = 'check_violation', detail = 'defenses.notes must be text (#1407).';
   end if;
 
   foreach l in array array['special_abilities', 'actions', 'bonus_actions', 'reactions', 'legendary_actions', 'lair_actions'] loop
