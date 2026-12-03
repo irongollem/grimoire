@@ -396,6 +396,8 @@ export type FeatureMechanics = {
   replaces?: string;
   /** The class whose feature `replaces` names: the same key exists on several classes (`fighting-style`). Set together with `replaces`. */
   replaces_class?: string;
+  /** This row is one option of a fixed option set (an Artificer infusion), offered from this level of the class that asks. */
+  option_of?: { set: OptionSet; min_level: number };
 };
 
 /**

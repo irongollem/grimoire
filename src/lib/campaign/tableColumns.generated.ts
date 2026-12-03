@@ -72,7 +72,6 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   child_accounts: "adult_on child_user_id consent_version consented_at created_at login_name parent_user_id updated_at",
   class_choice_rest_resets: "choice_key created_at reset_action rest updated_at",
   class_features: "ability_increase ai_provenance campaign_id conceptual_key created_at description feat_category id kind mechanics name open5e_import prerequisite prerequisites provenance repeatable ruleset source source_document_key source_license source_record_key source_revision tags updated_at user_id",
-  class_option_texts: "campaign_id choice_key class_name created_at description id option_name updated_at user_id",
   class_ritual_policies: "class_name created_at ritual_style ruleset updated_at",
   class_spellcasting_policies: "cantrip_limit caster_type change_count change_timing class_name max_spell_level prepared_limit ruleset source_revision source_url",
   companions: "ac campaign_id combat_ready companion_type conditions created_at current_hp id max_hp name owner_party_member_id portrait_focal_point portrait_url size sort_order source_monster_id source_npc_id source_type speed stat_block updated_at user_id",

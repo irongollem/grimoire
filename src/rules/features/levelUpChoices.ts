@@ -5,7 +5,6 @@ import type { Json } from "../../types/database.generated.ts";
 import type { RulesetKey } from "../../types/ruleset.types.ts";
 import { SKILLS } from "../../types/party.types.ts";
 import type { SkillKey } from "../../types/party.types.ts";
-import { ARTIFICER_INFUSIONS } from "../../data/artificerInfusions.ts";
 import { BATTLE_MASTER_MANEUVER_NAMES } from "../../data/battleMasterManeuvers.ts";
 import { ELDRITCH_INVOCATIONS } from "../../data/eldritchInvocations.ts";
 import { FAVORED_ENEMIES_2014, FAVORED_TERRAINS_2014 } from "../../data/favoredEnemies.ts";
@@ -366,6 +365,8 @@ export interface OptionContext {
   metamagic: { name: string }[];
   wildShapeForms: { id: string; name: string }[];
   masteryWeapons: { name: string }[];
+  /** The Artificer infusions on offer (rows with `mechanics.option_of`), each from its own level; stored by row id. */
+  infusions: readonly { id: string; name: string; min_level: number }[];
   /** The Warlock's Pact Boon, when known; absent means pact prerequisites are not checked. */
   pactBoon?: string | null;
   /** Readable spells a spell pick draws from; `classes` null means the spell names no class list. */
@@ -449,7 +450,9 @@ function setOptions(set: OptionSet, ctx: OptionContext): ChoiceOption[] {
     case "wild_shape_form":
       return ctx.wildShapeForms.map((f) => opt(f.id, f.name));
     case "artificer_infusion":
-      return ARTIFICER_INFUSIONS.map((i) => opt(i.name, i.name, ctx.classLevel < i.min_level ? `Level ${i.min_level}` : null));
+      return [...ctx.infusions]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((i) => opt(i.id, i.name, ctx.classLevel < i.min_level ? `Level ${i.min_level}` : null));
   }
 }
 

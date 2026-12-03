@@ -108,10 +108,24 @@ const scores = { str: 12, dex: 12, con: 10, int: 10, wis: 10, cha: 10 };
 const ctx = (over: Partial<OptionContext> = {}): OptionContext => ({
   ruleset: "2024", className: "Fighter", classLevel: 4, characterLevel: 4, abilityScores: scores, skills: {},
   canCastSpells: false, armorProficiencies: new Set(), hasFightingStyleFeature: false, existing: [], takenFeatIds: [],
-  feats: [], metamagic: [], wildShapeForms: [], masteryWeapons: [], spells: [], spellListVariant: null, ...over,
+  feats: [], metamagic: [], wildShapeForms: [], masteryWeapons: [], infusions: [], spells: [], spellListVariant: null, ...over,
 });
 
 describe("optionsFor", () => {
+  // Bug: infusions stored by name (or offered ungated), so a rename breaks the pick and a level-2 Artificer could take
+  // a level-6 infusion. TCoE: each infusion names the Artificer level it needs. App convention: stored as the row id.
+  it("offers each infusion by row id, name-sorted, locked below its own level", () => {
+    const infusions = [
+      { id: "id-b", name: "Replicate Magic Item", min_level: 2 },
+      { id: "id-a", name: "Homunculus Servant", min_level: 6 },
+    ];
+    const options = optionsFor({ kind: "option", set: "artificer_infusion" }, ctx({ className: "Artificer", classLevel: 2, infusions }));
+    expect(options).toEqual([
+      { value: "id-a", label: "Homunculus Servant", unavailable: "Level 6" },
+      { value: "id-b", label: "Replicate Magic Item", unavailable: null },
+    ]);
+  });
+
   // SRD 5.1 "Paladin" Fighting Style: Defense, Dueling, Great Weapon Fighting, Protection (no Archery)
   it("a Paladin's 2014 fighting styles exclude Archery", () => {
     const options = optionsFor({ kind: "option", set: "fighting_style" }, ctx({ ruleset: "2014", className: "Paladin" }));

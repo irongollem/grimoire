@@ -74,7 +74,7 @@ describe("live sync registries", () => {
     const rung = [
       "calendar_events", "campaign_enabled_sources", "campaign_invites", "campaign_members", "campaign_messages",
       "campaign_rules", "campaign_sessions", "campaign_tile_packs", "character_content_reviews", "character_memorials",
-      "class_features", "class_option_texts", "companions", "crafting_recipes", "custom_classes", "custom_subclasses",
+      "class_features", "companions", "crafting_recipes", "custom_classes", "custom_subclasses",
       "deities", "discovered_monsters", "dm_note_touches", "downtime_deck_backs", "downtime_draws", "downtime_grants",
       "downtime_outcomes", "dungeon_features", "dungeon_maps", "encounter_state", "encounters", "entity_mentions",
       "entity_notes", "factions", "factions_player", "item_entries", "items", "kin_links",

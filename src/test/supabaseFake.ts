@@ -119,7 +119,8 @@ function clone<T>(value: T): T {
 /** A column, or a path into a json column the way PostgREST writes it (`class_choices->starting_grants`). */
 function cell(row: FakeRow, column: string): unknown {
   let value: unknown = row;
-  for (const part of column.split("->")) {
+  // `->>` (the same path read as text) walks the same keys as `->`.
+  for (const part of column.replace("->>", "->").split("->")) {
     value = typeof value === "object" && value !== null ? (value as FakeRow)[part] : undefined;
   }
   return value;
@@ -365,7 +366,7 @@ class FakeQuery implements PromiseLike<FakeResult> {
   }
 
   eq(column: string, value: unknown): this {
-    return this.filter("eq", column, value, (row) => present(row[column]) && row[column] === value);
+    return this.filter("eq", column, value, (row) => present(cell(row, column)) && cell(row, column) === value);
   }
 
   /** `match({ a: 1, b: 2 })`: every pair must be equal, like chained `eq`. */

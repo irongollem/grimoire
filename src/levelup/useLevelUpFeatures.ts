@@ -1,5 +1,5 @@
 import { computed, type ComputedRef, type Ref } from "vue";
-import { useAllFeatures, useFeaturesByIds } from "@/composables/rules/useFeatures";
+import { useAllFeatures, useFeaturesByIds, useOptionSetRows } from "@/composables/rules/useFeatures";
 import { useSwapCandidates } from "@/composables/rules/useSwapCandidates";
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import { useWildShapeCandidates } from "@/composables/monsters/useWildShapeCandidates";
@@ -226,6 +226,11 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
     () => ({ enabled: needsForms.value }),
   );
 
+  const needsInfusions = computed(() =>
+    due.value.some((d) => d.choice.pick.kind === "option" && d.choice.pick.set === "artificer_infusion"),
+  );
+  const { data: infusionRows } = useOptionSetRows("artificer_infusion", { enabled: () => needsInfusions.value });
+
   // The spell index is only worth fetching once a spell pick is owed.
   const needsSpells = computed(() => due.value.some((d) => d.choice.pick.kind === "spell"));
   const { data: spellIndex } = useSpellIndex(() => ({ enabled: needsSpells.value }));
@@ -259,6 +264,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
       metamagic: metamagic.value,
       wildShapeForms: forms.value.map((f) => ({ id: f.id, name: f.name })),
       masteryWeapons: masteryWeapons.value.map((w) => ({ name: w.name })),
+      infusions: infusionRows.value === undefined ? [] : infusionRows.value.map((r) => ({ id: r.feature.id, name: r.feature.name, min_level: r.min_level })),
       spells: spellIndex.value === undefined ? [] : spellIndex.value,
       // Per entry, so it is set where the entry is drawn (`spellVariantFor`).
       spellListVariant: null,

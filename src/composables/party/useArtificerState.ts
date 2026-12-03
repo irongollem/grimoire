@@ -1,14 +1,21 @@
 import { ref, computed, watch, type Ref } from "vue";
-import { ARTIFICER_INFUSIONS, ARTIFICER_INFUSIONS_MAP } from "@/data/artificerInfusions";
-import { useClassOptionTexts, useSaveClassOptionText } from "@/composables/rules/useClassOptionTexts";
+import { useOptionSetRows } from "@/composables/rules/useFeatures";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import type { PartyMember } from "@/types/party.types";
-import type { ArtificerInfusion } from "@/data/artificerInfusions";
 
-/** Infusion mechanics plus the campaign-supplied effect text (Tiptap JSON), if transcribed. */
-export interface ArtificerInfusionView extends ArtificerInfusion {
+/** One infusion: its own `class_features` row (`mechanics.option_of`), with the row's description (TipTap JSON), if any. */
+export interface ArtificerInfusionView {
+  id: string;
+  name: string;
+  min_level: number;
   description: string | null;
+}
+
+/** The stored picks: `class_choices.infusions_known` is a list of class_features row ids. */
+function knownIds(member: PartyMember): string[] {
+  const raw = member.class_choices?.infusions_known;
+  return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
 }
 
 /**
@@ -21,25 +28,29 @@ export function useArtificerState(
 ) {
   const { mutate: updateMember } = useUpdatePartyMember();
   const { data: partyInventory } = usePartyInventory();
-  // "Artificer" here is not a test of who may infuse (the pool is, above): it is the key the campaign's stored infusion
-  // texts hang on (`class_option_texts.class_name`), which a row written under it still needs to be found by.
-  const { textByOption: infusionTexts } = useClassOptionTexts("Artificer", "infusions_known");
-  const { mutate: saveOptionText } = useSaveClassOptionText("Artificer", "infusions_known");
+  const { data: infusionRows } = useOptionSetRows("artificer_infusion");
 
   const memberInventoryItems = computed(() =>
     (partyInventory.value ?? []).filter(i => i.carried_by === member.value.id),
   );
 
+  const allInfusions = computed<ArtificerInfusionView[]>(() =>
+    infusionRows.value === undefined
+      ? []
+      : infusionRows.value.map(r => ({
+          id: r.feature.id,
+          name: r.feature.name,
+          min_level: r.min_level,
+          description: r.feature.description,
+        })),
+  );
+
   const knownInfusions = computed<ArtificerInfusionView[]>(() => {
-    const raw = member.value.class_choices?.infusions_known;
-    const names: string[] = Array.isArray(raw) ? (raw as string[]) : raw ? [String(raw)] : [];
-    return names
-      .map(n => ARTIFICER_INFUSIONS_MAP.get(n))
-      .filter((i): i is ArtificerInfusion => Boolean(i))
-      .map(i => ({ ...i, description: infusionTexts.value.get(i.name) ?? null }));
+    const known = new Set(knownIds(member.value));
+    return allInfusions.value.filter(i => known.has(i.id));
   });
 
-  const localActiveInfusions = ref<{ name: string; inv_item_id: string | null }[]>([]);
+  const localActiveInfusions = ref<{ feature_id: string; inv_item_id: string | null }[]>([]);
 
   watch(
     () => [member.value.id, member.value.updated_at],
@@ -65,32 +76,25 @@ export function useArtificerState(
 
   const availableInfusionsToLearn = computed(() => {
     if (knownInfusions.value.length >= infusionKnownCap.value) return [];
-    const known = new Set(knownInfusions.value.map(i => i.name));
-    return ARTIFICER_INFUSIONS.filter(inf =>
-      inf.min_level <= artificerLevel.value && !known.has(inf.name),
-    );
+    const known = new Set(knownIds(member.value));
+    return allInfusions.value.filter(inf => inf.min_level <= artificerLevel.value && !known.has(inf.id));
   });
 
-  function learnInfusion(name: string) {
-    const current = member.value.class_choices?.infusions_known;
-    const existing: string[] = Array.isArray(current) ? (current as string[]) : current ? [String(current)] : [];
-    if (existing.includes(name) || existing.length >= infusionKnownCap.value) return;
-    const newChoices = { ...member.value.class_choices, infusions_known: [...existing, name] };
+  function learnInfusion(featureId: string) {
+    const existing = knownIds(member.value);
+    if (existing.includes(featureId) || existing.length >= infusionKnownCap.value) return;
+    const newChoices = { ...member.value.class_choices, infusions_known: [...existing, featureId] };
     updateMember({ id: member.value.id, update: { class_choices: newChoices } });
   }
 
-  function applyInfusion(name: string, invItemId: string | null) {
-    localActiveInfusions.value = [...localActiveInfusions.value, { name, inv_item_id: invItemId }];
+  function applyInfusion(featureId: string, invItemId: string | null) {
+    localActiveInfusions.value = [...localActiveInfusions.value, { feature_id: featureId, inv_item_id: invItemId }];
     persistActiveInfusions();
   }
 
-  function removeActiveInfusionByName(name: string) {
-    localActiveInfusions.value = localActiveInfusions.value.filter(a => a.name !== name);
+  function removeActiveInfusion(featureId: string) {
+    localActiveInfusions.value = localActiveInfusions.value.filter(a => a.feature_id !== featureId);
     persistActiveInfusions();
-  }
-
-  function saveInfusionText(name: string, description: string) {
-    saveOptionText({ optionName: name, description });
   }
 
   return {
@@ -100,7 +104,6 @@ export function useArtificerState(
     availableInfusionsToLearn,
     learnInfusion,
     applyInfusion,
-    removeActiveInfusionByName,
-    saveInfusionText,
+    removeActiveInfusion,
   };
 }

@@ -10,7 +10,7 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: { value: "2024" } }) }));
 
-import { useAllFeatures, useAllFeats, useFeaturesByIds } from "./useFeatures";
+import { useAllFeatures, useAllFeats, useFeaturesByIds, useOptionSetRows } from "./useFeatures";
 
 const row = (id: string, kind: string, name = id) => ({ id, name, kind, ruleset: "2024", user_id: null, mechanics: {} });
 
@@ -49,5 +49,23 @@ describe("dedicated feature rows stay out of the free pickers (#1292 PR 7)", () 
   it("a species still reads its own trait rows by id", async () => {
     const ids = ((await read(() => useFeaturesByIds({ value: ["trait"] } as never))) ?? []).map((f) => f.id);
     expect(ids).toEqual(["trait"]);
+  });
+});
+
+describe("useOptionSetRows (#1296 wave 3)", () => {
+  const infusion = (id: string, set: string, min_level: number, user_id: string | null = null) => ({
+    ...row(id, "feature", id), ruleset: "2014", user_id, mechanics: { option_of: { set, min_level } },
+  });
+
+  // Bug: reading every feature as an option (no set filter), so Rage appears among infusions, or a row of another
+  // set leaks in; and a row's min_level lost on the way to the picker.
+  it("returns only rows of the asked set, each with its own min_level, DM homebrew included", async () => {
+    fake.seed("class_features", [
+      infusion("homunculus", "artificer_infusion", 6),
+      infusion("homebrew", "artificer_infusion", 2, "u1"),
+      infusion("other", "metamagic", 3),
+    ]);
+    const rows = (await read(() => useOptionSetRows("artificer_infusion"))) ?? [];
+    expect(rows.map((r) => [r.feature.id, r.min_level])).toEqual([["homebrew", 2], ["homunculus", 6]]);
   });
 });

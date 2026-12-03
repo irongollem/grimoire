@@ -50,7 +50,7 @@ insert into live_sync_subscribed (name) values
   ('session_availability'), ('session_cadences'), ('session_absences'), ('items'), ('loot_placements'), ('party_milestones'),
   ('campaign_messages'), ('npc_inventory'), ('campaign_members'),
   ('campaign_rules'), ('downtime_grants'), ('downtime_draws'),
-  ('downtime_outcomes'), ('downtime_deck_backs'), ('minis'), ('class_option_texts'),
+  ('downtime_outcomes'), ('downtime_deck_backs'), ('minis'),
   ('item_entries'), ('party_inventory'), ('character_content_reviews'),
   ('dm_note_touches'), ('character_memorials'), ('memorial_mourners'),
   ('notice_boards'), ('notice_board_pins');

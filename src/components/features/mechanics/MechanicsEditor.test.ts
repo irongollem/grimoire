@@ -137,3 +137,36 @@ describe("MechanicsEditor roll sources", () => {
     expect(text(false)).not.toContain("The ability this feat raised");
   });
 });
+
+describe("MechanicsEditor option_of (#1296 wave 3)", () => {
+  // Bug: editing any other part rebuilt the mechanics without `option_of`, silently turning a homebrew infusion
+  // into a plain feature that is no longer offered as an infusion.
+  it("keeps option_of when another part is edited", async () => {
+    const option_of = { set: "artificer_infusion", min_level: 6 } as const;
+    const w = mount(MechanicsEditor, { props: { mechanics: { option_of } } });
+    const add = w.findAll("button").find((b) => b.text().includes("Add an effect that is always on"));
+    await add?.trigger("click");
+    expect(w.emitted("update:mechanics")?.at(-1)?.[0]).toMatchObject({ option_of });
+  });
+
+  // Bug: a DM had no way to make a homebrew infusion, or made a feat into one, which Infuse Item would never offer.
+  it("lets a class feature, never a feat, become an infusion offered from 2nd level", async () => {
+    const button = (props: Record<string, unknown>) =>
+      mount(MechanicsEditor, { props: { mechanics: {}, ...props } }).findAll("button").find((b) => b.text().includes("Make it an Artificer infusion"));
+    expect(button({ canReplace: false })).toBeUndefined();
+    const w = mount(MechanicsEditor, { props: { mechanics: {} } });
+    await w.findAll("button").find((b) => b.text().includes("Make it an Artificer infusion"))?.trigger("click");
+    expect(w.emitted("update:mechanics")?.at(-1)?.[0]).toEqual({ option_of: { set: "artificer_infusion", min_level: 2 } });
+  });
+
+  // Bug: clearing the level box stored min_level 0 or NaN, which parseMechanics refuses, so the infusion vanished.
+  it("changes the level only to a real artificer level", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { option_of: { set: "artificer_infusion", min_level: 2 } } } });
+    const input = w.find('input[type="number"]');
+    await input.setValue("");
+    await input.setValue("0");
+    expect(w.emitted("update:mechanics")).toBeUndefined();
+    await input.setValue("6");
+    expect(w.emitted("update:mechanics")?.at(-1)?.[0]).toEqual({ option_of: { set: "artificer_infusion", min_level: 6 } });
+  });
+});

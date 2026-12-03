@@ -762,6 +762,13 @@ export function parseMechanics(value: unknown): { mechanics: FeatureMechanics; e
     if (isNonEmptyString(value.replaces_class)) mechanics.replaces_class = value.replaces_class;
     else errors.push("replaces_class: expected a non-empty class name");
   }
+  if (value.option_of !== undefined) {
+    const o = value.option_of;
+    if (!isRecord(o) || !isMember(OPTION_SETS, o.set)) errors.push("option_of.set: expected a known option set");
+    else if (typeof o.min_level !== "number" || !Number.isInteger(o.min_level) || o.min_level < 1) {
+      errors.push("option_of.min_level: expected a positive whole number");
+    } else mechanics.option_of = { set: o.set, min_level: o.min_level };
+  }
   return { mechanics, errors };
 }
 

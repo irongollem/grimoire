@@ -284,7 +284,7 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
      */
     resources_used: Record<string, ResourceUse>;
     class_choices: Record<string, Json | undefined>;
-    active_infusions: { name: string; inv_item_id: string | null }[];
+    active_infusions: { feature_id: string; inv_item_id: string | null }[];
     /** Player-defined attack buttons not derived from equipment (companion attacks, etc. — #568). */
     custom_attacks: CustomAttack[];
     /** What each spent level gave, from its grant (`public.level_choices`, a computed field like `level`). Never written: a level-up records it. */

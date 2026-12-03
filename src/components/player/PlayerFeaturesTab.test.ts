@@ -39,7 +39,7 @@ vi.mock("@/composables/features/useFeatureUses", () => ({
 vi.mock("@/composables/party/useArtificerState", () => ({
   useArtificerState: () => ({
     memberInventoryItems: ref([]), knownInfusions: ref([]), localActiveInfusions: ref([]), availableInfusionsToLearn: ref([]),
-    learnInfusion: vi.fn(), applyInfusion: vi.fn(), removeActiveInfusionByName: vi.fn(), saveInfusionText: vi.fn(),
+    learnInfusion: vi.fn(), applyInfusion: vi.fn(), removeActiveInfusion: vi.fn(),
   }),
 }));
 
