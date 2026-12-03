@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Prints a migration by its version, wherever it lives: in supabase/migrations/, or in git history once a baseline
 // (#1324) folded it away. The docs and code comments cite hundreds of versions; this keeps every citation readable.
+// A baseline reuses the version of the newest migration it folds, so a baseline file never answers for a version: the
+// citation means the migration that first carried it. Open the baseline itself by its path.
 //
 //   npm run migration:show -- 20260629000002
 import { execFileSync } from "node:child_process";
@@ -10,15 +12,21 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "../..");
 const DIR = "supabase/migrations";
 
+const isBaseline = (name) => name.endsWith("_baseline.sql");
+
 export function findInTree(version, names) {
-  return names.find((n) => n.startsWith(`${version}_`) && n.endsWith(".sql"));
+  return names.find((n) => n.startsWith(`${version}_`) && n.endsWith(".sql") && !isBaseline(n));
 }
 
-/** The last commit that still held the file, and its path there. */
+/** The last commit that still held the file, and its path there; a deleted baseline that shared the version is passed over. */
 export function findInHistory(version, git) {
-  const log = git(["log", "--diff-filter=D", "--format=%H", "--name-only", "-1", "--", `:(glob)${DIR}/${version}_*.sql`]).trim().split("\n").filter(Boolean);
-  if (log.length < 2) return null;
-  return { commit: `${log[0]}^`, path: log[1] };
+  const lines = git(["log", "--diff-filter=D", "--format=%H", "--name-only", "--", `:(glob)${DIR}/${version}_*.sql`]).split("\n").filter(Boolean);
+  let commit = null;
+  for (const line of lines) {
+    if (/^[0-9a-f]{40}$/.test(line)) commit = line;
+    else if (commit !== null && !isBaseline(line)) return { commit: `${commit}^`, path: line };
+  }
+  return null;
 }
 
 function main() {
