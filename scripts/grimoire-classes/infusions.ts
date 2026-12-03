@@ -49,10 +49,9 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the slight or the bookish who still have to haul, climb and keep their footing in a brawl.",
     benefits: [
-      "Muscle on demand: the attuned wearer can spend a charge to add their Intelligence modifier to a Strength check or Strength saving throw.",
-      "Staying upright: when something would knock the wearer prone, they can spend a charge as a reaction and stay on their feet.",
-      "Charges: 6, and the armor gets 1d6 of them back each dawn.",
-      "Goes on a suit of armor. Needs attunement.",
+      "Made from a suit of armor, which its wearer attunes to. It holds 6 charges and regains 1d6 of them each dawn.",
+      "Staying upright: when a shove, a trip or anything else would leave the wearer prone, they spend a charge and their reaction and keep standing.",
+      "Borrowed brawn: on any Strength check or Strength saving throw, the wearer can spend a charge to add their Intelligence modifier.",
     ],
   },
   {
@@ -61,9 +60,8 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the caster who wants each bolt to land, cover or no cover.",
     benefits: [
-      "Spell attacks made through it gain +1 to hit, rising to +2 when you reach 10th level as an artificer.",
-      "Those spell attacks also ignore half cover.",
-      "Goes on a rod, a staff or a wand. Needs attunement.",
+      "A target crouched behind half cover gets no protection from it against spell attacks made through this focus, and those attacks have +1 to hit (+2 once you reach artificer level 10).",
+      "Made from a rod, a staff or a wand, which its holder attunes to.",
     ],
   },
   {
@@ -72,8 +70,7 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For whoever stands at the front of the line and takes the blows meant for everyone else.",
     benefits: [
-      "Whoever wears the armor or carries the shield gets +1 Armor Class, and +2 once you are a 10th-level artificer.",
-      "Goes on a suit of armor or a shield.",
+      "Infuse a suit of armor or a shield and its bearer's Armor Class improves by 1, or by 2 once you reach artificer level 10.",
     ],
   },
   {
@@ -82,8 +79,7 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the friend who fights with an ordinary blade and deserves a better one.",
     benefits: [
-      "Attack and damage rolls with it get +1, and +2 once you are a 10th-level artificer.",
-      "Goes on a simple or martial weapon.",
+      "Infuse any simple or martial weapon and its attack and damage rolls improve by 1, or by 2 once you reach artificer level 10.",
     ],
   },
   {
@@ -92,11 +88,10 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the tinkerer who wants an extra pair of hands, and a small one that flies.",
     benefits: [
-      "You build a tiny construct around the infused gem. It is friendly to you and your companions, obeys you, and keeps going until it drops to 0 hit points or you make another.",
-      "In a fight it rolls no initiative of its own: it acts right after you. Left alone it only Dodges; spend a bonus action and it does what you tell it, including a ranged spell attack that uses your spell attack bonus and deals 1d4 + your proficiency bonus force damage.",
-      "Your reach through it: when you cast a spell with a range of touch, it can deliver the spell as a reaction if it is within 120 feet of you.",
-      "Its numbers: Armor Class 13, a flying speed of 30 feet, and hit points equal to 1 + your Intelligence modifier + your artificer level.",
-      "Goes on a gem or crystal worth at least 100 gp.",
+      "Its heart is a gem or crystal worth at least 100 gp, around which you build a tiny flying construct that serves you and counts your allies as friends. It lasts until it falls to 0 hit points or you build another.",
+      "Your long reach: a touch spell you cast can travel through it, delivered with its reaction while it is no more than 120 feet from you.",
+      "Your bonus action gives it orders, a ranged spell attack among them (your spell attack bonus, 1d4 + your proficiency bonus force damage on a hit). Without orders it takes the Dodge action. It has no initiative of its own and takes its turn immediately after yours.",
+      "Sturdiness: Armor Class 13, a flying speed of 30 feet, and hit points of 1 + your Intelligence modifier + your artificer level.",
     ],
   },
   {
@@ -105,9 +100,8 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the spellcaster who keeps losing hold of a spell the moment someone lands a hit.",
     benefits: [
-      "When the wearer fails a Constitution saving throw to keep their concentration, they can spend a charge as a reaction to succeed instead.",
-      "Charges: 4, and it gets 1d4 of them back each dawn.",
-      "Goes on a suit of armor or a set of robes.",
+      "A spell that should have slipped stays held: the wearer turns a failed Constitution save to keep concentration into a success, at the cost of a charge and their reaction.",
+      "Made from a suit of armor or a set of robes, with 4 charges and 1d4 of them back each dawn.",
     ],
   },
   {
@@ -116,9 +110,9 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the archer who never wants to stop and reload, or reach for an empty quiver.",
     benefits: [
-      "Ranged attacks with it get +1 to attack and damage rolls.",
-      "It ignores the loading property, and with nothing loaded it makes its own magic ammunition as it fires. A shot it made vanishes as soon as it hits or misses.",
-      "Goes on a simple or martial weapon with the ammunition property. Needs attunement.",
+      "No more reloading: the weapon ignores the loading property, and when nothing is nocked or chambered it conjures a magic shot of its own, gone the moment the attack is decided.",
+      "Its ranged attacks have +1 to the attack and damage rolls.",
+      "Made from a simple or martial weapon that uses ammunition, which its wielder attunes to.",
     ],
   },
   {
@@ -127,9 +121,8 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For the thrower who hates walking across the battlefield to pick their weapon back up.",
     benefits: [
-      "Attack and damage rolls with it get +1.",
-      "Thrown, it flies back into the thrower's hand as soon as the attack is over.",
-      "Goes on a simple or martial weapon with the thrown property.",
+      "A simple or martial weapon with the thrown property that comes home: right after a thrown attack it returns to the hand that threw it.",
+      "+1 to its attack and damage rolls.",
     ],
   },
   {
@@ -138,10 +131,9 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 2,
     intro: "For a party that splits up but still needs to pass each other the healing potion.",
     benefits: [
-      "Every infused pouch opens onto the same hidden space, which holds as much as one pouch would. Anything put into one can be taken out of any other.",
-      "A pouch works only while it is within 100 miles of another of the set; further away it is empty and takes nothing in.",
-      "If the infusion ends, everything in the shared space falls into one of the pouches, picked at random.",
-      "Goes on two to five pouches at once.",
+      "Two to five pouches, infused together, share one inside with the room of a single pouch: drop something into one and it can be drawn out of any of the others.",
+      "Carried too far apart, more than 100 miles from the rest of its set, a pouch is an empty bag that takes nothing in until it comes closer.",
+      "End the infusion and whatever the pouches held lands in one of them; roll to see which.",
     ],
   },
   {
@@ -150,8 +142,8 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 6,
     intro: "For the skirmisher who likes to step back out of a bad position as easily as they stepped in.",
     benefits: [
-      "As a bonus action the wearer teleports up to 15 feet, to an unoccupied space they can see that they already stood in earlier this turn.",
-      "Goes on a pair of boots. Needs attunement.",
+      "Retrace a step: with a bonus action the wearer teleports up to 15 feet back to an unoccupied space they stood in earlier this turn, if they can see it.",
+      "Made from a pair of boots, which their wearer attunes to.",
     ],
   },
   {
@@ -160,11 +152,10 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 6,
     intro: "For the frontliner who wants to light the way and dazzle whatever answers back.",
     benefits: [
-      "Attack and damage rolls with it get +1.",
-      "Lantern: as a bonus action the wielder makes it shed bright light for 30 feet and dim light for 30 feet beyond, or puts it out.",
-      "Glare: when a creature hits the wielder with an attack, the wielder can spend a charge as a reaction. The attacker makes a Constitution saving throw against your spell save DC or is blinded until the end of its next turn.",
-      "Charges: 4, and it gets 1d4 of them back each dawn.",
-      "Goes on a simple or martial weapon. Needs attunement.",
+      "Blinding flare: when an attack hits the wielder, they can spend a charge and their reaction to make the attacker save with Constitution against your spell save DC. On a failure it is blinded until the end of its next turn.",
+      "It has 4 charges and recovers 1d4 at dawn.",
+      "A light to carry: a bonus action wakes it to bright light for 30 feet and dim light 30 feet past that, and another puts it out.",
+      "Made from a simple or martial weapon, which its wielder attunes to. Its attack and damage rolls have +1.",
     ],
   },
   {
@@ -173,10 +164,8 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 6,
     intro: "For the defender who answers a blow by sending the attacker flying.",
     benefits: [
-      "Whoever carries it gets +1 Armor Class.",
-      "When a melee attack hits them, they can spend a charge as a reaction to push the attacker up to 15 feet away.",
-      "Charges: 4, and it gets 1d4 of them back each dawn.",
-      "Goes on a shield. Needs attunement.",
+      "Answering a blow: after a melee attack hits its bearer, they can spend a charge and their reaction to throw the attacker back as far as 15 feet.",
+      "Made from a shield, which its bearer attunes to: +1 Armor Class while it is carried, 4 charges, and 1d4 of them back each dawn.",
     ],
   },
   {
@@ -185,8 +174,7 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 6,
     intro: "For the party that knows what is waiting for them: the dragon's breath, the lich's touch, the storm.",
     benefits: [
-      "The wearer has resistance to one damage type, chosen when you infuse the armor: acid, cold, fire, force, lightning, necrotic, poison, psychic, radiant or thunder.",
-      "Goes on a suit of armor. Needs attunement.",
+      "As you infuse the armor, name one damage type: acid, cold, fire, force, lightning, necrotic, poison, psychic, radiant or thunder. Its attuned wearer has resistance to that type.",
     ],
   },
   {
@@ -195,8 +183,7 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 6,
     intro: "For the caster who always runs dry one spell too early.",
     benefits: [
-      "Once a day, as an action, the wearer gets back one spent spell slot of 3rd level or lower. The ring is ready again at dawn.",
-      "Goes on a ring. Needs attunement.",
+      "Its attuned wearer can take an action to recover one spent spell slot, 3rd level at most. After that the ring sleeps until the next dawn.",
     ],
   },
   {
@@ -205,9 +192,8 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 10,
     intro: "For the lookout who is never the one caught napping.",
     benefits: [
-      "The wearer has advantage on initiative rolls.",
-      "Nothing surprises them while they are not incapacitated.",
-      "Goes on a helmet. Needs attunement.",
+      "Its attuned wearer cannot be surprised while they are not incapacitated, and rolls initiative with advantage.",
+      "Made from a helmet.",
     ],
   },
   {
@@ -216,10 +202,9 @@ export const INFUSIONS: readonly GrimoireInfusion[] = [
     minLevel: 14,
     intro: "For the fighter who wants their armor to hit back, and the adventurer missing a limb who wants it back.",
     benefits: [
-      "Its gauntlets are magic melee weapons the wearer is proficient with and can use only with an empty hand. Each deals 1d8 force damage on a hit, can be thrown (range 20/60 feet) and flies back to its place after the throw.",
-      "Speed: the wearer's walking speed rises by 5 feet.",
-      "Fitted for good: the armor cannot be taken off against the wearer's will, and it stands in for any missing hand, arm, foot or leg.",
-      "Goes on a suit of armor. Needs attunement.",
+      "Part of the wearer: once attuned, the armor stays on until its wearer chooses to take it off, and it stands in for any lost hand, arm, foot or leg.",
+      "Force gauntlets: with an empty hand, the wearer strikes with a magic weapon they are proficient with for 1d8 force damage on a hit, or hurls it (range 20/60 feet) and it flies back to the armor afterwards.",
+      "Its wearer walks 5 feet faster.",
     ],
   },
   replicate("alchemy_jug", "Alchemy Jug", 2),
