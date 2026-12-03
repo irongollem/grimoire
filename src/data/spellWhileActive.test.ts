@@ -1,13 +1,9 @@
 /**
- * What the library's first spells do while they last (#911 wave 10). Two things are held here: the data and the migration say the
- * same, and each seed does what it says through the readers a sheet uses, with the effect arriving the way the database serves it
+ * What the library's first spells do while they last (#911 wave 10). Each seed does what it says through the readers a sheet uses, with the effect arriving the way the database serves it
  * (a row of `member.rule_effects`, as `put_spell_effect` copies it onto the target).
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { memberD20Extras } from "@/composables/encounters/runnerD20";
-import { jsonEqual } from "@/lib/library/importBaseline";
 import { calculateAc } from "@/rules/armorClass";
 import { characterSenses } from "@/rules/characterSenses";
 import { applyDefenses } from "@/rules/combat/typedDamage";
@@ -18,16 +14,6 @@ import type { RuleEffectsRow } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { SPELL_WHILE_ACTIVE } from "./spellWhileActive";
 
-const MIGRATIONS = join(import.meta.dirname, "../../supabase/migrations");
-const migration = readFileSync(join(MIGRATIONS, readdirSync(MIGRATIONS).find((f) => f.endsWith("_active_effects.sql"))!), "utf8");
-
-/** The `(id, json)` pairs the migration's `update library_spells set while_active` writes. */
-function migrationSeeds(): Record<string, unknown> {
-  const seeds: Record<string, unknown> = {};
-  for (const [, id, json] of migration.matchAll(/\('(srd_[a-z0-9_]+)', '(\[.*\])'\)/g)) seeds[id] = JSON.parse(json);
-  return seeds;
-}
-
 const onSomebody = (id: string): RuleEffectsRow[] => [{ rule_id: "entry", label: id, value: null, effects: SPELL_WHILE_ACTIVE[id] }];
 const scores = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 const memberRow = (id: string, class_choices = {}) => ({ class_choices, level: 5, unspent_levels: 0, proficiency_bonus: 3, ...scores, rule_effects: onSomebody(id) });
@@ -35,15 +21,6 @@ const NO_GEAR = { worn: [], ready: true };
 const creatureOf = (id: string) => memberD20Extras(memberRow(id), [], null, NO_GEAR);
 const speedsOf = (id: string, ruleset: RulesetKey, species: { fly?: number; swim?: number } | null = null) =>
   sheetSpeeds({ member: { speed: 30, origin_grants: { species: species === null ? null : { speed: { walk: 30, ...species }, subrace: null } } }, creature: creatureOf(id), ruleset }).speeds;
-
-describe("the seeds", () => {
-  // Bug caught: the migration and the data drifting apart, so a re-seed of the library undoes (or changes) what the migration put there.
-  it("are the migration's, spell for spell", () => {
-    const seeds = migrationSeeds();
-    expect(Object.keys(seeds).sort()).toEqual(Object.keys(SPELL_WHILE_ACTIVE).sort());
-    for (const [id, effects] of Object.entries(SPELL_WHILE_ACTIVE)) expect(jsonEqual(effects, seeds[id]), id).toBe(true);
-  });
-});
 
 describe("Longstrider", () => {
   // Bug caught: the 2014 spell raising every speed (its text is the walking speed alone).

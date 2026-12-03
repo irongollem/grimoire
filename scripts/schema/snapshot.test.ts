@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { pinnedCliVersion, sameSignature, splitDump, tableColumnsModule, throwawayConfig } from "./snapshot.mjs";
+import { pinnedCliVersion, rowSnapshotQuery, sameSignature, splitDump, tableColumnsModule, throwawayConfig } from "./snapshot.mjs";
 
 const block = (name: string, type: string, schema: string, sql: string) =>
   `--\n-- Name: ${name}; Type: ${type}; Schema: ${schema}; Owner: -\n--\n\n${sql}\n\n`;
@@ -180,5 +180,16 @@ describe("tableColumnsModule", () => {
   });
   it("refuses types it cannot read, rather than writing an empty list that drops every column", () => {
     expect(() => tableColumnsModule("export type Database = {}")).toThrow(/no public Tables/);
+  });
+});
+
+describe("rowSnapshotQuery", () => {
+  it("orders the rows by the declared key, so a regeneration cannot reshuffle the file and fail the CI check", () => {
+    const sql = rowSnapshotQuery({ table: "private.world_link_types", columns: ["type"], orderBy: ["from_kind", "type"] });
+    expect(sql).toBe("select coalesce(json_agg(json_build_object('type', type) order by from_kind, type), '[]') from private.world_link_types;");
+  });
+  it("refuses a name that is not a plain identifier instead of pasting it into SQL", () => {
+    expect(() => rowSnapshotQuery({ table: "public.t; drop table x", columns: ["a"], orderBy: ["a"] })).toThrow(/plain identifier/);
+    expect(() => rowSnapshotQuery({ table: "public.t", columns: ["a'"], orderBy: ["a"] })).toThrow(/plain identifier/);
   });
 });

@@ -1,6 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { seededPrompt } from "@/test/schemaSnapshot";
 import { IMPORT_ENTITY_KINDS } from "@/types/documentImport.types";
 
 /**
@@ -25,35 +24,13 @@ import { IMPORT_ENTITY_KINDS } from "@/types/documentImport.types";
  * Three times is a pattern, and this is the part of it a test can hold: **every
  * kind the contract declares must be named in the prompt that asks for it.**
  *
- * Deliberately checked against the *migration*, not the live row. The row is
- * environment state — a developer's local database can be stale or reset, and
- * production is not reachable from a unit test — while the migration is the
- * thing that will be applied everywhere and the thing a reviewer reads. If the
- * two ever disagree, that is the migration workflow failing, which is #825's
- * checklist rather than this file's job.
+ * Deliberately checked against the snapshot of the row a fresh database holds
+ * (`supabase/schema/rows/public.ai_system_prompts.json`), not the live row. The
+ * live row is environment state — a developer's local database can be stale or
+ * reset, and production is not reachable from a unit test — while the snapshot
+ * is regenerated from the migrations, and CI keeps it equal to them.
  */
-const MIGRATIONS = resolve(process.cwd(), "supabase/migrations");
-
-/** The newest migration that rewrites this prompt — later ones supersede it. */
-function latestPromptBody(): string {
-  const files = readdirSync(MIGRATIONS)
-    .filter((f) => f.endsWith(".sql"))
-    .sort()
-    .filter((f) =>
-      readFileSync(resolve(MIGRATIONS, f), "utf8").includes("generator_type = 'document_import'"),
-    );
-  const newest = files.at(-1);
-  if (!newest) throw new Error("no migration writes the document_import prompt");
-
-  const sql = readFileSync(resolve(MIGRATIONS, newest), "utf8");
-  // The prompt is dollar-quoted so it can contain anything; the tag is stable
-  // across the migrations that write it. A migration may write other prompt rows
-  // too (#1226 writes the canon's), so the body read is the one whose update names
-  // this row, not the file's first.
-  const body = /\$prompt\$((?:(?!\$prompt\$)[\s\S])*)\$prompt\$,?\s*(?:updated_at = now\(\)\s*)?where generator_type = 'document_import'/.exec(sql);
-  if (!body) throw new Error(`${newest} names the prompt row but has no $prompt$ body`);
-  return body[1]!;
-}
+const latestPromptBody = () => seededPrompt("document_import");
 
 describe("the document_import prompt covers the extraction contract", () => {
   it("names every entity kind the importer can plan", () => {

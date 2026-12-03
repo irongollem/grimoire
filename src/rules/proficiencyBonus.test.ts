@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { functionBody } from "@/test/schemaSnapshot";
 import { proficiencyBonusAt, proficiencyBonusOf } from "./proficiencyBonus";
 
 describe("proficiencyBonusAt", () => {
@@ -26,8 +26,8 @@ describe("proficiencyBonusOf", () => {
 });
 
 describe("proficiencyBonusAt and public.proficiency_bonus", () => {
-  it("are one rule: the migration's formula is 2 + (spent - 1) / 4 and the TypeScript table agrees at levels 1 to 20", () => {
-    const sql = readFileSync("supabase/migrations/20261130010359_proficiency_bonus_is_derived.sql", "utf8");
+  it("are one rule: the function's formula is 2 + (spent - 1) / 4 and the TypeScript table agrees at levels 1 to 20", () => {
+    const sql = functionBody("public.proficiency_bonus");
     // Integer division on the sum of character_classes.levels, floored at 1 spent level.
     expect(sql).toMatch(/select 2 \+ \(greatest\(coalesce\(\(select sum\(cc\.levels\)[^;]*, 0\), 1\)::integer - 1\) \/ 4;/);
     for (let spent = 1; spent <= 20; spent++) {

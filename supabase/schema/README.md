@@ -11,3 +11,7 @@ the last of several restatements across the migrations.
 - Overloaded functions carry their argument types in the file name (`name__uuid_text.sql`).
 - `_schema_level.sql` holds what belongs to no single object: the schemas' comments and grants and the default
   privileges.
+- `rows/` holds the rows the migrations seed that code mirrors (the AI system prompts, the world link catalogue), as
+  JSON, without ids or timestamps. A test that holds code equal to a seeded row reads it here, never from a migration:
+  the newest migration to write a row is not findable once a baseline folds the history (#1324). A new mirror adds its
+  table to `ROW_SNAPSHOTS` in `scripts/schema/snapshot.mjs`.

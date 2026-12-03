@@ -3,7 +3,7 @@ import { isQuotaExceeded } from "./quotaError";
 
 // The server-side shape, verified against the source: enforce_quota() (the
 // BEFORE INSERT trigger every quota-capped table carries — see
-// supabase/migrations/20260731000001_transfer_campaign_ownership.sql) does
+// migration 20260731000001, now in supabase/schema/public/functions/enforce_quota.sql) does
 //
 //   raise exception 'quota_exceeded'
 //     using detail = TG_TABLE_NAME,

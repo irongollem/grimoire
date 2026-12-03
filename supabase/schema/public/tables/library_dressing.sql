@@ -18,7 +18,7 @@ CREATE TABLE public.library_dressing (
     flat boolean DEFAULT false NOT NULL,
     light jsonb,
     sway jsonb,
-    CONSTRAINT library_dressing_footprint_check CHECK ((((footprint_w >= 1) AND (footprint_w <= 4)) AND ((footprint_h >= 1) AND (footprint_h <= 4)))),
+    CONSTRAINT library_dressing_footprint_check CHECK (((footprint_w >= 1) AND (footprint_w <= 4) AND ((footprint_h >= 1) AND (footprint_h <= 4)))),
     CONSTRAINT library_dressing_group_key_check CHECK ((group_key = ANY (ARRAY['furniture'::text, 'containers'::text, 'loot'::text, 'remains'::text, 'tavern'::text, 'workshop'::text, 'arcane'::text, 'religious'::text, 'camp'::text, 'prison'::text, 'outdoor'::text, 'crossings'::text, 'vermin'::text]))),
     CONSTRAINT library_dressing_light_shape CHECK (((light IS NULL) OR COALESCE(
 CASE

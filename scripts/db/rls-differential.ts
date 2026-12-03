@@ -10,7 +10,7 @@
  * expressions are evaluated, so they are tried on every row instead of only the rows the
  * caller can already read.
  *
- * Then, in the SAME transaction, it applies the policy-merging migrations in order, records everything again,
+ * Then, in the SAME transaction, it applies the given policy-merging migrations in order, records everything again,
  * compares, and rolls back. Nothing is ever committed: the local database is left as found.
  *
  * Expected output: `differences: 0`. An error that only appears after the migration (such
@@ -23,25 +23,14 @@
  *
  * Local stack only: `readLocalStack` refuses anything that is not loopback.
  *
- *   npx tsx --tsconfig tsconfig.node.json scripts/db/rls-differential.ts [migration.sql ...]
+ *   npx tsx --tsconfig tsconfig.node.json scripts/db/rls-differential.ts <migration.sql> [migration.sql ...]
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { localPsql, psqlInvocation } from "../lib/dev-db";
 import { readLocalStack } from "../lib/dev-stack";
-
-const MIGRATIONS = resolve(import.meta.dirname, "../../supabase/migrations");
-
-/** Both policy-merging migrations, in version order. */
-function defaultMigrations(): string[] {
-  const files = readdirSync(MIGRATIONS)
-    .filter((f) => f.endsWith("_merge_permissive_policies.sql") || f.endsWith("_split_for_all_policies.sql"))
-    .sort();
-  if (files.length === 0) throw new Error("No policy-merging migrations found.");
-  return files.map((f) => join(MIGRATIONS, f));
-}
 
 /** Records one (phase, account, table, kind) value; the value is a row count and a hash of the row ids. */
 const SNAP_FN = String.raw`
@@ -132,8 +121,10 @@ rollback;
 
 function main(): void {
   const stack = readLocalStack(); // refuses anything but loopback
-  const given = process.argv.slice(2).map((m) => resolve(m));
-  const migrations = given.length > 0 ? given : defaultMigrations();
+  // The migration under proof, not yet applied locally. (Until the #1324 baseline this defaulted to #999's two
+  // policy-merging migrations, which the baseline folded away.)
+  const migrations = process.argv.slice(2).map((m) => resolve(m));
+  if (migrations.length === 0) throw new Error("Name the policy-merging migration(s) to prove, in version order.");
   const dir = mkdtempSync(join(tmpdir(), "rls-diff-"));
   const file = join(dir, "differential.sql");
   writeFileSync(file, buildSql(migrations));

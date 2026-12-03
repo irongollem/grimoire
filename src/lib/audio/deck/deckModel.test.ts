@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { tableSql } from "@/test/schemaSnapshot";
 import {
   defaultLanes,
   effectiveFades,
@@ -51,18 +50,11 @@ describe("pageLanes", () => {
 });
 
 describe("defaultLanes and the database default", () => {
-  /** The `soundboard_pages.lanes` default the newest migration that sets one writes. */
+  /** The `soundboard_pages.lanes` column default, read as the database deparses it. */
   function databaseDefault(): unknown {
-    const dir = join(process.cwd(), "supabase/migrations");
-    const pattern = /(?:add column lanes jsonb not null default|alter column lanes set default) '([\s\S]*?)'::jsonb/;
-    const newest = readdirSync(dir)
-      .filter((file) => file.endsWith(".sql"))
-      .sort()
-      .map((file) => pattern.exec(readFileSync(join(dir, file), "utf8")))
-      .filter((match) => match !== null)
-      .pop();
-    if (!newest) throw new Error("no migration sets soundboard_pages.lanes' default");
-    return JSON.parse(newest[1]!);
+    const match = /\blanes jsonb DEFAULT '([\s\S]*?)'::jsonb NOT NULL/.exec(tableSql("soundboard_pages"));
+    if (!match) throw new Error("soundboard_pages has no lanes default");
+    return JSON.parse(match[1]!);
   }
 
   it("lays out the same lanes a new page gets from the database, so a page with no lanes yet reads as it will once saved", () => {

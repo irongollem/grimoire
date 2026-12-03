@@ -137,6 +137,8 @@ Views need the same. `supabase/tests/explicit_table_grants.test.sql` fails if a 
 
 Migration files live in `supabase/migrations/` with the Supabase CLI's own prefix, `YYYYMMDDHHMMSS_name.sql` (14-digit UTC timestamp to the second).
 
+**Older migrations are folded into a baseline** (`*_baseline.sql`, #1324; `scripts/migration-baseline/build.mjs` builds it and proves it builds the same database, rows included). The docs and comments cite hundreds of migration versions that no longer have a file; they are history, not dead links: `npm run migration:show -- <version>` prints any migration, from the folder or from git. To find what an object *is now*, read `supabase/schema/`; a test that mirrors a seeded row reads `supabase/schema/rows/`, never a migration.
+
 **CRITICAL — `SECURITY DEFINER` functions (avoid re-introducing the security-advisor warnings):**
 
 A `SECURITY DEFINER` function in the `public` schema is auto-published by PostgREST as an `/rest/v1/rpc/<name>` endpoint callable by `anon`/`authenticated`. Two recurring mistakes, both flagged by `mcp__supabase__get_advisors({ type: "security" })`:

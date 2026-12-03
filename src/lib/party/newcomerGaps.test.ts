@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { functionBody } from "@/test/schemaSnapshot";
 import { GAP_KINDS, UNLINKED_GAP_KINDS, gapRoute, type NewcomerGap } from "./newcomerGaps";
 
 /** The `parent_kind` the SQL gives each kind that has no page of its own (`private.newcomer_rows`). */
@@ -16,10 +16,11 @@ const gap = (kind: string): NewcomerGap => ({ kind, id: "x1", label: "L", parent
 
 describe("newcomer gap kinds", () => {
   // Bug caught: the client's kind list drifted from the function's, so a new kind showed as a raw table name.
-  it("lists exactly the kinds the migration's newcomer_kinds() returns", () => {
-    const sql = readFileSync("supabase/migrations/20261130051839_newcomer_gaps.sql", "utf8");
-    const list = sql.match(/function private\.newcomer_kinds\(\)[\s\S]*?array\[([\s\S]*?)\]/)![1]!;
+  it("lists exactly the kinds newcomer_kinds() returns", () => {
+    const list = functionBody("private.newcomer_kinds").match(/array\[([\s\S]*?)\]/)?.[1];
+    if (!list) throw new Error("private.newcomer_kinds() has no array");
     const kinds = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]!);
+    expect(kinds.length).toBeGreaterThan(0);
     expect([...GAP_KINDS].sort()).toEqual([...kinds].sort());
   });
 

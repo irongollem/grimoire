@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateCurrency } from "@/lib/currency/currency";
+import { functionBody } from "@/test/schemaSnapshot";
 import { DND5E_CURRENCY } from "./dnd5eCurrency";
 
 describe("DND5E_CURRENCY", () => {
@@ -13,13 +12,8 @@ describe("DND5E_CURRENCY", () => {
 describe("DND5E_CURRENCY and private.dnd5e_currency()", () => {
   // Bug it fails on: "Reset to D&D 5e coins" saving different coins (colours, order, change rules)
   // from the ones a new campaign got, because the SQL preset and this constant are two copies.
-  it("is the same set the migration gives a new campaign", () => {
-    const sql = readFileSync(
-      join(__dirname, "../../../../supabase/migrations/20261101161919_currency_is_campaign_config.sql"),
-      "utf8",
-    );
-    const body = sql.match(/function private\.dnd5e_currency\(\)[\s\S]*?\$\$([\s\S]*?)\$\$;/)?.[1] ?? "";
-    expect(body).not.toBe("");
+  it("is the same set the database gives a new campaign", () => {
+    const body = functionBody("private.dnd5e_currency");
     const defaultKey = body.match(/'default_key',\s*'([^']+)'/)?.[1];
     const rows = [...body.matchAll(/jsonb_build_object\('key',([^)]*)\)/g)].map((m) => {
       const row: Record<string, string | number | boolean> = {};

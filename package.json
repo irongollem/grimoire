@@ -10,6 +10,7 @@
     "dev:hosted": "vite --mode development",
     "typecheck": "node scripts/heavy-lock.mjs \"typecheck\" -- 'node scripts/typecheck.mjs'",
     "heavy": "node scripts/heavy-lock.mjs heavy --",
+    "migration:show": "node scripts/migration-baseline/show.mjs",
     "graph": "node scripts/graph/cli.mjs",
     "build": "node scripts/heavy-lock.mjs \"build\" -- 'npm run typecheck && vite build'",
     "preview": "vite preview",

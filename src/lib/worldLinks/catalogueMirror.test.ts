@@ -1,30 +1,22 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { seededRows } from "@/test/schemaSnapshot";
 import { catalogueRows, WORLD_LINK_PAIRS } from "@edge-shared/worldLinkCatalogue.ts";
-
-const MIGRATIONS = join(import.meta.dirname, "../../../supabase/migrations");
 
 /**
  * The database refuses a link whose type is not in `private.world_link_types`; the
  * client offers only what the catalogue module lists. This holds the two equal:
- * the newest migration that seeds the catalogue (between its `catalogue:start` and
- * `catalogue:end` markers) must hold exactly the module's rows.
+ * the rows a fresh database holds must be exactly the module's rows.
  */
-function seededRows(): string[] {
-  const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
-  const seeding = files.filter((f) => readFileSync(join(MIGRATIONS, f), "utf8").includes("-- catalogue:start"));
-  const newest = seeding.at(-1);
-  if (!newest) throw new Error("no migration seeds private.world_link_types");
-  const sql = readFileSync(join(MIGRATIONS, newest), "utf8");
-  const block = sql.slice(sql.indexOf("-- catalogue:start"), sql.indexOf("-- catalogue:end"));
-  return [...block.matchAll(/\('(\w+)', '(\w+)', '(\w+)', (true|false)\)/g)].map((m) => `${m[1]}|${m[2]}|${m[3]}|${m[4]}`);
+function seededCatalogue(): string[] {
+  const rows = seededRows<{ from_kind: string; to_kind: string; type: string; is_symmetric: boolean }>("private.world_link_types");
+  expect(rows.length).toBeGreaterThan(0);
+  return rows.map((r) => `${r.from_kind}|${r.to_kind}|${r.type}|${r.is_symmetric}`);
 }
 
 describe("world link catalogue", () => {
   it("is seeded into the database exactly as the module lists it", () => {
     const fromModule = catalogueRows().map((r) => `${r.from_kind}|${r.to_kind}|${r.type}|${r.symmetric}`);
-    expect(seededRows().sort()).toEqual(fromModule.sort());
+    expect(seededCatalogue().sort()).toEqual(fromModule.sort());
   });
 
   it("names every type once per pair, with a word each way", () => {

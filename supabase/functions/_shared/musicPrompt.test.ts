@@ -1,11 +1,10 @@
 // Deno edge-function modules run under vitest here for their pure logic only
 // (see vitest.config.ts's `supabase/functions/**` include, same pattern as
 // lyria.test.ts). The MUSIC_STRUCTURE_SYSTEM check below needs Node's `fs` to
-// read the migration file straight off disk.
+// read the schema snapshot straight off disk.
 
 import { describe, it, expect } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { seededPrompt } from "@/test/schemaSnapshot";
 import {
   buildStructureMessage,
   MUSIC_STRUCTURE_SYSTEM,
@@ -81,33 +80,11 @@ describe("buildStructureMessage", () => {
   });
 });
 
-// ── MUSIC_STRUCTURE_SYSTEM stays identical to the row the migrations build ──
-
-const MIGRATIONS = path.join(process.cwd(), "supabase/migrations");
-const SEED = "20260924201957_upgrade_music_generation_to_lyria_3_5.sql";
-
-/** The row as production holds it: the seed, then every later replace() on it, in version order. */
-function seededRow(): string {
-  const seed = /\$prompt\$([\s\S]*?)\$prompt\$/.exec(readFileSync(path.join(MIGRATIONS, SEED), "utf-8"));
-  expect(seed).not.toBeNull();
-  let row = seed![1];
-  const later = readdirSync(MIGRATIONS).filter((f) => f > SEED && f.endsWith(".sql")).sort();
-  for (const file of later) {
-    const sql = readFileSync(path.join(MIGRATIONS, file), "utf-8");
-    if (!sql.includes("generator_type = 'music_structure'")) continue;
-    for (const [, from, to] of sql.matchAll(/\$o\$([\s\S]*?)\$o\$,\s*\$n\$([\s\S]*?)\$n\$/g)) {
-      // A replace() whose old text is gone does nothing in the database, so it must not here either; fail instead,
-      // because a migration that matches nothing is a prompt edit that never shipped.
-      expect(row, `${file} replaces text the row no longer holds`).toContain(from);
-      row = row.replace(from, to);
-    }
-  }
-  return row;
-}
+// ── MUSIC_STRUCTURE_SYSTEM stays identical to the row a fresh database holds ──
 
 describe("MUSIC_STRUCTURE_SYSTEM", () => {
-  it("matches the seeded row with every later migration's edits applied", () => {
-    expect(MUSIC_STRUCTURE_SYSTEM).toBe(seededRow());
+  it("matches the music_structure row a fresh database holds", () => {
+    expect(MUSIC_STRUCTURE_SYSTEM).toBe(seededPrompt("music_structure"));
   });
 
   it("keeps a brief the DM wrote rather than composing it again", () => {

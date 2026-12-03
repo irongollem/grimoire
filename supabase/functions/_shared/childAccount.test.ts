@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { tableSql } from "@/test/schemaSnapshot";
 import {
   adultOn,
   CHILD_LOGIN_DOMAIN,
@@ -108,11 +107,7 @@ describe("login names", () => {
   });
 
   it("matches the child_accounts.login_name check constraint", () => {
-    const sql = readFileSync(
-      join(__dirname, "../../migrations/20260928053257_child_accounts.sql"),
-      "utf8",
-    );
-    const constraint = sql.match(/check \(login_name ~ '([^']+)'\)/);
+    const constraint = tableSql("child_accounts").match(/CHECK \(\(login_name ~ '([^']+)'::text\)\)/);
     expect(constraint?.[1]).toBe(LOGIN_NAME_PATTERN.source);
   });
 });

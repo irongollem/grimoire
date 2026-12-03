@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { seededPrompt } from "@/test/schemaSnapshot";
 
 /**
  * Three prompts produce a beat, and all three write through `writeQuestSpine`:
@@ -18,33 +19,16 @@ import { describe, expect, it } from "vitest";
  * beat, so the quest could not be shared until the DM had typed both lines
  * into every beat by hand.
  *
- * Checked against the *migration*, not the live row, for the reason the
- * sibling test gives: the migration is what gets applied everywhere and what a
- * reviewer reads.
+ * Checked against the snapshot of the row a fresh database holds, not the live
+ * row, for the reason the sibling test gives: the snapshot is regenerated from
+ * the migrations and CI keeps it equal to them.
  */
-const MIGRATIONS = resolve(process.cwd(), "supabase/migrations");
 const IMPORT_SCHEMA = resolve(process.cwd(), "supabase/functions/import-extract/extractionSchema.ts");
 
 const BEAT_PRODUCERS = ["document_import", "quest", "quest_designer"] as const;
 const PLAYER_COPY_FIELDS = ["rumor_text", "reveal_text"] as const;
 
-/** The body the newest migration gives this prompt, from an
- *  `update ... set content = $tag$...$tag$ ... where generator_type = '<type>'`. */
-function latestPromptBody(generatorType: string): string {
-  const write = new RegExp(
-    String.raw`\$(\w*)\$((?:(?!\$\1\$)[\s\S])*)\$\1\$,\s*updated_at = now\(\)\s*where generator_type = '${generatorType}';`,
-  );
-  const newest = readdirSync(MIGRATIONS)
-    .filter((f) => f.endsWith(".sql"))
-    .sort()
-    .reverse()
-    .map((f) => ({ file: f, sql: readFileSync(resolve(MIGRATIONS, f), "utf8") }))
-    .find(({ sql }) => sql.includes(`generator_type = '${generatorType}'`));
-  if (!newest) throw new Error(`no migration writes the ${generatorType} prompt`);
-  const body = write.exec(newest.sql);
-  if (!body) throw new Error(`${newest.file} names the ${generatorType} prompt row but does not rewrite it in the update form this test reads`);
-  return body[2]!;
-}
+const latestPromptBody = (generatorType: string) => seededPrompt(generatorType);
 
 describe("every prompt that produces a beat asks for its player copy", () => {
   it.each(BEAT_PRODUCERS)("the %s prompt names rumor_text and reveal_text", (generatorType) => {
