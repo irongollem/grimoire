@@ -18,6 +18,8 @@ import { withFightEffects } from "../../../src/rules/fight/fightEffects.ts";
 import { temperLine, temperOf } from "../../../src/rules/fight/tactics/temper.ts";
 import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
 import { gameSystemEdition } from "../_shared/gameSystem.ts";
+import { roleName, type StatlessPerson } from "../_shared/agent/defaultProfile.ts";
+import { toPlainText } from "../_shared/ai-prompt.ts";
 import type { RunCombatant } from "../../../src/types/encounter.types.ts";
 
 type Row = Record<string, unknown>;
@@ -153,11 +155,18 @@ export async function loadFights(
   return { prepared, fight, pursuit };
 }
 
+/** A planned fight's creatures the rules cannot play as they are: monsters by name, people with what their record says. */
+export interface Statless {
+  monsters: string[];
+  people: StatlessPerson[];
+}
+
 /**
- * The names of a planned fight's creatures the rules cannot play: those whose record has no stat block. An id that
- * is not this campaign's is not named here; starting the fight refuses it.
+ * The creatures of a planned fight whose record has no stat block. A monster cannot be fought without one; a person
+ * borrows a profile (`defaultProfile.ts`). An id that is not this campaign's is not named here; starting the fight
+ * refuses it.
  */
-export async function statlessFighters(client: SupabaseClient, campaignId: string, plan: FightPlan): Promise<string[]> {
+export async function statlessFighters(client: SupabaseClient, campaignId: string, plan: FightPlan): Promise<Statless> {
   let defs: Def[];
   if (plan.kind === "prepared") {
     const found = await client.from("encounters").select("combatants").eq("id", plan.encounterId).eq("campaign_id", campaignId).maybeSingle();
@@ -166,15 +175,41 @@ export async function statlessFighters(client: SupabaseClient, campaignId: strin
   } else {
     defs = plan.creatures.map((c) => ({ monsterId: c.monsterId, npcId: c.npcId, count: c.count }));
   }
-  const names: string[] = [];
-  for (const table of ["monsters", "npcs"] as const) {
-    const ids = [...new Set(defs.flatMap((d) => (table === "monsters" ? d.monsterId : d.npcId) ?? []))];
-    if (ids.length === 0) continue;
-    const { data, error } = await client.from(table).select("name").eq("campaign_id", campaignId).in("id", ids).is("stat_block", null);
+  const out: Statless = { monsters: [], people: [] };
+  const monsterIds = [...new Set(defs.flatMap((d) => d.monsterId ?? []))];
+  if (monsterIds.length > 0) {
+    const { data, error } = await client.from("monsters").select("name").eq("campaign_id", campaignId).in("id", monsterIds).is("stat_block", null);
     if (error) throw error;
-    names.push(...(data ?? []).map((r) => r.name as string));
+    out.monsters = (data ?? []).map((r) => r.name as string);
   }
-  return names;
+  const npcIds = [...new Set(defs.flatMap((d) => d.npcId ?? []))];
+  if (npcIds.length > 0) {
+    const { data, error } = await client.from("npcs").select("id, name, occupation, backstory").eq("campaign_id", campaignId).in("id", npcIds).is("stat_block", null);
+    if (error) throw error;
+    out.people = (data ?? []).map((r) => ({ id: r.id as string, name: r.name as string, occupation: (r.occupation as string | null) ?? null, about: toPlainText(r.backstory) }));
+  }
+  return out;
+}
+
+/**
+ * Gives each person their borrowed profile: the library's stat block for the role, in the campaign's edition, becomes
+ * the person's own (a starting point the DM may edit, not a copy kept in step with the library). Only where they
+ * still have none: a stat block a DM wrote meanwhile is kept.
+ */
+async function lendProfiles(client: SupabaseClient, campaignId: string, profiles: readonly { npcId: string; role: string }[]): Promise<void> {
+  if (profiles.length === 0) return;
+  const campaign = await client.from("campaigns").select("game_system").eq("id", campaignId).maybeSingle();
+  if (campaign.error) throw campaign.error;
+  const edition = gameSystemEdition(campaign.data?.game_system) ?? DEFAULT_RULESET;
+  const source = edition === "2024" ? "srd-2024" : "srd-2014";
+  for (const { npcId, role } of profiles) {
+    const name = roleName(role, edition);
+    const found = await client.from("library_monsters").select("stat_block").eq("source", source).eq("name", name).limit(1).maybeSingle();
+    if (found.error) throw found.error;
+    if (!found.data?.stat_block) throw new Error(`the library has no ${source} ${name} to lend`);
+    const { error } = await client.from("npcs").update({ stat_block: found.data.stat_block }).eq("id", npcId).eq("campaign_id", campaignId).is("stat_block", null);
+    if (error) throw error;
+  }
 }
 
 /** Points the conversation at a fight, or (null) lets go of it. The server's own row, so the admin client. */
@@ -323,6 +358,8 @@ export async function startFight(
   const { campaignId, memberId } = ctx;
   let encounterId: string;
   let monsterIds: string[];
+  // Before the fight exists, so it never starts with someone the rules cannot play.
+  await lendProfiles(client, campaignId, plan.profiles ?? []);
 
   if (plan.kind === "prepared") {
     const found = await client.from("encounters").select("id, party_member_ids, combatants").eq("id", plan.encounterId).eq("campaign_id", campaignId).maybeSingle();

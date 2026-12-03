@@ -171,9 +171,15 @@ export const START_FIGHT_TOOL: AgentTool = {
   },
 };
 
+/** A person with no stat block and the role (`defaultProfile.ts`) whose stat block becomes theirs when the fight starts. */
+export interface BorrowedProfile {
+  npcId: string;
+  role: string;
+}
+
 export type FightPlan =
-  | { kind: "prepared"; encounterId: string; name: string; /** The fight that followed the party: started again with those creatures as they were left. */ carried?: string[] }
-  | { kind: "improvised"; name: string; creatures: Array<{ monsterId: string | null; npcId: string | null; count: number }> };
+  | { kind: "prepared"; encounterId: string; name: string; /** The fight that followed the party: started again with those creatures as they were left. */ carried?: string[]; profiles?: BorrowedProfile[] }
+  | { kind: "improvised"; name: string; creatures: Array<{ monsterId: string | null; npcId: string | null; count: number }>; profiles?: BorrowedProfile[] };
 
 type Planned = { ok: true; plan: FightPlan; says: string } | { ok: false; error: string };
 
@@ -216,13 +222,18 @@ export function planFight(view: FightsInView, input: Record<string, unknown>): P
   return { ok: true, plan: { kind: "improvised", name: called, creatures: parsed }, says: started(called) };
 }
 
-/** What the narrator is told when a creature of the fight it asked for has no stat block. */
+/** What the narrator is told when a creature (not a person: a person borrows a profile) of the fight has no stat block. */
 export function statlessText(names: readonly string[]): string {
   return (
-    `${names.join(", ")} ${names.length === 1 ? "has" : "have"} no stat block, so the rules cannot fight ${names.length === 1 ? "them" : "any of them"}. ` +
-    "No fight was started. Play this out in the story instead: let the player try what they want (to threaten, to grab, " +
-    "to strike once) and ask for a roll when chance decides; or start a fight with a monster you looked up that fits."
+    `${names.join(", ")} ${names.length === 1 ? "has" : "have"} no stat block, so the rules cannot fight ${names.length === 1 ? "it" : "any of them"}. ` +
+    "No fight was started. Start one with a monster you looked up that fits, or play this out in the story: let the " +
+    "player try what they want (to threaten, to grab) and ask for a roll when chance decides."
   );
+}
+
+/** Said after a started fight when people in it fight with a borrowed profile, so the narrator does not invent other stats. */
+export function borrowedText(borrowed: ReadonlyArray<{ name: string; profile: string }>): string {
+  return borrowed.map((b) => `${b.name} had no stat block and fights as a ${b.profile}.`).join(" ");
 }
 
 function started(name: string): string {

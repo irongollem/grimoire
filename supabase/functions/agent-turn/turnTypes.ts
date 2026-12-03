@@ -32,6 +32,7 @@ import type { DatePoint } from "../_shared/npcAge.ts";
 import type { QuestMove, QuestsInPlay } from "../_shared/agent/quests.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
 import type { FightPlan, FightsInView } from "../_shared/agent/fight.ts";
+import type { Statless } from "./fightIo.ts";
 import type { PendingRoll, RollAsk, Rolled } from "../_shared/agent/playerRoll.ts";
 import type { NarrationJudge } from "./narration.ts";
 import type { TableViolence } from "../_shared/agent/conduct.ts";
@@ -451,7 +452,7 @@ export interface AgentTurnDeps {
   /** The names of the campaign's own peoples (its species), for `peoples.ts`. */
   loadPeoples(campaignId: string): Promise<string[]>;
   /** The names of a planned fight's creatures that have no stat block; a fight with one of them is not started. */
-  statlessFighters(campaignId: string, plan: FightPlan): Promise<string[]>;
+  statlessFighters(campaignId: string, plan: FightPlan): Promise<Statless>;
   /** The campaign's canon as the table reads it and adds to it (#1226): the world block, the last sitting, what lies here, the lookup, what an invention is held against. */
   canon: CanonStore;
   /**

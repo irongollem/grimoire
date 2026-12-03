@@ -35,6 +35,9 @@ import { admitTurn } from "./admitTurn.ts";
 import { openSitting } from "./turnSitting.ts";
 import { watchForStop } from "./turnRun.ts";
 import { happeningCheckFor } from "./happeningGate.ts";
+import { chooseRoles, PROFILE_JUDGE_LIMIT_MS, roleName } from "../_shared/agent/defaultProfile.ts";
+import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
+import { gameSystemEdition } from "../_shared/gameSystem.ts";
 import { readTurnContext } from "./turnContext.ts";
 import { keepTurn } from "./keepTurn.ts";
 import { discardFiled, newEffects, type TurnScope } from "./turnScope.ts";
@@ -185,6 +188,12 @@ export async function beginTurn(input: {
               viewAt: (locationId) => deps.loadFights(campaign.id, locationId, session.fight_encounter_id, pursuitId),
               onStart: (plan) => { fx.fightPlan = plan; },
               statless: (plan) => deps.statlessFighters(campaign.id, plan),
+              // A person with no stat block borrows a fitting one, or a Commoner's; named in the campaign's edition.
+              profiles: async (people) => {
+                const edition = gameSystemEdition(campaign.game_system) ?? DEFAULT_RULESET;
+                const roles = await chooseRoles({ people, judge: deps.judgeNarration, limitMs: PROFILE_JUDGE_LIMIT_MS });
+                return roles.map((role) => ({ role, name: roleName(role, edition) }));
+              },
             }
             : null,
         });

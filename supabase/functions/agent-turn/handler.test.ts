@@ -37,6 +37,7 @@ import type { RecordedFact } from "../_shared/agent/record";
 import type { PendingRoll } from "../_shared/agent/playerRoll";
 import type { Prologue } from "../_shared/agent/prologue";
 import type { FightPlan, FightsInView } from "../_shared/agent/fight";
+import type { Statless } from "./fightIo";
 import type { DatePoint } from "../_shared/npcAge";
 import { NO_QUESTS, type QuestMove, type QuestPayoff, type QuestsInPlay } from "../_shared/agent/quests";
 import { AgentProviderError, type AgentBlock, type CallModel, type ModelRequest, type ModelStep } from "../_shared/agent/types";
@@ -164,8 +165,8 @@ interface Harness {
     playSessionThrows: boolean;
     /** The DM already had a session running, so the table joins it instead of starting one. */
     playSessionJoined: boolean;
-    /** Creatures of a planned fight that have no stat block, by name. */
-    statless: string[];
+    /** Fighters of a planned fight with no stat block: monsters by name, people with what their record says. */
+    statless: Statless;
     /** The character the name search finds was made by the table itself. */
     tableMade: boolean;
     /** Hit points written to a sheet, and things taken out of someone's belongings. */
@@ -347,7 +348,7 @@ function harness(script: Script = [step(600)]): Harness {
       memoriesThrow: false,
       playSessionThrows: false,
       playSessionJoined: false,
-      statless: [],
+      statless: { monsters: [], people: [] },
       tableMade: false,
       hitPointsSet: [],
       hazards: [],
@@ -3978,10 +3979,10 @@ describe("the story turns into a fight", () => {
 
   // Bug caught live (17 Nov 2026): a fight against a character with no stat block, who then stood on the map unable
   // to act while the player was asked to move them.
-  it("starts no fight with a creature that has no stat block, and tells the narrator to play it out in the story", async () => {
+  it("starts no fight with a monster that has no stat block, and tells the narrator to play it out in the story", async () => {
     const h = played([startStep(), step(10)]);
     h.state.fights = prepared;
-    h.state.statless = ["Sift"];
+    h.state.statless = { monsters: ["Sift"], people: [] };
     await play(h, { body: BODY });
     expect(fightEvents(h)).toEqual([]);
     const told = JSON.stringify(h.requests[1]);
@@ -3989,12 +3990,28 @@ describe("the story turns into a fight", () => {
     expect(told).toContain("No fight was started");
   });
 
+  // Bug caught in the 3 Dec 2026 model trial: a goblin raider kept as a person with no stat block could not be fought,
+  // so a mace swing became an Athletics check. A person without one borrows the SRD person who fits (maintainer).
+  it("starts a fight with a person who has no stat block, lending them the role that fits and telling the narrator", async () => {
+    const h = played([startStep(), step(10)]);
+    h.state.fights = prepared;
+    h.state.statless = { monsters: [], people: [{ id: "npc-grik", name: "Grik", occupation: "raider", about: "A goblin who robs travellers on the north road." }] };
+    h.deps.judgeNarration = async (request): Promise<JudgeResult> =>
+      "role0" in request.questions
+        ? { model: "jev-1", inputTokens: 0, answers: { role0: { type: "choice", choice: "bandit", confidence: 0.9, probabilities: { bandit: 0.9, commoner: 0.1 } } } }
+        : { model: "jev-1", inputTokens: 0, answers: {} };
+    await play(h, { body: BODY });
+    expect(h.startedFights.map((f) => f.plan.profiles)).toEqual([[{ npcId: "npc-grik", role: "bandit" }]]);
+    // The campaign is 2024, whose SRD names the role the same; the narrator hears who fights as what.
+    expect(JSON.stringify(h.requests[1])).toContain("Grik had no stat block and fights as a Bandit");
+  });
+
   // Bug caught live (17 Nov 2026): a sitting left holding a fight against a character with no stat block. Nothing in
   // it could act, yet every turn the narrator sent the player back to "the fight screen" and the story never went on.
   it("lets go of a fight that has not begun and cannot be fought, and plays the turn as story", async () => {
     const h = played([step(10, { blocks: [{ type: "text", text: "Sift waits for your answer." }] })], { fight_encounter_id: FIGHT });
     h.state.fights = { prepared: [], fight: { encounterId: FIGHT, name: "Rosie confronts Sift", phase: "waiting", round: null, fighters: [] } };
-    h.state.statless = ["Sift"];
+    h.state.statless = { monsters: [], people: [{ id: "npc-sift", name: "Sift", occupation: null, about: "" }] };
     await play(h, { body: BODY });
     expect(fightEvents(h)).toEqual([{ type: "fight", fight: null, calledOff: true }]);
     expect(opening(h.requests[0])).not.toContain("Rosie confronts Sift");
@@ -4005,7 +4022,7 @@ describe("the story turns into a fight", () => {
   it("keeps a fight that is under way, whoever is in it", async () => {
     const h = played([step(10)], { fight_encounter_id: FIGHT });
     h.state.fights = { prepared: [], fight: { encounterId: FIGHT, name: "Rosie confronts Sift", phase: "running", round: 1, fighters: [] } };
-    h.state.statless = ["Sift"];
+    h.state.statless = { monsters: ["Sift"], people: [] };
     await play(h, { body: BODY });
     expect(fightEvents(h)).toEqual([]);
     expect(opening(h.requests[0])).toContain("Rosie confronts Sift");

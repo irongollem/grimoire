@@ -126,7 +126,7 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
         onHandout: (handout) => { handedOut.push(handout.id); },
       }
       : null,
-    fight: played ? { view: { prepared: [{ id: FIGHT, name: "The cellar rats", creatures: "" }], fight: null }, viewAt: async () => ({ prepared: [{ id: ATTIC_FIGHT, name: "The attic bats", creatures: "" }], fight: null }), onStart: (plan) => { fights.push(plan); }, statless: async () => [] } : null,
+    fight: played ? { view: { prepared: [{ id: FIGHT, name: "The cellar rats", creatures: "" }], fight: null }, viewAt: async () => ({ prepared: [{ id: ATTIC_FIGHT, name: "The attic bats", creatures: "" }], fight: null }), onStart: (plan) => { fights.push(plan); }, statless: async () => ({ monsters: [], people: [] }), profiles: async () => [] } : null,
   });
   return { turn, calls, filed, moves, asked, fights, handed, handedOut, placesShared, mapReads, passed, takenBack, brought, calledOff, changed };
 }

@@ -36,7 +36,8 @@ import {
 import { checkInvention, type CanonCheckMaterial } from "../_shared/agent/canonCheck.ts";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe.ts";
 import { makeQuestTools, type QuestMove, type QuestsInPlay } from "../_shared/agent/quests.ts";
-import { fightsSection, planFight, START_FIGHT_TOOL, statlessText, type FightPlan, type FightsInView } from "../_shared/agent/fight.ts";
+import { borrowedText, fightsSection, planFight, START_FIGHT_TOOL, statlessText, type FightPlan, type FightsInView } from "../_shared/agent/fight.ts";
+import type { StatlessPerson } from "../_shared/agent/defaultProfile.ts";
 import { ASK_ROLL_TOOL, askedText, parseAskRollInput, type PendingRoll } from "../_shared/agent/playerRoll.ts";
 import type { StoredTurn } from "../_shared/agent/transcript.ts";
 import type { AgentLine, AgentTool, CallModel, CallTool } from "../_shared/agent/types.ts";
@@ -112,8 +113,10 @@ export interface TurnToolsInput {
     /** The fights prepared at another place, for when the party moves there in this turn. */
     viewAt(locationId: string): Promise<FightsInView>;
     onStart(plan: FightPlan): void;
-    /** The names of the fight's creatures the rules cannot play: those with no stat block. */
-    statless(plan: FightPlan): Promise<string[]>;
+    /** The fight's creatures with no stat block: monsters by name, people with what their record says. */
+    statless(plan: FightPlan): Promise<{ monsters: string[]; people: StatlessPerson[] }>;
+    /** A borrowed profile for each person, in order (`defaultProfile.ts`): the role and its name in this campaign's edition. */
+    profiles(people: readonly StatlessPerson[]): Promise<Array<{ role: string; name: string }>>;
   } | null;
   /** The played character's hit points and where a change to them goes; null in a fight (the board keeps them) or with nobody played, and then the tool is not offered. */
   hitPoints: { now: { current: number; max: number } | null; onChange(change: HitPointChange): void } | null;
@@ -329,13 +332,16 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     if (fightStarted) return { content: "A fight was already started this turn. End your reply.", isError: true };
     const planned = planFight(fightView ?? input.fight.view, toolInput);
     if (!planned.ok) return { content: planned.error, isError: true };
-    // A fight is played by the rules, and the rules play a creature from its stat block. Someone without one would
-    // stand on the map unable to act, with the player asked to move them.
+    // A fight is played by the rules, and the rules play a creature from its stat block. A monster without one would
+    // stand on the map unable to act; a person without one borrows a profile that fits (`defaultProfile.ts`).
     const statless = await input.fight.statless(planned.plan);
-    if (statless.length > 0) return { content: statlessText(statless), isError: true };
+    if (statless.monsters.length > 0) return { content: statlessText(statless.monsters), isError: true };
+    const chosen = statless.people.length === 0 ? [] : await input.fight.profiles(statless.people);
+    const profiles = statless.people.map((p, i) => ({ npcId: p.id, role: chosen[i].role }));
     fightStarted = true;
-    input.fight.onStart(planned.plan);
-    return { content: planned.says, isError: false };
+    input.fight.onStart(profiles.length === 0 ? planned.plan : { ...planned.plan, profiles });
+    const borrowed = statless.people.map((p, i) => ({ name: p.name, profile: chosen[i].name }));
+    return { content: borrowed.length === 0 ? planned.says : `${planned.says} ${borrowedText(borrowed)}`, isError: false };
   };
 
   // The total of the narrator's last roll this turn: the only amount a change to the hit points may take.

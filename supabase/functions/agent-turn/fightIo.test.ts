@@ -56,6 +56,46 @@ describe("startFight: the companions who join", () => {
   });
 });
 
+// A person with no stat block borrows the SRD person their role names (maintainer, 3 Dec 2026). Bugs caught: the
+// other edition's block lent, a stat block the DM wrote meanwhile overwritten, an NPC of another campaign written.
+describe("startFight: borrowed profiles", () => {
+  const ctx = { campaignId: "c1", sessionId: "s1", userId: "u1", memberId: "pm1", allies: [], locationId: "here", playSessionId: null };
+  const lend = async (gameSystem: string, npcs: Array<Record<string, unknown>>) => {
+    const fake = createSupabaseFake();
+    fake.seed("campaigns", [{ id: "c1", game_system: gameSystem }]);
+    fake.seed("library_monsters", [
+      { id: "t14", source: "srd-2014", name: "Thug", stat_block: { name: "Thug", edition: "2014" } },
+      { id: "t24", source: "srd-2024", name: "Tough", stat_block: { name: "Tough", edition: "2024" } },
+    ]);
+    fake.seed("npcs", npcs);
+    fake.seed("monsters", [{ id: "m1", campaign_id: "c1", name: "Rat" }]);
+    fake.seed("agent_sessions", [{ id: "s1", campaign_id: "c1" }]);
+    const client = fake.client as unknown as SupabaseClient;
+    await startFight(client, client, ctx, {
+      kind: "improvised", name: "Brawl", creatures: [{ monsterId: "m1", npcId: null, count: 1 }],
+      profiles: npcs.map((n) => ({ npcId: n.id as string, role: "thug" })),
+    });
+    const { data } = await client.from("npcs").select("*");
+    return Object.fromEntries((data ?? []).map((n) => [n.id, n.stat_block]));
+  };
+
+  it.each([
+    ["dnd5e-2014", "Thug"],
+    ["dnd5e-2024", "Tough"],
+  ])("in a %s campaign the bouncer fights as the library's %s", async (system, name) => {
+    expect(await lend(system, [{ id: "n1", campaign_id: "c1", stat_block: null }])).toEqual({ n1: expect.objectContaining({ name }) });
+  });
+
+  it("keeps a stat block the DM wrote, and writes nothing to another campaign's person", async () => {
+    const written = { name: "Brakka, as her DM wrote her" };
+    const after = await lend("dnd5e-2024", [
+      { id: "n1", campaign_id: "c1", stat_block: written },
+      { id: "n2", campaign_id: "c2", stat_block: null },
+    ]);
+    expect(after).toEqual({ n1: written, n2: null });
+  });
+});
+
 // A correction that says a fight never happened closes its board row (#1021 row 23). Bug caught (#1271 review): the
 // board saved a round between the read and the close, the version-guarded close matched nothing, and the party's
 // initiative was cleared anyway under a fight still running.

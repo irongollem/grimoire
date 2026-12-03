@@ -47,7 +47,7 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
     const stuck = fights.fight;
     try {
       const statless = await deps.statlessFighters(campaign.id, { kind: "prepared", encounterId: stuck.encounterId, name: stuck.name });
-      if (statless.length > 0) {
+      if (statless.monsters.length > 0 || statless.people.length > 0) {
         await deps.setFight(session.id, campaign.id, null);
         fights = { ...fights, fight: null };
         emit({ type: "fight", fight: null, calledOff: true });
