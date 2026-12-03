@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 -- Cover for the GDPR access & portability export (#632, 20260811130935).
 -- Companion to context/compliance/data-subject-rights.md §4e.
@@ -141,6 +141,8 @@ select ok(not private.is_credential_column('battle_map_show_tokens'), 'a battle-
 -- to an access request wearing the costume of a working export.
 select ok(not private.is_credential_column('secrets'), 'an NPC''s secrets are content, not a credential');
 select ok(not private.is_credential_column('secret_hook'), 'a quest''s secret hook is content, not a credential');
+-- Production ran an unanchored draft until 20261203142543 and dropped these reference columns from every export.
+select ok(not private.is_credential_column('secret_id'), 'a reference to a campaign secret is not a credential');
 select ok(private.is_credential_column('encrypted_password'), 'a password column is a credential wherever the word sits');
 
 -- Third-party identifiers are withheld for a different reason (Art. 15(4)) and
