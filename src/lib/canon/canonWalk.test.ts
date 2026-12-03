@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { tableSql } from "@/test/schemaSnapshot";
 import type { CanonSuggestionMode } from "@/ai/useCanonSuggestions";
 import type { CanonClue, CanonEntry } from "@/types/canon.types";
 import { WALK_SKIPPABLE, followUpOf, isThin, WALK_STEPS, draftHeldBecause, firstOpenStep, invitesWalk, membersNoted, questionOf, walkScope, walkStops, walkSteps, type WalkInput, type WalkStepId } from "./canonWalk";
@@ -222,10 +221,11 @@ describe("invitesWalk", () => {
 
 describe("the skippable sections", () => {
   // Bug caught: a step added here that the database's check refuses, so Skip fails with a 23514 at the table.
-  it("match the canon_walk_skips check in the migration", () => {
-    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261127065537_canon_walk_field_guide.sql"), "utf8");
-    const check = /canon_walk_skips_section check \(section in \(([^)]*)\)/.exec(sql)?.[1] ?? "";
+  it("match the canon_walk_skips check", () => {
+    const check = /CONSTRAINT canon_walk_skips_section CHECK \(\(section = ANY \(ARRAY\[([^\]]*)\]/.exec(tableSql("canon_walk_skips"))?.[1];
+    if (!check) throw new Error("canon_walk_skips has no canon_walk_skips_section check");
     const listed = [...check.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+    expect(listed.length).toBeGreaterThan(0);
     expect(listed.sort()).toEqual([...WALK_SKIPPABLE].sort());
   });
 });

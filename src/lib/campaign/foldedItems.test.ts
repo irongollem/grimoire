@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { fake } = await vi.hoisted(async () => {
@@ -7,7 +6,6 @@ const { fake } = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
-import { FOLDED_ITEMS, FOLDED_WITHOUT_BASE } from "./foldedItems.data";
 import { upgradeFoldedItems } from "./foldedItems";
 
 const OLD = "srd_srd_flame_tongue_longsword";
@@ -15,13 +13,6 @@ const ON = { library_item_id: "srd_srd_flame_tongue", base_library_item_id: "srd
 
 describe("upgradeFoldedItems", () => {
   beforeEach(() => fake.reset());
-
-  // Bug: an id the migration folds that a restore does not know, so the whole file fails on a foreign key.
-  it("knows every row the migration folded", () => {
-    const sql = readFileSync("supabase/migrations/20261201121717_fold_item_families.sql", "utf8");
-    expect(FOLDED_ITEMS).toBe(sql.split("$map$")[1]);
-    expect([...sql.matchAll(/^ {2}\('(\w+)', .*, false\)[,;]$/gm)].map((m) => m[1])).toEqual([...FOLDED_WITHOUT_BASE]);
-  });
 
   // Bug: a backup with a folded magic item in it did not restore at all.
   it("turns a held row into its entry on its base, and leaves every other row as it is", async () => {

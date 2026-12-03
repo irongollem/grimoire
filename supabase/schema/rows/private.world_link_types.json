@@ -1,0 +1,1142 @@
+[
+  {
+    "from_kind": "canon",
+    "to_kind": "canon",
+    "type": "carries",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "canon",
+    "type": "led_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "canon",
+    "type": "related_to",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "deity",
+    "type": "about",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "faction",
+    "type": "about",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "faction",
+    "type": "known_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "item",
+    "type": "about",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "location",
+    "type": "about",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "location",
+    "type": "took_place_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "npc",
+    "type": "about",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "npc",
+    "type": "known_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "party_member",
+    "type": "about",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "canon",
+    "to_kind": "party_member",
+    "type": "known_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "ally_of",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "aspect_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "consort_of",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "enemy_of",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "master_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "parent_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "rival_of",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "deity",
+    "to_kind": "deity",
+    "type": "usurped",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "deity",
+    "type": "opposes",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "deity",
+    "type": "serves",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "deity",
+    "type": "sponsored_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "deity",
+    "type": "suppresses",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "deity",
+    "type": "worships",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "allied",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "friendly",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "hostile",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "neutral",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "rival",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "secret_ally",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "secret_enemy",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "faction",
+    "type": "suspicious",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "item",
+    "type": "forbids",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "item",
+    "type": "guards",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "item",
+    "type": "holds",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "item",
+    "type": "lost",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "item",
+    "type": "made",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "item",
+    "type": "seeks",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "banned_from",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "based_in",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "contests",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "controls",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "founded",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "operates_in",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "protects",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "raids",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "faction",
+    "to_kind": "location",
+    "type": "taxes",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "deity",
+    "type": "blessed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "deity",
+    "type": "cursed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "deity",
+    "type": "relic_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "location",
+    "type": "forged_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "location",
+    "type": "hidden_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "location",
+    "type": "kept_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "item",
+    "to_kind": "location",
+    "type": "lost_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "deity",
+    "type": "blessed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "deity",
+    "type": "cursed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "deity",
+    "type": "forsaken_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "deity",
+    "type": "sacred_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "deity",
+    "type": "shrine_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "allied_with",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "at_war_with",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "liege_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "rival_of",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "road_to",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "sister_town_of",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "location",
+    "to_kind": "location",
+    "type": "trades_with",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "blessed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "champion_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "chosen_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "cursed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "defies",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "forsook",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "serves",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "deity",
+    "type": "worships",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "bound_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "cursed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "guards",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "lost",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "made",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "owes",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "seeks",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "item",
+    "type": "stole",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "banned_from",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "born_in",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "buried_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "exiled_from",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "guards",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "haunts",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "hides_in",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "owns",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "rules",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "seeks",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "location",
+    "type": "works_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "betrayed",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "blackmails",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "chosen_family",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "contact",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "creditor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "employer_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "former_ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "former_enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "friend",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "lover",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "mentor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "patron_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "rival",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "superior_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "npc",
+    "type": "sworn_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "betrayed",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "blackmails",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "chosen_family",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "contact",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "creditor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "employer_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "former_ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "former_enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "friend",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "lover",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "mentor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "patron_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "rival",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "superior_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "npc",
+    "to_kind": "party_member",
+    "type": "sworn_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "blessed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "champion_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "chosen_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "cursed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "defies",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "forsook",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "serves",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "deity",
+    "type": "worships",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "bound_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "cursed_by",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "guards",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "lost",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "made",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "owes",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "seeks",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "item",
+    "type": "stole",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "banned_from",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "born_in",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "buried_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "exiled_from",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "guards",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "haunts",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "hides_in",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "owns",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "rules",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "seeks",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "location",
+    "type": "works_at",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "betrayed",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "blackmails",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "chosen_family",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "contact",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "creditor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "employer_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "former_ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "former_enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "friend",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "lover",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "mentor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "patron_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "rival",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "superior_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "npc",
+    "type": "sworn_to",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "betrayed",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "blackmails",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "chosen_family",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "contact",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "creditor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "employer_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "former_ally",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "former_enemy",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "friend",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "lover",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "mentor_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "patron_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "rival",
+    "is_symmetric": true
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "superior_of",
+    "is_symmetric": false
+  },
+  {
+    "from_kind": "party_member",
+    "to_kind": "party_member",
+    "type": "sworn_to",
+    "is_symmetric": false
+  }
+]

@@ -25,8 +25,7 @@ import { CANON_CREATE_PARTS, KNOWLEDGE_MARKS, PREMISE_KINDS } from "@/types/cano
 // `searchFields` MUST contain only TEXT columns. The two enum columns below are
 // the complete set in the schema as of this writing — regenerate with:
 //
-//   rg -oN '"([a-z_]+)" "public"\."[a-z_]+_enum"' \
-//     supabase/migrations/20260426000099_initial_schema_squashed.sql
+//   rg -N '_enum' supabase/schema/public/tables
 //
 // If a migration adds a new `*_enum` column, add its `table.column` here so the
 // invariant keeps protecting against the same mistake.

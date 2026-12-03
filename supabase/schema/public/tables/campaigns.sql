@@ -199,7 +199,7 @@ CREATE TRIGGER campaigns_fail_overdue_objectives AFTER UPDATE OF current_year, c
 --
 -- Name: campaigns campaigns_fire_due_consequences; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER campaigns_fire_due_consequences AFTER UPDATE OF current_year, current_month, current_day ON public.campaigns FOR EACH ROW WHEN ((((old.current_year IS DISTINCT FROM new.current_year) OR (old.current_month IS DISTINCT FROM new.current_month)) OR (old.current_day IS DISTINCT FROM new.current_day))) EXECUTE FUNCTION private.fire_due_consequences_on_date_change();
+CREATE TRIGGER campaigns_fire_due_consequences AFTER UPDATE OF current_year, current_month, current_day ON public.campaigns FOR EACH ROW WHEN (((old.current_year IS DISTINCT FROM new.current_year) OR (old.current_month IS DISTINCT FROM new.current_month) OR (old.current_day IS DISTINCT FROM new.current_day))) EXECUTE FUNCTION private.fire_due_consequences_on_date_change();
 
 --
 -- Name: campaigns campaigns_guard_demo_columns; Type: TRIGGER; Schema: public; Owner: -

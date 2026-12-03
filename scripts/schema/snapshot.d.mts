@@ -9,3 +9,11 @@ export function splitDump(dumpText: string, generatedBy?: string): Map<string, s
 export function wrapTypes(cliOutput: string, generatedBy?: string): string;
 export function tableColumnsModule(typesText: string, generatedBy?: string): string;
 export function sameSignature(typed: string, named: string): boolean;
+export interface RowSnapshot {
+  table: string;
+  columns: string[];
+  orderBy: string[];
+}
+export const ROW_SNAPSHOTS: RowSnapshot[];
+export function rowSnapshotQuery(snapshot: RowSnapshot): string;
+export function rowSnapshotPath(snapshot: RowSnapshot): string;

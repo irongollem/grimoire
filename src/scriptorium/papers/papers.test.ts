@@ -1,13 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { tableSql } from "@/test/schemaSnapshot";
 import manifest from "@/generated/artManifest.json";
 import sharp from "sharp";
 import { PAPER_IDS, STOCK_GRAIN_PATHS, STOCK_PAPERS, paperById } from "./papers";
 
 const PUBLIC = join(import.meta.dirname, "../../../public");
 const STYLES = join(import.meta.dirname, "../styles");
-const MIGRATIONS = join(import.meta.dirname, "../../../supabase/migrations");
 
 describe("stock papers", () => {
   it("every paper surface exists on disk and in the art manifest", () => {
@@ -51,15 +51,11 @@ describe("stock papers", () => {
 
   it("the database check on paper_tone allows exactly these ids", () => {
     // Fails on: a paper added here without a migration (saving a book on it is refused), or an id kept in SQL after it left.
-    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
-    let ids: string[] | null = null;
-    for (const file of files) {
-      const text = readFileSync(join(MIGRATIONS, file), "utf8");
-      const m = /add constraint scriptorium_documents_paper_tone_check check \(paper_tone in \(([^)]*)\)/.exec(text);
-      if (m) ids = [...m[1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!);
-    }
-    expect(ids, "no migration defines the paper_tone check").not.toBeNull();
-    expect([...ids!].sort()).toEqual([...PAPER_IDS].sort());
+    const list = /CONSTRAINT scriptorium_documents_paper_tone_check CHECK \(\(paper_tone = ANY \(ARRAY\[([^\]]*)\]/.exec(tableSql("scriptorium_documents"))?.[1];
+    if (!list) throw new Error("scriptorium_documents has no paper_tone check");
+    const ids = [...list.matchAll(/'([^']+)'/g)].map((x) => x[1]!);
+    expect(ids.length).toBeGreaterThan(0);
+    expect([...ids].sort()).toEqual([...PAPER_IDS].sort());
   });
 });
 

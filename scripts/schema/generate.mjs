@@ -25,7 +25,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pinnedCliVersion, splitDump, tableColumnsModule, throwawayConfig, wrapTypes } from "./snapshot.mjs";
+import { pinnedCliVersion, ROW_SNAPSHOTS, rowSnapshotPath, rowSnapshotQuery, splitDump, tableColumnsModule, throwawayConfig, wrapTypes } from "./snapshot.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TYPES_FILE = "src/types/database.generated.ts";
@@ -80,6 +80,10 @@ function generate(cli, workdir, container) {
   const dump = run("docker", ["exec", container, "pg_dump", "-U", "postgres", "-d", "postgres", "--schema-only", "--no-owner", "-n", "public", "-n", "private"]);
   const files = new Map([[TYPES_FILE, wrapTypes(types)], [COLUMNS_FILE, tableColumnsModule(types)]]);
   for (const [path, text] of splitDump(dump)) files.set(`${SCHEMA_DIR}/${path}`, text);
+  for (const snapshot of ROW_SNAPSHOTS) {
+    const rows = JSON.parse(run("docker", ["exec", "-i", container, "psql", "-U", "postgres", "-d", "postgres", "-qAt", "-v", "ON_ERROR_STOP=1"], { input: rowSnapshotQuery(snapshot) }));
+    files.set(`${SCHEMA_DIR}/${rowSnapshotPath(snapshot)}`, `${JSON.stringify(rows, null, 2)}\n`);
+  }
   return files;
 }
 
