@@ -278,6 +278,8 @@ async function resolveSelectedPhase() {
     }
     // Paid after the dice were thrown, never before: a closed prompt above returned without costing anything.
     if (choice && riderGroup) await choice.spendCosts();
+    // The chat line names what joined the roll, as every other spell roll does ("… + Potent Spellcasting").
+    const riderNames = choice && riderGroup ? choice.chosen.value.map((entry) => ` + ${entry.rider.label}`).join("") : "";
     const groupOf = new Map<ResolvedSpellEffect, string>();
     for (const group of groups) for (const entry of group.entries) groupOf.set(entry, group.key);
     for (const entry of resolved) {
@@ -288,7 +290,7 @@ async function resolveSelectedPhase() {
       if (effect.dice && roll) {
         const total = Math.floor(roll.total * effect.multiplier);
         const damageType = damageTypeOverride ?? effect.damageType;
-        const label = `${spell.name} · ${target}: ${effect.kind}${damageType ? ` (${damageType})` : ""}${effect.multiplier === 0.5 ? " · successful save, half" : ""}`;
+        const label = `${spell.name} · ${target}: ${effect.kind}${damageType ? ` (${damageType})` : ""}${key === riderGroup?.key ? riderNames : ""}${effect.multiplier === 0.5 ? " · successful save, half" : ""}`;
         await sendRoll({ total, label, modifier: roll.modifier, breakdown: roll.breakdown, isCrit: outcomes[targetId] === "critical_hit", isFumble: false, isDamage: effect.kind === "damage" }).catch((e) => reportChatFailure(e, "post the roll to the chat"));
       } else if (effect.condition || effect.description) {
         await sendFlavorMessage(`${target}: ${effect.condition ?? effect.description}`, spell.name).catch((e) => reportChatFailure(e, "post the effect to the chat"));

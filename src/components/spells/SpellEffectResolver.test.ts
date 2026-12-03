@@ -439,6 +439,10 @@ describe("SpellEffectResolver feature riders (#1409)", () => {
     expect(mocks.rolls).toHaveBeenCalledTimes(2);
     expect(mocks.rolls.mock.calls[0][0]).toEqual(expect.objectContaining({ counts: { 6: 2 }, modifier: 3 }));
     expect(mocks.rolls.mock.calls[1][0]).toEqual(expect.objectContaining({ counts: { 4: 1 }, modifier: 0 }));
+    // Bug caught: the chat line hid what joined the roll, or named it on the second group too.
+    const labels = mocks.sendRoll.mock.calls.map((c) => c[0].label as string);
+    expect(labels.filter((l) => l.includes("(fire)")).every((l) => l.endsWith("+ Potent Spellcasting"))).toBe(true);
+    expect(labels.filter((l) => l.includes("(cold)")).some((l) => l.includes("Potent Spellcasting"))).toBe(false);
   });
 
   // Bug caught: an unticked rider still rolled, or a spell of another level was offered a cantrip rider.
