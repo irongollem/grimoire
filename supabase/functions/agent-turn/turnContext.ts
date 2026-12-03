@@ -5,7 +5,7 @@ import { handoutsSection, type HandoutOffer } from "../_shared/agent/show.ts";
 import { lootIsWon } from "../_shared/agent/encounterLoot.ts";
 import { companionsSection, type Companion } from "../_shared/agent/companions.ts";
 import { skySection } from "../_shared/agent/sky.ts";
-import { possessionsSection, type Coins, type Possessions } from "../_shared/agent/hands.ts";
+import { POSSESSIONS_UNREAD, possessionsSection, type Coins, type Possessions } from "../_shared/agent/hands.ts";
 import { historyFrom, systemWithSummary, type StoredTurn } from "../_shared/agent/transcript.ts";
 import { coinsText, coinValuesOf } from "./handsIo.ts";
 import { characterOf, fightsOf, inventionsOf, memoriesOf, questsOf, recordOf, safely, sceneOf, siteOf, stateFor, systemFor } from "./turnSupport.ts";
@@ -124,7 +124,8 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
   } catch (error) {
     console.error("agent-turn: reading the rest of the party failed:", error);
   }
-  const possessions = hands === null ? "" : possessionsSection(hands.possessions, hands.coinsText);
+  // A pack that could not be read is said to be unknown, never left out: silence read as "carry anything".
+  const possessions = character === null ? "" : hands === null ? POSSESSIONS_UNREAD : possessionsSection(hands.possessions, hands.coinsText);
   const handoutsText = handoutsSection(handouts);
   const companionsText = companionsSection(companions);
   const sky = body.sky === undefined ? "" : skySection(body.sky);

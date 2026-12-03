@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { belongingsText, MAX_BELONGINGS } from "./belongings.ts";
 
 describe("belongingsText", () => {
-  // Bug caught: an empty heading sent to a character who carries nothing, read as "you have things" with none named.
-  it("says nothing for a character with nothing on record, or only spent things", () => {
-    expect(belongingsText([])).toBeNull();
-    expect(belongingsText([{ name: "Healing salve", quantity: 0 }])).toBeNull();
+  // Bug caught: a character with empty pockets told nothing about them, so it handed over a honey cake the scene
+  // only mentioned (blind test, 3 Dec 2026); and a spent thing (quantity 0) still counted as carried.
+  it("says outright that a character with nothing on record, or only spent things, carries nothing", () => {
+    for (const things of [[], [{ name: "Healing salve", quantity: 0 }]]) {
+      const text = belongingsText(things);
+      expect(text).toMatch(/: nothing\./);
+      expect(text).not.toContain("Healing salve");
+    }
   });
 
   // Bug caught: the count dropped, so a character with three doses believes it has one; or "(1)" on every line.

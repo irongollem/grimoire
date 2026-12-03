@@ -64,6 +64,17 @@ describe("makeSpeechTools", () => {
     expect(JSON.stringify(r.requests[0])).toContain(SECRET_A);
   });
 
+  // Bug caught (blind test, 3 Dec 2026): the narrator told a character what it remembers in `happening`, and the
+  // character answered from that instead of its own record; the check's result must be what the character reads.
+  it("tells the character the checked happening, never the narrator's text as written", async () => {
+    const r = recorder(["SAYS: Hm."]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: r.callModel, checkHappening: async () => "Wren holds out a coin." });
+    await t.call("speak", { speaker_id: A, happening: "Wren holds out a coin. Alda remembers the debt." });
+    const sent = JSON.stringify(r.requests[0]);
+    expect(sent).toContain("Wren holds out a coin.");
+    expect(sent).not.toContain("remembers the debt");
+  });
+
   it("refuses a name outside the speech tools", async () => {
     const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: recorder([]).callModel });
     expect((await t.call("roll", {})).isError).toBe(true);

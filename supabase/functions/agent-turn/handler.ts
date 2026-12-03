@@ -24,7 +24,7 @@ import type { HazardRules } from "../_shared/agent/hazard.ts";
 import type { CanonCheckMaterial } from "../_shared/agent/canonCheck.ts";
 import { runTurn } from "../_shared/agent/turn.ts";
 import { unknownNames, unknownNamesHint } from "../_shared/agent/nameCheck.ts";
-import { flaggedForRoll, isJudgedForRoll, lastNarratorText, ROLL_HINT, rollCheckRequest } from "../_shared/agent/rollCheck.ts";
+import { flaggedForRoll, isJudgedForRoll, lastNarratorText, ROLL_RULING, rollCheckRequest } from "../_shared/agent/rollCheck.ts";
 import { makeTurnTools } from "./turnTools.ts";
 import { narrationGate, NARRATION_JUDGE_LIMIT_MS, type NarrationGate } from "./narration.ts";
 import { AFTERMATH_TEXT, foeLineText, helperTurnText, OPENING_TEXT, playerText } from "./turnBody.ts";
@@ -34,6 +34,7 @@ import { safeEmit } from "../_shared/agent/conversation/stream.ts";
 import { admitTurn } from "./admitTurn.ts";
 import { openSitting } from "./turnSitting.ts";
 import { watchForStop } from "./turnRun.ts";
+import { happeningCheckFor } from "./happeningGate.ts";
 import { readTurnContext } from "./turnContext.ts";
 import { keepTurn } from "./keepTurn.ts";
 import { discardFiled, newEffects, type TurnScope } from "./turnScope.ts";
@@ -115,6 +116,11 @@ export async function beginTurn(input: {
           callModel,
           signal: stopSignal,
           onMove: (place) => emit({ type: "scene", scene: place }),
+          // The secrets come from the canon read the narration check shares; unreadable, they are none for this check.
+          checkHappening: happeningCheckFor({
+            judge: deps.judgeNarration,
+            secrets: () => loadMaterial().then((m) => m.secrets.map((s) => s.statement), () => []),
+          }),
           filed: fx.filed,
           quests: questState === null ? null : { state: questState, queued: fx.queued },
           // A held payoff is fired by the story, not in a round of a fight.
@@ -226,6 +232,8 @@ export async function beginTurn(input: {
         const narration = narrationGate({
           judge: deps.judgeNarration,
           secrets,
+          // Everyone with a record the narrator might act for: the people here and the party the AI plays.
+          characters: [...(ctx.scene === null ? [] : ctx.scene.characters.map((c) => c.name)), ...ctx.companions.map((c) => c.name)],
           onNarration: (text) => {
             if (deps.voiceKey !== null) emit({ type: "voice", role: "narrator", text, voice: deps.voiceKey(sessionId, { role: "narrator", speaker: NARRATOR_SPEAKER, text }) });
           },
@@ -254,10 +262,9 @@ export async function beginTurn(input: {
         const unnamed = await unknown;
         // A count, never the names: they are the story's own text.
         if (unnamed.length > 0) console.warn(`agent-turn: the narration named ${unnamed.length} character(s) or place(s) the campaign has no record of.`);
-        const hints = [rollFlagged === null ? null : ROLL_HINT, unnamed.length === 0 ? null : unknownNamesHint(unnamed)].filter((h): h is string => h !== null);
+        const hints = unnamed.length === 0 ? [] : [unknownNamesHint(unnamed)];
         const result = await runTurn({
           system,
-          // A hint, not a ruling: the narrator may still decide no roll is needed.
           state: hints.length === 0 ? state : `${state}\n\n${hints.join("\n\n")}`,
           history,
           // The roll (or that it was not made) comes first, then the player's own words when there are any.
@@ -272,6 +279,8 @@ export async function beginTurn(input: {
             body.helperTurn === undefined ? null : helper !== undefined ? helperTurnText(helper.name) : "A turn in the fight passes with nothing to tell. Write nothing.",
             body.foeLine === undefined ? null : foe !== undefined ? foeLineText(foe.name, body.foeLine.moment) : "A turn in the fight passes with nothing to tell. Write nothing.",
             body.message === "" ? null : playerText(body.mode, body.message),
+            // Beside the words it rules on: at the end of the state it was read as a hint and passed over.
+            body.message === "" || rollFlagged === null ? null : ROLL_RULING,
           ].filter((part): part is string => part !== null).join("\n\n"),
           ...(body.message === "" ? {} : { player: { kind: body.mode, text: body.message } }),
           ...(scored === null ? {} : { roll: scored.rolled }),
@@ -289,7 +298,7 @@ export async function beginTurn(input: {
         // Narration has already streamed, so a flagged attempt that went untold-by-roll is logged, not re-run. No
         // player text: only that it happened and how sure the judge was.
         if (rollFlagged !== null && fx.asked === null && fx.fightPlan === null) {
-          console.warn(`agent-turn: an uncertain action was settled without a roll (judged ${rollFlagged.toFixed(2)} likely to need one).`);
+          console.warn(`agent-turn: session ${sessionId}: an uncertain action was settled without a roll (judged ${rollFlagged.toFixed(2)} likely to need one).`);
         }
         await keepTurn(scope, fx, session, ctx, { result, turnTools });
         return;

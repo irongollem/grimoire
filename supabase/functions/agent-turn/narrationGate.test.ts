@@ -8,7 +8,7 @@ const line = (name: string, text: string): AgentLine => ({ kind: "spoken", speak
 
 function gateWith(judged: boolean) {
   const events: AgentEvent[] = [];
-  const gate = narrationGate({ judge: judged ? { keep: async (_lines: unknown, narration: string) => narration } as never : null, secrets: [], emit: (event) => events.push(event) });
+  const gate = narrationGate({ judge: judged ? { keep: async (_lines: unknown, narration: string) => narration } as never : null, secrets: [], characters: [], emit: (event) => events.push(event) });
   const lines = () => events.flatMap((e) => (e.type === "line" ? [`${e.line.speaker.name}: ${e.line.text}`] : []));
   return { gate, events, lines };
 }
@@ -58,7 +58,7 @@ describe("narration with secrets in the campaign", () => {
   const run = async (judge: (r: JudgeRequest) => Promise<JudgeResult>, secrets: string[], text: string) => {
     const events: AgentEvent[] = [];
     const shown = () => events.flatMap((e) => (e.type === "text" ? [e.delta] : []));
-    const gate = narrationGate({ judge, secrets, emit: (e) => events.push(e) });
+    const gate = narrationGate({ judge, secrets, characters: [], emit: (e) => events.push(e) });
     gate.onEvent({ type: "text", delta: text });
     await Promise.resolve();
     const before = shown();
@@ -99,7 +99,7 @@ describe("narration with secrets in the campaign", () => {
     vi.useFakeTimers();
     try {
       const events: AgentEvent[] = [];
-      const gate = narrationGate({ judge: () => new Promise<JudgeResult>(() => {}), secrets: [SECRET], emit: (e) => events.push(e) });
+      const gate = narrationGate({ judge: () => new Promise<JudgeResult>(() => {}), secrets: [SECRET], characters: [], emit: (e) => events.push(e) });
       gate.onEvent({ type: "text", delta: "Rain falls." });
       gate.onEvent({ type: "step" } as never);
       const done = gate.finish();
@@ -109,5 +109,57 @@ describe("narration with secrets in the campaign", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("narration with characters present", () => {
+  /** A judge that scores the acts question by `scoreOf` and keeps every request. */
+  const actsJudge = (scoreOf: (sentence: string) => number) => {
+    const requests: JudgeRequest[] = [];
+    const judge = async (request: JudgeRequest): Promise<JudgeResult> => {
+      requests.push(request);
+      const sentences = (request.state as { sentences: string[] }).sentences;
+      const answers: JudgeResult["answers"] = {};
+      sentences.forEach((sentence, i) => {
+        answers[`acts${i}`] = { type: "noul", noul: scoreOf(sentence) };
+        answers[`s${i}`] = { type: "noul", noul: 0.99 };
+      });
+      return { model: "jev-1", inputTokens: 1, answers };
+    };
+    return { judge, requests };
+  };
+
+  // Bug caught (blind test, 3 Dec 2026): the narrator's "Honeycomb looks at you for a long moment" streamed before
+  // any line was shown, so nothing judged it; the first step's text went straight to the page.
+  it("holds the first step's text and drops a sentence that acts for a character", async () => {
+    const j = actsJudge((s) => (s.includes("Honeycomb") ? 0.95 : 0.02));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const events: AgentEvent[] = [];
+    const shown = () => events.flatMap((e) => (e.type === "text" ? [e.delta] : []));
+    const gate = narrationGate({ judge: j.judge, secrets: [], characters: ["Honeycomb"], emit: (e) => events.push(e) });
+    gate.onEvent({ type: "text", delta: "The cellar is cold. Honeycomb looks at you for a long moment." });
+    await Promise.resolve();
+    expect(shown()).toEqual([]);
+    gate.onEvent({ type: "step" } as never);
+    await gate.finish();
+    warn.mockRestore();
+    expect(shown()).toEqual(["The cellar is cold."]);
+    expect(j.requests[0].state).toMatchObject({ characters: ["Honeycomb"] });
+  });
+
+  // Bug caught: a character with a record who walks in and speaks mid-turn is not in the starting list, so the
+  // narrator acting for them afterwards goes unjudged. Someone with no record (a sweeper) is the narrator's to move.
+  it("judges later text against anyone with a record who spoke this turn, and not against someone without one", async () => {
+    const j = actsJudge(() => 0.01);
+    const gate = narrationGate({ judge: j.judge, secrets: [], characters: [], emit: () => {} });
+    const chicory: AgentLine = { kind: "spoken", speaker: { id: "c1", name: "Chicory" }, text: "Evening." };
+    const tansy: AgentLine = { kind: "spoken", speaker: { id: "c2", name: "Tansy" }, text: "Who's this?" };
+    // Said while the exchange is still running, and at a tool's end: both reach the list.
+    gate.said([chicory]);
+    gate.onEvent({ type: "tool_end", id: "t1", name: "speak", isError: false, lines: [chicory, tansy, line("A sweeper", "Mind the step.")] });
+    gate.onEvent({ type: "text", delta: "The lamp gutters." });
+    gate.onEvent({ type: "step" } as never);
+    await gate.finish();
+    expect(j.requests[0].state).toMatchObject({ characters: ["Chicory", "Tansy"] });
   });
 });

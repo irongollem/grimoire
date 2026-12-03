@@ -95,6 +95,11 @@ export interface SpeechToolsDeps {
    * and deeds under it instead of the fixed "The player's character", and a line addressed TO it is said to the player.
    */
   playerName?: string;
+  /**
+   * What of the narrator's `happening` the character is told (`happeningCheck.ts`): only what it perceives, and no
+   * campaign secret. Never rejects; the caller fails open to the text whole. Absent: the text is told as written.
+   */
+  checkHappening?(happening: string): Promise<string>;
   /** The names of the world's peoples, told to every character as common knowledge. */
   peoples?: readonly string[];
   /**
@@ -304,6 +309,8 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const parsed = parseSpeakInput(raw);
     if (!parsed.ok) return failure(parsed.error);
     const parsedInput = parsed.value;
+    // Judged while the speaker is looked up: the character's call waits for it, nothing before it does.
+    const perceived = deps.checkHappening === undefined ? Promise.resolve(parsedInput.happening) : deps.checkHappening(parsedInput.happening);
 
     // A name is the way to say who speaks: a character with a record is found by it, and its record used. The model
     // does not copy a uuid reliably (it retypes it token by token), and once one slipped it copied its own slip:
@@ -317,7 +324,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       const recorded = await recordedBy(parsedInput.name as string);
       if (recorded) id = recorded.id;
     }
-    const input = { ...parsedInput, id };
+    const input = { ...parsedInput, id, happening: await perceived };
     if (input.id) voices.add(input.id);
 
     let who: Who;

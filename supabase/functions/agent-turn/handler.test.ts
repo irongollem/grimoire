@@ -6,7 +6,7 @@
  * out from the price and calibration below: input is free and output costs 10 USD per million tokens, a credit is
  * worth 0.01 USD at margin 1, so 600 output tokens are 0.006 USD, which is 0.6 credits.
  */
-import { ROLL_HINT } from "../_shared/agent/rollCheck";
+import { ROLL_RULING } from "../_shared/agent/rollCheck";
 import { unknownNamesHint } from "../_shared/agent/nameCheck";
 import type { AgentProvider } from "../_shared/agent/providerIo";
 import type { Companion } from "../_shared/agent/companions";
@@ -48,6 +48,8 @@ import { stopTurn, TURN_STALE_MS, turnRunning } from "./turnRun";
 import { NO_CANON_HERE, type BroughtOut, type CanonHere, type CanonLookupEntry } from "../_shared/agent/canon";
 import { NO_CHECK_MATERIAL, type CanonCheckMaterial } from "../_shared/agent/canonCheck";
 
+/** A request of the narration check (it sends the shown lines), as against the happening, roll or name checks. */
+const isNarrationRequest = (request: JudgeRequest): boolean => "lines" in (request.state as Record<string, unknown>);
 const PICTURED = "00000000-0000-4000-8000-0000000000f1";
 const HANDOUT = "00000000-0000-4000-8000-0000000000f2";
 const SHOWN_PLACE = "00000000-0000-4000-8000-0000000000f3";
@@ -2789,6 +2791,8 @@ describe("narration sentences that only repeat the characters are held back", ()
   const judgeBy = (score: (sentence: string) => number | null) => {
     const requests: JudgeRequest[] = [];
     const judge = async (request: JudgeRequest): Promise<JudgeResult> => {
+      // The happening check asks the same judge before a character's call; these tests are about the narration.
+      if (!isNarrationRequest(request)) return { model: "jev-1", inputTokens: 5, answers: {} };
       requests.push(request);
       const sentences = (request.state as { sentences: string[] }).sentences;
       const answers: JudgeResult["answers"] = {};
@@ -2843,6 +2847,29 @@ describe("narration sentences that only repeat the characters are held back", ()
     expect(assistantBlocks(h).some((b) => b.type === "text" && b.unshown)).toBe(false);
   });
 
+  // Bug caught (blind test, 3 Dec 2026): "Honeycomb nods" written by the narrator before anyone spoke streamed
+  // straight to the page, because the people in the scene never reached the check.
+  it("judges narration from the first word when a character with a record is in the scene, and drops what acts for them", async () => {
+    const requests: JudgeRequest[] = [];
+    const h = harness([writes("The cellar is cold. Honeycomb nods slowly.")]);
+    existingSession(h, { scene_location_id: CELLAR });
+    h.state.places.set(CELLAR, cellarScene());
+    h.deps.judgeNarration = async (request) => {
+      requests.push(request);
+      const sentences = (request.state as { sentences?: string[] }).sentences ?? [];
+      const answers: JudgeResult["answers"] = {};
+      sentences.forEach((sentence, i) => {
+        answers[`acts${i}`] = { type: "noul", noul: sentence.includes("Honeycomb") ? 0.95 : 0.02 };
+      });
+      return { model: "jev-1", inputTokens: 5, answers };
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await play(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "I look around.", mode: "say" } });
+    warn.mockRestore();
+    expect(texts(h)).toEqual(["The cellar is cold."]);
+    expect(requests.find((r) => "characters" in (r.state as Record<string, unknown>))?.state).toMatchObject({ characters: ["Honeycomb"] });
+  });
+
   it("shows everything when there is no judge, or the held-back text would vanish for an account with no key", async () => {
     const h = harness([speak(), sheSays("Hello."), writes("Honeycomb still stands waiting.")]);
     await play(h);
@@ -2865,7 +2892,7 @@ describe("narration sentences that only repeat the characters are held back", ()
     vi.useFakeTimers();
     try {
       const h = harness([speak(), sheSays("Hello."), writes("Honeycomb still stands waiting.")]);
-      h.deps.judgeNarration = () => new Promise<JudgeResult>(() => {});
+      h.deps.judgeNarration = (request) => (isNarrationRequest(request) ? new Promise<JudgeResult>(() => {}) : Promise.resolve({ model: "jev-1", inputTokens: 0, answers: {} }));
       const turn = play(h);
       await vi.advanceTimersByTimeAsync(1_499);
       expect(texts(h)).toEqual([]);
@@ -3177,8 +3204,9 @@ describe("who the player plays", () => {
   });
 
   // Bug caught: the narrator not knowing what the character has (so "I show the key" cannot be checked), or the
-  // whole turn lost because the pack could not be read.
-  it("shows the narrator what the character carries, and runs the turn without the tools when it cannot be read", async () => {
+  // whole turn lost because the pack could not be read; or a pack that could not be read left out of the state,
+  // which the narrator reads as "they may carry anything".
+  it("shows the narrator what the character carries, and says it is unknown, with no tools, when it cannot be read", async () => {
     const h = withWren([step(50)]);
     await play(h, { body: START });
     expect(JSON.stringify(h.requests[0].messages)).toContain("Purse: 5 gp.");
@@ -3187,6 +3215,7 @@ describe("who the player plays", () => {
     blind.state.handsThrow = true;
     await play(blind, { body: START });
     expect(blind.requests[0].tools.map((t) => t.name)).not.toContain("hand_over");
+    expect(JSON.stringify(blind.requests[0].messages)).toContain("Unknown this turn");
     expect(blind.events.some((e) => e.type === "done")).toBe(true);
   });
 
@@ -4910,11 +4939,14 @@ describe("the roll check", () => {
   const told = (h: Harness): string => opening(h.requests[0]);
   const faults = (warn: ReturnType<typeof vi.spyOn>) => warn.mock.calls.filter((c: unknown[]) => String(c[0]).includes("without a roll"));
 
-  it("tells the narrator to call ask_roll when the attempt is judged uncertain, in what it reads this turn", async () => {
+  // Bug caught (blind test, 3 Dec 2026): the verdict sat at the end of the state as a hint, far from the words it was
+  // about, and the narrator passed over it on nearly every flagged persuasion.
+  it("rules that the narrator calls ask_roll when the attempt is judged uncertain, right after the player's words", async () => {
     const h = played([step(10)]);
     h.deps.judgeNarration = rollJudge(0.9).judge;
     await play(h, { body: PICK, rollCheck: true });
-    expect(told(h)).toContain(ROLL_HINT);
+    expect(told(h)).toContain(ROLL_RULING);
+    expect(told(h).indexOf(ROLL_RULING)).toBeGreaterThan(told(h).indexOf(PICK.message));
   });
 
   it("adds no hint below the threshold, or without an answer, or without a judge", async () => {
@@ -4926,7 +4958,7 @@ describe("the roll check", () => {
     await play(none, { body: PICK, rollCheck: true });
     const keyless = played([step(10)]);
     await play(keyless, { body: PICK, rollCheck: true });
-    for (const h of [low, none, keyless]) expect(told(h)).not.toContain(ROLL_HINT);
+    for (const h of [low, none, keyless]) expect(told(h)).not.toContain(ROLL_RULING);
   });
 
   it("plays the turn as before when the judge throws", async () => {
@@ -4935,7 +4967,7 @@ describe("the roll check", () => {
       const h = played([step(10)]);
       h.deps.judgeNarration = async () => { throw new Error("typesafe down"); };
       await play(h, { body: PICK, rollCheck: true });
-      expect(told(h)).not.toContain(ROLL_HINT);
+      expect(told(h)).not.toContain(ROLL_RULING);
       expect(last(h)).toMatchObject({ type: "done" });
     } finally {
       warn.mockRestore();
@@ -4961,7 +4993,7 @@ describe("the roll check", () => {
     h.deps.judgeNarration = j.judge;
     await play(h, { body, rollCheck: true });
     expect(j.requests).toHaveLength(0);
-    expect(told(h)).not.toContain(ROLL_HINT);
+    expect(told(h)).not.toContain(ROLL_RULING);
   });
 
   it("asks nothing while a fight is running, which has its own rolls", async () => {

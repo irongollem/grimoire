@@ -62,7 +62,7 @@ import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMa
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
 import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts";
-import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings, seatedCompanionRows, seatRows } from "./characterRows.ts";
+import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, seatedCompanionRows, seatRows } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
 import { nameCore } from "../_shared/agent/nameCheck.ts";
 import { nextSessionNumber, openedSession, prologueFrom, sessionRow } from "./sessionRows.ts";
@@ -184,12 +184,17 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     if (claim.error) throw claim.error;
     const companion: Companion = asCompanion(member, flag.data, (claim.data ?? []).length > 0);
     if (!companionSpeaks(companion)) return null;
-    const lived = await admin.from("party_member_memories").select("kind, body").eq("party_member_id", memberId).eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(COMPANION_MEMORIES);
+    const [lived, carried] = await Promise.all([
+      admin.from("party_member_memories").select("kind, body").eq("party_member_id", memberId).eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(COMPANION_MEMORIES),
+      // Their own pack, as the narrator reads the played character's: a companion knows what it carries too.
+      admin.from("party_inventory").select("name, quantity").eq("campaign_id", campaignId).eq("carried_by", memberId).gt("quantity", 0).order("name").limit(MAX_BELONGINGS + 1),
+    ]);
     if (lived.error) throw lived.error;
+    if (carried.error) throw carried.error;
     return {
       id: member.id,
       shownName: member.name,
-      profile: companionProfile(companion),
+      profile: `${companionProfile(companion)}\n\n${belongingsText((carried.data ?? []) as Belonging[])}`,
       memories: companionMemoriesText(lived.data ?? []),
     };
   }
@@ -424,7 +429,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       return {
         id: npc.id,
         shownName: shownNpcName(npc),
-        profile: profileWithBelongings(buildNpcProfile(npc, campaignToday(rawCampaign)), belongings),
+        profile: `${buildNpcProfile(npc, campaignToday(rawCampaign))}\n\n${belongings}`,
         memories: formatNpcMemories(memories, npc),
       };
     },

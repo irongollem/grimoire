@@ -439,19 +439,39 @@ export const MAX_LOOT_SHOWN = 20;
 export const MAX_CARRIED_SHOWN = 40;
 export const MAX_WARES_SHOWN = 30;
 
+/**
+ * What the narrator is told when the pack could not be read this turn. Said outright, never left out: with no section
+ * at all the narrator read the silence as "anything goes" and played along with whatever the player claimed to carry.
+ */
+export const POSSESSIONS_UNREAD =
+  "## What the player's character carries\n" +
+  "Unknown this turn: the record could not be read. Let them use, show or give nothing they claim to carry; say plainly that it cannot be checked just now.";
+
+/**
+ * How a thing the player says they have is settled, next to the list it is settled against (maintainer, 3 Dec 2026:
+ * even small things are carried, map to something carried, or are at hand in the place; nothing comes from thin air).
+ */
+const CLAIMED_THINGS =
+  "They have nothing else. When the player says their character uses, shows or gives a thing, settle it before " +
+  "anyone reacts to it, and before any character hears an offer of it: (1) it is listed here: it is theirs; (2) it is " +
+  "a kind of something listed (a strip of bacon when they carry rations): say so, and it is the listed thing that is " +
+  "used or given; (3) it is plainly at hand in this place (a pebble on a stony road): they pick it up, and take puts it " +
+  "here in the same reply (a ware is bought with buy, not taken); (4) otherwise they do not have it: say so plainly, " +
+  "and no character answers the offer as if it were made. A thing they come to hold in the story (found, given, " +
+  "stolen) is here only once take or hand_over has put it here.";
+
 /** The section of the turn's state that says what the played character carries and what this place sells. */
-export function possessionsSection(p: Possessions | null, coins: (c: Coins) => string): string {
-  if (p === null) return "";
+export function possessionsSection(p: Possessions, coins: (c: Coins) => string): string {
   const lines = ["## What the player's character carries"];
   const purse = coins(p.purse);
   lines.push(`Purse: ${purse === "" ? "empty" : purse}.`);
-  if (p.carried.length === 0) lines.push("Nothing else on record.");
+  if (p.carried.length === 0) lines.push("Nothing else: no belongings on record.");
   else {
     lines.push(p.carried.slice(0, MAX_CARRIED_SHOWN).map((c) => (c.quantity > 1 ? `${c.name} (${c.quantity})` : c.name)).join("; ") + ".");
     const hidden = p.more + Math.max(0, p.carried.length - MAX_CARRIED_SHOWN);
     if (hidden > 0) lines.push(`And ${hidden} more things.`);
   }
-  lines.push("They have nothing else: a thing they say they use, show or give must be here. A thing they come to hold in the story (found, given, stolen) is here only once take or hand_over has put it here.");
+  lines.push(CLAIMED_THINGS);
   if (p.wares.length > 0) {
     lines.push("", "## For sale here");
     for (const w of p.wares.slice(0, MAX_WARES_SHOWN)) {

@@ -5,7 +5,7 @@
  * 5e calls for an ability check exactly then (SRD 5.1 "Ability Checks": the DM calls for one when "the outcome is
  * uncertain" and failure has a cost). The narrator sometimes told how such an attempt went without asking for a roll.
  * Narration has already streamed by the time that is known, so the turn is not re-run: the question is asked before
- * the narrator runs and a high answer adds one sentence to what it reads (a hint, not a ruling), and the handler logs
+ * the narrator runs and a high answer adds a ruling after the player's words (`ROLL_RULING`), and the handler logs
  * the fault when a flagged attempt still ended with no roll asked.
  *
  * Pure except for the injected judge. A judge that cannot answer never changes the turn.
@@ -22,9 +22,16 @@ import type { AgentBlock, AgentMessage, PlayerMove } from "./types.ts";
  */
 export const ROLL_NEEDED_MIN = 0.7;
 
-/** What the narrator reads when an attempt is flagged. A hint: the narrator may still decide otherwise. */
-export const ROLL_HINT =
-  "The player's character is attempting something whose outcome is uncertain and where failing would matter. Call ask_roll before telling how it goes.";
+/**
+ * What the narrator reads, right after the player's words, when an attempt is flagged. A ruling with the 5e exceptions
+ * spelled out, not a hint: as a hint at the end of the state it was ignored on 94 of 95 flagged persuasions (blind
+ * test, 3 Dec 2026). A DM calls for no check when the attempt cannot fail or cannot succeed (SRD 5.2 "Ability Checks"),
+ * so those stay the narrator's call, said aloud.
+ */
+export const ROLL_RULING =
+  "This is an attempt whose outcome is uncertain and where failing would matter. Call ask_roll for it in this reply, " +
+  "before anything comes of it and before any character answers it. Skip the roll only when the attempt cannot fail " +
+  "or cannot succeed as described, and then say plainly which and why.";
 
 /** The scene sent to the judge: only the narrator's last visible text, cut, so "I pick the lock" is judged where it happens. */
 export const SCENE_MAX_CHARS = 400;

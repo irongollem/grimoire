@@ -115,7 +115,6 @@ describe("what the page and the narrator are told", () => {
     const shop = possessionsSection({ carried: [{ name: "Rope", quantity: 2 }], more: 0, purse: { gp: 5 }, wares: [{ name: "Lantern", ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" }], loot: [] }, text);
     expect(shop).toContain("Rope (2)");
     expect(shop).toContain("- Lantern: 3 gp");
-    expect(possessionsSection(null, text)).toBe("");
   });
 
   // Bug caught: prepared loot the narrator cannot see (a body searched for nothing), or listed with no id to take

@@ -25,6 +25,16 @@ import type { AgentLine } from "./types.ts";
  */
 export const NARRATION_ADDS_MIN = 0.85;
 
+/**
+ * Where a sentence counts as the narrator acting for a character with a record. Measured on 3 Dec 2026 (jev-latest)
+ * on 52 narrator sentences from the blind test, labelled by hand, judged eight to a request as in play: the 16 that
+ * have a recorded character act, look or feel scored 0.72 to 0.98; the 36 that do not (the place, the player's own
+ * character, a creature without a record, an out-of-character aside) scored 0.03 to 0.64, the highest a sentence
+ * placing Honeycomb "standing beside you" and a refusal that names her. The line sits in that gap, nearer the
+ * negatives' top than the positives' bottom would demand, since a wrong drop loses real narration.
+ */
+export const NARRATOR_ACTS_MIN = 0.7;
+
 /** More sentences than this are rare; the first ones are judged and the rest are shown as they are (fail open). */
 export const MAX_SENTENCES_JUDGED = 8;
 
@@ -32,9 +42,30 @@ export const MAX_SENTENCES_JUDGED = 8;
 export const MAX_LINES_SENT = 12;
 export const MAX_LINE_CHARS = 400;
 export const MAX_SENTENCE_CHARS = 400;
+export const MAX_CHARACTERS_SENT = 16;
+export const MAX_NAME_CHARS = 80;
 
 const sentenceKey = (i: number): string => `s${i}`;
 const leakKey = (i: number, j: number): string => `leak_${i}_${j}`;
+const actsKey = (i: number): string => `acts${i}`;
+
+/**
+ * Asked of every judged sentence when characters with a record are present: does the narrator have one of them act,
+ * speak, feel or show something? Those are the character's own, decided by its own call (`speak.ts`); on 3 Dec 2026
+ * the blind test's first read found 54 such sentences in 162 turns ("Honeycomb looks at you for a long moment", "her
+ * voice softens"), on both models, with the prompt's rule against it in place. What comes of a character's attempt is
+ * the narrator's to tell, so that stays.
+ */
+function actsQuestion(i: number): NoulQuestion {
+  return {
+    type: "noul",
+    instructions: `\`characters\` are people whose words, deeds and feelings only they themselves decide. \`sentences[${i}]\` is one sentence of a narrator's text. Does that sentence have one of \`characters\` act, speak, move, look, feel or show something?`,
+    criteria: {
+      true: "One of `characters` does, says, gestures, looks, sounds, feels, intends or shows something in the sentence: \"Honeycomb looks at you for a long moment\", \"her voice softens\", \"he seems relieved\", \"Cantor turns to the door\", \"she nods\".",
+      false: "No one in `characters` acts in it: it tells the place, the weather, a sound, what the reader's own character perceives or does, what a creature or crowd not in `characters` does, or only what comes of something a character already tried (the door holds, the lock gives).",
+    },
+  };
+}
 
 /**
  * Asked of every judged sentence against every secret, in the same request as the repetition question. A secret that
@@ -115,11 +146,12 @@ export function splitSentences(text: string): string[] {
   return out;
 }
 
-export function buildNarrationRequest(lines: AgentLine[], sentences: string[], secrets: readonly string[] = []): JudgeRequest {
+export function buildNarrationRequest(lines: AgentLine[], sentences: string[], secrets: readonly string[] = [], characters: readonly string[] = []): JudgeRequest {
   const questions: Record<string, NoulQuestion> = {};
   sentences.forEach((_, i) => {
     // Without a line shown there is nothing to repeat: only the secret questions are asked.
     if (lines.length > 0) questions[sentenceKey(i)] = sentenceQuestion(i);
+    if (characters.length > 0) questions[actsKey(i)] = actsQuestion(i);
     secrets.forEach((_, j) => {
       questions[leakKey(i, j)] = leakQuestion(i, j);
     });
@@ -133,6 +165,7 @@ export function buildNarrationRequest(lines: AgentLine[], sentences: string[], s
       })),
       sentences: sentences.map((s) => cut(s, MAX_SENTENCE_CHARS)),
       secrets: secrets.map((statement) => cut(statement, STATEMENT_MAX_CHARS)),
+      characters: characters.slice(0, MAX_CHARACTERS_SENT).map((name) => cut(name, MAX_NAME_CHARS)),
     },
     questions,
   };
@@ -142,6 +175,7 @@ export function buildNarrationRequest(lines: AgentLine[], sentences: string[], s
  * The part of the narration to show. Blank narration is "" and, with no lines shown and no secrets to guard, the text
  * comes back whole without a call. Otherwise a sentence is dropped when it only repeats the lines (only judged once
  * a line was shown), or when it states one of `secrets` at CANON_STATES_MIN or above (judged with or without lines).
+ * A sentence is also dropped when it has one of `characters` act (`actsQuestion`), judged with or without lines.
  * A sentence with no answer is kept, and sentences past the judged eighth are kept. When nothing is dropped the
  * original text comes back untouched, so spacing and paragraphs are not rewritten for nothing. A judge that throws is
  * for the caller to treat as "show it all". `onLeak` hears how many sentences were dropped for stating a secret,
@@ -153,15 +187,21 @@ export async function narrationKept(input: {
   judge: (request: JudgeRequest) => Promise<JudgeResult>;
   /** The campaign's secrets, as statements. Absent or empty: only the repetition check applies. */
   secrets?: readonly string[];
+  /** The names of the characters with a record who are present: the narrator never acts for them. */
+  characters?: readonly string[];
   onLeak?: (dropped: number) => void;
+  /** How many sentences were dropped for acting for a character. */
+  onActs?: (dropped: number) => void;
 }): Promise<string> {
   if (input.narration.trim() === "") return "";
   const secrets = input.secrets === undefined ? [] : input.secrets.slice(0, MAX_SECRETS_CHECKED);
-  if (input.lines.length === 0 && secrets.length === 0) return input.narration;
+  const characters = input.characters === undefined ? [] : input.characters.slice(0, MAX_CHARACTERS_SENT);
+  if (input.lines.length === 0 && secrets.length === 0 && characters.length === 0) return input.narration;
   const sentences = splitSentences(input.narration);
   const judged = sentences.slice(0, MAX_SENTENCES_JUDGED);
-  const result = await input.judge(buildNarrationRequest(input.lines, judged, secrets));
+  const result = await input.judge(buildNarrationRequest(input.lines, judged, secrets, characters));
   let leaks = 0;
+  let acts = 0;
   const keep = sentences.map((_, i) => {
     if (i >= judged.length) return true;
     const states = secrets.some((__, j) => {
@@ -172,11 +212,17 @@ export async function narrationKept(input: {
       leaks++;
       return false;
     }
+    const acting = characters.length === 0 ? null : noulOf(result, actsKey(i));
+    if (acting !== null && acting >= NARRATOR_ACTS_MIN) {
+      acts++;
+      return false;
+    }
     if (input.lines.length === 0) return true;
     const probability = noulOf(result, sentenceKey(i));
     return probability === null || probability >= NARRATION_ADDS_MIN;
   });
   if (leaks > 0) input.onLeak?.(leaks);
+  if (acts > 0) input.onActs?.(acts);
   if (keep.every(Boolean)) return input.narration;
   return sentences
     .map((sentence, i) => (keep[i] ? mendClause(sentence, sentences[i - 1], keep[i - 1], keep[i + 1]) : null))

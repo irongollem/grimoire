@@ -42,8 +42,8 @@ export const SPEAK_TOOL: AgentTool = {
     "Gives a character its turn. The character decides for itself what it says AND what it does, knowing only its " +
     "own record and what happened in front of it. Never write a character's words or deeds yourself, and never tell " +
     "it what to say or do. What it does is an attempt: you judge afterwards what comes of it. Put in `happening` only " +
-    "what this character can perceive right now, including what was just said to them, and never anything from DM " +
-    "notes or another character's secrets.",
+    "what this character can perceive right now, including what was just said to them, and never their own memories, " +
+    "anything from DM notes or another character's secrets.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -57,7 +57,9 @@ export const SPEAK_TOOL: AgentTool = {
       happening: {
         type: "string",
         maxLength: HAPPENING_MAX,
-        description: "What this character sees and hears right now, including what was just said to them.",
+        description:
+          "What this character's senses take in right now: what was just said and done in front of them, and how it came across. " +
+          "Never what they remember, know, feel or want: their own record holds that.",
       },
       volume: {
         type: "string",

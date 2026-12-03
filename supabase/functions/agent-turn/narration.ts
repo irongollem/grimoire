@@ -41,8 +41,15 @@ export function narrationGate(input: {
   onNarration?: (text: string) => void;
   /** The campaign's secrets as statements, known before the turn streams. With any, all narrator text is judged. */
   secrets: readonly string[];
+  /**
+   * The characters with a record present when the turn starts (the scene's people and the party the AI plays). With
+   * any, all narrator text is judged, for sentences that act for one of them; anyone with a record who speaks this
+   * turn is added.
+   */
+  characters: readonly string[];
 }): NarrationGate {
   const { judge, emit, secrets } = input;
+  const characters = new Set(input.characters);
   const narrated = (text: string): void => {
     if (text.trim() !== "") input.onNarration?.(text.trim());
   };
@@ -89,14 +96,17 @@ export function narrationGate(input: {
     }
     // The lines as they stand now: later steps add to the array while this judgment is waiting its turn.
     const seen = [...lines];
+    const present = [...characters];
     enqueue(async () => {
       const kept = narrationKept({
         lines: seen,
         narration: text,
         judge,
         secrets,
+        characters: present,
         // The count only: what a secret says never goes into a log.
         onLeak: (dropped) => console.warn(`agent-turn: the narration check dropped ${dropped} sentence(s) that stated a secret.`),
+        onActs: (dropped) => console.warn(`agent-turn: the narration check dropped ${dropped} sentence(s) that acted for a character.`),
       });
       record.shown = await withinLimit(kept, text);
       if (record.shown !== "") emit({ type: "text", delta: record.shown });
@@ -123,7 +133,7 @@ export function narrationGate(input: {
     switch (event.type) {
       case "text":
         stepText += event.delta;
-        if (lines.length > 0 || secrets.length > 0) stepHeld = true;
+        if (lines.length > 0 || secrets.length > 0 || characters.size > 0) stepHeld = true;
         else enqueue(() => emit({ type: "text", delta: event.delta }));
         break;
       case "step":
@@ -138,6 +148,7 @@ export function narrationGate(input: {
         const dmRoll = event.dmRoll;
         const put = event.shown;
         lines.push(...shown);
+        for (const line of shown) if (line.speaker.id !== null) characters.add(line.speaker.name);
         enqueue(() => {
           emit({ type: "tool_end", name: event.name, isError: event.isError });
           // The Dungeon Master's open roll, in its place in the story: before whatever comes of it.
@@ -160,6 +171,7 @@ export function narrationGate(input: {
     }
     // Counted among the lines the narrator's text is judged against, and shown after whatever was queued before.
     lines.push(...told);
+    for (const line of told) if (line.speaker.id !== null) characters.add(line.speaker.name);
     enqueue(() => {
       for (const line of told) emit({ type: "line", line });
     });

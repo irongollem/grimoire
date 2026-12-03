@@ -52,11 +52,6 @@ export function characterInsert(
   };
 }
 
-/** The speaker's profile, with what they carry after it when they carry anything. */
-export function profileWithBelongings(profile: string, belongings: string | null): string {
-  return belongings === null ? profile : `${profile}\n\n${belongings}`;
-}
-
 /** One of a thing leaves the belongings: the row goes when it was the last. */
 export function afterUse(quantity: number): { kind: "update"; quantity: number } | { kind: "delete" } {
   const left = quantity - 1;

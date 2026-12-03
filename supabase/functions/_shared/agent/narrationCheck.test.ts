@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CANON_STATES_MIN, MAX_SECRETS_CHECKED, STATEMENT_MAX_CHARS } from "./canonCheck";
 import {
   MAX_LINE_CHARS,
@@ -6,6 +6,7 @@ import {
   MAX_SENTENCE_CHARS,
   MAX_SENTENCES_JUDGED,
   NARRATION_ADDS_MIN,
+  NARRATOR_ACTS_MIN,
   narrationKept,
   splitSentences,
 } from "./narrationCheck";
@@ -245,5 +246,44 @@ describe("narrationKept against secrets", () => {
     await narrationKept({ lines: [], narration: "It was the Baron.", judge: j.judge, secrets: [SECRET], onLeak: (n) => heard.push(n) });
     expect(JSON.stringify(heard)).not.toContain(SECRET);
     expect(JSON.stringify(j.requests[0].questions)).not.toContain(SECRET);
+  });
+});
+
+describe("narrationKept with characters present", () => {
+  /** A judge that answers the acts question for sentence i with `acts[i]`, and keeps what it was sent. */
+  const actsJudging = (acts: Array<number | null>) => {
+    const requests: JudgeRequest[] = [];
+    const judge = async (request: JudgeRequest): Promise<JudgeResult> => {
+      requests.push(request);
+      const answers: JudgeResult["answers"] = {};
+      acts.forEach((noul, i) => {
+        if (noul !== null) answers[`acts${i}`] = { type: "noul", noul };
+      });
+      return { model: "jev-1", inputTokens: 10, answers };
+    };
+    return { judge, requests };
+  };
+
+  // Bug caught: narration acting for a character before anyone spoke went unjudged, since the repetition question
+  // needs a line; and the boundary off by one.
+  it("drops a sentence at the line that acts for a character, with no line shown, and keeps one just under", async () => {
+    const j = actsJudging([NARRATOR_ACTS_MIN, NARRATOR_ACTS_MIN - 0.01]);
+    const onActs = vi.fn();
+    const kept = await narrationKept({ lines: [], narration: "Honeycomb nods slowly. The fire spits.", judge: j.judge, characters: ["Honeycomb"], onActs });
+    expect(kept).toBe("The fire spits.");
+    expect(onActs).toHaveBeenCalledWith(1);
+  });
+
+  // Bug caught: the acts question asked with no one present, holding every narration for a judge call it cannot use.
+  it("asks no acts question when no character with a record is present", async () => {
+    const j = actsJudging([0.99]);
+    expect(await narrationKept({ lines: [], narration: "Wind.", judge: j.judge, characters: [] })).toBe("Wind.");
+    expect(j.requests).toHaveLength(0);
+  });
+
+  // Bug caught: a missing answer read as "acts", hiding the narration.
+  it("keeps a sentence whose acts answer is missing", async () => {
+    const j = actsJudging([null]);
+    expect(await narrationKept({ lines: [], narration: "Honeycomb sighs.", judge: j.judge, characters: ["Honeycomb"] })).toBe("Honeycomb sighs.");
   });
 });

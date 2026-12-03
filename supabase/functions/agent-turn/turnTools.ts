@@ -60,6 +60,8 @@ export interface TurnToolsInput {
   signal?: AbortSignal;
   /** The party arrived somewhere: only the place's id and name, for the browser. */
   onMove(place: { id: string; name: string }): void;
+  /** What of the narrator's `happening` a character is told (`happeningGate.ts`); absent with no judge. */
+  checkHappening?: (happening: string) => Promise<string>;
   /** The turn's own list of filed facts, owned by the caller so it can still reach them when the turn throws. */
   filed: FiledFact[];
   /**
@@ -237,6 +239,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     playerName: input.playerName,
     peoples: input.peoples,
     silentParty: input.silentParty,
+    checkHappening: input.checkHappening,
   });
 
   const partyIds = new Set([...(input.partyIds ?? []), ...(input.playedId === undefined ? [] : [input.playedId])]);

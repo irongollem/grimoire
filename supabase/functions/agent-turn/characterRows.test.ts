@@ -4,7 +4,7 @@ import { COMPANIONS_MAX } from "../_shared/agent/companions.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import {
   afterUse, characterInsert, consentOf, characterRewrite, companionMemoriesText, foundCharacters, seatedCompanionRows, seatRows,
-  isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings,
+  isUntouchedTableCharacter, memoryRowsFor,
 } from "./characterRows.ts";
 
 const provenance: AiProvenance = { generatorType: "agent_turn_memory", provider: "p", model: "m", generatedAt: "t", edited: false };
@@ -66,12 +66,6 @@ describe("character writes", () => {
   });
 });
 
-describe("profileWithBelongings", () => {
-  it("carries belongings after the profile only when there are some", () => {
-    expect(profileWithBelongings("P", null)).toBe("P");
-    expect(profileWithBelongings("P", "B")).toBe("P\n\nB");
-  });
-});
 
 describe("consentOf", () => {
   // Bug caught (2 Dec 2026): a party nobody plays (the DM's own, as a demo's is) kept mute because no player had ticked
