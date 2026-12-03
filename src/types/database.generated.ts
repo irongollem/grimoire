@@ -4139,50 +4139,6 @@ export type Database = {
           },
         ]
       }
-      class_option_texts: {
-        Row: {
-          campaign_id: string
-          choice_key: string
-          class_name: string
-          created_at: string
-          description: string
-          id: string
-          option_name: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          campaign_id: string
-          choice_key: string
-          class_name: string
-          created_at?: string
-          description: string
-          id?: string
-          option_name: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          campaign_id?: string
-          choice_key?: string
-          class_name?: string
-          created_at?: string
-          description?: string
-          id?: string
-          option_name?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "class_option_texts_campaign_id_fkey"
-            columns: ["campaign_id"]
-            isOneToOne: false
-            referencedRelation: "campaigns"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       class_ritual_policies: {
         Row: {
           class_name: string

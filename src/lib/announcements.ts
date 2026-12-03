@@ -58,6 +58,17 @@ export const ANNOUNCEMENTS: Announcement[] = [
     publishedAt: "2026-11-29",
     action: { label: "Backstories", to: "/canon" },
   },
+  // #1296 wave 3: the text a table typed in for each Artificer infusion (class_option_texts) went with the table.
+  {
+    id: "2026-12-artificer-infusions",
+    audience: "dm",
+    title: "Artificer infusions now come with their own text",
+    body:
+      "Every Artificer infusion now has a description of its own in Dungeon Grimoire, so there is nothing left to type in from a book. " +
+      "Any infusion text your table added earlier has been replaced by it. " +
+      "If you want an infusion to work differently at your table, make it a homebrew feature.",
+    publishedAt: "2026-12-03",
+  },
 ];
 
 /**

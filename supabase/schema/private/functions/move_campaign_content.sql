@@ -78,13 +78,12 @@ begin
   update public.campaign_sessions     set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
 
   -- What a member writes as a player (their own character, its inventory and
-  -- companions, journal entries on items, class option texts). A seat that
+  -- companions, journal entries on items). A seat that
   -- rotates has written these before it took the chair, so handing the chair
   -- back leaves them where they are; a transfer and a deleted account move
   -- them, the first because the outgoing owner wrote them as DM, the second
   -- because otherwise they cascade away.
   if p_player_rows then
-    update public.class_option_texts set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
     update public.companions         set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
     update public.party_inventory    set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
     update public.party_members      set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;

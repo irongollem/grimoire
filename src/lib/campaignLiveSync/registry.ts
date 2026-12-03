@@ -151,10 +151,6 @@ export const SYNC_TABLES = [
   // Simulacrum minis gallery — so other members see a mini land (or sculpt
   // progress) without waiting out the query's staleTime.
   ["minis",                   "minis"],
-  // Campaign-supplied class option text (e.g. Artificer infusion effects
-  // transcribed from the table's sourcebooks) — shared reference content, so
-  // one member typing it in must reach everyone at the table.
-  ["class_option_texts",      "class-option-texts"],
   // Player writing appended to a document item (a ledger, a contract) — the
   // object is a passed-around prop at the table, so an entry must reach
   // everyone, not just refetch for whoever wrote it.

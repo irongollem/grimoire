@@ -4,6 +4,8 @@ import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { ClassFeature, ClassFeatureInsert, ClassFeatureUpdate } from "@/types/feature.types";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import type { RulesetKey } from "@/types/ruleset.types";
+import { parseMechanics } from "@/rules/features/mechanics";
+import type { OptionSet } from "@/rules/features/mechanics.types";
 
 const QUERY_KEY = "class_features";
 
@@ -121,6 +123,37 @@ export function useFeaturesByIds(ids: Ref<readonly string[]>) {
     queryKey: computed(() => [QUERY_KEY, "by-ids", [...ids.value].sort()] as const),
     queryFn: ({ queryKey: [, , wanted] }) => fetchFeaturesByIds(wanted),
     enabled: () => ids.value.length > 0,
+    staleTime: Infinity,
+  });
+}
+
+/** One option of a fixed option set (an Artificer infusion): its own row, offered from `min_level` of the class that asks. */
+export interface OptionRow {
+  feature: ClassFeature;
+  min_level: number;
+}
+
+/** Every readable row that is an option of `set`: the official ones and the DM's own homebrew (RLS decides which). */
+async function fetchOptionRows(set: OptionSet): Promise<OptionRow[]> {
+  const { data, error } = await supabase
+    .from("class_features")
+    .select("*")
+    .eq("mechanics->option_of->>set", set)
+    .order("name", { ascending: true });
+  if (error) throw error;
+  const rows: OptionRow[] = [];
+  for (const feature of data as ClassFeature[]) {
+    const option_of = parseMechanics(feature.mechanics).mechanics.option_of;
+    if (option_of !== undefined && option_of.set === set) rows.push({ feature, min_level: option_of.min_level });
+  }
+  return rows;
+}
+
+export function useOptionSetRows(set: OptionSet, options: { enabled?: () => boolean } = {}) {
+  return useQuery({
+    enabled: options.enabled,
+    queryKey: [QUERY_KEY, "option-of", set] as const,
+    queryFn: () => fetchOptionRows(set),
     staleTime: Infinity,
   });
 }

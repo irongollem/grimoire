@@ -1,6 +1,7 @@
 import { settleTraitSpells } from "@/lib/campaign/restoreTraitSpells";
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
 import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
+import { upgradeLegacyInfusions } from "@/lib/campaign/legacyInfusions";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { audienceFromBackupRow, audienceFromVisibleTo } from "@/lib/reveal";
 import { upgradedAudience, upgradedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
@@ -1383,7 +1384,7 @@ export function parseBackupFile(file: File): Promise<GrimoireBackup> {
           return;
         }
         assertBackupCarriesCharacterEditions(json);
-        resolve(upgradeFoldedItems(json));
+        resolve(upgradeFoldedItems(json).then(upgradeLegacyInfusions));
       } catch (err) {
         if (err instanceof RefusedBackupError) {
           reject(err);

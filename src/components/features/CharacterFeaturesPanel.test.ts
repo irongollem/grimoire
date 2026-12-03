@@ -5,7 +5,7 @@ import { mount } from "@vue/test-utils";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import CharacterFeaturesPanel from "./CharacterFeaturesPanel.vue";
 
-vi.mock("@/composables/rules/useFeatures", () => ({ useFeaturesByIds: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/rules/useFeatures", () => ({ useFeaturesByIds: () => ({ data: ref([]) }), useOptionSetRows: () => ({ data: ref(undefined) }) }));
 vi.mock("@/composables/spells/useSpellsByIds", () => ({ useSpellsByIds: () => ({ data: ref(new Map()) }) }));
 
 const feature = (name: string) => ({ id: name, name, description: null, mechanics: {} }) as unknown as GrantedFeature["feature"];

@@ -106,10 +106,9 @@
       :active-infusions="localActiveInfusions"
       :slots-max="infusionSlotsMax"
       :inventory-items="memberInventoryItems"
-      @remove="removeActiveInfusionByName"
+      @remove="removeActiveInfusion"
       @apply="applyInfusion"
       @learn="learnInfusion"
-      @save-text="saveInfusionText"
     />
 
   </div>
@@ -363,8 +362,7 @@ const {
   availableInfusionsToLearn,
   learnInfusion,
   applyInfusion,
-  removeActiveInfusionByName,
-  saveInfusionText,
+  removeActiveInfusion,
 } = useArtificerState(memberRef, infuserLevel);
 
 /** How many infusions can be active: the size of the `infusion_slots` pool the features grant. */

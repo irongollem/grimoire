@@ -93,7 +93,7 @@ All five tables are tiny to small, so the saving is small in absolute terms. Thi
 
 **Prefix-redundant (a non-unique index whose columns lead another index).** Worth a human look rather than a bulk drop, because a narrower index can win on size for scans that need only the leading column:
 
-- Strictly covered by a unique constraint on the same leading column: `campaign_members_campaign_idx` (by `(campaign_id, user_id)`), `session_availability_proposal_idx`, `character_classes_member_idx`, `store_items_location_id_idx`, `class_option_texts_campaign_class_idx`, `location_doors_from_idx`, `character_content_reviews_party_member_idx`.
+- Strictly covered by a unique constraint on the same leading column: `campaign_members_campaign_idx` (by `(campaign_id, user_id)`), `session_availability_proposal_idx`, `character_classes_member_idx`, `store_items_location_id_idx`, `location_doors_from_idx`, `character_content_reviews_party_member_idx`.
 - Covered by another non-unique composite: `npcs_user_idx` (by `npcs_relationship_idx` and `npcs_status_idx`), `calendar_events_user_idx` (by `calendar_events_year_idx`), `notes_user_id_idx` (by `notes_category_idx`), `scriptorium_docs_user_idx` (by `scriptorium_docs_type_idx`). Here the single-column index is smaller and may serve RLS `user_id = ...` scans better; keep unless size matters.
 
 `campaign_members_campaign_idx` deserves a specific note: `campaign_members` is the hot table and receives a write for every join and role change; the unique `(campaign_id, user_id)` index fully replaces it.

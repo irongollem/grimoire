@@ -1,5 +1,10 @@
-/** What every Grimoire Options script shares (#1296): the source, how a description is stored, and SQL quoting. */
+/**
+ * What every script writing Grimoire's own rows shares (#1296): the book, how a description is stored, and SQL quoting.
+ * Grimoire Options (`grimoire-options`) holds the feats and alternative class features; the Artificer's infusions sit
+ * in Grimoire Classes (`grimoire-system`), the book the Artificer's own features come from.
+ */
 export const SOURCE_KEY = "grimoire-options";
+export type GrimoireBook = typeof SOURCE_KEY | "grimoire-system";
 
 export type Ruleset = "2014" | "2024";
 
@@ -14,7 +19,7 @@ export function descriptionOf(intro: string, benefits: readonly string[]): strin
   });
 }
 
-export const recordKey = (key: string, ruleset: Ruleset): string => `${SOURCE_KEY}_${key}_${ruleset}`;
+export const recordKey = (key: string, ruleset: Ruleset, book: GrimoireBook = SOURCE_KEY): string => `${book}_${key}_${ruleset}`;
 
 /** A 2014 library spell id from its slug, or the 2024 one. */
 export const spellId = (slug: string, ruleset: Ruleset): string => (ruleset === "2014" ? `srd_srd_${slug}` : `srd_srd_2024_${slug}`);
@@ -22,12 +27,15 @@ export const spellId = (slug: string, ruleset: Ruleset): string => (ruleset === 
 export const q = (s: string): string => `'${s.replace(/'/g, "''")}'`;
 export const qj = (v: unknown): string => (v === null ? "null" : `${q(JSON.stringify(v))}::jsonb`);
 
-/** The provenance every row carries, as SQL. */
-export const PROVENANCE_SQL = `jsonb_build_object('document', jsonb_build_object('key', '${SOURCE_KEY}', 'publisher', jsonb_build_object('name', 'Dungeon Grimoire')))`;
+/** The provenance every row of a book carries, as SQL. */
+export const provenanceSql = (book: GrimoireBook): string =>
+  `jsonb_build_object('document', jsonb_build_object('key', '${book}', 'publisher', jsonb_build_object('name', 'Dungeon Grimoire')))`;
+export const PROVENANCE_SQL = provenanceSql(SOURCE_KEY);
 
 /** Skips a row the library already holds, so a rerun inserts nothing twice. */
-export const NOT_YET_HELD_SQL = ` where not exists (select 1 from public.class_features f
-                    where f.user_id is null and f.source_document_key = '${SOURCE_KEY}' and f.source_record_key = v.source_record_key);`;
+export const notYetHeldSql = (book: GrimoireBook): string => ` where not exists (select 1 from public.class_features f
+                    where f.user_id is null and f.source_document_key = '${book}' and f.source_record_key = v.source_record_key);`;
+export const NOT_YET_HELD_SQL = notYetHeldSql(SOURCE_KEY);
 
 /**
  * `pg_temp.known_spells(mechanics)`: the mechanics without any granted spell the library lacks. A database without the

@@ -629,3 +629,25 @@ describe("a granted spell's level", () => {
     expect(mechanics.grants?.spells).toEqual([{ spell_id: "misty_step" }]);
   });
 });
+
+describe("parseMechanics option_of (#1296 wave 3)", () => {
+  // Bug: a dropped option_of reads an infusion row as a plain feature, so it never reaches the infusion list.
+  it("keeps a valid option_of", () => {
+    expect(parseMechanics({ option_of: { set: "artificer_infusion", min_level: 6 } })).toEqual({
+      mechanics: { option_of: { set: "artificer_infusion", min_level: 6 } },
+      errors: [],
+    });
+  });
+  // Bug: an unknown set or a level below 1 or fractional accepted, so a row is offered nowhere or from level 0.
+  it.each([
+    [{ set: "nonsense", min_level: 2 }],
+    [{ set: "artificer_infusion", min_level: 0 }],
+    [{ set: "artificer_infusion", min_level: 2.5 }],
+    [{ set: "artificer_infusion" }],
+    ["artificer_infusion"],
+  ])("rejects a bad option_of %j", (option_of) => {
+    const { mechanics, errors } = parseMechanics({ option_of });
+    expect(errors).toHaveLength(1);
+    expect(mechanics.option_of).toBeUndefined();
+  });
+});

@@ -30,6 +30,7 @@ import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
+import { useOptionSetRows } from "@/composables/rules/useFeatures";
 import type { OptionContext } from "@/rules/features/levelUpChoices";
 import type { RulesetKey } from "@/types/ruleset.types";
 import ChoicePicker from "./ChoicePicker.vue";
@@ -46,6 +47,11 @@ const { gap, ruleset, saving = false } = defineProps<{
   ruleset: RulesetKey;
   saving?: boolean;
 }>();
+
+// Read only when the open choice is an infusion pick; every other stored-only pick needs no rows.
+const { data: infusions } = useOptionSetRows("artificer_infusion", {
+  enabled: () => gap !== null && gap.due.choice.pick.kind === "option" && gap.due.choice.pick.set === "artificer_infusion",
+});
 
 const emit = defineEmits<{ close: []; save: [key: string, picks: string[]] }>();
 
@@ -74,6 +80,7 @@ function context(g: ChoiceGap): Omit<OptionContext, "existing"> {
     metamagic: [],
     wildShapeForms: [],
     masteryWeapons: [],
+    infusions: infusions.value === undefined ? [] : infusions.value.map((r) => ({ id: r.feature.id, name: r.feature.name, min_level: r.min_level })),
     spells: [],
     spellListVariant: null,
   };

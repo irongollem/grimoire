@@ -126,6 +126,12 @@
       </p>
     </MechSection>
 
+    <MechSection v-if="mechanics.option_of" title="Artificer infusion" hint="Listed as an infusion an Artificer can learn through Infuse Item, from the artificer level below." @remove="set('option_of', undefined)">
+      <MechField label="From artificer level">
+        <AppInput :model-value="mechanics.option_of.min_level" type="number" tone="card" size="body" min="1" max="20" @update:model-value="setInfusionLevel(String($event))" />
+      </MechField>
+    </MechSection>
+
     <div v-if="addable.length > 0" class="flex flex-wrap gap-2">
       <AppButton v-for="a in addable" :key="a.label" variant="outline" size="sm" :icon="IconAdd" icon-size="xs" :label="a.label" @click="a.add()" />
     </div>
@@ -201,6 +207,13 @@ function clearReplaces() {
   emit("update:mechanics", tidyMechanics(next));
 }
 
+/** The level an infusion is offered from; a blank or nonsense entry keeps the last good level. */
+function setInfusionLevel(raw: string) {
+  const level = Number(raw);
+  if (!Number.isInteger(level) || level < 1 || level > 20) return;
+  set("option_of", { set: "artificer_infusion", min_level: level });
+}
+
 function setUnarmedDie(on: boolean) {
   if (!mechanics.scaling) return;
   const { use: _use, ...rest } = mechanics.scaling;
@@ -244,6 +257,8 @@ const addable = computed(() => {
   if (!hasProficiencies.value) out.push({ label: "Proficiencies granted", add: () => set("grants", { ...mechanics.grants, ...newGrants() }) });
   if (!mechanics.grants?.spells) out.push({ label: "Spells granted", add: () => set("grants", { ...mechanics.grants, spells: [] }) });
   if (canReplace && ruleset === "2014" && mechanics.replaces === undefined) out.push({ label: "Replaces another feature", add: () => set("replaces", "") });
+  // A homebrew infusion is a class feature like any other; a feat is never one.
+  if (canReplace && !mechanics.option_of) out.push({ label: "Make it an Artificer infusion", add: () => set("option_of", { set: "artificer_infusion", min_level: 2 }) });
   return out;
 });
 </script>

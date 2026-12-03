@@ -23,6 +23,7 @@ const context: Omit<OptionContext, "existing"> = {
   metamagic: [],
   wildShapeForms: [],
   masteryWeapons: [],
+  infusions: [],
   spells: [],
   spellListVariant: null,
   pactBoon: null,

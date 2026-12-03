@@ -9,54 +9,54 @@
 
     <!-- Unified known infusions list — active ones highlighted, inactive show Apply -->
     <div class="divide-y divide-border">
-      <div v-for="inf in knownInfusions" :key="inf.name" class="px-4 py-2.5">
+      <div v-for="inf in knownInfusions" :key="inf.id" class="px-4 py-2.5">
 
         <!-- Row: name + item name + badges + actions -->
         <div class="flex items-center gap-2">
           <button
             class="flex-1 min-w-0 text-left flex items-center gap-2 cursor-pointer"
-            @click="toggleExpanded(`infusion-${inf.name}`)"
+            @click="toggleExpanded(`infusion-${inf.id}`)"
           >
             <span
               class="text-body flex-1 min-w-0 truncate"
-              :class="isActive(inf.name) ? 'text-primary' : 'text-foreground'"
+              :class="isActive(inf.id) ? 'text-primary' : 'text-foreground'"
             >{{ inf.name }}</span>
             <span
-              v-if="activeItemName(inf.name)"
+              v-if="activeItemName(inf.id)"
               class="text-caption text-muted-foreground italic shrink-0"
-            >{{ activeItemName(inf.name) }}</span>
+            >{{ activeItemName(inf.id) }}</span>
             <span
               v-if="inf.min_level > 2"
               class="text-label rounded px-1.5 py-0.5 shrink-0 bg-muted/50 text-muted-foreground border border-border"
             >Lv {{ inf.min_level }}+</span>
             <span
-              v-if="isActive(inf.name)"
+              v-if="isActive(inf.id)"
               class="text-label rounded px-1.5 py-0.5 shrink-0 bg-primary/10 text-primary border border-primary/20"
             >Active</span>
             <IconChevronDown
               class="h-3 w-3 text-muted-foreground/60 transition-transform shrink-0"
-              :class="expanded.has(`infusion-${inf.name}`) ? 'rotate-180' : ''"
+              :class="expanded.has(`infusion-${inf.id}`) ? 'rotate-180' : ''"
             />
           </button>
           <AppButton
-            v-if="isActive(inf.name)"
+            v-if="isActive(inf.id)"
             variant="ghost"
             tone="danger"
             size="inline"
             class="shrink-0"
-            @click="emit('remove', inf.name)"
+            @click="emit('remove', inf.id)"
           >Remove</AppButton>
           <AppButton
-            v-else-if="!isActive(inf.name) && activeCount < slotsMax"
+            v-else-if="!isActive(inf.id) && activeCount < slotsMax"
             variant="link"
             size="inline"
             class="shrink-0"
-            @click="openApplyForm(inf.name)"
+            @click="openApplyForm(inf.id)"
           >Apply</AppButton>
         </div>
 
         <!-- Inline apply form (opens per-row) -->
-        <div v-if="pendingApplyName === inf.name" class="mt-2 space-y-2">
+        <div v-if="pendingApplyId === inf.id" class="mt-2 space-y-2">
           <AppSelect v-model="pendingItemId" tone="muted" size="body" block weight="normal">
             <option value="">No specific item</option>
             <option v-for="item in inventoryItems" :key="item.id" :value="item.id">
@@ -69,27 +69,14 @@
           </div>
         </div>
 
-        <!-- Description — campaign-supplied text (transcribed from the table's own sourcebook) -->
-        <div v-if="expanded.has(`infusion-${inf.name}`)" class="mt-2">
-          <div v-if="editingName === inf.name" class="space-y-2">
-            <RichTextEditor v-model="editingText" />
-            <div class="flex gap-2">
-              <AppButton variant="primary" size="xs" @click="confirmEditText">Save</AppButton>
-              <AppButton variant="subtle" size="xs" @click="editingName = ''">Cancel</AppButton>
-            </div>
+        <!-- Description: the infusion row's own text (Grimoire Classes book, or the DM's homebrew row) -->
+        <div v-if="expanded.has(`infusion-${inf.id}`)" class="mt-2">
+          <div
+            v-if="inf.description"
+            class="rounded-md bg-muted/30 border border-border/60 px-3 py-2 text-body text-muted-foreground leading-relaxed"
+          >
+            <RichTextViewer :content="inf.description" />
           </div>
-          <template v-else>
-            <div
-              v-if="inf.description"
-              class="rounded-md bg-muted/30 border border-border/60 px-3 py-2 text-body text-muted-foreground leading-relaxed"
-            >
-              <RichTextViewer :content="inf.description" />
-            </div>
-            <p v-else class="text-caption text-muted-foreground italic">
-              No effect text yet. Add it from your sourcebook.
-            </p>
-            <AppButton variant="ghost" size="inline" class="mt-1" @click="openEditText(inf)">{{ inf.description ? "Edit text" : "+ Add effect text" }}</AppButton>
-          </template>
         </div>
       </div>
     </div>
@@ -100,15 +87,15 @@
         <AppButton variant="ghost" size="inline" @click="showLearnForm = true">+ Learn Infusion</AppButton>
       </div>
       <div v-else class="space-y-2">
-        <AppSelect v-model="pendingLearnName" tone="muted" size="body" block weight="normal">
+        <AppSelect v-model="pendingLearnId" tone="muted" size="body" block weight="normal">
           <option value="" disabled>Select infusion to learn…</option>
-          <option v-for="inf in availableToLearn" :key="inf.name" :value="inf.name">
+          <option v-for="inf in availableToLearn" :key="inf.id" :value="inf.id">
             {{ inf.name }}{{ inf.min_level > 2 ? ` (Lv ${inf.min_level}+)` : '' }}
           </option>
         </AppSelect>
         <div class="flex gap-2">
-          <AppButton variant="primary" size="xs" :disabled="!pendingLearnName" @click="confirmLearn">Learn</AppButton>
-          <AppButton variant="subtle" size="xs" @click="showLearnForm = false; pendingLearnName = ''">Cancel</AppButton>
+          <AppButton variant="primary" size="xs" :disabled="!pendingLearnId" @click="confirmLearn">Learn</AppButton>
+          <AppButton variant="subtle" size="xs" @click="showLearnForm = false; pendingLearnId = ''">Cancel</AppButton>
         </div>
       </div>
     </div>
@@ -120,9 +107,7 @@ import { ref, computed } from "vue";
 import { IconChevronDown } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
-import type { ArtificerInfusion } from "@/data/artificerInfusions";
 import type { ArtificerInfusionView } from "@/composables/party/useArtificerState";
 
 interface InventoryItem {
@@ -131,7 +116,7 @@ interface InventoryItem {
 }
 
 interface ActiveInfusion {
-  name: string;
+  feature_id: string;
   inv_item_id: string | null;
 }
 
@@ -143,27 +128,26 @@ const {
   inventoryItems,
 } = defineProps<{
   knownInfusions: ArtificerInfusionView[];
-  availableToLearn: ArtificerInfusion[];
+  availableToLearn: ArtificerInfusionView[];
   activeInfusions: ActiveInfusion[];
   slotsMax: number;
   inventoryItems: InventoryItem[];
 }>();
 
 const emit = defineEmits<{
-  remove: [name: string];
-  apply: [name: string, invItemId: string | null];
-  learn: [name: string];
-  saveText: [name: string, description: string];
+  remove: [featureId: string];
+  apply: [featureId: string, invItemId: string | null];
+  learn: [featureId: string];
 }>();
 
 const activeCount = computed(() => activeInfusions.length);
 
-function isActive(name: string): boolean {
-  return activeInfusions.some(a => a.name === name);
+function isActive(id: string): boolean {
+  return activeInfusions.some(a => a.feature_id === id);
 }
 
-function activeItemName(name: string): string {
-  const entry = activeInfusions.find(a => a.name === name);
+function activeItemName(id: string): string {
+  const entry = activeInfusions.find(a => a.feature_id === id);
   if (!entry?.inv_item_id) return "";
   return inventoryItems.find(i => i.id === entry.inv_item_id)?.name ?? "";
 }
@@ -175,46 +159,32 @@ function toggleExpanded(name: string) {
   expanded.value = new Set(expanded.value);
 }
 
-const pendingApplyName = ref("");
+const pendingApplyId = ref("");
 const pendingItemId = ref<string>("");
 
-function openApplyForm(name: string) {
-  pendingApplyName.value = name;
+function openApplyForm(id: string) {
+  pendingApplyId.value = id;
   pendingItemId.value = "";
 }
 
 function cancelApplyForm() {
-  pendingApplyName.value = "";
+  pendingApplyId.value = "";
   pendingItemId.value = "";
 }
 
 function confirmApply() {
-  if (!pendingApplyName.value) return;
-  emit("apply", pendingApplyName.value, pendingItemId.value || null);
+  if (!pendingApplyId.value) return;
+  emit("apply", pendingApplyId.value, pendingItemId.value || null);
   cancelApplyForm();
 }
 
-const editingName = ref("");
-const editingText = ref<string>("");
-
-function openEditText(inf: ArtificerInfusionView) {
-  editingName.value = inf.name;
-  editingText.value = inf.description ?? "";
-}
-
-function confirmEditText() {
-  if (!editingName.value) return;
-  emit("saveText", editingName.value, editingText.value);
-  editingName.value = "";
-}
-
 const showLearnForm = ref(false);
-const pendingLearnName = ref("");
+const pendingLearnId = ref("");
 
 function confirmLearn() {
-  if (!pendingLearnName.value) return;
-  emit("learn", pendingLearnName.value);
+  if (!pendingLearnId.value) return;
+  emit("learn", pendingLearnId.value);
   showLearnForm.value = false;
-  pendingLearnName.value = "";
+  pendingLearnId.value = "";
 }
 </script>
