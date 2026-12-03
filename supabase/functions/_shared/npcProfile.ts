@@ -7,13 +7,12 @@ import { promptAge, type DatePoint } from "./npcAge.ts";
 // Bounds prompt cost: these fields are DM prose and can otherwise run long.
 export const PERSONALITY_CHAR_LIMIT = 800;
 export const BACKSTORY_CHAR_LIMIT = 600;
-export const NOTES_CHAR_LIMIT = 600;
 /** How they talk is a few sentences and a sample line; more than this is a second personality field. */
 export const VOICE_CHAR_LIMIT = 400;
 
 /** The columns `buildNpcProfile` reads, as a PostgREST select list. */
 export const NPC_PROFILE_COLUMNS =
-  "id, campaign_id, name, race, alignment, age, born_year, born_month, born_day, occupation, status, relationship, personality, voice, backstory, notes, disguise_name, is_revealed";
+  "id, campaign_id, name, race, alignment, age, born_year, born_month, born_day, occupation, status, relationship, personality, voice, backstory, disguise_name, is_revealed";
 
 export interface NpcProfileRow {
   id: string;
@@ -32,7 +31,6 @@ export interface NpcProfileRow {
   /** How this character talks (#1021): register, pace, turns of phrase, a sample line. Plain text. */
   voice: string | null;
   backstory: string | null;
-  notes: string | null;
   disguise_name: string | null;
   is_revealed: boolean;
 }
@@ -88,9 +86,6 @@ export function buildNpcProfile(npc: NpcProfileRow, today: DatePoint | null): st
 
   const backstory = toPlainText(npc.backstory).slice(0, BACKSTORY_CHAR_LIMIT);
   if (backstory) lines.push(`Backstory: ${backstory}`);
-
-  const notes = toPlainText(npc.notes).slice(0, NOTES_CHAR_LIMIT);
-  if (notes) lines.push(`Notes: ${notes}`);
 
   return lines.join("\n");
 }

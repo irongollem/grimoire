@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { shownNpcName, buildNpcProfile, type NpcProfileRow } from "./npcProfile";
+import { shownNpcName, buildNpcProfile, NPC_PROFILE_COLUMNS, type NpcProfileRow } from "./npcProfile";
 
 function row(over: Partial<NpcProfileRow> = {}): NpcProfileRow {
   return {
     id: "n1", campaign_id: "c1", name: "Aldric Thorne", race: null, alignment: null, age: null,
     born_year: null, born_month: null, born_day: null, occupation: null, status: "alive",
-    relationship: "indifferent", personality: null, voice: null, backstory: null, notes: null,
+    relationship: "indifferent", personality: null, voice: null, backstory: null,
     disguise_name: null, is_revealed: false, ...over,
   };
 }
@@ -29,6 +29,15 @@ describe("buildNpcProfile", () => {
     for (const line of p.split("\n")) expect(line).not.toMatch(/:\s*$/);
     expect(p).not.toContain("Personality");
     expect(p).not.toContain("null");
+  });
+});
+
+// The DM's note on an NPC is what the DM knows about them ("does not know her brother is the murderer"), and the
+// generators write their secrets there. A character that read it would know its own plot (3 Dec 2026). What the NPC
+// knows is its backstory and its memories; the note is never even fetched, so no prompt can carry it.
+describe("what an NPC knows of itself", () => {
+  it("never reads the DM's notes", () => {
+    expect(NPC_PROFILE_COLUMNS.split(",").map((c) => c.trim())).not.toContain("notes");
   });
 });
 
