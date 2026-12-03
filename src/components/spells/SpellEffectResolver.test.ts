@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import type { Spell, StructuredSpellEffect } from "@/types/spell.types";
 import SpellEffectResolver from "./SpellEffectResolver.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { damageRidersFor, type GrantedFeature } from "@/rules/features/characterFeatures";
+import type { DamageRider } from "@/rules/features/mechanics.types";
+import type { PartyMember } from "@/types/party.types";
 
 const mocks = vi.hoisted(() => ({ rolls: vi.fn(), flat: vi.fn(), cancelled: { value: false }, sendRoll: vi.fn(), sendFlavor: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({
@@ -16,6 +20,13 @@ vi.mock("@/lib/dice/roller", () => ({ rollParsed: (p: { modifier: number }) => {
 vi.mock("@/composables/dice/usePromptedRoll", () => ({
   usePromptedRoll: () => ({ promptRoll: async (a: { modifier: number }) => { mocks.rolls(a); return mocks.cancelled.value ? null : { total: 10 + a.modifier, breakdown: [] }; } }),
 }));
+const riderMocks = vi.hoisted(() => ({ spend: vi.fn(), payable: vi.fn(() => true) }));
+vi.mock("@/composables/features/useFeatureUses", async () => {
+  const { ref: refOf } = await import("vue");
+  return { useFeatureUses: () => ({ spend: riderMocks.spend, payable: riderMocks.payable, pools: refOf([{ key: "channel", label: "Channel", max: 2, recharge: "short", shortRestRegain: null, pool: true, sources: [] }]) }) };
+});
+vi.mock("@/composables/features/useSpendFeatureSpellSlot", () => ({ useSpendFeatureSpellSlot: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
 
 const damageEffect: StructuredSpellEffect = {
@@ -391,5 +402,164 @@ describe("SpellEffectResolver rays, darts and chosen damage types (#1123)", () =
       "Spirit Guardians · Target 2: damage (necrotic) · successful save, half",
     ]);
     expect(mocks.sendRoll.mock.calls.map((c) => c[0].total)).toEqual([10, 5]);
+  });
+});
+
+describe("SpellEffectResolver feature riders (#1409)", () => {
+  const potent: DamageRider = { label: "Potent Spellcasting", dice: { kind: "flat", add: [{ kind: "ability", ability: "int" }] }, applies_to: "cantrip", once_per_turn: false };
+  const surge: DamageRider = { ...potent, label: "Channel Surge", dice: { kind: "fixed", expression: "1d4" }, applies_to: "spell", cost: { kind: "uses", key: "channel", amount: 1 } };
+  const grant = (id: string, rider: DamageRider) => ({ feature: { id, name: rider.label }, mechanics: { riders: [rider] }, scalingValue: null, grant: { kind: "class", classLevel: 5 } }) as unknown as GrantedFeature;
+  const featuresOf = (...granted: GrantedFeature[]) => ({
+    riders: (attack: Parameters<typeof damageRidersFor>[1]) => damageRidersFor(granted, attack, new Set()),
+    pools: ref([]), levelsSpent: ref(5),
+  }) as unknown as CharacterFeatures;
+  const member = { id: "pm", str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10, proficiency_bonus: 3, spell_slots: [] } as unknown as PartyMember;
+  const twoGroups = { ...reviewedSpell, level: 0, effects: [damageEffect, { ...damageEffect, id: "cold", dice: "1d4", damageType: "cold" }] } as Spell;
+  const open = (features: CharacterFeatures | undefined) => mount(SpellEffectResolver, {
+    props: { spell: twoGroups, castLevel: 0, characterLevel: 5, member, features },
+    attachTo: document.body,
+    global: { stubs: { Teleport: true, transition: false } },
+  });
+  const resolve = (w: ReturnType<typeof open>) => w.findAll("button").find((b) => b.text().startsWith("Resolv"))!;
+
+  beforeEach(() => {
+    mocks.rolls.mockReset();
+    mocks.sendRoll.mockReset().mockResolvedValue(undefined);
+    riderMocks.spend.mockReset().mockResolvedValue(undefined);
+    riderMocks.payable.mockReset().mockReturnValue(true);
+  });
+  afterEach(() => { document.body.innerHTML = ""; });
+
+  // Bug caught: the rider added to every group, or to none, so a second group's roll carried the cantrip bonus too.
+  it("adds a ticked rider to the first damage group's roll and not the second's", async () => {
+    const w = open(featuresOf(grant("evoker", potent)));
+    await w.get('input[type="checkbox"]').setValue(true);
+    await resolve(w).trigger("click");
+    await flushPromises();
+    expect(mocks.rolls).toHaveBeenCalledTimes(2);
+    expect(mocks.rolls.mock.calls[0][0]).toEqual(expect.objectContaining({ counts: { 6: 2 }, modifier: 3 }));
+    expect(mocks.rolls.mock.calls[1][0]).toEqual(expect.objectContaining({ counts: { 4: 1 }, modifier: 0 }));
+    // Bug caught: the chat line hid what joined the roll, or named it on the second group too.
+    const labels = mocks.sendRoll.mock.calls.map((c) => c[0].label as string);
+    expect(labels.filter((l) => l.includes("(fire)")).every((l) => l.endsWith("+ Potent Spellcasting"))).toBe(true);
+    expect(labels.filter((l) => l.includes("(cold)")).some((l) => l.includes("Potent Spellcasting"))).toBe(false);
+  });
+
+  // Bug caught: an unticked rider still rolled, or a spell of another level was offered a cantrip rider.
+  it("rolls as before when nothing is ticked, and offers no checklist for a rider of another shape", async () => {
+    const w = open(featuresOf(grant("evoker", potent)));
+    await resolve(w).trigger("click");
+    await flushPromises();
+    expect(mocks.rolls.mock.calls[0][0]).toEqual(expect.objectContaining({ modifier: 0 }));
+    expect(open(undefined).find('input[type="checkbox"]').exists()).toBe(false);
+  });
+
+  // Bug caught: the cost paid before the dice were thrown, so a closed prompt still cost a use.
+  it("spends a rider's use only after the roll, and nothing when the prompt is closed", async () => {
+    let spentAtRoll = true;
+    mocks.rolls.mockImplementation(() => { spentAtRoll = riderMocks.spend.mock.calls.length > 0; });
+    const w = open(featuresOf(grant("holy", surge)));
+    await w.get('input[type="checkbox"]').setValue(true);
+    await resolve(w).trigger("click");
+    await flushPromises();
+    expect(spentAtRoll).toBe(false);
+    expect(riderMocks.spend).toHaveBeenCalledWith({ key: "channel", amount: 1 });
+
+    riderMocks.spend.mockClear();
+    mocks.cancelled.value = true;
+    const closed = open(featuresOf(grant("holy", surge)));
+    await closed.get('input[type="checkbox"]').setValue(true);
+    await resolve(closed).trigger("click");
+    await flushPromises();
+    mocks.cancelled.value = false;
+    expect(riderMocks.spend).not.toHaveBeenCalled();
+  });
+
+  describe("a rider that lands on one target, and what it costs", () => {
+    const blessed: DamageRider = { label: "Blessed Strikes", dice: { kind: "fixed", expression: "1d4" }, applies_to: "spell", once_per_turn: true };
+    const foe: DamageRider = { ...blessed, label: "Favored Foe", once_per_turn: false, against: ["fiend"] };
+    const paidSurge: DamageRider = { ...surge, applies_to: "spell" };
+    const twoTargets = { ...reviewedSpell, level: 1 } as Spell;
+    const openWith = (features: CharacterFeatures, spell: Spell = twoTargets) => mount(SpellEffectResolver, {
+      props: { spell, castLevel: 1, characterLevel: 5, member, features },
+      attachTo: document.body,
+      global: { stubs: { Teleport: true, transition: false } },
+    });
+    const labels = () => mocks.sendRoll.mock.calls.map((c) => c[0].label as string);
+
+    // Bug caught: a once-per-turn rider joined the shared roll, so a two-target spell dealt Blessed Strikes to both.
+    it("deals a once-per-turn rider to the first damaged target only, rolled on its own and posted once", async () => {
+      const w = openWith(featuresOf(grant("cleric", blessed)));
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(mocks.rolls.mock.calls.map((c) => c[0].counts)).toEqual([{ 6: 2 }, { 4: 1 }]);
+      const riderLines = labels().filter((l) => l.includes("Blessed Strikes"));
+      expect(riderLines).toEqual(["Burning Test · Target 1: damage (fire) + Blessed Strikes"]);
+      expect(labels().filter((l) => l.startsWith("Burning Test · Target 2: damage (fire)") && !l.includes("Blessed"))).toHaveLength(1);
+    });
+
+    // Bug caught: an `against` rider joined the shared roll, so it reached every target whatever its creature type.
+    it("deals a rider limited to creature types to one target, not all", async () => {
+      const w = openWith(featuresOf(grant("ranger", foe)));
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(mocks.rolls).toHaveBeenCalledTimes(2);
+      expect(labels().filter((l) => l.includes("Favored Foe"))).toHaveLength(1);
+    });
+
+    // Bug caught: the targeted rider landing at full strength on a target that saved for half, as the server halves it.
+    it("halves the targeted rider's roll when its target saved for half", async () => {
+      const halfSpell = { ...twoTargets, effects: [damageEffect, { ...damageEffect, id: "base-save-half", outcome: "successful_save", multiplier: 0.5 }] } as Spell;
+      const w = openWith(featuresOf(grant("cleric", blessed)), halfSpell);
+      await w.get('select[aria-label="Target 1 outcome"]').setValue("successful_save");
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      const line = mocks.sendRoll.mock.calls.map((c) => c[0]).find((c) => (c.label as string).includes("Blessed Strikes"));
+      expect(line).toMatchObject({ total: 5, label: "Burning Test · Target 1: damage (fire) + Blessed Strikes · successful save, half" });
+    });
+
+    // Bug caught: moving every rider to the targeted path, so an always-applies one stopped reaching the second target.
+    it("still gives a rider that always applies to both targets, in the one shared roll", async () => {
+      const w = openWith(featuresOf(grant("evoker", potent)), { ...twoTargets, level: 0 } as Spell);
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(mocks.rolls).toHaveBeenCalledTimes(1);
+      expect(labels().filter((l) => l.endsWith("+ Potent Spellcasting"))).toHaveLength(2);
+    });
+
+    // Bug caught: a rider's use spent although no target took damage from it (every target unharmed), costing the player for nothing.
+    it("spends nothing, and rolls no targeted rider, when no target takes damage", async () => {
+      const harmless = { ...twoTargets, effects: [{ ...damageEffect, multiplier: 0 }] } as Spell;
+      const costlyOnce: DamageRider = { ...blessed, label: "Costly Strike", cost: { kind: "uses", key: "channel", amount: 1 } };
+      const w = openWith(featuresOf(grant("holy", paidSurge), grant("cleric", costlyOnce)), harmless);
+      for (const box of w.findAll('input[type="checkbox"]')) await box.setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(riderMocks.spend).not.toHaveBeenCalled();
+      expect(mocks.rolls).toHaveBeenCalledTimes(1);
+      expect(labels().some((l) => l.includes("Costly Strike"))).toBe(false);
+    });
+
+    // Bug caught: a rider paid for although ticked, when the shared roll it joined dealt damage but the targeted one never rolled; the shared one pays once.
+    it("pays a shared rider once when it dealt damage", async () => {
+      const w = openWith(featuresOf(grant("holy", paidSurge)));
+      await w.get('input[type="checkbox"]').setValue(true);
+      await resolve(w).trigger("click");
+      await flushPromises();
+      expect(riderMocks.spend).toHaveBeenCalledTimes(1);
+      expect(riderMocks.spend).toHaveBeenCalledWith({ key: "channel", amount: 1 });
+    });
+
+    // Bug caught: the rider checklist offered on a healing-only spell, where there is no damage for it to join.
+    it("offers no rider checklist for a phase with no damage", () => {
+      const healing = { ...twoTargets, effects: [{ ...damageEffect, kind: "healing", dice: "2d4", damageType: null }] } as Spell;
+      const w = openWith(featuresOf(grant("holy", paidSurge)), healing);
+      expect(w.find('input[type="checkbox"]').exists()).toBe(false);
+      expect(openWith(featuresOf(grant("holy", paidSurge))).find('input[type="checkbox"]').exists()).toBe(true);
+    });
   });
 });

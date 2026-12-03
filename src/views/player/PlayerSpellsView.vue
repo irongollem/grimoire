@@ -69,6 +69,7 @@
     <PlayerMySpells
       v-if="activeTab === 'prepared'"
       :party-member-id="resolvedMemberId"
+      :features="features"
       :caster-type="casterType"
       :member-class="memberClass"
       :member-name="memberName"
@@ -87,6 +88,7 @@
     <PlayerMySpells
       v-else-if="activeTab === 'spellbook'"
       :party-member-id="resolvedMemberId"
+      :features="features"
       :caster-type="casterType"
       :member-class="memberClass"
       :member-name="memberName"
@@ -114,6 +116,7 @@
       </div>
       <PlayerInnateSpells
         :party-member-id="resolvedMemberId"
+        :features="features"
         :member-name="memberName"
         :spell-attack-bonus="spellAttackBonus"
         :spell-save-dc="spellSaveDc"
@@ -404,7 +407,9 @@ const spellcastingByClass = computed(() => {
 
 // Innate Sorcery and Sorcery Points belong to whoever holds the pool (#911 wave 9), by what the class grants and not by
 // its name: the level it counts at, and the class row whose spells it boosts (a spell's `source_class_id`).
-const { granted: grantedFeatures } = useCharacterFeatures(member);
+// One feature graph for the viewed member: the sorcery pools below and the spell-damage riders of both spell tabs (#1409) read it.
+const features = useCharacterFeatures(member);
+const { granted: grantedFeatures } = features;
 const sorceryKeys = ["sorcery_points", "innate_sorcery"] as const;
 const sorceryHolder = computed(() => poolHolder(grantedFeatures.value, sorceryKeys));
 const sorceryLevel = computed(() => poolLevel(grantedFeatures.value, sorceryKeys));

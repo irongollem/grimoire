@@ -88,6 +88,7 @@ export const WIZARD_FEATURES: FeatureCatalogue = {
         dice: { kind: "flat", add: [{ kind: "ability", ability: "int" }] },
         applies_to: "cantrip",
         once_per_turn: false,
+        auto: true,
       },
     ],
   },

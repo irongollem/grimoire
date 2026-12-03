@@ -260,3 +260,8 @@ export function costsOf(mechanics: FeatureMechanics): UsesCost[] {
   }
   return found;
 }
+
+/** The attack shape of a spell's damage roll: `level` is the spell's own level (0 for a cantrip), never the slot it was cast with. */
+export function spellShape(level: number): AttackShape {
+  return { kind: "spell", level };
+}

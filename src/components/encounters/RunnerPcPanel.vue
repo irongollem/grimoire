@@ -94,7 +94,11 @@
       :spell-save-dc="spellSaveDc"
       :spell-attack-bonus="spellAttackBonus"
       :spellcasting-by-class="spellcastingByClass"
+      :features="features"
+      :sender-name="combatant.name"
+      :silent="chatSilent"
       @roll-spell="(spell) => emit('roll-spell', spell)"
+      @damage-rolled="(result) => emit('damage-rolled', result)"
       @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
     />

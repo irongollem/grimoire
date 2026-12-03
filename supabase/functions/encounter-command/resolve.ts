@@ -19,7 +19,7 @@ import { dnd5eDiceRules } from "../../../src/systems/dnd5e/dice/rules.ts";
 import type { PendingEvent, RunCombatant } from "../../../src/types/encounter.types.ts";
 import type { MonsterStatBlock } from "../../../src/types/monster.types.ts";
 import type { SaveAbility } from "../../../src/types/statBlock.types.ts";
-import type { StatBlockEntry } from "../../../src/types/statBlock.types.ts";
+import type { DamagePart, StatBlockEntry } from "../../../src/types/statBlock.types.ts";
 import { statBlockOf, type StatBlockSources } from "../_shared/fightStatBlocks.ts";
 import type { StatBlockListKey } from "../../../src/rules/statBlock/parseAction.ts";
 import { holdsConcentration } from "../../../src/rules/conditionDurations.ts";
@@ -29,7 +29,8 @@ import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slo
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
 import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
 import { featureSpend, settleFeatureSpend, type FeatureRef } from "../../../src/rules/fight/allies/features.ts";
-import { allyWeaponDice, alwaysOnRiders, smiteFor } from "../../../src/rules/fight/allies/riders.ts";
+import { allyWeaponDice, alwaysOnRiders, alwaysOnRidersSplit, oncePerTurnRiders, smiteFor, type OncePerTurnRider, type RiderHit } from "../../../src/rules/fight/allies/riders.ts";
+import type { AttackShape } from "../../../src/rules/features/resolve.ts";
 import type { D20Extras } from "../../../src/rules/d20.ts";
 import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "../../../src/rules/fight/targeting.ts";
 import { armorClassWithEvents } from "../../../src/rules/fight/fightEffects.ts";
@@ -43,6 +44,8 @@ import { breakFreeModifier, resolveBreakFreeOn } from "../../../src/rules/fight/
 import { resolveConcentrationOn, resolveConditionSaveOn, rollConditionSaveFor } from "../../../src/rules/fight/resolution/conditionSaves.ts";
 import { resolveOngoingDamageOn } from "../../../src/rules/fight/resolution/ongoingDamage.ts";
 import { resolveSaveOn, saveBonusFromBlock } from "../../../src/rules/fight/resolution/saves.ts";
+import { appliedDamage, applyDamage, rollDamageParts } from "../../../src/rules/fight/resolution/damage.ts";
+import { halveParts } from "../../../src/rules/combat/resolveAction.ts";
 import { playerAbilityModifier, playerArmorClass, playerD20Extras, playerSaveBonus, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import { castableBy, slotLimitAt } from "../../../src/rules/fight/spells/castLimit.ts";
 import { pickSpellRecord, type SpellRecord } from "../../../src/rules/fight/spells/spellChoice.ts";
@@ -843,6 +846,20 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
   };
 
   /**
+   * The entry with these pieces of damage added to what it deals: a weapon or spell attack's hit, or the failed save of an area spell (a successful save halves it with the rest, as it
+   * does every part of that roll). A rider with no type of its own takes the type of the entry's first part. A save that only imposes a condition deals nothing, so it takes nothing.
+   */
+  const riderParts = (parts: readonly RiderHit[], first: DamagePart | undefined): DamagePart[] =>
+    parts.map((r): DamagePart => ({ dice: r.dice, type: r.type === null ? (first === undefined ? null : first.type) : (r.type as DamagePart["type"]) }));
+  const addDamage = (entry: StatBlockEntry, parts: readonly RiderHit[]): StatBlockEntry => {
+    const structured = entry.structured;
+    if (parts.length === 0 || structured === undefined) return entry;
+    if (structured.attack !== undefined) return { ...entry, structured: { ...structured, attack: { ...structured.attack, hit: [...structured.attack.hit, ...riderParts(parts, structured.attack.hit[0])] } } };
+    if (structured.save !== undefined && structured.save.fail.length > 0) return { ...entry, structured: { ...structured, save: { ...structured.save, fail: [...structured.save.fail, ...riderParts(parts, structured.save.fail[0])] } } };
+    return entry;
+  };
+
+  /**
    * RULE sneak-attack (PHB 2014 "Rogue: Sneak Attack"; PHB 2024 "Sneak Attack"): once per turn, a hit with a finesse or ranged
    * weapon deals the Rogue's Sneak Attack dice more when the attacker has advantage on the roll, or another enemy of the target
    * stands within 5 feet of it, is not incapacitated, and the attacker has no disadvantage. The mode is worked out here with the
@@ -851,14 +868,15 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
    * the weapon's damage type and double on a critical hit like any other die of the hit. "Once per turn" is any creature's turn,
    * tallied under the fight's current turn (`sneakUseKey`, RULE sneak-attack-once-per-turn), so a Reaction in a foe's turn has its own use.
    * Only a party member the AI plays (an ally, #1021) has it: null for anyone else, a swing it does not ride, or one already spent.
+   * `riders` are the once-per-turn riders the swing rides: the weapon's (`allySneakAttack`) or a spell attack's (`oncePerTurnRiders` over the spell's shape, #1409).
    */
   const sneakAttackIn = (
     attacker: RunCombatant, target: RunCombatant, entry: StatBlockEntry, near: boolean,
     facts: { hostileWithinFiveFeetOfAttacker?: boolean; longRange?: boolean },
+    riders: readonly OncePerTurnRider[] | null,
   ): { entry: StatBlockEntry; useKey: string } | null => {
     const attack = entry.structured?.attack;
     if (attacker.type !== "player" || attacker.party_member_id === undefined || attack === undefined) return null;
-    const riders = allySneakAttack(env.players, attacker.party_member_id, entry.name);
     if (riders === null) return null;
     const useKey = sneakUseKey(holder.state);
     if (!limitAvailability(attacker, useKey, { per_day: 1 }).available) return null;
@@ -875,8 +893,14 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     // A rider that asks for advantage or an adjacent ally waits on it; one that asks nothing is added to the turn's one hit.
     const added = riders.filter((r) => r.needs === null || met);
     if (added.length === 0) return null;
-    const type = attack.hit[0] === undefined ? null : attack.hit[0].type;
-    return { useKey, entry: { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, ...added.map((r) => ({ dice: r.dice, type: r.type === null ? type : (r.type as typeof type) }))] } } } };
+    return { useKey, entry: addDamage(entry, added) };
+  };
+
+  /** The turn's one Sneak Attack use is spent by a hit that carried it (a miss leaves it for the next swing); a spell's once-per-turn rider spends the same key. */
+  const spendSneak = (attackerId: string, useKey: string): void => {
+    const spent = applyFightCommand(holder.state, { type: "use_action", instanceId: attackerId, action: useKey, limit: { per_day: 1 } }, env.fightDeps);
+    holder.state = spent.state;
+    collected.push(...spent.effects);
   };
 
   /**
@@ -898,15 +922,11 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
   /**
    * RULE always-on riders (PHB 2014 "Barbarian: Rage" damage, "Improved Divine Smite"; PHB 2024 "Rage", "Radiant Strikes", `alwaysOnRiders`): every held rider with no cost that is not once per turn is added to
    * each hit it rides, while the toggle it waits on is on (the creature bears the condition that toggle gives) and against the creature types it names. Rage's flat amount does not double on a critical hit.
-   * The entry as it is for anyone else and for an attack nothing rides.
+   * The entry as it is for anyone else and for an attack nothing rides. `shape` is what the attack is on the sheet: a weapon's (`allyAttackShape`) or, for a cast spell, the spell's own level (#1409).
    */
-  const alwaysOnIn = (attacker: RunCombatant, target: RunCombatant, entry: StatBlockEntry): StatBlockEntry => {
-    const attack = entry.structured?.attack;
-    if (attacker.type !== "player" || attacker.party_member_id === undefined || attack === undefined) return entry;
-    const riders = alwaysOnRiders(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name), attacker.conditions, creatureKindOf(target, env.sources));
-    if (riders.length === 0) return entry;
-    const type = attack.hit[0] === undefined ? null : attack.hit[0].type;
-    return { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, ...riders.map((r) => ({ dice: r.dice, type: r.type === null ? type : (r.type as typeof type) }))] } } };
+  const alwaysOnIn = (attacker: RunCombatant, target: RunCombatant, entry: StatBlockEntry, shape: AttackShape | null): StatBlockEntry => {
+    if (attacker.type !== "player" || attacker.party_member_id === undefined) return entry;
+    return addDamage(entry, alwaysOnRiders(env.players, attacker.party_member_id, shape, attacker.conditions, creatureKindOf(target, env.sources)));
   };
 
   /**
@@ -1117,19 +1137,55 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
       return;
     }
     const live = () => holder.state.combatants.find((x) => x.instance_id === caster.instance_id) ?? caster;
+    // RULE spell riders (#1409): the damage riders a party member ally holds ride the spell it casts as they ride its weapon, by the spell's own level (0 for a cantrip, never the slot it is cast
+    // with): always-on ones on every target the spell damages, a once-per-turn one on a single target, through the use the weapon path tallies (`sneakUseKey`). Nobody else (a monster) has any.
+    const memberId = caster.type === "player" ? caster.party_member_id : undefined;
+    const spellShape: AttackShape = { kind: "spell", level: record.level };
+    const onceRiders = memberId === undefined ? [] : oncePerTurnRiders(env.players, memberId, spellShape);
     if (entry.kind === "attack") {
       for (const [index, target] of targets.entries()) {
         const near = cast.withinFiveFeet ?? withinFiveFeet(live(), target);
         if (near === null) refuse(`Say whether ${caster.name} is within five feet of ${target.name}: one of them has no place on the map.`);
         const perTarget: ResolutionContext = { ...ctx, dice: makeDice(env.rollDie, attackSupply(cast.faces?.attacks?.[index] ?? undefined), env.posted) };
-        const done = await resolveAttackOn(perTarget, { attacker: live(), entry: entry.entry, target, withinFiveFeet: near as boolean, with: "spell", magical: true, ...rangedFacts(live(), target, entry.entry, near as boolean) });
+        const facts = rangedFacts(live(), target, entry.entry, near as boolean);
+        // A once-per-turn rider that asks for advantage or an adjacent ally waits on it, judged as the weapon path judges it.
+        const sneak = sneakAttackIn(live(), target, entry.entry, near as boolean, facts, onceRiders.length === 0 ? null : onceRiders);
+        const done = await resolveAttackOn(perTarget, { attacker: live(), entry: alwaysOnIn(live(), target, sneak === null ? entry.entry : sneak.entry, spellShape), target, withinFiveFeet: near as boolean, with: "spell", magical: true, ...facts });
         collected.push({ type: "resolved", resolved: done.summary });
+        if (sneak !== null && done.summary.hit) spendSneak(caster.instance_id, sneak.useKey);
       }
       if (targets.length > 0) giveAwayLocation(caster.instance_id);
       return;
     }
-    const done = await resolveSaveOn(ctx, { attacker: live(), entry: entry.entry, targets, magical: true, concentration: record.concentration });
-    collected.push({ type: "resolved", resolved: done.summary });
+    // A save spell rolls its damage once for every target, so what is the same for all (the always-on riders that name no creature type) rides that roll, and what is not
+    // (an `against` rider, whose type the target must be; the once-per-turn rider, which lands on one target) is dealt to that target after it, as its own roll, halved
+    // with the rest when the target saved for half. A once-per-turn rider that waits on advantage or an adjacent ally (`needs`) is an attack roll's, so a save spell leaves it out.
+    const shared = memberId === undefined ? [] : alwaysOnRidersSplit(env.players, memberId, spellShape, live().conditions, null).general;
+    const done = await resolveSaveOn(ctx, { attacker: live(), entry: addDamage(entry.entry, shared), targets, magical: true, concentration: record.concentration });
+    const fail = entry.entry.structured?.save?.fail ?? [];
+    if (memberId === undefined || fail.length === 0) {
+      collected.push({ type: "resolved", resolved: done.summary });
+      return;
+    }
+    const once = onceRiders.filter((r) => r.needs === null);
+    const onceKey = sneakUseKey(holder.state);
+    let onceSpent = false;
+    const dealt = [...done.summary.targets];
+    for (const [index, target] of targets.entries()) {
+      const result = dealt[index];
+      if (result === undefined || (result.share !== "full" && result.share !== "half")) continue;
+      const onThisOne = once.length > 0 && !onceSpent && result.damageTotal > 0 && limitAvailability(live(), onceKey, { per_day: 1 }).available ? once : [];
+      const extra = [...alwaysOnRidersSplit(env.players, memberId, spellShape, live().conditions, creatureKindOf(target, env.sources)).against, ...onThisOne];
+      if (extra.length === 0) continue;
+      const parts = riderParts(extra, fail[0]);
+      const rolled = await rollDamageParts(ctx, { parts, critical: false, label: `${record.name} damage`, senderName: caster.name });
+      if (!rolled) throw new ActionRefused(`The extra damage of "${record.name}" was not rolled.`);
+      const applied = applyDamage(ctx, { target, parts: result.share === "half" ? halveParts(rolled) : rolled, defenses: ctx.defensesFor(target), magical: true, attacker: live() });
+      dealt[index] = { ...result, damage: [...result.damage, ...appliedDamage(applied)], damageTotal: result.damageTotal + applied.total, dying: applied.dying === null ? result.dying : applied.dying };
+      if (onThisOne.length > 0) onceSpent = true;
+    }
+    if (onceSpent) spendSneak(caster.instance_id, onceKey);
+    collected.push({ type: "resolved", resolved: { ...done.summary, targets: dealt } });
   };
 
   try {
@@ -1142,19 +1198,17 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         const near = command.withinFiveFeet ?? withinFiveFeet(attacker, target);
         if (near === null) refuse(`Say whether ${attacker.name} is within five feet of ${target.name}: one of them has no place on the map.`);
         const facts = rangedFacts(attacker, target, entry, near as boolean);
-        const sneak = sneakAttackIn(attacker, target, entry, near as boolean, facts);
+        const sneak = sneakAttackIn(attacker, target, entry, near as boolean, facts, attacker.type === "player" && attacker.party_member_id !== undefined ? allySneakAttack(env.players, attacker.party_member_id, entry.name) : null);
         const smite = smiteIn(attacker, target, sneak === null ? entry : sneak.entry);
         const done = await resolveAttackOn(ctx, {
-          attacker, entry: alwaysOnIn(attacker, target, smite === null ? (sneak === null ? entry : sneak.entry) : smite.entry), target, withinFiveFeet: near as boolean, extraPenalty: command.penalty, magical: command.magical,
+          attacker, entry: alwaysOnIn(attacker, target, smite === null ? (sneak === null ? entry : sneak.entry) : smite.entry, attacker.type === "player" && attacker.party_member_id !== undefined ? allyAttackShape(env.players, attacker.party_member_id, entry.name) : null), target, withinFiveFeet: near as boolean, extraPenalty: command.penalty, magical: command.magical,
           ...facts,
         });
         collected.push({ type: "resolved", resolved: done.summary });
         giveAwayLocation(attacker.instance_id);
         // The turn's one Sneak Attack is spent by a hit that carried it; a miss leaves it for the next swing.
         if (sneak !== null && done.summary.hit) {
-          const spent = applyFightCommand(holder.state, { type: "use_action", instanceId: attacker.instance_id, action: sneak.useKey, limit: { per_day: 1 } }, env.fightDeps);
-          holder.state = spent.state;
-          collected.push(...spent.effects);
+          spendSneak(attacker.instance_id, sneak.useKey);
         }
         // A Divine Smite is paid for by a hit that carried it: the slot goes to the sheet, and in 2024 the Bonus Action is the cast's.
         if (smite !== null && done.summary.hit) {

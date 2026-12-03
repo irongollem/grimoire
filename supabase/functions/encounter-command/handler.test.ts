@@ -5241,6 +5241,146 @@ describe("take_turn: Pact Magic slots", () => {
   });
 });
 
+describe("take_turn: an ally's damage riders ride the spells it casts (#1409)", () => {
+  type Rider = FeatureMechanics["riders"] extends (infer R)[] | undefined ? R : never;
+  const rider = (over: Partial<Rider> & { label: string }): Rider => ({ dice: { kind: "fixed", expression: "+2" }, applies_to: "spell", once_per_turn: false, auto: true, ...over }) as Rider;
+  const holding = (...riders: Rider[]): PlayerSheets => ({
+    ...wizardTamSheets(),
+    granted: { "pm-tam": grantedOf({ feature: { id: "hb-riders", name: "Riders" }, classLevel: 5, mechanics: { riders } } as EngineFeature) },
+  });
+  // Tam at (1,1); three oxen close together 25 feet off, so one Fireball reaches all three.
+  const crowd = (tam: Partial<RunCombatant> = {}, victim: Partial<RunCombatant> = {}) => {
+    const base = archerFight();
+    base.combatants_live = base.combatants_live.map((c) => (c.instance_id === "tam" ? { ...c, ...tam } : c.instance_id === "victim" ? { ...c, ...victim } : c));
+    return base;
+  };
+  const withOxen = (fight: ReturnType<typeof archerFight>) => {
+    fight.combatants_live.push(
+      combatant("ox2", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 4, position: { x: 6, y: 2 } }),
+      combatant("ox3", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 3, position: { x: 7, y: 1 } }),
+    );
+    return fight;
+  };
+  const SEVEN_ONES = [1, 1, 1, 1, 1, 1, 1, 1];
+  const cast = async (players: PlayerSheets, optionId: string, dieFaces: number[], fight = crowd(), sources = SOURCES) => {
+    const h = harness(fight, { sources, players, map: mapOf(), spells: [fireBolt(), fireball()], dieFaces });
+    await runBatch(batch("b", tamTurn({ optionId })), h.deps);
+    return h;
+  };
+  const SPENT = { "sneak_attack/1:tam": { used: 1, per_day: 1 } };
+
+  // Fire Bolt at 5th level is 2d10 (6 + 4 = 10 against a d20 16 vs AC 13); an always-on +2 on spells makes it 12 (40 -> 28). Bug caught: the spell path never reading the riders (plain 30).
+  it("fails if an always-on spell rider is not added to a cast cantrip's damage", async () => {
+    const h = await cast(holding(rider({ label: "Potent" })), BOLT, [10, 6, 4]);
+    expect(hpOf(stored(h), "victim")).toBe(28);
+  });
+
+  // A Fireball save-for-half is one roll for every target; the +2 rides it: 8 + 2 = 10 (40 -> 30), and a target that saves takes half of 10 (the rider is halved with the rest): 35.
+  // Bug caught: the rider added to a hit only (nothing on a save spell), or left out of the halving (36).
+  it.each([
+    { saves: "fails", d20: 2, hp: 30 },
+    { saves: "succeeds", d20: 20, hp: 35 },
+  ])("fails if an always-on spell rider is wrong on a Fireball the target $saves its save against", async ({ d20, hp }) => {
+    const h = await cast(holding(rider({ label: "Potent" })), BALL, [d20, ...SEVEN_ONES, 1]);
+    expect(hpOf(stored(h), "victim")).toBe(hp);
+  });
+
+  // Bug caught: a rider for cantrips (`applies_to: "cantrip"`) added to a 3rd-level spell, because the shape carried the slot and not the spell's own level.
+  it("fails if an always-on cantrip rider is added to a levelled spell", async () => {
+    const h = await cast(holding(rider({ label: "Cantrip only", applies_to: "cantrip" })), BALL, [2, ...SEVEN_ONES, 1]);
+    expect(hpOf(stored(h), "victim")).toBe(32);
+    const bolt = await cast(holding(rider({ label: "Cantrip only", applies_to: "cantrip" })), BOLT, [10, 6, 4]);
+    expect(hpOf(stored(bolt), "victim")).toBe(28);
+  });
+
+  // Bug caught: a rider the app cannot see the condition of (`auto` unset), or one for weapons only, added to a spell.
+  it.each<{ name: string; built: () => Rider }>([
+    { name: "a rider that is not auto", built: () => { const { auto: _auto, ...plain } = rider({ label: "Not for spells" }); return plain as Rider; } },
+    { name: "a weapon-only rider", built: () => rider({ label: "Not for spells", applies_to: "weapon" }) },
+  ])("fails if $name is added to a cast spell", async ({ built }) => {
+    const h = await cast(holding(built()), BOLT, [10, 6, 4]);
+    expect(hpOf(stored(h), "victim")).toBe(30);
+  });
+
+  // An `against` rider is dealt to the target whose kind it names, and only to it: +2 on a Fireball the dragon fails (8 + 2 = 10: 40 -> 30), nothing on an ox (32).
+  // The shared roll cannot hold it (it names a kind per target), so it is its own roll. Bug caught: the rider dropped for save spells, or dealt to every target whatever its kind.
+  it("fails if an against-dragons rider is not dealt to a dragon, or is dealt to an ox", async () => {
+    const dragons: StatBlockSources = { ...SOURCES, monsters: [monster("m-wolf"), { ...monster("m-ox"), monster_type: "Dragon" } as unknown as Monster] };
+    const players = holding(rider({ label: "Dragonbane", against: ["dragon"] }));
+    expect(hpOf(stored(await cast(players, BALL, [2, ...SEVEN_ONES], crowd(), dragons)), "victim")).toBe(30);
+    expect(hpOf(stored(await cast(players, BALL, [2, ...SEVEN_ONES])), "victim")).toBe(32);
+  });
+
+  // The same dragon that saves for half takes half of the rider too: 8 halved is 4, the +2 halved is 1 (40 -> 35, not 34). Bug caught: the second roll dealt in full to a target that saved.
+  it("fails if a rider dealt after a Fireball is not halved for a target that saved", async () => {
+    const dragons: StatBlockSources = { ...SOURCES, monsters: [monster("m-wolf"), { ...monster("m-ox"), monster_type: "Dragon" } as unknown as Monster] };
+    const h = await cast(holding(rider({ label: "Dragonbane", against: ["dragon"] })), BALL, [20, ...SEVEN_ONES], crowd(), dragons);
+    expect(hpOf(stored(h), "victim")).toBe(35);
+  });
+
+  // Hold Person only imposes a condition and deals no damage: an always-on rider must not turn it into a damaging spell (the victim keeps 40 and is Paralyzed on a failed save).
+  // Bug caught: a rider added to the failed save of a spell that has no damage.
+  it("fails if an always-on rider gives a condition-only spell damage", async () => {
+    const humanoid: StatBlockSources = { ...SOURCES, monsters: [monster("m-wolf"), { ...monster("m-ox"), monster_type: "humanoid" } as unknown as Monster] };
+    const base = holding(rider({ label: "Potent" }));
+    const players: PlayerSheets = { ...base, casting: { ...base.casting, spells: [{ ...base.casting.spells[0], id: "hp-row", name: "Hold Person", level: 2 }] } };
+    const h = harness(crowd(), { sources: humanoid, players, map: mapOf(), spells: [holdPerson()], dieFaces: [2] });
+    await runBatch(batch("b", tamTurn({ optionId: "spell:Hold Person:3:victim" })), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(40);
+    expect(combatantOf(stored(h), "victim").conditions.map((c) => c.name)).toContain("Paralyzed");
+  });
+
+  // A once-per-turn rider (no `needs`) lands on one hit: +3 on the bolt (10 + 3 = 13: 40 -> 27) and spends the turn's one use under the key a weapon hit spends.
+  // Bug caught: no use tallied, so a weapon hit later in the turn also carried it.
+  it("fails if a once-per-turn spell rider is not added to a hit and spent under the weapon path's own key", async () => {
+    const h = await cast(holding(rider({ label: "Once", once_per_turn: true, dice: { kind: "fixed", expression: "+3" } })), BOLT, [10, 6, 4]);
+    expect(hpOf(stored(h), "victim")).toBe(27);
+    expect(combatantOf(stored(h), "tam").action_uses).toMatchObject(SPENT);
+  });
+
+  // A weapon hit earlier in the turn used the one use up (the key it writes), so the spell gets none: plain 30. Bug caught: the spell path counting its own use.
+  it("fails if a once-per-turn spell rider is added after the turn's use was spent by a weapon hit", async () => {
+    const tam = { shown_deeds: { dealt: 0, turns: 1, cast: 0, ranged: 0, melee: 0 }, action_uses: SPENT };
+    const h = await cast(holding(rider({ label: "Once", once_per_turn: true, dice: { kind: "fixed", expression: "+3" } })), BOLT, [10, 6, 4], crowd(tam));
+    expect(hpOf(stored(h), "victim")).toBe(30);
+  });
+
+  // A miss deals nothing and keeps the use (d20 2 + 6 = 8 against AC 13). Bug caught: a missed spell spending the turn's use.
+  it("fails if a missed spell attack spends the turn's once-per-turn rider", async () => {
+    const h = await cast(holding(rider({ label: "Once", once_per_turn: true, dice: { kind: "fixed", expression: "+3" } })), BOLT, [2]);
+    expect(hpOf(stored(h), "victim")).toBe(40);
+    expect(combatantOf(stored(h), "tam").action_uses?.["sneak_attack/1:tam"]).toBeUndefined();
+  });
+
+  // A `needs` rider waits on advantage on the roll (a Restrained target gives it: d20 10 and 3 keep the 10; 10 + 6 hits, 6 + 4 + 3 = 13: 40 -> 27); without it, plain 30 and no use spent.
+  // Bug caught: a conditional rider applied to every spell attack.
+  it("fails if a once-per-turn rider that needs advantage is added to a spell attack without it", async () => {
+    const needy = holding(rider({ label: "Needs", once_per_turn: true, needs: "advantage_or_adjacent_ally", dice: { kind: "fixed", expression: "+3" } }));
+    const withAdvantage = await cast(needy, BOLT, [10, 3, 6, 4], crowd({}, { conditions: RESTRAINED }));
+    expect(hpOf(stored(withAdvantage), "victim")).toBe(27);
+    const without = await cast(needy, BOLT, [10, 6, 4]);
+    expect(hpOf(stored(without), "victim")).toBe(30);
+    expect(combatantOf(stored(without), "tam").action_uses?.["sneak_attack/1:tam"]).toBeUndefined();
+  });
+
+  // A Fireball over three oxen that all fail: 8 each, and the once-per-turn +3 lands on ONE of them (29, 32, 32), spending the use. Bug caught: the rider on the shared roll (every target 11).
+  it("fails if a once-per-turn rider lands on every target of an area spell", async () => {
+    const h = await cast(holding(rider({ label: "Once", once_per_turn: true, dice: { kind: "fixed", expression: "+3" } })), BALL, [2, 2, 2, ...SEVEN_ONES], withOxen(crowd()));
+    const after = stored(h);
+    expect(["victim", "ox2", "ox3"].map((id) => hpOf(after, id)).sort()).toEqual([29, 32, 32]);
+    expect(combatantOf(after, "tam").action_uses).toMatchObject(SPENT);
+  });
+
+  // Bug caught: an area spell dealing the once-per-turn rider after the weapon path spent it (all three 32), or a needs rider (an attack roll's) dealt on a save spell.
+  it("fails if an area spell adds a once-per-turn rider the turn already spent, or one that needs advantage", async () => {
+    const tam = { shown_deeds: { dealt: 0, turns: 1, cast: 0, ranged: 0, melee: 0 }, action_uses: SPENT };
+    const spent = await cast(holding(rider({ label: "Once", once_per_turn: true, dice: { kind: "fixed", expression: "+3" } })), BALL, [2, 2, 2, ...SEVEN_ONES], withOxen(crowd(tam)));
+    expect(["victim", "ox2", "ox3"].map((id) => hpOf(stored(spent), id))).toEqual([32, 32, 32]);
+    const needy = await cast(holding(rider({ label: "Needs", once_per_turn: true, needs: "advantage_or_adjacent_ally" })), BALL, [2, 2, 2, ...SEVEN_ONES], withOxen(crowd()));
+    expect(["victim", "ox2", "ox3"].map((id) => hpOf(stored(needy), id))).toEqual([32, 32, 32]);
+  });
+});
+
 // ── Shield: a Reaction a creature the rules play casts when it is hit (#1021) ─────────────────────────────
 
 describe("a Reaction: Shield", () => {

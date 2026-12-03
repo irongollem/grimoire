@@ -293,6 +293,18 @@
             </AppSelect>
 
             </div>
+            <!-- A feature rider for a spell (Potent Spellcasting): the player ticks it before the dice are thrown (#1409) -->
+            <SpellDamagePicker
+              v-if="features && thisMember && pendingDamage?.entry.id === entry.id"
+              :member="thisMember"
+              :features="features"
+              :spell-level="entry.spell.level"
+              :lines="pendingDamage.lines"
+              :label="entry.spell.name"
+              :can-crit="makesAttackRoll(entry.spell)"
+              @rolled="pendingDamage = null"
+              @cancel="pendingDamage = null"
+            />
           </div>
         </div>
       </div>
@@ -332,6 +344,8 @@
     :spellcasting-modifier="pendingResolution?.modifier ?? 0"
     :damage-type-override="pendingResolution?.damageType ?? null"
     :metamagic-names="pendingResolution?.metamagicNames ?? []"
+    :member="thisMember ?? undefined"
+    :features="features"
     @close="pendingResolution = null"
   />
   <PutItOnDialog v-bind="putOnDialog" @confirm="confirmPutOn" @close="dismissPutOn" />
@@ -368,6 +382,10 @@ import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
 import PlayerSpellModal from "@/components/spells/PlayerSpellModal.vue";
 import PlayerSpellSlotStrip from "@/components/spells/PlayerSpellSlotStrip.vue";
 import SpellUpcastPicker from "@/components/spells/SpellUpcastPicker.vue";
+import SpellDamagePicker from "@/components/features/SpellDamagePicker.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { useSpellDamageRoll, type SpellDamageLine } from "@/composables/spells/useSpellDamageRoll";
+import { spellShape } from "@/rules/features/resolve";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
 import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
@@ -390,6 +408,8 @@ import { ordinal } from "@/lib/ordinal";
 
 const props = defineProps<{
   partyMemberId: string | null;
+  /** The viewed member's resolved features, built once by the view; spell riders (#1409) are offered from them. */
+  features?: CharacterFeatures;
   casterType: CasterType;
   memberClass: string;
   memberName: string;
@@ -432,10 +452,14 @@ const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn,
 const { sendFlavorMessage, sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
+const { rollSpellLines } = useSpellDamageRoll();
 const { data: partyList } = useParty();
 const { prepareConcentration } = useConcentration();
 // The scores in effect (gear and features over the stored ones): an innate spell casts off the ability the character has, not the one written.
 const { castingOf } = useMemberScores();
+
+/** The spell whose damage waits on the rider picker, with the lines it will roll. */
+const pendingDamage = ref<{ entry: CharacterSpellEntry; lines: SpellDamageLine[] } | null>(null);
 
 const thisMember = computed(() =>
   props.partyMemberId && partyList.value
@@ -701,29 +725,29 @@ function confirmCast(slot: SpellSlotEntry) {
   void castSpell(entry, slot.level, { pool: slot.pool });
 }
 
+/** Spell attacks (ranged or melee) can crit; a saving-throw spell cannot. */
+function makesAttackRoll(spell: Spell): boolean {
+  return spell.attack_type === "melee_spell" || spell.attack_type === "ranged_spell";
+}
+
+/** The damage lines of a cast at `castLevel`, the damage type a metamagic named over each line's own. */
+function damageLinesFor(spell: Spell, castLevel: number, damageTypeOverride?: string | null): SpellDamageLine[] {
+  return castDamageRolls(spell, castLevel, props.memberLevel ?? 1).map((dmg) => ({
+    dice: dmg.dice,
+    type: damageTypeOverride || dmg.type,
+    note: spell.attack_type === "save" && spell.save_effect === "half" ? ` (half on ${spell.save_attribute ?? "save"})` : "",
+  }));
+}
+
 async function rollSpellDamage(entry: CharacterSpellEntry, castLevel: number, damageTypeOverride?: string | null) {
   const spell = entry.spell;
-  for (const dmg of castDamageRolls(spell, castLevel, props.memberLevel ?? 1)) {
-    const diceSrc = dmg.dice;
-    const parsed = parseExpression(diceSrc);
-    if (!parsed) {
-      toast.error(`Cannot roll unsupported damage expression: ${diceSrc}`);
-      continue;
-    }
-    const resolvedType = damageTypeOverride || dmg.type;
-    const typeLabel = resolvedType ? ` ${resolvedType}` : "";
-    let label = `${spell.name}: ${diceSrc}${typeLabel} damage`;
-    if (spell.attack_type === "save" && spell.save_effect === "half") {
-      label += ` (half on ${spell.save_attribute ?? "save"})`;
-    }
-    const counts = parsedToCounts(parsed.terms);
-    if (Object.keys(counts).length === 0) {
-      const { total, breakdown } = rollParsed(parsed);
-      sendRoll({ total, label, modifier: parsed.modifier, breakdown, isCrit: false, isFumble: false, isDamage: true }).catch((e) => reportChatFailure(e, "post the roll to the chat"));
-    } else {
-      await promptRoll({ counts, modifier: parsed.modifier, label, isDamage: true });
-    }
+  const lines = damageLinesFor(spell, castLevel, damageTypeOverride);
+  // A spell without structured effects whose rider a feature offers (by the spell's own level, never the slot) waits for the player's ticks.
+  if (props.features && !spell.effects?.length && props.features.riders(spellShape(spell.level)).length > 0) {
+    pendingDamage.value = { entry, lines };
+    return;
   }
+  await rollSpellLines({ lines, label: spell.name });
 }
 
 async function rollSpellHealing(entry: CharacterSpellEntry, castLevel: number) {

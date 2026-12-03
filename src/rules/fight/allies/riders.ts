@@ -86,17 +86,34 @@ export function unconditionalOnceDice(riders: readonly OncePerTurnRider[]): stri
  * (`toggleKeysOn`); one limited `against` creature types only against those. A flat amount, so a critical hit does not double it, comes back as the number.
  */
 export function alwaysOnRiders(sheets: PlayerSheets, memberId: string, shape: AttackShape | null, conditions: readonly AppliedCondition[], targetKind: string | null): RiderHit[] {
+  return alwaysOnWithScope(sheets, memberId, shape, conditions, targetKind).map((r) => r.hit);
+}
+
+/**
+ * The always-on riders told apart by whether they name a creature type: `general` ones apply to any target (what a roll shared by every target of an area spell can carry),
+ * `against` ones are the ones this target's kind meets (which a shared roll cannot hold, so the caller deals them to that target alone). Same rule as `alwaysOnRiders`.
+ */
+export function alwaysOnRidersSplit(
+  sheets: PlayerSheets, memberId: string, shape: AttackShape | null, conditions: readonly AppliedCondition[], targetKind: string | null,
+): { general: RiderHit[]; against: RiderHit[] } {
+  const all = alwaysOnWithScope(sheets, memberId, shape, conditions, targetKind);
+  return { general: all.filter((r) => !r.against).map((r) => r.hit), against: all.filter((r) => r.against).map((r) => r.hit) };
+}
+
+function alwaysOnWithScope(
+  sheets: PlayerSheets, memberId: string, shape: AttackShape | null, conditions: readonly AppliedCondition[], targetKind: string | null,
+): { hit: RiderHit; against: boolean }[] {
   const member = memberOf(sheets, memberId);
   if (member === undefined || shape === null) return [];
   const scores = scoresOfRow(sheets, member);
   const on = toggleKeysOn(sheets, memberId, conditions);
-  const out: RiderHit[] = [];
+  const out: { hit: RiderHit; against: boolean }[] = [];
   for (const g of heldFeatures(sheets, memberId)) {
     for (const rider of ridersFor(g.mechanics.riders ?? [], shape, on)) {
       if (rider.auto !== true || rider.once_per_turn || rider.cost !== undefined || rider.with !== undefined) continue;
       if (rider.against !== undefined && (targetKind === null || !rider.against.includes(targetKind))) continue;
       const part = partOf(g, rider, member, scores);
-      if (part !== null) out.push(part);
+      if (part !== null) out.push({ hit: part, against: rider.against !== undefined });
     }
   }
   return out;
