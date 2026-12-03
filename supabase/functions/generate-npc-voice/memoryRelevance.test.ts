@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { PromptNpcMemory, NpcMemoryIdentity } from "../_shared/npcMemories";
 import {
   CENTRAL_MIN_SCORE,
-  MEMORY_CANDIDATE_LIMIT,
   pickPromptMemories,
   RELEVANCE_QUESTION,
   selectPromptMemories,
@@ -17,12 +16,6 @@ const many = (n: number) => Array.from({ length: n }, (_, i) => mem(i));
 const bodies = (ms: PromptNpcMemory[]) => ms.map((m) => m.body);
 const plain: NpcMemoryIdentity = { name: "Bram Ashford", disguise_name: null, is_revealed: true };
 const disguised: NpcMemoryIdentity = { name: "Bram Ashford", disguise_name: "Old Tom", is_revealed: false };
-
-describe("constants", () => {
-  it("reads 60 candidates (the spec's window)", () => {
-    expect(MEMORY_CANDIDATE_LIMIT).toBe(60);
-  });
-});
 
 describe("selectPromptMemories", () => {
   it("keeps a central memory older than the newest twelve (recency alone forgot the session-3 promise)", () => {

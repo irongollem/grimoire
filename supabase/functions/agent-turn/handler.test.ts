@@ -41,7 +41,7 @@ import type { FightPlan, FightsInView } from "../_shared/agent/fight";
 import type { Statless } from "./fightIo";
 import type { DatePoint } from "../_shared/npcAge";
 import { NO_QUESTS, type QuestMove, type QuestPayoff, type QuestsInPlay } from "../_shared/agent/quests";
-import { AgentProviderError, type AgentBlock, type CallModel, type ModelRequest, type ModelStep } from "../_shared/agent/types";
+import { AgentProviderError, type AgentBlock, type AgentUsage, type CallModel, type ModelRequest, type ModelStep } from "../_shared/agent/types";
 import { blocksOf, type StoredTurn, type TurnRow } from "../_shared/agent/transcript";
 import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
 import type { CreditLogFields } from "../_shared/credits";
@@ -121,6 +121,8 @@ interface Harness {
   /** What characters chose to remember, as the handler filed it. */
   memories: Array<{ characterId: string; kind: string; body: string }>;
   memorySessions: Array<string | null>;
+  /** The characters the handler asked to fold their memories, per ask, and the log index of each. */
+  folds: string[][];
   placed: Array<{ campaignId: string; locationId: string; characterIds: string[] }>;
   /** The party's arrival writes in the order they were made (row 9): the place, the revealed room, the seated party. */
   arrivals: Array<{ write: "place" | "reveal" | "seat"; campaignId: string; placeId: string; memberIds?: string[] }>;
@@ -163,6 +165,9 @@ interface Harness {
     sheetLoads: string[][];
     sceneThrows: boolean;
     memoriesThrow: boolean;
+    /** What the memory folds used, as the fold dep answers. */
+    foldUsages: AgentUsage[];
+    foldThrows: boolean;
     playSessionThrows: boolean;
     /** The DM already had a session running, so the table joins it instead of starting one. */
     playSessionJoined: boolean;
@@ -313,6 +318,7 @@ function harness(script: Script = [step(600)]): Harness {
     appends: [],
     memories: [],
     memorySessions: [],
+    folds: [],
     placed: [],
     arrivals: [],
     summaries: [],
@@ -347,6 +353,8 @@ function harness(script: Script = [step(600)]): Harness {
       sheetLoads: [],
       sceneThrows: false,
       memoriesThrow: false,
+      foldUsages: [],
+      foldThrows: false,
       playSessionThrows: false,
       playSessionJoined: false,
       statless: { monsters: [], people: [] },
@@ -651,6 +659,12 @@ function harness(script: Script = [step(600)]): Harness {
       if (h.state.memoriesThrow) throw new Error("db down");
       h.memories.push(...input.memories);
       h.memorySessions.push(input.campaignSessionId);
+    },
+    foldMemories: async ({ characterIds }) => {
+      log.push("fold-memories");
+      h.folds.push(characterIds);
+      if (h.state.foldThrows) throw new Error("db down");
+      return h.state.foldUsages;
     },
     loadRecord: async (campaignId, about) => {
       h.recordLoads.push({ campaignId, ...about });
@@ -2117,6 +2131,53 @@ describe("a character remembers in its own words", () => {
     const h = harness(script());
     await play(h);
     expect(h.log.indexOf("memories")).toBeGreaterThan(h.log.indexOf("save"));
+  });
+});
+
+describe("characters fold their memories into summaries after the turn", () => {
+  const speakCall = (): ModelStep =>
+    step(100, {
+      blocks: [{ type: "tool_call", id: "s1", name: "speak", input: { speaker_id: HONEYCOMB, happening: "A stranger swears to come back." } }],
+      stop: "tool_calls",
+    });
+  const remembering = (): Script => [speakCall(), step(300, { blocks: [{ type: "text", text: "SAYS: Dusk, then.\nREMEMBERS: promise: Back by dusk." }] }), step(200)];
+  const foldUsage: AgentUsage = { provider: "openai", model: "m1", inputTokens: 0, outputTokens: 5000, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+  // Bug caught: memories were saved but no fold was ever asked, so a ledger grew without bound and nothing was summarised.
+  it("asks for exactly the characters that remembered, once the turn is told", async () => {
+    const h = harness(remembering());
+    await play(h);
+    expect(h.folds).toEqual([[HONEYCOMB]]);
+    const done = h.events.findIndex((e) => e.type === "done");
+    expect(done).toBeGreaterThan(-1);
+    expect(h.log.indexOf("fold-memories")).toBeGreaterThan(h.log.indexOf("memories"));
+  });
+
+  // Bug caught: the fold's model call was made but never billed.
+  it("charges what a fold used on the turn's ledger", async () => {
+    const h = harness(remembering());
+    h.state.foldUsages = [foldUsage];
+    await play(h);
+    const before = harness(remembering());
+    await play(before);
+    const spend = (x: Harness) => x.ledger.filter((l) => l.kind === "spend").reduce((n, l) => n + l.cost, 0);
+    expect(h.ledger.some((l) => l.log.output_tokens === 5000)).toBe(true);
+    expect(spend(h)).toBeGreaterThan(spend(before));
+  });
+
+  // Bug caught: a fold with nothing remembered still spent a model call per turn.
+  it("asks for no fold when nothing was remembered", async () => {
+    const h = harness();
+    await play(h);
+    expect(h.folds).toEqual([]);
+  });
+
+  // Bug caught: a failed fold broke the turn the player had already been told was done.
+  it("finishes the turn when a fold throws", async () => {
+    const h = harness(remembering());
+    h.state.foldThrows = true;
+    await play(h);
+    expect(last(h)).toMatchObject({ type: "done" });
   });
 });
 

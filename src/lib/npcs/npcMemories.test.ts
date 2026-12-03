@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultMemorySessionId,
   groupMemoriesBySession,
+  isInSummary,
 } from "./npcMemories";
 
 const m = (id: string, session_id: string | null, created_at: string) => ({ id, session_id, created_at });
@@ -51,5 +52,27 @@ describe("defaultMemorySessionId", () => {
   it("is null with nothing played", () => {
     expect(defaultMemorySessionId(null, [])).toBeNull();
     expect(defaultMemorySessionId(null, [{ id: "p", started_at: null, played_on: null }])).toBeNull();
+  });
+});
+
+const summary = { covers_until: "2026-12-01T12:00:00Z" };
+
+describe("isInSummary", () => {
+  // Bug caught: a keystone reading as folded, so the Memory tab told the DM a pinned memory had aged out.
+  it("never calls a keystone folded", () => {
+    expect(isInSummary({ keystone: true, created_at: "2026-11-01T00:00:00Z" }, summary)).toBe(false);
+  });
+
+  // Bug caught: off-by-one at the mark. The fold's own last memory is AT covers_until and is folded (memoryLayers.ts
+  // takes `> covers_until` as unfolded); one moment later is not.
+  it("folds a memory at the mark, and not one after it", () => {
+    expect(isInSummary({ keystone: false, created_at: "2026-12-01T12:00:00Z" }, summary)).toBe(true);
+    expect(isInSummary({ keystone: false, created_at: "2026-12-01T12:00:01Z" }, summary)).toBe(false);
+  });
+
+  // Bug caught: everything reading as folded before any summary exists (a null mark compared as 0).
+  it("folds nothing without a summary or a mark", () => {
+    expect(isInSummary({ keystone: false, created_at: "2020-01-01T00:00:00Z" }, null)).toBe(false);
+    expect(isInSummary({ keystone: false, created_at: "2020-01-01T00:00:00Z" }, { covers_until: null })).toBe(false);
   });
 });

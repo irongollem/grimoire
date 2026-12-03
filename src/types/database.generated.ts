@@ -9929,8 +9929,10 @@ export type Database = {
           audience_members: string[]
           body: string
           campaign_id: string
+          covers_until: string | null
           created_at: string
           id: string
+          keystone: boolean
           kind: string
           npc_id: string
           party_member_ids: string[]
@@ -9947,8 +9949,10 @@ export type Database = {
           audience_members?: string[]
           body: string
           campaign_id: string
+          covers_until?: string | null
           created_at?: string
           id?: string
+          keystone?: boolean
           kind: string
           npc_id: string
           party_member_ids?: string[]
@@ -9965,8 +9969,10 @@ export type Database = {
           audience_members?: string[]
           body?: string
           campaign_id?: string
+          covers_until?: string | null
           created_at?: string
           id?: string
+          keystone?: boolean
           kind?: string
           npc_id?: string
           party_member_ids?: string[]
@@ -10653,8 +10659,10 @@ export type Database = {
           ai_provenance: Json | null
           body: string
           campaign_id: string
+          covers_until: string | null
           created_at: string
           id: string
+          keystone: boolean
           kind: string
           party_member_id: string
           session_id: string | null
@@ -10665,8 +10673,10 @@ export type Database = {
           ai_provenance?: Json | null
           body: string
           campaign_id: string
+          covers_until?: string | null
           created_at?: string
           id?: string
+          keystone?: boolean
           kind?: string
           party_member_id: string
           session_id?: string | null
@@ -10677,8 +10687,10 @@ export type Database = {
           ai_provenance?: Json | null
           body?: string
           campaign_id?: string
+          covers_until?: string | null
           created_at?: string
           id?: string
+          keystone?: boolean
           kind?: string
           party_member_id?: string
           session_id?: string | null

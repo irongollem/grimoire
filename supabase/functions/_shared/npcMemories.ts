@@ -5,8 +5,6 @@
 // `@/*`; the app imports them through `@edge-shared/npcMemories`. The list must
 // match the table's CHECK constraint (migration 20261012105632).
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 export const NPC_MEMORY_KINDS = [
   "revealed",
   "learned",
@@ -42,9 +40,6 @@ export const NPC_MEMORY_PROMPT_LABELS: Record<NpcMemoryKind, string> = {
 
 /** A memory body longer than this is cut with an ellipsis; bounds prompt cost. */
 export const MEMORY_BODY_CHAR_LIMIT = 280;
-
-/** How many memories a prompt carries. Callers take the newest N, oldest first. */
-export const MEMORY_PROMPT_LIMIT = 12;
 
 export interface PromptNpcMemory {
   kind: NpcMemoryKind;
@@ -131,7 +126,7 @@ function capBody(body: string): string {
 
 /**
  * The memory block for an NPC prompt, or "" when there is nothing to say.
- * `memories` must already be oldest first and limited to MEMORY_PROMPT_LIMIT.
+ * `memories` must already be oldest first: the keystones and the recent memories of `memoryLayers.ts`.
  */
 export function formatNpcMemories(memories: PromptNpcMemory[], identity: NpcMemoryIdentity): string {
   if (memories.length === 0) return "";
@@ -142,80 +137,4 @@ export function formatNpcMemories(memories: PromptNpcMemory[], identity: NpcMemo
     return `- ${session}${NPC_MEMORY_PROMPT_LABELS[m.kind]}${present}: ${body}`;
   });
   return `${MEMORY_HEADER}\n${lines.join("\n")}`;
-}
-
-// ── Loading ───────────────────────────────────────────────────────────────────
-
-interface MemoryRow {
-  kind: NpcMemoryKind;
-  body: string;
-  created_at: string;
-  session_id: string | null;
-  party_member_ids: string[];
-}
-
-/** "Session 14", else the session's title, else nothing: sessionShortLabel's rule, which Deno cannot import. */
-function promptSessionLabel(number: number | null, title: string | null): string | null {
-  if (number !== null) return `Session ${number}`;
-  return title?.trim() || null;
-}
-
-/**
- * The newest `limit` (default MEMORY_PROMPT_LIMIT) memories of an NPC, oldest first, with session
- * labels and the names of who was present resolved within the campaign. The
- * edge function passes its service-role client and the browser the user's,
- * so both send the model the same thing. Failure is logged and answered with no
- * memories: the Voice Coach is felt live at the table.
- */
-export async function loadPromptMemories(
-  client: SupabaseClient,
-  npcId: string,
-  campaignId: string,
-  limit: number = MEMORY_PROMPT_LIMIT,
-): Promise<PromptNpcMemory[]> {
-  try {
-    const { data, error } = await client
-      .from("npc_memories")
-      .select("kind, body, created_at, session_id, party_member_ids")
-      .eq("npc_id", npcId)
-      .order("created_at", { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    const rows = (data as MemoryRow[]).reverse();
-    if (rows.length === 0) return [];
-
-    const sessionIds = [...new Set(rows.flatMap((r) => (r.session_id ? [r.session_id] : [])))];
-    const memberIds = [...new Set(rows.flatMap((r) => r.party_member_ids))];
-    const [sessions, members] = await Promise.all([
-      sessionIds.length
-        ? client.from("campaign_sessions").select("id, number, title").in("id", sessionIds).eq("campaign_id", campaignId)
-        : Promise.resolve({ data: [], error: null }),
-      memberIds.length
-        ? client.from("party_members").select("id, name").in("id", memberIds).eq("campaign_id", campaignId)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-    if (sessions.error) throw sessions.error;
-    if (members.error) throw members.error;
-
-    const labels = new Map(
-      (sessions.data as { id: string; number: number | null; title: string | null }[]).map(
-        (row) => [row.id, promptSessionLabel(row.number, row.title)] as const,
-      ),
-    );
-    const names = new Map((members.data as { id: string; name: string }[]).map((m) => [m.id, m.name] as const));
-
-    return rows.map((r) => ({
-      kind: r.kind,
-      body: r.body,
-      created_at: r.created_at,
-      sessionLabel: r.session_id ? (labels.get(r.session_id) ?? null) : null,
-      present: r.party_member_ids.flatMap((id) => {
-        const name = names.get(id);
-        return name ? [name] : [];
-      }),
-    }));
-  } catch (e) {
-    console.error("NPC voice: memory read failed, continuing without memories:", e);
-    return [];
-  }
 }

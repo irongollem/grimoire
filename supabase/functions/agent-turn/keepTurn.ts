@@ -318,6 +318,37 @@ async function carryOutKeptTurn(
       ...rows.map((r) => ({ seq: r.seq, role: r.role, blocks: r.blocks })),
     ];
     await foldIntoSummary({ saveSummary: (input) => deps.saveSummary(input), ledger, session, storedNow, callModel, price, calibration, reason: "agent_turn", billed: true, logName: "agent-turn" });
+    await foldCharacterMemories(scope, ran.turnTools.remembered);
+  }
+}
+
+/**
+ * Characters whose ledgers grew this turn fold their oldest memories into their summaries (#1021), after `done` like
+ * the transcript's. Each call is billed on the turn's ledger as the transcript summary is: a failed bill is logged.
+ */
+async function foldCharacterMemories(scope: TurnScope, remembered: readonly { characterId: string }[]): Promise<void> {
+  const { userId, deps, ledger, campaign, provider, price, calibration, callModel } = scope;
+  if (remembered.length === 0) return;
+  try {
+    const usages = await deps.foldMemories({
+      campaignId: campaign.id,
+      userId,
+      characterIds: [...new Set(remembered.map((m) => m.characterId))],
+      callModel,
+      provider: { provider: provider.provider, model: provider.model },
+    });
+    for (const usage of usages) {
+      const cost = round6(creditsForUsd(usdForSteps([usage], price), calibration));
+      const log: CreditLogFields = {
+        model: usage.model,
+        provider: usage.provider,
+        input_tokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
+        output_tokens: usage.outputTokens,
+      };
+      await safely(async () => ledger.charge("agent_turn", { cost, log }));
+    }
+  } catch (error) {
+    console.error("agent-turn: folding memories failed:", error);
   }
 }
 

@@ -1236,9 +1236,12 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     nameField: "body",
     summaryField: "kind",
     searchFields: ["body"],
-    extraListColumns: ["npc_id", "kind", "session_id", "created_at"],
+    extraListColumns: ["npc_id", "kind", "keystone", "session_id", "created_at"],
     campaignScope: "owned",
     createStep: "npc_memory_session",
+    // A memory the DM writes through the MCP is written by hand, so it is pinned unless they say otherwise (#1021).
+    // A column default cannot do it: the table's default is false, for the memories an AI writes.
+    prepareWrite: (_ctx, fields, existing) => Promise.resolve(existing === null ? { ...fields, keystone: fields.keystone ?? true } : fields),
     refusedFields: {
       create: { campaign_id: MEMORY_CAMPAIGN_REFUSAL },
       update: { campaign_id: MEMORY_CAMPAIGN_REFUSAL },
@@ -1256,6 +1259,10 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         body: { type: "text", required: true, description: "One short line, max 1000 characters." },
         session_id: { type: "uuid", description: "The session it belongs to. Omitted, it is filed under the running session, or under none when no session is running." },
         party_member_ids: { type: "uuid[]", description: "Who was present." },
+        keystone: {
+          type: "boolean",
+          description: "Always sent to the character, however old. Defaults to true here, since you are writing it by hand; false lets it age into the character's summary.",
+        },
         audience: {
           type: "enum",
           values: AUDIENCE_VALUES,

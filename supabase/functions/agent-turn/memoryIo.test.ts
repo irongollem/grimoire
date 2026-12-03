@@ -16,7 +16,7 @@ function world() {
   return fake;
 }
 
-const memory = (npc_id: string, body: string, created_at: string, campaign_id = C) => ({ npc_id, campaign_id, body, created_at });
+const memory = (npc_id: string, body: string, created_at: string, campaign_id = C) => ({ npc_id, campaign_id, body, created_at, kind: "event" });
 const run = (fake: ReturnType<typeof createSupabaseFake>, ids: string[], campaign = C) =>
   loadSceneMemories(fake.client as unknown as SupabaseClient, campaign, ids);
 
@@ -41,6 +41,16 @@ describe("loadSceneMemories", () => {
     const fake = world();
     fake.seed("npc_memories", [memory("maren", "Foreign.", "2026-11-01T10:00:00Z", OTHER_C)]);
     expect(await run(fake, ["maren"])).toEqual([]);
+  });
+
+  // Bug caught: the character's own summary row was read as a scene memory and the narrator quoted it.
+  it("leaves a character's summary out", async () => {
+    const fake = world();
+    fake.seed("npc_memories", [
+      { ...memory("maren", "I remember it all.", "2026-11-03T10:00:00Z"), kind: "summary" },
+      { ...memory("maren", "Paid the toll.", "2026-11-01T10:00:00Z"), kind: "event" },
+    ]);
+    expect((await run(fake, ["maren"])).map((m) => m.body)).toEqual(["Paid the toll."]);
   });
 
   it("asks nothing when nobody is here", async () => {

@@ -202,3 +202,39 @@ describe("NpcMemoryForm saving", () => {
     expect(save.mock.calls[1][0]).toMatchObject({ audience: "members", audience_members: ["m2"] });
   });
 });
+
+describe("NpcMemoryForm keystone (#1021)", () => {
+  const draftOf = async (initial?: Partial<NpcMemory>) => {
+    const save = vi.fn<(d: NpcMemoryDraft) => Promise<boolean>>().mockResolvedValue(true);
+    const base = initial
+      ? ({ kind: "event", body: "Old line", session_id: null, party_member_ids: [], audience: "nobody", audience_members: [], secret_entity_type: null, secret_entity_id: null, secret_id: null, keystone: false, ...initial } as unknown as NpcMemory)
+      : undefined;
+    const w = mount(NpcMemoryForm, { props: { members: [], save, ...(base ? { initial: base } : {}) } });
+    await w.get('[data-testid="npc-memory-body"]').setValue("A line");
+    return { w, save };
+  };
+
+  // Bug caught: a line the DM writes by hand starting unpinned, so it slides out of the character's reach.
+  it("starts a new line as always remembered, and sends it", async () => {
+    const { w, save } = await draftOf();
+    expect((w.get('[data-testid="npc-memory-keystone"]').element as HTMLInputElement).checked).toBe(true);
+    await w.get("form").trigger("submit");
+    await flushPromises();
+    expect(save.mock.calls[0][0].keystone).toBe(true);
+  });
+
+  // Bug caught: editing a typo re-pinning a line the DM had deliberately let fade (default applied on edit too).
+  it("keeps an edited line's own keystone, and sends a cleared box as false", async () => {
+    const edit = await draftOf({ keystone: false });
+    expect((edit.w.get('[data-testid="npc-memory-keystone"]').element as HTMLInputElement).checked).toBe(false);
+    await edit.w.get("form").trigger("submit");
+    await flushPromises();
+    expect(edit.save.mock.calls[0][0].keystone).toBe(false);
+
+    const fresh = await draftOf();
+    await fresh.w.get('[data-testid="npc-memory-keystone"]').setValue(false);
+    await fresh.w.get("form").trigger("submit");
+    await flushPromises();
+    expect(fresh.save.mock.calls[0][0].keystone).toBe(false);
+  });
+});

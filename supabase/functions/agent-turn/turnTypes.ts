@@ -37,7 +37,7 @@ import type { PendingRoll, RollAsk, Rolled } from "../_shared/agent/playerRoll.t
 import type { NarrationJudge } from "./narration.ts";
 import type { TableViolence } from "../_shared/agent/conduct.ts";
 import type { PlayerCharacter } from "../_shared/agent/playerCharacter.ts";
-import type { AgentLine, AgentTool, AgentUsage, CallTool, DmRoll } from "../_shared/agent/types.ts";
+import type { AgentLine, AgentTool, AgentUsage, CallModel, CallTool, DmRoll } from "../_shared/agent/types.ts";
 import type { JobLedger } from "../_shared/pipeline/creditHold.ts";
 import type { TextScreenIo } from "./campaignTextScreen.ts";
 import type { Refusal } from "../_shared/agent/conversation/gates.ts";
@@ -270,6 +270,17 @@ export interface AgentTurnDeps {
     /** The sitting it happened in, so "what did she promise last time" has an answer. */
     campaignSessionId: string | null;
   }): Promise<void>;
+  /**
+   * Folds the oldest memories of these characters into their own summaries where a fold is due (#1021), and answers
+   * what each model call used, for the caller to bill. One character's failure is logged and costs that fold only.
+   */
+  foldMemories(input: {
+    campaignId: string;
+    userId: string;
+    characterIds: string[];
+    callModel: CallModel;
+    provider: { provider: string; model: string };
+  }): Promise<AgentUsage[]>;
   /**
    * A character of this campaign as its own call may know it: its record and its memories, nothing else. Null when
    * the id is not a character of THIS campaign, whoever asks.

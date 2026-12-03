@@ -37,7 +37,9 @@ import { loadSceneMemories } from "./memoryIo.ts";
 import { loadSiteState } from "./siteIo.ts";
 import { decideInvention, loadPendingInventions } from "./inventionIo.ts";
 import { BESIDE_MAX, PLACES_MAX, CHARACTERS_MAX, type SceneView } from "../_shared/agent/scene.ts";
-import { formatNpcMemories, loadPromptMemories } from "../_shared/npcMemories.ts";
+import { formatNpcPromptLayers, loadNpcPromptLayers, memberFoldLine, npcFoldLine } from "../_shared/agent/npcPromptLayers.ts";
+import type { AgentUsage } from "../_shared/agent/types.ts";
+import { foldIfDue, loadLedger, memberLedger, npcLedger } from "../_shared/agent/memoryLedgerIo.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import { loadPartyMember } from "../_shared/agent/characterIo.ts";
 import { secureDie } from "../_shared/serverRoll.ts";
@@ -71,9 +73,6 @@ import { insertAgentSession } from "../_shared/agent/conversation/session.ts";
 import { eventStreamResponse, refusalResponse } from "../_shared/agent/conversation/stream.ts";
 import type { AgentEvent, AgentTurnDeps, CampaignRow, Refusal, SessionRow } from "./turnTypes.ts";
 import { STOP_POLL_MS, stopTurn, TURN_STALE_MS } from "./turnRun.ts";
-
-/** How many of a party member's memories their own call is given: the newest. */
-const COMPANION_MEMORIES = 12;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -185,17 +184,16 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     const companion: Companion = asCompanion(member, flag.data, (claim.data ?? []).length > 0);
     if (!companionSpeaks(companion)) return null;
     const [lived, carried] = await Promise.all([
-      admin.from("party_member_memories").select("kind, body").eq("party_member_id", memberId).eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(COMPANION_MEMORIES),
+      loadLedger(admin, memberLedger(memberId), campaignId),
       // Their own pack, as the narrator reads the played character's: a companion knows what it carries too.
       admin.from("party_inventory").select("name, quantity").eq("campaign_id", campaignId).eq("carried_by", memberId).gt("quantity", 0).order("name").limit(MAX_BELONGINGS + 1),
     ]);
-    if (lived.error) throw lived.error;
     if (carried.error) throw carried.error;
     return {
       id: member.id,
       shownName: member.name,
       profile: `${companionProfile(companion)}\n\n${belongingsText((carried.data ?? []) as Belonging[])}`,
-      memories: companionMemoriesText(lived.data ?? []),
+      memories: companionMemoriesText(lived),
     };
   }
 
@@ -421,7 +419,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       if (!data) return loadCompanionSpeaker(campaignId, characterId);
       const npc = data as unknown as NpcProfileRow;
       const [memories, carried] = await Promise.all([
-        loadPromptMemories(admin, npc.id, campaignId),
+        loadNpcPromptLayers(admin, npc.id, campaignId),
         admin.from("npc_inventory").select("name, quantity").eq("npc_id", npc.id).eq("campaign_id", campaignId).order("name").limit(MAX_BELONGINGS + 1),
       ]);
       if (carried.error) throw carried.error;
@@ -430,7 +428,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         id: npc.id,
         shownName: shownNpcName(npc),
         profile: `${buildNpcProfile(npc, campaignToday(rawCampaign))}\n\n${belongings}`,
-        memories: formatNpcMemories(memories, npc),
+        memories: formatNpcPromptLayers(memories, npc),
       };
     },
 
@@ -553,6 +551,47 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         const { error } = await admin.from("party_member_memories").insert(memberRows);
         if (error) throw error;
       }
+    },
+
+    // Each character that remembered something folds its oldest memories into its summary when a fold is due. The ids
+    // came out of a model's tool call, so each is kept only where it is a character, or a party member, of this
+    // campaign. One character's failure is logged and does not stop the others.
+    async foldMemories({ campaignId, userId, characterIds, callModel, provider }) {
+      const [known, party] = await Promise.all([
+        admin.from("npcs").select("id, name, disguise_name, is_revealed").in("id", characterIds).eq("campaign_id", campaignId),
+        admin.from("party_members").select("id, name").in("id", characterIds).eq("campaign_id", campaignId),
+      ]);
+      if (known.error) throw known.error;
+      if (party.error) throw party.error;
+      const usages: AgentUsage[] = [];
+      const run = async (fold: () => Promise<AgentUsage | null>, who: string): Promise<void> => {
+        try {
+          const usage = await fold();
+          if (usage !== null) usages.push(usage);
+        } catch (error) {
+          console.error(`agent-turn: folding the memories of ${who} failed:`, error);
+        }
+      };
+      for (const npc of known.data ?? []) {
+        const identity = { name: npc.name as string, disguise_name: npc.disguise_name as string | null, is_revealed: npc.is_revealed === true };
+        await run(
+          () => foldIfDue({
+            client: admin, owner: npcLedger(npc.id as string), campaignId, userId, name: shownNpcName(identity), callModel, provenance: provider,
+            lineOf: (row) => npcFoldLine(row, identity),
+          }),
+          npc.id as string,
+        );
+      }
+      for (const member of party.data ?? []) {
+        await run(
+          () => foldIfDue({
+            client: admin, owner: memberLedger(member.id as string), campaignId, userId, name: member.name as string, callModel, provenance: provider,
+            lineOf: memberFoldLine,
+          }),
+          member.id as string,
+        );
+      }
+      return usages;
     },
 
     // The record. Read and written through the caller's own client, never the service role: the database refuses a

@@ -354,6 +354,17 @@ describe("npc_memory — session on create", () => {
     expect(filed()).toMatchObject({ npc_id: NPC_ID, session_id: SESSION_ID, user_id: "dm-1" });
   });
 
+  // #1021. Bug caught: a memory the DM wrote by hand filed as an ordinary one, so it ages into the summary and the
+  // character forgets the promise; or an explicit false overridden by the default.
+  it("pins a memory written over the MCP unless the caller says otherwise", async () => {
+    await create({});
+    expect(filed()).toMatchObject({ keystone: true });
+    fake = createSupabaseFake();
+    fake.seed("npcs", [{ id: NPC_ID, campaign_id: "camp-1", name: "Mirela" }]);
+    await create({ keystone: false });
+    expect(filed()).toMatchObject({ keystone: false });
+  });
+
   it("does not file under a session that has ended or not begun", async () => {
     fake.seed("campaign_sessions", [
       { id: "over", campaign_id: "camp-1", started_at: "2026-09-01T18:00:00Z", ended_at: "2026-09-01T22:00:00Z" },

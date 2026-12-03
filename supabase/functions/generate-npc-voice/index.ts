@@ -25,9 +25,9 @@ import {
   NPC_PROFILE_COLUMNS,
   type NpcProfileRow,
 } from "../_shared/npcProfile.ts";
-import { formatNpcMemories, loadPromptMemories } from "../_shared/npcMemories.ts";
+import { formatNpcPromptLayers, loadNpcPromptLayers } from "../_shared/agent/npcPromptLayers.ts";
 import { judge, JEV_MODEL, noulOf, scoreOf } from "../_shared/typesafe.ts";
-import { MEMORY_CANDIDATE_LIMIT, pickPromptMemories, RELEVANCE_QUESTION } from "./memoryRelevance.ts";
+import { pickPromptMemories, RELEVANCE_QUESTION } from "./memoryRelevance.ts";
 import { buildHiddenIdentity, checkLinesForReveal, REVEAL_QUESTION } from "./disguiseCheck.ts";
 import { voiceLineKey } from "../_shared/agent/lineKey.ts";
 import { loadWorldBlock } from "../_shared/worldBlockLoad.ts";
@@ -47,13 +47,13 @@ import { worldBlockText } from "../_shared/worldBlock.ts";
  * The one exception is the NPC's memory ledger (#1019, npc_memories): the newest
  * few lines of what it and the party have told each other go in after the
  * profile, so a suggested line does not contradict last session. The disguise
- * rule below covers them too (formatNpcMemories masks the true name). A failed
+ * rule below covers them too (formatNpcPromptLayers masks the true name). A failed
  * memory read never fails the generation.
  *
  * With a `typesafe` platform key two small judgments run (#1061, both free to the
- * user and recorded as `entity_judgment`): the newest 60 memories are scored for
+ * user and recorded as `entity_judgment`): the recent memories (newer than the NPC's summary, not keystones) are scored for
  * how much they bear on the situation and the prompt carries the most relevant
- * twelve, and for a disguised NPC each suggested line is checked for giving the
+ * twelve of them plus the summary and every keystone, and for a disguised NPC each suggested line is checked for giving the
  * disguise away (a flagged line is returned with `reveals: true`, never dropped).
  * Without the key, or when judging fails, the function behaves as it did before.
  */
@@ -112,7 +112,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // Started now and awaited when the prompt is built, so the memory read runs
   // alongside the prompt, plan, key and provider lookups below instead of after
   // them. It never rejects: a failed read answers with no memories.
-  const memoriesPending = loadPromptMemories(admin, npc.id, campaign_id, MEMORY_CANDIDATE_LIMIT);
+  const layersPending = loadNpcPromptLayers(admin, npc.id, campaign_id);
 
   const { data: promptRow, error: promptError } = await admin
     .from("ai_system_prompts").select("content")
@@ -132,8 +132,10 @@ serve(serveUser(async ({ user, req, report }) => {
   const jevKey = platformKeys.typesafe && platformKeys.typesafe.length > 0 ? platformKeys.typesafe : null;
   let jevTokens = 0;
   let jevJudged = 0;
+  const layers = await layersPending;
+  // Only the recent layer is chosen from: the summary and every keystone always go.
   const picked = await pickPromptMemories({
-    candidates: await memoriesPending,
+    candidates: layers.recent,
     situation,
     identity: npc,
     apiKey: jevKey,
@@ -144,7 +146,7 @@ serve(serveUser(async ({ user, req, report }) => {
   });
   jevTokens += picked.inputTokens;
   jevJudged += picked.judged;
-  const memoryBlock = formatNpcMemories(picked.memories, npc);
+  const memoryBlock = formatNpcPromptLayers({ ...layers, recent: picked.memories }, npc);
   const userContent =
     `${wrapUserInput(situation)}\n\nNPC Profile:\n${buildNpcProfile(npc, campaignToday(campaign))}` +
     (memoryBlock ? `\n\n${memoryBlock}` : "");

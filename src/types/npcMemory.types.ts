@@ -12,6 +12,8 @@ export type { NpcMemoryKind, SecretEntityType } from "@edge-shared/npcMemories";
  *
  * What the columns mean beyond their type:
  * - `audience`: Who may read it in the player portal: nobody, the party, or the named members (#1292).
+ * - `keystone`: Always sent to the character's call, however old (#1021); the DM may set or clear it.
+ * - `covers_until` is only ever set on the summary row, which is not an `NpcMemory` (see `useNpcMemorySummary`).
  * - `secret_entity_type`: The [secret] block this line discloses (#1053): all three set, or all null.
  */
 export type NpcMemory = Omit<Tables<"npc_memories">, "kind" | "ai_provenance" | "secret_entity_type"> & {
@@ -55,6 +57,7 @@ export type NpcMemoryUpdate = Partial<
     | "secret_entity_type"
     | "secret_entity_id"
     | "secret_id"
+    | "keystone"
   >
 >;
 

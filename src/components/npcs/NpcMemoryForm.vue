@@ -34,6 +34,13 @@
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <AppCheckbox v-model="sharedModel" size="sm" label="Players see this" />
+      <AppCheckbox
+        v-model="keystone"
+        size="sm"
+        label="Always remembered"
+        hint="Kept in mind however long ago it was. Off, it fades into their summary once enough has happened since."
+        data-testid="npc-memory-keystone"
+      />
       <LearnedSessionSelect v-model="sessionModel" aria-label="Session this belongs to" />
       <div class="ml-auto flex items-center gap-2">
         <AppButton v-if="cancellable" variant="ghost" size="sm" type="button" label="Cancel" @click="emit('cancel')" />
@@ -74,6 +81,8 @@ export interface NpcMemoryDraft {
   party_member_ids: string[];
   audience: Audience;
   audience_members: string[];
+  /** Always sent to the character's call, however old (#1021). A line the DM writes by hand starts as one. */
+  keystone: boolean;
   /** The [secret] block this line discloses (#1053): all three set, or all null. */
   secret_entity_type: SecretEntityType | null;
   secret_entity_id: string | null;
@@ -102,6 +111,8 @@ const KIND_OPTIONS = NPC_MEMORY_KINDS.map((value) => ({ value, label: NPC_MEMORY
 const kind = ref<NpcMemoryKind>(initial?.kind ?? "revealed");
 const body = ref(initial?.body ?? "");
 const present = ref<string[]>(initial ? [...initial.party_member_ids] : []);
+// A line written by hand is one the DM wants kept (#1021); editing keeps whatever the line already is.
+const keystone = ref(initial ? initial.keystone : true);
 const shared = ref(initial ? initial.audience !== "nobody" : false);
 const saving = ref(false);
 // A disclosure belongs to one line, so adding clears it with the body.
@@ -163,6 +174,7 @@ async function submit() {
       session_id: sessionModel.value,
       party_member_ids: present.value,
       ...audienceFor(),
+      keystone: keystone.value,
       secret_entity_type: secret.value ? secret.value.secret_entity_type : null,
       secret_entity_id: secret.value ? secret.value.secret_entity_id : null,
       secret_id: secret.value ? secret.value.secret_id : null,

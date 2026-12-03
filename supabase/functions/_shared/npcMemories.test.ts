@@ -1,10 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { createSupabaseFake } from "@/test/supabaseFake";
+import { describe, expect, it } from "vitest";
 import {
   MEMORY_BODY_CHAR_LIMIT,
   formatNpcMemories,
-  loadPromptMemories,
   type NpcMemoryIdentity,
   type PromptNpcMemory,
 } from "./npcMemories.ts";
@@ -131,83 +128,5 @@ describe("formatNpcMemories", () => {
     expect(formatNpcMemories([memory({ body: "Bram smiled." })], revealed)).toContain("Bram smiled.");
     const disguised: NpcMemoryIdentity = { name: "Bram", disguise_name: "Old Tobin", is_revealed: false };
     expect(formatNpcMemories([memory({ body: "Bramble grows." })], disguised)).toContain("Bramble grows.");
-  });
-});
-
-// ── loadPromptMemories ─────────────────────────────────────────────────────────
-
-const fake = createSupabaseFake();
-// The fake implements the slice of the client this module calls.
-const client = fake.client as unknown as SupabaseClient;
-
-const memoryRow = (over: Partial<{ id: string; npc_id: string; body: string; created_at: string; session_id: string | null; party_member_ids: string[] }>) => ({
-  id: "mem",
-  npc_id: "npc-1",
-  kind: "revealed",
-  body: "x",
-  created_at: "2026-10-01T00:00:00Z",
-  session_id: null,
-  party_member_ids: [],
-  ...over,
-});
-
-beforeEach(() => fake.reset());
-
-describe("loadPromptMemories", () => {
-  it("returns the newest few oldest first, with session labels and present names resolved", async () => {
-    fake.seed("npc_memories", [
-      memoryRow({ id: "a", body: "newer", created_at: "2026-10-02T00:00:00Z", session_id: "s2", party_member_ids: ["m1", "gone"] }),
-      memoryRow({ id: "b", body: "older", session_id: "s1" }),
-    ]);
-    fake.seed("campaign_sessions", [
-      { id: "s1", campaign_id: "c1", number: 3, title: "Mere" },
-      { id: "s2", campaign_id: "c1", number: null, title: " Into the Dark " },
-    ]);
-    fake.seed("party_members", [{ id: "m1", campaign_id: "c1", name: "Wren" }]);
-
-    const out = await loadPromptMemories(client, "npc-1", "c1");
-    expect(out.map((m) => m.body)).toEqual(["older", "newer"]);
-    expect(out[0].sessionLabel).toBe("Session 3");
-    expect(out[1].sessionLabel).toBe("Into the Dark");
-    expect(out[1].present).toEqual(["Wren"]);
-  });
-
-  it("carries only the newest 12 of a long history, and only this NPC's", async () => {
-    fake.seed(
-      "npc_memories",
-      Array.from({ length: 14 }, (_, i) => memoryRow({ id: `m${i}`, body: `n${i}`, created_at: `2026-10-${String(i + 1).padStart(2, "0")}T00:00:00Z` })),
-    );
-    fake.seed("npc_memories", [memoryRow({ id: "other", npc_id: "npc-2", body: "someone else's", created_at: "2026-11-01T00:00:00Z" })]);
-
-    const out = await loadPromptMemories(client, "npc-1", "c1");
-    expect(out.map((m) => m.body)).toEqual(Array.from({ length: 12 }, (_, i) => `n${i + 2}`));
-  });
-
-  it("never resolves a session title or a character name from another campaign", async () => {
-    fake.seed("npc_memories", [memoryRow({ session_id: "s-foreign", party_member_ids: ["m-foreign"] })]);
-    fake.seed("campaign_sessions", [{ id: "s-foreign", campaign_id: "c2", number: 9, title: "Their secret plot" }]);
-    fake.seed("party_members", [{ id: "m-foreign", campaign_id: "c2", name: "Other table's hero" }]);
-
-    const [only] = await loadPromptMemories(client, "npc-1", "c1");
-    expect(only.sessionLabel).toBeNull();
-    expect(only.present).toEqual([]);
-  });
-
-  it("labels the zeroth session as Session 0, not by its title", async () => {
-    fake.seed("npc_memories", [memoryRow({ session_id: "s0" })]);
-    fake.seed("campaign_sessions", [{ id: "s0", campaign_id: "c1", number: 0, title: "Character creation" }]);
-    expect((await loadPromptMemories(client, "npc-1", "c1"))[0].sessionLabel).toBe("Session 0");
-  });
-
-  it("returns nothing when the NPC remembers nothing", async () => {
-    expect(await loadPromptMemories(client, "npc-1", "c1")).toEqual([]);
-  });
-
-  it("logs and continues without memories when the read fails", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    fake.failNext("npc_memories", { message: "boom" });
-    expect(await loadPromptMemories(client, "npc-1", "c1")).toEqual([]);
-    expect(logged).toHaveBeenCalled();
-    logged.mockRestore();
   });
 });

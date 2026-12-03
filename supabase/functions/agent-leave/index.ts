@@ -11,6 +11,11 @@ import { resolveAgentProvider, loadModelPrice, loadAgentCalibration } from "../_
 import { saveAgentSummary } from "../_shared/agent/conversation/turnStore.ts";
 import { withCreditHold } from "../_shared/pipeline/creditHold.ts";
 import { summariseSitting, SITTING_SUMMARY_REASON, type SittingSummaryDeps } from "./sittingSummary.ts";
+import { foldIfDue, npcLedger } from "../_shared/agent/memoryLedgerIo.ts";
+import { creditsForUsd, usableCalibration, usdForSteps } from "../_shared/agent/metering.ts";
+import { shownNpcName } from "../_shared/npcProfile.ts";
+import { foldKeptMemories } from "./foldKept.ts";
+import { npcFoldLine } from "../_shared/agent/npcPromptLayers.ts";
 import { leaveTable, type AgentLeaveDeps, type LeaveSession } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -116,6 +121,8 @@ serve(withCors(async (req: Request) => {
           campaign_id: session.campaign_id,
           user_id: session.user_id,
           kind: "event",
+          // The writers' default by kind: only a promise, a believed lie or a secret is pinned, and this is none.
+          keystone: false,
           body: u.body,
           session_id: session.campaign_session_id,
           ai_provenance: { generatorType: "agent_turn_memory", provider: session.provider, model: session.model, generatedAt: new Date().toISOString(), edited: false },
@@ -123,6 +130,37 @@ serve(withCors(async (req: Request) => {
       if (rows.length === 0) return;
       const { error } = await admin.from("npc_memories").insert(rows);
       if (error) throw error;
+    },
+
+    // Each character written to may now have enough memories to fold into its summary (#1021). The player pays, on the
+    // sitting's own ledger reason; a refused hold or a missing price folds nothing, and the memories stay for next time.
+    async foldKept(session, npcIds) {
+      const resolved = await resolveAgentProvider(admin);
+      if (resolved === null || resolved.provider.callModel === null) return;
+      const { callModel, provider: by, model } = resolved.provider;
+      const price = await loadModelPrice(admin, model);
+      const calibration = usableCalibration(await loadAgentCalibration(admin));
+      if (price === null || calibration === null) return;
+      const { data, error } = await admin.from("npcs").select("id, name, disguise_name, is_revealed").in("id", npcIds).eq("campaign_id", session.campaign_id);
+      if (error) throw error;
+      const npcs = new Map((data ?? []).map((n) => [n.id as string, n as { id: string; name: string; disguise_name: string | null; is_revealed: boolean }]));
+      await withCreditHold(admin, { payerId: user.id, reason: SITTING_SUMMARY_REASON, cost: 1 }, async (hold) => {
+        await foldKeptMemories({
+          npcIds: [...npcs.keys()],
+          foldOne: (id) => {
+            const npc = npcs.get(id)!;
+            return foldIfDue({
+              client: admin, owner: npcLedger(id), campaignId: session.campaign_id, userId: session.user_id, name: shownNpcName(npc),
+              lineOf: (row) => npcFoldLine(row, npc), callModel, provenance: { provider: by, model },
+            });
+          },
+          bill: (usage) => hold.charge(SITTING_SUMMARY_REASON, {
+            cost: Math.max(1, Math.ceil(creditsForUsd(usdForSteps([usage], price), calibration))),
+            log: { provider: usage.provider, model: usage.model, input_tokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens, output_tokens: usage.outputTokens },
+          }),
+        });
+        return new Response(null, { status: 204 });
+      });
     },
 
     // The platform's text provider (the same one the table's turns use), the model's price, what a credit is worth,

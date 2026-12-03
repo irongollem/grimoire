@@ -5,10 +5,13 @@ import NpcMemoryTab from "./NpcMemoryTab.vue";
 import type { NpcListRow } from "@/types/npc.types";
 
 const mutateAsync = vi.fn().mockResolvedValue({});
+const updateAsync = vi.fn().mockResolvedValue(undefined);
+const summary = ref<{ id: string; body: string; covers_until: string | null } | null>(null);
 vi.mock("@/composables/npcs/useNpcMemories", () => ({
   useNpcMemories: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
+  useNpcMemorySummary: () => ({ data: summary }),
   useCreateNpcMemory: () => ({ mutateAsync }),
-  useUpdateNpcMemory: () => ({ mutateAsync: vi.fn() }),
+  useUpdateNpcMemory: () => ({ mutateAsync: updateAsync, isPending: ref(false) }),
   useDeleteNpcMemory: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/composables/npcs/useCampaignSecrets", () => ({
@@ -23,6 +26,31 @@ vi.mock("@/composables/party/useParty", () => ({
 const npc = { id: "n1", name: "Mara", disguise_name: null, disguise_portrait_url: null, is_revealed: true } as unknown as NpcListRow;
 
 describe("NpcMemoryTab", () => {
+  // Bug caught: a "no summary" card with an editor over a row that does not exist (the DM never creates one).
+  it("explains there is no summary yet instead of offering to write one", () => {
+    summary.value = null;
+    const w = mount(NpcMemoryTab, { props: { npc } });
+    expect(w.find('[data-testid="memory-summary-empty"]').exists()).toBe(true);
+    expect(w.find('[data-testid="memory-summary-body"]').exists()).toBe(false);
+  });
+
+  // Bug caught: the summary edit sending `covers_until` (the fold's mark) or writing a different row than the summary.
+  it("saves an edited summary as its words only", async () => {
+    vi.useFakeTimers();
+    try {
+      summary.value = { id: "s1", body: "Mara trusts the party.", covers_until: "2026-12-01T00:00:00Z" };
+      updateAsync.mockClear();
+      const w = mount(NpcMemoryTab, { props: { npc } });
+      await w.get('[data-testid="memory-summary-body"]').setValue("Mara trusts the party, but not Tomas.");
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(updateAsync).toHaveBeenCalledTimes(1);
+      expect(updateAsync).toHaveBeenCalledWith({ id: "s1", patch: { body: "Mara trusts the party, but not Tomas." } });
+    } finally {
+      vi.useRealTimers();
+      summary.value = null;
+    }
+  });
+
   it("adds a line shared with the whole party and clears only the body", async () => {
     const w = mount(NpcMemoryTab, { props: { npc } });
     expect(w.text()).toContain("Nothing remembered yet");
@@ -40,6 +68,7 @@ describe("NpcMemoryTab", () => {
         party_member_ids: [],
         audience: "party",
         audience_members: [],
+        keystone: true,
         secret_entity_type: null,
         secret_entity_id: null,
         secret_id: null,

@@ -20,7 +20,7 @@ vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => stores.ui }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => stores.auth }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => stores.campaign }));
 
-import { useCreateNpcMemory, useMyNpcMemories, useNpcMemories } from "./useNpcMemories";
+import { useCreateNpcMemory, useMyNpcMemories, useNpcMemories, useNpcMemorySummary } from "./useNpcMemories";
 
 function run<T>(use: () => T) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -48,13 +48,34 @@ describe("npc memories", () => {
 
   it("reads one NPC's memories oldest first, and no other NPC's", async () => {
     fake.seed("npc_memories", [
-      { id: "late", npc_id: "npc-1", created_at: "2026-02-01" },
-      { id: "early", npc_id: "npc-1", created_at: "2026-01-01" },
-      { id: "other", npc_id: "npc-2", created_at: "2026-01-01" },
+      { id: "late", npc_id: "npc-1", kind: "event", created_at: "2026-02-01" },
+      { id: "early", npc_id: "npc-1", kind: "event", created_at: "2026-01-01" },
+      { id: "other", npc_id: "npc-2", kind: "event", created_at: "2026-01-01" },
     ]);
     const { result } = run(() => useNpcMemories("npc-1"));
     await flushPromises();
     expect(result().data.value?.map((m) => m.id)).toEqual(["early", "late"]);
+  });
+
+  // Bug caught: the summary row (kind 'summary') listed as a memory, where `NpcMemory.kind` cannot hold it.
+  it("leaves the summary out of the memory list and reads it separately, this NPC's only", async () => {
+    fake.seed("npc_memories", [
+      { id: "m", npc_id: "npc-1", kind: "event", body: "x", created_at: "2026-01-01" },
+      { id: "s1", npc_id: "npc-1", kind: "summary", body: "mine", covers_until: "2026-01-01", created_at: "2026-01-02" },
+      { id: "s2", npc_id: "npc-2", kind: "summary", body: "theirs", covers_until: "2026-01-01", created_at: "2026-01-02" },
+    ]);
+    const list = run(() => useNpcMemories("npc-1"));
+    const sum = run(() => useNpcMemorySummary("npc-1"));
+    await flushPromises();
+    expect(list.result().data.value?.map((r) => r.id)).toEqual(["m"]);
+    expect(sum.result().data.value?.id).toBe("s1");
+  });
+
+  it("reads no summary as null, not as a failure", async () => {
+    const sum = run(() => useNpcMemorySummary("npc-1"));
+    await flushPromises();
+    expect(sum.result().data.value).toBeNull();
+    expect(sum.result().error.value).toBeNull();
   });
 
   it("throws the read error instead of reporting no memories", async () => {

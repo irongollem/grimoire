@@ -2,6 +2,7 @@
 import { aiMaySpeak, allowedPresence, defaultPresence, type Presence, type SpeechConsent } from "../../../src/aiTable/public/seats.ts";
 import { COMPANIONS_MAX, type Companion } from "../_shared/agent/companions.ts";
 import { audienceFromMembers } from "../_shared/audience.ts";
+import { ledgerLines, summaryBlock, type Layers, type LedgerRow } from "../_shared/memoryLayers.ts";
 import { shownNpcName } from "../_shared/npcProfile.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 
@@ -58,10 +59,11 @@ export function afterUse(quantity: number): { kind: "update"; quantity: number }
   return left > 0 ? { kind: "update", quantity: left } : { kind: "delete" };
 }
 
-/** A party member's own memories as their call reads them, oldest first; "" when there are none. The rows come newest first. */
-export function companionMemoriesText(newestFirst: readonly Row[]): string {
-  const memories = [...newestFirst].reverse().map((m) => `- ${m.body as string}`);
-  return memories.length === 0 ? "" : `What you remember of this story so far:\n${memories.join("\n")}`;
+/** A party member's own memory layers as their call reads them: the summary, then the keystones and the recent memories oldest first; "" when there are none. */
+export function companionMemoriesText<R extends LedgerRow>(layers: Layers<R>): string {
+  const lines = ledgerLines(layers).map((m) => `- ${m.body}`);
+  const memories = lines.length === 0 ? "" : `What you remember of this story so far:\n${lines.join("\n")}`;
+  return [summaryBlock(layers.summary), memories].filter((part) => part !== "").join("\n\n");
 }
 
 /** The columns `aiMaySpeak` reads, for every query that decides whether a party member speaks. */
@@ -76,6 +78,9 @@ export function consentOf(row: Row, claimed: boolean): SpeechConsent {
 export function asCompanion<T extends object>(member: T, row: Row, claimed: boolean): T & Pick<Companion, "aiSpeaks"> {
   return { ...member, aiSpeaks: aiMaySpeak(consentOf(row, claimed)) };
 }
+
+/** The kinds the table pins when it writes them. */
+const KEYSTONE_KINDS: ReadonlySet<string> = new Set(["promise", "deceived"]);
 
 /** Whether a character's id is a character, or a party member, of this campaign decides where its memory is filed. */
 export function memoryRowsFor(input: {
@@ -94,6 +99,8 @@ export function memoryRowsFor(input: {
     body: m.body,
     session_id: input.campaignSessionId,
     ai_provenance: input.provenance,
+    // A promise and a believed lie are the writers' default keystones: they must not age out of the call (the DM may unpin).
+    keystone: KEYSTONE_KINDS.has(m.kind),
   });
   return {
     npcRows: input.memories.filter((m) => input.npcIds.has(m.characterId)).map((m) => ({ npc_id: m.characterId, ...common(m) })),

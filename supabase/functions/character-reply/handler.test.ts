@@ -45,6 +45,10 @@ function harness(over: Partial<ChatLine> = {}) {
     now: Date.parse("2026-11-24T12:00:00Z"),
     sinceAsked: [] as string[],
     memories: [] as { partyMemberId: string; ownerId: string; body: string }[],
+    folds: [] as string[],
+    foldResult: null as AgentUsage | null,
+    foldThrows: false,
+    fileThrows: false,
     reservedOn: [] as string[],
     charged: [] as { ownerId: string; credits: number }[],
     recentAsked: 0,
@@ -107,7 +111,13 @@ function harness(over: Partial<ChatLine> = {}) {
     },
     now: () => h.now,
     fileMemory: async ({ partyMemberId, ownerId, body }) => {
+      if (h.fileThrows) throw new Error("db down");
       h.memories.push({ partyMemberId, ownerId, body });
+    },
+    foldMemories: async ({ character }) => {
+      h.folds.push(character.id);
+      if (h.foldThrows) throw new Error("fold down");
+      return h.foldResult;
     },
   };
   return h;
@@ -128,6 +138,35 @@ describe("answerChatLine", () => {
     // "players always play for free": reserved on and charged to the campaign's owner, never the one who typed.
     expect(h.reservedOn).toEqual([DM]);
     expect(h.charged).toEqual([{ ownerId: DM, credits: 2 }]);
+  });
+
+  it("a fold that was due is billed to the owner in the same hold as the reply, and a fold not due costs nothing", async () => {
+    const h = harness();
+    expect(await ask(h)).toEqual({ status: 200, replies: 1 });
+    expect(h.folds).toEqual(["wren"]);
+    expect(h.charged).toEqual([{ ownerId: DM, credits: 2 }]);
+    const due = harness();
+    due.foldResult = usage;
+    await ask(due);
+    expect(due.charged).toEqual([{ ownerId: DM, credits: 2 }, { ownerId: DM, credits: 2 }]);
+  });
+
+  it("a fold that fails never fails the posted reply", async () => {
+    const h = harness();
+    h.foldThrows = true;
+    expect(await ask(h)).toEqual({ status: 200, replies: 1 });
+    expect(h.posted).toHaveLength(1);
+  });
+
+  it("no fold is tried when the memory was not filed or there was nothing to remember", async () => {
+    const failed = harness();
+    failed.fileThrows = true;
+    await ask(failed);
+    expect(failed.folds).toEqual([]);
+    const forgot = harness();
+    forgot.modelText = '{"says": "Aye.", "remembers": null}';
+    await ask(forgot);
+    expect(forgot.folds).toEqual([]);
   });
 
   it("only the one who typed a line may ask for its answer", async () => {

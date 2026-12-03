@@ -15,6 +15,8 @@
       <div class="gold-divider mt-1" />
     </div>
 
+    <MemorySummaryCard :summary="summary ?? null" :name="npcName" editable :save="saveSummary" />
+
     <section class="rounded-lg border border-border bg-card p-3">
       <NpcMemoryForm :members="members" :save="add" />
     </section>
@@ -30,7 +32,7 @@
       <section v-for="group in groups" :key="group.sessionId ?? 'none'" class="space-y-2">
         <h4 class="text-label-lg font-bold text-muted-foreground">{{ groupTitle(group.sessionId) }}</h4>
         <ul class="flex flex-col gap-2">
-          <NpcMemoryRow v-for="m in group.memories" :key="m.id" :memory="m" :members="members" />
+          <NpcMemoryRow v-for="m in group.memories" :key="m.id" :memory="m" :members="members" :summary="summary ?? null" />
         </ul>
       </section>
     </div>
@@ -40,10 +42,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
+import MemorySummaryCard from "@/components/npcs/MemorySummaryCard.vue";
 import NpcMemoryForm, { type NpcMemoryDraft } from "@/components/npcs/NpcMemoryForm.vue";
 import NpcMemoryRow from "@/components/npcs/NpcMemoryRow.vue";
 import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
-import { useCreateNpcMemory, useNpcMemories } from "@/composables/npcs/useNpcMemories";
+import { useCreateNpcMemory, useNpcMemories, useNpcMemorySummary, useUpdateNpcMemory } from "@/composables/npcs/useNpcMemories";
 import { useParty } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
 import { groupMemoriesBySession } from "@/lib/npcs/npcMemories";
@@ -58,7 +61,9 @@ const npcId = computed(() => npc.id);
 const { data, isPending, error } = useNpcMemories(npcId);
 const { data: log } = useCampaignSessions();
 const { data: party } = useParty();
+const { data: summary } = useNpcMemorySummary(npcId);
 const create = useCreateNpcMemory();
+const update = useUpdateNpcMemory();
 
 const memories = computed(() => data.value ?? []);
 const members = computed(() => (party.value ?? []).map((m) => ({ id: m.id, name: m.name })));
@@ -69,6 +74,14 @@ function groupTitle(sessionId: string | null): string {
   if (sessionId === null) return "Outside any session";
   const s = sessions.value.find((row) => row.id === sessionId);
   return s ? `${sessionLabel(s)} · ${formatSessionDay(s)}` : "Another session";
+}
+
+const npcName = computed(() => npc.name || "This character");
+
+/** Only the words: `covers_until` is the fold's mark, not the browser's. */
+async function saveSummary(body: string): Promise<void> {
+  if (!summary.value) throw new Error("saveSummary without a summary");
+  await update.mutateAsync({ id: summary.value.id, patch: { body } });
 }
 
 async function add(draft: NpcMemoryDraft): Promise<boolean> {

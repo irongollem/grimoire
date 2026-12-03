@@ -45,6 +45,8 @@ function harness(over: Partial<LeaveSession> = {}) {
     summaryThrows: false,
     summaryCalls: 0,
     unfinished: [] as Unfinished[],
+    folded: [] as string[][],
+    foldThrows: false,
     deps: undefined as unknown as AgentLeaveDeps,
   };
   h.deps = {
@@ -69,6 +71,10 @@ function harness(over: Partial<LeaveSession> = {}) {
     },
     keepUnfinished: async (_session, unfinished) => {
       h.unfinished.push(...unfinished);
+    },
+    foldKept: async (_session, ids) => {
+      if (h.foldThrows) throw new Error("model down");
+      h.folded.push(ids);
     },
     summariseSitting: async () => {
       h.summaryCalls += 1;
@@ -364,6 +370,28 @@ describe("what was left unsaid", () => {
     await leave(h);
     await leave(h);
     expect(h.unfinished).toHaveLength(1);
+  });
+
+  // Bug caught: a character written an unfinished memory is never folded, so a long table's ledger only grows; or
+  // a failed fold taking the sitting's note down with it.
+  it("folds each character it wrote to, once, and a failed fold still leaves the note", async () => {
+    const h = harness();
+    h.turns = withUnsaid();
+    h.facts = [{ body: "Wren found the brass key.", known_to_player: true }];
+    await leave(h);
+    expect(h.folded).toEqual([[B]]);
+    const failing = harness();
+    failing.turns = withUnsaid();
+    failing.foldThrows = true;
+    failing.facts = [{ body: "Wren found the brass key.", known_to_player: true }];
+    const outcome = await leave(failing);
+    expect(outcome.ok && outcome.result.noteId).toBeTruthy();
+  });
+
+  it("folds nothing when nobody was left unsaid", async () => {
+    const h = harness();
+    await leave(h);
+    expect(h.folded).toEqual([]);
   });
 
   // Bug caught: a failure to read the conversation keeping the player at the table.

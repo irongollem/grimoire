@@ -15,8 +15,16 @@ CREATE TABLE public.party_member_memories (
     ai_provenance jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT party_member_memories_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 1000))),
-    CONSTRAINT party_member_memories_kind_check CHECK ((kind = ANY (ARRAY['revealed'::text, 'learned'::text, 'promise'::text, 'deceived'::text, 'attitude'::text, 'event'::text])))
+    keystone boolean DEFAULT false NOT NULL,
+    covers_until timestamp with time zone,
+    CONSTRAINT party_member_memories_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <=
+CASE
+    WHEN (kind = 'summary'::text) THEN 2000
+    ELSE 1000
+END))),
+    CONSTRAINT party_member_memories_kind_check CHECK ((kind = ANY (ARRAY['revealed'::text, 'learned'::text, 'promise'::text, 'deceived'::text, 'attitude'::text, 'event'::text, 'summary'::text]))),
+    CONSTRAINT party_member_memories_summary_not_keystone CHECK (((kind <> 'summary'::text) OR (NOT keystone))),
+    CONSTRAINT party_member_memories_summary_shape CHECK (((kind = 'summary'::text) = (covers_until IS NOT NULL)))
 );
 
 --
@@ -34,6 +42,11 @@ CREATE INDEX party_member_memories_campaign_idx ON public.party_member_memories 
 -- Name: party_member_memories_member_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX party_member_memories_member_idx ON public.party_member_memories USING btree (party_member_id, created_at DESC);
+
+--
+-- Name: party_member_memories_one_summary; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX party_member_memories_one_summary ON public.party_member_memories USING btree (party_member_id) WHERE (kind = 'summary'::text);
 
 --
 -- Name: party_member_memories_session_idx; Type: INDEX; Schema: public; Owner: -
@@ -120,6 +133,16 @@ CREATE POLICY party_member_memories_select ON public.party_member_memories FOR S
 -- Name: party_member_memories party_member_memories_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY party_member_memories_update ON public.party_member_memories FOR UPDATE USING (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN party_member_memories.covers_until; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_member_memories.covers_until IS 'Only on the summary row (kind summary): the created_at of the newest memory folded into it.';
+
+--
+-- Name: COLUMN party_member_memories.keystone; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_member_memories.keystone IS 'Always sent to the character''s call, however old (#1021). Writers default it on for a memory written by hand, a promise and a believed lie; the DM may clear or set it.';
 
 --
 -- Name: TABLE party_member_memories; Type: ACL; Schema: public; Owner: -

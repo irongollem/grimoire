@@ -21,11 +21,19 @@ CREATE TABLE public.npc_memories (
     secret_id uuid,
     audience public.audience DEFAULT 'nobody'::public.audience NOT NULL,
     audience_members uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    keystone boolean DEFAULT false NOT NULL,
+    covers_until timestamp with time zone,
     CONSTRAINT npc_memories_audience_members_check CHECK (((audience = 'members'::public.audience) = (cardinality(audience_members) > 0))),
-    CONSTRAINT npc_memories_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <= 1000))),
-    CONSTRAINT npc_memories_kind_check CHECK ((kind = ANY (ARRAY['revealed'::text, 'learned'::text, 'promise'::text, 'deceived'::text, 'attitude'::text, 'event'::text]))),
+    CONSTRAINT npc_memories_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <=
+CASE
+    WHEN (kind = 'summary'::text) THEN 2000
+    ELSE 1000
+END))),
+    CONSTRAINT npc_memories_kind_check CHECK ((kind = ANY (ARRAY['revealed'::text, 'learned'::text, 'promise'::text, 'deceived'::text, 'attitude'::text, 'event'::text, 'summary'::text]))),
     CONSTRAINT npc_memories_secret_entity_type_check CHECK ((secret_entity_type = ANY (ARRAY['location'::text, 'item'::text, 'puzzle'::text, 'note'::text, 'faction'::text, 'quest'::text]))),
-    CONSTRAINT npc_memories_secret_ref_whole CHECK ((num_nulls(secret_entity_type, secret_entity_id, secret_id) = ANY (ARRAY[0, 3])))
+    CONSTRAINT npc_memories_secret_ref_whole CHECK ((num_nulls(secret_entity_type, secret_entity_id, secret_id) = ANY (ARRAY[0, 3]))),
+    CONSTRAINT npc_memories_summary_private CHECK (((kind <> 'summary'::text) OR ((audience = 'nobody'::public.audience) AND (NOT keystone) AND (secret_id IS NULL) AND (cardinality(party_member_ids) = 0)))),
+    CONSTRAINT npc_memories_summary_shape CHECK (((kind = 'summary'::text) = (covers_until IS NOT NULL)))
 );
 
 --
@@ -43,6 +51,11 @@ CREATE INDEX npc_memories_campaign_id_idx ON public.npc_memories USING btree (ca
 -- Name: npc_memories_npc_id_created_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX npc_memories_npc_id_created_at_idx ON public.npc_memories USING btree (npc_id, created_at DESC);
+
+--
+-- Name: npc_memories_one_summary; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX npc_memories_one_summary ON public.npc_memories USING btree (npc_id) WHERE (kind = 'summary'::text);
 
 --
 -- Name: npc_memories_secret_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -137,6 +150,16 @@ CREATE POLICY npc_memories_select ON public.npc_memories FOR SELECT USING (priva
 -- Name: npc_memories npc_memories_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY npc_memories_update ON public.npc_memories FOR UPDATE USING (private.is_campaign_dm(campaign_id)) WITH CHECK (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN npc_memories.covers_until; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.npc_memories.covers_until IS 'Only on the summary row (kind summary): the created_at of the newest memory folded into it. Memories at or before it reach the call only through the summary, unless they are keystones.';
+
+--
+-- Name: COLUMN npc_memories.keystone; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.npc_memories.keystone IS 'Always sent to the character''s call, however old (#1021). Writers default it on for a memory written by hand, a promise, a believed lie and one that discloses a secret; the DM may clear or set it.';
 
 --
 -- Name: TABLE npc_memories; Type: ACL; Schema: public; Owner: -

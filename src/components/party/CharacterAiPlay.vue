@@ -1,7 +1,7 @@
 <template>
   <!-- A character played by the AI while their player is away (#1021 row 26): the player's own word that it may
        speak for them, and what the character lived through meanwhile, which is theirs to read. -->
-  <section v-if="canSet || canPlay || lived.length > 0" class="flex flex-col gap-3 border border-border bg-card p-4" aria-label="Played by the AI" data-testid="character-ai-play">
+  <section v-if="canSet || canPlay || lived.length > 0 || summary !== null" class="flex flex-col gap-3 border border-border bg-card p-4" aria-label="Played by the AI" data-testid="character-ai-play">
     <AppCheckbox
       v-if="canSet"
       :model-value="member.ai_speaks === true"
@@ -28,12 +28,18 @@
       </p>
     </template>
     <p v-if="problem" role="alert" class="text-caption text-destructive">{{ problem }}</p>
+    <!-- What the character holds of the story so far (#1021). The DM mends it; their player may read it. -->
+    <MemorySummaryCard v-if="summary !== null || canPlay" :summary="summary" :name="member.name" :editable="canPlay" :save="saveSummary" />
     <div v-if="lived.length > 0" class="flex flex-col gap-1.5" data-testid="character-lived">
       <h3 class="text-label-lg font-semibold text-foreground">What {{ member.name }} lived through while played by the AI</h3>
       <ul class="flex flex-col gap-1">
         <li v-for="m in lived" :key="m.id" class="border-b border-dotted border-border py-1 text-body text-foreground">
           {{ m.body }}
           <span class="text-caption text-muted-foreground"> · {{ new Date(m.created_at).toLocaleDateString() }}</span>
+          <span v-if="canPlay" class="ml-2 align-middle">
+            <MemoryPin :keystone="m.keystone" :in-summary="isInSummary(m, summary)" :disabled="pinning" @toggle="(on) => pin(m.id, on)" />
+          </span>
+          <span v-else-if="m.keystone" class="ml-2 text-caption font-semibold text-tone-caution">Always remembered</span>
         </li>
       </ul>
     </div>
@@ -43,8 +49,15 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
+import MemoryPin from "@/components/npcs/MemoryPin.vue";
+import MemorySummaryCard from "@/components/npcs/MemorySummaryCard.vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { usePartyMemberMemories } from "@/composables/party/usePartyMemberMemories";
+import {
+  usePartyMemberMemories,
+  usePartyMemberMemorySummary,
+  useUpdatePartyMemberMemory,
+} from "@/composables/party/usePartyMemberMemories";
+import { isInSummary } from "@/lib/npcs/npcMemories";
 
 const { member, canSet = false, canPlay = false, own = false } = defineProps<{
   member: { id: string; name: string; campaign_id: string | null; ai_speaks?: boolean; ai_stands_in?: boolean };
@@ -62,6 +75,24 @@ const whose = computed(() => (own ? "I am" : "their player is"));
 const nobodyPlays = computed(() => canSet && !own);
 const memories = usePartyMemberMemories(() => member.id, () => member.campaign_id);
 const lived = computed(() => memories.data.value ?? []);
+const summaryQuery = usePartyMemberMemorySummary(() => member.id, () => member.campaign_id);
+const summary = computed(() => summaryQuery.data.value ?? null);
+const { mutateAsync: updateMemory, isPending: pinning } = useUpdatePartyMemberMemory();
+
+async function pin(id: string, keystone: boolean): Promise<void> {
+  problem.value = null;
+  try {
+    await updateMemory({ id, patch: { keystone } });
+  } catch {
+    problem.value = "That could not be saved. Try again.";
+  }
+}
+
+/** Only the words: `covers_until` is the fold's mark, not the browser's. */
+async function saveSummary(body: string): Promise<void> {
+  if (!summary.value) throw new Error("saveSummary without a summary");
+  await updateMemory({ id: summary.value.id, patch: { body } });
+}
 
 const { mutateAsync: update, isPending: saving } = useUpdatePartyMember();
 const problem = ref<string | null>(null);

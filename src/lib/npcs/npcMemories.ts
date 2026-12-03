@@ -78,3 +78,27 @@ export function defaultMemorySessionId(
   if (running) return running.id;
   return log.find((s) => s.started_at !== null || s.played_on !== null)?.id ?? null;
 }
+
+/** The one summary row of a character's ledger (#1021): the character's own account of what it has folded in. */
+export interface MemorySummary {
+  id: string;
+  body: string;
+  /** The `created_at` of the newest memory folded into it; null only for a row the browser has not been given. */
+  covers_until: string | null;
+}
+
+/**
+ * Whether a memory now reaches the character only through its summary (#1021): the summary has folded it in and it
+ * is not a keystone. A keystone is always sent, so pinning is what keeps an old memory out of this state. The
+ * memory stays in the ledger either way; this only says how the character holds it.
+ */
+export function isInSummary(
+  memory: { keystone: boolean; created_at: string },
+  summary: Pick<MemorySummary, "covers_until"> | null,
+): boolean {
+  if (memory.keystone || summary === null || summary.covers_until === null) return false;
+  return Date.parse(memory.created_at) <= Date.parse(summary.covers_until);
+}
+
+/** The summary's longest body; the database holds the same ceiling (`char_length(body) <= 2000` for kind summary). */
+export const MEMORY_SUMMARY_MAX = 2000;

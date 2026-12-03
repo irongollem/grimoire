@@ -2,23 +2,23 @@
  * Which of an NPC's memories the Voice Coach's prompt carries (#1061).
  *
  * Recency alone forgot the promise from session 3 exactly when the party came
- * back to what it was about. With a TypeSafe key, the newest
- * MEMORY_CANDIDATE_LIMIT memories are each scored for how much they bear on the
+ * back to what it was about. With a TypeSafe key, the recent memories (those newer
+ * than the character's summary and not keystones, #1021) are each scored for how much they bear on the
  * situation, and the prompt takes the central ones, then the related ones,
- * then the newest of the rest, up to MEMORY_PROMPT_LIMIT. Without a key, with
- * few memories, or when judging fails, the newest MEMORY_PROMPT_LIMIT apply
+ * then the newest of the rest, up to MEMORY_PICK_LIMIT. Without a key, with
+ * few memories, or when judging fails, the newest MEMORY_PICK_LIMIT apply
  * unchanged.
  *
  * Pure like import-match/judgeTier.ts: the judge is injected and nothing here
  * throws. Deno-free, so memoryRelevance.test.ts runs under vitest.
  */
 
-import { maskTrueName, MEMORY_PROMPT_LIMIT, type NpcMemoryIdentity, type PromptNpcMemory } from "../_shared/npcMemories.ts";
+import { maskTrueName, type NpcMemoryIdentity, type PromptNpcMemory } from "../_shared/npcMemories.ts";
 import type { JudgeRequest, ScoreQuestion } from "../_shared/typesafe.ts";
 import { runBounded } from "../import-match/judging.ts";
 
-/** How many of the newest memories are read and scored. */
-export const MEMORY_CANDIDATE_LIMIT = 60;
+/** How many of the recent memories the prompt keeps; the summary and every keystone are sent on top of these (#1021). */
+export const MEMORY_PICK_LIMIT = 12;
 export const MEMORY_JUDGE_CONCURRENCY = 16;
 export const MEMORY_JUDGE_DEADLINE_MS = 8_000;
 /** From here up a memory bears directly on the situation. */
@@ -52,7 +52,7 @@ export function buildRelevanceRequest(situation: string, maskedBody: string): Ju
 export function selectPromptMemories(
   candidates: PromptNpcMemory[],
   scores: (number | null)[],
-  limit: number = MEMORY_PROMPT_LIMIT,
+  limit: number = MEMORY_PICK_LIMIT,
 ): PromptNpcMemory[] {
   const central: number[] = [];
   const related: number[] = [];
@@ -82,7 +82,7 @@ export interface RelevancePick {
 }
 
 /**
- * `candidates` oldest first, up to MEMORY_CANDIDATE_LIMIT. Makes no request when
+ * `candidates` oldest first, (at most the recent layer). Makes no request when
  * there is no key or nothing needs choosing; any failure of a memory's judgment
  * leaves that memory unjudged, and a thrown judge is a failed judgment.
  */
@@ -94,8 +94,8 @@ export async function pickPromptMemories(args: {
   judgeScore: (request: JudgeRequest, signal: AbortSignal) => Promise<RelevanceScore>;
 }): Promise<RelevancePick> {
   const { candidates, situation, identity, apiKey, judgeScore } = args;
-  if (!apiKey || candidates.length <= MEMORY_PROMPT_LIMIT) {
-    return { memories: candidates.slice(-MEMORY_PROMPT_LIMIT), inputTokens: 0, judged: 0 };
+  if (!apiKey || candidates.length <= MEMORY_PICK_LIMIT) {
+    return { memories: candidates.slice(-MEMORY_PICK_LIMIT), inputTokens: 0, judged: 0 };
   }
   try {
     const outcomes = await runBounded(
@@ -114,6 +114,6 @@ export async function pickPromptMemories(args: {
     });
     return { memories: selectPromptMemories(candidates, scores), inputTokens, judged };
   } catch {
-    return { memories: candidates.slice(-MEMORY_PROMPT_LIMIT), inputTokens: 0, judged: 0 };
+    return { memories: candidates.slice(-MEMORY_PICK_LIMIT), inputTokens: 0, judged: 0 };
   }
 }

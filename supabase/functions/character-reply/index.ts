@@ -12,6 +12,9 @@ import { judge, JEV_MODEL, judgingKey } from "../_shared/typesafe.ts";
 import { loadAgentCalibration, loadModelPrice, resolveAgentProvider } from "../_shared/agent/providerIo.ts";
 import { STAND_IN_RECENT_LINES, type StandIn } from "../_shared/agent/standIn.ts";
 import { loadPartyMember } from "../_shared/agent/characterIo.ts";
+import { foldIfDue, loadLedger, memberLedger } from "../_shared/agent/memoryLedgerIo.ts";
+import { memberFoldLine } from "../_shared/agent/npcPromptLayers.ts";
+import { ledgerLines } from "../_shared/memoryLayers.ts";
 import type { StoredMention } from "../../../src/lib/chat/chatMentions.ts";
 import { serveUser } from "../_shared/pipeline/serveUser.ts";
 import { jsonError, readJsonBody } from "../_shared/pipeline/respond.ts";
@@ -23,8 +26,6 @@ import { answerChatLine, GENERATION, type ReplyCampaign, type ReplyDeps } from "
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-/** The newest memories a character is given: what it lived through lately, not its whole ledger. */
-const MEMORIES_SHOWN = 12;
 
 /** `metadata.mentions` as it was stored by a browser: anything not shaped like a mention is dropped. */
 function mentionsOf(metadata: unknown): StoredMention[] {
@@ -126,16 +127,12 @@ serve(serveUser(async ({ user, req, report }) => {
     loadPrice: (model) => loadModelPrice(admin, model),
     loadCalibration: () => loadAgentCalibration(admin),
 
+    // The character's own summary first (one entry of prose under the stand-in's own "what you remember" heading, so
+    // without the table's summary header), then its keystones and the memories newer than the summary, oldest first (#1021).
     async loadMemories(campaignId, partyMemberId) {
-      const { data, error } = await admin
-        .from("party_member_memories")
-        .select("body")
-        .eq("party_member_id", partyMemberId)
-        .eq("campaign_id", campaignId)
-        .order("created_at", { ascending: false })
-        .limit(MEMORIES_SHOWN);
-      if (error) throw error;
-      return (data ?? []).reverse().map((row) => row.body as string);
+      const layers = await loadLedger(admin, memberLedger(partyMemberId), campaignId);
+      const summary = layers.summary?.body.trim() ?? "";
+      return [...(summary === "" ? [] : [summary]), ...ledgerLines(layers).map((row) => row.body)];
     },
 
     // Public lines only (`recipient_user_id is null`): a whisper between two others is never shown to a character.
@@ -217,11 +214,18 @@ serve(serveUser(async ({ user, req, report }) => {
         user_id: owner,
         kind: "event",
         body: text,
+        // The writers' default by kind: only a promise or a believed lie is pinned, and this writes neither.
+        keystone: false,
         ai_provenance: { generatorType: `${GENERATION}_memory`, provider: by, model, generatedAt: new Date().toISOString(), edited: false },
       });
       if (error) throw error;
     },
 
+    foldMemories: ({ campaignId, character, ownerId: owner, callModel, provider: by, model }) =>
+      foldIfDue({
+        client: admin, owner: memberLedger(character.id), campaignId, userId: owner, name: character.name,
+        lineOf: memberFoldLine, callModel, provenance: { provider: by, model },
+      }),
   };
 
   return answerChatLine({ userId: user.id, body, deps });

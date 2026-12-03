@@ -18,7 +18,8 @@
         <p v-if="reference" class="mt-1 text-caption text-muted-foreground">
           <NpcMemoryDisclosure :reference="reference" :secrets="secrets" :loaded="secretsLoaded" />
         </p>
-        <p v-if="presentNames.length || shared || memory.ai_provenance" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
+        <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
+          <MemoryPin :keystone="memory.keystone" :in-summary="inSummary" :disabled="update.isPending.value" @toggle="setKeystone" />
           <span v-if="presentNames.length">{{ presentNames.join(", ") }}</span>
           <span v-if="shared" class="inline-flex items-center gap-1"><IconReveal class="h-3 w-3" aria-hidden="true" />Players see this</span>
           <AiGeneratedBadge v-if="memory.ai_provenance" variant="inline" :provenance="memory.ai_provenance" />
@@ -36,6 +37,7 @@
 import { computed, ref } from "vue";
 import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import MemoryPin from "@/components/npcs/MemoryPin.vue";
 import NpcMemoryDisclosure from "@/components/npcs/NpcMemoryDisclosure.vue";
 import NpcMemoryForm, { type NpcMemoryDraft } from "@/components/npcs/NpcMemoryForm.vue";
 import type { SecretRef } from "@/lib/npcs/secretEntityRoute";
@@ -44,11 +46,13 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
 import { useDeleteNpcMemory, useUpdateNpcMemory } from "@/composables/npcs/useNpcMemories";
 import { IconDelete, IconEdit, IconReveal } from "@/lib/icons";
-import { NPC_MEMORY_KIND_LABELS } from "@/lib/npcs/npcMemories";
+import { isInSummary, NPC_MEMORY_KIND_LABELS, type MemorySummary } from "@/lib/npcs/npcMemories";
 import type { NpcMemory, NpcMemoryKind } from "@/types/npcMemory.types";
 
-const { memory, members } = defineProps<{
+const { memory, members, summary = null } = defineProps<{
   memory: NpcMemory;
+  /** The character's summary, so a line it has folded in can say so (#1021). */
+  summary?: MemorySummary | null;
   members: readonly { id: string; name: string }[];
 }>();
 
@@ -79,6 +83,15 @@ const reference = computed<SecretRef | null>(() =>
 const { data: secretList, isSuccess: secretsLoaded } = useCampaignSecrets(() => reference.value !== null);
 const secrets = computed(() => secretList.value ?? []);
 const shared = computed(() => memory.audience !== "nobody");
+const inSummary = computed(() => isInSummary(memory, summary));
+
+async function setKeystone(on: boolean): Promise<void> {
+  try {
+    await update.mutateAsync({ id: memory.id, patch: { keystone: on } });
+  } catch (e) {
+    toast.error(toast.fromError(e, "Could not change that."));
+  }
+}
 
 async function saveEdit(draft: NpcMemoryDraft): Promise<boolean> {
   try {

@@ -10,9 +10,37 @@ import {
 const provenance: AiProvenance = { generatorType: "agent_turn_memory", provider: "p", model: "m", generatedAt: "t", edited: false };
 
 describe("companions", () => {
-  it("reads memories oldest first from newest-first rows, and says nothing for none", () => {
-    expect(companionMemoriesText([{ body: "second" }, { body: "first" }])).toBe("What you remember of this story so far:\n- first\n- second");
-    expect(companionMemoriesText([])).toBe("");
+  const row = (body: string, created_at: string, over: Partial<{ keystone: boolean; kind: string; covers_until: string | null }> = {}) =>
+    ({ kind: "event", body, created_at, keystone: false, covers_until: null, ...over });
+  // Bug caught: a companion's call carried its 12 newest only, so an old promise and its own summary were lost.
+  it("reads the summary first, then keystones and recent memories oldest first, and says nothing for none", () => {
+    const layers = {
+      summary: row("I trust the miller less.", "2026-01-01T00:00:00Z", { kind: "summary" }),
+      keystones: [row("I swore to return.", "2026-01-02T00:00:00Z", { keystone: true })],
+      recent: [row("We crossed the ford.", "2026-01-03T00:00:00Z")],
+      keystonesUnsent: 0,
+    };
+    const text = companionMemoriesText(layers);
+    expect(text.indexOf("I trust the miller less.")).toBeGreaterThan(-1);
+    expect(text.indexOf("I trust the miller less.")).toBeLessThan(text.indexOf("- I swore to return."));
+    expect(text.indexOf("- I swore to return.")).toBeLessThan(text.indexOf("- We crossed the ford."));
+    expect(companionMemoriesText({ summary: null, keystones: [], recent: [], keystonesUnsent: 0 })).toBe("");
+  });
+});
+
+describe("memoryRowsFor keystones", () => {
+  const input = {
+    memories: [
+      { characterId: "n1", kind: "promise", body: "p" }, { characterId: "n1", kind: "deceived", body: "d" }, { characterId: "n1", kind: "event", body: "e" },
+      { characterId: "m1", kind: "promise", body: "mp" }, { characterId: "m1", kind: "attitude", body: "ma" },
+    ],
+    npcIds: new Set(["n1"]), memberIds: new Set(["m1"]), campaignId: "c", userId: "u", campaignSessionId: null, provenance,
+  };
+  // Bug caught: a promise or a believed lie written by the table aged out of the call like any event.
+  it("pins a promise and a believed lie, on both ledgers, and nothing else", () => {
+    const { npcRows, memberRows } = memoryRowsFor(input);
+    expect(npcRows.map((r) => [r.body, r.keystone])).toEqual([["p", true], ["d", true], ["e", false]]);
+    expect(memberRows.map((r) => [r.body, r.keystone])).toEqual([["mp", true], ["ma", false]]);
   });
 });
 

@@ -56,6 +56,11 @@ export interface AgentLeaveDeps {
   /** Writes what characters were left wanting to say into their own memories. Only characters of the campaign. */
   keepUnfinished(session: LeaveSession, unfinished: Unfinished[]): Promise<void>;
   /**
+   * Folds the oldest memories of each of these characters into its own summary where that is due (#1021), billed to
+   * the player. Never throws for one character's failure (`foldKept.ts`).
+   */
+  foldKept(session: LeaveSession, npcIds: string[]): Promise<void>;
+  /**
    * One model call summarising the whole sitting, billed to the player like the table's own summary fold. Null when
    * there is nothing to say or the call was refused; a throw is the handler's to log. Only ever called by the leave
    * that won `markLeft`, so it runs once per sitting.
@@ -150,7 +155,11 @@ export async function leaveTable(input: {
   try {
     turns = await deps.loadTurns(session.id);
     const unfinished = unfinishedBusiness(turns);
-    if (unfinished.length > 0) await deps.keepUnfinished(session, unfinished);
+    if (unfinished.length > 0) {
+      await deps.keepUnfinished(session, unfinished);
+      // A failed fold is caught with the write below: the memories are kept either way, and the leaving goes on.
+      await deps.foldKept(session, [...new Set(unfinished.map((u) => u.characterId))]);
+    }
   } catch (error) {
     console.error("agent-leave: keeping what was left unsaid failed:", error);
   }

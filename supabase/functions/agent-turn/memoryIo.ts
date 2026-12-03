@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { maskTrueName } from "../_shared/npcMemories.ts";
 import { shownNpcName } from "../_shared/npcProfile.ts";
+import { SUMMARY_KIND } from "../_shared/memoryLayers.ts";
 import type { SceneMemory } from "../_shared/agent/memories.ts";
 
 /**
@@ -29,6 +30,8 @@ export async function loadSceneMemories(
   const [people, memories] = await Promise.all([
     client.from("npcs").select("id, name, disguise_name, is_revealed").eq("campaign_id", campaignId).in("id", [...presentIds]),
     client.from("npc_memories").select("npc_id, body, created_at").eq("campaign_id", campaignId).in("npc_id", [...presentIds])
+      // A character's summary is its own account, not a memory the narrator may quote.
+      .neq("kind", SUMMARY_KIND)
       .order("created_at", { ascending: false }).limit(MEMORY_ROWS_READ),
   ]);
   if (people.error) throw people.error;

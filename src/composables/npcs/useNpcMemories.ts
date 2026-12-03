@@ -6,14 +6,20 @@ import { recordDmNoteTouch } from "@/composables/notes/useDmNote";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
+import { SUMMARY_KIND } from "@edge-shared/memoryLayers";
+import type { MemorySummary } from "@/lib/npcs/npcMemories";
 import type { NpcMemory, NpcMemoryInsert, NpcMemoryUpdate, PlayerNpcMemory } from "@/types/npcMemory.types";
 
 export { NPC_MEMORIES_KEY };
 
 const DM_COLUMNS =
-  "id, campaign_id, npc_id, user_id, session_id, kind, body, party_member_ids, audience, audience_members, ai_provenance, secret_entity_type, secret_entity_id, secret_id, created_at, updated_at";
+  "id, campaign_id, npc_id, user_id, session_id, kind, body, party_member_ids, audience, audience_members, ai_provenance, secret_entity_type, secret_entity_id, secret_id, keystone, created_at, updated_at";
 
-/** Everything an NPC remembers, oldest first. The DM policy lets the DM read every row. */
+/**
+ * Everything an NPC remembers, oldest first. The DM policy lets the DM read every row. The summary row (kind
+ * `summary`, #1021) is left out: it is not a memory of any of the six kinds and has its own card
+ * (`useNpcMemorySummary`).
+ */
 export function useNpcMemories(npcId: MaybeRefOrGetter<string | null | undefined>) {
   return useQuery({
     queryKey: computed(() => [NPC_MEMORIES_KEY, toValue(npcId)] as const),
@@ -23,9 +29,33 @@ export function useNpcMemories(npcId: MaybeRefOrGetter<string | null | undefined
         .from("npc_memories")
         .select(DM_COLUMNS)
         .eq("npc_id", id)
+        .neq("kind", SUMMARY_KIND)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as NpcMemory[];
+    },
+    enabled: () => !!toValue(npcId),
+  });
+}
+
+/**
+ * What this NPC remembers of the story so far, in its own words (#1021): the one `summary` row, written by a model when
+ * older memories are folded in. Null until the first fold. The DM reads and edits it; players never do (its audience is
+ * always nobody).
+ */
+export function useNpcMemorySummary(npcId: MaybeRefOrGetter<string | null | undefined>) {
+  return useQuery({
+    queryKey: computed(() => [NPC_MEMORIES_KEY, "summary", toValue(npcId)] as const),
+    queryFn: async ({ queryKey: [, , id] }): Promise<MemorySummary | null> => {
+      if (!id) throw new Error("useNpcMemorySummary fetched without an NPC");
+      const { data, error } = await supabase
+        .from("npc_memories")
+        .select("id, body, covers_until")
+        .eq("npc_id", id)
+        .eq("kind", SUMMARY_KIND)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
     },
     enabled: () => !!toValue(npcId),
   });

@@ -80,4 +80,26 @@ describe("CharacterAiPlay", () => {
     const w = await mountPlay();
     expect(w.find('[data-testid="character-ai-play"]').exists()).toBe(false);
   });
+
+  // Bug caught: the pin written to the wrong memory, shown to someone who may not write it (only the DM updates the
+  // ledger), or the summary row listed as a memory.
+  it("lets the Dungeon Master pin a memory and read the summary, and keeps the summary out of the list", async () => {
+    fake.seed("party_member_memories", [
+      { id: "other-sum", campaign_id: "c1", party_member_id: "m2", kind: "summary", body: "Folio is someone else.", covers_until: "2026-11-19T10:30:00Z", keystone: false, created_at: "2026-11-19T12:00:00Z" },
+      { id: "sum", campaign_id: "c1", party_member_id: "m1", kind: "summary", body: "Wren keeps watch.", covers_until: "2026-11-19T10:30:00Z", keystone: false, created_at: "2026-11-19T12:00:00Z" },
+    ]);
+    const dm = await mountPlay({ canPlay: true });
+    expect(dm.get('[data-testid="memory-summary-body"]').element).toHaveProperty("value", "Wren keeps watch.");
+    expect(dm.get('[data-testid="character-lived"]').text()).not.toContain("Wren keeps watch.");
+    // x1 (10:00) is older than the summary's mark and unpinned.
+    expect(dm.get('[data-testid="memory-pin-state"]').text()).toBe("In the summary");
+    await dm.get('[data-testid="memory-pin"] button').trigger("click");
+    await flushPromises();
+    expect(fake.rows("party_member_memories").map((r) => [r.id, r.keystone === true])).toEqual([["x1", true], ["x2", false], ["other-sum", false], ["sum", false]]);
+
+    const reader = await mountPlay();
+    expect(reader.find('[data-testid="memory-pin"]').exists()).toBe(false);
+    expect(reader.find('[data-testid="memory-summary-body"]').exists()).toBe(false);
+    expect(reader.get('[data-testid="memory-summary-text"]').text()).toBe("Wren keeps watch.");
+  });
 });

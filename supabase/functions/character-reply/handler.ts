@@ -10,7 +10,7 @@ import { creditsForUsd, usableCalibration, usdForSteps, type ModelPrice } from "
 import { STAND_IN_MAX_OUTPUT_TOKENS, STAND_IN_REPLIES_MAX, standInPrompt, standInReply, standInsAnswering, type StandIn } from "../_shared/agent/standIn.ts";
 import { noulOf, type JudgeRequest, type JudgeResult } from "../_shared/typesafe.ts";
 import { causeRequest, hasCause, namesInLine, unpromptedCandidates, unpromptedLeft, unpromptedPrompt, UNPROMPTED_WINDOW_MS, type KnownThings } from "./unprompted.ts";
-import type { AgentBlock } from "../_shared/agent/types.ts";
+import type { AgentBlock, AgentUsage, CallModel } from "../_shared/agent/types.ts";
 import type { StoredMention } from "../../../src/lib/chat/chatMentions.ts";
 import { UUID_RE } from "../_shared/agent/parse.ts";
 import type { BaseCampaign, CampaignLoad } from "../_shared/pipeline/aiCampaign.ts";
@@ -82,6 +82,11 @@ export interface ReplyDeps {
   judge(request: JudgeRequest): Promise<JudgeResult | null>;
   now(): number;
   fileMemory(memory: { campaignId: string; partyMemberId: string; ownerId: string; body: string; provider: string; model: string }): Promise<void>;
+  /**
+   * Folds the character's oldest memories into its summary when that is due (#1021); the usage of the model call to
+   * bill, or null when none was due. Called only after a memory was filed, since only a new memory makes one due.
+   */
+  foldMemories(fold: { campaignId: string; character: StandIn; ownerId: string; callModel: CallModel; provider: string; model: string }): Promise<AgentUsage | null>;
 }
 
 /** Held per reply while it is written: a chat line costs a fraction of a turn of the story. */
@@ -176,6 +181,17 @@ export async function answerChatLine(input: { userId: string; body: unknown; dep
           await deps.fileMemory({ campaignId: campaign.id, partyMemberId: character.id, ownerId: campaign.user_id, body: reply.remembers, provider: usage.provider, model: usage.model });
         } catch (e) {
           console.error("character memory not filed:", e);
+          return nobody();
+        }
+        // Billed in this hold like the reply. Like the memory, a fold is a nicety: its failure is logged, never the reply's.
+        try {
+          const folded = await deps.foldMemories({ campaignId: campaign.id, character, ownerId: campaign.user_id, callModel, provider: usage.provider, model: usage.model });
+          if (folded !== null) {
+            const foldCredits = Math.max(1, Math.ceil(creditsForUsd(usdForSteps([folded], metering.price), metering.calibration)));
+            hold.charge(GENERATION, { cost: foldCredits, log: { provider: folded.provider, model: folded.model, input_tokens: folded.inputTokens + folded.cacheReadTokens + folded.cacheWriteTokens, output_tokens: folded.outputTokens } });
+          }
+        } catch (e) {
+          console.error("character memory not folded:", e);
         }
       }
       return nobody();
