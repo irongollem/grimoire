@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import type { Spell, StructuredSpellEffect } from "@/types/spell.types";
 import SpellEffectResolver from "./SpellEffectResolver.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { damageRidersFor, type GrantedFeature } from "@/rules/features/characterFeatures";
+import type { DamageRider } from "@/rules/features/mechanics.types";
+import type { PartyMember } from "@/types/party.types";
 
 const mocks = vi.hoisted(() => ({ rolls: vi.fn(), flat: vi.fn(), cancelled: { value: false }, sendRoll: vi.fn(), sendFlavor: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({
@@ -16,6 +20,13 @@ vi.mock("@/lib/dice/roller", () => ({ rollParsed: (p: { modifier: number }) => {
 vi.mock("@/composables/dice/usePromptedRoll", () => ({
   usePromptedRoll: () => ({ promptRoll: async (a: { modifier: number }) => { mocks.rolls(a); return mocks.cancelled.value ? null : { total: 10 + a.modifier, breakdown: [] }; } }),
 }));
+const riderMocks = vi.hoisted(() => ({ spend: vi.fn(), payable: vi.fn(() => true) }));
+vi.mock("@/composables/features/useFeatureUses", async () => {
+  const { ref: refOf } = await import("vue");
+  return { useFeatureUses: () => ({ spend: riderMocks.spend, payable: riderMocks.payable, pools: refOf([{ key: "channel", label: "Channel", max: 2, recharge: "short", shortRestRegain: null, pool: true, sources: [] }]) }) };
+});
+vi.mock("@/composables/features/useSpendFeatureSpellSlot", () => ({ useSpendFeatureSpellSlot: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
 
 const damageEffect: StructuredSpellEffect = {
@@ -391,5 +402,72 @@ describe("SpellEffectResolver rays, darts and chosen damage types (#1123)", () =
       "Spirit Guardians · Target 2: damage (necrotic) · successful save, half",
     ]);
     expect(mocks.sendRoll.mock.calls.map((c) => c[0].total)).toEqual([10, 5]);
+  });
+});
+
+describe("SpellEffectResolver feature riders (#1409)", () => {
+  const potent: DamageRider = { label: "Potent Spellcasting", dice: { kind: "flat", add: [{ kind: "ability", ability: "int" }] }, applies_to: "cantrip", once_per_turn: false };
+  const surge: DamageRider = { ...potent, label: "Channel Surge", dice: { kind: "fixed", expression: "1d4" }, applies_to: "spell", cost: { kind: "uses", key: "channel", amount: 1 } };
+  const grant = (id: string, rider: DamageRider) => ({ feature: { id, name: rider.label }, mechanics: { riders: [rider] }, scalingValue: null, grant: { kind: "class", classLevel: 5 } }) as unknown as GrantedFeature;
+  const featuresOf = (...granted: GrantedFeature[]) => ({
+    riders: (attack: Parameters<typeof damageRidersFor>[1]) => damageRidersFor(granted, attack, new Set()),
+    pools: ref([]), levelsSpent: ref(5),
+  }) as unknown as CharacterFeatures;
+  const member = { id: "pm", str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10, proficiency_bonus: 3, spell_slots: [] } as unknown as PartyMember;
+  const twoGroups = { ...reviewedSpell, level: 0, effects: [damageEffect, { ...damageEffect, id: "cold", dice: "1d4", damageType: "cold" }] } as Spell;
+  const open = (features: CharacterFeatures | undefined) => mount(SpellEffectResolver, {
+    props: { spell: twoGroups, castLevel: 0, characterLevel: 5, member, features },
+    attachTo: document.body,
+    global: { stubs: { Teleport: true, transition: false } },
+  });
+  const resolve = (w: ReturnType<typeof open>) => w.findAll("button").find((b) => b.text().startsWith("Resolv"))!;
+
+  beforeEach(() => {
+    mocks.rolls.mockReset();
+    mocks.sendRoll.mockReset().mockResolvedValue(undefined);
+    riderMocks.spend.mockReset().mockResolvedValue(undefined);
+    riderMocks.payable.mockReset().mockReturnValue(true);
+  });
+  afterEach(() => { document.body.innerHTML = ""; });
+
+  // Bug caught: the rider added to every group, or to none, so a second group's roll carried the cantrip bonus too.
+  it("adds a ticked rider to the first damage group's roll and not the second's", async () => {
+    const w = open(featuresOf(grant("evoker", potent)));
+    await w.get('input[type="checkbox"]').setValue(true);
+    await resolve(w).trigger("click");
+    await flushPromises();
+    expect(mocks.rolls).toHaveBeenCalledTimes(2);
+    expect(mocks.rolls.mock.calls[0][0]).toEqual(expect.objectContaining({ counts: { 6: 2 }, modifier: 3 }));
+    expect(mocks.rolls.mock.calls[1][0]).toEqual(expect.objectContaining({ counts: { 4: 1 }, modifier: 0 }));
+  });
+
+  // Bug caught: an unticked rider still rolled, or a spell of another level was offered a cantrip rider.
+  it("rolls as before when nothing is ticked, and offers no checklist for a rider of another shape", async () => {
+    const w = open(featuresOf(grant("evoker", potent)));
+    await resolve(w).trigger("click");
+    await flushPromises();
+    expect(mocks.rolls.mock.calls[0][0]).toEqual(expect.objectContaining({ modifier: 0 }));
+    expect(open(undefined).find('input[type="checkbox"]').exists()).toBe(false);
+  });
+
+  // Bug caught: the cost paid before the dice were thrown, so a closed prompt still cost a use.
+  it("spends a rider's use only after the roll, and nothing when the prompt is closed", async () => {
+    let spentAtRoll = true;
+    mocks.rolls.mockImplementation(() => { spentAtRoll = riderMocks.spend.mock.calls.length > 0; });
+    const w = open(featuresOf(grant("holy", surge)));
+    await w.get('input[type="checkbox"]').setValue(true);
+    await resolve(w).trigger("click");
+    await flushPromises();
+    expect(spentAtRoll).toBe(false);
+    expect(riderMocks.spend).toHaveBeenCalledWith({ key: "channel", amount: 1 });
+
+    riderMocks.spend.mockClear();
+    mocks.cancelled.value = true;
+    const closed = open(featuresOf(grant("holy", surge)));
+    await closed.get('input[type="checkbox"]').setValue(true);
+    await resolve(closed).trigger("click");
+    await flushPromises();
+    mocks.cancelled.value = false;
+    expect(riderMocks.spend).not.toHaveBeenCalled();
   });
 });

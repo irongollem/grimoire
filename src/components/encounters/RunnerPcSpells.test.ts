@@ -1,0 +1,72 @@
+import { mount } from "@vue/test-utils";
+import { ref } from "vue";
+import { describe, expect, it, vi } from "vitest";
+import RunnerPcSpells from "./RunnerPcSpells.vue";
+import SpellDamagePicker from "@/components/features/SpellDamagePicker.vue";
+import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import type { CharacterSpellEntry } from "@/types/spell.types";
+import type { PartyMember } from "@/types/party.types";
+
+vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/party/useMemberScores", () => ({ useMemberScores: () => ({ castingOf: () => ({}) }) }));
+vi.mock("@/composables/party/useParty", () => ({ useCastCharacterSpell: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ prepareConcentration: vi.fn() }) }));
+vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: vi.fn() }) }));
+vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
+vi.mock("@/composables/party/useSpellEffectOffer", () => ({
+  useSpellEffectOffer: () => ({ afterCast: vi.fn(), confirm: vi.fn(), dismiss: vi.fn(), dialog: ref({}) }),
+}));
+
+const member = { id: "m1", name: "Ayla", proficiency_bonus: 2, spell_slots: [] } as unknown as PartyMember;
+const entry = (spell: Record<string, unknown>) => ({
+  id: "cs1", source_type: "class", source_class_id: null, source_label: null, uses_per_day: null, uses_remaining: null, is_prepared: true,
+  spell: { id: "s1", name: "Fire Bolt", level: 0, attack_type: "ranged_spell", damage_rolls: [{ dice: "1d10", type: "fire" }], higher_level_damage: null, effects: null, mechanics_reviewed: true, ...spell },
+}) as unknown as CharacterSpellEntry;
+const features = (riders: unknown[]) => ({ riders: vi.fn(() => riders) }) as unknown as CharacterFeatures;
+
+function mountSpells(e: CharacterSpellEntry, f: CharacterFeatures) {
+  return mount(RunnerPcSpells, {
+    props: { member, spells: [e], casterType: "known", spellSaveDc: 13, spellAttackBonus: 5, features: f, senderName: "Ayla" },
+    global: { stubs: { SpellDamagePicker: true, SpellEffectResolver: true, PutItOnDialog: true } },
+  });
+}
+
+describe("RunnerPcSpells damage riders (#1409)", () => {
+  // Bug caught: a cantrip's damage button rolling at once, so a rider the PC holds (Potent Spellcasting) is never offered.
+  it("shows the rider picker instead of rolling when the member holds a cantrip rider", async () => {
+    const w = mountSpells(entry({}), features([{ id: "r" }]));
+    await w.find(".trait-dmg-btn").trigger("click");
+    expect(w.emitted("roll-spell")).toBeUndefined();
+    const picker = w.findComponent(SpellDamagePicker);
+    expect(picker.props("spellLevel")).toBe(0);
+    expect(picker.props("lines")).toEqual([{ dice: "1d10", type: "fire" }]);
+    expect(picker.props("canCrit")).toBe(true);
+    expect(picker.props("senderName")).toBe("Ayla");
+  });
+
+  // Bug caught: the picker replacing the roll for everyone, so a PC with no rider can no longer roll damage.
+  it("emits roll-spell as before when no rider is offered", async () => {
+    const w = mountSpells(entry({}), features([]));
+    await w.find(".trait-dmg-btn").trigger("click");
+    expect(w.emitted("roll-spell")).toHaveLength(1);
+    expect(w.findComponent(SpellDamagePicker).exists()).toBe(false);
+  });
+
+  // Bug caught: the rider lookup using a slot level instead of the spell's own, offering a cantrip rider on a levelled spell.
+  it("asks for riders by the spell's own level", async () => {
+    const f = features([]);
+    const w = mountSpells(entry({ level: 3 }), f);
+    await w.find(".trait-dmg-btn").trigger("click");
+    expect(f.riders).toHaveBeenCalledWith(expect.objectContaining({ level: 3 }));
+  });
+
+  // Bug caught: a structured spell's resolver not receiving the member and features, so it never offers the rider.
+  it("hands member and features to the resolver of a structured spell", () => {
+    const f = features([]);
+    const w = mountSpells(entry({ effects: [{}] }), f);
+    const resolver = w.findComponent(SpellEffectResolver);
+    expect(resolver.props("member")).toStrictEqual(member);
+    expect(resolver.props("features")).toBe(f);
+  });
+});

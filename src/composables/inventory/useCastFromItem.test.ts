@@ -4,6 +4,7 @@ import { castBlockedReason, castCost, maxExtraCharges, useCastFromItem } from ".
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { Spell } from "@/types/spell.types";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
 
 const mocks = vi.hoisted(() => ({
   promptRoll: vi.fn(),
@@ -28,12 +29,12 @@ const inv = (over: Partial<PartyInventoryItem> = {}) => ({ id: "inv-1", name: "W
 const wand = (over: Partial<Item> = {}) => ({ id: "w", name: "Wand of Fireballs", item_type: "wand", charges: 7, recharge: null, ...over }) as Item;
 const fireball = (over: Partial<Spell> = {}) => ({ id: "fb", name: "Fireball", level: 3, concentration: false, damage_rolls: [{ dice: "8d6", type: "fire" }], higher_level_damage: { dice_per_level: "1d6", type: null }, healing_dice: null, ...over }) as unknown as Spell;
 
-function setup(charges: number) {
+function setup(charges: number, features?: () => CharacterFeatures) {
   const chargeRef = ref(charges);
   const save = vi.fn().mockResolvedValue(undefined);
   const spend = vi.fn().mockResolvedValue(true);
   const remove = vi.fn();
-  return { chargeRef, save, spend, remove, api: useCastFromItem({ charges: chargeRef, save, spend, remove }) };
+  return { chargeRef, save, spend, remove, api: useCastFromItem({ charges: chargeRef, save, spend, remove, features }) };
 }
 
 beforeEach(() => {
@@ -250,5 +251,48 @@ describe("useCastFromItem: the spend comes first and is a compare-and-set", () =
     release(true);
     await first;
     expect(spend).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useCastFromItem: a spell rider on the damage (#1409)", () => {
+  const holding = (riders: unknown[]) => () => ({ riders: vi.fn(() => riders) }) as unknown as CharacterFeatures;
+
+  // Bug caught: the item's damage rolling at once for a carrier holding Potent Spellcasting, so the rider is never offered.
+  it("waits on the rider picker instead of rolling when the carrier holds a spell rider", async () => {
+    const { api } = setup(7, holding([{ id: "r" }]));
+    const done = api.cast({ inventoryRow: inv(), item: wand(), spell: fireball({ attack_type: "ranged_spell" }), entry: { spell_id: "fb", cost: 1 } });
+    await vi.waitFor(() => expect(api.pendingDamage.value).not.toBeNull());
+    expect(mocks.promptRoll).not.toHaveBeenCalled();
+    expect(api.pendingDamage.value).toMatchObject({ member: { id: "pm-1" }, spellLevel: 3, label: "Fireball", canCrit: true, lines: [{ dice: "8d6", type: "fire" }] });
+    api.settleDamage();
+    await done;
+    expect(api.pendingDamage.value).toBeNull();
+  });
+
+  // Bug caught: a scroll used up while the picker is still open, which closes the panel and the picker with it.
+  it("uses the scroll up only after the damage is settled", async () => {
+    const { api, remove } = setup(7, holding([{ id: "r" }]));
+    const done = api.cast({ inventoryRow: inv(), item: wand({ item_type: "scroll", charges: null }), spell: fireball(), entry: { spell_id: "fb", cost: 0 } });
+    await vi.waitFor(() => expect(api.pendingDamage.value).not.toBeNull());
+    expect(remove).not.toHaveBeenCalled();
+    api.settleDamage();
+    await done;
+    expect(remove).toHaveBeenCalledWith("inv-1");
+  });
+
+  // Bug caught: the picker replacing the roll for every carrier, so one with no rider can no longer roll damage.
+  it("rolls at once when the carrier holds no rider", async () => {
+    const { api } = setup(7, holding([]));
+    await api.cast({ inventoryRow: inv(), item: wand(), spell: fireball(), entry: { spell_id: "fb", cost: 1 } });
+    expect(api.pendingDamage.value).toBeNull();
+    expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 6: 8 } }));
+  });
+
+  // Bug caught: the rider lookup using the level the item casts at, offering a cantrip rider for an upcast levelled spell.
+  it("asks for riders by the spell's own level, not the level it is cast at", async () => {
+    const riders = vi.fn(() => []);
+    const { api } = setup(7, () => ({ riders }) as unknown as CharacterFeatures);
+    await api.cast({ inventoryRow: inv(), item: wand(), spell: fireball(), entry: { spell_id: "fb", cost: 5, level: 5 } });
+    expect(riders).toHaveBeenCalledWith({ kind: "spell", level: 3 });
   });
 });

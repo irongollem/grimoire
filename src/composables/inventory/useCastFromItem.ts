@@ -10,6 +10,10 @@ import { parseExpression, parsedToCounts, scaleExpression } from "@/lib/dice/dic
 import { rollParsed } from "@/lib/dice/roller";
 import { ordinal } from "@/lib/ordinal";
 import { castDamageRolls } from "@/rules/spellDamageScaling";
+import { spellShape } from "@/rules/features/resolve";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import type { SpellDamageLine } from "@/composables/spells/useSpellDamageRoll";
+import type { PartyMember } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { ItemSpell } from "@/types/itemRules.types";
@@ -34,6 +38,22 @@ export type CastFromItemHooks = {
   spend: (args: { id: string; from: number | null; to: number }) => Promise<boolean>;
   save: (args: { id: string; update: { current_charges?: number; quantity?: number } }) => Promise<void>;
   remove: (inventoryId: string) => void;
+  /**
+   * The carrier's resolved features, built by the panel for whoever carries the item. With them, a damaging spell whose riders the carrier
+   * holds (Potent Spellcasting, #1409) waits for the carrier's ticks instead of rolling at once.
+   */
+  features?: () => CharacterFeatures;
+};
+
+/** A cast whose damage waits on the rider picker; the cast carries on once `settle` is called (rolled or cancelled). */
+export type PendingCastDamage = {
+  member: PartyMember;
+  /** The spell's OWN level, never the level it was cast at. */
+  spellLevel: number;
+  lines: SpellDamageLine[];
+  label: string;
+  canCrit: boolean;
+  settle: () => void;
 };
 
 /** "1 charge", "3 charges". */
@@ -81,6 +101,14 @@ export function useCastFromItem(hooks: CastFromItemHooks) {
   const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } = useSpellEffectOffer();
   /** One at a time: a cast and a plain "spend a charge" both write the count, and must not race each other. */
   const isCasting = ref(false);
+  /** The damage waiting on the rider picker. The cast is suspended on it, so a scroll is only used up after the damage is rolled or cancelled. */
+  const pendingDamage = ref<PendingCastDamage | null>(null);
+
+  function settleDamage() {
+    const pending = pendingDamage.value;
+    pendingDamage.value = null;
+    pending?.settle();
+  }
 
   async function rollLine(dice: string, label: string, isDamage: boolean) {
     const parsed = parseExpression(dice);
@@ -155,8 +183,23 @@ export function useCastFromItem(hooks: CastFromItemHooks) {
       const atLevel = castLevel > spell.level ? ` at ${ordinal(castLevel)} level` : "";
       await sendFlavorMessage(`casts ${spell.name}${atLevel} from ${inventoryRow.name}`, "spell").catch((e) => reportChatFailure(e, "announce the cast in the chat"));
 
-      for (const dmg of castDamageRolls(spell, castLevel, 1)) {
-        await rollLine(dmg.dice, `${spell.name} · ${dmg.dice}${dmg.type ? ` ${dmg.type}` : ""} damage`, true);
+      const damage = castDamageRolls(spell, castLevel, 1);
+      // Riders are offered by the spell's own level, never the slot or charges it was cast with.
+      if (damage.length > 0 && caster !== undefined && hooks.features?.().riders(spellShape(spell.level)).length) {
+        await new Promise<void>((settle) => {
+          pendingDamage.value = {
+            member: caster,
+            spellLevel: spell.level,
+            lines: damage,
+            label: spell.name,
+            canCrit: spell.attack_type === "melee_spell" || spell.attack_type === "ranged_spell",
+            settle,
+          };
+        });
+      } else {
+        for (const dmg of damage) {
+          await rollLine(dmg.dice, `${spell.name} · ${dmg.dice}${dmg.type ? ` ${dmg.type}` : ""} damage`, true);
+        }
       }
       if (spell.healing_dice) {
         const extra = castLevel - spell.level;
@@ -178,5 +221,5 @@ export function useCastFromItem(hooks: CastFromItemHooks) {
     }
   }
 
-  return { cast, spendCharges, isCasting, putOn: { confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } };
+  return { cast, spendCharges, isCasting, pendingDamage, settleDamage, putOn: { confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } };
 }

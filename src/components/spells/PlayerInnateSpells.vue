@@ -44,8 +44,9 @@
           <div
             v-for="entry in group.entries"
             :key="entry.id"
-            class="group flex items-center gap-2 px-3 py-2.5 hover:bg-muted/30 transition-colors"
+            class="group flex flex-col gap-1.5 px-3 py-2.5 hover:bg-muted/30 transition-colors"
           >
+            <div class="flex items-center gap-2">
             <!-- School colour dot -->
             <div
               class="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -148,6 +149,19 @@
               :disabled="isRemoving"
               @click="handleRemove(entry)"
             />
+            </div>
+            <!-- A feature rider for a spell (Potent Spellcasting): the player ticks it before the dice are thrown (#1409) -->
+            <SpellDamagePicker
+              v-if="features && thisMember && pendingDamage?.entry.id === entry.id"
+              :member="thisMember"
+              :features="features"
+              :spell-level="entry.spell.level"
+              :lines="pendingDamage.lines"
+              :label="entry.spell.name"
+              :can-crit="entry.spell.attack_type === 'melee_spell' || entry.spell.attack_type === 'ranged_spell'"
+              @rolled="pendingDamage = null"
+              @cancel="pendingDamage = null"
+            />
           </div>
         </div>
       </div>
@@ -159,6 +173,8 @@
       :cast-level="pendingResolution?.castLevel ?? 0"
       :character-level="levelsSpentByMember"
       :spellcasting-modifier="pendingResolution?.modifier ?? 0"
+      :member="thisMember ?? undefined"
+      :features="features"
       @close="pendingResolution = null"
     />
     <PutItOnDialog v-bind="putOnDialog" @confirm="confirmPutOn" @close="dismissPutOn" />
@@ -189,6 +205,10 @@ import { signedNum } from "@/lib/utils";
 import type { CharacterSpellEntry, Spell } from "@/types/spell.types";
 import type { ConcentrationState } from "@/types/party.types";
 import PlayerSpellModal from "@/components/spells/PlayerSpellModal.vue";
+import SpellDamagePicker from "@/components/features/SpellDamagePicker.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { useSpellDamageRoll, type SpellDamageLine } from "@/composables/spells/useSpellDamageRoll";
+import { spellShape } from "@/rules/features/resolve";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
 import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
@@ -206,6 +226,8 @@ const SOURCE_TYPE_LABELS: Record<string, string> = {
 
 const props = defineProps<{
   partyMemberId: string | null;
+  /** The viewed member's resolved features, built once by the view; spell riders (#1409) are offered from them. */
+  features?: CharacterFeatures;
   memberName: string;
   spellAttackBonus: number | null;
   spellSaveDc: number | null;
@@ -224,6 +246,9 @@ const { sendFlavorMessage, sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
 const { data: partyList } = useParty();
+const { rollSpellLines } = useSpellDamageRoll();
+/** The spell whose damage waits on the rider picker, with the lines it will roll. */
+const pendingDamage = ref<{ entry: CharacterSpellEntry; lines: SpellDamageLine[] } | null>(null);
 const { prepareConcentration } = useConcentration();
 
 // Cantrip scaling follows the levels spent on classes, not the character's level (which counts unspent ones too).
@@ -292,25 +317,17 @@ function castButtonTitle(entry: CharacterSpellEntry): string {
 
 async function rollInnateDamage(entry: CharacterSpellEntry) {
   const spell = entry.spell;
-  for (const dmg of spell.damage_rolls ?? []) {
-    const parsed = parseExpression(dmg.dice);
-    if (!parsed) {
-      toast.error(`Cannot roll unsupported damage expression: ${dmg.dice}`);
-      continue;
-    }
-    const typeLabel = dmg.type ? ` ${dmg.type}` : "";
-    let label = `${spell.name}: ${dmg.dice}${typeLabel} damage`;
-    if (spell.attack_type === "save" && spell.save_effect === "half") {
-      label += ` (half on ${spell.save_attribute ?? "save"})`;
-    }
-    const counts = parsedToCounts(parsed.terms);
-    if (Object.keys(counts).length === 0) {
-      const { total, breakdown } = rollParsed(parsed);
-      sendRoll({ total, label, modifier: parsed.modifier, breakdown, isCrit: false, isFumble: false, isDamage: true }).catch((e) => reportChatFailure(e, "post the roll to the chat"));
-    } else {
-      await promptRoll({ counts, modifier: parsed.modifier, label, isDamage: true });
-    }
+  const lines = (spell.damage_rolls ?? []).map((dmg) => ({
+    dice: dmg.dice,
+    type: dmg.type,
+    note: spell.attack_type === "save" && spell.save_effect === "half" ? ` (half on ${spell.save_attribute ?? "save"})` : "",
+  }));
+  // A spell without structured effects whose rider a feature offers (by the spell's own level) waits for the player's ticks.
+  if (props.features && !spell.effects?.length && props.features.riders(spellShape(spell.level)).length > 0) {
+    pendingDamage.value = { entry, lines };
+    return;
   }
+  await rollSpellLines({ lines, label: spell.name });
 }
 
 async function rollInnateHealing(entry: CharacterSpellEntry) {

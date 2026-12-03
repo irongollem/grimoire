@@ -169,6 +169,18 @@
                   />
                 </div>
               </div>
+              <!-- A feature rider for the cast spell (Potent Spellcasting): the carrier ticks it before the dice are thrown (#1409) -->
+              <SpellDamagePicker
+                v-if="pendingDamage"
+                :member="pendingDamage.member"
+                :features="carrierFeatures"
+                :spell-level="pendingDamage.spellLevel"
+                :lines="pendingDamage.lines"
+                :label="pendingDamage.label"
+                :can-crit="pendingDamage.canCrit"
+                @rolled="settleDamage"
+                @cancel="settleDamage"
+              />
             </div>
 
             <!-- Charges (only shown when vault item has charges AND item is identified).
@@ -434,6 +446,9 @@ import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import { useUpdateInventoryItem } from "@/composables/items/usePartyInventory";
 import { useSpendInventoryCharges } from "@/composables/items/useSpendInventoryCharges";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
+import SpellDamagePicker from "@/components/features/SpellDamagePicker.vue";
+import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { useParty } from "@/composables/party/useParty";
 import { castBlockedReason, castCost, castLevelFor, chargesText, maxExtraCharges, useCastFromItem } from "@/composables/inventory/useCastFromItem";
 import { ordinal } from "@/lib/ordinal";
 import { useToast } from "@/composables/useToast";
@@ -750,7 +765,12 @@ const itemSpells = computed(() =>
     .sort((x, y) => x.spell.level - y.spell.level || x.spell.name.localeCompare(y.spell.name)),
 );
 
-const { cast, spendCharges, isCasting, putOn } = useCastFromItem({
+// The carrier's features offer the riders a cast spell's damage can take (#1409).
+const { data: partyList } = useParty();
+const carrier = computed(() => partyList.value?.find((m) => m.id === props.inv?.carried_by) ?? null);
+const carrierFeatures = useCharacterFeatures(carrier);
+const { cast, spendCharges, isCasting, putOn, pendingDamage, settleDamage } = useCastFromItem({
+  features: () => carrierFeatures,
   charges: localCharges,
   spend: spendInventoryChargesOrTell,
   save: updateInventoryItem,

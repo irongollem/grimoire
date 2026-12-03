@@ -8,7 +8,7 @@ import type { Json } from "@/types/database.generated";
 import { NO_CASTING, type PlayerSheets } from "../playerSheet";
 import { sheetsOf } from "@/test/playerSheets";
 import { catalogueRow, grantedFromCatalogue, type ClassHeld } from "@/test/catalogueGrants";
-import { allyWeaponDice, alwaysOnRiders, oncePerTurnRiders, smiteFor, unconditionalOnceDice, weighedSneakDice } from "./riders";
+import { allyWeaponDice, alwaysOnRiders, alwaysOnRidersSplit, oncePerTurnRiders, smiteFor, unconditionalOnceDice, weighedSneakDice } from "./riders";
 
 function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKey; slots?: SpellSlotEntry[]; resources?: Record<string, Json | undefined> } = {}): PlayerSheets {
   return sheetsOf({
@@ -32,6 +32,18 @@ const rider = (over: Partial<DamageRider> = {}): DamageRider => ({ label: "Extra
 const melee: AttackShape = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 1, otherWeapon: false };
 const dagger: AttackShape = { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false, hands: 1, otherWeapon: false };
 const raging = [{ name: "Raging" }];
+
+describe("alwaysOnRidersSplit: what a roll shared by every target can carry (#1409)", () => {
+  const spell: AttackShape = { kind: "spell", level: 3 };
+  // A Fireball's damage is rolled once for all targets, so a rider naming no creature type is `general` (rides that roll) and one naming a type is `against` (dealt to the target of that kind).
+  // Bug caught: an against-rider put on the shared roll, hitting every target whatever its kind, or a general one dealt per target.
+  it("tells a rider that names no creature type from one the target's kind meets, and drops one it does not", () => {
+    const sheets = sheetOf([homebrew("Spellsword", { riders: [rider({ label: "Any", applies_to: "spell", dice: { kind: "fixed", expression: "+2" } }), rider({ label: "Dragons", applies_to: "spell", dice: { kind: "fixed", expression: "1d6" }, against: ["dragon"] })] })]);
+    expect(alwaysOnRidersSplit(sheets, "pm-1", spell, [], "dragon")).toEqual({ general: [{ dice: "2", type: null }], against: [{ dice: "1d6", type: null }] });
+    expect(alwaysOnRidersSplit(sheets, "pm-1", spell, [], "beast")).toEqual({ general: [{ dice: "2", type: null }], against: [] });
+    expect(alwaysOnRidersSplit(sheets, "pm-1", spell, [], null)).toEqual({ general: [{ dice: "2", type: null }], against: [] });
+  });
+});
 
 describe("alwaysOnRiders: damage added to every hit", () => {
   // PHB 2014 "Rage": +2 damage on a Strength weapon attack while raging, not before. Bug caught: the rider applied with the toggle off, or never.

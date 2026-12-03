@@ -77,6 +77,8 @@
           <li v-for="reminder in reminders" :key="reminder">{{ reminder }}</li>
         </ul>
 
+        <SpellRiderChecklist v-if="member && features" ref="riders" :member="member" :features="features" :spell-level="spell.level" />
+
         <AppButton
           variant="primary"
           size="lg"
@@ -103,6 +105,9 @@ import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useToast } from "@/composables/useToast";
 import { metamagicReminders, metamagicTargetBonus } from "@/rules/metamagicPolicy";
 import { useRuleset } from "@/composables/rules/useRuleset";
+import SpellRiderChecklist from "@/components/spells/SpellRiderChecklist.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import type { PartyMember } from "@/types/party.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
@@ -110,8 +115,11 @@ import AppSelect from "@/components/common/controls/AppSelect.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 
-const { spell, castLevel, characterLevel, spellcastingModifier = 0, damageTypeOverride = null, metamagicNames = [] } = defineProps<{
+const { spell, castLevel, characterLevel, spellcastingModifier = 0, damageTypeOverride = null, metamagicNames = [], member, features } = defineProps<{
   spell: Spell | null;
+  /** With `features`, the feature riders offered for this spell (Potent Spellcasting, #1409) join the first damage roll. */
+  member?: PartyMember;
+  features?: CharacterFeatures;
   castLevel: number;
   characterLevel: number;
   spellcastingModifier?: number;
@@ -128,6 +136,7 @@ const targetCount = ref(1);
 const targets = ref<Array<{ id: number; name: string; outcome: SpellOutcome }>>([]);
 const selectedPhase = ref<StructuredSpellEffect["phase"]>("impact");
 const resolving = ref(false);
+const riders = ref<InstanceType<typeof SpellRiderChecklist> | null>(null);
 
 /** SegmentedControl and the select need a string for "nothing picked yet". */
 const NO_TYPE = "";
@@ -239,9 +248,21 @@ async function resolveSelectedPhase() {
     // One roll per distinct group, shared by every target in it (PHB 2014 "Damage Rolls").
     const shared = new Map<string, { total: number; breakdown: ReturnType<typeof rollParsed>["breakdown"]; modifier: number }>();
     const groups = groupSpellRolls(resolved);
+    // The ticked riders add to the first damage group's one roll, so every target in it takes them with its multiplier.
+    const choice = riders.value?.choice ?? null;
+    if (choice && !choice.payable()) return;
+    const riderGroup = choice && choice.chosen.value.length > 0 ? groups.find((g) => g.entries[0].effect.kind === "damage") : undefined;
     for (const group of groups) {
       const parsed = parseExpression(group.dice);
       if (!parsed) throw new Error(`Unsupported dice expression: ${group.dice}`);
+      if (group === riderGroup && choice) {
+        for (const part of choice.chosenParts.value) {
+          const extra = parseExpression(part.dice);
+          if (!extra) throw new Error(`Unsupported dice expression: ${part.dice}`);
+          parsed.terms.push(...extra.terms);
+          parsed.modifier += extra.modifier;
+        }
+      }
       const abilityModifier = group.modifier === "spellcasting_ability" ? spellcastingModifier : (group.modifier ?? 0);
       const modifier = parsed.modifier + abilityModifier;
       const counts = parsedToCounts(parsed.terms);
@@ -255,6 +276,8 @@ async function resolveSelectedPhase() {
       if (rolled === null) return;
       shared.set(group.key, { total: rolled.total, breakdown: rolled.breakdown, modifier });
     }
+    // Paid after the dice were thrown, never before: a closed prompt above returned without costing anything.
+    if (choice && riderGroup) await choice.spendCosts();
     const groupOf = new Map<ResolvedSpellEffect, string>();
     for (const group of groups) for (const entry of group.entries) groupOf.set(entry, group.key);
     for (const entry of resolved) {

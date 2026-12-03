@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   spells: [] as unknown[],
   afterCast: vi.fn(),
   startConcentration: vi.fn(),
+  riders: [] as unknown[],
 }));
 
 vi.mock("@/composables/items/usePartyInventory", () => ({
@@ -42,6 +43,8 @@ vi.mock("@/composables/party/useParty", async () => {
   const { ref: refOf } = await import("vue");
   return { useParty: () => ({ data: refOf([{ id: "pm-1", name: "Ayla" }]) }) };
 });
+vi.mock("@/composables/features/useCharacterFeatures", () => ({ useCharacterFeatures: () => ({ riders: () => mocks.riders }) }));
+vi.mock("@/components/features/SpellDamagePicker.vue", () => ({ default: { name: "SpellDamagePicker", props: ["member", "spellLevel", "lines"], template: "<div class='damage-picker' />" } }));
 vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ startConcentration: mocks.startConcentration }) }));
 vi.mock("@/composables/party/useSpellEffectOffer", async () => {
   const { ref: refOf } = await import("vue");
@@ -121,6 +124,7 @@ beforeEach(() => {
   mocks.afterCast.mockResolvedValue(undefined);
   mocks.startConcentration.mockReset();
   mocks.startConcentration.mockResolvedValue(true);
+  mocks.riders = [];
 });
 
 it("omits the stat block when an inventory row has no catalogue details", () => {
@@ -436,6 +440,30 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
     await flushPromises();
     expect(mocks.startConcentration).toHaveBeenCalledWith(expect.objectContaining({ id: "pm-1" }), expect.objectContaining({ id: "srd_srd_fly" }), { castAtLevel: 3 });
     expect(mocks.startConcentration.mock.invocationCallOrder[0]).toBeLessThan(mocks.afterCast.mock.invocationCallOrder[0]);
+  });
+
+  // Bug caught: an item's damage rolling at once for a carrier who holds a spell rider, so Potent Spellcasting is never offered.
+  it("offers the damage rider picker for the carrier instead of rolling at once", async () => {
+    mocks.spells = [spell({ concentration: false, damage_rolls: [{ dice: "8d6", type: "fire" }] })];
+    mocks.riders = [{ id: "r" }];
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly });
+    await cast(wrapper);
+    await flushPromises();
+    const picker = wrapper.findComponent({ name: "SpellDamagePicker" });
+    expect(picker.exists()).toBe(true);
+    expect(picker.props("member")).toMatchObject({ id: "pm-1" });
+    picker.vm.$emit("cancel");
+    await flushPromises();
+    expect(wrapper.findComponent({ name: "SpellDamagePicker" }).exists()).toBe(false);
+  });
+
+  // Bug caught: the picker shown to a carrier who holds no rider, adding a step to every item cast.
+  it("shows no picker when the carrier holds no rider", async () => {
+    mocks.spells = [spell({ concentration: false, damage_rolls: [{ dice: "8d6", type: "fire" }] })];
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly });
+    await cast(wrapper);
+    await flushPromises();
+    expect(wrapper.findComponent({ name: "SpellDamagePicker" }).exists()).toBe(false);
   });
 
   // Bug caught: a cast carried on after the player declined to drop their other concentration.

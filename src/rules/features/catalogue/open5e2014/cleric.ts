@@ -279,6 +279,7 @@ export const CLERIC_FEATURES: FeatureCatalogue = {
         dice: { kind: "flat", add: [{ kind: "ability", ability: "wis" }] },
         applies_to: "cantrip",
         once_per_turn: false,
+        auto: true,
       },
     ],
   },

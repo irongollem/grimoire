@@ -25,7 +25,7 @@
         v-if="entry.spell.damage_rolls?.length && entry.spell.mechanics_reviewed !== false"
         type="button"
         class="trait-roll-btn trait-dmg-btn"
-        @click.stop="entry.spell.effects?.length ? openEffectResolution(entry) : emit('roll-spell', spellForLastCast(entry))"
+        @click.stop="entry.spell.effects?.length ? openEffectResolution(entry) : rollDamage(entry)"
       >🎲 {{ entry.spell.effects?.length ? "Resolve" : entry.spell.damage_rolls[0].dice }}</button>
       <span v-if="entry.spell.mechanics_reviewed === false" class="text-2xs text-ink-caution" :title="ROLL_BY_HAND_HINT">Roll by hand</span>
       <button
@@ -36,8 +36,25 @@
         @click.stop="emit('roll-spell-save', entry.spell, saveDcFor(entry)!)"
       >DC {{ saveDcFor(entry) }} {{ entry.spell.save_attribute }}</button>
     </div>
+    <!-- A feature rider for a spell (Potent Spellcasting): the DM ticks it for the PC before the dice are thrown (#1409) -->
+    <SpellDamagePicker
+      v-if="pendingDamage?.entryId === entry.id"
+      class="w-full"
+      :member="member"
+      :features="features"
+      :spell-level="entry.spell.level"
+      :lines="pendingDamage.lines"
+      :label="entry.spell.name"
+      :can-crit="makesAttackRoll(entry.spell)"
+      :sender-name="senderName"
+      :silent="silent"
+      @rolled="pendingDamage = null"
+      @cancel="pendingDamage = null"
+    />
   </div>
   <SpellEffectResolver
+    :member="member"
+    :features="features"
     :spell="pendingResolution?.spell ?? null"
     :cast-level="pendingResolution?.castLevel ?? 0"
     :character-level="levelsSpentByMember"
@@ -68,6 +85,10 @@ import { ROLL_BY_HAND_HINT, ROLL_BY_HAND_NOTICE } from "@/rules/spellcastingPoli
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
 import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
+import SpellDamagePicker from "@/components/features/SpellDamagePicker.vue";
+import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import type { SpellDamageLine } from "@/composables/spells/useSpellDamageRoll";
+import { spellShape } from "@/rules/features/resolve";
 import { attackAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 
 const props = defineProps<{
@@ -77,6 +98,11 @@ const props = defineProps<{
   spellSaveDc: number | null;
   spellAttackBonus: number | null;
   spellcastingByClass?: SpellcastingClassStats[];
+  /** The member's resolved features, built once by the panel: they offer the riders a spell's damage can take. */
+  features: CharacterFeatures;
+  /** Who the damage roll is posted as in the chat, and whether it is posted at all. */
+  senderName?: string;
+  silent?: boolean;
 }>();
 
 // Cantrip scaling follows the levels spent on classes, not the character's level (which counts unspent ones too).
@@ -108,6 +134,22 @@ function openEffectResolution(entry: CharacterSpellEntry, castLevel = lastCastLe
     castLevel,
     modifier: (attackBonusFor(entry) ?? 0) - props.member.proficiency_bonus,
   };
+}
+
+/** The spell whose damage waits on the rider picker, with the lines it will roll. */
+const pendingDamage = ref<{ entryId: string; lines: SpellDamageLine[] } | null>(null);
+
+function makesAttackRoll(spell: Spell): boolean {
+  return spell.attack_type === "melee_spell" || spell.attack_type === "ranged_spell";
+}
+
+/** A spell a feature offers a rider for (by its own level, never the slot) waits for the ticks; any other rolls at once as before. */
+function rollDamage(entry: CharacterSpellEntry) {
+  if (props.features.riders(spellShape(entry.spell.level)).length > 0) {
+    pendingDamage.value = { entryId: entry.id, lines: castDamageRolls(entry.spell, lastCastLevels.value[entry.id] ?? entry.spell.level, levelsSpentByMember.value) };
+    return;
+  }
+  emit("roll-spell", spellForLastCast(entry));
 }
 
 function spellForLastCast(entry: CharacterSpellEntry): Spell {
@@ -199,7 +241,7 @@ const emit = defineEmits<{
 }
 
 .detail-spell {
-  @apply flex items-center justify-between gap-2 py-1 border-b border-border/30 last:border-b-0;
+  @apply flex flex-wrap items-center justify-between gap-2 py-1 border-b border-border/30 last:border-b-0;
 }
 
 .spell-info {
