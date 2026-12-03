@@ -193,7 +193,21 @@ export interface TurnTools {
   place(): string | null;
   /** The place the Narrator last moved the party to with `go_to` this turn; null when it made no move. */
   movedTo(): string | null;
+  /** The player's move claims a thing (`THING_RULING`): the first character called before it is settled is refused. */
+  settleThingFirst(): void;
+  /** The narrator wrote words of its own this turn: the claimed thing counts as settled. */
+  narrated(): void;
 }
+
+/**
+ * Said when a character is called before the narrator settled a thing the player claimed. Seen in the 3 Dec 2026
+ * trial on gpt-6-luna: told to settle the honey cake first, it called the baker, who thanked the player for a cake
+ * they never had. Refused once only: a narrator that has a reason to call them anyway is not held up a second time.
+ */
+export const THING_FIRST_TEXT =
+  "Not yet: the player's character claims a thing, and nobody answers until you settle it. Say in your own words " +
+  "whether they have it (theirs, a kind of something they carry, at hand here and taken with `take`, or not theirs " +
+  "at all), then call the character.";
 
 /** The campaign's own roll tool: the Dungeon Master's dice. */
 const ROLL_TOOL_NAME = "roll";
@@ -539,6 +553,9 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
 
   // Set once the narrator says the characters go on among themselves: nobody speaks again in this reply.
   let floorKept = false;
+  // A claimed thing waits to be settled before any character answers; asked of the narrator once (`THING_FIRST_TEXT`).
+  let thingOpen = false;
+  let thingAsked = false;
   // A handout or a picture put in front of the player (`show.ts`). A handout is handed over once.
   let shownCount = 0;
   const handedOut = new Set<string>();
@@ -683,7 +700,14 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     spoke,
     place: () => place,
     movedTo: () => movedTo,
+    settleThingFirst: () => { thingOpen = true; },
+    narrated: () => { thingOpen = false; },
     callTool: (name, toolInput) => {
+      if (HANDS_TOOL_NAMES.has(name)) thingOpen = false;
+      if (thingOpen && !thingAsked && SPEECH_TOOL_NAMES.has(name)) {
+        thingAsked = true;
+        return Promise.resolve({ content: THING_FIRST_TEXT, isError: true });
+      }
       if (name === GO_TO_TOOL.name) return moved(go.call(toolInput), place);
       if (name === RECORD_TOOL_NAME) return record.call(toolInput);
       if (name === BRING_OUT_TOOL_NAME) return bringOut.call(toolInput);

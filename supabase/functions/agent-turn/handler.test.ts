@@ -19,6 +19,7 @@ import { STRIKES_BEFORE_CLOSED, violenceLine } from "../_shared/agent/conduct.ts
 import type { HandsChange } from "../_shared/agent/hands.ts";
 import { describe, expect, it, vi } from "vitest";
 import { beginTurn, handleAgentTurn } from "./handler";
+import { THING_FIRST_TEXT } from "./turnTools";
 import {
   MAX_OUTPUT_TOKENS,
   MAX_STEPS,
@@ -4978,6 +4979,50 @@ describe("the roll check", () => {
     quiet.deps.judgeNarration = thingJudge(0.1);
     await play(quiet, { body: PICK, rollCheck: true });
     expect(told(quiet)).not.toContain(THING_RULING);
+  });
+
+  // Bug caught (narrator rerun on gpt-6-luna, 3 Dec 2026): with the ruling right after the offer, the narrator still
+  // called Crumb first and he thanked the player for a cake they never had. The first call is refused, once.
+  describe("a character called before the claimed thing is settled", () => {
+    const flagged = async (): Promise<JudgeResult> => ({ model: "jev-1", inputTokens: 5, answers: { thing: { type: "noul", noul: 0.9 } } });
+    const speakStep = (text?: string): ModelStep =>
+      step(10, {
+        blocks: [
+          ...(text === undefined ? [] : [{ type: "text" as const, text }]),
+          { type: "tool_call", id: `s${text ?? ""}`, name: "speak", input: { speaker_id: HONEYCOMB, happening: "Wren holds out a honey cake." } },
+        ],
+        stop: "tool_calls",
+      });
+    /** The narrator's words stream before its call, as a real adapter streams them. */
+    const writesThenSpeaks = (text: string) => (request: ModelRequest): ModelStep => {
+      request.onText?.(text);
+      return speakStep(text);
+    };
+    const sheSays = (): ModelStep => step(10, { blocks: [{ type: "text", text: "SAYS: Oh, how kind." }] });
+    /** How often the narrator was told to settle the thing first, as of its last request. */
+    const refusals = (h: Harness) => JSON.stringify(h.requests.at(-1)).split(THING_FIRST_TEXT.slice(0, 40)).length - 1;
+
+    it("is refused once, so a second call goes through", async () => {
+      const h = played([speakStep(), speakStep(), sheSays(), step(10)]);
+      h.deps.judgeNarration = flagged;
+      await play(h, { body: PICK, rollCheck: true });
+      expect(refusals(h)).toBe(1);
+      expect(h.modelCalls()).toBe(4);
+    });
+
+    it("is not refused once the narrator has said something of its own", async () => {
+      const h = played([writesThenSpeaks("You pat your pockets: no cake."), sheSays(), step(10)]);
+      h.deps.judgeNarration = flagged;
+      await play(h, { body: PICK, rollCheck: true });
+      expect(refusals(h)).toBe(0);
+    });
+
+    it("is not refused when no thing was claimed", async () => {
+      const h = played([speakStep(), sheSays(), step(10)]);
+      h.deps.judgeNarration = async (): Promise<JudgeResult> => ({ model: "jev-1", inputTokens: 5, answers: { thing: { type: "noul", noul: 0.1 } } });
+      await play(h, { body: PICK, rollCheck: true });
+      expect(refusals(h)).toBe(0);
+    });
   });
 
   it("adds no hint below the threshold, or without an answer, or without a judge", async () => {

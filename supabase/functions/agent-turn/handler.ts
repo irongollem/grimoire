@@ -269,6 +269,7 @@ export async function beginTurn(input: {
           : fights.fight!.fighters.find((f) => f.side === "enemy" && f.hp > 0 && f.name === foeAsked.name);
         const flags = await moveFlags;
         const rollFlagged = flags.roll;
+        if (body.message !== "" && flags.thing !== null) turnTools.settleThingFirst();
         const unnamed = await unknown;
         // A count, never the names: they are the story's own text.
         if (unnamed.length > 0) console.warn(`agent-turn: the narration named ${unnamed.length} character(s) or place(s) the campaign has no record of.`);
@@ -300,7 +301,11 @@ export async function beginTurn(input: {
           callTool: turnTools.callTool,
           limits: { maxSteps: MAX_STEPS, maxOutputTokens: MAX_OUTPUT_TOKENS, tokenBudget: TOKEN_BUDGET },
           signal: stopSignal,
-          onEvent: narration.onEvent,
+          onEvent: (event) => {
+            // Words of the narrator's own, streamed before the step's tools run, settle a claimed thing in time.
+            if (event.type === "text" && event.delta.trim() !== "") turnTools.narrated();
+            narration.onEvent(event);
+          },
         });
         // Held narration is judged and everything queued reaches the browser before anything after it is sent.
         await narration.finish();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Coins, HandsChange } from "../_shared/agent/hands.ts";
-import { makeTurnTools, type FiledFact, type TurnToolsInput } from "./turnTools";
+import { makeTurnTools, THING_FIRST_TEXT, type FiledFact, type TurnToolsInput } from "./turnTools";
 import { NO_QUESTS, type QuestMove } from "../_shared/agent/quests";
 import type { FightPlan, FightState } from "../_shared/agent/fight";
 import type { FightChange } from "../_shared/agent/fightChange";
@@ -424,6 +424,16 @@ describe("makeTurnTools", () => {
       expect((await turn.callTool("coins", { change: "pay", coin: "gp", amount: 3, why: "A bribe" })).isError).toBe(true);
       expect((await turn.callTool("coins", { change: "pay", coin: "gp", amount: 2, why: "A bribe" })).isError).toBe(false);
       expect(handed.map((h) => h.kind)).toEqual(["buy", "pay"]);
+    });
+
+    // A claimed thing settled by moving it (the pebble picked up) needs no words first. Bug caught: only narrator
+    // text counted as settling, so a narrator that took the pebble was told to settle it again.
+    it("lets a character answer once the claimed thing was taken", async () => {
+      const { turn } = build(null, true, hands());
+      turn.settleThingFirst();
+      expect((await turn.callTool("take", { placement_id: PLACED })).isError).toBe(false);
+      const answered = await turn.callTool("speak", { speaker_id: HONEYCOMB_ID, happening: "h" });
+      expect(answered.content).not.toBe(THING_FIRST_TEXT);
     });
 
     // Bug caught: the narrator naming how many coins were found.
