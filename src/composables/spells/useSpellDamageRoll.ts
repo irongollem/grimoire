@@ -53,7 +53,7 @@ export function useSpellDamageRoll() {
         // Riders join the first line's own dice: one roll, so a critical doubles them with the spell's.
         let assembled: ReturnType<typeof assembleDamage>;
         try {
-          assembled = assembleDamage({ base: line.dice, modifier: 0, riders, critical });
+          assembled = assembleDamage({ base: line.dice, modifier: 0, riders: [...riders], critical });
         } catch {
           toast.error(`Cannot roll unsupported damage expression: ${line.dice}`);
           continue;

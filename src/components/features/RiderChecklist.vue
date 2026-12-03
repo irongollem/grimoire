@@ -14,7 +14,7 @@
 
   <label v-if="choice.slotRiderPicked.value" class="flex items-center gap-2">
     <span class="text-body text-foreground shrink-0">Spell slot</span>
-    <AppSelect :model-value="choice.slotKey.value" size="sm" class="min-w-0 flex-1" aria-label="Spell slot to spend" @update:model-value="(key: string) => { choice.slotKey.value = key; }">
+    <AppSelect :model-value="choice.slotKey.value" size="sm" class="min-w-0 flex-1" aria-label="Spell slot to spend" @update:model-value="(key: string | null) => { choice.slotKey.value = key; }">
       <option v-for="slot in choice.spendableSlots.value" :key="spellSlotKey(slot)" :value="spellSlotKey(slot)">
         Level {{ slot.level }} ({{ slot.max - slot.used }} left){{ slot.pool === "pact" ? ", Pact Magic" : "" }}
       </option>
