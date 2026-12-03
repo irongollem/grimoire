@@ -74,3 +74,14 @@ describe("comparable", () => {
     expect(comparable(a)).toEqual(comparable(b));
   });
 });
+
+describe("unmatched (drift.mjs)", async () => {
+  const { unmatched } = await import("./drift.mjs");
+  it("cancels a line that only moved, so a column's position is not reported as drift", () => {
+    expect(unmatched("a\nb\nc", "c\na\nb")).toEqual([]);
+  });
+  // Bug: a set comparison would hide a duplicated statement production holds once more than the migrations build.
+  it("counts repeats, so a line production holds twice and the migrations once is reported", () => {
+    expect(unmatched("grant x;\ngrant x;", "grant x;")).toEqual(["grant x;"]);
+  });
+});

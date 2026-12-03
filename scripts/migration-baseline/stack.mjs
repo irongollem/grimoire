@@ -39,7 +39,7 @@ const EXCLUDE_SCHEMAS = ["supabase_migrations"];
 /**
  * Starts a throwaway stack holding exactly `migrationFiles` (Map<file name, text>), runs `use(stack)`, and always
  * removes the stack. `stack.dump()` is the whole database as plain SQL, structure and rows, read as supabase_admin so
- * the platform's schemas are readable; `stack.psql(sql)` runs a query as postgres.
+ * the platform's schemas are readable; `stack.psql(sql)` runs a query as postgres; `stack.dbUrl` reaches it from the host.
  */
 export async function withStack(root, label, migrationFiles, use) {
   const pin = pinnedCliVersion(readFileSync(join(root, ".github/workflows/release.yml"), "utf8"));
@@ -56,6 +56,7 @@ export async function withStack(root, label, migrationFiles, use) {
     run(cli[0], [...cli.slice(1), "db", "start", "--workdir", tmp]);
     const container = `supabase_db_${projectId}`;
     const stack = {
+      dbUrl: `postgresql://postgres:postgres@127.0.0.1:${db}/postgres`,
       dump: () =>
         run("docker", ["exec", container, "pg_dump", "-U", "supabase_admin", "-d", "postgres", "--no-owner", "--column-inserts", "--rows-per-insert=1", ...EXCLUDE_SCHEMAS.flatMap((s) => ["-N", s])]),
       psql: (sql) => run("docker", ["exec", "-i", container, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt"], { input: sql }),
