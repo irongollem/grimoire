@@ -568,6 +568,8 @@ export function resourcePools(granted: GrantedFeature[], ctx: PoolContext): Reso
       proficiencyBonus: ctx.proficiencyBonus,
       abilityScores: ctx.abilityScores,
     });
+    // No uses yet at this level (Deft Explorer's Tireless before 10th): nothing to spend, so no pool to show as "0 / 0".
+    if (max === 0) continue;
     const recharge = rechargeAt(uses, classLevel);
     const regain = uses.short_rest_regain === undefined ? null : uses.short_rest_regain;
     const existing = pools.get(uses.key);

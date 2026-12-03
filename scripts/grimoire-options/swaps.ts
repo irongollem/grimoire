@@ -39,15 +39,15 @@ const BLESSED_STRIKES = {
   conceptualKey: "blessed_strikes",
   name: "Blessed Strikes",
   replacesClass: "Cleric",
-  intro: "Whatever your domain, your god's favour now rides on both your blade and your cantrips.",
+  intro: "For the cleric whose god goes with every swing and every cantrip, whichever domain they serve.",
   benefits: [
-    "One extra 1d8 radiant damage a turn: add it to a weapon attack or a cantrip that has just damaged a creature.",
-    "Taken at 8th level, in place of the Divine Strike or the Potent Spellcasting your domain would give you.",
+    "In a fight: once per turn, when a weapon attack or a cantrip of yours damages a creature, it takes 1d8 radiant damage on top.",
+    "This comes at 8th level and stands where Divine Strike or Potent Spellcasting would, whichever one your domain grants.",
   ],
   mechanics: {
     riders: [
       { label: "Blessed Strikes", dice: { kind: "fixed" as const, expression: "1d8" }, damage_type: "radiant", applies_to: "weapon" as const, once_per_turn: true },
-      { label: "Blessed Strikes", dice: { kind: "fixed" as const, expression: "1d8" }, damage_type: "radiant", applies_to: "spell" as const, once_per_turn: true },
+      { label: "Blessed Strikes", dice: { kind: "fixed" as const, expression: "1d8" }, damage_type: "radiant", applies_to: "cantrip" as const, once_per_turn: true },
     ],
   },
 };
@@ -59,13 +59,14 @@ export const SWAPS: readonly GrimoireSwap[] = [
     name: "Deft Explorer",
     replacesClass: "Ranger",
     replaces: "natural_explorer",
-    intro: "No single stretch of country raised you. You learned the road by walking it, and each year on it makes you harder to stop.",
+    intro: "For the ranger who never settled on one stretch of wild country and learned instead to be at home wherever the road runs.",
     benefits: [
-      "1st level: two more languages of your choice, and expertise in one skill you are already proficient in (double your proficiency bonus on checks with it).",
-      "6th level: +5 feet of walking speed, and you climb and swim as fast as you walk.",
-      "10th level: spend an action for 1d8 + your Wisdom modifier temporary hit points (at least 1), as many times between long rests as your proficiency bonus. Every short rest also takes one level of exhaustion off you.",
+      "On the road, from 6th level: you move 5 feet farther each turn on foot, and rivers and rock faces no longer slow you down.",
+      "Worn down, from 10th level: each short rest clears one level of exhaustion. In a fight, an action steadies you for 1d8 + your Wisdom modifier temporary hit points (never less than 1), a number of times equal to your proficiency bonus before a long rest restores them.",
+      "Words and know-how, from 1st level: you learn two languages of your choice, and a skill you are already proficient in becomes one of your expertises.",
     ],
     mechanics: {
+      // The two languages stay in the words: no pick chooses a language, as with Artificer Initiate's tools (feats.ts).
       choices: [{ key: "deft_explorer_expertise", label: "Deft Explorer expertise", pick: { kind: "expertise", thieves_tools: false }, count: { kind: "known", values: { "1": 1 } }, replace_on_level_up: false }],
       // The climbing and swimming speeds stay in the words: an `as_walk` speed has no level to wait for.
       passive: [{ kind: "speed", mode: "walk", op: "add", value: [{ kind: "by_level", values: { "1": 0, "6": 5 } }] }],
@@ -79,16 +80,20 @@ export const SWAPS: readonly GrimoireSwap[] = [
     name: "Favored Foe",
     replacesClass: "Ranger",
     replaces: "favored_enemy",
-    intro: "You don't spend years studying one kind of enemy. You choose the one in front of you, and it learns what that means.",
+    intro: "For the hunter who reads the fight in front of them and picks out the one creature that has to fall first.",
     benefits: [
-      "Land an attack roll on a creature and you may mark it. It stays marked for up to a minute while you hold your focus on it, exactly as you would hold a concentration spell.",
-      "Once a turn, when your attack damages the marked creature, roll one more die of the same damage type: a d4, a d6 from 6th level, a d8 from 14th.",
-      "Marks between long rests: your proficiency bonus.",
+      "In a fight: the first time each turn that you hit your quarry and damage it, add one more die of that damage type, a d4 at first, a d6 from 6th level and a d8 from 14th.",
+      "Picking a quarry: when one of your attack rolls hits a creature, you can make it your quarry. It stays your quarry for a minute at most and ends early if your concentration breaks. You can do this as many times as your proficiency bonus, and a long rest gives them all back.",
     ],
     mechanics: {
       uses: perLongRest("favored_foe", "Favored Foe"),
       scaling: { label: "Favored Foe", values: { "1": "1d4", "6": "1d6", "14": "1d8" } },
-      riders: [{ label: "Favored Foe", dice: { kind: "scaling" }, applies_to: "weapon", once_per_turn: true }],
+      // Any attack roll that hits counts: a weapon, a bare fist, or a spell (`spell` is any spell's roll, the nearest target to a spell attack).
+      riders: [
+        { label: "Favored Foe", dice: { kind: "scaling" }, applies_to: "weapon", once_per_turn: true },
+        { label: "Favored Foe", dice: { kind: "scaling" }, applies_to: "unarmed", once_per_turn: true },
+        { label: "Favored Foe", dice: { kind: "scaling" }, applies_to: "spell", once_per_turn: true },
+      ],
     },
   },
   {
@@ -97,11 +102,11 @@ export const SWAPS: readonly GrimoireSwap[] = [
     name: "Primal Awareness",
     replacesClass: "Ranger",
     replaces: "primeval_awareness",
-    intro: "The wild has many tongues, and as you grow you come to speak more of them.",
+    intro: "For the ranger who listens to the wild instead of scouting it, and finds it answers more plainly with every year.",
     benefits: [
-      "Spells that join your ranger spells: speak with animals at 3rd level, speak with plants at 9th, locate creature at 13th, commune with nature at 17th. Each is always prepared and does not count against the ranger spells you know.",
-      "Each of them has one free casting, no slot needed, back after a long rest. Your spell slots can cast them too.",
-      "At 5th level the spell beast sense, which lets you borrow an animal's senses, belongs here as well. Grimoire's open spell lists do not carry it, so a table that uses it adds it to the character's spells by hand.",
+      "Spells you gain as you rise, on top of the ranger spells you know and never needing to be learned: speak with animals at 3rd level, speak with plants at 9th, locate creature at 13th and commune with nature at 17th.",
+      "Casting them: each one works once without a slot and comes back after a long rest. Past that, a slot casts it like any of your other ranger spells.",
+      "Beast sense, the spell for borrowing an animal's senses, joins them at 5th level. Grimoire's open spell lists lack it, so a table that plays with it adds it to the character's spells by hand.",
     ],
     mechanics: {
       grants: { spells: [rangerSpell("speak_with_animals", 3), rangerSpell("speak_with_plants", 9), rangerSpell("locate_creature", 13), rangerSpell("commune_with_nature", 17)] },
@@ -113,10 +118,9 @@ export const SWAPS: readonly GrimoireSwap[] = [
     name: "Nature's Veil",
     replacesClass: "Ranger",
     replaces: "hide_in_plain_sight",
-    intro: "Leaf, mist and shadow close around you at a thought.",
+    intro: "For the ranger who would rather not be seen at all, and whom leaf, mist and shadow are glad to hide.",
     benefits: [
-      "Bonus action: you are invisible until your next turn begins.",
-      "Uses between long rests: your proficiency bonus.",
+      "In a fight: as a bonus action you vanish from sight, invisible until the start of your next turn. You can do this as many times as your proficiency bonus, all of them back after a long rest.",
     ],
     mechanics: { activation: "bonus_action", uses: perLongRest("natures_veil", "Nature's Veil") },
   },

@@ -277,7 +277,7 @@ export const CLERIC_FEATURES: FeatureCatalogue = {
       {
         label: "Potent Spellcasting (cantrips only)",
         dice: { kind: "flat", add: [{ kind: "ability", ability: "wis" }] },
-        applies_to: "spell",
+        applies_to: "cantrip",
         once_per_turn: false,
       },
     ],

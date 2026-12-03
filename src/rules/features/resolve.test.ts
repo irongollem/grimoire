@@ -160,7 +160,7 @@ describe("ridersFor", () => {
     once_per_turn: false,
     requires_toggle,
   });
-  const all = [mk("weapon"), mk("melee_weapon"), mk("melee_strength"), mk("finesse_or_ranged"), mk("unarmed"), mk("spell")];
+  const all = [mk("weapon"), mk("melee_weapon"), mk("melee_strength"), mk("finesse_or_ranged"), mk("unarmed"), mk("spell"), mk("cantrip")];
   const labels = (r: DamageRider[]) => r.map((x) => x.label);
   const none = new Set<string>();
 
@@ -178,7 +178,11 @@ describe("ridersFor", () => {
   });
   it("unarmed and spell", () => {
     expect(labels(ridersFor(all, { kind: "unarmed" }, none))).toEqual(["unarmed"]);
-    expect(labels(ridersFor(all, { kind: "spell" }, none))).toEqual(["spell"]);
+    expect(labels(ridersFor(all, { kind: "spell", level: 0 }, none))).toEqual(["spell", "cantrip"]);
+  });
+  // Fails if a cantrip-only rider (Potent Spellcasting, Blessed Strikes) is offered on a levelled spell such as Fireball.
+  it("a cantrip-only rider stays off a levelled spell", () => {
+    expect(labels(ridersFor(all, { kind: "spell", level: 3 }, none))).toEqual(["spell"]);
   });
   it("hides riders whose toggle is off", () => {
     const rage = mk("melee_strength", "rage");

@@ -120,7 +120,10 @@ export const RIDER_TARGETS = [
   /** A melee weapon with the two-handed or versatile property, wielded with two hands (Great Weapon Fighting). */
   "melee_two_hands",
   "unarmed",
+  /** Any spell's attack or damage roll. */
   "spell",
+  /** A cantrip's attack or damage roll, never a levelled spell's (Potent Spellcasting, Blessed Strikes). */
+  "cantrip",
 ] as const;
 export type RiderTarget = (typeof RIDER_TARGETS)[number];
 

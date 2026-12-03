@@ -57,6 +57,7 @@ export const RIDER_TARGET_LABELS: Record<RiderTarget, string> = {
   melee_two_hands: "A two-handed or versatile melee weapon held in two hands",
   unarmed: "An unarmed strike",
   spell: "A spell",
+  cantrip: "A cantrip",
 };
 
 export function newToggle(): FeatureToggle {

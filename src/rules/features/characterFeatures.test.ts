@@ -229,6 +229,16 @@ describe("resourcePools", () => {
     expect(resourcePools(g, ctx({}, 6))[0].max).toBe("unlimited");
   });
 
+  // Fails if a ranger below 10th is shown "0 / 0 Tireless": Deft Explorer's uses are 0 until 10th level, so there is no pool to show yet.
+  it("a pool with no uses at this level is left out until a level gives it some", () => {
+    const deft = feature("deft", "Deft Explorer", {
+      uses: { key: "tireless", label: "Tireless", amount: { kind: "by_level", values: { "1": 0, "10": 4 } }, recharge: "long", pool: false },
+    });
+    const at = (level: number) => resourcePools(grant([deft], [klass({ className: "Ranger", levels: level, classMap: { "1": ["deft"] } })], level), ctx({}, level));
+    expect(at(9)).toEqual([]);
+    expect(at(10)[0]).toMatchObject({ key: "tireless", max: 4 });
+  });
+
   it("a shared pool regains the larger short-rest amount of its sources", () => {
     const strongRage = feature("rage_s", "Strong Rage", {
       uses: { key: "rage", label: "Rage", amount: { kind: "fixed", value: 1 }, recharge: "long", short_rest_regain: 2, pool: false },

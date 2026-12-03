@@ -29,7 +29,7 @@ describe("Grimoire Options alternative class features (#1296)", () => {
   });
 
   it("names no one else's books, characters or places, and keeps the published options' phrasing out", () => {
-    const stock = /mystical bond with nature|favored enemy for 1 minute|magically (?:turn|become) invisible|draw on (?:your|the) nature magic|infuse your weapon strikes|you are a master of navigating/i;
+    const stock = /mystical bond with nature|favored enemy for 1 minute|magically (?:turn|become) invisible|draw on (?:your|the) nature magic|infuse your weapon strikes|you are a master of navigating|hold your focus|double your proficiency bonus|climb and swim as fast as you walk|always prepared/i;
     for (const row of rows) {
       expect(`${row.name} ${row.description}`).not.toMatch(OTHERS_NAMES);
       expect(row.description).not.toMatch(stock);
