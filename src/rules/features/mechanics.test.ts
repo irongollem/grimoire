@@ -330,14 +330,22 @@ describe("spell picks and grants", () => {
     expect(parseMechanics(JSON.parse(JSON.stringify(mechanics))).mechanics).toEqual(mechanics);
   });
 
+  // Bug caught: a pick's casting ability was dropped on parse (or any string kept), so a feat's chosen spell cast with the default.
+  it("keeps a pick's casting ability, the feat's raised one included, and refuses anything else", () => {
+    for (const ability of ["int", "wis", "cha", "feat_ability_increase"]) {
+      const pick = { kind: "spell", lists: [], level: 1, free_cast: true, casting_ability: ability };
+      expect(parseMechanics(spellChoice(pick)).mechanics.choices?.[0].pick).toEqual(pick);
+    }
+    expect(parseMechanics(spellChoice({ kind: "spell", lists: [], level: 1, casting_ability: "str" })).errors).toHaveLength(1);
+  });
+
   it("reads an absent free_cast as false", () => {
     const { mechanics } = parseMechanics(spellChoice({ kind: "spell", lists: ["Wizard"], level: 0 }));
     expect(mechanics.choices?.[0].pick).toEqual({ kind: "spell", lists: ["Wizard"], level: 0, free_cast: false });
   });
 
-  it("rejects empty lists, blank names, bad levels and a non-boolean free_cast", () => {
+  it("rejects blank names, bad levels and a non-boolean free_cast", () => {
     for (const pick of [
-      { kind: "spell", lists: [], level: 0, free_cast: false },
       { kind: "spell", lists: ["  "], level: 0, free_cast: false },
       { kind: "spell", lists: "Wizard", level: 0, free_cast: false },
       { kind: "spell", lists: ["Wizard"], level: 10, free_cast: false },
@@ -347,6 +355,23 @@ describe("spell picks and grants", () => {
     ]) {
       const { mechanics, errors } = parseMechanics(spellChoice(pick));
       expect(errors.length, JSON.stringify(pick)).toBeGreaterThan(0);
+      expect(mechanics.choices).toBeUndefined();
+    }
+  });
+
+  it("accepts empty lists (any class's list) and schools, normalised to lower case, and round-trips them", () => {
+    const { mechanics, errors } = parseMechanics(
+      spellChoice({ kind: "spell", lists: [], level: 1, free_cast: true, schools: ["Divination", "enchantment"] }),
+    );
+    expect(errors).toEqual([]);
+    expect(mechanics.choices?.[0].pick).toEqual({ kind: "spell", lists: [], level: 1, free_cast: true, schools: ["divination", "enchantment"] });
+    expect(parseMechanics(JSON.parse(JSON.stringify(mechanics))).mechanics).toEqual(mechanics);
+  });
+
+  it("rejects an unknown, repeated, empty or non-list schools value whole", () => {
+    for (const schools of [["divination", "dowsing"], ["divination", "Divination"], [], "divination", [3]]) {
+      const { mechanics, errors } = parseMechanics(spellChoice({ kind: "spell", lists: [], level: 1, schools }));
+      expect(errors.length, JSON.stringify(schools)).toBeGreaterThan(0);
       expect(mechanics.choices).toBeUndefined();
     }
   });

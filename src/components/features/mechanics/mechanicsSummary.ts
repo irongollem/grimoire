@@ -105,9 +105,11 @@ function joinNames(names: readonly string[]): string {
 
 /** "cantrips from the Wizard list"; the count wording ("2 each time") is the caller's. */
 function describeSpellPick(pick: Extract<ChoicePick, { kind: "spell" }>): string {
-  const what = pick.level === 0 ? "cantrips" : `${ordinal(pick.level)}-level spells`;
+  const school = pick.schools?.length ? `${joinNames(pick.schools)} ` : "";
+  const what = pick.level === 0 ? `${school}cantrips` : `${ordinal(pick.level)}-level ${school}spells`;
   const free = pick.free_cast && pick.level > 0 ? ", castable once per long rest without a slot" : "";
-  return `${what} from the ${joinNames(pick.lists)} ${pick.lists.length === 1 ? "list" : "lists"}${free}`;
+  const from = pick.lists.length === 0 ? "any class's list" : `the ${joinNames(pick.lists)} ${pick.lists.length === 1 ? "list" : "lists"}`;
+  return `${what} from ${from}${free}`;
 }
 
 function describePick(pick: ChoicePick): string {

@@ -79,18 +79,9 @@ export type CuratedSpellCondition = {
   evidence: string;
 };
 
-export const SPELL_SCHOOLS = [
-  "abjuration",
-  "conjuration",
-  "divination",
-  "enchantment",
-  "evocation",
-  "illusion",
-  "necromancy",
-  "transmutation",
-] as const;
-
-export type SpellSchool = (typeof SPELL_SCHOOLS)[number];
+// The schools live in their own module so the boot path's feature rules can read them without this one (#1296).
+export { SPELL_SCHOOLS, type SpellSchool } from "./spellSchools.ts";
+import type { SpellSchool } from "./spellSchools.ts";
 
 export const SPELL_CLASSES = [
   "Artificer",

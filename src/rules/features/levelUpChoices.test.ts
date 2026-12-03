@@ -336,6 +336,30 @@ describe("optionsFor spell picks", () => {
     expect(optionsFor(pick, ctx({ spells })).map((o) => o.label)).toEqual(["Druidcraft", "Fire Bolt", "Light"]);
     expect(optionsFor({ ...pick, level: 1 }, ctx({ spells })).map((o) => o.value)).toEqual(["s3"]);
   });
+  it("a school-limited pick with no list offers that school's spells of the level from any class's list (Fey Touched)", () => {
+    const pool = [
+      { id: "d1", name: "Detect Magic", level: 1, school: "divination", classes: ["Cleric", "Wizard"] },
+      { id: "e1", name: "Charm Person", level: 1, school: "enchantment", classes: ["Bard"] },
+      { id: "v1", name: "Magic Missile", level: 1, school: "evocation", classes: ["Wizard"] },
+      { id: "d2", name: "Locate Object", level: 2, school: "divination", classes: ["Bard"] },
+      { id: "d3", name: "Classless Omen", level: 1, school: "Divination", classes: null },
+      { id: "n1", name: "No School", level: 1, classes: ["Wizard"] },
+    ];
+    const fey: Extract<ChoicePick, { kind: "spell" }> = { kind: "spell", lists: [], level: 1, free_cast: true, schools: ["divination", "enchantment"] };
+    expect(optionsFor(fey, ctx({ spells: pool })).map((o) => o.value)).toEqual(["e1", "d3", "d1"]);
+    // Without schools the same open pick offers every school of the level.
+    const { schools: _schools, ...open } = fey;
+    // Charm Person, Classless Omen, Detect Magic, Magic Missile, No School.
+    expect(optionsFor(open, ctx({ spells: pool })).map((o) => o.value)).toEqual(["e1", "d3", "d1", "v1", "n1"]);
+  });
+  it("schools still respect named lists", () => {
+    const pool = [
+      { id: "d1", name: "Detect Magic", level: 1, school: "divination", classes: ["Cleric"] },
+      { id: "d2", name: "Identify", level: 1, school: "divination", classes: ["Wizard"] },
+    ];
+    const pick: Extract<ChoicePick, { kind: "spell" }> = { kind: "spell", lists: ["Wizard"], level: 1, free_cast: false, schools: ["divination"] };
+    expect(optionsFor(pick, ctx({ spells: pool })).map((o) => o.value)).toEqual(["d2"]);
+  });
   it("narrows to the variant's list", () => {
     expect(optionsFor(pick, ctx({ spells, spellListVariant: "Wizard" })).map((o) => o.value)).toEqual(["s4", "s1"]);
   });

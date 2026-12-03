@@ -63,6 +63,18 @@ describe("featureSpellRows", () => {
     ]);
   });
 
+  // Bug caught: the spell picked from Fey Touched or Shadow Touched was cast with the default ability, while the feat's own
+  // misty step or invisibility used the ability the player raised with it.
+  it("casts a feat's pick with the ability its feat names, the raised one included", () => {
+    const due = (ability: string) => ({ ...spellDue("feat1", "Fey Touched", 1, true), choice: { key: "spell", label: "Spell", amount: 1, pick: { kind: "spell", lists: [], level: 1, free_cast: true, casting_ability: ability } } }) as unknown as DueChoice;
+    const rows = (ability: string) => featureSpellRows({
+      ...base, due: [due(ability)], values: { "feat1:spell": value(["bless"]) },
+      isFeat: () => true, featAbility: (id) => (id === "feat1" ? "wis" : undefined), classHasSpellcasting: true,
+    }).rows;
+    expect(rows("feat_ability_increase")[0]).toMatchObject({ spell_id: "bless", casting_ability: "wis" });
+    expect(rows("int")[0]).toMatchObject({ casting_ability: "int" });
+  });
+
   it("stores a class feature's pick on a caster as an always-prepared class row", () => {
     const { rows, spellIds } = featureSpellRows({
       ...base, due: [spellDue("f", "Domain Spells", 1, false)], values: { "f:spell": value(["bless"]) },

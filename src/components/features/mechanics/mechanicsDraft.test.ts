@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChoicePick, FeatureEffect } from "@/rules/features/mechanics.types";
 import { parseMechanics } from "@/rules/features/mechanics";
-import { AMOUNT_KINDS, EFFECT_KIND_OPTIONS, PICK_KINDS, RIDER_DICE_KINDS, amountOfKind, newChoice, newRider, newSubAction, newToggle, newUses, pickOfKind, riderDiceOfKind, addSpellList, effectOfKind, hasAdd, newEffect, toggleAdd, withDamage, withForcedSave, newGrants, setSpellLevel, spellListChoices, toggleSpellList, tidyMechanics, withPart, withMin, withDice, rollsDice, toggleFlatAdd, withFlatMin } from "./mechanicsDraft";
+import { AMOUNT_KINDS, EFFECT_KIND_OPTIONS, PICK_KINDS, RIDER_DICE_KINDS, amountOfKind, newChoice, newRider, newSubAction, newToggle, newUses, pickOfKind, riderDiceOfKind, addSpellList, effectOfKind, hasAdd, newEffect, toggleAdd, withDamage, withForcedSave, newGrants, setSpellLevel, spellListChoices, toggleSpellList, toggleSpellSchool, tidyMechanics, withPart, withMin, withDice, rollsDice, toggleFlatAdd, withFlatMin } from "./mechanicsDraft";
 
 describe("defaults", () => {
   it("every amount kind starts as something the parser accepts", () => {
@@ -57,11 +57,21 @@ describe("spell picks", () => {
     expect(errors).toEqual([]);
   });
 
-  it("toggles a list but never removes the last one", () => {
+  it("toggles a list; none left means any class's list", () => {
     const two = toggleSpellList(base, "Cleric", true);
     expect(two.lists).toEqual(["Wizard", "Cleric"]);
     expect(toggleSpellList(two, "Wizard", false).lists).toEqual(["Cleric"]);
-    expect(toggleSpellList(base, "Wizard", false)).toBe(base);
+    expect(toggleSpellList(base, "Wizard", false).lists).toEqual([]);
+  });
+
+  it("toggles schools in school order, and unticking the last drops the filter instead of leaving an empty one", () => {
+    const one = toggleSpellSchool(base, "enchantment", true);
+    expect(one.schools).toEqual(["enchantment"]);
+    const two = toggleSpellSchool(one, "divination", true);
+    expect(two.schools).toEqual(["divination", "enchantment"]);
+    const none = toggleSpellSchool(toggleSpellSchool(two, "divination", false), "enchantment", false);
+    expect("schools" in none).toBe(false);
+    expect(parseMechanics({ choices: [{ ...newChoice(), key: "k", label: "K", pick: two }] }).errors).toEqual([]);
   });
 
   it("adds a homebrew list once, trimmed, ignoring blanks and case duplicates", () => {

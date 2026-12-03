@@ -20,6 +20,7 @@ import type {
 import { ACTIVATIONS } from "@/rules/features/mechanics.types";
 import { ACTIVATION_LABELS } from "@/types/feature.types";
 import { ordinal } from "@/lib/ordinal";
+import { SPELL_SCHOOLS, type SpellSchool } from "@/types/spellSchools";
 
 /**
  * What a part of the mechanics editor starts as when the DM adds it, and how it
@@ -197,11 +198,18 @@ export function spellListChoices(lists: readonly string[]): string[] {
   return [...SPELL_LIST_CLASSES, ...new Set(extra)];
 }
 
-/** Ticks or unticks a list. The last list cannot be removed: a pick with no list offers nothing. */
+/** Ticks or unticks a list. No list at all means any class's list. */
 export function toggleSpellList(pick: SpellPick, list: string, on: boolean): SpellPick {
   const rest = pick.lists.filter((l) => l !== list);
-  const lists = on ? [...rest, list] : rest;
-  return lists.length === 0 ? pick : { ...pick, lists };
+  return { ...pick, lists: on ? [...rest, list] : rest };
+}
+
+/** Ticks or unticks a school; none ticked drops the filter (every school), so the pick never holds an empty `schools`. */
+export function toggleSpellSchool(pick: SpellPick, school: SpellSchool, on: boolean): SpellPick {
+  const schools = SPELL_SCHOOLS.filter((s) => (s === school ? on : pick.schools?.includes(s) === true));
+  return schools.length === 0
+    ? { kind: pick.kind, lists: pick.lists, level: pick.level, free_cast: pick.free_cast }
+    : { ...pick, schools };
 }
 
 /** Adds a class name's list, trimmed; blank or already present leaves the pick as it was. */

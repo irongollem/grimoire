@@ -117,6 +117,8 @@ export interface FeatureSpellInput {
   values: Readonly<Record<string, ChoiceValue>>;
   /** Whether a feature is a feat; everything else is a class or subclass feature. */
   isFeat: (featureId: string) => boolean;
+  /** The ability the character raised with a feat taken now, which a pick's `feat_ability_increase` casting ability means. */
+  featAbility?: (featureId: string) => AbilityKey | undefined;
   /**
    * Whether the class being levelled has a spellcasting progression (its definition
    * has a caster type or a slot table). The server refuses a class-source row on
@@ -169,7 +171,10 @@ export function featureSpellRows(input: FeatureSpellInput): { rows: SpellRow[]; 
       seen.add(spell_id);
       const uses = freeCast ? { uses_per_day: 1, uses_remaining: 1, resets_on: "long_rest" } : {};
       if (feat) {
-        rows.push({ spell_id, source_type: "feat", source_label: entry.featureName, is_prepared: false, ...uses });
+        // The pick casts with the ability its feat names, as the feat's fixed spells do (Fey Touched's chosen spell beside its misty step).
+        const ability = pick.casting_ability === "feat_ability_increase" ? input.featAbility?.(entry.featureId) : pick.casting_ability;
+        const casting = ability === "int" || ability === "wis" || ability === "cha" ? { casting_ability: ability } : {};
+        rows.push({ spell_id, source_type: "feat", source_label: entry.featureName, is_prepared: false, ...casting, ...uses });
       } else if (input.classHasSpellcasting) {
         rows.push({ spell_id, is_prepared: true, always_prepared: true, ...uses });
       } else {

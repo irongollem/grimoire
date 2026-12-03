@@ -4,7 +4,7 @@
 --
 -- Name: feature_spell_picks(uuid); Type: FUNCTION; Schema: private; Owner: -
 --
-CREATE FUNCTION private.feature_spell_picks(p_class_row uuid) RETURNS TABLE(spell_level integer, lists text[], picks integer)
+CREATE FUNCTION private.feature_spell_picks(p_class_row uuid) RETURNS TABLE(spell_level integer, lists text[], picks integer, any_list boolean, schools text[])
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $_$
@@ -31,6 +31,7 @@ CREATE FUNCTION private.feature_spell_picks(p_class_row uuid) RETURNS TABLE(spel
   counted as (
     select (choice -> 'pick' ->> 'level')::integer as spell_level,
            choice -> 'pick' -> 'lists' as lists,
+           choice -> 'pick' -> 'schools' as schools,
            case when jsonb_typeof(choice -> 'count' -> 'amount') = 'number'
                 then (choice -> 'count' ->> 'amount')::integer else 0 end as picks
       from spell_choices
@@ -39,6 +40,7 @@ CREATE FUNCTION private.feature_spell_picks(p_class_row uuid) RETURNS TABLE(spel
     select distinct on (feature_id, choice_index)
            (choice -> 'pick' ->> 'level')::integer,
            choice -> 'pick' -> 'lists',
+           choice -> 'pick' -> 'schools',
            coalesce((
              select case when jsonb_typeof(known.total) = 'number' then (known.total #>> '{}')::integer else 0 end
                from jsonb_each(case when jsonb_typeof(choice -> 'count' -> 'values') = 'object'
@@ -48,19 +50,24 @@ CREATE FUNCTION private.feature_spell_picks(p_class_row uuid) RETURNS TABLE(spel
       from spell_choices
      where choice -> 'count' ->> 'kind' = 'known'
   )
+  -- One row per pick, each with its own lists and schools. Pooled per spell level, two picks would admit a spell neither
+  -- does: "wizard list, divination" and "any list, enchantment" pooled say "any list, divination or enchantment", and a
+  -- cleric divination spell passes. The count check sums `picks` per level over these rows as it did over the pool.
   select counted.spell_level,
-         array(select distinct lower(list.name)
-                 from counted pooled, jsonb_array_elements_text(pooled.lists) list(name)
-                where pooled.spell_level = counted.spell_level),
-         sum(greatest(counted.picks, 0))::integer
-    from counted
-   group by counted.spell_level;
+         array(select distinct lower(list.name) from jsonb_array_elements_text(counted.lists) list(name)),
+         greatest(counted.picks, 0),
+         -- A pick with no lists takes a spell from any class's list (#1296).
+         jsonb_array_length(counted.lists) = 0,
+         -- A pick without schools takes any school (null); else only the schools it names.
+         case when jsonb_typeof(counted.schools) = 'array'
+              then array(select distinct lower(school.name) from jsonb_array_elements_text(counted.schools) school(name)) end
+    from counted;
 $_$;
 
 --
 -- Name: FUNCTION feature_spell_picks(p_class_row uuid); Type: COMMENT; Schema: private; Owner: -
 --
-COMMENT ON FUNCTION private.feature_spell_picks(p_class_row uuid) IS 'The always-prepared spell picks a class row''s class and subclass features grant by its level: per spell level, the lists (lower-cased) and how many. Read by validate_character_spell_source and validate_character_spell_limits (#1027).';
+COMMENT ON FUNCTION private.feature_spell_picks(p_class_row uuid) IS 'The always-prepared spell picks a class row''s class and subclass features grant by its level, one row per pick: its spell level, its lists (lower-cased), how many, whether it takes any class''s list, and the schools it allows (null: any). A spell must fit one pick; validate_character_spell_limits sums the picks per level (#1027, #1296).';
 
 --
 -- Name: FUNCTION feature_spell_picks(p_class_row uuid); Type: ACL; Schema: private; Owner: -

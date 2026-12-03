@@ -14,6 +14,7 @@ declare
   v_policy public.class_spellcasting_policies%rowtype;
   v_spell_level integer;
   v_spell_classes text[];
+  v_spell_school text;
   v_spell_slots jsonb;
   v_cantrips_known integer[];
   v_row jsonb;
@@ -34,8 +35,8 @@ begin
   v_subclass := private.subclass_casting(v_class.party_member_id, v_class.class_name, v_class.class_definition_kind,
       v_class.class_definition_id, v_class.subclass_definition_id);
 
-  select level, classes into v_spell_level, v_spell_classes from public.library_spells where id = new.spell_id;
-  if not found then select level, classes into v_spell_level, v_spell_classes from public.spells where id::text = new.spell_id; end if;
+  select level, classes, school into v_spell_level, v_spell_classes, v_spell_school from public.library_spells where id = new.spell_id;
+  if not found then select level, classes, school into v_spell_level, v_spell_classes, v_spell_school from public.spells where id::text = new.spell_id; end if;
   if not found then raise exception 'Spell does not exist'; end if;
   -- An always-prepared row skips the class list and every count, so it has to
   -- be one the server gave (a subclass grant) or one a class feature's spell
@@ -51,8 +52,10 @@ begin
      and not exists (
        select 1 from private.feature_spell_picks(new.source_class_id) pick
        where pick.spell_level = v_spell_level
-         and exists (select 1 from unnest(coalesce(v_spell_classes, '{}'::text[])) spell_class
-                     where lower(spell_class) = any (pick.lists))
+         and (pick.any_list
+              or exists (select 1 from unnest(coalesce(v_spell_classes, '{}'::text[])) spell_class
+                         where lower(spell_class) = any (pick.lists)))
+         and (pick.schools is null or lower(v_spell_school) = any (pick.schools))
      ) then
     raise exception 'No feature of this % lets it take % as an always-prepared spell', v_class.class_name, new.spell_id
       using errcode = '42501';

@@ -65,7 +65,7 @@
     <div v-else-if="choice.pick.kind === 'spell'" class="flex flex-col gap-3">
       <div class="flex flex-col gap-2">
         <p class="text-caption text-muted-foreground">
-          Spell lists to draw from. With several, a feat's variant (like Magic Initiate (Wizard)) picks one; otherwise the player may choose from all of them.
+          Spell lists to draw from. With several, a feat's variant (like Magic Initiate (Wizard)) picks one; otherwise the player may choose from all of them. Tick none for any class's list.
         </p>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
           <AppCheckbox
@@ -82,6 +82,19 @@
           <AppButton class="shrink-0" variant="outline" size="sm" :icon="IconAdd" icon-size="xs" label="Add list" :disabled="newList.trim() === ''" @click="addList" />
         </div>
       </div>
+      <div class="flex flex-col gap-2">
+        <p class="text-caption text-muted-foreground">Schools allowed (Fey Touched: divination and enchantment). Tick none for every school.</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
+          <AppCheckbox
+            v-for="s in SPELL_SCHOOLS"
+            :key="s"
+            :model-value="choice.pick.schools?.includes(s) === true"
+            :label="s.charAt(0).toUpperCase() + s.slice(1)"
+            label-role="caption"
+            @update:model-value="setPick(toggleSpellSchool(spellPick(), s, $event))"
+          />
+        </div>
+      </div>
       <MechField label="Spell level">
         <AppSelect :model-value="choice.pick.level" tone="card" size="body" weight="normal" block @update:model-value="setPick(setSpellLevel(spellPick(), Number($event)))">
           <option v-for="o in SPELL_LEVEL_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -94,6 +107,15 @@
         label-role="caption"
         @update:model-value="setPick({ ...spellPick(), free_cast: $event })"
       />
+      <MechField label="Casting ability" hint="What a picked spell is cast with (a feat's: the ability it raised).">
+        <AppSelect :model-value="choice.pick.casting_ability ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPickAbility($event)">
+          <option value="">Default</option>
+          <option value="feat_ability_increase">Ability increased by this feat</option>
+          <option value="int">Intelligence</option>
+          <option value="wis">Wisdom</option>
+          <option value="cha">Charisma</option>
+        </AppSelect>
+      </MechField>
     </div>
 
     <MechField v-else-if="choice.pick.kind === 'custom'" label="Options">
@@ -136,6 +158,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import { SKILLS } from "@/types/party.types";
+import { SPELL_SCHOOLS } from "@/types/spellSchools";
 import type { SkillKey } from "@/types/party.types";
 import {
   FEAT_CATEGORIES,
@@ -157,6 +180,7 @@ import {
   setSpellLevel,
   spellListChoices,
   toggleSpellList,
+  toggleSpellSchool,
 } from "./mechanicsDraft";
 import { numbersFromStrings, stringsFromNumbers } from "./byLevelRows";
 import ByLevelTable from "./ByLevelTable.vue";
@@ -208,6 +232,12 @@ function toggleCategory(category: FeatCategory, on: boolean) {
 }
 
 const newList = ref("");
+
+/** A spell pick's casting ability; Default removes the key. */
+function setPickAbility(value: string) {
+  const { casting_ability: _was, ...rest } = spellPick();
+  setPick(value === "int" || value === "wis" || value === "cha" || value === "feat_ability_increase" ? { ...rest, casting_ability: value } : rest);
+}
 
 /** The pick narrowed to spells; the spell sub-form only renders for one. */
 function spellPick(): Extract<ChoicePick, { kind: "spell" }> {
