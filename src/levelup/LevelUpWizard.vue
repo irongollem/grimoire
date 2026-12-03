@@ -396,7 +396,7 @@ const {
   classHasSpellcasting: computed(() =>
     classHasSpellcastingProgression(customClass.value ?? systemClass.value) || chosenCasting.value?.source === "subclass"),
   armorProficiencies: armorTraining,
-  tashasOn: computed(() => isRuleEffectivelyEnabled(campaignRulesData.value, "tashas_optional_features")),
+  alternativeFeaturesOn: computed(() => isRuleEffectivelyEnabled(campaignRulesData.value, "alternative_class_features")),
   values: choiceValues,
   swapPicks,
 });

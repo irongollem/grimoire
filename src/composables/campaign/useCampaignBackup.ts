@@ -34,6 +34,7 @@ import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeTrackerStateRows } from "@/lib/campaign/legacyTrackerState";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
+import { upgradeRuleKey } from "@/lib/campaign/legacyRuleKeys";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -883,7 +884,7 @@ export async function executeImport(
     await batchInsert(
       "campaign_rules",
       backup.campaign_rules.map((cr) => ({
-        ...cr,
+        ...upgradeRuleKey(cr),
         campaign_id: newCampaignId,
       })),
     );

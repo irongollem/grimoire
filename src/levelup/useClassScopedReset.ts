@@ -15,7 +15,7 @@ export interface ClassScopedSelectionRefs {
   selectedCantripIds: Ref<Set<string>>;
   /** Answers to this level's feature choices, by due key. */
   choiceValues: Ref<Record<string, unknown>>;
-  /** Tasha's swaps taken this level. */
+  /** Alternative class features taken this level. */
   swapPicks: Ref<Record<string, string>>;
   /** The first class's skill picks, from the list of the class they were picked in. */
   skillPicks: Ref<SkillKey[]>;

@@ -23,11 +23,13 @@ vi.mock("@/composables/rules/useClassDefinitionsByIds", () => ({
 }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => ruleOn }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: vi.fn() }) }));
+// The table's enabled books: none, so only the table's own alternative (with an owner) is offered.
+vi.mock("@/composables/library/useEnabledSources", () => ({ useLibrarySourceSlugs: () => ({ slugs: ref([]) }) }));
 vi.mock("@/composables/rules/useFeatures", () => ({
   useAllFeatures: () => ({
     data: ref([
       { id: "prim", name: "Primeval Awareness", kind: "feature", mechanics: {}, ruleset: "2014", conceptual_key: "primeval_awareness" },
-      { id: "natural", name: "Primal Awareness", kind: "feature", mechanics: { replaces: "primeval_awareness", replaces_class: "Ranger" } },
+      { id: "natural", name: "Primal Awareness", kind: "feature", user_id: "dm", source_document_key: null, mechanics: { replaces: "primeval_awareness", replaces_class: "Ranger" } },
     ]),
   }),
 }));

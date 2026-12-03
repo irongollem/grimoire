@@ -120,7 +120,10 @@ export const RIDER_TARGETS = [
   /** A melee weapon with the two-handed or versatile property, wielded with two hands (Great Weapon Fighting). */
   "melee_two_hands",
   "unarmed",
+  /** Any spell's attack or damage roll. */
   "spell",
+  /** A cantrip's attack or damage roll, never a levelled spell's (Potent Spellcasting, Blessed Strikes). */
+  "cantrip",
 ] as const;
 export type RiderTarget = (typeof RIDER_TARGETS)[number];
 
@@ -387,8 +390,8 @@ export type FeatureMechanics = {
   passive?: PassiveEffect[];
   /**
    * An optional feature that may be taken instead of another of the same
-   * class (Tasha's swaps), named by that feature's `conceptual_key`. Offered
-   * only when the table enables `tashas_optional_features`.
+   * class (an alternative class feature), named by that feature's `conceptual_key`. Offered
+   * only when the table enables `alternative_class_features`.
    */
   replaces?: string;
   /** The class whose feature `replaces` names: the same key exists on several classes (`fighting-style`). Set together with `replaces`. */

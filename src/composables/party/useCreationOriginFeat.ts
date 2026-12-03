@@ -55,7 +55,7 @@ export function useCreationOriginFeat(input: { f: CharacterFormState; finalScore
     canCastSpells: computed(() => false),
     classHasSpellcasting: computed(() => false),
     armorProficiencies: computed(() => armorTrainingOf([])),
-    tashasOn: computed(() => isRuleEffectivelyEnabled(campaignRulesData.value, "tashas_optional_features")),
+    alternativeFeaturesOn: computed(() => isRuleEffectivelyEnabled(campaignRulesData.value, "alternative_class_features")),
     values,
     swapPicks,
   });

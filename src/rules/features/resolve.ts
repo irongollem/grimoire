@@ -138,7 +138,8 @@ export type AttackShape =
       otherWeapon: boolean;
     }
   | { kind: "unarmed" }
-  | { kind: "spell" };
+  /** A spell's roll; `level` is the spell's own level, 0 for a cantrip (not the slot it was cast with). */
+  | { kind: "spell"; level: number };
 
 function targetMatches(target: DamageRider["applies_to"], attack: AttackShape): boolean {
   switch (target) {
@@ -162,6 +163,8 @@ function targetMatches(target: DamageRider["applies_to"], attack: AttackShape): 
       return attack.kind === "unarmed";
     case "spell":
       return attack.kind === "spell";
+    case "cantrip":
+      return attack.kind === "spell" && attack.level === 0;
   }
 }
 

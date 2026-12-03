@@ -13,7 +13,7 @@ import { FIGHTING_STYLES_2014, type FightingStyleOption } from "../../data/fight
 import { PACT_BOONS_2014 } from "../../data/pactBoons.ts";
 import type { GrantedFeature } from "./characterFeatures.ts";
 import { isClassGrant, storedPicks, swapKey, swapsOf } from "./characterFeatures.ts";
-import { parseFeatAbilityIncrease, parseFeatPrerequisites } from "./mechanics.ts";
+import { parseFeatAbilityIncrease, parseFeatPrerequisites, parseMechanics } from "./mechanics.ts";
 import type { ChoicePick, FeatureChoice, OptionSet } from "./mechanics.types.ts";
 import { applyAbilityIncrease, featPrerequisitesMet, type PrerequisiteCharacter } from "./prerequisites.ts";
 import { valueAtLevel, choicePicksDue } from "./resolve.ts";
@@ -86,7 +86,19 @@ export function choicesDue(input: ChoicesDueInput): DueChoice[] {
   return out;
 }
 
-// --- Tasha's swaps ---------------------------------------------------------
+// --- Alternative class features --------------------------------------------
+
+/**
+ * The alternative class features a table may offer, from every feature row the caller can read: a row that replaces
+ * another, which is the table's own (a DM's homebrew, offered whenever the rule is on) or comes from a book the table
+ * has enabled. An official row of a book the table has not enabled is never offered (#1296).
+ */
+export function swapCandidates(features: readonly ClassFeature[], enabledBooks: readonly string[]): ClassFeature[] {
+  return features
+    .map((f) => ({ ...f, mechanics: parseMechanics(f.mechanics).mechanics }))
+    .filter((f) => f.mechanics.replaces !== undefined)
+    .filter((f) => f.user_id !== null || (typeof f.source_document_key === "string" && enabledBooks.includes(f.source_document_key)));
+}
 
 export interface SwapOffer {
   /** The key under `feature_swaps`: `swapKey(class, conceptual key of the feature given up)`. */
@@ -106,7 +118,7 @@ export interface SwapsOfferedInput {
   toLevel: number;
   classChoices: Record<string, unknown>;
   optionalRuleOn: boolean;
-  /** The character's edition: the optional features are Tasha's, a 2014 book. */
+  /** The character's edition: alternative class features are a 2014 rule. */
   ruleset: RulesetKey;
 }
 

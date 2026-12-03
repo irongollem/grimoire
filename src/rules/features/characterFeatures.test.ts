@@ -162,7 +162,7 @@ describe("grantedFeatures", () => {
   });
 });
 
-describe("Tasha's swaps", () => {
+describe("alternative class feature swaps", () => {
   const prim = { ...feature("prim", "Primeval Awareness", {}), conceptual_key: "primeval_awareness" } as ClassFeature;
   const natural = feature("natural", "Primal Awareness", { replaces: "primeval_awareness" });
   const ranger = klass({ className: "Ranger", levels: 3, classMap: { "3": ["prim", "natural"] } });
@@ -227,6 +227,16 @@ describe("resourcePools", () => {
       6,
     );
     expect(resourcePools(g, ctx({}, 6))[0].max).toBe("unlimited");
+  });
+
+  // Fails if a ranger below 10th is shown "0 / 0 Tireless": Deft Explorer's uses are 0 until 10th level, so there is no pool to show yet.
+  it("a pool with no uses at this level is left out until a level gives it some", () => {
+    const deft = feature("deft", "Deft Explorer", {
+      uses: { key: "tireless", label: "Tireless", amount: { kind: "by_level", values: { "1": 0, "10": 4 } }, recharge: "long", pool: false },
+    });
+    const at = (level: number) => resourcePools(grant([deft], [klass({ className: "Ranger", levels: level, classMap: { "1": ["deft"] } })], level), ctx({}, level));
+    expect(at(9)).toEqual([]);
+    expect(at(10)[0]).toMatchObject({ key: "tireless", max: 4 });
   });
 
   it("a shared pool regains the larger short-rest amount of its sources", () => {

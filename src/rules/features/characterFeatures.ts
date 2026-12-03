@@ -175,7 +175,7 @@ export function featureIdsNeeded(
   }
   for (const id of featIdsOf(classChoices)) ids.add(id);
   for (const id of grantedFeatureIdsOf(classChoices)) ids.add(id);
-  // A Tasha's replacement sits in no class map, so its id is only known from the swap record.
+  // An alternative feature sits in no class map, so its id is only known from the swap record.
   for (const id of Object.values(swapsOf(classChoices))) ids.add(id);
   return [...ids];
 }
@@ -568,6 +568,8 @@ export function resourcePools(granted: GrantedFeature[], ctx: PoolContext): Reso
       proficiencyBonus: ctx.proficiencyBonus,
       abilityScores: ctx.abilityScores,
     });
+    // No uses yet at this level (Deft Explorer's Tireless before 10th): nothing to spend, so no pool to show as "0 / 0".
+    if (max === 0) continue;
     const recharge = rechargeAt(uses, classLevel);
     const regain = uses.short_rest_regain === undefined ? null : uses.short_rest_regain;
     const existing = pools.get(uses.key);

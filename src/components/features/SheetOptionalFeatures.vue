@@ -1,6 +1,6 @@
 <template>
-  <section v-if="show" class="rounded-lg border border-border bg-card overflow-hidden" aria-label="Optional class features">
-    <h3 class="px-4 py-2.5 border-b border-border text-eyebrow text-muted-foreground">Optional class features</h3>
+  <section v-if="show" class="rounded-lg border border-border bg-card overflow-hidden" aria-label="Alternative class features">
+    <h3 class="px-4 py-2.5 border-b border-border text-eyebrow text-muted-foreground">Alternative class features</h3>
     <ul class="divide-y divide-border">
       <li v-for="offer in available" :key="`take-${offer.replacedKey}`" class="px-4 py-2.5 flex items-center justify-between gap-3">
         <span class="text-body">{{ offer.replacementName }} <span class="text-muted-foreground">instead of {{ offer.replacedFeatureName }}</span></span>
@@ -23,14 +23,14 @@ import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinition
 import { supabase } from "@/lib/supabase";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
+import { useSwapCandidates } from "@/composables/rules/useSwapCandidates";
 import { useToast } from "@/composables/useToast";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
-import { parseMechanics } from "@/rules/features/mechanics";
 import { swapsAvailableOnSheet, swapsTakenOnSheet, withSwap } from "@/rules/features/levelUpChoices";
 import type { PartyMember } from "@/types/party.types";
 
 /**
- * Tasha's optional class features, adopted or given back from the sheet (#1286).
+ * Alternative class features, adopted or given back from the sheet (#1286).
  * Shown only to someone who may edit the character, when the table's rule is on
  * and the character plays the 2014 rules. Writes the same
  * `class_choices.feature_swaps` entry level-up writes.
@@ -42,20 +42,17 @@ const { member, granted, canWrite } = defineProps<{
 }>();
 
 const toast = useToast();
-const ruleOn = useIsRuleEnabled("tashas_optional_features");
-const { data: allFeatures } = useAllFeatures();
+const ruleOn = useIsRuleEnabled("alternative_class_features");
 const { mutateAsync: updateMember, isPending: pending } = useUpdatePartyMember();
 // The classes the character has, by id: a swap on a class of another edition than the table's still reads its name.
 const { data: characterClasses } = useCharacterClasses(computed(() => member.id));
 const { definitions } = useClassDefinitionsByIds(characterClasses);
 const classes = computed(() => [...definitions.value.system, ...definitions.value.custom]);
 
+// Every readable row for what is already taken, so a swap from a book since switched off can still be undone.
+const { data: allFeatures } = useAllFeatures();
 const features = computed(() => allFeatures.value ?? []);
-const candidates = computed(() =>
-  features.value
-    .map((f) => ({ ...f, mechanics: parseMechanics(f.mechanics).mechanics }))
-    .filter((f) => f.mechanics.replaces !== undefined),
-);
+const candidates = useSwapCandidates();
 
 const available = computed(() =>
   swapsAvailableOnSheet({

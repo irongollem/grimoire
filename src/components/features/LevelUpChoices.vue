@@ -17,9 +17,9 @@
       </p>
     </WizardStepCard>
 
-    <WizardStepCard v-if="swapOffers.length > 0" title="Optional class features">
+    <WizardStepCard v-if="swapOffers.length > 0" title="Alternative class features">
       <p class="text-caption text-muted-foreground">
-        Your table allows the optional features from Tasha's Cauldron of Everything. Each one takes the place of a feature you are gaining.
+        Your table allows alternative class features. Each one takes the place of a feature you are gaining.
       </p>
       <ul class="space-y-2">
         <li v-for="offer in swapOffers" :key="offer.replacedKey">
@@ -46,7 +46,7 @@ import { dueKey, entryComplete, initialChoiceValue, type ChoiceValue } from "./c
 const { due, swapOffers, context, featsById, featsAllowed = true, spellVariantFor } = defineProps<{
   /** Everything this level owes, from `choicesDue`. */
   due: DueChoice[];
-  /** Tasha's swaps on offer; empty when the table has not allowed them. */
+  /** Alternative class features on offer; empty when the table has not allowed them. */
   swapOffers: SwapOffer[];
   context: Omit<OptionContext, "existing">;
   featsById: ReadonlyMap<string, ClassFeature>;

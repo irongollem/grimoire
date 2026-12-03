@@ -80,16 +80,16 @@ registerOptionalRule({
   defaultEnabled: false,
 });
 
-// ── Tasha's Optional Class Features ───────────────────────────────────────────
+// ── Alternative class features ────────────────────────────────────────────────
 registerOptionalRule({
-  key: "tashas_optional_features",
-  name: "Optional Class Features",
+  key: "alternative_class_features",
+  name: "Alternative Class Features",
   summary:
-    "Let 2014 characters swap a class feature for an optional one you add in the Codex, at level up or later from the sheet.",
+    "Let 2014 characters swap a class feature for an alternative one, at level up or later from the sheet.",
   description:
-    "Tasha's Cauldron of Everything offers *optional* class features that a character may take **in place of** a default feature: Primal Awareness for Primeval Awareness, Favored Foe for Favored Enemy, Deft Explorer for Natural Explorer, and more.\n\n" +
-    "This rule is for **2014 characters** only; a 2024 character never sees these swaps. The swaps come from optional features **you add in the Codex**: an ability that *replaces* another feature of its class. None ship with the app.\n\n" +
-    "With the rule on, a character who may edit their sheet can take an optional feature instead of the feature it replaces at **Level Up**, or later from the **Features** tab of the character sheet, and can go back to the original there. Some of these features grant spells that are **always prepared and don't count against your prepared limit**, with any once-per-long-rest free casting tracked for you.\n\n" +
+    "Some class features have an *alternative* a character may take **in place of** the default: a ranger's Favored Foe instead of Favored Enemy, Deft Explorer instead of Natural Explorer, Primal Awareness instead of Primeval Awareness.\n\n" +
+    "This rule is for **2014 characters** only; a 2024 character never sees these swaps. The alternatives come from the **Grimoire Options** book, once you enable it in your campaign's sources, and from any ability **you add in the Codex** that *replaces* another feature of its class.\n\n" +
+    "With the rule on, a character who may edit their sheet can take an alternative instead of the feature it replaces at **Level Up**, or later from the **Features** tab of the character sheet, and can go back to the original there. Some of these features grant spells that are **always prepared and don't count against your prepared limit**, with any once-per-long-rest free casting tracked for you.\n\n" +
     "Leaving it off keeps every class on its default features.",
   dmOnly: true,
   defaultEnabled: false,

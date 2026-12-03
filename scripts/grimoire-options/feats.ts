@@ -15,10 +15,7 @@
  */
 import { pathToFileURL } from "node:url";
 import type { FeatAbilityIncrease, FeatPrerequisites, FeatureMechanics } from "../../src/rules/features/mechanics.types.ts";
-
-export const SOURCE_KEY = "grimoire-options";
-
-type Ruleset = "2014" | "2024";
+import { NOT_YET_HELD_SQL, PROVENANCE_SQL, SOURCE_KEY, descriptionOf, knownSpellsFunctionSql, q, qj, recordKey, spellId, type Ruleset } from "./rows.ts";
 
 export interface GrimoireFeat {
   key: string;
@@ -41,7 +38,6 @@ const LEVEL_FOUR = { text: "Level 4+", data: { level: 4 } as FeatPrerequisites }
 const FEAT = "feat_ability_increase" as const;
 
 /** The library's id of a spell in one edition. */
-const spellId = (slug: string, ruleset: Ruleset) => (ruleset === "2014" ? `srd_srd_${slug}` : `srd_srd_2024_${slug}`);
 
 export const FEATS: readonly GrimoireFeat[] = [
   {
@@ -330,25 +326,18 @@ const isPerRuleset = (v: object): boolean => Object.keys(v).length > 0 && Object
 /** One feat, one edition: the row as it is stored. */
 export function featRow(feat: GrimoireFeat, ruleset: Ruleset) {
   const benefits = Array.isArray(feat.benefits) ? feat.benefits : feat.benefits[ruleset];
-  const description = {
-    type: "doc",
-    content: [
-      { type: "paragraph", content: [{ type: "text", text: feat.intro }] },
-      { type: "bulletList", content: benefits.map((b) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: b }] }] })) },
-    ],
-  };
   const prerequisite = feat.prerequisite?.[ruleset];
   return {
     name: feat.name,
     ruleset,
     conceptual_key: feat.key,
-    source_record_key: `${SOURCE_KEY}_${feat.key}_${ruleset}`,
+    source_record_key: recordKey(feat.key, ruleset),
     feat_category: ruleset === "2024" ? (feat.category ?? "general") : null,
     prerequisite: prerequisite?.text ?? null,
     prerequisites: prerequisite !== undefined && Object.keys(prerequisite.data).length > 0 ? prerequisite.data : null,
     ability_increase: perRuleset(feat.abilityIncrease, ruleset, (v) => isPerRuleset(v) && !("abilities" in v)) ?? null,
     mechanics: perRuleset(feat.mechanics, ruleset, isPerRuleset) ?? {},
-    description: JSON.stringify(description),
+    description: descriptionOf(feat.intro, benefits),
   };
 }
 
@@ -356,36 +345,20 @@ export function allRows() {
   return FEATS.flatMap((f) => f.rulesets.map((r) => featRow(f, r)));
 }
 
-const q = (s: string): string => `'${s.replace(/'/g, "''")}'`;
-const qj = (v: unknown): string => (v === null ? "null" : `${q(JSON.stringify(v))}::jsonb`);
 
 export function featsSql(): string {
   const values = allRows()
     .map((r) => `  (${q(r.name)}, ${q(r.ruleset)}, ${q(r.conceptual_key)}, ${q(r.source_record_key)}, ${r.feat_category === null ? "null" : q(r.feat_category)}, ${r.prerequisite === null ? "null" : q(r.prerequisite)}, ${qj(r.prerequisites)}, ${qj(r.ability_increase)}, ${qj(r.mechanics)}, ${q(r.description)})`)
     .join(",\n");
-  return `-- A spell a feat grants outright is named by its library id, which a database without the library (a fresh replay, CI) lacks:
--- such a grant is left out rather than written dangling (supabase/checks/content_integrity.sql). Production has every one.
-create function pg_temp.known_spells(m jsonb) returns jsonb language sql stable as $$
-  select case
-    when jsonb_typeof(m #> '{grants,spells}') is distinct from 'array' then m
-    else coalesce(
-      (select jsonb_set(m, '{grants,spells}', jsonb_agg(g.value order by g.ordinality))
-         from jsonb_array_elements(m #> '{grants,spells}') with ordinality g
-        where exists (select 1 from public.library_spells s where s.id = g.value ->> 'spell_id')
-       having count(*) > 0),
-      m #- '{grants,spells}')
-  end
-$$;
-
+  return `${knownSpellsFunctionSql("create")}
 insert into public.class_features
   (name, kind, ruleset, conceptual_key, source, source_document_key, source_record_key, feat_category, prerequisite, prerequisites, ability_increase, mechanics, description, repeatable, provenance)
 select v.name, 'feat', v.ruleset, v.conceptual_key, '${SOURCE_KEY}', '${SOURCE_KEY}', v.source_record_key, v.feat_category, v.prerequisite, v.prerequisites, v.ability_increase, pg_temp.known_spells(v.mechanics), v.description, false,
-       jsonb_build_object('document', jsonb_build_object('key', '${SOURCE_KEY}', 'publisher', jsonb_build_object('name', 'Dungeon Grimoire')))
+       ${PROVENANCE_SQL}
   from (values
 ${values}
   ) as v(name, ruleset, conceptual_key, source_record_key, feat_category, prerequisite, prerequisites, ability_increase, mechanics, description)
- where not exists (select 1 from public.class_features f
-                    where f.user_id is null and f.source_document_key = '${SOURCE_KEY}' and f.source_record_key = v.source_record_key);
+${NOT_YET_HELD_SQL}
 `;
 }
 
