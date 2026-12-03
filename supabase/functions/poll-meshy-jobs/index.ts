@@ -407,18 +407,30 @@ serve(withCors(async (req: Request) => {
     const leaseUntil = new Date(Date.now() + POLL_LEASE_MS).toISOString();
     // Re-check both the state and expired/no lease inside the UPDATE. This is
     // the atomic claim that makes concurrent cron HTTP calls safe.
-    const { data: claimed } = await admin
+    //
+    // Counted, then read back by lease: PostgREST applies a mutation's `or`
+    // filter a second time to the rows it returns, so a `.select()` here checks
+    // `poll_lease_until` against the lease just written, never matches, and every
+    // claim reads as lost. Plain filters (`eq`, `in`) are not re-applied.
+    const { count: won, error: claimError } = await admin
       .from("minis")
       // `polled_at` is the liveness signal private.sweep_stranded_minis() reads
       // (#771). It must be written here and nowhere else: the sweep never touches
       // it, so its staleness means "no poller looked at this row", which is exactly
       // what `updated_at` cannot say once the sweep starts writing to the row too.
-      .update({ poll_lease_id: leaseId, poll_lease_until: leaseUntil, poll_last_error: null, polled_at: nowIso })
+      .update({ poll_lease_id: leaseId, poll_lease_until: leaseUntil, poll_last_error: null, polled_at: nowIso }, { count: "exact" })
       .eq("id", candidate.id)
       .in("status", ["sculpting", "downloading"])
-      .or(`poll_lease_until.is.null,poll_lease_until.lt.${nowIso}`)
+      .or(`poll_lease_until.is.null,poll_lease_until.lt.${nowIso}`);
+    if (claimError) throw claimError;
+    if (won !== 1) continue;
+    const { data: claimed, error: readError } = await admin
+      .from("minis")
       .select("id, user_id, format, status, meshy_task_id, glb_path, reservation_ids, credits_spent, sculpt_count, scale_mm, updated_at, sculpt_started_at, download_started_at, poll_lease_id, poll_lease_until, poll_last_error")
+      .eq("id", candidate.id)
+      .eq("poll_lease_id", leaseId)
       .maybeSingle();
+    if (readError) throw readError;
     if (!claimed) continue;
     const mini = claimed as MiniRow;
     try {

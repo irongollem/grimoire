@@ -101,17 +101,21 @@ const turnRun: AgentTurnDeps["turnRun"] = {
   pollMs: STOP_POLL_MS,
   // One conditional write, so two turns sent at once cannot both claim the sitting; a mark older than the stale
   // limit is a turn that died and is taken over. Also clears a Stop left over from the turn before.
+  //
+  // Counted, never `.select()`ed: PostgREST applies a mutation's filters a second time to the rows it returns, so
+  // the `or` on `turn_started_at` is checked again against the value just written. With `.select("id")` that column
+  // is not in the returned rows and every claim failed with 42703; with it selected, the row just claimed no longer
+  // matches and the claim read as refused while the sitting stayed marked. The count is of rows the update touched.
   async begin(sessionId) {
     const now = new Date();
     const staleBefore = new Date(now.getTime() - TURN_STALE_MS).toISOString();
-    const { data, error } = await admin
+    const { count, error } = await admin
       .from("agent_sessions")
-      .update({ turn_started_at: now.toISOString(), stop_requested_at: null })
+      .update({ turn_started_at: now.toISOString(), stop_requested_at: null }, { count: "exact" })
       .eq("id", sessionId)
-      .or(`turn_started_at.is.null,turn_started_at.lt.${staleBefore}`)
-      .select("id");
+      .or(`turn_started_at.is.null,turn_started_at.lt.${staleBefore}`);
     if (error) throw error;
-    return (data ?? []).length > 0;
+    return count === 1;
   },
   async end(sessionId) {
     const { error } = await admin.from("agent_sessions").update({ turn_started_at: null }).eq("id", sessionId);
