@@ -8,6 +8,7 @@ import {
   sceneSection,
   trimScene,
   NO_MAP_LINE,
+  NONE_OF_ITS_PEOPLE,
   type SceneView,
 } from "./scene";
 
@@ -49,8 +50,12 @@ describe("sceneSection", () => {
     expect(sceneSection(trimScene(view({ hasMap: true })))).not.toContain("no map");
   });
 
-  it("tells the narrator an empty room is empty", () => {
-    expect(sceneSection(trimScene(view()))).toContain("Nobody with a record is here.");
+  // 3 Dec 2026: "Nobody with a record is here." made the narrator tell a room with the party in it as empty.
+  it("says an empty place has none of its own people, and leaves the party in it", () => {
+    const empty = sceneSection(trimScene(view()));
+    expect(empty).toContain(NONE_OF_ITS_PEOPLE);
+    expect(empty).not.toMatch(/nobody (with a record )?is here/i);
+    expect(sceneSection(trimScene(view({ characters: [{ id: ID, name: "Comfit", occupation: "keeper" }] })))).not.toContain(NONE_OF_ITS_PEOPLE);
   });
 
   it("shows a disguised character under the name it is given, never another", () => {

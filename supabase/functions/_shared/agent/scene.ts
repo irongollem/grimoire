@@ -100,6 +100,13 @@ const HEADING = "## Where the party is";
 /** Said only where there is no map, so the narrator knows `make_map` exists for this place. */
 export const NO_MAP_LINE = "This place has no map yet; make_map can draw one when the party explores it.";
 
+/**
+ * What an empty place says. "Nobody with a record is here" read as "nobody is here" to Haiku 5.5, which then narrated
+ * an empty room with the whole party standing in it (3 Dec 2026 trial): the party is in its own section, so this line
+ * must not seem to contradict it.
+ */
+export const NONE_OF_ITS_PEOPLE = "None of this place's own people are here. That says nothing of the party, who are with the player's character.";
+
 /** The block of the system text that says where the party is. */
 export function sceneSection(scene: TrimmedScene | null): string {
   if (!scene) {
@@ -111,7 +118,7 @@ export function sceneSection(scene: TrimmedScene | null): string {
 
   lines.push("");
   if (scene.characters.length === 0 && scene.moreCharacters === 0) {
-    lines.push("Nobody with a record is here.");
+    lines.push(NONE_OF_ITS_PEOPLE);
   } else {
     lines.push("Characters here (speaker_id is the id):");
     for (const c of scene.characters) lines.push(`- ${c.name}${c.occupation ? `, ${c.occupation}` : ""}, id ${c.id}`);
@@ -157,7 +164,7 @@ export function sceneResult(scene: TrimmedScene): string {
     places_beside: scene.beside.length > 0 ? scene.beside : undefined,
     characters_here: scene.characters,
     more_characters: scene.moreCharacters > 0 ? scene.moreCharacters : undefined,
-    nobody_here: scene.characters.length === 0 && scene.moreCharacters === 0 ? true : undefined,
+    none_of_its_people_here: scene.characters.length === 0 && scene.moreCharacters === 0 ? true : undefined,
     places_inside: scene.places,
     more_places: scene.morePlaces > 0 ? scene.morePlaces : undefined,
   });
