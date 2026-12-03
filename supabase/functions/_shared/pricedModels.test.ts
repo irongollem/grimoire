@@ -20,6 +20,10 @@ const MODEL_LITERAL = /"((?:gpt|gemini|claude|lyria|text-embedding)-[a-z0-9.-]+)
 const NOT_A_MODEL = new Map([
   ["gpt-5.6", "isOpenAiReasoningModel: family for reasoning_effort"],
   ["gpt-6", "isOpenAiReasoningModel: family for reasoning_effort"],
+  ["gpt-6.1", "isOpenAiReasoningModel: family for reasoning_effort"],
+  ["claude-haiku-5-5", "isAnthropicEffortModel / canAnthropicSkipThinking: family for output_config.effort and thinking"],
+  ["claude-sonnet-5-5", "isAnthropicEffortModel: family for output_config.effort"],
+  ["claude-opus-5-5", "isAnthropicEffortModel: family for output_config.effort"],
   ["gpt-image-2.5", "isFlexibleOpenAiModel: family prefix for output sizes"],
   ["gpt-image-2.6", "isFlexibleOpenAiModel: family prefix for output sizes"],
 ]);

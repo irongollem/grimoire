@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
-import { isFlexibleOpenAiModel } from "./platformModels.ts";
+import { isFlexibleOpenAiModel, isOpenAiReasoningModel } from "./platformModels.ts";
 
 describe("isFlexibleOpenAiModel", () => {
   it("treats the gpt-image-2.5 and 2.6 families as flexible", () => {
@@ -16,6 +16,19 @@ describe("isFlexibleOpenAiModel", () => {
     expect(isFlexibleOpenAiModel("gpt-image-1")).toBe(false);
     expect(isFlexibleOpenAiModel("gpt-image-1.5")).toBe(false);
     expect(isFlexibleOpenAiModel("gpt-image-3")).toBe(false);
+  });
+});
+
+// gpt-6.1-terra is not "gpt-6-" anything, so without its own family it was sent no effort and thought at OpenAI's
+// default, medium: slower and dearer than the low the table asks of every other model (3 Dec 2026 trial).
+describe("isOpenAiReasoningModel", () => {
+  it("takes gpt-6.1 as a family of its own, so Terra is sent an effort", () => {
+    expect(isOpenAiReasoningModel("gpt-6.1-terra")).toBe(true);
+    expect(isOpenAiReasoningModel("gpt-6.1")).toBe(true);
+  });
+
+  it("matches a family by its whole name, never a longer number that starts the same", () => {
+    expect(isOpenAiReasoningModel("gpt-6.10-terra")).toBe(false);
   });
 });
 

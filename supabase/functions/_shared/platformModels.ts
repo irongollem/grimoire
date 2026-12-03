@@ -73,7 +73,7 @@ export const KNOWN_EMBEDDING_MODELS: Record<string, string[]> = {
  * or "gpt-60" is not in one. gpt-6 defaults to medium effort when none is sent,
  * which costs more tokens than the platform's text needs, so callers send low.
  */
-const OPENAI_REASONING_FAMILIES = ["gpt-5.6", "gpt-6"];
+const OPENAI_REASONING_FAMILIES = ["gpt-5.6", "gpt-6", "gpt-6.1"];
 
 /**
  * OpenAI families that accept an arbitrary image size (per OpenAI's
