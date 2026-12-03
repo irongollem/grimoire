@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 
 /**
- * A backup or bundle written before #1296 wave 3 (migration 20261203100645) names a character's Artificer infusions:
+ * A backup or bundle written before #1296 wave 3 (migration 20261203145401) names a character's Artificer infusions:
  * `class_choices.infusions_known` holds infusion names and `active_infusions` holds `{ name, inv_item_id }`. The
  * infusions are now feature rows in the Grimoire System book, and both hold row ids (`{ feature_id, inv_item_id }`).
  * The rows get an id of their own in each database, so the names are looked up where the file is restored, the way
