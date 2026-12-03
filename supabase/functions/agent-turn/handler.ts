@@ -24,7 +24,7 @@ import type { HazardRules } from "../_shared/agent/hazard.ts";
 import type { CanonCheckMaterial } from "../_shared/agent/canonCheck.ts";
 import { runTurn } from "../_shared/agent/turn.ts";
 import { unknownNames, unknownNamesHint } from "../_shared/agent/nameCheck.ts";
-import { flaggedForRoll, isJudgedForRoll, lastNarratorText, ROLL_RULING, rollCheckRequest } from "../_shared/agent/rollCheck.ts";
+import { flaggedMove, isJudgedForRoll, lastNarratorText, type MoveFlags, ROLL_RULING, rollCheckRequest, THING_RULING } from "../_shared/agent/rollCheck.ts";
 import { makeTurnTools } from "./turnTools.ts";
 import { narrationGate, NARRATION_JUDGE_LIMIT_MS, type NarrationGate } from "./narration.ts";
 import { AFTERMATH_TEXT, foeLineText, helperTurnText, OPENING_TEXT, playerText } from "./turnBody.ts";
@@ -203,13 +203,13 @@ export async function beginTurn(input: {
           answersRoll: scored !== null || pendingRoll !== null,
           fightRunning,
         });
-        const rollNeed: Promise<number | null> = judgedForRoll
-          ? flaggedForRoll({
+        const moveFlags: Promise<MoveFlags> = judgedForRoll
+          ? flaggedMove({
             judge: deps.judgeNarration,
             request: rollCheckRequest({ mode: body.mode, message: body.message, scene: lastNarratorText(history) }),
             limitMs: NARRATION_JUDGE_LIMIT_MS,
           })
-          : Promise.resolve(null);
+          : Promise.resolve({ roll: null, thing: null });
         // A name last turn's narration used that the campaign has no record of (#1021): found while the secrets load, in
         // code and then by the judge, under the same limit, and never in a fight, whose names the fight holds.
         const unknown: Promise<string[]> = fightRunning
@@ -258,7 +258,8 @@ export async function beginTurn(input: {
         const foe = foeAsked === undefined || !fightRunning
           ? undefined
           : fights.fight!.fighters.find((f) => f.side === "enemy" && f.hp > 0 && f.name === foeAsked.name);
-        const rollFlagged = await rollNeed;
+        const flags = await moveFlags;
+        const rollFlagged = flags.roll;
         const unnamed = await unknown;
         // A count, never the names: they are the story's own text.
         if (unnamed.length > 0) console.warn(`agent-turn: the narration named ${unnamed.length} character(s) or place(s) the campaign has no record of.`);
@@ -280,6 +281,7 @@ export async function beginTurn(input: {
             body.foeLine === undefined ? null : foe !== undefined ? foeLineText(foe.name, body.foeLine.moment) : "A turn in the fight passes with nothing to tell. Write nothing.",
             body.message === "" ? null : playerText(body.mode, body.message),
             // Beside the words it rules on: at the end of the state it was read as a hint and passed over.
+            body.message === "" || flags.thing === null ? null : THING_RULING,
             body.message === "" || rollFlagged === null ? null : ROLL_RULING,
           ].filter((part): part is string => part !== null).join("\n\n"),
           ...(body.message === "" ? {} : { player: { kind: body.mode, text: body.message } }),

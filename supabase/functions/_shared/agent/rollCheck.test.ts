@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JudgeRequest, JudgeResult } from "../typesafe";
-import { flaggedForRoll, isJudgedForRoll, lastNarratorText, needsRoll, rollCheckRequest, ROLL_NEEDED_MIN, SCENE_MAX_CHARS } from "./rollCheck";
+import { flaggedMove, isJudgedForRoll, lastNarratorText, needsRoll, rollCheckRequest, ROLL_NEEDED_MIN, SCENE_MAX_CHARS, THING_CLAIMED_MIN } from "./rollCheck";
 import type { AgentMessage } from "./types";
 
 const answer = (noul: number | null): JudgeResult => ({
@@ -48,9 +48,17 @@ describe("the request", () => {
   });
 });
 
-describe("flaggedForRoll", () => {
+describe("flaggedMove", () => {
   const request: JudgeRequest = rollCheckRequest({ mode: "do", message: "I climb the wall.", scene: "" });
-  const run = (judge: ((r: JudgeRequest) => Promise<JudgeResult>) | null, limitMs = 50) => flaggedForRoll({ judge, request, limitMs });
+  const run = async (judge: ((r: JudgeRequest) => Promise<JudgeResult>) | null, limitMs = 50) => (await flaggedMove({ judge, request, limitMs })).roll;
+  const thingOf = async (noul: number) =>
+    (await flaggedMove({ judge: async () => ({ model: "jev-1", inputTokens: 1, answers: { thing: { type: "noul", noul } } }), request, limitMs: 50 })).thing;
+
+  // Bug caught: a claimed thing never flagged (the ruling never sent), or flagged a hair under the measured line.
+  it("flags a thing of the character's at the threshold and not just under it, apart from the roll", async () => {
+    expect(await thingOf(THING_CLAIMED_MIN)).toBe(THING_CLAIMED_MIN);
+    expect(await thingOf(THING_CLAIMED_MIN - 0.01)).toBeNull();
+  });
 
   it("flags at the threshold and not just under it", async () => {
     expect(await run(async () => answer(ROLL_NEEDED_MIN))).toBe(ROLL_NEEDED_MIN);

@@ -6,7 +6,7 @@
  * out from the price and calibration below: input is free and output costs 10 USD per million tokens, a credit is
  * worth 0.01 USD at margin 1, so 600 output tokens are 0.006 USD, which is 0.6 credits.
  */
-import { ROLL_RULING } from "../_shared/agent/rollCheck";
+import { ROLL_RULING, THING_RULING } from "../_shared/agent/rollCheck";
 import { unknownNamesHint } from "../_shared/agent/nameCheck";
 import type { AgentProvider } from "../_shared/agent/providerIo";
 import type { Companion } from "../_shared/agent/companions";
@@ -4947,6 +4947,20 @@ describe("the roll check", () => {
     await play(h, { body: PICK, rollCheck: true });
     expect(told(h)).toContain(ROLL_RULING);
     expect(told(h).indexOf(ROLL_RULING)).toBeGreaterThan(told(h).indexOf(PICK.message));
+  });
+
+  // Bug caught (rerun, 3 Dec 2026): offered a honey cake Chicory did not carry, the narrator called Crumb first and
+  // he took it; the rule for a claimed thing sat in the state, far from the offer.
+  it("rules that a claimed thing is settled first, right after the player's words, only when the judge flags one", async () => {
+    const thingJudge = (noul: number) => async (): Promise<JudgeResult> => ({ model: "jev-1", inputTokens: 5, answers: { thing: { type: "noul", noul } } });
+    const h = played([step(10)]);
+    h.deps.judgeNarration = thingJudge(0.9);
+    await play(h, { body: PICK, rollCheck: true });
+    expect(told(h).indexOf(THING_RULING)).toBeGreaterThan(told(h).indexOf(PICK.message));
+    const quiet = played([step(10)]);
+    quiet.deps.judgeNarration = thingJudge(0.1);
+    await play(quiet, { body: PICK, rollCheck: true });
+    expect(told(quiet)).not.toContain(THING_RULING);
   });
 
   it("adds no hint below the threshold, or without an answer, or without a judge", async () => {
