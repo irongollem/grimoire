@@ -87,6 +87,30 @@ export function isOpenAiReasoningModel(model: string): boolean {
 }
 
 /**
+ * Anthropic families that think unless told otherwise and take an effort (`output_config.effort`), per Anthropic's
+ * model notes (Dec 2026). Left alone they think at medium (Haiku 5.5, Opus 5.5) or high (Sonnet 5.5), well above the
+ * "low" the OpenAI narrator runs at, so the table must say. Haiku 4.5 is in none: it thinks only when asked and
+ * refuses an effort.
+ */
+const ANTHROPIC_EFFORT_FAMILIES = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
+
+/**
+ * Of those, the families that accept `thinking: { type: "disabled" }` (at effort high or below), so a character's
+ * quick line can skip thinking as an OpenAI one does at effort "none". Sonnet 5.5 and Opus 5.5 answer 400 to it.
+ */
+const ANTHROPIC_SKIP_THINKING_FAMILIES = ["claude-haiku-5-5"];
+
+const inFamily = (families: readonly string[], model: string) => families.some((family) => model === family || model.startsWith(`${family}-`));
+
+export function isAnthropicEffortModel(model: string): boolean {
+  return inFamily(ANTHROPIC_EFFORT_FAMILIES, model);
+}
+
+export function canAnthropicSkipThinking(model: string): boolean {
+  return inFamily(ANTHROPIC_SKIP_THINKING_FAMILIES, model);
+}
+
+/**
  * Whether an OpenAI image model accepts an arbitrary output size.
  * `style-map/index.ts` uses this to reject a flexible-sized upload before it
  * reaches a model that would refuse it: the client always sends a

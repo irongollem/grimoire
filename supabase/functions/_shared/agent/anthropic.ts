@@ -1,6 +1,7 @@
 // The Anthropic adapter for the agent runtime (#1205): Messages API, always streamed, with tool calling and
 // prompt caching on the stable prefix (tools, then system). Raw fetch like `textGen.ts`.
 
+import { canAnthropicSkipThinking, isAnthropicEffortModel } from "../platformModels.ts";
 import { type AdapterDeps, parseEventJson, parseToolInput, runStream } from "./providerHttp.ts";
 import {
   AgentProviderError,
@@ -50,7 +51,22 @@ const STOPS: Record<string, AgentStop> = {
   pause_turn: "other",
 };
 
-type Slot = { kind: "text"; text: string } | { kind: "tool"; id: string; name: string; json: string } | { kind: "skip" };
+type Slot =
+  | { kind: "text"; text: string }
+  | { kind: "tool"; id: string; name: string; json: string }
+  | { kind: "thinking"; block: WireBlock }
+  | { kind: "skip" };
+
+/**
+ * How hard the model thinks, matched to the OpenAI adapter (`openai.ts` reasoningParams): "low" for the narrator,
+ * and no thinking for a `quick` call (a character's line) where the model allows it. A model outside the effort
+ * families is sent nothing: Haiku 4.5 refuses an effort.
+ */
+function thinkingParams(model: string, quick: boolean): Record<string, unknown> {
+  if (!isAnthropicEffortModel(model)) return {};
+  if (quick && canAnthropicSkipThinking(model)) return { thinking: { type: "disabled" }, output_config: { effort: "low" } };
+  return { output_config: { effort: "low" } };
+}
 
 export function anthropicModel(apiKey: string, model: string, deps: AdapterDeps = {}): CallModel {
   return async (request: ModelRequest) => {
@@ -58,6 +74,7 @@ export function anthropicModel(apiKey: string, model: string, deps: AdapterDeps 
       model,
       max_tokens: request.maxOutputTokens,
       stream: true,
+      ...thinkingParams(model, request.quick === true),
       // The cache breakpoint on the last tool and on the system block makes tools plus system one cached prefix.
       // Nothing that changes between calls may come before them.
       ...(request.system !== ""
@@ -118,20 +135,28 @@ export function anthropicModel(apiKey: string, model: string, deps: AdapterDeps 
                 }
               } else if (block.type === "tool_use") {
                 slots.set(index, { kind: "tool", id: block.id ?? "", name: block.name ?? "", json: "" });
+              } else if (block.type === "thinking" || block.type === "redacted_thinking") {
+                // Kept whole and handed back unchanged on the turn's next call, so the model keeps its own reasoning
+                // across its tool calls, as the OpenAI adapter does with a reasoning item.
+                slots.set(index, { kind: "thinking", block: { ...(block as WireBlock) } });
               } else {
-                // Thinking and server-tool blocks are not enabled here; if one shows up it is ignored.
+                // Server-tool blocks are not enabled here; if one shows up it is ignored.
                 slots.set(index, { kind: "skip" });
               }
               break;
             }
             case "content_block_delta": {
               const slot = slots.get(event.index as number);
-              const delta = event.delta as { type?: string; text?: string; partial_json?: string };
+              const delta = event.delta as { type?: string; text?: string; partial_json?: string; thinking?: string; signature?: string };
               if (slot?.kind === "text" && delta.type === "text_delta" && delta.text) {
                 slot.text += delta.text;
                 request.onText?.(delta.text);
               } else if (slot?.kind === "tool" && delta.type === "input_json_delta" && delta.partial_json) {
                 slot.json += delta.partial_json;
+              } else if (slot?.kind === "thinking" && delta.type === "thinking_delta" && delta.thinking) {
+                slot.block.thinking = `${slot.block.thinking ?? ""}${delta.thinking}`;
+              } else if (slot?.kind === "thinking" && delta.type === "signature_delta" && delta.signature) {
+                slot.block.signature = `${slot.block.signature ?? ""}${delta.signature}`;
               }
               break;
             }
@@ -169,7 +194,8 @@ export function anthropicModel(apiKey: string, model: string, deps: AdapterDeps 
 
         const blocks: AgentBlock[] = [];
         for (const [, slot] of [...slots.entries()].sort((a, b) => a[0] - b[0])) {
-          if (slot.kind === "text" && slot.text !== "") blocks.push({ type: "text", text: slot.text });
+          if (slot.kind === "thinking") blocks.push({ type: "opaque", provider: PROVIDER, data: slot.block });
+          else if (slot.kind === "text" && slot.text !== "") blocks.push({ type: "text", text: slot.text });
           else if (slot.kind === "tool") {
             const input = parseToolInput(slot.json);
             // A call that cannot be run (cut off, or not an object) is not offered to the loop.

@@ -107,6 +107,52 @@ describe("anthropicModel", () => {
     await expect(anthropicModel("k", "m", { fetch: fakeFetch(() => sseResponse(s)).fetch })(base)).rejects.toMatchObject({ retryable: true });
   });
 
+  // A model that thinks by default thinks at its own default effort unless told: Haiku 5.5 ran the table at medium,
+  // against the "low" the OpenAI narrator runs at, and thought before every character's line (3 Dec 2026 trial).
+  describe("how hard the model thinks", () => {
+    const sent = async (model: string, quick: boolean) => {
+      const { fetch, calls } = fakeFetch(() => sseResponse(start() + end("end_turn")));
+      await anthropicModel("k", model, { fetch })({ ...base, quick });
+      return { thinking: calls[0].body.thinking, outputConfig: calls[0].body.output_config };
+    };
+
+    it("asks Haiku 5.5's narrator for low effort, and lets a character's quick line skip thinking", async () => {
+      expect(await sent("claude-haiku-5-5", false)).toEqual({ thinking: undefined, outputConfig: { effort: "low" } });
+      expect(await sent("claude-haiku-5-5", true)).toEqual({ thinking: { type: "disabled" }, outputConfig: { effort: "low" } });
+    });
+
+    it("never sends Sonnet 5.5 a disabled thinking, which it refuses with a 400", async () => {
+      expect(await sent("claude-sonnet-5-5", true)).toEqual({ thinking: undefined, outputConfig: { effort: "low" } });
+    });
+
+    it("sends Haiku 4.5 no effort, which it refuses", async () => {
+      expect(await sent("claude-haiku-4-5", true)).toEqual({ thinking: undefined, outputConfig: undefined });
+    });
+  });
+
+  // Dropped, the model lost its own reasoning between the tool calls of one turn; the OpenAI adapter carries its
+  // reasoning item the same way.
+  it("hands a thinking block back whole, signature included, ahead of the call it led to", async () => {
+    const s = start() +
+      blockStart(0, { type: "thinking", thinking: "", signature: "" }) + delta(0, { type: "thinking_delta", thinking: "Crumb is " }) + delta(0, { type: "thinking_delta", thinking: "in danger." }) + delta(0, { type: "signature_delta", signature: "SIG" }) + stopBlock(0) +
+      blockStart(1, { type: "redacted_thinking", data: "REDACTED" }) + stopBlock(1) +
+      blockStart(2, { type: "tool_use", id: "tu_1", name: "speak", input: {} }) + delta(2, { type: "input_json_delta", partial_json: "{}" }) + stopBlock(2) +
+      end("tool_use");
+    const step = await anthropicModel("k", "claude-haiku-5-5", { fetch: fakeFetch(() => sseResponse(s, 7)).fetch })(base);
+
+    const { fetch, calls } = fakeFetch(() => sseResponse(start() + end("end_turn")));
+    await anthropicModel("k", "claude-haiku-5-5", { fetch })({
+      ...base,
+      messages: [...base.messages, { role: "assistant", blocks: step.blocks }, { role: "user", blocks: [{ type: "tool_result", callId: "tu_1", content: "ok", isError: false }] }],
+    });
+    const replayed = (calls[0].body.messages as { content: Record<string, unknown>[] }[])[1].content;
+    expect(replayed).toEqual([
+      { type: "thinking", thinking: "Crumb is in danger.", signature: "SIG" },
+      { type: "redacted_thinking", data: "REDACTED" },
+      { type: "tool_use", id: "tu_1", name: "speak", input: {} },
+    ]);
+  });
+
   it("surfaces a mid-stream overloaded error as retryable with its message", async () => {
     const s = start() + named("error", { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
     await expect(anthropicModel("k", "m", { fetch: fakeFetch(() => sseResponse(s)).fetch })(base)).rejects.toMatchObject({ retryable: true, message: "Overloaded" });
