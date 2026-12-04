@@ -7,12 +7,13 @@ export const WAY_KIND_LABELS: Record<WayKind, string> = {
   vehicle: "Pulled or rolled",
   water: "Boat or ship",
   air: "Flies",
+  space: "Spelljamming ship",
 };
 
 export const WAY_KINDS = Object.keys(WAY_KIND_LABELS) as WayKind[];
 
 /** A kind whose crew can keep going through the night. */
-export const canTravelThroughTheNight = (kind: WayKind): boolean => kind === "water" || kind === "air";
+export const canTravelThroughTheNight = (kind: WayKind): boolean => kind === "water" || kind === "air" || kind === "space";
 
 const FRACTIONS: ReadonlyArray<[number, string]> = [
   [1 / 4, "¼"],
@@ -46,8 +47,15 @@ export function slugKey(name: string, taken: readonly string[]): string {
   }
 }
 
-/** A way's speed in a line: "30 ft", "4 mph", or "Snowbeak's speed (50 ft)" for one that takes a companion's. */
+/**
+ * A way's speed in a line: "30 ft", "4 mph", or "Snowbeak's speed (50 ft)" for one that takes a companion's. A
+ * spelljamming ship has two: its tactical speed in feet and its speed between the worlds, "35 ft, 4,166,667 mph in wildspace".
+ */
 export function waySpeedText(w: WayOfTravel, companion: { name: string; speed: number } | undefined): string {
+  if (w.kind === "space") {
+    const feet = w.speedFeet !== null ? `${w.speedFeet} ft` : "No tactical speed";
+    return w.mph !== null && w.mph > 0 ? `${feet}, ${Math.round(w.mph).toLocaleString("en-US")} mph in wildspace` : feet;
+  }
   if (w.mph !== null && w.mph > 0) return `${Number(w.mph)} mph`;
   if (w.companionId !== null) return companion ? `${companion.name}'s speed (${companion.speed} ft)` : "Its companion is gone";
   return w.speedFeet !== null ? `${w.speedFeet} ft` : "No speed";

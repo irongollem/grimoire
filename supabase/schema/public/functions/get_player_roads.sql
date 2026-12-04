@@ -4,11 +4,10 @@
 --
 -- Name: get_player_roads(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.get_player_roads(p_campaign_id uuid, p_play_as_member_id uuid DEFAULT NULL::uuid) RETURNS TABLE(id uuid, from_location_id uuid, to_location_id uuid, distance numeric, unit text, name text, going text, terrain text)
+CREATE FUNCTION public.get_player_roads(p_campaign_id uuid, p_play_as_member_id uuid DEFAULT NULL::uuid) RETURNS TABLE(id uuid, from_location_id uuid, to_location_id uuid, distance numeric, hours numeric, unit text, name text, going text, terrain text)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-
 declare
   v_member uuid;
 begin

@@ -17,6 +17,12 @@
  *   travelling at home on a terrain ignores both (an axe beak bred for the cold).
  * - Hours a day: 8 for walkers and riders (more is a forced march, the PHB's Constitution saves), 24 for a crewed
  *   ship that sails through the night.
+ * - Wildspace (story 15): a leg through the void between worlds (`going: "space"`) is crossed only by a way of
+ *   kind `space` (a spelljamming ship), at its `mph` there, whatever the pace; every other way cannot cross it at
+ *   all. A space way flies every other leg like `air`, at its tactical speed in feet.
+ * - A portal (story 14) takes a fixed time, not a distance: every way takes the same, since everyone steps
+ *   through the same gate. The leg carries its real hours (`fixedHours`), which are scaled here to travel hours
+ *   (8 to a travel day, 24 hours in a real one), so a portal that takes a day takes a day of travel.
  *
  * Every number here is a preset: a campaign may override any terrain or way of travelling, or add its own
  * (`travel_terrains`, `travel_ways`). A campaign that overrides nothing reads the books.
@@ -59,8 +65,10 @@ export const DEFAULT_ROAD_TERRAIN = "road";
  * - `vehicle`: rolls or slides on land, pulled (does not sink; moves at the pace).
  * - `water`: a boat or ship, on the river and sea legs only; the land legs are walked.
  * - `air`: flies, over everything: no terrain, and the straight line between two places where a map gives one.
+ * - `space`: a spelljamming ship. The only kind that crosses wildspace, at `mph` there (its speed between the
+ *   worlds); everywhere else it flies like `air` at its tactical speed in feet.
  */
-export type WayKind = "foot" | "ride" | "vehicle" | "water" | "air";
+export type WayKind = "foot" | "ride" | "vehicle" | "water" | "air" | "space";
 
 export interface WayOfTravel {
   key: string;
@@ -87,6 +95,9 @@ const way = (w: Omit<WayOfTravel, "companionId" | "atHome" | "sink" | "throughTh
 
 export const ON_FOOT_KEY = "on_foot";
 
+/** About 100 million miles a day through the night (100e6 / 24): a spelljamming ship's speed in wildspace. */
+export const WILDSPACE_MPH = 4166666.67;
+
 /**
  * The books' ways of travelling. The sled's 30 ft is the book's dogs at a normal 3 mph, which snow brings to the
  * Overland Travel table's 1 mph. A mount has no preset: it is a creature, so a DM makes one from a companion and
@@ -103,6 +114,9 @@ export const WAY_PRESETS: readonly WayOfTravel[] = [
   way({ key: "sailing_ship", name: "Sailing ship", kind: "water", mph: 2, source: "PHB, Mounts and Vehicles" }),
   way({ key: "warship", name: "Warship", kind: "water", mph: 2.5, source: "PHB, Mounts and Vehicles" }),
   way({ key: "airship", name: "Airship", kind: "air", mph: 8, source: "PHB (2024), Mounts and Vehicles" }),
+  // About 100 million miles a day in wildspace, sailing through the night (100e6 / 24 mph). Read from the Astral
+  // Adventurer's Guide's speed table; the maintainer is to check the figure against the book.
+  way({ key: "spelljamming_ship", name: "Spelljamming ship", kind: "space", speedFeet: 35, mph: WILDSPACE_MPH, throughTheNight: true, source: "Spelljammer: Adventures in Space (Astral Adventurer's Guide)" }),
 ];
 
 // ── A campaign's own ───────────────────────────────────────────────────────────
@@ -163,17 +177,23 @@ export function paceFactor(paceId: TravelPaceId): number {
  * A way's own speed in miles an hour, before pace and terrain: its miles an hour, else its speed (or its
  * companion's, read through `companionSpeed` for the way's kind: a flying mount's fly speed) in feet ÷ 10. Null
  * when it has neither, such as a mount whose companion is gone, or a "flying" one with no fly speed: that way
- * cannot be travelled.
+ * cannot be travelled. A space way's `mph` is its speed in wildspace, so its base speed, the one it has on
+ * ordinary ground, is always its tactical one (feet ÷ 10); its wildspace speed is `wildspaceMph`.
  */
 export function baseMph(w: WayOfTravel, companionSpeed: CompanionSpeed): number | null {
-  if (w.mph !== null && w.mph > 0) return w.mph;
+  if (w.mph !== null && w.mph > 0 && w.kind !== "space") return w.mph;
   const feet = w.companionId !== null ? companionSpeed(w.companionId, w.kind) : w.speedFeet;
   return feet !== null && feet > 0 ? feet / 10 : null;
 }
 
+/** A space way's speed in wildspace, in miles an hour; null for any other kind, or one with no such speed. */
+export function wildspaceMph(w: WayOfTravel): number | null {
+  return w.kind === "space" && w.mph !== null && w.mph > 0 ? w.mph : null;
+}
+
 /** What a terrain does to a way: 1 at home or in the air; its factor, and its sinking for those who walk or ride. */
 export function terrainMultiplier(w: WayOfTravel, terrain: Terrain | undefined): number {
-  if (terrain === undefined || w.kind === "air" || w.atHome.includes(terrain.key)) return 1;
+  if (terrain === undefined || w.kind === "air" || w.kind === "space" || w.atHome.includes(terrain.key)) return 1;
   const sinks = w.kind === "foot" || w.kind === "ride";
   const sink = sinks ? (w.sink[terrain.key] ?? terrain.sink) : 1;
   return terrain.factor * sink;
@@ -184,7 +204,12 @@ export interface TimedLeg {
   miles: number;
   /** A terrain key (`location_roads.terrain`). */
   terrain: string;
-  going: "road" | "track" | "river" | "sea";
+  going: "road" | "track" | "river" | "sea" | "portal" | "space";
+  /**
+   * A portal's crossing time in real hours (0 for one stepped through at once): the leg's whole time, whatever the
+   * way of travelling. Null (or absent) for a leg that has a distance.
+   */
+  fixedHours?: number | null;
 }
 
 export interface TravelContext {
@@ -205,11 +230,19 @@ const onFoot = (): WayOfTravel => WAY_PRESETS[0];
  * sea leg at its pace as if by the bank, since nobody said they took a boat.
  */
 export function legTravelHours(leg: TimedLeg, ctx: TravelContext): number | null {
+  // A portal takes its own time for everyone: no speed, pace or terrain comes into it.
+  if (typeof leg.fixedHours === "number") return (leg.fixedHours * TRAVEL_HOURS_PER_DAY) / 24;
+  if (leg.going === "space") {
+    // Wildspace is crossed by a spelljamming ship alone; nobody else can, on foot or in the air.
+    const mph = wildspaceMph(ctx.way);
+    if (mph === null) return null;
+    return (Math.max(0, leg.miles) / mph) * (TRAVEL_HOURS_PER_DAY / (ctx.way.throughTheNight ? 24 : TRAVEL_HOURS_PER_DAY));
+  }
   const onWater = leg.going === "river" || leg.going === "sea";
   const w = ctx.way.kind === "water" && !onWater ? onFoot() : ctx.way;
   const mph = baseMph(w, ctx.companionSpeed);
   if (mph === null) return null;
-  const paced = w.kind === "water" || w.kind === "air" ? mph : mph * paceFactor(ctx.paceId);
+  const paced = w.kind === "water" || w.kind === "air" || w.kind === "space" ? mph : mph * paceFactor(ctx.paceId);
   const terrain = ctx.terrains.find((t) => t.key === leg.terrain);
   const speed = paced * (w.kind === "water" ? 1 : terrainMultiplier(w, terrain));
   if (!(speed > 0)) return null;

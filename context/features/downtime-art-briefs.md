@@ -8,7 +8,7 @@ Every image is live in `downtime-images/srd/` and wired into `src/data/`. **Zero
 
 | Set | Count | Lands on |
 | --- | --- | --- |
-| Archetype card faces | 8 | `DowntimeActivity.artUrl` |
+| Archetype card faces | 8 | `DowntimeActivity.art` |
 | Seed NPC portraits | 6 | `npcs.portrait_url` when the seed is drawn |
 | Seed item images | 18 | `items.image_url` when the seed is drawn |
 
@@ -48,9 +48,9 @@ Append that to every prompt below. Each brief names its **dominant accent** — 
 
 ## Tier 1 — the 8 archetype card faces ✅ SHIPPED
 
-**Done.** All eight are live in `downtime-images/srd/` and wired into `artUrl` in `src/data/downtimeActivities.ts`. Filenames match the activity `key` (`carouse.webp`, `pit-fighting.webp`, …). Source PNGs → webp @ q82: 17 MB → 948 KB total.
+**Done.** All eight are live in `downtime-images/srd/` and named in `art` in `src/data/downtimeActivities.ts`. Filenames match the activity `key` (`carouse.webp`, `pit-fighting.webp`, …). Source PNGs → webp @ q82: 17 MB → 948 KB total.
 
-They fill `DowntimeActivity.artUrl` and appear in **four** places: the player Activity Board, the DM prep panel, the resolve panel, and Card Forge.
+They fill `DowntimeActivity.art` and appear in **four** places: the player Activity Board, the DM prep panel, the resolve panel, and Card Forge.
 
 **`pit-fighting.webp` was regenerated — resolved.** The first pass put a POV fist and bloody sword in the bottom-right, exactly where the card's scrim, title, and stat row land: the one card where the art fought the text. The v2 clears the bottom third to empty churned sand, so all eight now keep the lower third quiet.
 
@@ -71,13 +71,13 @@ These are **scenes, not portraits** — no single recurring character. Think "th
 
 ## Tier 2 — 13 seed images
 
-These fill `portrait_url` / `image_url` in `src/data/downtimeSeeds.ts`, and land on the **real NPC/item row** minted in the DM's campaign when the seed is drawn.
+These are named in `portrait` / `image` in `src/data/downtimeSeeds.ts`, and their URLs land on the **real NPC/item row** minted in the DM's campaign when the seed is drawn.
 
 > **Only 13, not 22.** The other 9 seeds yield **notes**, and the `notes` table has **no image column** — there is nowhere to put art for them. Don't generate any.
 
 ### 6 NPC portraits → `npcs.portrait_url` ✅ SHIPPED
 
-**Done.** All six are live in `downtime-images/srd/` and wired into `portrait_url` in `src/data/downtimeSeeds.ts`.
+**Done.** All six are live in `downtime-images/srd/` and named in `portrait` in `src/data/downtimeSeeds.ts`.
 
 Three came in two versions. What was picked, and why:
 
@@ -121,11 +121,11 @@ Single object, centred, on a plain dark background. Museum-plate lighting — le
 ## Wiring them up once generated
 
 1. Upload to `downtime-images/srd/<filename>.webp` **as an app admin** (the bucket rejects everyone else).
-2. Paste the public URL into the matching entry:
-   - Tier 1 → `artUrl` in `src/data/downtimeActivities.ts`
-   - Tier 2 → `portrait_url` / `image_url` in `src/data/downtimeSeeds.ts`
+2. Put the file's name, without `.webp`, into the matching entry:
+   - Tier 1 → `art` in `src/data/downtimeActivities.ts`
+   - Tier 2 → `portrait` / `image` (or the seed's own `art`) in `src/data/downtimeSeeds.ts`
 
-The slots already exist and are `null`. No schema change, no code change — just swap the null for the URL.
+The slots already exist and are `null`. No schema change, no code change: swap the null for the name, and `art()` (`src/data/downtimeArt.ts`) makes the URL. A name, not a URL, because the narrator's edge function reads these files too (#1222).
 
 **The AI airlock never accepts an image URL from the model** (`downtimeAiSeed.ts`): an AI-drafted contact or item always gets `null`, because a model-supplied URL would be an unvalidated remote reference. Art comes from the canonical bucket or not at all.
 
@@ -155,7 +155,7 @@ The three hardest briefs — the ones carrying an *idea* rather than depicting a
 
 ## Round 3 — 24 note-seed card images ⏳ NEEDED
 
-**Why these exist.** `notes` has **no image column**, so a minted note can never carry a picture. But the *card the DM draws at the table* can. That art lives on the seed itself — `DowntimeSeed.artUrl` — not on the reward entity. This is the only reason that field exists.
+**Why these exist.** `notes` has **no image column**, so a minted note can never carry a picture. But the *card the DM draws at the table* can. That art lives on the seed itself (`DowntimeSeed.art`), not on the reward entity. This is the only reason that field exists.
 
 **Distinct treatment.** These are *outcomes*, not objects or people. So: an **intimate still-life or small scene — the evidence that this happened**. No people's faces (that's the NPC cards), no isolated hero object on black (that's the item cards). Think "the desk after", "the room where it happened".
 

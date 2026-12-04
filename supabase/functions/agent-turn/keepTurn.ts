@@ -164,20 +164,35 @@ async function carryOutKeptTurn(
   let today = campaign.date ?? null;
   // A correction's days taken back are carried out the same way, with the same failure handling. The two never
   // meet in one reply (turnTools refuses the second), so only one of these runs.
-  const dateMoves: Array<{ days: number; move: (campaignId: string, days: number) => ReturnType<AgentTurnDeps["advanceDate"]> }> = [
-    { days: fx.daysPassed, move: (id, days) => deps.advanceDate(id, days) },
-    { days: fx.daysTakenBack, move: (id, days) => deps.rewindDate(id, days) },
+  const dateMoves: Array<{ days: number; forward: boolean; move: (campaignId: string, days: number) => ReturnType<AgentTurnDeps["advanceDate"]> }> = [
+    { days: fx.daysPassed, forward: true, move: (id, days) => deps.advanceDate(id, days) },
+    { days: fx.daysTakenBack, forward: false, move: (id, days) => deps.rewindDate(id, days) },
   ];
-  for (const { days, move } of dateMoves) {
+  let daysAdvanced = false;
+  for (const { days, forward, move } of dateMoves) {
     if (days <= 0) continue;
     try {
       const moved = await move(campaign.id, days);
       today = moved.date;
+      daysAdvanced ||= forward;
       if (moved.text !== null) await safely(() => deps.announce(campaign.id, `📅 The date is now ${moved.text}`));
     } catch (error) {
       console.error("agent-turn: moving the campaign's date failed:", error);
     }
   }
+  // The days were days on the road and the date moved: the character has eaten them (only where the campaign counts
+  // food; the call says so itself). Days in a town eat nothing, and a date that did not move eats nothing either, so
+  // a retry is not charged twice. A failure costs the meal, never the turn; the player is told what was eaten.
+  if (daysAdvanced && fx.daysOnTheRoad && character) {
+    await safely(async () => {
+      const line = await deps.eatOnTheRoad({ campaignId: campaign.id, memberId: character.id, gameSystem: campaign.game_system, days: fx.daysPassed });
+      if (line !== null) emit({ type: "hands", text: line });
+    });
+  }
+  // A prepped back the narrator drew is used up now, as the DM's own resolve would: a back dealt in a turn that was
+  // not kept stays on the pile for the retry. A failure costs that mark (the back may be dealt again), never the turn.
+  const dealt = fx.downtimeBack;
+  if (dealt !== null) await safely(() => deps.consumeDowntimeBack(campaign.id, dealt));
   // The map the narrator drew for a place that had none, now that the turn is kept. A place that has one by now (the
   // DM drew it meanwhile) is skipped, never an error: the DM's map wins. One that cannot be written costs the map,
   // never the turn. The painting runs on after this, in the background.

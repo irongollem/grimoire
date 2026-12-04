@@ -3,8 +3,16 @@ import { MAX_DAYS_PASSED, parsePassDays, parseTakeDaysBack, takenBackText } from
 
 describe("parsePassDays", () => {
   it("takes a whole number of days", () => {
-    expect(parsePassDays({ days: 3 })).toEqual({ ok: true, days: 3 });
-    expect(parsePassDays({ days: MAX_DAYS_PASSED })).toEqual({ ok: true, days: MAX_DAYS_PASSED });
+    expect(parsePassDays({ days: 3 })).toEqual({ ok: true, days: 3, onTheRoad: false });
+    expect(parsePassDays({ days: MAX_DAYS_PASSED })).toEqual({ ok: true, days: MAX_DAYS_PASSED, onTheRoad: false });
+  });
+
+  // Bug caught: days in a town read as days of travel (so they ate rations) because the flag defaulted to true, or a
+  // truthy string such as "false" counted as the road.
+  it("is on the road only when on_the_road is the boolean true", () => {
+    expect(parsePassDays({ days: 2, on_the_road: true })).toEqual({ ok: true, days: 2, onTheRoad: true });
+    expect(parsePassDays({ days: 2, on_the_road: false })).toEqual({ ok: true, days: 2, onTheRoad: false });
+    expect(parsePassDays({ days: 2, on_the_road: "false" }).ok).toBe(false);
   });
 
   // Bug caught: the date moved backwards, by a fraction, by nothing, or by years in one reply.

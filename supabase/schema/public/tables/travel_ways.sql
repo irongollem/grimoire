@@ -12,7 +12,7 @@ CREATE TABLE public.travel_ways (
     name text NOT NULL,
     kind text NOT NULL,
     speed_feet integer,
-    mph numeric(7,2),
+    mph numeric(12,2),
     companion_id uuid,
     at_home text[] DEFAULT '{}'::text[] NOT NULL,
     sink jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -20,8 +20,12 @@ CREATE TABLE public.travel_ways (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT travel_ways_key_check CHECK ((key ~ '^[a-z0-9_]{1,40}$'::text)),
-    CONSTRAINT travel_ways_kind_check CHECK ((kind = ANY (ARRAY['foot'::text, 'ride'::text, 'vehicle'::text, 'water'::text, 'air'::text]))),
-    CONSTRAINT travel_ways_mph_check CHECK (((mph IS NULL) OR ((mph > (0)::numeric) AND (mph <= (10000)::numeric)))),
+    CONSTRAINT travel_ways_kind_check CHECK ((kind = ANY (ARRAY['foot'::text, 'ride'::text, 'vehicle'::text, 'water'::text, 'air'::text, 'space'::text]))),
+    CONSTRAINT travel_ways_mph_check CHECK (((mph IS NULL) OR ((mph > (0)::numeric) AND (mph <= (
+CASE
+    WHEN (kind = 'space'::text) THEN 100000000
+    ELSE 10000
+END)::numeric)))),
     CONSTRAINT travel_ways_name_check CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 80))),
     CONSTRAINT travel_ways_sink_check CHECK ((jsonb_typeof(sink) = 'object'::text)),
     CONSTRAINT travel_ways_speed_feet_check CHECK (((speed_feet IS NULL) OR ((speed_feet >= 1) AND (speed_feet <= 1000))))

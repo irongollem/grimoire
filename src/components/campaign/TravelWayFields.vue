@@ -8,6 +8,8 @@ export interface WayForm {
   companionId: string;
   feet: number;
   mph: number;
+  /** A spelljamming ship's speed in wildspace, in miles an hour (it also has its tactical `feet`). */
+  spaceMph: number;
   atHome: string[];
   throughTheNight: boolean;
   /** Carried through from the way being edited; not a field of this form. */
@@ -28,7 +30,18 @@ export interface WayForm {
       </AppSelect>
     </label>
 
-    <div class="sm:col-span-2 space-y-2">
+    <!-- A spelljamming ship has two speeds: tactical in feet everywhere, and its own through wildspace. -->
+    <div v-if="form.kind === 'space'" class="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+      <label class="block">
+        <span class="text-caption font-semibold text-muted-foreground">Its speed, in feet</span>
+        <AppInput v-model.number="form.feet" type="number" block data-testid="way-feet" />
+      </label>
+      <label class="block">
+        <span class="text-caption font-semibold text-muted-foreground">In wildspace, miles an hour</span>
+        <AppInput v-model.number="form.spaceMph" type="number" step="any" block data-testid="way-space-mph" />
+      </label>
+    </div>
+    <div v-else class="sm:col-span-2 space-y-2">
       <span class="text-caption font-semibold text-muted-foreground">Its speed</span>
       <SegmentedControl v-model="form.speedMode" :options="SPEED_MODES" />
       <EntityCombobox

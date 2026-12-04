@@ -1,5 +1,4 @@
-import type { DowntimeActivity } from "@/types/downtime.types";
-import { art } from "./downtimeArt";
+import type { DowntimeActivity } from "../types/downtime.types.ts";
 
 /**
  * The Interlude's archetype catalog (#486).
@@ -21,7 +20,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "npc",
     accent: "#6B1C1C",
     glyph: "🍷",
-    artUrl: art("carouse"),
+    art: "carouse",
   },
   {
     key: "craft",
@@ -31,7 +30,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "item",
     accent: "#7A4B12",
     glyph: "🔨",
-    artUrl: art("craft"),
+    art: "craft",
   },
   {
     key: "research",
@@ -41,7 +40,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "note",
     accent: "#1E3A5F",
     glyph: "📜",
-    artUrl: art("research"),
+    art: "research",
   },
   {
     key: "train",
@@ -51,7 +50,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "note",
     accent: "#2F5D3A",
     glyph: "🎯",
-    artUrl: art("train"),
+    art: "train",
   },
   {
     key: "business",
@@ -61,7 +60,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "note",
     accent: "#6B5510",
     glyph: "🏛️",
-    artUrl: art("business"),
+    art: "business",
   },
   {
     key: "pit-fighting",
@@ -71,7 +70,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "item",
     accent: "#5A1414",
     glyph: "🥊",
-    artUrl: art("pit-fighting"),
+    art: "pit-fighting",
   },
   {
     key: "lie-low",
@@ -81,7 +80,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "note",
     accent: "#2C3440",
     glyph: "🌙",
-    artUrl: art("lie-low"),
+    art: "lie-low",
   },
   {
     key: "pull-a-job",
@@ -91,7 +90,7 @@ export const DOWNTIME_ACTIVITIES: DowntimeActivity[] = [
     rewardType: "item",
     accent: "#3D2159",
     glyph: "🗝️",
-    artUrl: art("pull-a-job"),
+    art: "pull-a-job",
   },
 ];
 

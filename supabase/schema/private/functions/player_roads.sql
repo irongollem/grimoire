@@ -4,11 +4,11 @@
 --
 -- Name: player_roads(uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
 --
-CREATE FUNCTION private.player_roads(p_campaign_id uuid, p_member uuid) RETURNS TABLE(id uuid, from_location_id uuid, to_location_id uuid, distance numeric, unit text, name text, going text, terrain text)
+CREATE FUNCTION private.player_roads(p_campaign_id uuid, p_member uuid) RETURNS TABLE(id uuid, from_location_id uuid, to_location_id uuid, distance numeric, hours numeric, unit text, name text, going text, terrain text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select r.id, r.from_location_id, r.to_location_id, r.distance, r.unit, r.name, r.going, r.terrain
+  select r.id, r.from_location_id, r.to_location_id, r.distance, r.hours, r.unit, r.name, r.going, r.terrain
   from public.location_roads r
   join public.locations a on a.id = r.from_location_id
   join public.locations b on b.id = r.to_location_id

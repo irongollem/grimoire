@@ -29,19 +29,34 @@
       <div v-if="adding" class="flex flex-col gap-2 rounded-md border border-dashed border-border bg-muted/40 px-3 py-2" data-testid="location-road-form">
         <EntityCombobox v-model="otherId" :options="places" placeholder="Where does it lead?" />
         <div class="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[7rem_6rem_1fr]">
-          <label class="text-caption text-muted-foreground">How far <AppInput v-model.number="distance" type="number" min="0" step="any" /></label>
-          <label class="text-caption text-muted-foreground">
-            Unit
-            <AppSelect v-model="unit" block aria-label="Unit">
-              <option value="mi">miles</option>
-              <option value="km">km</option>
-            </AppSelect>
-          </label>
+          <!-- A portal is joined by a time, not a distance: a gate is stepped through at once (0), a crossing of the
+               Astral Sea takes the days the DM says. -->
+          <template v-if="isPortal">
+            <label class="text-caption text-muted-foreground">How long <AppInput v-model.number="time" type="number" min="0" step="any" data-testid="location-road-time" /></label>
+            <label class="text-caption text-muted-foreground">
+              Counted in
+              <AppSelect v-model="timeUnit" block aria-label="Counted in">
+                <option value="hours">hours</option>
+                <option value="days">days</option>
+              </AppSelect>
+            </label>
+          </template>
+          <template v-else>
+            <label class="text-caption text-muted-foreground">How far <AppInput v-model.number="distance" type="number" min="0" step="any" /></label>
+            <label class="text-caption text-muted-foreground">
+              Unit
+              <AppSelect v-model="unit" block aria-label="Unit">
+                <option value="mi">miles</option>
+                <option value="km">km</option>
+              </AppSelect>
+            </label>
+          </template>
           <label class="col-span-2 text-caption text-muted-foreground sm:col-span-1">Its name <AppInput v-model="name" placeholder="the coast road (optional)" /></label>
         </div>
         <!-- Two places pinned on one scaled map: its measure is offered as a distance to start from, never filled in
              unasked, because a road winds and the book's figure is the truer one. -->
-        <p v-if="measured" class="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground" data-testid="location-road-measured">
+        <p v-if="isPortal" class="text-caption text-muted-foreground" data-testid="location-road-portal-hint">Zero means the portal is stepped through at once.</p>
+        <p v-if="measured && !isPortal" class="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground" data-testid="location-road-measured">
           On the map of {{ measured.mapName }} it is {{ formatDistance(measured.distance, measured.unit) }} in a straight line.
           <AppButton variant="link" size="inline" label="Use it" @click="useMeasured" />
         </p>
@@ -51,7 +66,8 @@
             <option v-for="g in GOINGS" :key="g.value" :value="g.value">{{ g.label }}</option>
           </AppSelect>
         </label>
-        <label class="text-caption text-muted-foreground">
+        <!-- A portal and the void between worlds have no ground to slow anyone. -->
+        <label v-if="hasGround" class="text-caption text-muted-foreground">
           The ground
           <AppSelect v-model="terrain" block aria-label="The ground">
             <option v-for="t in terrains" :key="t.key" :value="t.key">{{ t.name }}</option>
@@ -93,7 +109,8 @@ import { IconAdd, IconDelete } from "@/lib/icons";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { isInteriorType } from "@/lib/locations/tiers";
 import { formatDistance } from "@/lib/locations/mapScale";
-import { journeyByMap, sharedMapOf } from "@/lib/travel/mapLine";
+import { journeyByMap } from "@/lib/travel/mapLine";
+import { sharedMapOf } from "@/lib/travel/sharedMap";
 import { roadsFrom, roadText, type DistanceUnit, type Going } from "@/lib/travel/roads";
 import { DEFAULT_ROAD_TERRAIN, WAY_PRESETS } from "@/rules/travelSpeed";
 import { DEFAULT_TRAVEL_PACE } from "@/rules/travelPace";
@@ -132,7 +149,13 @@ const GOINGS: { value: Going; label: string }[] = [
   { value: "track", label: "A track" },
   { value: "river", label: "A river" },
   { value: "sea", label: "The sea" },
+  { value: "portal", label: "A portal" },
+  { value: "space", label: "Wildspace" },
 ];
+
+/** The most a road may be, as the table holds it: wildspace runs to hundreds of millions of miles. */
+const MAX_DISTANCE: Record<"land" | "space", number> = { land: 100_000, space: 999_999_999_999 };
+const MAX_PORTAL_HOURS = 8760;
 
 const adding = ref(false);
 const otherId = ref("");
@@ -143,12 +166,24 @@ const going = ref<Going>("road");
 const terrain = ref(DEFAULT_ROAD_TERRAIN);
 const rollTableId = ref("");
 const error = ref<string | null>(null);
-const canAdd = computed(() => otherId.value !== "" && typeof distance.value === "number" && distance.value > 0);
+const time = ref<number | null>(null);
+const timeUnit = ref<"hours" | "days">("hours");
+const isPortal = computed(() => going.value === "portal");
+const hasGround = computed(() => going.value !== "portal" && going.value !== "space");
+/** A portal's time in real hours; null until a time is typed. 0 is allowed: stepped through at once. */
+const portalHours = computed(() => (typeof time.value === "number" && time.value >= 0 ? time.value * (timeUnit.value === "days" ? 24 : 1) : null));
+const canAdd = computed(() => {
+  if (otherId.value === "") return false;
+  if (isPortal.value) return portalHours.value !== null && portalHours.value <= MAX_PORTAL_HOURS;
+  return typeof distance.value === "number" && distance.value > 0 && distance.value <= MAX_DISTANCE[going.value === "space" ? "space" : "land"];
+});
 
 function cancel(): void {
   adding.value = false;
   otherId.value = "";
   distance.value = null;
+  time.value = null;
+  timeUnit.value = "hours";
   name.value = "";
   going.value = "road";
   terrain.value = DEFAULT_ROAD_TERRAIN;
@@ -177,10 +212,13 @@ function useMeasured(): void {
 }
 
 async function addRoad(): Promise<void> {
-  if (!canAdd.value || typeof distance.value !== "number") return;
+  if (!canAdd.value) return;
   error.value = null;
+  // A portal stores a time and no distance; every other going a distance and no time. Without a ground to pick,
+  // the terrain is open country.
+  const measure = isPortal.value ? { distance: null, hours: portalHours.value } : { distance: distance.value, hours: null };
   try {
-    await add.mutateAsync({ fromLocationId: locationId, toLocationId: otherId.value, distance: distance.value, unit: unit.value, name: name.value, going: going.value, terrain: terrain.value, rollTableId: rollTableId.value === "" ? null : rollTableId.value });
+    await add.mutateAsync({ fromLocationId: locationId, toLocationId: otherId.value, ...measure, unit: unit.value, name: name.value, going: going.value, terrain: hasGround.value ? terrain.value : "open", rollTableId: rollTableId.value === "" ? null : rollTableId.value });
     cancel();
   } catch (e) {
     error.value = toast.fromError(e, "Couldn't add the road.");

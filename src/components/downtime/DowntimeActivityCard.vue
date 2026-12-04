@@ -4,6 +4,7 @@ import { useLowArt } from "@/composables/useLowArt";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { cardTurnStyle } from "@/lib/motion";
 import { RISK_LABELS } from "@/data/downtimeActivities";
+import { art } from "@/data/downtimeArt";
 import type { DowntimeActivity } from "@/types/downtime.types";
 
 const {
@@ -29,7 +30,8 @@ const {
 
 const { lowArt } = useLowArt();
 // With low art on the card shows its glyph face, the same one an activity with no art gets.
-const showArt = computed(() => Boolean(activity.artUrl) && !lowArt.value);
+const artSrc = computed(() => (activity.art === null ? null : art(activity.art)));
+const showArt = computed(() => artSrc.value !== null && !lowArt.value);
 const emit = defineEmits<{ select: [activity: DowntimeActivity] }>();
 
 const turned = computed(() => pendingCount > 0);
@@ -84,7 +86,7 @@ function onSelect() {
         <div class="relative flex-1 overflow-hidden bg-card">
           <FocalImage
             v-if="showArt"
-            :src="activity.artUrl"
+            :src="artSrc"
             :alt="activity.title"
             format="portrait"
             class="absolute inset-0 h-full w-full object-cover"

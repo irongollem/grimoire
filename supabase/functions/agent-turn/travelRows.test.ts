@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { foodEdition, travelMapFrom } from "./travelRows.ts";
 
-const base = { places: [], roads: [], placed: [], rations: null, terrains: [], ways: [], companions: [], gameSystem: "dnd5e-2024" as string | null };
+// A `location_roads` row as the select returns it; each test names only what it is about.
+const roadRow = (over: Record<string, unknown>) => ({ from_location_id: "x", to_location_id: "y", distance: 1, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null, ...over });
+const base = { places: [], roads: [], placed: [], rations: null, terrains: [], ways: [], companions: [], line: { openLand: { terrain: "difficult", winding: 1.5 }, mapOf: async () => null }, gameSystem: "dnd5e-2024" as string | null };
 const table = { id: "t", name: "Wolves", dice: "1d6", entries: [] };
 
 describe("foodEdition", () => {
@@ -11,6 +13,14 @@ describe("foodEdition", () => {
 });
 
 describe("travelMapFrom", () => {
+  // Bug caught: the straight line's inputs dropped between the loader and the map the narrator reads.
+  it("carries the open land and the map reader through", async () => {
+    const mapOf = async () => null;
+    const map = travelMapFrom({ ...base, line: { openLand: { terrain: "snow", winding: 2 }, mapOf } });
+    expect(map.openLand).toEqual({ terrain: "snow", winding: 2 });
+    expect(map.mapOf).toBe(mapOf);
+  });
+
   it("counts food only when the rations rule is switched on", () => {
     expect(travelMapFrom({ ...base, rations: { enabled: true } }).food).toBe("2024");
     expect(travelMapFrom({ ...base, rations: { enabled: false } }).food).toBeNull();
@@ -18,13 +28,26 @@ describe("travelMapFrom", () => {
   });
 
   it("a road whose distance is not a number is not a road to travel by; a numeric string is", () => {
-    const { roads } = travelMapFrom({ ...base, roads: [{ id: "a", distance: "12" }, { id: "b", distance: "far" }, { id: "c", distance: 3 }] });
+    const { roads } = travelMapFrom({ ...base, roads: [roadRow({ id: "a", distance: "12" }), roadRow({ id: "b", distance: "far" }), roadRow({ id: "c", distance: 3 })] });
     expect(roads.map((r) => [r.id, r.distance])).toEqual([["a", 12], ["c", 3]]);
+  });
+
+  // Bug caught: a portal's null distance turned into 0 by Number(null), or the portal dropped for having no distance,
+  // so a gate was never a way; and its crossing time lost.
+  it("a portal row with null distance survives, with its time", () => {
+    const { roads } = travelMapFrom({ ...base, roads: [roadRow({ id: "g", distance: null, hours: "36", going: "portal" }), roadRow({ id: "h", distance: null, hours: 0, going: "portal" })] });
+    expect(roads.map((r) => [r.id, r.distance, r.hours])).toEqual([["g", null, 36], ["h", null, 0]]);
+  });
+
+  // Bug caught: a half-written portal (no time) or a road with no distance read as a free way.
+  it("drops a portal without a time and a road without a distance", () => {
+    const { roads } = travelMapFrom({ ...base, roads: [roadRow({ id: "p", distance: null, hours: null, going: "portal" }), roadRow({ id: "r", distance: null, hours: null, going: "road" }), roadRow({ id: "s", distance: 1e6, hours: null, going: "space" })] });
+    expect(roads.map((r) => r.id)).toEqual(["s"]);
   });
 
   // Bug caught: a snowbound road read as plain road because the terrain did not survive the row's shaping.
   it("a road keeps the terrain its row names", () => {
-    const { roads } = travelMapFrom({ ...base, roads: [{ id: "a", distance: 1, terrain: "snow" }, { id: "b", distance: 1, terrain: "road" }] });
+    const { roads } = travelMapFrom({ ...base, roads: [roadRow({ id: "a", distance: 1, terrain: "snow" }), roadRow({ id: "b", distance: 1, terrain: "road" })] });
     expect(roads.map((r) => r.terrain)).toEqual(["snow", "road"]);
   });
 
@@ -45,7 +68,7 @@ describe("travelMapFrom", () => {
   });
 
   it("keeps a road's own table apart from the road row, whether the join gave an object or a one-element array", () => {
-    const out = travelMapFrom({ ...base, roads: [{ id: "a", distance: 1, roll_table: table }, { id: "b", distance: 1, roll_table: [table] }, { id: "c", distance: 1, roll_table: null }] });
+    const out = travelMapFrom({ ...base, roads: [roadRow({ id: "a", distance: 1, roll_table: table }), roadRow({ id: "b", distance: 1, roll_table: [table] }), roadRow({ id: "c", distance: 1, roll_table: null })] });
     expect(out.roadTables.map((r) => r.roadId)).toEqual(["a", "b"]);
     expect(out.roads[0]).not.toHaveProperty("roll_table");
   });

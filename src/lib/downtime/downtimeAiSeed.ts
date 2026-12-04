@@ -170,7 +170,7 @@ export function rewardFromAi(raw: unknown, expected: DowntimeRewardType): Downti
           tags: stringArray(npc.tags),
           // An AI-drafted contact has no canonical seed art. We never let the
           // model supply a URL — that would be an unvalidated remote reference.
-          portrait_url: null,
+          portrait: null,
         },
       };
     }
@@ -192,7 +192,7 @@ export function rewardFromAi(raw: unknown, expected: DowntimeRewardType): Downti
           description: requireString(item.description, "item description"),
           tags: stringArray(item.tags),
           // Same rule as the NPC branch: never take a URL from the model.
-          image_url: null,
+          image: null,
         },
       };
     }
@@ -241,7 +241,7 @@ export function seedFromAiResult(
     vignette: requireString(r.vignette, "vignette"),
     // An AI-drafted outcome has no canonical card art — never take a URL from
     // the model. It renders the archetype glyph face.
-    artUrl: null,
+    art: null,
     proposedEffects: effectsFromAi(r.proposed_effects, currency),
     reward: rewardFromAi(r.reward, expectedReward),
   };

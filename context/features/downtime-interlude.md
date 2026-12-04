@@ -69,7 +69,7 @@ see "Naming the reward" below before writing a third copy.
 
 | File | Used by |
 | --- | --- |
-| `DowntimeActivityCard.vue` | Player board **and** DM prep panel — one component, props differ. Procedural card face from `accent` + `glyph` when `artUrl` is null. Two-faced: `pendingCount > 0` turns it face-down (`cardTurnStyle` from `lib/motion.ts`) |
+| `DowntimeActivityCard.vue` | Player board **and** DM prep panel — one component, props differ. Procedural card face from `accent` + `glyph` when `art` is null. Two-faced: `pendingCount > 0` turns it face-down (`cardTurnStyle` from `lib/motion.ts`) |
 | `DowntimeOutcomeVignette.vue` | Player history **and** DM board |
 | `DowntimeResolvePanel.vue` | DM board — one pending draw |
 | `DeckBacksPanel.vue` | DM board — "stack the deck" |
@@ -188,7 +188,7 @@ How it resolves now:
 - No AI outcome drafting. No Cardforge export. No conditioned card backs (per-player / per-location).
 - **The roll/loot-table engine is not wired behind `drawFromDeck()`, and outcomes are not delivered via drop-chest.** This is the design's *optional* branch — the seed→entity clone path delivers every reward end-to-end without it. Left for a follow-up (see below).
 - Seeds are TS templates, not a DB table — and they **stay** that way. Art lives in the `downtime-images` bucket under the `srd/` prefix (migration `20260713000002`), and the URL is a plain string in the data file. **No `srd_*` table is needed**: those exist for monsters/spells because a DM can override *their* canonical art per-campaign, which is deliberately not true of the system deck. (An earlier version of this doc claimed the seeds "must become an `srd_*` table" — that was wrong, and so was the name: `srd/` is only this codebase's label for "canonical, shared, admin-managed". None of this content is System Reference Document material; it is ours.) The real constraint from `CLAUDE.md` stands: **canonical art may never live under a user UUID.**
-- Art slots (`portrait_url` on NPC seeds, `image_url` on item seeds) exist and are `null`; cards fall back to their procedural `accent`+`glyph` face, so nothing waits on artwork. Note-yielding seeds have no art slot — `notes` has no image column. Briefs for the 21 images: `context/features/downtime-art-briefs.md`.
+- Art slots (`art` on activities and seeds, `portrait` on NPC seeds, `image` on item seeds) hold a picture's name under `downtime-images/srd/`, never a URL (`art()` in `src/data/downtimeArt.ts` makes the URL in the app, so the data stays readable by the narrator's edge function, #1222). They are `null`; cards fall back to their procedural `accent`+`glyph` face, so nothing waits on artwork. Note-yielding seeds have no art slot — `notes` has no image column. Briefs for the 21 images: `context/features/downtime-art-briefs.md`.
 
 ## Optional rule + docs
 

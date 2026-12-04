@@ -24,6 +24,8 @@ import { planRuling, RULE_INVENTION_TOOL, RULE_INVENTION_TOOL_NAME, type Inventi
 import { FIRE_CONSEQUENCE_TOOL, FIRE_CONSEQUENCE_TOOL_NAME, parseFireInput, planFire } from "../_shared/agent/consequence.ts";
 import { ROLL_TABLE_TOOL, ROLL_TABLE_TOOL_NAME, rollAnswer } from "../_shared/agent/roadTables.ts";
 import { parseTravel, rollableTables, TRAVEL_TOOL, TRAVEL_TOOL_NAME, travelAnswer, type TravelMap } from "../_shared/agent/travel.ts";
+import { DOWNTIME_TOOL, DOWNTIME_TOOL_NAME, drawDowntime, parseDowntime, type PreppedBack } from "../_shared/agent/downtime.ts";
+import type { DowntimeDeckBack } from "../../../src/types/downtime.types.ts";
 import type { Remembered } from "../_shared/agent/characterTurn.ts";
 import { makeSpeechTools } from "../_shared/agent/speak.ts";
 import { SPEECH_TOOL_NAMES } from "../_shared/agent/speakInput.ts";
@@ -169,8 +171,19 @@ export interface TurnToolsInput {
    * fight, where nobody sets out on a journey, and then the tool is not offered.
    */
   travel: { map(): Promise<TravelMap>; /** A whole number from 1 to `max`: the die behind the screen. */ roll(max: number): number } | null;
+  /**
+   * The campaign's downtime deck (`downtime.ts`), for a settlement's days of leisure or rest. Null in a fight and when
+   * the campaign switched the optional rule "The Interlude" off, and then the tool is not offered.
+   */
+  downtime: {
+    backs(): Promise<PreppedBack[]>;
+    /** A whole number from 1 to `max`: the die behind the screen. */
+    roll(max: number): number;
+    /** A prepped back was dealt: used up once the turn is kept. */
+    onDrawn(back: DowntimeDeckBack): void;
+  } | null;
   /** Whole days passed in the story (`days.ts`): the page moves the campaign's date once the turn is kept. Null in a fight. */
-  onDaysPassed: ((days: number) => void) | null;
+  onDaysPassed: ((days: number, onTheRoad: boolean) => void) | null;
   /** Days a correction takes back (`take_days_back`); offered in a correction turn only, and null when none is. */
   onDaysTakenBack?: ((days: number) => void) | null;
   /** Offered only with the quests read and no fight on the board: a held payoff is the story's to fire, not a round's. */
@@ -614,6 +627,21 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     return rollAnswer(table, input.travel.roll);
   };
 
+  // One draw a reply: the narrator decided one thing happens in these days, and a second would be a second event for
+  // what the story told once. A draw that found nothing may be asked again with another activity.
+  let downtimeDrawn = false;
+  const drawDowntimeEvent = async (toolInput: Record<string, unknown>) => {
+    if (!input.downtime) return { content: "No downtime event is drawn now.", isError: true };
+    const parsed = parseDowntime(toolInput);
+    if (!parsed.ok) return { content: parsed.error, isError: true };
+    if (downtimeDrawn) return { content: "A downtime event was already drawn in this reply. Tell it, and go on.", isError: true };
+    const drawn = drawDowntime(parsed.activity, await input.downtime.backs(), input.downtime.roll);
+    if (drawn.answer.isError) return drawn.answer;
+    downtimeDrawn = true;
+    if (drawn.back !== null) input.downtime.onDrawn(drawn.back);
+    return drawn.answer;
+  };
+
   // A payoff the DM held back, fired when the story reaches its moment. Checked against what the turn started with
   // and queued with the quest moves, so it is performed once, and only if the turn is kept.
   const fireConsequence = (toolInput: Record<string, unknown>) => {
@@ -647,7 +675,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     if (daysPassed) return { content: "Days already passed in this reply. Give the total in one call.", isError: true };
     if (daysTakenBack) return { content: "Days were already taken back in this reply, so none can pass in it.", isError: true };
     daysPassed = true;
-    input.onDaysPassed(parsed.days);
+    input.onDaysPassed(parsed.days, parsed.onTheRoad);
     return { content: passedText(parsed.days), isError: false };
   };
 
@@ -695,7 +723,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
   };
 
   return {
-    tools: [...deps.tools, ...speech.tools, go.tool, record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
+    tools: [...deps.tools, ...speech.tools, go.tool, record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
     remembered,
     spoke,
     place: () => place,
@@ -722,6 +750,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
       if (name === FIRE_CONSEQUENCE_TOOL_NAME) return Promise.resolve(fireConsequence(toolInput));
       if (name === RULE_INVENTION_TOOL_NAME) return Promise.resolve(ruleInvention(toolInput));
       if (input.makeMap && name === MAKE_MAP_TOOL.name) return Promise.resolve(makeMap(toolInput));
+      if (input.downtime && name === DOWNTIME_TOOL_NAME) return drawDowntimeEvent(toolInput);
       if (input.onDaysPassed && name === PASS_DAYS_TOOL_NAME) return Promise.resolve(passDays(toolInput));
       if (name === TAKE_DAYS_BACK_TOOL_NAME) return Promise.resolve(takeDaysBack(toolInput));
       if (name === KEEP_TALKING_TOOL_NAME) {

@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
 import { LOCATION_ROADS_KEY } from "@/lib/campaignLiveSync/registry";
-import type { DistanceUnit, Going, Road } from "@/lib/travel/roads";
+import { roadFromRow, type DistanceUnit, type Going, type Road } from "@/lib/travel/roads";
 
-const COLUMNS = "id, from_location_id, to_location_id, distance, unit, name, going, terrain, roll_table_id";
+const COLUMNS = "id, from_location_id, to_location_id, distance, hours, unit, name, going, terrain, roll_table_id";
 
 /**
  * Every road of the active campaign (#1222). One read for the whole campaign, not one per place: the way between
@@ -21,8 +21,11 @@ export function useLocationRoads() {
       if (!id) throw new Error("useLocationRoads read without a campaign");
       const { data, error } = await supabase.from("location_roads").select(COLUMNS).eq("campaign_id", id);
       if (error) throw error;
-      // `distance` is numeric, which PostgREST returns as a number here; anything else is not a road.
-      return (data ?? []).map((row) => ({ ...row, distance: Number(row.distance) })) as Road[];
+      // A row that does not hold its going's one measure is no road to travel by (`roadFromRow`).
+      return (data ?? []).flatMap((row) => {
+        const road = roadFromRow(row);
+        return road === null ? [] : [road];
+      });
     },
     enabled: () => !!campaignId.value,
   });
@@ -31,7 +34,10 @@ export function useLocationRoads() {
 export interface NewRoad {
   fromLocationId: string;
   toLocationId: string;
-  distance: number;
+  /** Null for a portal, which has a time instead. */
+  distance: number | null;
+  /** A portal's crossing time in real hours (0 = at once); null for every other going. */
+  hours: number | null;
   unit: DistanceUnit;
   name: string;
   going: Going;
@@ -56,6 +62,7 @@ export function useAddLocationRoad() {
         from_location_id: road.fromLocationId,
         to_location_id: road.toLocationId,
         distance: road.distance,
+        hours: road.hours,
         unit: road.unit,
         name: road.name.trim(),
         going: road.going,

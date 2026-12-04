@@ -1,4 +1,5 @@
 import type { NpcInsert } from "@/types/npc.types";
+import { art } from "@/data/downtimeArt";
 import type { ItemInsert } from "@/types/item.types";
 import type { NoteInsert } from "@/types/notes.types";
 import type {
@@ -44,7 +45,7 @@ export function npcInsertFromSeed(npc: DowntimeSeedNpc): Omit<NpcInsert, "campai
     relationship: npc.relationship,
     // Canonical seed art (downtime-images/srd/…), shared by every campaign that
     // draws this seed. Null until the artwork ships.
-    portrait_url: npc.portrait_url,
+    portrait_url: npc.portrait === null ? null : art(npc.portrait),
     cutout_url: null,
     disguise_name: null,
     disguise_portrait_url: null,
@@ -88,7 +89,7 @@ export function itemInsertFromSeed(item: DowntimeSeedItem): Omit<ItemInsert, "ca
     tags: [...item.tags],
     worn_slot: deriveWornSlot({ name: item.name, item_type: item.item_type, subtype: item.subtype, tags: item.tags }),
     // Canonical seed art (downtime-images/srd/…). Null until the artwork ships.
-    image_url: item.image_url,
+    image_url: item.image === null ? null : art(item.image),
     is_arcane_focus: false,
     curse_description: null,
   };

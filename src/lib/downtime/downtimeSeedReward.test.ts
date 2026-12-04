@@ -5,6 +5,7 @@ import {
   npcInsertFromSeed,
 } from "@/lib/downtime/downtimeSeedReward";
 import { DOWNTIME_ACTIVITIES } from "@/data/downtimeActivities";
+import { art } from "@/data/downtimeArt";
 import { DOWNTIME_SEEDS, seedsForActivity } from "@/data/downtimeSeeds";
 import type {
   DowntimeSeedItem,
@@ -22,7 +23,7 @@ const npc: DowntimeSeedNpc = {
   backstory: "Moves stolen goods",
   relationship: "indifferent",
   tags: ["underworld"],
-  portrait_url: null,
+  portrait: null,
 };
 
 const item: DowntimeSeedItem = {
@@ -35,7 +36,7 @@ const item: DowntimeSeedItem = {
   cost: "15 gp",
   description: "Honest steel.",
   tags: ["crafted"],
-  image_url: null,
+  image: null,
 };
 
 const note: DowntimeSeedNote = {
@@ -46,7 +47,7 @@ const note: DowntimeSeedNote = {
 
 describe("npcInsertFromSeed", () => {
   it("carries each of the seed's character fields to its own column", () => {
-    const withArt = { ...npc, portrait_url: "https://cdn/downtime-images/srd/sela.webp", relationship: "hostile" as const };
+    const withArt = { ...npc, portrait: "sela", relationship: "hostile" as const };
     expect(npcInsertFromSeed(withArt)).toMatchObject({
       name: "Sela",
       race: "Half-elf",
@@ -56,7 +57,7 @@ describe("npcInsertFromSeed", () => {
       personality: "Speaks in prices",
       backstory: "Moves stolen goods",
       relationship: "hostile",
-      portrait_url: "https://cdn/downtime-images/srd/sela.webp",
+      portrait_url: art("sela"),
       tags: ["underworld"],
     });
   });
@@ -85,7 +86,7 @@ describe("npcInsertFromSeed", () => {
 
 describe("itemInsertFromSeed", () => {
   it("carries each of the seed's item fields to its own column", () => {
-    expect(itemInsertFromSeed({ ...item, requires_attunement: true, image_url: "https://cdn/downtime-images/srd/blade.webp" })).toMatchObject({
+    expect(itemInsertFromSeed({ ...item, requires_attunement: true, image: "blade" })).toMatchObject({
       name: "Well-Forged Blade",
       item_type: "weapon",
       subtype: "longsword",
@@ -94,7 +95,7 @@ describe("itemInsertFromSeed", () => {
       weight: 3,
       cost: "15 gp",
       description: "Honest steel.",
-      image_url: "https://cdn/downtime-images/srd/blade.webp",
+      image_url: art("blade"),
       tags: ["crafted"],
     });
   });

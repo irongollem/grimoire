@@ -48,11 +48,13 @@ import { useCompanions } from "@/composables/encounters/useCompanions";
 import { useResetTravel, useSaveWay, useTravel } from "@/composables/locations/useTravel";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
-import { campaignWays, WAY_PRESETS, type WayOfTravel } from "@/rules/travelSpeed";
+import { campaignWays, WAY_PRESETS, WILDSPACE_MPH as DEFAULT_SPACE_MPH, type WayOfTravel } from "@/rules/travelSpeed";
 import { canTravelThroughTheNight, slugKey, WAY_KIND_LABELS, waySpeedText } from "./travelSettings";
 import TravelWayFields, { type WayForm } from "./TravelWayFields.vue";
 
 const NEW = "\u0000new";
+/** The most a way's speed in wildspace may be, as the table holds it. */
+const MAX_SPACE_MPH = 100_000_000;
 
 const { terrains, rows: stored } = useTravel();
 const { data: companions } = useCompanions();
@@ -89,12 +91,13 @@ const form = ref<WayForm>(blankForm());
 const saving = computed(() => save$.isPending.value);
 
 function blankForm(): WayForm {
-  return { name: "", kind: "vehicle", speedMode: "feet", companionId: "", feet: 30, mph: 1, atHome: [], throughTheNight: false, sink: {} };
+  return { name: "", kind: "vehicle", speedMode: "feet", companionId: "", feet: 30, mph: 1, spaceMph: DEFAULT_SPACE_MPH, atHome: [], throughTheNight: false, sink: {} };
 }
 
 const valid = computed(() => {
   const f = form.value;
   if (f.name.trim().length === 0) return false;
+  if (f.kind === "space") return f.feet > 0 && f.spaceMph > 0 && f.spaceMph <= MAX_SPACE_MPH;
   if (f.speedMode === "companion") return f.companionId !== "";
   const n = f.speedMode === "feet" ? f.feet : f.mph;
   return typeof n === "number" && n > 0;
@@ -104,10 +107,11 @@ function edit(w: WayOfTravel) {
   form.value = {
     name: w.name,
     kind: w.kind,
-    speedMode: w.companionId !== null ? "companion" : w.mph !== null ? "mph" : "feet",
+    speedMode: w.kind === "space" ? "feet" : w.companionId !== null ? "companion" : w.mph !== null ? "mph" : "feet",
     companionId: w.companionId ?? "",
     feet: w.speedFeet ?? 30,
-    mph: w.mph ?? 1,
+    mph: w.kind === "space" ? 1 : (w.mph ?? 1),
+    spaceMph: w.kind === "space" ? (w.mph ?? DEFAULT_SPACE_MPH) : DEFAULT_SPACE_MPH,
     atHome: [...w.atHome],
     throughTheNight: w.throughTheNight,
     // A preset's own sinking (snowshoes on snow) is carried, not edited here.
@@ -130,9 +134,10 @@ async function save() {
       key,
       name: f.name.trim(),
       kind: f.kind,
-      speed_feet: f.speedMode === "feet" ? f.feet : null,
-      mph: f.speedMode === "mph" ? f.mph : null,
-      companion_id: f.speedMode === "companion" ? f.companionId : null,
+      // A spelljamming ship keeps both its tactical speed and its wildspace one; any other way has one speed.
+      speed_feet: f.kind === "space" || f.speedMode === "feet" ? f.feet : null,
+      mph: f.kind === "space" ? f.spaceMph : f.speedMode === "mph" ? f.mph : null,
+      companion_id: f.kind !== "space" && f.speedMode === "companion" ? f.companionId : null,
       at_home: f.atHome,
       sink: f.sink,
       through_the_night: canTravelThroughTheNight(f.kind) && f.throughTheNight,

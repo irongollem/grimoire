@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(9);
 
 -- A campaign's own terrains and ways of travelling (#1222 decision 9): the DM's, like its roads. A way may be
 -- pulled by a companion of the same campaign only.
@@ -50,6 +50,19 @@ select throws_ok(
   $$ insert into public.travel_terrains (campaign_id, key, name, factor)
      values ('12222000-0000-4000-8000-0000000000b1', 'snow', 'Snow again', 0.5) $$,
   '23505', null, 'one row per key in a campaign'
+);
+
+-- A spelljamming ship (#1222 story 15) crosses wildspace at about 100 million miles a day: its `mph` there is far
+-- past what any other way may claim, so the cap is the kind's.
+select lives_ok(
+  $$ insert into public.travel_ways (campaign_id, key, name, kind, speed_feet, mph, through_the_night)
+     values ('12222000-0000-4000-8000-0000000000b1', 'jammer', 'Our spelljammer', 'space', 35, 4166666.67, true) $$,
+  'a spelljamming ship keeps its wildspace speed'
+);
+select throws_ok(
+  $$ insert into public.travel_ways (campaign_id, key, name, kind, mph)
+     values ('12222000-0000-4000-8000-0000000000b1', 'fast_boat', 'A boat at a million miles an hour', 'water', 1000000) $$,
+  '23514', null, 'any other way is held to 10,000 mph'
 );
 
 -- ── A player ───────────────────────────────────────────────────────────────

@@ -4,13 +4,14 @@ import { supabase } from "@/lib/supabase";
 import { LOCATION_ROADS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 import { usePreviewMemberId } from "@/composables/kinship/usePlayerKin";
-import type { DistanceUnit, Going, Road } from "@/lib/travel/roads";
+import { roadFromRow, type DistanceUnit, type Going, type Road } from "@/lib/travel/roads";
 
 interface PlayerRoadRow {
   id: string;
   from_location_id: string;
   to_location_id: string;
-  distance: number | string;
+  distance: number | string | null;
+  hours: number | string | null;
   unit: DistanceUnit;
   name: string;
   going: Going;
@@ -33,17 +34,11 @@ export function usePlayerLocationRoads() {
       if (cid === null) throw new Error("usePlayerLocationRoads fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_roads", { p_campaign_id: cid, p_play_as_member_id: previewId ?? undefined });
       if (error) throw error;
-      return (data as PlayerRoadRow[]).map((row) => ({
-        id: row.id,
-        from_location_id: row.from_location_id,
-        to_location_id: row.to_location_id,
-        distance: Number(row.distance),
-        unit: row.unit,
-        name: row.name,
-        going: row.going,
-        terrain: typeof row.terrain === "string" ? row.terrain : "road",
-        roll_table_id: null,
-      }));
+      // The reader never sees a road's encounter table, and a row without its going's one measure is no road.
+      return (data as PlayerRoadRow[]).flatMap((row) => {
+        const road = roadFromRow({ ...row, terrain: typeof row.terrain === "string" ? row.terrain : "road", roll_table_id: null });
+        return road === null ? [] : [road];
+      });
     },
     enabled: computed(() => !!campaignId.value),
   });

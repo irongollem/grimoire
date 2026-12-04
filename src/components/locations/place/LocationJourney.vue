@@ -1,13 +1,20 @@
 <template>
   <!-- How far this place is from where the party stands and how long that takes: by road, or where no road joins
        the two, in a straight line on the map both are pinned on. Shown only when one of them can say. -->
-  <div v-if="journey" class="flex flex-col gap-2 border border-border bg-card px-3 py-2.5" data-testid="location-journey">
-    <p class="text-body text-foreground">
+  <div v-if="journey || blockedBySpace" class="flex flex-col gap-2 border border-border bg-card px-3 py-2.5" data-testid="location-journey">
+    <!-- A portal has a time and no distance, and pace does not change it. -->
+    <p v-if="journey && portalOnly" class="text-body text-foreground" data-testid="location-journey-portal">
+      By portal from {{ journey.summary.from?.name }}, where the party is: <span class="font-semibold">{{ portalTime }}</span>.
+    </p>
+    <p v-else-if="journey" class="text-body text-foreground">
       <span class="font-semibold">{{ formatDistance(journey.summary.distance, journey.summary.unit) }}</span>
       from {{ journey.summary.from?.name }}, where the party is<template v-if="passing">, {{ passing }}</template><template v-if="straightOn">, {{ straightWords }}</template><template v-if="groundText">, {{ groundText }}</template>:
       <span class="font-semibold">{{ formatTravelTime(journey.summary.time) }}</span>
       at a {{ paceLabel }} pace<template v-if="wayName"> by {{ wayName }}</template>.
     </p>
+    <!-- Roads join the two, but only through wildspace, and this way of travelling cannot cross it. The picker
+         stays, so the DM can choose the ship. -->
+    <p v-else class="text-body text-foreground" data-testid="location-journey-blocked">Only a spelljamming ship crosses wildspace. Pick one below to see the way.</p>
     <!-- Where the journey can pause: each night's camp and each place the road passes, in order. -->
     <p v-if="stops" class="text-caption text-muted-foreground" data-testid="location-journey-stops">On the way: {{ stops }}.</p>
     <!-- Only where the campaign counts food (the optional rule "Rations on the Road"). -->
@@ -19,7 +26,7 @@
       <AppSelect v-model="wayKey" size="sm" aria-label="How you travel" data-testid="location-journey-way">
         <option v-for="w in ways" :key="w.key" :value="w.key">{{ w.name }}</option>
       </AppSelect>
-      <div class="ml-auto flex flex-wrap gap-2">
+      <div v-if="journey" class="ml-auto flex flex-wrap gap-2">
         <AppButton variant="outline" size="sm" :icon="IconAddEvent" label="Add to calendar" data-testid="location-journey-plan" @click="eventOpen = true" />
         <!-- Making the journey (decision 4): the party goes, the day moves on, and the food is eaten. -->
         <AppButton size="sm" :icon="IconCompassRose" label="Set out" data-testid="location-journey-set-out" @click="setOutOpen = true" />
@@ -37,7 +44,7 @@
     <!-- The travel event is the record of a trip, as it is for a route measured on a map (#932). -->
     <EventModal v-model="eventOpen" :prefill="eventPrefill" />
     <SetOutDialog
-      v-if="setOutOpen"
+      v-if="journey && setOutOpen"
       open
       :destination="{ id: locationId, name: nameOf(locationId) }"
       :journey="journey"
@@ -73,8 +80,9 @@ import { IconAddEvent, IconDice, IconCompassRose } from "@/lib/icons";
 import { routeDescription, routeEventPrefill } from "@/lib/locations/mapRoute";
 import { formatDistance } from "@/lib/locations/mapScale";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
-import { journeyByRoad, passingText, roadTableIds, stopsText, travellersOf } from "@/lib/travel/journey";
-import { journeyByMap, sharedMapOf } from "@/lib/travel/mapLine";
+import { isPortalOnly, journeyBlockedBySpace, journeyByRoad, passingText, roadTableIds, stopsText, travellersOf } from "@/lib/travel/journey";
+import { journeyByMap } from "@/lib/travel/mapLine";
+import { sharedMapOf } from "@/lib/travel/sharedMap";
 import { tablesForPlaces } from "@/lib/travel/wayTables";
 import { useEntityPlacementsFor } from "@/composables/locations/useLocationPlacements";
 import { DEFAULT_TRAVEL_PACE, formatTravelTime, getTravelPace, TRAVEL_PACES, type TravelPaceId } from "@/rules/travelPace";
@@ -119,18 +127,19 @@ const byId = computed(() => new Map((locations.value ?? []).map((l) => [l.id, l]
 const partyAt = computed(() => (campaign.activeCampaign ? campaign.activeCampaign.current_location_id : null));
 const parentOf = (id: string): string | null => byId.value.get(id)?.parent_id ?? null;
 
-const byRoad = computed(() => {
+const roadInput = computed(() => {
   const all = roads.data.value;
   if (!partyAt.value || !all || byId.value.size === 0) return null;
-  return journeyByRoad({
+  return {
     fromId: partyAt.value,
     toId: locationId,
     roads: all,
     parentOf,
-    nameOf: (id) => byId.value.get(id)?.name ?? "a place that is gone",
+    nameOf: (id: string) => byId.value.get(id)?.name ?? "a place that is gone",
     travel: travel.value,
-  });
+  };
 });
+const byRoad = computed(() => (roadInput.value === null ? null : journeyByRoad(roadInput.value)));
 
 // With no road between them: the straight line on the map both are pinned on. Its place is read (with its pins,
 // scale and picture) only once the roads are known to have no way, so a campaign with roads pays nothing for it.
@@ -150,6 +159,11 @@ const byMap = computed(() => {
 
 // A flyer takes the map's straight line when the two places share a scaled map, and the roads otherwise.
 const journey = computed(() => (flies.value ? (byMap.value ?? byRoad.value) : (byRoad.value ?? byMap.value)));
+/** Roads join the two places but only through wildspace, which this way of travelling cannot cross. */
+const blockedBySpace = computed(() => journey.value === null && roadInput.value !== null && journeyBlockedBySpace(roadInput.value));
+const portalOnly = computed(() => journey.value !== null && journey.value === byRoad.value && roads.data.value !== undefined && isPortalOnly(journey.value, roads.data.value));
+/** "at once" for a portal stepped through, else the time it takes. */
+const portalTime = computed(() => (journey.value === null || journey.value.summary.time.totalHours === 0 ? "at once" : formatTravelTime(journey.value.summary.time)));
 const byTheMap = computed(() => journey.value !== null && journey.value === byMap.value);
 /** The place whose map the distance was measured on, when it was not found by road. */
 const straightOn = computed(() => (byTheMap.value && mapPlace.value ? mapPlace.value.name : null));
@@ -228,6 +242,7 @@ const travelerIds = computed(() => {
 const eventWords = computed(() => {
   const j = journey.value;
   if (!j) return "";
+  if (portalOnly.value) return `By portal from ${j.summary.from?.name ?? "here"} to ${j.summary.to?.name ?? "there"}: ${portalTime.value}.`;
   const how = straightOn.value !== null ? (flies.value ? ` Flying straight there over the map of ${straightOn.value}.` : offRoadOn.value ? ` Off the road, measured on the map of ${straightOn.value}.` : ` Measured in a straight line on the map of ${straightOn.value}.`) : passing.value === "" ? "" : ` By road, ${passing.value}.`;
   const by = wayName.value === null ? "" : ` By ${wayName.value}.`;
   return `${routeDescription(j.summary)}${how}${by}`;

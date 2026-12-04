@@ -10,6 +10,8 @@ import type { SessionRow } from "./turnTypes";
 import type { CallModel } from "../_shared/agent/types";
 import { NO_CANON_HERE, type BroughtOut } from "../_shared/agent/canon";
 import { NO_CHECK_MATERIAL } from "../_shared/agent/canonCheck";
+import type { PreppedBack } from "../_shared/agent/downtime";
+import type { DowntimeDeckBack } from "../../../src/types/downtime.types";
 import { campaignTerrains, campaignWays } from "../../../src/rules/travelSpeed.ts";
 
 const CAMPAIGN = "00000000-0000-4000-8000-0000000000c1";
@@ -42,7 +44,8 @@ const SHOWN_PLACE = "00000000-0000-4000-8000-0000000000f3";
 
 type HandsFixture = Omit<NonNullable<TurnToolsInput["hands"]>, "memberId" | "onChange">;
 
-function build(quests: TurnToolsInput["quests"] = null, played = false, hands: HandsFixture | null = null, canon: Partial<TurnToolsInput["canon"]> = {}, sessionOver: Partial<SessionRow> = {}, correcting = false, fightSet: { fight: FightState; rolled: boolean | null } | null = null) {
+function build(quests: TurnToolsInput["quests"] = null, played = false, hands: HandsFixture | null = null, canon: Partial<TurnToolsInput["canon"]> = {}, sessionOver: Partial<SessionRow> = {}, correcting = false, fightSet: { fight: FightState; rolled: boolean | null } | null = null, deck: PreppedBack[] | null = null) {
+  const dealt: DowntimeDeckBack[] = [];
   const brought: BroughtOut[] = [];
   const handed: HandsChange[] = [];
   const handedOut: string[] = [];
@@ -57,6 +60,7 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
   };
   const mapReads = { count: 0 };
   const passed: number[] = [];
+  const onRoad: boolean[] = [];
   const takenBack: number[] = [];
   const calledOff: CallOffHow[] = [];
   const changed: FightChange[] = [];
@@ -98,20 +102,21 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
     filed,
     quests,
     askRoll: played ? (pending) => asked.push(pending) : null,
-    onDaysPassed: (days) => { passed.push(days); },
+    onDaysPassed: (days, road) => { passed.push(days); onRoad.push(road); },
     onDaysTakenBack: (days) => { takenBack.push(days); },
     correcting,
+    downtime: deck === null ? null : { backs: async () => deck, roll: () => 1, onDrawn: (back) => { dealt.push(back); } },
     travel: {
       roll: () => 3,
       map: async () => {
         mapReads.count += 1;
         return {
           places: [{ id: PLACE, name: "Cellar", parentId: null }, { id: FAR, name: "Farholt", parentId: null }],
-          roads: [{ id: "r1", from_location_id: PLACE, to_location_id: FAR, distance: 48, unit: "mi" as const, name: "", going: "road" as const, terrain: "road", roll_table_id: "t2" }],
+          roads: [{ id: "r1", from_location_id: PLACE, to_location_id: FAR, distance: 48, unit: "mi" as const, name: "", going: "road" as const, terrain: "road", roll_table_id: "t2", hours: null }],
           food: null,
           terrains: campaignTerrains([]),
           ways: campaignWays([]),
-          companionSpeed: () => null,
+          companionSpeed: () => null, openLand: { terrain: "difficult", winding: 1 }, mapOf: async () => null,
           roadTables: [{ roadId: "r1", table: { id: "t2", name: "The long road", dice: "1d4", entries: [{ min: 1, max: 4, label: "Pilgrims", notes: null, encounterId: null }] } }],
           tables: [{ id: "t1", name: "Farholt road", dice: "1d4", placeId: FAR, entries: [{ min: 1, max: 2, label: "A lame horse", notes: null, encounterId: null }, { min: 3, max: 4, label: "Wolves", notes: null, encounterId: null }] }],
         };
@@ -128,10 +133,45 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
       : null,
     fight: played ? { view: { prepared: [{ id: FIGHT, name: "The cellar rats", creatures: "" }], fight: null }, viewAt: async () => ({ prepared: [{ id: ATTIC_FIGHT, name: "The attic bats", creatures: "" }], fight: null }), onStart: (plan) => { fights.push(plan); }, statless: async () => ({ monsters: [], people: [] }), profiles: async () => [] } : null,
   });
-  return { turn, calls, filed, moves, asked, fights, handed, handedOut, placesShared, mapReads, passed, takenBack, brought, calledOff, changed };
+  return { turn, dealt, calls, filed, moves, asked, fights, handed, handedOut, placesShared, mapReads, passed, onRoad, takenBack, brought, calledOff, changed };
 }
 
+const PREPPED: PreppedBack = {
+  rewardName: "Sela",
+  back: { id: "b1", campaign_id: CAMPAIGN, activity_key: "carouse", reward_type: "npc", reward_id: "00000000-0000-4000-8000-0000000000aa", is_recurring: false, position: 0, consumed_at: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z" },
+};
+
 describe("makeTurnTools", () => {
+  // Bug caught: the tool offered with nothing behind it (a fight, or a campaign that switched the rule off).
+  it("offers downtime only when the deck is wired in", () => {
+    expect(build().turn.tools.map((t) => t.name)).not.toContain("downtime");
+    expect(build(null, false, null, {}, {}, false, null, []).turn.tools.map((t) => t.name)).toContain("downtime");
+  });
+
+  // Bug caught: a second event drawn for the same days, and a second back dealt (and later used up) for one story beat.
+  it("refuses a second draw in one reply and deals only the first back", async () => {
+    const { turn, dealt } = build(null, false, null, {}, {}, false, null, [PREPPED, { ...PREPPED, back: { ...PREPPED.back, id: "b2", position: 1 } }]);
+    const first = await turn.callTool("downtime", { activity: "carouse" });
+    expect(first.isError).toBe(false);
+    const second = await turn.callTool("downtime", { activity: "carouse" });
+    expect(second.isError).toBe(true);
+    expect(dealt.map((b) => b.id)).toEqual(["b1"]);
+  });
+
+  // Bug caught: an empty deck or a bad key using up the one draw of the reply, so a retry with a real activity is refused.
+  it("lets the narrator ask again after an activity that is not one", async () => {
+    const { turn } = build(null, false, null, {}, {}, false, null, []);
+    expect((await turn.callTool("downtime", { activity: "knitting" })).isError).toBe(true);
+    expect((await turn.callTool("downtime", { activity: "carouse" })).isError).toBe(false);
+  });
+
+  // Bug caught: a seed draw reporting a back as dealt, which the kept turn would then try to use up.
+  it("reports no back as dealt when the deck gave a seed", async () => {
+    const { turn, dealt } = build(null, false, null, {}, {}, false, null, []);
+    await turn.callTool("downtime", { activity: "carouse" });
+    expect(dealt).toEqual([]);
+  });
+
   it("offers the campaign's tools, speech, go_to and record together, or the narrator loses one of them", () => {
     const names = build().turn.tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(["search", "speak", "act", "go_to", "record"]));
@@ -163,6 +203,20 @@ describe("makeTurnTools", () => {
     expect((await turn.callTool("roll_table", { table_id: "t1" })).content).toContain("Rolled 3 on \"Farholt road\" (1d4): Wolves");
     expect((await turn.callTool("roll_table", { table_id: "t2" })).content).toContain("Pilgrims");
     expect((await turn.callTool("roll_table", { table_id: "t9" })).isError).toBe(true);
+  });
+
+  // Bug caught: days in a town eating rations, because every pass of days was taken for travel; or a travel flag
+  // that never reached the turn's effects, so the road's rations were never eaten.
+  it("passes days on the road only when the narrator says so, and refuses a flag that is not a boolean", async () => {
+    const town = build();
+    await town.turn.callTool("pass_days", { days: 2 });
+    expect(town.onRoad).toEqual([false]);
+    const road = build();
+    await road.turn.callTool("pass_days", { days: 2, on_the_road: true });
+    expect(road.onRoad).toEqual([true]);
+    const odd = build();
+    expect((await odd.turn.callTool("pass_days", { days: 2, on_the_road: "yes" })).isError).toBe(true);
+    expect(odd.passed).toEqual([]);
   });
 
   // Bug caught: the date moved twice for days the story told once, because the narrator called the tool again.

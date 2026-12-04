@@ -8426,9 +8426,10 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
-          distance: number
+          distance: number | null
           from_location_id: string
           going: string
+          hours: number | null
           id: string
           name: string
           roll_table_id: string | null
@@ -8441,9 +8442,10 @@ export type Database = {
         Insert: {
           campaign_id: string
           created_at?: string
-          distance: number
+          distance?: number | null
           from_location_id: string
           going?: string
+          hours?: number | null
           id?: string
           name?: string
           roll_table_id?: string | null
@@ -8456,9 +8458,10 @@ export type Database = {
         Update: {
           campaign_id?: string
           created_at?: string
-          distance?: number
+          distance?: number | null
           from_location_id?: string
           going?: string
+          hours?: number | null
           id?: string
           name?: string
           roll_table_id?: string | null
@@ -17139,6 +17142,7 @@ export type Database = {
           distance: number
           from_location_id: string
           going: string
+          hours: number
           id: string
           name: string
           terrain: string
