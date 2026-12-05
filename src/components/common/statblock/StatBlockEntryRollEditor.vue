@@ -198,6 +198,8 @@ const steps = reactive<MultiattackStep[]>(structure.multiattack ? clone(structur
 
 const defaultAttack = (): AttackStructure => ({ delivery: "melee", bonus: 0, reach: 5, hit: [{ dice: "", type: null }] });
 const defaultSave = (): SaveStructure => ({ ability: "dex", dc: 10, fail: [], success: "half", conditions: [] });
+// Above the watchEffect, which runs during setup: an options entry saved with no options calls it at once.
+const defaultOption = (): ActionOption => ({ name: "", kind: "save", save: defaultSave() });
 
 // Entering a kind makes sure its fields exist; leaving it keeps them until save,
 // so flipping the kind back and forth loses nothing.
@@ -209,7 +211,6 @@ watchEffect(() => {
 const attack = computed(() => (draft.kind === "attack" ? draft.attack : undefined));
 const save_ = computed(() => (draft.kind === "save" ? draft.save : undefined));
 
-const defaultOption = (): ActionOption => ({ name: "", kind: "save", save: defaultSave() });
 
 function addOption() {
   options.push(defaultOption());
