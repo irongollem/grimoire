@@ -185,9 +185,6 @@ const allSpeciesMap = computed<Record<string, string>>(() =>
   Object.fromEntries((allSpecies.value ?? []).map(s => [s.id, s.name])),
 );
 
-const selectedSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id === form.species_id) ?? null);
-// The species the form has picked, not the saved one: the trait rows it grants carry the darkvision and the natural armour.
-const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => form.subrace);
 const formRuleset = computed(() => props.member.ruleset);
 const speciesDarkvisionFeet = computed(() => darkvisionFeet(speciesFeatures.value, formRuleset.value));
 // A disguise is unlocked by a feature the hero holds (#911 wave 9): the species the form has picked, or anything else the
@@ -297,6 +294,12 @@ const { draft: form, changes, commit, reset, conflicts } = useRecordDraft({
   identity: (m: PartyMember) => m.id,
   toDraft: (m): MemberDraft => toMemberDraft(m ?? props.member),
 });
+
+// The species the form has picked, not the saved one: the trait rows it grants carry the darkvision and the natural armour.
+// Declared after the draft on purpose: useQuery reads its key during setup, so a cached species list reads `form` at once,
+// and above this point that threw "Cannot access before initialization" (DUNGEON-GRIMOIRE-1D).
+const selectedSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id === form.species_id) ?? null);
+const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => form.subrace);
 
 const CONFLICT_LABELS: Partial<Record<keyof MemberDraft, string>> = {
   name: "Name", player_name: "Player", max_hp: "Max HP from hit dice", current_hp: "Current HP", temp_hp: "Temp HP",

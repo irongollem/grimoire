@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
-import { ref } from "vue";
+import { ref, toValue } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PartyMemberForm from "./PartyMemberForm.vue";
 import type { CharacterClass } from "@/types/multiclass.types";
@@ -18,6 +18,8 @@ const speciesFeatures = ref<EngineFeature[]>([]);
 const heldFeatures = ref<GrantedFeature[]>([]);
 const wornGear = ref<WornGear[]>([]);
 const update = vi.fn();
+/** The species list as cached; empty unless a test fills it. */
+const cachedSpecies = ref<{ id: string; name: string }[]>([]);
 
 // The AI table is released to chosen accounts only; these tests are not about it, so it is closed here.
 vi.mock("@/composables/campaign/useTableAccess", async () => {
@@ -33,7 +35,7 @@ vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }),
 }));
 vi.mock("@/composables/rules/useSpecies", () => ({
-  useCampaignSpecies: () => ({ data: ref([]), all: ref([]) }),
+  useCampaignSpecies: () => ({ data: cachedSpecies, all: cachedSpecies }),
 }));
 vi.mock("@/composables/party/useParty", () => ({
   useUpdatePartyMember: () => ({ mutateAsync: update }),
@@ -41,7 +43,11 @@ vi.mock("@/composables/party/useParty", () => ({
 }));
 // What the species the form has picked grants (its trait rows, read by id); none in these tests.
 vi.mock("@/composables/features/useSpeciesGrants", () => ({
-  useSpeciesGrants: () => ({ granted: ref([]), features: speciesFeatures, isPending: ref(false) }),
+  // Reads the species during setup, as the real one does through useQuery's key (DUNGEON-GRIMOIRE-1D).
+  useSpeciesGrants: (species: unknown) => {
+    toValue(species);
+    return { granted: ref([]), features: speciesFeatures, isPending: ref(false) };
+  },
 }));
 // What the hero holds from its classes, feats and saved species.
 vi.mock("@/composables/features/useCharacterFeatures", () => ({
@@ -195,5 +201,17 @@ describe("PartyMemberForm save (#946)", () => {
     vm.form.notes = "";
     await vm.save();
     expect(update.mock.calls[0][0].update).toMatchObject({ player_name: null, notes: null });
+  });
+});
+
+// DUNGEON-GRIMOIRE-1D (3 Dec 2026): the species grants were wired above the form draft, and their query key reads the
+// picked species during setup, so with the species list already cached the form threw "Cannot access before
+// initialization" and never opened. An empty list hid it, because `.find` then never reads the draft.
+describe("PartyMemberForm with the species list cached (DUNGEON-GRIMOIRE-1D)", () => {
+  beforeEach(() => { rows.value = []; cachedSpecies.value = []; });
+
+  it("opens", () => {
+    cachedSpecies.value = [{ id: "sp-1", name: "Dwarf" }];
+    expect(() => mountForm(member("2024"))).not.toThrow();
   });
 });
