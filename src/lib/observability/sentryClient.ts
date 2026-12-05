@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/vue";
 import type { App } from "vue";
 import { scrubEvent } from "@edge-shared/observability/scrub.ts";
 import { isStaleChunkError } from "../staleChunkRecovery";
-import { classifyPlainError } from "./plainErrors";
+import { classifyPlainError, wrapsIgnoredFailure } from "./plainErrors";
 import { isLeavingPage } from "./pageLeaving";
 
 /**
@@ -138,6 +138,8 @@ export function startErrorTracking(app: App, dsn: string): ErrorTrackingClient {
       // Note this must be isStaleChunkError, not isChunkLoadError: Vite
       // swallows the engine's message and vue-router rethrows a different one.
       if (isStaleChunkError(hint?.originalException)) return null;
+      // A dropped connection wrapped by supabase-js or by our own rethrow.
+      if (wrapsIgnoredFailure(hint?.originalException, IGNORED)) return null;
       const classified = classifyPlainError(event, hint?.originalException, IGNORED);
       return classified && scrubEvent(classified);
     },

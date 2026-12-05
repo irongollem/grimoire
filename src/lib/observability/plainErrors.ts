@@ -57,3 +57,27 @@ export function classifyPlainError(
   event.fingerprint = ["plain-object-error", codeText, message];
   return event;
 }
+
+/**
+ * Whether a thrown error is a wrapper around a failure the ignore list covers.
+ *
+ * supabase-js answers an Edge Function call that got no response with a
+ * `FunctionsFetchError` whose message is always "Failed to send a request to the
+ * Edge Function"; what actually happened (Safari's "Load failed", Chrome's
+ * "Failed to fetch") sits on its `context`, where `ignoreErrors` never looks.
+ * A caller that rewraps it keeps it on `cause`. So an iPhone suspending the tab
+ * mid-request reported as a fault while every other dropped connection was
+ * ignored (DUNGEON-GRIMOIRE-1E, 4 Dec 2026: the request never reached the edge,
+ * and the same calls answered 200 seven seconds later). A function that answers
+ * with an error status is a `FunctionsHttpError` with a `Response` on `context`,
+ * which is not an Error, so it still reports.
+ */
+export function wrapsIgnoredFailure(value: unknown, ignored: readonly (string | RegExp)[]): boolean {
+  let current: unknown = value;
+  for (let depth = 0; depth < 4 && typeof current === "object" && current !== null; depth++) {
+    const inner: unknown = (current as { context?: unknown }).context ?? (current as { cause?: unknown }).cause;
+    if (inner instanceof Error && matchesIgnored(inner.message, ignored)) return true;
+    current = inner;
+  }
+  return false;
+}

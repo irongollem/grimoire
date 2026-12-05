@@ -76,7 +76,8 @@ export async function queueEmbeddings(
           result.rateLimited = true;
           return result;
         }
-        throw new Error(payload?.error ?? error.message);
+        // `cause` keeps what really failed, so a dropped connection is filtered as one (wrapsIgnoredFailure).
+        throw new Error(payload?.error ?? error.message, { cause: error });
       }
       // Counted from what the server says it did, never from what was sent: a
       // 2xx can still refuse every id in it.
