@@ -220,7 +220,7 @@ serve(withCors(async (req: Request) => {
           campaign_id: campaignId,
           title,
           content,
-          category: "session",
+          // A note with a play session is that session's note: `previously()` finds it by `session_id`.
           session_id: playSessionId,
           tags: [],
           audience: audience.audience,
