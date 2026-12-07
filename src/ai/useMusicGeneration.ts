@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
 import type { SoundCategory } from "@/types/sound.types";
+import { soundInLibraryRoute } from "@/lib/audio/soundRoute";
 import type { FallbackPromptRequest } from "@/lib/audio/aiMusic";
 import { createAiGenerationState, startAiQuotes, stopAiQuotes } from "./aiGenerationState";
 import { isAnyAiGenerating, registerAiGenerator } from "./aiGeneratorRegistry";
@@ -27,8 +28,8 @@ const _state = createAiGenerationState();
 registerAiGenerator({
   ..._state,
   label: "Music",
-  // Sounds have no page of their own; the finished track is on the board.
-  entityRoute: () => "/soundboard",
+  // Sounds have no page of their own: the board opens its library on the new track.
+  entityRoute: (id) => soundInLibraryRoute(id),
   // The Generate button opens the track's card in the Familiar (#1270): the badge brings the DM back to it.
 });
 

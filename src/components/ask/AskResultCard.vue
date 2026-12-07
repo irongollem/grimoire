@@ -44,9 +44,9 @@
       <span class="min-w-0 flex-1">{{ item.bound.text }}</span>
     </p>
     <div v-if="item.route || (item.links?.length ?? 0) > 0" class="flex flex-wrap items-center gap-2">
-      <AppButton v-if="item.route && item.open" variant="primary" size="sm" :label="openLabel" @click="openInPage(item.route, item.open)" />
-      <AppButton v-else-if="item.route" variant="primary" size="sm" :label="openLabel" :to="item.route" />
-      <AppButton v-for="link in item.links ?? []" :key="link.route" variant="outline" size="sm" :label="link.label" :to="link.route" data-testid="ask-result-link" />
+      <AppButton v-if="item.route && item.open" variant="primary" size="sm" :label="openLabel" data-testid="ask-result-open" @click="openInPage(item.route, item.open)" />
+      <AppButton v-else-if="item.route" variant="primary" size="sm" :label="openLabel" :to="item.route" data-testid="ask-result-open" @click="stepAside" />
+      <AppButton v-for="link in item.links ?? []" :key="link.route" variant="outline" size="sm" :label="link.label" :to="link.route" data-testid="ask-result-link" @click="stepAside" />
     </div>
   </section>
 </template>
@@ -60,15 +60,29 @@ import { IconCheck, IconClose } from "@/lib/icons";
 import type { AskItem, ResultPart } from "@/composables/ask/useAskConversation";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
+import { useIsMobile } from "@/composables/useBreakpoint";
+import { useAskUiStore } from "@/stores/ui/ask";
 
 const { item } = defineProps<{ item: Extract<AskItem, { kind: "result" }> }>();
 const emit = defineEmits<{ retry: [index: number]; leave: [index: number] }>();
 
 const router = useRouter();
+const isMobile = useIsMobile();
+const ask = useAskUiStore();
+
+/**
+ * On a phone the Familiar is a sheet over the page, so going to a result closes it: left open, the page changed out of
+ * sight behind it, and a result on the page the DM asked from (a track made on the soundboard) did nothing they could
+ * see. Docked beside the page, it stays.
+ */
+function stepAside() {
+  if (isMobile.value) ask.closePanel();
+}
 
 /** Suggestions live in the page's own panel: go there, then open it with them in it. */
 async function openInPage(route: string, open: () => void) {
   await router.push(route);
+  stepAside();
   open();
 }
 

@@ -154,7 +154,9 @@
               :used-sound-ids="usedSoundIds"
               :used-playlist-ids="usedPlaylistIds"
               :can-place="canPlace"
+              :focus-sound-id="focusSoundId"
               @place="onPlace"
+              @focused="focusSoundId = null"
             />
           </aside>
 
@@ -290,7 +292,10 @@
           :used-sound-ids="usedSoundIds"
           :used-playlist-ids="usedPlaylistIds"
           :can-place="canPlace"
+          :can-drag="false"
+          :focus-sound-id="focusSoundId"
           @place="onPlaceFromSheet"
+          @focused="focusSoundId = null"
         />
       </MobileSheet>
       <MobileSheet v-model:open="padSheetOpen" title="Pad settings" show-until="lg">
@@ -326,6 +331,7 @@ import { useToast } from "@/composables/useToast";
 import { IconList, IconMixer, IconMusic, IconSettings } from "@/lib/icons";
 import { emptyDeckCell, firstFreeSlot } from "@/lib/audio/deck/deckModel";
 import { DECK_LANES } from "@/lib/audio/deck/deckSurface";
+import { SOUND_QUERY } from "@/lib/audio/soundRoute";
 import { useDeck } from "@/composables/soundboard/useDeck";
 import { useAddTake, useCreatePad, useDeckPads, useMovePad } from "@/composables/soundboard/useDeckPads";
 import { useSoundboardPages, useCreateSoundboardPage } from "@/composables/soundboard/useSoundboardPages";
@@ -613,6 +619,24 @@ function onPlaceFromSheet(item: LibraryItem) {
   onPlace(item);
   libraryOpen.value = false;
 }
+
+// ?sound=<id> is where a sound with no page of its own is shown (`soundInLibraryRoute`): a track the Familiar just
+// made. The library opens on it, in Build, where the library lives; the panel takes it from there. The param is
+// spent at once, so the same link pressed again (the DM already on the board) is a fresh change of route.
+const focusSoundId = ref<string | null>(null);
+watch(
+  () => route.query[SOUND_QUERY],
+  (param) => {
+    if (typeof param !== "string" || param === "") return;
+    focusSoundId.value = param;
+    chosenMode.value = "build";
+    selectedPadId.value = null;
+    panelChoice.value = "library";
+    if (!isWide.value) libraryOpen.value = true;
+    void router.replace({ query: { ...route.query, [SOUND_QUERY]: undefined } });
+  },
+  { immediate: true },
+);
 
 function onDropOnSlot({ lane, row, event }: { lane: number; row: number; event: DragEvent }) {
   const pageId = activePageId.value;
