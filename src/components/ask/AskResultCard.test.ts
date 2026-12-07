@@ -1,10 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import type { AskItem } from "@/composables/ask/askItems";
 
+import { createPinia, setActivePinia } from "pinia";
+import { ref } from "vue";
+
+const phone = ref(false);
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/composables/useBreakpoint", () => ({ useIsMobile: () => phone }));
 
 import AskResultCard from "./AskResultCard.vue";
+import { useAskUiStore } from "@/stores/ui/ask";
+
+// The card closes the Familiar's sheet on a phone, so it reads the Ask store.
+beforeEach(() => {
+  setActivePinia(createPinia());
+  phone.value = false;
+});
 
 type ResultItem = Extract<AskItem, { kind: "result" }>;
 const item = (over: Partial<ResultItem> = {}): ResultItem => ({
@@ -25,5 +37,24 @@ describe("AskResultCard: the bound note", () => {
     const w = mountIt({ bound: { ok: false, text: "Rime cub was made, but could not be tied to Young." } });
     expect(w.get("[data-testid=ask-result-bound]").find('[aria-label="Not done"]').exists()).toBe(true);
     expect(w.get("[data-testid=ask-result-bound]").find('[aria-label="Done"]').exists()).toBe(false);
+  });
+});
+
+// A button that answers a click, standing in for the RouterLink the real one renders.
+const ClickStub = { emits: ["click"], template: '<button @click="$emit(\'click\', $event)"><slot /></button>' };
+
+describe("AskResultCard: opening the result", () => {
+  // Bug caught: on a phone the Familiar is a sheet over the page and stayed open, so "Open track" made on the
+  // soundboard did nothing the DM could see, and any other result opened out of sight behind it.
+  it("closes the phone's sheet, and leaves the docked panel open beside the page", async () => {
+    const ask = useAskUiStore();
+    for (const [isPhone, staysOpen] of [[true, false], [false, true]] as const) {
+      phone.value = isPhone;
+      ask.openPanel();
+      const w = mount(AskResultCard, { props: { item: item() }, global: { stubs: { AiImageBadge: true, AppButton: ClickStub } } });
+      await w.get("[data-testid=ask-result-open]").trigger("click");
+      expect(ask.open).toBe(staysOpen);
+      w.unmount();
+    }
   });
 });

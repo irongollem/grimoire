@@ -1,7 +1,9 @@
 <template>
   <li
-    class="group flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 transition-colors hover:border-border hover:bg-secondary/40"
-    :class="canPlace ? 'cursor-pointer' : 'cursor-grab'"
+    class="group flex items-center gap-2 rounded-md border px-2 py-1.5 transition-colors hover:border-border hover:bg-secondary/40"
+    :class="[canPlace ? 'cursor-pointer' : 'cursor-grab', highlighted ? 'border-primary bg-primary/10' : 'border-transparent']"
+    :data-row-key="row.key"
+    :aria-current="highlighted ? 'true' : undefined"
     draggable="true"
     :tabindex="canPlace ? 0 : undefined"
     @dragstart="onDragStart"
@@ -43,11 +45,13 @@ import { PAD_ICON } from "@/lib/audio/soundCategories";
 import KindGlyph from "../KindGlyph.vue";
 import { dragTypeFor, type LibraryRow } from "./libraryRows";
 
-const { row, onPage, canPlace, playing } = defineProps<{
+const { row, onPage, canPlace, playing, highlighted = false } = defineProps<{
   row: LibraryRow;
   onPage: boolean;
   canPlace: boolean;
   playing: boolean;
+  /** The row the DM was sent to (a track just made). */
+  highlighted?: boolean;
 }>();
 const emit = defineEmits<{ place: []; preview: []; edit: [] }>();
 

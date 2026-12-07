@@ -11,8 +11,8 @@
  * exactly as the tab did (`parseSceneEntities`); over ten pictures the DM trims mentions rather than some going unread.
  *
  * The job takes minutes, and `generate` waits for it, so `run` waits too and the panel shows the button loading, as it
- * does for any run. The track lands on the board by itself (the sound row is made with the charge); the result opens
- * the soundboard.
+ * does for any run. The track lands in the board's library by itself (the sound row is made with the charge); the
+ * result opens the library on it.
  */
 import type { AskProposal } from "@edge-shared/agent/askContract";
 import type { AskAdapter, AskQuote, AskQuoteLine, AskRunResult } from "@/lib/ask/askAdapter";
@@ -25,6 +25,7 @@ import { isAnyAiGenerating } from "@/ai/aiGeneratorRegistry";
 import { useMusicGeneration } from "@/ai/useMusicGeneration";
 import { LYRICS_MAX_CHARS, MUSIC_LENGTHS, MUSIC_MAX_IMAGES, type MusicLengthSeconds, type MusicVocals } from "@/lib/audio/aiMusic";
 import { useCampaignStore } from "@/stores/campaign";
+import { soundInLibraryRoute } from "@/lib/audio/soundRoute";
 import { useMusicTrackQuote } from "@/composables/ai/quotes/musicTrackQuote";
 import type { SoundCategory } from "@/types/sound.types";
 
@@ -133,7 +134,8 @@ export function useMusicTrackAskAdapter(): AskAdapter {
     return {
       // Another tab may have applied the job first; the track is on the board either way.
       record: soundId === null ? null : { type: "other", id: soundId, name: soundName },
-      route: "/soundboard",
+      // The bare board was the same page the DM usually asked from, so "Open track" went nowhere.
+      route: soundId === null ? "/soundboard" : soundInLibraryRoute(soundId),
       parts: [{ label: "Track", ok: true, credits }],
     };
   }

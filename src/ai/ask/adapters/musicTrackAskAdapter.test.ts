@@ -153,9 +153,10 @@ describe("useMusicTrackAskAdapter", () => {
     expect(adapter.quote(proposal({}, "@Orrin in the keep")).block).toBeNull();
   });
 
-  it("waits for the track and opens the soundboard", async () => {
+  // Bug caught: the route was the bare board, the page the DM asked from, so "Open track" went nowhere.
+  it("waits for the track and opens the soundboard's library on it", async () => {
     const result = await useMusicTrackAskAdapter().run(proposal());
-    expect(result).toMatchObject({ route: "/soundboard", record: { id: "s9" } });
+    expect(result).toMatchObject({ route: "/soundboard?sound=s9", record: { id: "s9" } });
     expect(result.parts[0]).toMatchObject({ ok: true, credits: 5 });
   });
 

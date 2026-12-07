@@ -50,6 +50,8 @@ describe("AskReply", () => {
 });
 
 describe("AskResultCard", () => {
+  // The card reads the Ask store, to close the Familiar's sheet on a phone.
+  beforeEach(() => setActivePinia(createPinia()));
   const item = (over: object = {}) => ({
     kind: "result" as const,
     id: 1,

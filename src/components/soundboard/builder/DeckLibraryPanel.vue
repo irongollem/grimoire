@@ -37,10 +37,9 @@
 
     <StarterScenesCard v-if="list === 'scenes' && scenesEmpty" compact />
 
-    <p v-if="canPlace" class="text-caption text-muted-foreground">Pick a row to put it in the selected slot, or drag it onto the deck.</p>
-    <p v-else class="text-caption text-muted-foreground">Drag a row onto the deck, or select an empty slot first.</p>
+    <p class="text-caption text-muted-foreground">{{ hint }}</p>
 
-    <ul v-if="rows.length > 0" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto" :aria-label="`${list} library`">
+    <ul v-if="rows.length > 0" ref="listEl" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto" :aria-label="`${list} library`">
       <DeckLibraryRow
         v-for="row in shown"
         :key="row.key"
@@ -48,6 +47,7 @@
         :on-page="isOnPage(row)"
         :can-place="canPlace"
         :playing="isPlaying(row)"
+        :highlighted="row.key === highlightKey"
         @place="emit('place', row.placement)"
         @preview="preview(row)"
         @edit="openEdit(row)"
@@ -74,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { IconAdd } from "@/lib/icons";
 import { useSounds } from "@/composables/soundboard/useSounds";
 import { usePlaylists, usePlaylistsTracks, useFetchPlaylistTracks } from "@/composables/soundboard/useSoundboardPlaylists";
@@ -94,14 +94,18 @@ import SoundEditDialog from "../SoundEditDialog.vue";
 import DeckLibraryRow from "./DeckLibraryRow.vue";
 import { libraryRows, type LibraryList, type LibraryPlacement, type LibraryRow } from "./libraryRows";
 
-const { usedSoundIds, usedPlaylistIds, canPlace } = defineProps<{
+const { usedSoundIds, usedPlaylistIds, canPlace, canDrag = true, focusSoundId = null } = defineProps<{
   /** Sounds already on the current page. */
   usedSoundIds: ReadonlySet<string>;
   usedPlaylistIds: ReadonlySet<string>;
   /** An empty slot is selected, so a click places. */
   canPlace: boolean;
+  /** False in the phone's sheet, which covers the deck: there is nothing to drag onto, so the hint must not say to. */
+  canDrag?: boolean;
+  /** A sound to bring into view and mark (a track just made), once it is in the list. */
+  focusSoundId?: string | null;
 }>();
-const emit = defineEmits<{ place: [placement: LibraryPlacement] }>();
+const emit = defineEmits<{ place: [placement: LibraryPlacement]; focused: [] }>();
 
 const LISTS = [
   { value: "sounds", label: "Sounds" },
@@ -139,6 +143,42 @@ const rows = computed(() =>
 );
 const shown = computed(() => rows.value.slice(0, ROW_CAP));
 const scenesEmpty = computed(() => !(playlists.value ?? []).some((pl) => pl.playlist_type === "ambient"));
+
+const hint = computed(() => {
+  if (canPlace) return canDrag ? "Pick a row to put it in the selected slot, or drag it onto the deck." : "Tap a row to put it in the slot you picked.";
+  return canDrag
+    ? "Drag a row onto the deck, or select an empty slot first."
+    : "To put a row on the deck, close this and tap an empty slot, then tap the row. The play button previews it.";
+});
+
+// ── Focusing a sound ──────────────────────────────────────────────────────
+// A track the Familiar just made lands here with no page of its own, so the board sends the DM to this row: the
+// Sounds list, nothing filtering it out, scrolled to and marked for a moment so the eye finds it.
+
+const HIGHLIGHT_MS = 4000;
+const listEl = ref<HTMLElement | null>(null);
+const highlightKey = ref<string | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  [() => focusSoundId, sounds],
+  async ([id, all]) => {
+    if (id === null || !(all ?? []).some((s) => s.id === id)) return;
+    const key = `sound:${id}`;
+    list.value = "sounds";
+    if (!rows.value.some((row) => row.key === key)) soundboardUi.resetSoundboardFilters();
+    // Past the row cap the row is not drawn at all: its name narrows the list to it.
+    if (!shown.value.some((row) => row.key === key)) soundboardUi.soundboardSearchQuery = (all ?? []).find((s) => s.id === id)?.name ?? "";
+    highlightKey.value = key;
+    clearTimeout(highlightTimer);
+    highlightTimer = setTimeout(() => (highlightKey.value = null), HIGHLIGHT_MS);
+    emit("focused");
+    await nextTick();
+    listEl.value?.querySelector(`[data-row-key="${key}"]`)?.scrollIntoView?.({ block: "center" });
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearTimeout(highlightTimer));
 
 const emptyText = computed(() => {
   if (list.value === "sounds") return "No sounds yet. Add one to build your deck.";

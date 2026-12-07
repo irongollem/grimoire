@@ -30,9 +30,9 @@ function sound(id: string, name: string, over: Partial<Sound> = {}): Sound {
   };
 }
 
-function mountPanel(canPlace: boolean) {
+function mountPanel(canPlace: boolean, extra: { focusSoundId?: string | null; canDrag?: boolean } = {}) {
   return mount(DeckLibraryPanel, {
-    props: { usedSoundIds: new Set(["a"]), usedPlaylistIds: new Set<string>(), canPlace },
+    props: { usedSoundIds: new Set(["a"]), usedPlaylistIds: new Set<string>(), canPlace, ...extra },
     global: { stubs: { PlaylistEditorDialog: true, SoundEditDialog: true, PaywallModal: true, StarterScenesCard: true } },
   });
 }
@@ -85,5 +85,36 @@ describe("DeckLibraryPanel", () => {
     await w.find("li").find("button[aria-label='Edit Door slam']").trigger("click");
     expect(w.findComponent({ name: "SoundEditDialog" }).props("sound")).toMatchObject({ id: "a", name: "Door slam" });
     expect(w.emitted("place")).toBeUndefined();
+  });
+
+  it("brings a focused sound into view: its list, past any filter hiding it, marked", async () => {
+    // Bug caught: a track the Familiar made landed somewhere in the library and the DM could not find it, and a
+    // filter left on from before hid it altogether.
+    const ui = useSoundboardUiStore();
+    ui.soundboardFilterCategory = "effects";
+    const w = mountPanel(false, { focusSoundId: "b" });
+    await w.vm.$nextTick();
+    expect(ui.soundboardHasActiveFilters).toBe(false);
+    const marked = w.findAll("li").filter((li) => li.attributes("aria-current") === "true");
+    expect(marked.map((li) => li.text())).toEqual([expect.stringContaining("Thunder")]);
+    expect(w.emitted("focused")).toHaveLength(1);
+  });
+
+  it("waits for a focused sound still loading, and keeps a filter that does not hide it", async () => {
+    // Bug caught: the board refetches the new track a moment after the link lands; focusing before it arrived lost it.
+    const ui = useSoundboardUiStore();
+    ui.soundboardSearchQuery = "ghost";
+    const w = mountPanel(false, { focusSoundId: "c" });
+    await w.vm.$nextTick();
+    expect(w.emitted("focused")).toBeUndefined();
+    sounds.value = [...sounds.value, sound("c", "Ghost choir", { category: "music" })];
+    await w.vm.$nextTick();
+    expect(w.emitted("focused")).toHaveLength(1);
+    expect(ui.soundboardSearchQuery).toBe("ghost");
+  });
+
+  it("does not tell a phone to drag, which it cannot", () => {
+    expect(mountPanel(false, { canDrag: false }).text()).not.toMatch(/drag/i);
+    expect(mountPanel(false).text()).toMatch(/drag/i);
   });
 });

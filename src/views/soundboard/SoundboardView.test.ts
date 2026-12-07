@@ -363,3 +363,33 @@ describe("a campaign with no pages", () => {
     expect(createPage).not.toHaveBeenCalled();
   });
 });
+
+describe("?sound=", () => {
+  const MobileSheet = { name: "MobileSheet", props: ["open", "title", "showUntil"], template: "<div><slot /></div>" };
+  const librarySheet = (w: VueWrapper) =>
+    w.findAllComponents({ name: "MobileSheet" }).find((sheet) => sheet.props("title") === "Library");
+
+  // Bug caught: "Open track" after the Familiar made a track went to the bare board, the page the DM was already on,
+  // so on a phone the button did nothing at all.
+  it("opens the library sheet on a phone, in Build, on that sound, and spends the param", async () => {
+    screen.wide = false;
+    dmMode.dmMode = "play";
+    route.query = { sound: "s-new" };
+    const w = mountView({ MobileSheet });
+    await w.vm.$nextTick();
+    expect(librarySheet(w)?.props("open")).toBe(true);
+    expect(librarySheet(w)?.findComponent({ name: "DeckLibraryPanel" }).props("focusSoundId")).toBe("s-new");
+    expect(replace).toHaveBeenCalledWith({ query: { sound: undefined } });
+  });
+
+  it("hands a wide screen's side panel the sound, with the library showing rather than a pad", async () => {
+    route.query = { sound: "s-new" };
+    const w = mountView();
+    await w.vm.$nextTick();
+    const panel = w.findComponent({ name: "DeckLibraryPanel" });
+    expect(panel.props("focusSoundId")).toBe("s-new");
+    panel.vm.$emit("focused");
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "DeckLibraryPanel" }).props("focusSoundId")).toBeNull();
+  });
+});
