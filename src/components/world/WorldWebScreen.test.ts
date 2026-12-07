@@ -12,7 +12,7 @@ enableAutoUnmount(afterEach);
 const push = vi.hoisted(() => vi.fn());
 const phone = vi.hoisted(() => ({ value: false }));
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/useBreakpoint", () => ({
   useBelow: () => ref(phone.value),
   useIsTouch: () => ref(false),

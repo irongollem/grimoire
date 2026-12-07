@@ -5,7 +5,7 @@ import type { Note } from "@/types/notes.types";
 
 const mocks = vi.hoisted(() => ({ mutate: vi.fn() }));
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/notes/useNotes", () => ({
   useUpdateNote: () => ({ mutate: mocks.mutate }),
   useDeleteNote: () => ({ mutateAsync: vi.fn() }),

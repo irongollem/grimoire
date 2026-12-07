@@ -10,7 +10,7 @@ vi.mock("@/composables/npcs/useCampaignSecrets", () => ({
 }));
 vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useCampaignSessions: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null), isRunning: ref(false) }) }));
-vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
 const secret: CampaignSecret = {
   entity_type: "location",

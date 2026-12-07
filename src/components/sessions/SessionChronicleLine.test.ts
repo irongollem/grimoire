@@ -9,7 +9,7 @@ vi.mock("@/composables/canon/useSessionCanon", () => ({ useSessionCanon: () => (
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([{ id: "m1", name: "Wren" }, { id: "m2", name: "Brakka" }]) }) }));
 vi.mock("@/composables/sessions/useSessionLearned", () => ({ useSessionLearned: () => ({ entries: ref([]) }) }));
 vi.mock("@/stores/calendar", () => ({ useCalendarStore: () => ({ adapter: { formatDate: (y: number) => `year ${y}` } }) }));
-vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
 import SessionChronicleLine from "./SessionChronicleLine.vue";
 

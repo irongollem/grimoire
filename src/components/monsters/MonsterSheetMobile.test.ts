@@ -15,7 +15,7 @@ vi.mock("@/composables/library/useSourceTitles", () => ({
   }),
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: mocks.userId } }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/monsters/useMonsters", () => ({
   useCloneLibraryMonster: () => ({ mutateAsync: mocks.clone }),
   useDeleteMonster: () => ({ mutateAsync: mocks.del }),

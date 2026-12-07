@@ -20,7 +20,7 @@ vi.mock("@/composables/canon/useTableFacts", () => ({
 vi.mock("@/aiTable/public/useFactAbout", () => ({ useFactAbout: () => () => [] }));
 vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useCampaignSessions: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.error, success: mocks.success, fromError: (_e: unknown, m: string) => m }) }));
-vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 const tableOpen = ref(true);
 vi.mock("@/composables/campaign/useTableAccess", () => ({ useTableAccess: () => ({ open: tableOpen }) }));
 
