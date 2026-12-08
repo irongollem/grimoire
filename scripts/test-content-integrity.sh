@@ -37,6 +37,9 @@
 # any row this script did not insert.
 #
 # Usage: sh scripts/test-content-integrity.sh   (or npm run db:check:test)
+#
+# Keep apostrophes out of the SQL comments below. macOS sh is bash 3.2, which reads a lone one inside
+# $( ... <<SQL ) as an open quote and fails the whole script; CI's shell does not, so only a Mac sees it.
 set -eu
 
 DB_URL="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
@@ -94,7 +97,7 @@ values ('$E', '$C', '$U',
   jsonb_build_array(jsonb_build_object(
     'id', 'guard-test-combatant', 'name', 'Guard', 'monster_id', 'srd_guard_test_missing')));
 
--- A species trait giving a spell that does not exist (a species' spells are on its trait rows).
+-- A species trait giving a spell that does not exist (the spells of a species are on its trait rows).
 insert into class_features (id, user_id, name, kind, mechanics)
 values ('$S', '$U', 'Guard Test Trait', 'species_trait',
   jsonb_build_object('grants', jsonb_build_object('spells',
