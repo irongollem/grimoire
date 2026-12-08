@@ -6,6 +6,7 @@ vi.mock("@/lib/supabase", () => ({
 }));
 
 import { releaseStoredFile, releaseStoredUrl, releaseStoredUrls, RELEASE_BATCH } from "./release";
+import { IN_USE_CHUNK } from "@edge-shared/storage-release.ts";
 
 const CDN = "https://cdn.dungeongrimoire.com";
 
@@ -45,6 +46,11 @@ describe("releaseStoredUrls", () => {
     ]);
     expect(invoke).toHaveBeenCalledTimes(2);
     expect(invoke).toHaveBeenCalledWith("storage-release", { body: { bucket: "npc-portraits", paths: ["u1/a.webp", "u1/b_w300.webp"] } });
+  });
+
+  it("never sends more files than the server checks in one call", () => {
+    // Bug: a bigger browser batch than the server's limit is refused whole, so nothing is ever released.
+    expect(RELEASE_BATCH).toBeLessThanOrEqual(IN_USE_CHUNK);
   });
 
   it("splits a set larger than the server takes", async () => {

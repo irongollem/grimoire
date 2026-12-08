@@ -48,8 +48,13 @@ export interface DrainResult {
   deferred: number;
 }
 
-/** The stem lookup scans every text column; 200 per call keeps one call to a couple of seconds. */
-export const IN_USE_CHUNK = 200;
+/**
+ * The stem lookup scans every text column, and a call through the API is cut off at 8 seconds (the `authenticator`
+ * role's statement_timeout). Measured on production, 9 Dec 2026: about 1.3 s for the scan plus about 42 ms per stem,
+ * so 200 stems took 9.7 s and always timed out, while 50 take about 3.4 s and leave room for the database to grow.
+ * A plain `LIKE ANY` prefilter was tried and is slower (34 s for 200).
+ */
+export const IN_USE_CHUNK = 50;
 
 /** A listing is by prefix, so `u/abc` also lists `u/abcdef.webp`; only the file's own objects count. */
 export function filesOfStem(paths: readonly string[], stem: string): string[] {

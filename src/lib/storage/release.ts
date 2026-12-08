@@ -13,8 +13,8 @@ import { parsePublicUrl } from "./urls";
 
 export type ReleaseOutcome = "deleted" | "in_use";
 
-/** The server checks one set with a single scan of the database; it takes at most this many files. */
-export const RELEASE_BATCH = 200;
+/** The server checks one set with a single scan of the database; it takes at most this many files (its IN_USE_CHUNK). */
+export const RELEASE_BATCH = 50;
 
 /** Delete these files of one bucket and their size variants, except any something still uses. Answers those kept. */
 async function releaseStoredFiles(bucket: BucketKey, paths: readonly string[]): Promise<string[]> {

@@ -280,7 +280,7 @@ that no row referenced.
   would need cross-account reference counting, complicate erasure and the
   storage total, and tell one account whether another holds a file.
 - **A signed-in delete** (`src/lib/storage/release.ts`) calls `storage-release`
-  with the user's token and up to 200 paths of one bucket in the caller's own
+  with the user's token and up to 50 paths of one bucket in the caller's own
   folder. It answers in `in_use` those a row names, queues those signed for
   upload in the last 24 hours (an unsaved form in another tab may hold the same
   content-addressed object; the drain decides once the grace period has
