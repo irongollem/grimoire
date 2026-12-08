@@ -64,7 +64,7 @@ export interface Rolled extends RollAnswer {
 }
 
 export type TableEvent =
-  | { type: "session"; sessionId: string; character?: { id: string; name: string } }
+  | { type: "session"; sessionId: string; character?: { id: string; name: string }; /** The place the server has the party at as the turn begins; absent when the campaign has none. */ placeId?: string }
   | { type: "text"; delta: string }
   | { type: "tool_start"; name: string }
   | { type: "tool_end"; name: string; isError: boolean }

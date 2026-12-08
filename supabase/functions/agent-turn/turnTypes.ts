@@ -67,7 +67,7 @@ export type { Refusal } from "../_shared/agent/conversation/gates.ts";
 
 /** What the browser hears. It never carries a tool's input or result: those can hold DM-only material. */
 export type AgentEvent =
-  | { type: "session"; sessionId: string; character?: { id: string; name: string } }
+  | { type: "session"; sessionId: string; character?: { id: string; name: string }; /** Where the campaign has the party as the turn begins, after any arrival the new sitting made: the place the server actually used. */ placeId?: string }
   | { type: "text"; delta: string }
   | { type: "tool_start"; name: string }
   | { type: "tool_end"; name: string; isError: boolean }

@@ -21,7 +21,7 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
  * tree; then the entry beats of the quests whose rumour this character could have heard.
  */
 export async function loadLeads(admin: SupabaseClient, campaignId: string, characterId: string, placeId: string | null): Promise<string> {
-  const [quests, running, places] = await Promise.all([
+  const [quests, running, threads, places] = await Promise.all([
     admin
       .from("quests")
       .select("id, title, summary, giver_npc_id, location_id, entry_beat_id")
@@ -29,18 +29,22 @@ export async function loadLeads(admin: SupabaseClient, campaignId: string, chara
       .in("status", ["undiscovered", "active"])
       .order("created_at", { ascending: true })
       .limit(QUESTS_READ),
-    admin.from("quest_runtime_state").select("quest_id").eq("campaign_id", campaignId).in("status", ["running", "waiting"]),
+    // Begun means any runtime row or thread at all (as `hooksIo.ts`): a rumour is talk about work nobody has taken up, and a
+    // quest whose thread ended or went idle is not that.
+    admin.from("quest_runtime_state").select("quest_id").eq("campaign_id", campaignId),
+    admin.from("quest_threads").select("quest_id").eq("campaign_id", campaignId),
     placeId === null ? Promise.resolve({ data: [] as Row[], error: null }) : admin.from("locations").select("id, parent_id").eq("campaign_id", campaignId),
   ]);
   if (quests.error) throw quests.error;
   if (running.error) throw running.error;
+  if (threads.error) throw threads.error;
   if (places.error) throw places.error;
 
   const open: OpenQuest[] = ((quests.data ?? []) as Row[]).flatMap((r) => {
     const id = str(r.id);
     return id === null ? [] : [{ id, title: str(r.title) ?? "", summary: str(r.summary), giverId: str(r.giver_npc_id), locationId: str(r.location_id), entryBeatId: str(r.entry_beat_id) }];
   });
-  const inPlay = new Set(((running.data ?? []) as Row[]).flatMap((r) => (str(r.quest_id) === null ? [] : [r.quest_id as string])));
+  const inPlay = new Set([...((running.data ?? []) as Row[]), ...((threads.data ?? []) as Row[])].flatMap((r) => (str(r.quest_id) === null ? [] : [r.quest_id as string])));
   const parentOf = new Map<string, string | null>(((places.data ?? []) as Row[]).flatMap((r) => (str(r.id) === null ? [] : [[r.id as string, str(r.parent_id)] as [string, string | null]])));
 
   const offered = offeredBy(characterId, open).map((q) => ({ ...q, takenUp: inPlay.has(q.id) }));

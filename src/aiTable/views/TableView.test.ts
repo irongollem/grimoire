@@ -203,6 +203,22 @@ describe("TableView: playing", () => {
     await vi.waitFor(() => expect(heading(wrapper)).toBe("The Bell Tower"));
   });
 
+  // Bug caught: the page writing its chosen start place into the store when the server's arrival failed, so the screen named a room the campaign was never moved to.
+  it("puts the place the server reports in the store, and leaves the store alone when it reports none", async () => {
+    placeLocations();
+    standingAt("l1");
+    fetchMock.mockResolvedValueOnce(sse({ type: "session", sessionId: "s1" }, { type: "done", end: "end_turn", credits: 0, tokens: 1 }));
+    await mountTable("/play/table/new?character=m1&place=l2");
+    await flushPromises();
+    expect(useCampaignStore().activeCampaign?.current_location_id).toBe("l1");
+
+    standingAt("l1");
+    fetchMock.mockResolvedValueOnce(sse({ type: "session", sessionId: "s2", placeId: "l2" }, { type: "done", end: "end_turn", credits: 0, tokens: 1 }));
+    await mountTable("/play/table/new?character=m1&place=l2");
+    await flushPromises();
+    expect(useCampaignStore().activeCampaign?.current_location_id).toBe("l2");
+  });
+
   // Bug caught: a failed turn losing the player's words, or Send again resending in the default mode.
   it("after a refusal keeps the player's line and Send again resends the same message in the same mode", async () => {
     fetchMock

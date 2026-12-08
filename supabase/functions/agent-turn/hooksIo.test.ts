@@ -33,16 +33,17 @@ describe("loadHooks", () => {
     expect((await run(fake)).map((h) => h.title).sort()).toEqual(["Quest 1", "Quest 6"]);
   });
 
-  // Bug caught: a quest the party is already running offered again as new work.
-  it("leaves out a quest that has a thread running or waiting, not one whose thread ended", async () => {
+  // Bug caught: an active quest whose thread ended or went idle offered again as a Hook, so take_up_quest opened a second thread at its entry beat.
+  it("leaves out a quest that has any runtime row or thread, whatever its status", async () => {
     const fake = world();
-    fake.seed("quests", [row(1), row(2), row(3)]);
+    fake.seed("quests", [row(1), row(2), row(3), row(4), row(5, { status: "active" })]);
     fake.seed("quest_runtime_state", [
       { campaign_id: C, quest_id: q(1), status: "running" },
       { campaign_id: C, quest_id: q(2), status: "waiting" },
       { campaign_id: C, quest_id: q(3), status: "completed" },
     ]);
-    expect((await run(fake)).map((h) => h.questId)).toEqual([q(3)]);
+    fake.seed("quest_threads", [{ campaign_id: C, quest_id: q(5) }]);
+    expect((await run(fake)).map((h) => h.questId)).toEqual([q(4)]);
   });
 
   // Bug caught: a disguised giver's true name told to the narrator before the reveal.

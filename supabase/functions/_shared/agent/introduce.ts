@@ -146,7 +146,7 @@ export function offPrepDecision(input: { name: string; stored: readonly StoredTu
     ok: false,
     error:
       `${input.name} is not on record and the player has not agreed to leave the prepared material, so no record was made. ` +
-      `Say this sentence to the player, exactly, and stop for their answer: "${OFF_PREP_SENTENCE}" ` +
+      `Say this sentence to the player, exactly and without quotation marks, and stop for their answer:\n${OFF_PREP_SENTENCE}\n` +
       "Introduce them in a later reply, after the player has answered.",
   };
 }

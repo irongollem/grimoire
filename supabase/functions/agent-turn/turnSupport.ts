@@ -144,7 +144,8 @@ export function stateFor(input: {
   const memories = memoriesSection(input.memories ?? []);
   const inventions = inventionsSection(input.inventions ?? []);
   const optional = (text: string) => (text === "" ? [] : [through(text)]);
-  const hooks = hooksSection(input.hooks ?? []);
+  // With the quests unread `take_up_quest` is not offered (`turnTools.ts`), so no Hook is shown that tells the narrator to call it.
+  const hooks = hooksSection(input.quests === null ? [] : (input.hooks ?? []));
   // The ruling is our own sentence, not campaign text: it is not screened.
   const nudge = input.hookNudge === undefined || input.hookNudge === "" ? [] : [input.hookNudge];
   return [rows(sceneSection(input.scene), sceneSection(null)), ...optional(today), ...optional(site), ...optional(memories), ...optional(inventions), ...companions, ...sky, ...(fights === "" ? [] : [through(fights)]), ...carried, ...handouts, rows(questsSection(input.quests ?? NO_QUESTS), questsSection(NO_QUESTS)), ...optional(hooks), ...nudge, ...(canon === "" ? [] : [through(canon)]), rows(recordSection(input.record), recordSection([]))].join("\n\n");

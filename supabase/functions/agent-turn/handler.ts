@@ -86,7 +86,7 @@ export async function beginTurn(input: {
 
       let gate: NarrationGate | null = null;
       try {
-        const { session, prologue, place } = await openSitting(scope);
+        const { session, prologue, place, arrived } = await openSitting(scope);
         // Claimed once the sitting exists and before the model is called: from here the sitting shows a turn running.
         if (!(await deps.turnRun.begin(session.id))) {
           emit({ type: "error", message: MESSAGES.conflict });
@@ -95,6 +95,10 @@ export async function beginTurn(input: {
         claimed = session.id;
         stopWatching = watchForStop({ sessionId: session.id, deps, controller: stopper });
         const ctx = await readTurnContext(scope, session, place);
+        // The companions are known only now (their seats are saved with a new sitting), so the arrival a new sitting made seats them here, as `go_to` does.
+        if (arrived && place !== null && ctx.companions.length > 0) {
+          await safely(() => deps.moveParty.seatParty(campaign.id, place, ctx.companions.map((c) => c.id)));
+        }
         const { acquainted, scene, character, stored, history, questState, hooks, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
         const fightRunning = fights !== null && fights.fight !== null && fights.fight.phase === "running";
         // The canon's material is read once a turn and shared by the invention check and the narration check. A failed

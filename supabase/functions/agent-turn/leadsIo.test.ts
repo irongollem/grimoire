@@ -55,12 +55,16 @@ describe("loadLeads, the work a character can offer", () => {
 });
 
 describe("loadLeads, a thread that has ended", () => {
-  // Bug caught: any runtime row counted as "in play", so a quest whose thread had ended read as taken up.
-  it("is not taken up", async () => {
+  // Bug caught: only running or waiting counted as begun, so a quest whose thread had ended (or only a thread row) read as work nobody took up.
+  it("still counts as taken up, from either table", async () => {
     const fake = world();
     fake.seed("quests", [row(1, { giver_npc_id: FLOSS })]);
     fake.seed("quest_runtime_state", [{ campaign_id: C, quest_id: q(1), status: "ended" }]);
-    expect(await run(fake)).not.toContain("taken this up");
+    expect(await run(fake)).toContain("taken this up");
+    const threaded = world();
+    threaded.seed("quests", [row(1, { giver_npc_id: FLOSS })]);
+    threaded.seed("quest_threads", [{ campaign_id: C, quest_id: q(1) }]);
+    expect(await run(threaded)).toContain("taken this up");
   });
 });
 
@@ -95,6 +99,11 @@ describe("loadLeads, the talk a character has heard", () => {
     rumoured(taken);
     taken.seed("quest_runtime_state", [{ campaign_id: C, quest_id: q(1), status: "waiting" }]);
     expect(await run(taken)).toBe("");
+
+    const ended = world();
+    rumoured(ended);
+    ended.seed("quest_runtime_state", [{ campaign_id: C, quest_id: q(1), status: "ended" }]);
+    expect(await run(ended)).toBe("");
 
     const done = world();
     rumoured(done, { status: "failed" });

@@ -15,10 +15,10 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 /**
  * The hooks to show this turn: quests not yet completed or failed, with an entry beat to open at, and no thread
- * running or waiting, the nearest to the party's place first. Throws on a failed read; the caller fails open.
+ * or runtime row at all, the nearest to the party's place first. Throws on a failed read; the caller fails open.
  */
 export async function loadHooks(admin: SupabaseClient, campaignId: string, placeId: string | null): Promise<Hook[]> {
-  const [quests, running, places] = await Promise.all([
+  const [quests, running, threads, places] = await Promise.all([
     admin
       .from("quests")
       .select("id, title, giver_npc_id, location_id, entry_beat_id")
@@ -26,14 +26,18 @@ export async function loadHooks(admin: SupabaseClient, campaignId: string, place
       .in("status", ["undiscovered", "active"])
       .order("created_at", { ascending: true })
       .limit(QUESTS_READ),
-    admin.from("quest_runtime_state").select("quest_id").eq("campaign_id", campaignId).in("status", ["running", "waiting"]),
+    // Any runtime row or thread at all means the quest was begun: a thread that ended or went idle leaves the quest
+    // active, and offering it again would open a second thread at its entry beat.
+    admin.from("quest_runtime_state").select("quest_id").eq("campaign_id", campaignId),
+    admin.from("quest_threads").select("quest_id").eq("campaign_id", campaignId),
     admin.from("locations").select("id, name, parent_id").eq("campaign_id", campaignId),
   ]);
   if (quests.error) throw quests.error;
   if (running.error) throw running.error;
+  if (threads.error) throw threads.error;
   if (places.error) throw places.error;
 
-  const inPlay = new Set(((running.data ?? []) as Row[]).flatMap((r) => (str(r.quest_id) === null ? [] : [r.quest_id as string])));
+  const inPlay = new Set([...((running.data ?? []) as Row[]), ...((threads.data ?? []) as Row[])].flatMap((r) => (str(r.quest_id) === null ? [] : [r.quest_id as string])));
   const open = ((quests.data ?? []) as Row[]).filter((r) => str(r.id) !== null && str(r.entry_beat_id) !== null && !inPlay.has(r.id as string));
   if (open.length === 0) return [];
 

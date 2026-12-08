@@ -921,6 +921,9 @@ function harness(script: Script = [step(600)]): Harness {
     loadSpeaker: async (campaignId, characterId) => {
       speakerLoads.push({ campaignId, characterId });
       if (characterId === BRAM) return { id: BRAM, shownName: "Bram", profile: "Name: Bram", memories: "" };
+      // A companion is found by its party_member id (index.ts `loadCompanionSpeaker`).
+      const companion = h.state.companions.find((c) => c.id === characterId);
+      if (companion) return { id: companion.id, shownName: companion.name, profile: `Name: ${companion.name}`, memories: "" };
       return characterId === HONEYCOMB
         ? { id: HONEYCOMB, shownName: "Honeycomb", profile: "Name: Honeycomb\nNotes: HONEYCOMB-SECRET", memories: "" }
         : null;
@@ -1758,6 +1761,21 @@ describe("a character speaks for itself", () => {
       const result = h.requests[1].messages.flatMap((m) => m.blocks).find((b) => b.type === "tool_result");
       expect(result).toMatchObject({ isError: true });
       expect(JSON.stringify(result)).toContain(OFF_PREP_SENTENCE);
+      // Bug caught (review of #1426): shown in quotes, the narrator copies them and the quote gate cuts the sentence.
+      expect((result as { content: string }).content).not.toContain(`"${OFF_PREP_SENTENCE}"`);
+      expect(h.requests[0].system).not.toContain(`"${OFF_PREP_SENTENCE}"`);
+    });
+
+    // Bug caught (review of #1426): the narrator copied the sentence the way the prompt showed it, in quotes; the quote gate
+    // handed the step back and cut it, so no stored row held the sentence and introduce refused for the rest of the sitting.
+    it("shows the off-prep question untouched when the narrator writes it in quotes, so the player's answer opens the gate", async () => {
+      const h = harness([step(100, { blocks: [{ type: "text", text: `The road forks. "${OFF_PREP_SENTENCE}"` }] })]);
+      await play(h);
+      expect(h.requests).toHaveLength(1);
+      const stored = h.appends[0].rows.flatMap((r) => r.blocks).map((b) => (b.type === "text" ? b.text : "")).join("");
+      expect(stored).toContain(OFF_PREP_SENTENCE);
+      const shown = h.events.flatMap((e) => (e.type === "text" ? [e.delta as string] : [])).join("");
+      expect(shown).toContain(OFF_PREP_SENTENCE);
     });
 
     // Bug caught: the player's own character's past blocked behind a question, though the player named the person.
@@ -2272,6 +2290,25 @@ describe("a conversation that begins at a place", () => {
     expect(await play(h, { body: START })).toBeNull();
     expect(opening(h.requests[0])).toContain("SCENE-DESCRIPTION");
     expect(h.place).toBe(CELLAR);
+  });
+
+  // Bug caught (review of #1426): the arrival of a new sitting seated only the played character, so the companions stayed where they were; and the page, told nothing, guessed the place.
+  it("seats the companions too, and tells the page the place it actually used", async () => {
+    const h = harness();
+    const FOLIO = "00000000-0000-4000-8000-0000000000d1";
+    h.state.characters.set(WREN, { id: WREN, name: "Wren", pronouns: null, species: null, className: null, subclass: null, level: null, hitPoints: null });
+    h.state.companions = [{ id: FOLIO, name: "Folio", pronouns: null, species: null, className: null, subclass: null, level: null, hitPoints: null, about: null, aiSpeaks: false }];
+    await play(h, { body: { ...START, characterId: WREN } });
+    expect(h.arrivals.filter((a) => a.write === "seat").flatMap((a) => a.memberIds ?? [])).toContain(FOLIO);
+    expect(h.events.find((e) => e.type === "session")).toMatchObject({ placeId: CELLAR });
+  });
+
+  // Bug caught (review of #1426): the page told a place for a sitting whose arrival failed.
+  it("names no place to the page when the arrival could not be written", async () => {
+    const h = harness();
+    h.state.failArrival.add("place");
+    await play(h, { body: START });
+    expect(h.events.find((e) => e.type === "session")).not.toHaveProperty("placeId");
   });
 
   it("reads the campaign's place when the conversation is told none, and writes nothing", async () => {
@@ -3084,13 +3121,46 @@ describe("who is in the room is the narrator's `here`, written at once and read 
     expect(h.roomReads).toEqual([CELLAR, CELLAR]);
   });
 
-  it("offers here only when the party has a place", async () => {
-    const nowhere = harness([step(200)]);
+  // Bug caught (review of #1426): here gated on where the turn began, so in a campaign with no place a go_to early in the turn
+  // left here withheld while speak refused everyone not in the new room.
+  it("offers here whenever no fight runs, and tells a party with no place to go_to first", async () => {
+    const nowhere = harness([call("h1", "here", { arrive: ["Honeycomb"] }), step(200)]);
     await play(nowhere);
-    expect(nowhere.requests[0].tools.map((t) => t.name)).not.toContain("here");
-    const somewhere = sits(harness([step(200)]), []);
-    await play(somewhere, { body: BODY });
-    expect(somewhere.requests[0].tools.map((t) => t.name)).toContain("here");
+    expect(nowhere.requests[0].tools.map((t) => t.name)).toContain("here");
+    expect(answered(nowhere)).toEqual([expect.objectContaining({ isError: true, content: "The party is nowhere yet: move them with go_to first." })]);
+    expect(nowhere.placed).toEqual([]);
+    const moving = harness([call("g1", "go_to", { location_id: CELLAR }), call("h2", "here", { arrive: ["Honeycomb"] }), step(200)]);
+    await play(moving);
+    expect(moving.placed).toEqual([{ campaignId: CAMPAIGN, locationId: CELLAR, characterIds: [HONEYCOMB] }]);
+  });
+
+  // Bug caught (review of #1426): a companion, found by its party_member id, never in the npc ids the room holds, so the
+  // narrator could not give a companion a line by speaker_id.
+  it("lets a companion of the party speak by speaker_id", async () => {
+    const FOLIO = "00000000-0000-4000-8000-0000000000d1";
+    const h = sits(harness([
+      call("s1", "speak", { speaker_id: FOLIO, happening: "A stranger greets you." }),
+      step(300, { blocks: [{ type: "text", text: "SAYS: Hello." }] }),
+      step(300, { blocks: [{ type: "text", text: "DOES: -\nSAYS: -" }] }),
+      step(200),
+    ]), []);
+    h.state.companions = [{ id: FOLIO, name: "Folio", pronouns: null, species: null, className: null, subclass: null, level: null, hitPoints: null, about: null, aiSpeaks: true }];
+    await play(h, { body: BODY });
+    expect(resultOf(h, "s1")).toMatchObject({ isError: false });
+  });
+
+  // Bug caught (review of #1426): here is withheld in a fight, yet speak still wanted a recorded combatant's npc row at the
+  // party's place, so a recorded foe could not speak mid-fight.
+  it("lets a recorded combatant of a running fight speak, wherever its row says it is", async () => {
+    const h = sits(harness([
+      call("s1", "speak", { speaker_id: HONEYCOMB, happening: "A stranger greets you." }),
+      step(300, { blocks: [{ type: "text", text: "SAYS: Hello." }] }),
+      step(300, { blocks: [{ type: "text", text: "DOES: -\nSAYS: -" }] }),
+      step(200),
+    ]), []);
+    h.state.fights = { prepared: [], fight: { encounterId: "00000000-0000-4000-8000-00000000f1f1", name: "Brawl", phase: "running", round: 1, fighters: [{ name: "Honeycomb", side: "enemy", hp: 5, maxHp: 5, npcId: HONEYCOMB }] } };
+    await play(h, { body: BODY });
+    expect(resultOf(h, "s1")).toMatchObject({ isError: false });
   });
 });
 
@@ -3755,8 +3825,8 @@ describe("who the player plays", () => {
     await play(h, { body: { campaignId: CAMPAIGN, sessionId: id, message: "And now?", mode: "say" } });
     expect(h.requests[1].system).toContain("Wren Ashfield");
     expect(h.events.filter((e) => e.type === "session")).toEqual([
-      { type: "session", sessionId: id, character: { id: WREN, name: "Wren Ashfield" } },
-      { type: "session", sessionId: id, character: { id: WREN, name: "Wren Ashfield" } },
+      { type: "session", sessionId: id, character: { id: WREN, name: "Wren Ashfield" }, placeId: CELLAR },
+      { type: "session", sessionId: id, character: { id: WREN, name: "Wren Ashfield" }, placeId: CELLAR },
     ]);
   });
 
@@ -3775,7 +3845,7 @@ describe("who the player plays", () => {
     const h = harness();
     await play(h, { body: { ...START, characterId: undefined } });
     expect(h.requests[0].system).not.toContain("The player's character\n");
-    expect(h.events[0]).toEqual({ type: "session", sessionId: expect.any(String) });
+    expect(h.events[0]).toEqual({ type: "session", sessionId: expect.any(String), placeId: CELLAR });
   });
 
   it("still runs the turn, without the section, when the character cannot be read afterwards", async () => {
@@ -3883,7 +3953,7 @@ describe("who the player plays", () => {
     h.state.characters.set(WREN, { ...wren(), ...({ notes: "PRIVATE-CHARACTER-NOTE" } as object) });
     await play(h, { body: START });
     expect(JSON.stringify(h.events)).not.toContain("PRIVATE-CHARACTER-NOTE");
-    expect(h.events[0]).toEqual({ type: "session", sessionId: expect.any(String), character: { id: WREN, name: "Wren Ashfield" } });
+    expect(h.events[0]).toEqual({ type: "session", sessionId: expect.any(String), character: { id: WREN, name: "Wren Ashfield" }, placeId: CELLAR });
     expect(h.requests[0].system).not.toContain("PRIVATE-CHARACTER-NOTE");
   });
 });

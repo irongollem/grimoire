@@ -7,6 +7,8 @@
 // Pure: text in, text and positions out. Nothing here knows a model, a tool or a stream except `stepStream`, which
 // is only a buffer.
 
+import { OFF_PREP_SENTENCE } from "./introduce.ts";
+
 /** What the narrator is told when its step held quoted speech. The prefix it wrote before the quote is kept. */
 export const QUOTE_HANDBACK =
   "Words in quotes belong to a character: call speak and let them say it. Your text stopped before the quote; " +
@@ -65,6 +67,8 @@ export function speechSpans(text: string, playerMessage: string): QuotedSpan[] {
   return findQuotedSpans(text).filter((span) => {
     if (!isSpeech(span.inner)) return false;
     const words = fold(span.inner);
+    // The narrator's own question to the player (`introduce.ts`): a narrator that copies it with quotes is not putting words in a character's mouth, and cutting it would leave `offPrepDecision` never finding it.
+    if (words === fold(OFF_PREP_SENTENCE)) return false;
     return words === "" || !said.includes(words);
   });
 }

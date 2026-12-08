@@ -98,7 +98,7 @@ export interface TableTurnOptions {
    */
   runningElsewhere?: () => boolean;
   /** The conversation now has an id (a new one is created by its first turn). */
-  onSession?: (sessionId: string) => void;
+  onSession?: (sessionId: string, placeId?: string) => void;
   /** The party arrived somewhere. */
   onScene?: (scene: { id: string; name: string }) => void;
   /** The clock the scene runs against moved, started or (null) came off. */
@@ -228,7 +228,7 @@ export function useTableTurn(options: TableTurnOptions) {
         if (mine !== generation) return;
         if (event.type === "session") {
           sessionId.value = event.sessionId;
-          options.onSession?.(event.sessionId);
+          options.onSession?.(event.sessionId, event.placeId);
           if (stopWanted) {
             askToStop(event.sessionId);
             controller?.abort();

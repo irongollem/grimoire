@@ -297,7 +297,10 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     inTheRoom: () => {
       if (place === null) return Promise.resolve(null);
       if (room === null) {
-        const read = deps.charactersAt(campaignId, place).then((ids) => [...ids, ...(input.partyNames ?? [])]);
+        // The party's own ids too: a companion is found by its party_member id, which `charactersAt` (npc rows) never holds.
+        // While a fight runs `here` is withheld, so a recorded combatant is in the room by being in the fight.
+        const fighting = (input.fightChange?.fight.fighters ?? []).flatMap((f) => (f.npcId === undefined ? [] : [f.npcId]));
+        const read = deps.charactersAt(campaignId, place).then((ids) => [...ids, ...partyIds, ...fighting, ...(input.partyNames ?? [])]);
         room = read;
         // A failed read is not kept: the next call tries again.
         read.catch(() => { if (room === read) room = null; });
@@ -809,7 +812,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
   };
 
   return {
-    tools: [...deps.tools, ...speech.tools, go.tool, ...(startedAt !== null && input.fightRunning !== true ? [HERE_TOOL] : []), record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.quests !== null && (input.hooks ?? []).length > 0 ? [TAKE_UP_QUEST_TOOL] : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
+    tools: [...deps.tools, ...speech.tools, go.tool, ...(input.fightRunning !== true ? [HERE_TOOL] : []), record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.quests !== null && (input.hooks ?? []).length > 0 ? [TAKE_UP_QUEST_TOOL] : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
     remembered,
     spoke,
     place: () => place,
@@ -823,7 +826,8 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
       }
       if (name === GO_TO_TOOL.name) return moved(go.call(toolInput), place);
       if (name === HERE_TOOL_NAME) {
-        if (startedAt === null || input.fightRunning === true) return Promise.resolve({ content: "Nobody comes or goes now.", isError: true });
+        if (input.fightRunning === true) return Promise.resolve({ content: "Nobody comes or goes now.", isError: true });
+        if (place === null) return Promise.resolve({ content: "The party is nowhere yet: move them with go_to first.", isError: true });
         // Dropped whether or not it succeeded: a write that failed halfway may still have moved someone.
         return here.call(toolInput).finally(() => { room = null; });
       }

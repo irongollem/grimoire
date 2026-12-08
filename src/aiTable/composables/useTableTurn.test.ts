@@ -356,11 +356,11 @@ describe("useTableTurn", () => {
     const onScene = vi.fn();
     const onDone = vi.fn();
     const t = sitting(
-      async () => streamOf(sse({ type: "session", sessionId: "s9" }, { type: "scene", scene: { id: "l2", name: "The Cellar" } }, { type: "done", end: "end_turn", credits: 1, tokens: 1 })),
+      async () => streamOf(sse({ type: "session", sessionId: "s9", placeId: "l2" }, { type: "scene", scene: { id: "l2", name: "The Cellar" } }, { type: "done", end: "end_turn", credits: 1, tokens: 1 })),
       { onSession, onScene, onDone },
     );
     await t.send("say", "Go");
-    expect(onSession).toHaveBeenCalledWith("s9");
+    expect(onSession).toHaveBeenCalledWith("s9", "l2");
     expect(onScene).toHaveBeenCalledWith({ id: "l2", name: "The Cellar" });
     expect(onDone).toHaveBeenCalledTimes(1);
   });

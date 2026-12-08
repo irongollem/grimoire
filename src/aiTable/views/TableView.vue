@@ -270,10 +270,10 @@ const turn = useTableTurn({
   // In a fight every message carries what the player's turn still holds, and a ruling comes back for the board.
   fightTurn: () => fightTurn.value,
   onFightChange: (change) => stage.value?.apply(change),
-  onSession: (id) => {
+  onSession: (id, placeId) => {
     tableUi.setTablePlaySession(id);
-    // The sitting exists, so its chosen start place is on the campaign by now.
-    if (startPlaceId.value !== null) partyIsAt(startPlaceId.value);
+    // The place the server actually has the party at (a chosen start place it could not write never arrives here), so the store never claims one the server did not write.
+    if (placeId !== undefined) partyIsAt(placeId);
     startPlaceId.value = null;
     if (route.params.sessionId !== id) void router.replace({ name: "table-session", params: { sessionId: id } });
   },

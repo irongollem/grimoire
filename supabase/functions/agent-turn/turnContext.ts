@@ -22,7 +22,7 @@ export type TurnContext = Awaited<ReturnType<typeof readTurnContext>>;
 export async function readTurnContext(scope: TurnScope, session: SessionRow, place: string | null) {
   const { deps, body, campaign, scored, emit } = scope;
   const character = await characterOf(deps, campaign.id, session.party_member_id);
-  emit({ type: "session", sessionId: session.id, ...(character ? { character: { id: character.id, name: character.name } } : {}) });
+  emit({ type: "session", sessionId: session.id, ...(character ? { character: { id: character.id, name: character.name } } : {}), ...(place === null ? {} : { placeId: place }) });
   if (scored !== null) emit({ type: "rolled", roll: scored.rolled });
   const stored: StoredTurn[] = await deps.loadTurns(session.id, session.summary_through_seq);
   const lastSeqLoaded = stored.reduce((max, row) => Math.max(max, row.seq), 0);
