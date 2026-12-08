@@ -63,6 +63,9 @@ import { hitPointsWrite } from "../_shared/agent/hitPoints.ts";
 import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMakeIo.ts";
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
+import { loadTravelMapLine } from "./travelMapIo.ts";
+import { eatOnTheRoad } from "./rationsIo.ts";
+import { consumeBack, downtimeEnabled, loadPreppedBacks, mintSeedItem } from "./downtimeIo.ts";
 import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts";
 import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, seatedCompanionRows, seatRows } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
@@ -757,10 +760,15 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     // Through the caller's client: the DM's own RLS decides which places and roads there are to travel by.
     // Behind the screen, so its fairness is the server's: a uniform whole number from 1 to max.
     rollDie: (max) => secureDie(Math.max(1, Math.trunc(max))),
+    // The Interlude at the table (#1222, story 11): through the caller's client, as the DM's own RLS decides.
+    downtimeEnabled: (campaignId) => downtimeEnabled(supabase, campaignId),
+    loadPreppedBacks: (campaignId) => loadPreppedBacks(supabase, campaignId),
+    consumeDowntimeBack: (campaignId, back) => consumeBack(supabase, campaignId, back),
+    mintSeedItem: (campaignId, userId, item) => mintSeedItem(supabase, campaignId, userId, item),
     async loadTravelMap(campaignId, gameSystem) {
       const [places, roads, placed, rations, terrains, ways, companions] = await Promise.all([
         supabase.from("locations").select("id, name, parent_id").eq("campaign_id", campaignId),
-        supabase.from("location_roads").select("id, from_location_id, to_location_id, distance, unit, name, going, terrain, roll_table_id, roll_table:roll_tables(id, name, dice, entries)").eq("campaign_id", campaignId),
+        supabase.from("location_roads").select("id, from_location_id, to_location_id, distance, hours, unit, name, going, terrain, roll_table_id, roll_table:roll_tables(id, name, dice, entries)").eq("campaign_id", campaignId),
         // The roll tables placed on this campaign's places. A placement has no campaign of its own: its place has.
         supabase.from("location_placements").select("location_id, roll_table:roll_tables!inner(id, name, dice, entries), place:locations!inner(campaign_id)")
           .not("roll_table_id", "is", null).eq("place.campaign_id", campaignId),
@@ -778,13 +786,15 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       if (terrains.error) throw terrains.error;
       if (ways.error) throw ways.error;
       if (companions.error) throw companions.error;
-      return travelMapFrom({ places: places.data ?? [], roads: roads.data ?? [], placed: placed.data ?? [], rations: rations.data, gameSystem, terrains: terrains.data ?? [], ways: ways.data ?? [], companions: companions.data ?? [] });
+      const line = await loadTravelMapLine(supabase, campaignId);
+      return travelMapFrom({ places: places.data ?? [], roads: roads.data ?? [], placed: placed.data ?? [], rations: rations.data, gameSystem, terrains: terrains.data ?? [], ways: ways.data ?? [], companions: companions.data ?? [], line });
     },
     layFightLoot: (campaignId, encounterId, placeId, held) => layFightLoot(admin, campaignId, encounterId, placeId, held),
     startFight: (ctx, plan) => startFight(supabase, admin, ctx, plan),
     setFight: (sessionId, campaignId, encounterId) => setFight(admin, sessionId, campaignId, encounterId),
     statlessFighters: (campaignId, plan) => statlessFighters(supabase, campaignId, plan),
     hands: makeHandsStore(admin),
+    eatOnTheRoad: (input) => eatOnTheRoad(admin, input),
 
     // The campaign filter is in the query: a member of another campaign is not found, and nothing is written.
     async setHitPoints(campaignId, memberId, hitPoints) {

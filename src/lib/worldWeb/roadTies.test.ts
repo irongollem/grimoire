@@ -4,7 +4,7 @@ import { roadTies } from "./roadTies";
 import { asConnection, groupTies, isEditableTie, isLine, tieFamily, tieSaysFrom } from "./ties";
 import { nodeKey } from "./kinds";
 
-const road: Road = { id: "r1", from_location_id: "a", to_location_id: "b", distance: 40, unit: "mi", name: "the coast road", going: "road", terrain: "road", roll_table_id: null };
+const road: Road = { id: "r1", from_location_id: "a", to_location_id: "b", distance: 40, hours: null, unit: "mi", name: "the coast road", going: "road", terrain: "road", roll_table_id: null };
 const places = new Map([
   ["a", { name: "Brightwater", image: null }],
   ["b", { name: "Saltmarsh", image: "b.png" }],
@@ -19,6 +19,11 @@ describe("roadTies", () => {
         to_kind: "location", to_id: "b", to_name: "Saltmarsh", to_image: "b.png", told: "40 mi by the coast road",
       }),
     ]);
+  });
+
+  // Bug caught: a portal's tie reading "null mi", the web's line for it saying nothing of its time.
+  it("tells a portal by its time", () => {
+    expect(roadTies([{ ...road, going: "portal", distance: null, hours: 0, name: "" }], places)[0]).toMatchObject({ told: "a portal, crossed at once" });
   });
 
   // Bug caught: a road to a place the reader cannot see drawn to a node with no name.

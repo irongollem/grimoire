@@ -6,7 +6,7 @@ import type { Journey } from "@/lib/travel/journey";
 import SetOutDialog from "./SetOutDialog.vue";
 import { jackByMode } from "@/test/jackOfAllTrades";
 
-const mocks = vi.hoisted(() => ({ setOut: vi.fn(), rule: { value: false }, isRation: true }));
+const mocks = vi.hoisted(() => ({ setOut: vi.fn(), rule: { value: false }, isRation: true, edition: "2014" }));
 
 const member = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id, name, ruleset: "2014", con: 10, wis: 10, proficiency_bonus: 2, skill_proficiencies: {}, conditions: [], days_without_food: 0, str: 10, dex: 10, int: 10, cha: 10, ...over,
@@ -25,7 +25,7 @@ vi.mock("@/composables/rules/useOptionalRules", async () => {
   return { useIsRuleEnabled: () => computed(() => mocks.rule.value) };
 });
 vi.mock("@/stores/calendar", () => ({ useCalendarStore: () => ({ adapter: { formatDate: (_y: number, _m: number, d: number) => `day ${d}` } }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ todayYear: 1, todayMonth: 1, todayDay: 10 }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ todayYear: 1, todayMonth: 1, todayDay: 10, activeCampaignId: "c1", get activeRuleset() { return mocks.edition; } }) }));
 vi.mock("@/lib/calendar/dayMath", () => ({ addDays: (_a: unknown, from: { day: number }, n: number) => ({ ...from, day: from.day + n }) }));
 vi.mock("@/components/common/overlays/AppModal.vue", () => ({ default: { props: ["open"], template: "<div v-if='open'><slot /></div>" } }));
 
@@ -42,6 +42,7 @@ beforeEach(() => {
   mocks.setOut.mockReset().mockResolvedValue(undefined);
   mocks.rule.value = false;
   mocks.isRation = true;
+  mocks.edition = "2014";
 });
 
 describe("SetOutDialog", () => {
@@ -96,6 +97,16 @@ describe("SetOutDialog", () => {
     expect(w.get("[data-testid=set-out-food-wren]").text()).toContain("1 day from the pack");
     expect(w.get("[data-testid=set-out-food-wren]").text()).toContain("goes without for 2 days");
     expect(w.get("[data-testid=set-out-food-dorn]").text()).toContain("1 day from the stash");
+  });
+
+  // Bug caught: 2014 characters at a 2024 table going hungry by 2014 (3 + Con days free) instead of the table's 2024
+  // rule (4 days free), so Wren took Exhaustion the campaign's rule does not give.
+  it("charges hunger by the campaign's edition, not each character's own", () => {
+    mocks.rule.value = true;
+    mocks.edition = "2024";
+    // 5 days: Wren eats the 1 ration in the pack, then 4 hungry days, all free in 2024 (one level of Exhaustion in 2014).
+    const w = dialog(5);
+    expect(w.get("[data-testid=set-out-food-wren]").text()).toContain("goes without for 4 days: no Exhaustion yet, 4 days are free");
   });
 
   it("offers foraging only at a slow pace", () => {

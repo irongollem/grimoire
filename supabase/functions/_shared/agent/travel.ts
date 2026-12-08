@@ -10,13 +10,18 @@
 // entry, so the table and the Atlas can never disagree about how far two towns are apart.
 
 import { placesPassed, roadPlaceOf, shortestWay, type Way } from "../../../../src/lib/travel/way.ts";
-import type { Road } from "../../../../src/lib/travel/roads.ts";
+import { blockedBySpace, hoursCost, travelHoursOf } from "../../../../src/lib/travel/wayCost.ts";
+import { sharedMapOf, straightLineOnMap } from "../../../../src/lib/travel/sharedMap.ts";
+import type { ImageSize } from "../../../../src/lib/locations/mapScale.ts";
+import type { MapPin, MapScale } from "../../../../src/types/location.types.ts";
+import { portalTimeText, type Road } from "../../../../src/lib/travel/roads.ts";
 import { rationsNeeded } from "../../../../src/rules/rations.ts";
-import { DEFAULT_TRAVEL_PACE, formatTravelTime, fromMiles, getTravelPace, timeOfTravelHours, TRAVEL_PACES, type TravelPaceId } from "../../../../src/rules/travelPace.ts";
-import { type CompanionSpeed, baseMph, legTravelHours, ON_FOOT_KEY, WAY_PRESETS, type Terrain, type TravelContext, type WayOfTravel } from "../../../../src/rules/travelSpeed.ts";
+import { DEFAULT_TRAVEL_PACE, formatTravelTime, fromMiles, getTravelPace, timeOfTravelHours, toMiles, TRAVEL_PACES, type TravelPaceId } from "../../../../src/rules/travelPace.ts";
+import { type CompanionSpeed, baseMph, ON_FOOT_KEY, wayFlies, wildspaceMph, WAY_PRESETS, type Terrain, type TravelContext, type WayOfTravel } from "../../../../src/rules/travelSpeed.ts";
 import { tablesAlong, tablesLine, type PlacedTable, type TableOnTheWay } from "./roadTables.ts";
 import type { AgentTool } from "./types.ts";
 import { UUID_RE } from "./parse.ts";
+import { MAX_DAYS_PASSED } from "./days.ts";
 
 export const TRAVEL_TOOL_NAME = "travel";
 
@@ -65,9 +70,11 @@ function tablesOfTheWay(way: Way, map: TravelMap, parentOf: (id: string) => stri
 }
 
 /** One line per ground other than a road or open country: how much of the way it is, and that it slows travel. */
-function groundsOf(legs: readonly { miles: number; terrain: string }[], terrains: readonly Terrain[], unit: "mi" | "km"): string[] {
+function groundsOf(legs: readonly { miles: number; terrain: string; going?: string }[], terrains: readonly Terrain[], unit: "mi" | "km"): string[] {
   const miles = new Map<string, number>();
   for (const leg of legs) {
+    // A portal has no ground and wildspace no terrain: neither adds a line.
+    if (leg.going === "portal" || leg.going === "space") continue;
     if (leg.terrain === "road" || leg.terrain === "open") continue;
     miles.set(leg.terrain, (miles.get(leg.terrain) ?? 0) + leg.miles);
   }
@@ -81,8 +88,27 @@ function groundsOf(legs: readonly { miles: number; terrain: string }[], terrains
 
 /** The ways the party could travel (those with a speed), so the narrator can ask again with one. */
 function waysLine(map: TravelMap): string {
-  const ways = map.ways.filter((w) => baseMph(w, map.companionSpeed) !== null);
+  const ways = map.ways.filter((w) => baseMph(w, map.companionSpeed) !== null || wildspaceMph(w) !== null);
+  // A spelljamming ship has a speed in wildspace and none on land: it is listed all the same, being how wildspace is crossed.
   return `Ways the party could travel: ${ways.map((w) => (w.key === ON_FOOT_KEY ? w.name : `${w.name} (way: ${w.key})`)).join(", ")}. Ask again with way if the story says how they travel.`;
+}
+
+/** The portals and the stretches of wildspace a way goes through, each with what it takes. */
+function crossingLines(way: Way, travelling: WayOfTravel): string[] {
+  return way.legs.flatMap((leg): string[] => {
+    if (leg.going === "portal" && leg.fixedHours !== null) return [`The way goes through ${leg.name.trim() === "" ? "a portal" : leg.name.trim()}, ${portalTimeText(leg.fixedHours)}.`];
+    if (leg.going === "space") return [`The way crosses wildspace${leg.name.trim() === "" ? "" : ` (${leg.name.trim()})`} by ${travelling.name.toLowerCase()}.`];
+    return [];
+  });
+}
+
+/** What the narrator is told when roads join two places only through wildspace and the party's way cannot cross it. */
+function spaceBlocked(map: TravelMap, from: string, to: string): string {
+  const ships = map.ways.filter((w) => w.kind === "space");
+  const ask = ships.length === 0
+    ? "The campaign has no way of travelling by spelljamming ship yet, so tell the journey without a distance or a number of days of your own."
+    : `ask again with way: ${ships.map((w) => `${w.key} (${w.name})`).join(", ")}.`;
+  return `Only a spelljamming ship crosses wildspace between ${from} and ${to}; ${ask}`;
 }
 
 /** What a campaign that counts food is told about a journey: the need, and the book's price for going without. */
@@ -91,7 +117,7 @@ function foodLine(days: number, ruleset: "2014" | "2024"): string {
   const without = ruleset === "2014"
     ? "by the 2014 rules a character can go 3 + their Constitution modifier days without food (at least 1) and then takes one level of exhaustion at the end of each further day"
     : "by the 2024 rules eating nothing for five days gives one Exhaustion level at the end of the fifth day and one more each day after";
-  return `This campaign counts food: the journey takes ${need} ${need === 1 ? "ration" : "rations"} for each traveller. Look at what the character carries, take what they eat from their pack as the days pass, and if the food runs short say so and let them decide; ${without}.`;
+  return `This campaign counts food: the journey takes ${need} ${need === 1 ? "ration" : "rations"} for each traveller. When you call pass_days for these days, set on_the_road to true: the table then takes the character's rations from their pack (then the party stash) by itself and tells the player what was eaten, so do not take them with your own tools. If the food runs short the character goes hungry, and you tell what that means in the story; ${without}.`;
 }
 
 export type ParsedTravel = { ok: true; value: { toPlaceId: string; paceId: TravelPaceId; wayKey: string | null } } | { ok: false; error: string };
@@ -132,6 +158,21 @@ export interface TravelMap {
   /** A companion's speed in feet for a way it carries or pulls (its fly speed for a flying way); null when unknown. */
   companionSpeed: CompanionSpeed;
   roadTables: readonly { roadId: string; table: Omit<PlacedTable, "placeId"> }[];
+  /** The terrain between places with no road, and how much the straight line on a map is lengthened (1 with "Off the Road" off). */
+  openLand: { terrain: string; winding: number };
+  /**
+   * A place's map as a journey measures it: scale, pins and the picture's size. Null when the place has no scaled
+   * map or its picture cannot be measured. Read lazily, only for the shared map of a journey no road answers, so
+   * the picture is never fetched when roads say how far it is.
+   */
+  mapOf: (placeId: string) => Promise<TravelMapOf | null>;
+}
+
+export interface TravelMapOf {
+  name: string;
+  scale: MapScale;
+  pins: readonly MapPin[];
+  size: ImageSize;
 }
 
 /** Every table of the campaign the narrator may roll on: those on places and those roads name. */
@@ -139,11 +180,94 @@ export function rollableTables(map: TravelMap): PlacedTable[] {
   return [...map.tables, ...map.roadTables.map((r) => ({ ...r.table, placeId: "" }))];
 }
 
+/** What a journey is told as, once its distance and ground are known: time, nights, tables, food and the way on. */
+function toldJourney(input: {
+  head: string;
+  unitLines: string[];
+  passedLine: string;
+  hours: number;
+  by: TravelContext;
+  tables: TableOnTheWay[];
+  toId: string;
+  paceId: TravelPaceId;
+  map: TravelMap;
+}): { content: string; isError: boolean } {
+  const time = timeOfTravelHours(input.hours);
+  // A way of portals crossed at once takes no time: no day passes, so there is nothing for pass_days to move.
+  const atOnce = time.calendarDays === 0;
+  const pace = getTravelPace(input.paceId);
+  // A night is spent on the road after each full day of travel that is not the last stretch into the destination.
+  const nights = Math.max(0, time.calendarDays - 1);
+  const chosen = input.by.way;
+  const lines = [
+    atOnce
+      ? `${input.head}, at once: no time passes.`
+      : `${input.head}, ${formatTravelTime(time)} of travel at a ${pace.label.toLowerCase()} pace (${time.calendarDays} ${time.calendarDays === 1 ? "day" : "days"} on the calendar).`,
+    ...(chosen.key !== ON_FOOT_KEY ? [`They travel by ${chosen.name.toLowerCase()}.`] : []),
+    ...input.unitLines,
+    input.passedLine,
+    atOnce ? "They arrive the same moment: no night on the road." : nights === 0 ? "They arrive the same day: no night on the road." : `${nights} ${nights === 1 ? "night" : "nights"} on the road.`,
+    // The tables for this journey: each road's own first (the road is where the party is between two places),
+    // then those that hold for where it starts, what it passes and where it ends. A table is listed once.
+    ...[tablesLine(input.tables)].filter((line): line is string => line !== null),
+    ...(input.map.food === null || atOnce ? [] : [foodLine(time.calendarDays, input.map.food)]),
+    waysLine(input.map),
+    arrival(time.calendarDays, input.toId),
+  ];
+  return { content: lines.join("\n"), isError: false };
+}
+
+/**
+ * How the narrator carries the journey out. One reply passes at most `MAX_DAYS_PASSED` days (`pass_days` and the
+ * date's own function both hold to it), so a longer journey is told in stages, the party arriving in the reply
+ * that passes its last days. The total is never clamped: every day of it passes.
+ */
+function arrival(days: number, toId: string): string {
+  if (days === 0) return `When they arrive, call go_to with ${toId}; no days pass, so do not call pass_days.`;
+  if (days <= MAX_DAYS_PASSED) return `When they arrive, call pass_days with ${days} and on_the_road true, and go_to with ${toId}.`;
+  return `One reply passes at most ${MAX_DAYS_PASSED} days, so tell this journey in stages: in each reply call pass_days with on_the_road true for the days that stretch took, at most ${MAX_DAYS_PASSED}, until ${days} have passed in all, and call go_to with ${toId} only in the reply that passes the last of them.`;
+}
+
+/**
+ * The straight line across the map two places share, for a journey no road answers; null when there is none to
+ * measure (no shared map, no scale, no picture size, an end without a pin). The Atlas gives the same answer
+ * (`journeyByMap`): the same sum, the same winding, the same open land.
+ */
+async function answerByMap(fromId: string, toId: string, paceId: TravelPaceId, map: TravelMap, by: TravelContext, parentOf: (id: string) => string | null, nameOf: (id: string) => string) {
+  const shared = sharedMapOf(fromId, toId, parentOf);
+  if (shared === null) return null;
+  const place = await map.mapOf(shared.mapId);
+  if (place === null) return null;
+  const line = straightLineOnMap({ shared, pins: place.pins, scale: place.scale, size: place.size });
+  if (line === null) return null;
+  // A flyer takes the line as it is and crosses no ground; anyone else winds over the campaign's open land.
+  const flies = wayFlies(by.way);
+  const winding = flies ? 1 : Math.max(1, map.openLand.winding);
+  const distance = line.distance * winding;
+  const leg = { miles: toMiles(distance, line.unit), terrain: map.openLand.terrain, going: "track" as const };
+  const hours = travelHoursOf(leg, by);
+  const shown = Math.round(distance * 10) / 10;
+  const bare = Math.round(line.distance * 10) / 10;
+  const lengthened = winding > 1 ? ` (no road: the way goes over open country, lengthened by the Off the Road rule from the ${bare} ${line.unit} of the line)` : "";
+  return toldJourney({
+    head: `In a straight line on the map of ${place.name}: ${shown} ${line.unit}${lengthened}`,
+    unitLines: flies ? [] : groundsOf([leg], map.terrains, line.unit),
+    passedLine: "No road joins them, so the way passes no other place of the campaign.",
+    hours,
+    by,
+    // Without roads, only the tables the DM placed on the two places themselves hold.
+    tables: tablesAlong([fromId, toId], parentOf, nameOf, map.tables),
+    toId,
+    paceId,
+    map,
+  });
+}
+
 /**
  * What the narrator is told about the way from where the party is to a place. Always an answer it can tell from:
  * when the roads do not say, it is told so and to keep the journey vague rather than make up a number.
  */
-export function travelAnswer(fromId: string | null, toId: string, paceId: TravelPaceId, map: TravelMap, wayKey: string | null = null): { content: string; isError: boolean } {
+export async function travelAnswer(fromId: string | null, toId: string, paceId: TravelPaceId, map: TravelMap, wayKey: string | null = null): Promise<{ content: string; isError: boolean }> {
   const chosen = wayKey === null ? undefined : map.ways.find((w) => w.key === wayKey);
   if (wayKey !== null && chosen === undefined) return { content: `No way of travelling has the key ${wayKey}. The ways are: ${map.ways.map((w) => w.key).join(", ")}.`, isError: true };
   const byId = new Map(map.places.map((p) => [p.id, p]));
@@ -154,40 +278,44 @@ export function travelAnswer(fromId: string | null, toId: string, paceId: Travel
   const nameOf = (id: string): string => byId.get(id)?.name ?? "a place";
   const start = roadPlaceOf(fromId, parentOf, map.roads);
   const end = roadPlaceOf(toId, parentOf, map.roads);
-  const unknown = `The campaign's roads do not say how far it is from ${nameOf(fromId)} to ${to.name}. Tell the journey without a distance or a number of days of your own; "some days" is as exact as you may be.`;
-  if (start === null || end === null) return { content: unknown, isError: false };
-  if (start === end) return { content: `${to.name} is in or at ${nameOf(start)}, where the party already is: there is no journey to tell. Call go_to when they get there.`, isError: false };
-  const way = shortestWay(start, end, map.roads);
-  if (way === null) return { content: unknown, isError: false };
+  const unknown = { content: `The campaign's roads do not say how far it is from ${nameOf(fromId)} to ${to.name}. Tell the journey without a distance or a number of days of your own; "some days" is as exact as you may be.`, isError: false };
+  if (start !== null && start === end) return { content: `${to.name} is in or at ${nameOf(start)}, where the party already is: there is no journey to tell. Call go_to when they get there.`, isError: false };
 
-  // Written in kilometres only when every road of the way is, as the place's entry writes it.
-  const roadById = new Map(map.roads.map((road) => [road.id, road]));
-  const unit = way.legs.every((leg) => roadById.get(leg.roadId)?.unit === "km") ? "km" : "mi";
-  const distance = Math.round(fromMiles(way.miles, unit) * 10) / 10;
   // Time is worked leg by leg: the ground and the way of travelling decide each (`rules/travelSpeed.ts`). A leg the
   // way cannot travel (no speed) is walked.
   const foot = map.ways.find((w) => w.key === ON_FOOT_KEY);
   const walked: TravelContext = { paceId, way: foot ?? WAY_PRESETS[0], terrains: map.terrains, companionSpeed: map.companionSpeed };
   const by: TravelContext = { ...walked, way: chosen ?? walked.way };
-  const hours = way.legs.reduce((sum, leg) => sum + (legTravelHours(leg, by) ?? legTravelHours(leg, walked) ?? 0), 0);
-  const time = timeOfTravelHours(hours);
-  const grounds = groundsOf(way.legs, map.terrains, unit);
-  const pace = getTravelPace(paceId);
+  // The quickest way by the time it takes this way of travelling, as the Atlas finds it (`journeyByRoad`): a portal
+  // costs its own time and wildspace is crossed only by a ship.
+  // A flyer takes the straight line on the map both places share, roads or not, as the Atlas has it (decision 10).
+  if (wayFlies(by.way)) {
+    const flown = await answerByMap(fromId, toId, paceId, map, by, parentOf, nameOf);
+    if (flown !== null) return flown;
+  }
+  const way = start === null || end === null ? null : shortestWay(start, end, map.roads, { cost: hoursCost(by) });
+  if (start !== null && end !== null && way === null && blockedBySpace(start, end, map.roads, by)) return { content: spaceBlocked(map, nameOf(start), to.name), isError: false };
+  // Roads come first: a distance someone wrote down is truer than a ruler laid across a picture. Only with no
+  // chain of roads does the map both places are pinned on say how far apart they are.
+  if (way === null || start === null || end === null) return (await answerByMap(fromId, toId, paceId, map, by, parentOf, nameOf)) ?? unknown;
+
+  // Written in kilometres only when every road with a distance is, as the place's entry writes it.
+  const roadById = new Map(map.roads.map((road) => [road.id, road]));
+  const measured = way.legs.filter((leg) => leg.going !== "portal");
+  const unit = measured.every((leg) => roadById.get(leg.roadId)?.unit === "km") ? "km" : "mi";
+  const distance = Math.round(fromMiles(way.miles, unit) * 10) / 10;
+  const hours = way.legs.reduce((sum, leg) => sum + travelHoursOf(leg, by), 0);
   const passed = placesPassed(way).map(nameOf);
-  // A night is spent on the road after each full day of travel that is not the last stretch into the destination.
-  const nights = Math.max(0, time.calendarDays - 1);
-  const lines = [
-    `By road from ${nameOf(start)} to ${nameOf(end)}: ${distance} ${unit}, ${formatTravelTime(time)} of travel at a ${pace.label.toLowerCase()} pace (${time.calendarDays} ${time.calendarDays === 1 ? "day" : "days"} on the calendar).`,
-    ...(chosen !== undefined && chosen.key !== ON_FOOT_KEY ? [`They travel by ${chosen.name.toLowerCase()}.`] : []),
-    ...grounds,
-    passed.length === 0 ? "The road passes no other place of the campaign." : `The road passes ${passed.join(", then ")}.`,
-    nights === 0 ? "They arrive the same day: no night on the road." : `${nights} ${nights === 1 ? "night" : "nights"} on the road.`,
-    // The tables for this journey: each road's own first (the road is where the party is between two places),
-    // then those that hold for where it starts, what it passes and where it ends. A table is listed once.
-    ...[tablesLine(tablesOfTheWay(way, map, parentOf, nameOf))].filter((line): line is string => line !== null),
-    ...(map.food === null ? [] : [foodLine(time.calendarDays, map.food)]),
-    waysLine(map),
-    `When they arrive, call pass_days with ${time.calendarDays} and go_to with ${toId}.`,
-  ];
-  return { content: lines.join("\n"), isError: false };
+  return toldJourney({
+    // A way that is all portals has no distance to speak of, only the times of its crossings.
+    head: measured.length === 0 ? `By portal from ${nameOf(start)} to ${nameOf(end)}` : `By road from ${nameOf(start)} to ${nameOf(end)}: ${distance} ${unit}`,
+    unitLines: [...crossingLines(way, by.way), ...groundsOf(way.legs, map.terrains, unit)],
+    passedLine: passed.length === 0 ? "The road passes no other place of the campaign." : `The road passes ${passed.join(", then ")}.`,
+    hours,
+    by,
+    tables: tablesOfTheWay(way, map, parentOf, nameOf),
+    toId,
+    paceId,
+    map,
+  });
 }

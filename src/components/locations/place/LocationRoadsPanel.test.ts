@@ -40,7 +40,7 @@ import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import LocationRoadsPanel from "./LocationRoadsPanel.vue";
 
 const place = (id: string, name: string, type = "city") => ({ id, campaign_id: "c1", user_id: "dm", name, location_type: type, parent_id: null });
-const road = (id: string, a: string, b: string, distance: number, over: Record<string, unknown> = {}) => ({ id, campaign_id: "c1", user_id: "dm", from_location_id: a, to_location_id: b, distance, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null, ...over });
+const road = (id: string, a: string, b: string, distance: number, over: Record<string, unknown> = {}) => ({ id, campaign_id: "c1", user_id: "dm", from_location_id: a, to_location_id: b, distance, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null, ...over });
 
 async function mountPanel(locationId = "harbour") {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/locations", component: { template: "<div />" } }] });
@@ -199,5 +199,72 @@ describe("LocationRoadsPanel", () => {
     form(wrapper).findAllComponents(EntityCombobox)[0].vm.$emit("update:modelValue", "farholt");
     await flushPromises();
     expect(wrapper.find('[data-testid="location-road-measured"]').exists()).toBe(false);
+  });
+  // Bug caught: a portal asked for a distance it does not have (and refused without one), or its time stored in
+  // the wrong unit (2 days written as 2 hours).
+  it("adds a portal by its time in days, with no distance or ground, and 0 allowed", async () => {
+    const wrapper = await mountPanel();
+    await wrapper.get('[data-testid="location-road-add"]').trigger("click");
+    form(wrapper).findAllComponents(EntityCombobox)[0].vm.$emit("update:modelValue", "brightwater");
+    await form(wrapper).get("select[aria-label='The going']").setValue("portal");
+    expect(form(wrapper).find("select[aria-label='Unit']").exists()).toBe(false);
+    expect(form(wrapper).find("select[aria-label='The ground']").exists()).toBe(false);
+    expect(addButton(wrapper).attributes("disabled")).toBeDefined();
+    await form(wrapper).get('[data-testid="location-road-time"]').setValue("2");
+    await form(wrapper).get("select[aria-label='Counted in']").setValue("days");
+    await addButton(wrapper).trigger("click");
+    await flushPromises();
+    expect(fake.rows("location_roads")).toEqual([expect.objectContaining({ going: "portal", distance: null, hours: 48, terrain: "open" })]);
+    await wrapper.get('[data-testid="location-road-add"]').trigger("click");
+    form(wrapper).findAllComponents(EntityCombobox)[0].vm.$emit("update:modelValue", "farholt");
+    await form(wrapper).get("select[aria-label='The going']").setValue("portal");
+    await form(wrapper).get('[data-testid="location-road-time"]').setValue("0");
+    expect(addButton(wrapper).attributes("disabled")).toBeUndefined();
+    await form(wrapper).get('[data-testid="location-road-time"]').setValue("9000");
+    expect(addButton(wrapper).attributes("disabled")).toBeDefined();
+  });
+
+  // Bug caught: the map's measure offered to a portal, which has no distance to start from.
+  it("does not offer the map's measure for a portal", async () => {
+    placesRef.value = [{ ...place("coast", "The Sword Coast", "region") }, { ...place("harbour", "Harbour"), parent_id: "coast" }, { ...place("brightwater", "Brightwater"), parent_id: "coast" }];
+    mapPlaceRef.value = {
+      id: "coast", name: "The Sword Coast", map_url: "coast.webp", map_layer_url: null,
+      map_scale: { unit: "mi", distance: 10, a: { x: 0, y: 0 }, b: { x: 0.1, y: 0 } },
+      map_pins: [
+        { child_location_id: "harbour", child_name: "Harbour", x: 0.1, y: 0.5, visible_to_players: false },
+        { child_location_id: "brightwater", child_name: "Brightwater", x: 0.5, y: 0.5, visible_to_players: false },
+      ],
+    };
+    const wrapper = await mountPanel();
+    await wrapper.get('[data-testid="location-road-add"]').trigger("click");
+    form(wrapper).findAllComponents(EntityCombobox)[0].vm.$emit("update:modelValue", "brightwater");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="location-road-measured"]').exists()).toBe(true);
+    await form(wrapper).get("select[aria-label='The going']").setValue("portal");
+    expect(wrapper.find('[data-testid="location-road-measured"]').exists()).toBe(false);
+  });
+
+  // Bug caught: wildspace refused at the land's 100,000 ceiling, saved with a ground, or accepted beyond the table's
+  // own ceiling (the database then answers with an error the DM cannot read).
+  it("adds wildspace with a huge distance and no ground, refusing past the table's ceiling", async () => {
+    const wrapper = await mountPanel();
+    await enterRoad(wrapper, { to: "brightwater", distance: "150000000" });
+    expect(addButton(wrapper).attributes("disabled")).toBeDefined();
+    await form(wrapper).get("select[aria-label='The going']").setValue("space");
+    expect(form(wrapper).find("select[aria-label='The ground']").exists()).toBe(false);
+    expect(addButton(wrapper).attributes("disabled")).toBeUndefined();
+    await addButton(wrapper).trigger("click");
+    await flushPromises();
+    expect(fake.rows("location_roads")).toEqual([expect.objectContaining({ going: "space", distance: 150_000_000, hours: null, terrain: "open" })]);
+    await enterRoad(wrapper, { to: "farholt", distance: "1000000000000" });
+    await form(wrapper).get("select[aria-label='The going']").setValue("space");
+    expect(addButton(wrapper).attributes("disabled")).toBeDefined();
+  });
+
+  // Bug caught: a portal listed in the place's entry as "null mi".
+  it("lists a portal by its time", async () => {
+    fake.seed("location_roads", [road("g", "harbour", "brightwater", null as never, { going: "portal", hours: 0, distance: null })]);
+    const wrapper = await mountPanel();
+    expect(wrapper.get('[data-testid="location-road"]').text()).toContain("a portal, crossed at once");
   });
 });

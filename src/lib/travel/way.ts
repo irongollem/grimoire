@@ -1,5 +1,5 @@
-import { toMiles, TRAVEL_HOURS_PER_DAY } from "../../rules/travelPace.ts";
-import { otherEnd, type Going, type Road } from "./roads.ts";
+import { TRAVEL_HOURS_PER_DAY } from "../../rules/travelPace.ts";
+import { otherEnd, roadMiles, type Going, type Road } from "./roads.ts";
 
 /**
  * The way between two places (#1222): the shortest chain of roads, with the places it passes.
@@ -12,7 +12,10 @@ export interface Leg {
   roadId: string;
   from: string;
   to: string;
+  /** How far, in miles. 0 for a portal, which has a time instead (`fixedHours`). */
   miles: number;
+  /** A portal's crossing time in real hours (0 = at once): the leg's whole time, whoever crosses it. Null for a leg with a distance. */
+  fixedHours: number | null;
   name: string;
   going: Going;
   /** Copied from the road: the terrain key, which with the way of travelling decides the leg's time. */
@@ -20,16 +23,36 @@ export interface Leg {
 }
 
 export interface Way {
+  /** The sum of the legs that have a distance; a portal adds none. */
   miles: number;
   legs: Leg[];
 }
 
+/** What a road costs to take, for choosing between ways: null means it cannot be taken at all. */
+export type RoadCost = (road: Road) => number | null;
+
+const legOf = (road: Road, from: string, to: string): Leg => ({
+  roadId: road.id,
+  from,
+  to,
+  miles: roadMiles(road),
+  fixedHours: road.going === "portal" ? road.hours : null,
+  name: road.name,
+  going: road.going,
+  terrain: road.terrain,
+});
+
 /**
- * The shortest way from one place to another along the roads, in miles. Null when no chain of roads joins them;
- * a way of no legs when the two are the same place. Between two ways of the same length the one with fewer legs
- * wins, so the answer does not depend on the order the roads were entered in.
+ * The shortest way from one place to another along the roads, in miles (a portal costs none). Null when no chain
+ * of roads joins them; a way of no legs when the two are the same place. Between two ways of the same cost the
+ * one with fewer legs wins, so the answer does not depend on the order the roads were entered in.
+ *
+ * `options.cost` replaces miles as what is minimised: a journey asks for the quickest way by the time each road
+ * takes the party's way of travelling, which is how wildspace is crossed only by a ship that can. A road whose
+ * cost is null is not taken. `Way.miles` is still the distance of the way found.
  */
-export function shortestWay(fromId: string, toId: string, roads: readonly Road[]): Way | null {
+export function shortestWay(fromId: string, toId: string, roads: readonly Road[], options?: { cost?: RoadCost }): Way | null {
+  const costOf: RoadCost = options?.cost ?? roadMiles;
   if (fromId === toId) return { miles: 0, legs: [] };
   const roadsAt = new Map<string, Road[]>();
   for (const road of roads) {
@@ -42,14 +65,14 @@ export function shortestWay(fromId: string, toId: string, roads: readonly Road[]
   if (!roadsAt.has(fromId) || !roadsAt.has(toId)) return null;
 
   // Dijkstra. A campaign has tens of roads, not thousands, so the frontier is scanned rather than heaped.
-  const best = new Map<string, { miles: number; legs: number; via: Leg | null }>([[fromId, { miles: 0, legs: 0, via: null }]]);
+  const best = new Map<string, { cost: number; legs: number; via: Leg | null }>([[fromId, { cost: 0, legs: 0, via: null }]]);
   const settled = new Set<string>();
   for (;;) {
     let here: string | null = null;
     for (const [place, reach] of best) {
       if (settled.has(place)) continue;
       const lead = here === null ? undefined : best.get(here);
-      if (lead === undefined || reach.miles < lead.miles || (reach.miles === lead.miles && reach.legs < lead.legs)) here = place;
+      if (lead === undefined || reach.cost < lead.cost || (reach.cost === lead.cost && reach.legs < lead.legs)) here = place;
     }
     if (here === null) return null;
     if (here === toId) break;
@@ -59,11 +82,13 @@ export function shortestWay(fromId: string, toId: string, roads: readonly Road[]
     for (const road of roadsAt.get(here) ?? []) {
       const next = otherEnd(road, here);
       if (next === null || settled.has(next)) continue;
-      const miles = reached.miles + toMiles(road.distance, road.unit);
+      const step = costOf(road);
+      if (step === null) continue;
+      const cost = reached.cost + step;
       const legs = reached.legs + 1;
       const known = best.get(next);
-      if (known === undefined || miles < known.miles || (miles === known.miles && legs < known.legs)) {
-        best.set(next, { miles, legs, via: { roadId: road.id, from: here, to: next, miles: toMiles(road.distance, road.unit), name: road.name, going: road.going, terrain: road.terrain } });
+      if (known === undefined || cost < known.cost || (cost === known.cost && legs < known.legs)) {
+        best.set(next, { cost, legs, via: legOf(road, here, next) });
       }
     }
   }
@@ -76,8 +101,7 @@ export function shortestWay(fromId: string, toId: string, roads: readonly Road[]
     legs.unshift(reach.via);
     at = reach.via.from;
   }
-  const end = best.get(toId);
-  return end === undefined ? null : { miles: end.miles, legs };
+  return { miles: legs.reduce((sum, leg) => sum + leg.miles, 0), legs };
 }
 
 /** The places a way passes between its two ends, in order: where the story can stop on the road. */

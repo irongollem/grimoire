@@ -7,6 +7,7 @@ import { roadText, type Road } from "./roads";
  * A known road is a straight line between its two pins; the picture's own paths are not traced. A road's end
  * stands on this map at its own pin or, failing that, at the pin of the nearest place it lies inside (a road to a
  * hamlet inside a town ends at the town's pin), the same rule the straight-line journey uses (`mapLine.pinOf`).
+ * A portal is not drawn: it has no distance across the picture, only a time.
  */
 
 export interface MapRoadLine {
@@ -38,6 +39,8 @@ export function mapRoadLines(input: {
 }): MapRoadLine[] {
   const found: Array<{ road: Road; from: MapPin; to: MapPin; pair: string }> = [];
   for (const road of input.roads) {
+    // A portal joins two places by a time, not across the picture: no line is drawn between its pins.
+    if (road.going === "portal") continue;
     const from = pinOf(road.from_location_id, input.pins, input.parentOf);
     const to = pinOf(road.to_location_id, input.pins, input.parentOf);
     if (from === null || to === null || from.child_location_id === to.child_location_id) continue;

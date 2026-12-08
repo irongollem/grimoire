@@ -1,9 +1,10 @@
 import type { RouteSummary } from "@/lib/locations/mapRoute";
 import { effectiveLocationId } from "@/lib/partyPosition";
 import { fromMiles, timeOfTravelHours } from "@/rules/travelPace";
-import { legTravelHours, WAY_PRESETS, type TimedLeg, type TravelContext } from "@/rules/travelSpeed";
+import type { TravelContext } from "@/rules/travelSpeed";
 import type { Road } from "./roads";
 import { placesPassed, roadPlaceOf, shortestWay, stopsOfTimed } from "./way";
+import { blockedBySpace, hoursCost, travelHoursOf } from "./wayCost";
 
 /**
  * A journey along the roads from where the party is to a place (#1222).
@@ -86,29 +87,25 @@ export function roadTableIds(journey: Pick<Journey, "roadIds">, roads: readonly 
   return ids;
 }
 
-/**
- * A leg's travel hours by the way of travelling. A way that cannot move (a sled whose puller was dismissed) is not
- * offered by the journey line; should one reach here, the leg is walked rather than taking forever.
- */
-export function travelHoursOf(leg: TimedLeg, travel: TravelContext): number {
-  return legTravelHours(leg, travel) ?? legTravelHours(leg, { ...travel, way: WAY_PRESETS[0] }) ?? 0;
+/** A journey by road whose every leg is a portal: there is no distance to speak of, only a time. */
+export function isPortalOnly(journey: Pick<Journey, "roadIds">, roads: readonly Road[]): boolean {
+  const byId = new Map(roads.map((road) => [road.id, road]));
+  return journey.roadIds.length > 0 && journey.roadIds.every((id) => byId.get(id)?.going === "portal");
 }
 
 /** The ground of a journey other than road and open country, in the order first met, each with its distance. */
-export function groundsOf(legs: readonly { miles: number; terrain: string }[], unit: "mi" | "km"): { terrain: string; distance: number }[] {
+export function groundsOf(legs: readonly { miles: number; terrain: string; going?: string }[], unit: "mi" | "km"): { terrain: string; distance: number }[] {
   const miles = new Map<string, number>();
   for (const leg of legs) {
+    // A portal has no ground and wildspace no terrain: neither adds a line.
+    if (leg.going === "portal" || leg.going === "space") continue;
     if (leg.terrain === "road" || leg.terrain === "open") continue;
     miles.set(leg.terrain, (miles.get(leg.terrain) ?? 0) + leg.miles);
   }
   return [...miles].map(([terrain, m]) => ({ terrain, distance: fromMiles(m, unit) }));
 }
 
-/**
- * The journey by road between two places at a pace, or null when no chain of roads joins them (or they are the
- * same place for the road). Written in kilometres only when every road of the way is; otherwise in miles.
- */
-export function journeyByRoad(input: {
+interface JourneyInput {
   fromId: string;
   toId: string;
   roads: readonly Road[];
@@ -116,14 +113,38 @@ export function journeyByRoad(input: {
   nameOf: (id: string) => string;
   /** The pace, the way of travelling, the campaign's terrains and its companions' speeds (`rules/travelSpeed.ts`). */
   travel: TravelContext;
-}): Journey | null {
+}
+
+/** The ends of a journey by road, as places that have roads; null when there is none to take (or the same place). */
+function roadEnds(input: JourneyInput): { from: string; to: string } | null {
   const from = roadPlaceOf(input.fromId, input.parentOf, input.roads);
   const to = roadPlaceOf(input.toId, input.parentOf, input.roads);
-  if (from === null || to === null || from === to) return null;
-  const way = shortestWay(from, to, input.roads);
+  return from === null || to === null || from === to ? null : { from, to };
+}
+
+/**
+ * True when roads do join the two places, but only through wildspace and the way of travelling cannot cross it:
+ * the line says "only a spelljamming ship crosses wildspace" rather than "no road".
+ */
+export function journeyBlockedBySpace(input: JourneyInput): boolean {
+  const ends = roadEnds(input);
+  return ends !== null && blockedBySpace(ends.from, ends.to, input.roads, input.travel);
+}
+
+/**
+ * The journey by road between two places at a pace, or null when no chain of roads joins them (or they are the
+ * same place for the road, or only wildspace joins them and the way cannot cross it: `journeyBlockedBySpace`).
+ * Written in kilometres only when every road of the way that has a distance is (a portal has none); otherwise in miles.
+ */
+export function journeyByRoad(input: JourneyInput): Journey | null {
+  const ends = roadEnds(input);
+  if (ends === null) return null;
+  const { from, to } = ends;
+  const way = shortestWay(from, to, input.roads, { cost: hoursCost(input.travel) });
   if (way === null || way.legs.length === 0) return null;
   const byId = new Map(input.roads.map((road) => [road.id, road]));
-  const unit = way.legs.every((leg) => byId.get(leg.roadId)?.unit === "km") ? "km" : "mi";
+  // A portal has no distance, so its unit says nothing: the roads with one decide, as the narrator's answer does.
+  const unit = way.legs.filter((leg) => leg.going !== "portal").every((leg) => byId.get(leg.roadId)?.unit === "km") ? "km" : "mi";
   const distance = fromMiles(way.miles, unit);
   return {
     summary: {

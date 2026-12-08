@@ -25,6 +25,86 @@ export function readPngDimensions(bytes: Uint8Array): { width: number; height: n
 }
 
 /**
+ * The width and height of a PNG, WebP or JPEG from its first bytes alone, or null for anything else or a header cut
+ * short. The Atlas reads a map picture's size in the browser (`useMapPictureSize`); the narrator's journey needs the
+ * same size to turn a scale's fractions into a distance, and no column keeps it, so it is read off the file.
+ */
+export function readImageDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  const png = readPngDimensions(bytes);
+  if (png !== null) return png;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const ascii = (at: number, text: string): boolean => bytes.length >= at + text.length && [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0));
+  const sized = (width: number, height: number) => (width > 0 && height > 0 ? { width, height } : null);
+
+  if (ascii(0, "RIFF") && ascii(8, "WEBP")) {
+    if (ascii(12, "VP8X") && bytes.length >= 30) {
+      // Canvas size is stored minus one, in three little-endian bytes each.
+      return sized((bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)) + 1, (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)) + 1);
+    }
+    if (ascii(12, "VP8L") && bytes.length >= 25 && bytes[20] === 0x2f) {
+      // 14 bits of width-1 then 14 bits of height-1, packed little-endian after the signature byte.
+      const bits = view.getUint32(21, true);
+      return sized((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
+    }
+    if (ascii(12, "VP8 ") && bytes.length >= 30 && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+      return sized(view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff);
+    }
+    return null;
+  }
+
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let at = 2;
+    while (at + 4 <= bytes.length) {
+      if (bytes[at] !== 0xff) return null;
+      const marker = bytes[at + 1];
+      if (marker === 0xff) { at += 1; continue; } // fill byte
+      // Markers with no length: standalone ones.
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) { at += 2; continue; }
+      const length = view.getUint16(at + 2, false);
+      // SOF0-SOF15 except DHT (c4), JPG (c8) and DAC (cc) carry the frame size.
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (at + 9 > bytes.length) return null;
+        return sized(view.getUint16(at + 7, false), view.getUint16(at + 5, false));
+      }
+      if (length < 2) return null;
+      at += 2 + length;
+    }
+  }
+  return null;
+}
+
+/** How much of a picture's start holds its header; no more is asked for. */
+const HEADER_BYTES = 65_536;
+
+/**
+ * The size of the picture at a URL, read from its first 64 KiB only (a Range request, which a server that ignores
+ * answers with the whole file; the body is cut at the limit either way). Null when it cannot be fetched or read.
+ */
+/** Storage answers a 64 KiB range in well under a second; a URL that hangs must not hold up the narrator's turn. */
+const HEADER_FETCH_TIMEOUT_MS = 5000;
+
+export async function fetchImageDimensions(url: string, fetcher: typeof fetch = fetch): Promise<{ width: number; height: number } | null> {
+  const response = await fetcher(url, { headers: { Range: `bytes=0-${HEADER_BYTES - 1}` }, redirect: "error", signal: AbortSignal.timeout(HEADER_FETCH_TIMEOUT_MS) });
+  if (response.status !== 200 && response.status !== 206) {
+    await response.body?.cancel();
+    return null;
+  }
+  const reader = response.body?.getReader();
+  if (reader === undefined) return null;
+  const head = new Uint8Array(HEADER_BYTES);
+  let filled = 0;
+  while (filled < HEADER_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const take = Math.min(value.length, HEADER_BYTES - filled);
+    head.set(value.subarray(0, take), filled);
+    filled += take;
+  }
+  await reader.cancel();
+  return readImageDimensions(head.subarray(0, filled));
+}
+
+/**
  * OpenAI's `gpt-image` size constraints for the `style-map` endpoint (per
  * OpenAI's image-generation guide, 26 Sep 2026): width/height must be
  * multiples of 16, aspect ratio between 1:3 and 3:1, neither edge over

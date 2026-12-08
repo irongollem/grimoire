@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import type { DowntimeSeed } from "@/types/downtime.types";
 import { getDowntimeActivity, RISK_LABELS } from "@/data/downtimeActivities";
+import { art } from "@/data/downtimeArt";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { describeEffect } from "@/lib/downtime/downtimeEffects";
 import { truncateCard } from "@/types/card.types";
@@ -30,7 +31,7 @@ export function useDowntimeSeedCardData(data: MaybeRefOrGetter<DowntimeSeed>) {
   const reward = computed(() => toValue(data).reward);
 
   /**
-   * The card's art. The seed's own `artUrl` wins — that's how a **note** seed
+   * The card's art. The seed's own `art` wins — that's how a **note** seed
    * gets a picture at all, since `notes` has no image column and the minted row
    * can never hold one. An npc/item seed leaves it null and falls back to the
    * reward's own art: the contact's face *is* the card.
@@ -38,14 +39,14 @@ export function useDowntimeSeedCardData(data: MaybeRefOrGetter<DowntimeSeed>) {
    * Null on both means no art exists yet; the archetype glyph face takes over.
    */
   const portrait = computed(() => {
-    const seedArt = toValue(data).artUrl;
-    if (seedArt) return seedArt;
+    const seedArt = toValue(data).art;
+    if (seedArt) return art(seedArt);
     const r = reward.value;
     switch (r.kind) {
       case "npc":
-        return r.npc.portrait_url;
+        return r.npc.portrait === null ? null : art(r.npc.portrait);
       case "item":
-        return r.item.image_url;
+        return r.item.image === null ? null : art(r.item.image);
       case "note":
         return null;
     }

@@ -8,6 +8,8 @@ export interface WayForm {
   companionId: string;
   feet: number;
   mph: number;
+  /** A spelljamming ship's speed in wildspace, in miles an hour (it also has its tactical `feet`). */
+  spaceMph: number;
   atHome: string[];
   throughTheNight: boolean;
   /** Carried through from the way being edited; not a field of this form. */
@@ -28,7 +30,18 @@ export interface WayForm {
       </AppSelect>
     </label>
 
-    <div class="sm:col-span-2 space-y-2">
+    <!-- A spelljamming ship has two speeds: tactical in feet everywhere, and its own through wildspace. -->
+    <div v-if="form.kind === 'space'" class="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+      <label class="block">
+        <span class="text-caption font-semibold text-muted-foreground">Its speed, in feet</span>
+        <AppInput v-model.number="form.feet" type="number" block data-testid="way-feet" />
+      </label>
+      <label class="block">
+        <span class="text-caption font-semibold text-muted-foreground">In wildspace, miles an hour</span>
+        <AppInput v-model.number="form.spaceMph" type="number" step="any" block data-testid="way-space-mph" />
+      </label>
+    </div>
+    <div v-else class="sm:col-span-2 space-y-2">
       <span class="text-caption font-semibold text-muted-foreground">Its speed</span>
       <SegmentedControl v-model="form.speedMode" :options="SPEED_MODES" />
       <EntityCombobox
@@ -94,11 +107,17 @@ const { traits, flies } = useBeastTravel(() => (form.value.speedMode === "compan
 // Applied when the DM picks a creature other than the one the form opened with (as soon as its traits arrive),
 // never over a way reopened with its creature unchanged: what the DM saved stands.
 const openedWith = form.value.companionId;
+// The kind the form had when the DM picked the creature, or the one last suggested for it: traits that arrive after
+// the DM chose another kind (a spelljamming ship's `space`) leave that choice alone.
+let pick: { id: string; kind: WayForm["kind"] } | null = null;
+watch(() => form.value.companionId, (id) => { pick = { id, kind: form.value.kind }; }, { flush: "sync" });
 watch(
   [() => form.value.companionId, traits],
   ([id, t]) => {
     if (!t || id === "" || id === openedWith) return;
+    if (pick !== null && pick.id === id && form.value.kind !== pick.kind) return;
     const suggestion = suggestWay(t, flies.value, form.value.kind);
+    pick = { id, kind: suggestion.kind };
     form.value = { ...form.value, kind: suggestion.kind, atHome: suggestion.atHome };
   },
 );

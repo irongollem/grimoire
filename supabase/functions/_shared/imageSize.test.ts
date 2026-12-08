@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isValidStyleImageSize, readPngDimensions, STYLE_CHARGE_SIZE, STYLE_PIXEL_BUDGET, styleChargeSize } from "./imageSize.ts";
+import { fetchImageDimensions, isValidStyleImageSize, readImageDimensions, readPngDimensions, STYLE_CHARGE_SIZE, STYLE_PIXEL_BUDGET, styleChargeSize } from "./imageSize.ts";
 import { sizeMultiplier } from "./credit-math.ts";
 
 /** Builds just enough of a PNG (signature + IHDR) for `readPngDimensions` —
@@ -96,5 +96,103 @@ describe("styleChargeSize", () => {
     const [w, h] = STYLE_CHARGE_SIZE.split("x").map(Number);
     expect(w! * h!).toBe(STYLE_PIXEL_BUDGET);
     expect(sizeMultiplier(STYLE_CHARGE_SIZE)).toBeCloseTo(3.52, 2);
+  });
+});
+
+// Real minimal headers of each format, as the first bytes of a file.
+function webpVp8x(width: number, height: number): Uint8Array {
+  const b = new Uint8Array(30);
+  b.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0, 0, 0, 0], 0);
+  const w = width - 1, h = height - 1;
+  b.set([w & 255, (w >> 8) & 255, (w >> 16) & 255, h & 255, (h >> 8) & 255, (h >> 16) & 255], 24);
+  return b;
+}
+function webpVp8l(width: number, height: number): Uint8Array {
+  const b = new Uint8Array(30);
+  b.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c, 10, 0, 0, 0, 0x2f], 0);
+  new DataView(b.buffer).setUint32(21, ((width - 1) | ((height - 1) << 14)) >>> 0, true);
+  return b;
+}
+function webpVp8(width: number, height: number): Uint8Array {
+  const b = new Uint8Array(30);
+  b.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20, 10, 0, 0, 0, 0, 0, 0, 0x9d, 0x01, 0x2a], 0);
+  const v = new DataView(b.buffer);
+  v.setUint16(26, width, true);
+  v.setUint16(28, height, true);
+  return b;
+}
+function jpeg(width: number, height: number, withApp0 = true): Uint8Array {
+  const parts: number[] = [0xff, 0xd8];
+  // A segment before the frame header, which the scan must hop over by its length.
+  if (withApp0) parts.push(0xff, 0xe0, 0, 6, 0x4a, 0x46, 0x49, 0x46);
+  parts.push(0xff, 0xc4, 0, 4, 0, 0); // a DHT: its marker is in the SOF range and is not a frame
+  parts.push(0xff, 0xc2, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 0, 0, 0);
+  return new Uint8Array(parts);
+}
+
+describe("readImageDimensions", () => {
+  it("reads a PNG", () => {
+    expect(readImageDimensions(fakePng(2048, 1024))).toEqual({ width: 2048, height: 1024 });
+  });
+
+  // Bug caught: the +1 of the stored-minus-one canvas size forgotten, or the three bytes read as one.
+  it("reads the three WebP forms", () => {
+    expect(readImageDimensions(webpVp8x(4000, 3000))).toEqual({ width: 4000, height: 3000 });
+    expect(readImageDimensions(webpVp8l(1920, 1080))).toEqual({ width: 1920, height: 1080 });
+    expect(readImageDimensions(webpVp8(800, 600))).toEqual({ width: 800, height: 600 });
+  });
+
+  // Bug caught: width and height swapped, or the scan stopping at the first marker it does not know.
+  it("reads a JPEG past the segments before its frame header, and not a DHT's lookalike marker", () => {
+    expect(readImageDimensions(jpeg(1600, 900))).toEqual({ width: 1600, height: 900 });
+    expect(readImageDimensions(jpeg(1600, 900, false))).toEqual({ width: 1600, height: 900 });
+  });
+
+  it("is null for a truncated header, whatever the format", () => {
+    expect(readImageDimensions(webpVp8x(10, 10).slice(0, 26))).toBeNull();
+    expect(readImageDimensions(webpVp8l(10, 10).slice(0, 22))).toBeNull();
+    expect(readImageDimensions(jpeg(10, 10).slice(0, 20))).toBeNull();
+    expect(readImageDimensions(new Uint8Array([0xff, 0xd8]))).toBeNull();
+  });
+
+  it("is null for bytes that are not an image", () => {
+    expect(readImageDimensions(new TextEncoder().encode("<html>not a picture</html>"))).toBeNull();
+    expect(readImageDimensions(new Uint8Array(0))).toBeNull();
+  });
+});
+
+describe("fetchImageDimensions", () => {
+  const reply = (body: Uint8Array, status: number) => async () => new Response(new Blob([new Uint8Array(body)]), { status });
+
+  it("asks for the first 64 KiB only and reads the size from the reply, whole file or part", async () => {
+    let asked: string | null = null;
+    const fetcher = (async (_url: string | URL | Request, init?: RequestInit) => {
+      asked = new Headers(init?.headers).get("Range");
+      return new Response(new Blob([new Uint8Array(fakePng(640, 480))]), { status: 206 });
+    }) as typeof fetch;
+    expect(await fetchImageDimensions("https://x/map.png", fetcher)).toEqual({ width: 640, height: 480 });
+    expect(asked).toBe("bytes=0-65535");
+    expect(await fetchImageDimensions("https://x/map.png", reply(fakePng(640, 480), 200) as typeof fetch)).toEqual({ width: 640, height: 480 });
+  });
+
+  // Bug caught: an error page's body read as a picture.
+  it("is null when the server answers with an error", async () => {
+    expect(await fetchImageDimensions("https://x/map.png", reply(fakePng(640, 480), 404) as typeof fetch)).toBeNull();
+  });
+
+  // Bug caught: a server that ignores Range and sends a huge file read to the end.
+  it("reads no more than 64 KiB of a reply", async () => {
+    let pulled = 0;
+    const chunk = new Uint8Array(16_384);
+    chunk.set(jpeg(10, 10).slice(0, 2));
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += chunk.length;
+        controller.enqueue(chunk);
+      },
+    });
+    const fetcher = (async () => new Response(stream, { status: 200 })) as typeof fetch;
+    expect(await fetchImageDimensions("https://x/big.jpg", fetcher)).toBeNull();
+    expect(pulled).toBeLessThanOrEqual(65_536 + 16_384 * 2);
   });
 });

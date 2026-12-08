@@ -12,7 +12,6 @@ import { computeBalance } from "@/lib/downtime/downtimeBalance";
 import { drawFromDeck } from "@/lib/downtime/downtimeDeck";
 import {
   npcInsertFromSeed,
-  itemInsertFromSeed,
   noteInsertFromSeed,
 } from "@/lib/downtime/downtimeSeedReward";
 import {
@@ -24,6 +23,8 @@ import {
   unknownCoinKeys,
 } from "@/lib/downtime/downtimeEffects";
 import { DOWNTIME_SEEDS } from "@/data/downtimeSeeds";
+import { art } from "@/data/downtimeArt";
+import { itemInsertFromSeed } from "@/lib/downtime/seedItemInsert";
 import type { AppliedCondition } from "@/types/condition.types";
 import type { AiProvenance } from "@/ai/provenance";
 import type {
@@ -294,7 +295,7 @@ export function useResolveDraw() {
           rewardId = npc.id;
         } else if (reward.kind === "item") {
           const item = await createItem({
-            ...itemInsertFromSeed(reward.item),
+            ...itemInsertFromSeed(reward.item, art),
             campaign_id: campaignId,
           });
           // Same bypass as the NPC branch above — direct createItem() skips

@@ -274,6 +274,7 @@ A rewrite of the existing docs to strip their history was tried on `combat-encou
 - **Don't push without `npm run arch:graph`.** `oxlint` passing is not the lint job passing: the same CI job runs the import-graph rules (`lib` below `composables` and `stores`), and a `lib/` file importing a composable failed it. It takes seconds and needs no lock.
 - **Don't call `supabase migration new` with stdin open in a script.** It reads stdin into the new file and waits forever. `supabase migration new <name> </dev/null`.
 - **Don't switch `provider_config` between model runs without restarting the functions server.** The edge functions cache it for five minutes (`PROVIDER_TTL_MS`), so on 3 Dec 2026 a model comparison ran 16 of 81 pairs on one model and mislabelled 10 more, and the verdict reversed once relabelled. Restart `supabase functions serve` after each switch and check every turn's billed model in `ai_generation_costs`.
+- **Don't run `npm run dev` in a worktree whose `node_modules` is a symlink to the main checkout.** Vite re-optimizes its deps into the shared `node_modules/.vite` and can leave the main checkout's running server serving 504s (4 Dec 2026). Start it with a config that sets its own `cacheDir` and port.
 - **Don't answer "is it already there?" from other files doing the same.** Seventeen `lib` files imported from `composables` and the eighteenth was still an error, because the seventeen were type imports or exempted. Run the check; precedent in the tree is not the rule.
 
 ## The Knowledge Graph — query it before you grep for structure

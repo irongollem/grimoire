@@ -1,8 +1,9 @@
-import { hungerExhaustion } from "@/rules/rations";
-import { MAX_EXHAUSTION } from "@/rules/conditions";
-import type { PartyInventoryItem } from "@/types/inventory.types";
-import type { Item } from "@/types/item.types";
-import type { RulesetKey } from "@/types/ruleset.types";
+// Imported by the edge functions too (the table eats the rations the journey takes), so its imports are relative and carry the extension.
+import { hungerExhaustion } from "../../rules/rations.ts";
+import { MAX_EXHAUSTION } from "../../rules/conditions.ts";
+import type { PartyInventoryItem } from "../../types/inventory.types.ts";
+import type { Item } from "../../types/item.types.ts";
+import type { RulesetKey } from "../../types/ruleset.types.ts";
 
 /**
  * Food on a journey for a campaign that counts it (the optional rule `rations`, #1222 decisions 6 and 7).

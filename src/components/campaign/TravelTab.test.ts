@@ -129,4 +129,38 @@ describe("Campaign Settings, Travel", () => {
     expect((w.find('select[data-testid="way-kind"]').element as HTMLSelectElement).value).toBe("vehicle");
     expect((snowBox()!.element as HTMLInputElement).checked).toBe(true);
   });
+  // Bug caught: the bestiary's traits arriving after the DM picked another kind put the way back to the creature's
+  // kind, so a ship pulled by a beast left space mode on its own.
+  it("leaves a kind the DM chose while the creature's traits were loading", async () => {
+    h.companions = [{ id: "k1", name: "Snowbeak", speed: 50, source_monster_id: "srd_srd_axe_beak", stat_block: { speed: "50 ft." } }];
+    fake.seed("library_monsters", [{ id: "srd_srd_axe_beak", name: "Axe Beak", travel: { ridden: true, pulls: true, at_home: ["snow"] } }]);
+    const w = await mountTab();
+    await w.findAll("button").find((b) => b.text() === "Add a way of travelling")!.trigger("click");
+    await w.findAll("button").find((b) => b.text() === "A creature's speed")!.trigger("click");
+    const { default: EntityCombobox } = await import("@/components/common/controls/EntityCombobox.vue");
+    w.findComponent(EntityCombobox).vm.$emit("update:modelValue", "k1");
+    await w.find('select[data-testid="way-kind"]').setValue("space");
+    await flushPromises();
+    expect((w.find('select[data-testid="way-kind"]').element as HTMLSelectElement).value).toBe("space");
+  });
+  // Bug caught: a spelljamming ship saved with one speed (the wildspace figure dropped, or the tactical feet stored in
+  // its place), so it either crossed the void at 3.5 mph or could not fly ordinary legs.
+  it("saves a spelljamming ship with both its tactical speed and its wildspace speed, and reads both back", async () => {
+    const w = await mountTab();
+    await w.findAll("button").find((b) => b.text() === "Add a way of travelling")!.trigger("click");
+    await w.find('input[data-testid="way-name"]').setValue("Hammership");
+    await w.find('select[data-testid="way-kind"]').setValue("space");
+    await w.find('input[data-testid="way-feet"]').setValue(40);
+    await w.find('input[data-testid="way-space-mph"]').setValue(5000000);
+    await w.find("form").trigger("submit");
+    await flushPromises();
+    expect(fake.rows("travel_ways")).toMatchObject([{ key: "hammership", kind: "space", speed_feet: 40, mph: 5000000, companion_id: null }]);
+    expect(w.find('[data-testid="way-hammership"] [data-testid="way-speed"]').text()).toBe("40 ft, 5,000,000 mph in wildspace");
+  });
+
+  // Bug caught: the starting ship listed with only its wildspace mph, as if it moved 4 million mph everywhere.
+  it("lists the book's spelljamming ship with both speeds", async () => {
+    const w = await mountTab();
+    expect(w.find('[data-testid="way-spelljamming_ship"] [data-testid="way-speed"]').text()).toBe("35 ft, 4,166,667 mph in wildspace");
+  });
 });

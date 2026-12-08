@@ -14,6 +14,8 @@ import type { AgentProvider } from "../_shared/agent/providerIo.ts";
 import type { Floor } from "../_shared/agent/floor.ts";
 import type { HandoutOffer, PictureOf, PlaceCard, Shown } from "../_shared/agent/show.ts";
 import type { TravelMap } from "../_shared/agent/travel.ts";
+import type { PreppedBack } from "../_shared/agent/downtime.ts";
+import type { DowntimeDeckBack, DowntimeSeedItem } from "../../../src/types/downtime.types.ts";
 import type { LootHeld } from "../_shared/agent/encounterLoot.ts";
 import type { FightChange } from "../_shared/agent/fightChange.ts";
 import type { HazardRules, KeptHazard } from "../_shared/agent/hazard.ts";
@@ -325,6 +327,14 @@ export interface AgentTurnDeps {
   giveHandout(campaignId: string, handoutId: string, memberId: string): Promise<void>;
   /** The campaign's places and the roads between them, as the caller may read them: what a journey is measured on. */
   loadTravelMap(campaignId: string, gameSystem: string | null): Promise<TravelMap>;
+  /** Whether the campaign plays with the optional rule "The Interlude" (on unless switched off). */
+  downtimeEnabled(campaignId: string): Promise<boolean>;
+  /** The campaign's prepped downtime backs not yet used up, with the name of what each rewards (`downtimeIo.ts`). */
+  loadPreppedBacks(campaignId: string): Promise<PreppedBack[]>;
+  /** Uses up a one-shot prepped back once the turn that dealt it is kept; a recurring one is left. */
+  consumeDowntimeBack(campaignId: string, back: DowntimeDeckBack): Promise<void>;
+  /** Makes a downtime seed's item the campaign's own, as the caller; returns its id (`downtimeIo.ts`). */
+  mintSeedItem(campaignId: string, userId: string, item: DowntimeSeedItem): Promise<string>;
   /** A fair whole number from 1 to `max`, for a roll behind the screen on one of the campaign's tables. */
   rollDie(max: number): number;
   /** Marks a prepared fight as fought, so it is not offered at its place again. */
@@ -451,6 +461,11 @@ export interface AgentTurnDeps {
   makeHazard(ctx: { campaignId: string; userId: string; provider: string; model: string }, hazard: HazardRules): Promise<void>;
   /** Things changing hands: what is carried and stocked, and the changes carried out (`handsIo.ts`). */
   hands: HandsStore;
+  /**
+   * The played character eats the rations of days on the road, as Set out does in the app (`rationsIo.ts`); answers
+   * the line the player reads, or null when the campaign does not count food or there is nothing to say. Throws when it could not be written.
+   */
+  eatOnTheRoad(input: { campaignId: string; memberId: string; gameSystem: string | null; days: number }): Promise<string | null>;
   /** Sets the played character's hit points on their sheet (`hitPoints.ts`). */
   setHitPoints(campaignId: string, memberId: string, hitPoints: number): Promise<void>;
   /** Takes one of a thing out of a character's belongings, by name; answers whether they had it. */

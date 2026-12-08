@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(8);
 
 -- What a player reads of a road (#1222): a road only when both its places are shown to them, without its
 -- encounter table. A stranger is refused, and a DM previews only a character of their own campaign.
@@ -36,6 +36,10 @@ insert into public.location_roads (id, user_id, campaign_id, from_location_id, t
   ('12221000-0000-4000-8000-0000000000e1', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', '12221000-0000-4000-8000-0000000000c1', '12221000-0000-4000-8000-0000000000c2', 40, 'the coast road', 'road'),
   ('12221000-0000-4000-8000-0000000000e2', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', '12221000-0000-4000-8000-0000000000c2', '12221000-0000-4000-8000-0000000000c3', 12, 'the marsh path', 'difficult');
 
+-- A portal between the same two places: a time in hours and no distance (#1222 story 14).
+insert into public.location_roads (id, user_id, campaign_id, from_location_id, to_location_id, going, hours, name, terrain) values
+  ('12221000-0000-4000-8000-0000000000e3', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', '12221000-0000-4000-8000-0000000000c1', '12221000-0000-4000-8000-0000000000c2', 'portal', 36, 'the Sigil gate', 'open');
+
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
@@ -43,9 +47,14 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', '12221000-0000-4000-8000-0000000000a2', true);
 
 select is(
-  (select array_agg(name order by name) from public.get_player_roads('12221000-0000-4000-8000-0000000000b1')),
+  (select array_agg(name order by name) from public.get_player_roads('12221000-0000-4000-8000-0000000000b1') where going = 'road'),
   array['the coast road'],
   'a player reads the road between two places they know (positive control)'
+);
+select is(
+  (select hours::text || ' ' || coalesce(distance::text, 'no distance') from public.get_player_roads('12221000-0000-4000-8000-0000000000b1') where going = 'portal'),
+  '36.00 no distance',
+  'a player reads a portal''s time, and it has no distance'
 );
 select is_empty(
   $$ select 1 from public.get_player_roads('12221000-0000-4000-8000-0000000000b1') where name = 'the marsh path' $$,
@@ -67,7 +76,7 @@ select throws_ok(
 select set_config('request.jwt.claim.sub', '12221000-0000-4000-8000-0000000000a1', true);
 select is(
   (select count(*)::int from public.get_player_roads('12221000-0000-4000-8000-0000000000b1', '12221000-0000-4000-8000-0000000000d1')),
-  1,
+  2,
   'a DM previewing a character reads what that character would'
 );
 select is_empty(

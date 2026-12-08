@@ -10,7 +10,7 @@ CREATE TABLE public.location_roads (
     campaign_id uuid NOT NULL,
     from_location_id uuid NOT NULL,
     to_location_id uuid NOT NULL,
-    distance numeric(9,2) NOT NULL,
+    distance numeric(14,2),
     unit text DEFAULT 'mi'::text NOT NULL,
     name text DEFAULT ''::text NOT NULL,
     going text DEFAULT 'road'::text NOT NULL,
@@ -18,8 +18,17 @@ CREATE TABLE public.location_roads (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     roll_table_id uuid,
     terrain text DEFAULT 'road'::text NOT NULL,
-    CONSTRAINT location_roads_distance_check CHECK (((distance > (0)::numeric) AND (distance <= (100000)::numeric))),
-    CONSTRAINT location_roads_going_check CHECK ((going = ANY (ARRAY['road'::text, 'track'::text, 'river'::text, 'sea'::text]))),
+    hours numeric(9,2),
+    CONSTRAINT location_roads_going_check CHECK ((going = ANY (ARRAY['road'::text, 'track'::text, 'river'::text, 'sea'::text, 'portal'::text, 'space'::text]))),
+    CONSTRAINT location_roads_measure CHECK (
+CASE
+    WHEN (going = 'portal'::text) THEN ((distance IS NULL) AND (hours IS NOT NULL) AND (hours >= (0)::numeric) AND (hours <= (8760)::numeric))
+    ELSE ((hours IS NULL) AND (distance IS NOT NULL) AND (distance > (0)::numeric) AND (distance <= (
+    CASE
+        WHEN (going = 'space'::text) THEN '999999999999'::bigint
+        ELSE (100000)::bigint
+    END)::numeric))
+END),
     CONSTRAINT location_roads_name_check CHECK ((char_length(name) <= 120)),
     CONSTRAINT location_roads_terrain_check CHECK ((terrain ~ '^[a-z0-9_]{1,40}$'::text)),
     CONSTRAINT location_roads_two_places CHECK ((from_location_id <> to_location_id)),
@@ -147,6 +156,16 @@ CREATE POLICY location_roads_select ON public.location_roads FOR SELECT USING (p
 -- Name: location_roads location_roads_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY location_roads_update ON public.location_roads FOR UPDATE USING (private.is_campaign_dm(campaign_id)) WITH CHECK (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN location_roads.distance; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.location_roads.distance IS 'How far, in `unit`; null for a portal, which has a time instead (`hours`). Up to 100,000 on land and water, up to a trillion in wildspace (going = space).';
+
+--
+-- Name: COLUMN location_roads.hours; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.location_roads.hours IS 'A portal''s crossing time in hours (0 for one stepped through at once); null for every other kind of going, which has a distance.';
 
 --
 -- Name: COLUMN location_roads.terrain; Type: COMMENT; Schema: public; Owner: -

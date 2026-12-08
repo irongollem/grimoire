@@ -1,10 +1,8 @@
 import { describe, it, expect } from "vitest";
-import {
-  itemInsertFromSeed,
-  noteInsertFromSeed,
-  npcInsertFromSeed,
-} from "@/lib/downtime/downtimeSeedReward";
+import { noteInsertFromSeed, npcInsertFromSeed } from "@/lib/downtime/downtimeSeedReward";
+import { itemInsertFromSeed } from "@/lib/downtime/seedItemInsert";
 import { DOWNTIME_ACTIVITIES } from "@/data/downtimeActivities";
+import { art } from "@/data/downtimeArt";
 import { DOWNTIME_SEEDS, seedsForActivity } from "@/data/downtimeSeeds";
 import type {
   DowntimeSeedItem,
@@ -22,7 +20,7 @@ const npc: DowntimeSeedNpc = {
   backstory: "Moves stolen goods",
   relationship: "indifferent",
   tags: ["underworld"],
-  portrait_url: null,
+  portrait: null,
 };
 
 const item: DowntimeSeedItem = {
@@ -35,7 +33,7 @@ const item: DowntimeSeedItem = {
   cost: "15 gp",
   description: "Honest steel.",
   tags: ["crafted"],
-  image_url: null,
+  image: null,
 };
 
 const note: DowntimeSeedNote = {
@@ -46,7 +44,7 @@ const note: DowntimeSeedNote = {
 
 describe("npcInsertFromSeed", () => {
   it("carries each of the seed's character fields to its own column", () => {
-    const withArt = { ...npc, portrait_url: "https://cdn/downtime-images/srd/sela.webp", relationship: "hostile" as const };
+    const withArt = { ...npc, portrait: "sela", relationship: "hostile" as const };
     expect(npcInsertFromSeed(withArt)).toMatchObject({
       name: "Sela",
       race: "Half-elf",
@@ -56,9 +54,14 @@ describe("npcInsertFromSeed", () => {
       personality: "Speaks in prices",
       backstory: "Moves stolen goods",
       relationship: "hostile",
-      portrait_url: "https://cdn/downtime-images/srd/sela.webp",
+      portrait_url: art("sela"),
       tags: ["underworld"],
     });
+  });
+
+  // Bug caught: a seed with no portrait yet minted with a URL ending in "null.webp", a broken picture on the card.
+  it("gives a contact whose portrait has not shipped no portrait at all", () => {
+    expect(npcInsertFromSeed(npc).portrait_url).toBeNull();
   });
 
   it("mints a living contact hidden from players until the DM shares it", () => {
@@ -66,8 +69,8 @@ describe("npcInsertFromSeed", () => {
   });
 
   it("reads where a seed item is worn once, from its words (a seed Cloak minted with no slot never reached the doll)", () => {
-    expect(itemInsertFromSeed({ ...item, name: "Traveller's Cloak", item_type: "gear", subtype: null, tags: [] }).worn_slot).toBe("shoulders");
-    expect(itemInsertFromSeed(item).worn_slot).toBeNull();
+    expect(itemInsertFromSeed({ ...item, name: "Traveller's Cloak", item_type: "gear", subtype: null, tags: [] }, art).worn_slot).toBe("shoulders");
+    expect(itemInsertFromSeed(item, art).worn_slot).toBeNull();
   });
 
   it("copies tags rather than aliasing the seed array", () => {
@@ -85,7 +88,7 @@ describe("npcInsertFromSeed", () => {
 
 describe("itemInsertFromSeed", () => {
   it("carries each of the seed's item fields to its own column", () => {
-    expect(itemInsertFromSeed({ ...item, requires_attunement: true, image_url: "https://cdn/downtime-images/srd/blade.webp" })).toMatchObject({
+    expect(itemInsertFromSeed({ ...item, requires_attunement: true, image: "blade" }, art)).toMatchObject({
       name: "Well-Forged Blade",
       item_type: "weapon",
       subtype: "longsword",
@@ -94,13 +97,18 @@ describe("itemInsertFromSeed", () => {
       weight: 3,
       cost: "15 gp",
       description: "Honest steel.",
-      image_url: "https://cdn/downtime-images/srd/blade.webp",
+      image_url: art("blade"),
       tags: ["crafted"],
     });
   });
 
+  // Bug caught: a seed item with no picture yet minted with a URL ending in "null.webp".
+  it("gives an item whose picture has not shipped no picture at all", () => {
+    expect(itemInsertFromSeed(item, art).image_url).toBeNull();
+  });
+
   it("defaults everything the seed does not supply to mundane", () => {
-    expect(itemInsertFromSeed(item)).toMatchObject({
+    expect(itemInsertFromSeed(item, art)).toMatchObject({
       damage_rolls: null,
       armor: null,
       mechanics: {},
@@ -113,7 +121,7 @@ describe("itemInsertFromSeed", () => {
   });
 
   it("copies tags rather than aliasing the seed array", () => {
-    expect(itemInsertFromSeed(item).tags).not.toBe(item.tags);
+    expect(itemInsertFromSeed(item, art).tags).not.toBe(item.tags);
   });
 });
 

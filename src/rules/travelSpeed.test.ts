@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timeOfTravelHours } from "./travelPace";
 import {
-  baseMph, campaignTerrains, campaignWays, legTravelHours, paceFactor, TERRAIN_PRESETS, terrainMultiplier, WAY_PRESETS,
+  baseMph, campaignTerrains, campaignWays, legTravelHours, paceFactor, TERRAIN_PRESETS, terrainMultiplier, WAY_PRESETS, WILDSPACE_MPH, wildspaceMph,
   type TimedLeg, type TravelContext, type WayOfTravel,
 } from "./travelSpeed";
 
@@ -125,5 +125,66 @@ describe("a creature's line on the sheet", () => {
     expect(creatureOnTheRoad({ travel: { ridden: true, pulls: true, at_home: ["snow"] }, stat_block: { speed: "50 ft." } })).toBe("Can be ridden, pulls a load, at home on snow");
     expect(creatureOnTheRoad({ travel: { ridden: true, pulls: false, at_home: [] }, stat_block: { speed: "30 ft., fly 80 ft." } })).toBe("A flying mount");
     expect(creatureOnTheRoad({ travel: null, stat_block: { speed: "30 ft." } })).toBe("");
+  });
+});
+
+describe("portals and wildspace", () => {
+  const ship = preset("spelljamming_ship");
+  const portal = (hours: number): TimedLeg => ({ miles: 0, terrain: "open", going: "portal", fixedHours: hours });
+  const space = (miles: number): TimedLeg => ({ miles, terrain: "open", going: "space" });
+
+  // Bug caught: a portal timed by distance and speed (0 miles = 0 hours), so a crossing of the Astral Sea that
+  // takes ten days took no time, or took a different time on foot than by ship.
+  it("takes a portal's own time for every way of travelling, a day of its hours being a day of travel", () => {
+    for (const way of ["on_foot", "galley", "airship", "spelljamming_ship"]) {
+      expect(legTravelHours(portal(240), ctx(preset(way)))).toBeCloseTo(80, 9);
+    }
+    expect(legTravelHours(portal(24), ctx(preset("on_foot")))).toBe(8);
+    expect(legTravelHours(portal(0), ctx(preset("on_foot")))).toBe(0);
+  });
+
+  // Bug caught: a way with no speed at all (a mount whose companion is gone) refusing a portal: everyone steps
+  // through the same gate.
+  it("lets a way that cannot move step through a portal", () => {
+    const stuck: WayOfTravel = { ...preset("on_foot"), speedFeet: null };
+    expect(legTravelHours(leg(10), ctx(stuck))).toBeNull();
+    expect(legTravelHours(portal(2), ctx(stuck))).toBeCloseTo(2 / 3, 9);
+  });
+
+  // Astral Adventurer's Guide: about 100 million miles a day through the night. Bug caught: a ship crossing the void
+  // at its tactical speed (35 ft is 3.5 mph), or slowed to the eight-hour day.
+  it("crosses wildspace at the ship's own speed, round the clock", () => {
+    const hours = legTravelHours(space(100_000_000), ctx(ship)) ?? Number.NaN;
+    // 100 million miles is 24 real hours, which is 8 travel hours.
+    expect(hours).toBeCloseTo(8, 3);
+    expect(timeOfTravelHours(hours)).toMatchObject({ days: 1, hours: 0 });
+  });
+
+  // Bug caught: a party on foot, a galley or an airship crossing the void at its own speed.
+  it("lets no other way cross wildspace", () => {
+    for (const way of ["on_foot", "dogsled", "galley", "airship"]) {
+      expect(legTravelHours(space(1000), ctx(preset(way)))).toBeNull();
+    }
+  });
+
+  // Bug caught: the ship slowed by the pace, or by the ground, on the ordinary legs it flies like an airship.
+  it("flies the ordinary legs at its tactical speed, whatever the pace and the ground", () => {
+    expect(baseMph(ship, () => null)).toBe(3.5);
+    const hours = (paceId: "slow" | "fast", terrain: string) => legTravelHours(leg(35, terrain), ctx(ship, { paceId }));
+    expect(hours("slow", "road")).toBeCloseTo(10 * (8 / 24), 9);
+    expect(hours("fast", "snow")).toBeCloseTo(10 * (8 / 24), 9);
+  });
+
+  // Bug caught: the space way's wildspace mph standing in as its speed on the road (4 million mph on a street).
+  it("reads a space way's mph as its wildspace speed only", () => {
+    expect(baseMph({ ...ship, speedFeet: null }, () => null)).toBeNull();
+    expect(wildspaceMph(ship)).toBe(WILDSPACE_MPH);
+    expect(wildspaceMph(preset("airship"))).toBeNull();
+  });
+
+  // Bug caught: the campaign's override of the preset lost its kind, so the ship stopped being a ship.
+  it("keeps the kind of a campaign's own space way", () => {
+    const own = campaignWays([{ key: "spelljamming_ship", name: "My hammership", kind: "space", speed_feet: 40, mph: 5_000_000, companion_id: null, at_home: [], sink: {}, through_the_night: true }]);
+    expect(own.find((w) => w.key === "spelljamming_ship")).toMatchObject({ kind: "space", speedFeet: 40, mph: 5_000_000 });
   });
 });

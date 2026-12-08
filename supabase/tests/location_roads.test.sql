@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(27);
 
 -- Roads between places (#1222): a row joining two places of one campaign, with a distance. The campaign's DMs
 -- write them; players and other campaigns do not read them.
@@ -69,6 +69,53 @@ select throws_ok(
      values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 0) $$,
   '23514', null, 'a road has a length'
 );
+-- Portals and wildspace (#1222 stories 14, 15): a portal has a time and no distance; the void has a far greater ceiling.
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'portal', 'no time given') $$,
+  '23514', null, 'a portal must say how long it takes'
+);
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, distance, hours, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'portal', 10, 2, 'both given') $$,
+  '23514', null, 'a portal has a time, not a distance'
+);
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, distance, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'road', 100001, 'too far to walk') $$,
+  '23514', null, 'a road on land cannot be longer than 100,000'
+);
+select lives_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, distance, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'space', 500000000, 'the void') $$,
+  'a stretch of wildspace may run to hundreds of millions of miles'
+);
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, distance, hours, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'road', 40, 2, 'a road with a time') $$,
+  '23514', null, 'a road has a distance, not a time as well'
+);
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, hours, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'portal', -1, 'before it was entered') $$,
+  '23514', null, 'a portal takes no less than no time'
+);
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, hours, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'portal', 8761, 'longer than a year') $$,
+  '23514', null, 'a portal takes a year at most'
+);
+select lives_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, hours, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'portal', 8760, 'the year gate') $$,
+  'a portal may take a whole year (positive control for the cap)'
+);
+select throws_ok(
+  $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, going, distance, name)
+     values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c2', 'space', 999999999999.5, 'past the edge') $$,
+  '23514', null, 'wildspace runs to a trillion at most'
+);
+
 select throws_ok(
   $$ insert into public.location_roads (campaign_id, from_location_id, to_location_id, distance)
      values ('12220000-0000-4000-8000-0000000000b1', '12220000-0000-4000-8000-0000000000c1', '12220000-0000-4000-8000-0000000000c9', 12) $$,

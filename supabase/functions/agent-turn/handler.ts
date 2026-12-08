@@ -109,6 +109,12 @@ export async function beginTurn(input: {
           }
           return materialLoad;
         };
+        // The optional rule "The Interlude" (on unless switched off). A rule that cannot be read offers no tool.
+        // A fight that could not be read may be running, so it offers no draw either, as it offers no map.
+        const downtimeOn = fights === null || fightRunning ? false : await deps.downtimeEnabled(campaign.id).catch((error: unknown) => {
+          console.error("agent-turn: reading the downtime rule failed:", error);
+          return false;
+        });
         const turnTools = makeTurnTools({
           deps,
           campaignId: campaign.id,
@@ -157,9 +163,13 @@ export async function beginTurn(input: {
           // Fights that could not be read might hold a running one, so no map then either (#1271 review).
           makeMap: scene !== null && !scene.hasMap && fights !== null && !fightRunning ? { placeId: scene.id, onPlan: (plan) => { fx.mapPlan = { placeId: scene.id, plan }; } } : null,
           // Days that pass in the story move the campaign's date, on the server, once the turn is kept. Not in a fight.
-          onDaysPassed: fightRunning ? null : (days) => { fx.daysPassed = days; },
+          onDaysPassed: fightRunning ? null : (days, onTheRoad) => { fx.daysPassed = days; fx.daysOnTheRoad = onTheRoad; fx.handedBeforeDays = fx.handed.length; },
           // A correction can take days back; not in a fight, like days passing.
           onDaysTakenBack: fightRunning ? null : (days) => { fx.daysTakenBack = days; },
+          // The days of leisure or rest in a settlement may bring an event from the campaign's own deck. Not in a fight.
+          downtime: downtimeOn
+            ? { backs: () => deps.loadPreppedBacks(campaign.id), roll: deps.rollDie, onDrawn: ({ back, gift }) => { fx.downtimeBack = back; fx.downtimeGift = gift; } }
+            : null,
           // How far somewhere is, by the campaign's roads. Not in a fight: nobody sets out on a journey mid-round.
           travel: fightRunning ? null : { map: () => deps.loadTravelMap(campaign.id, campaign.game_system), roll: deps.rollDie },
           // Not in a fight: a turn there is six seconds, and what it holds is the board's.

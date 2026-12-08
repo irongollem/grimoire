@@ -51,6 +51,7 @@ import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { useParty } from "@/composables/party/useParty";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
+import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { addDays } from "@/lib/calendar/dayMath";
 import { rollDie } from "@/lib/dice/dice";
 import { IconAddEvent } from "@/lib/icons";
@@ -148,6 +149,9 @@ const { jackFor: jackOf } = useCampaignJackOfAllTrades();
 // The scores in effect (gear and features over the stored ones): Constitution and Wisdom here are what the character has, not what is written.
 const { scoresOf } = useMemberScores();
 
+// Hunger and Exhaustion are the table's rules, so they follow the campaign, not each character's own build: a 2014
+// character at a 2024 table goes hungry by 2024 (`useRuleset.ts`).
+const { ruleset: tableRuleset } = useTableRuleset();
 const provisions = computed(() => {
   if (!countsFood.value) return null;
   let at = 0;
@@ -161,7 +165,7 @@ const provisions = computed(() => {
       daysWithoutFood: m.days_without_food,
       exhaustion: getExhaustionLevel(m.conditions),
       conModifier: abilityMod(scoresOf(m).con),
-      ruleset: m.ruleset,
+      ruleset: tableRuleset.value,
     })),
     stash: stash.value,
     forage: foraging
@@ -188,7 +192,7 @@ const lines = computed(() =>
       if (p.fromOwn > 0) parts.push(`${plural(p.fromOwn, "day", "days")} from the pack`);
       if (p.fromStash > 0) parts.push(`${plural(p.fromStash, "day", "days")} from the stash`);
       if (p.hungryDays > 0) {
-        const free = daysWithoutFoodAllowed(abilityMod(scoresOf(m).con), m.ruleset);
+        const free = daysWithoutFoodAllowed(abilityMod(scoresOf(m).con), tableRuleset.value);
         const cost = p.exhaustionGained > 0 ? `${plural(p.exhaustionGained, "level", "levels")} of Exhaustion` : `no Exhaustion yet, ${free} days are free`;
         parts.push(`goes without for ${plural(p.hungryDays, "day", "days")}: ${cost}`);
       }

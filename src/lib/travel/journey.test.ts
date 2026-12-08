@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { journeyByRoad, passingText, roadTableIds, travellersOf } from "./journey";
+import { groundsOf, isPortalOnly, journeyBlockedBySpace, journeyByRoad, passingText, roadTableIds, travellersOf } from "./journey";
 import { roadPlaceOf } from "./way";
-import type { Road } from "./roads";
+import { roadFromRow, type Road } from "./roads";
 import { TERRAIN_PRESETS, WAY_PRESETS, type TravelContext } from "@/rules/travelSpeed";
 import type { TravelPaceId } from "@/rules/travelPace";
 
 const ctx = (paceId: TravelPaceId = "normal", wayKey = "on_foot", over: Partial<TravelContext> = {}): TravelContext => ({ paceId, way: WAY_PRESETS.find((w) => w.key === wayKey)!, terrains: TERRAIN_PRESETS, companionSpeed: () => null, ...over });
 
-const road = (id: string, a: string, b: string, distance: number, over: Partial<Road> = {}): Road => ({ id, from_location_id: a, to_location_id: b, distance, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null, ...over });
+type RoadRow = Parameters<typeof roadFromRow>[0];
+// Built through the app's own row reader, so a fixture holds one measure as a real road does.
+const road = (id: string, a: string, b: string, distance: number | null, over: Partial<RoadRow> = {}): Road => {
+  const built = roadFromRow({ id, from_location_id: a, to_location_id: b, distance, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null, ...over });
+  if (built === null) throw new Error(`fixture ${id} is not a road`);
+  return built;
+};
 // The inn's common room is inside the inn, which is inside Harbour.
 const parents: Record<string, string | null> = { "common-room": "inn", inn: "harbour", harbour: null, brightwater: null, farholt: null, island: null };
 const parentOf = (id: string): string | null => parents[id] ?? null;
@@ -142,5 +148,72 @@ describe("journeyByRoad by terrain and way of travelling", () => {
     expect(aboard.summary.time.calendarDays).toBe(3);
     expect(aboard.waterLegs).toBe(true);
     expect(journeyByRoad({ ...base, travel: ctx() })!.summary.time.calendarDays).toBe(4);
+  });
+});
+
+describe("journeys through portals and wildspace", () => {
+  const gate = (id: string, a: string, b: string, hours: number, over: Partial<RoadRow> = {}) => road(id, a, b, null, { going: "portal", hours, ...over });
+  const void_ = (id: string, a: string, b: string, distance: number) => road(id, a, b, distance, { going: "space", terrain: "open" });
+  const base = { parentOf, nameOf };
+
+  // Bug caught: a portal journey shown as 0 mi and 0 hours, the gate's own time lost; or the time scaled by pace.
+  it("times a journey through a portal by the portal, and says it is only a portal", () => {
+    const roads = [gate("g", "harbour", "farholt", 240)];
+    const journey = journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx("slow") })!;
+    expect(journey.summary.time).toMatchObject({ days: 10, hours: 0 });
+    expect(isPortalOnly(journey, roads)).toBe(true);
+    expect(journey.grounds).toEqual([]);
+    // A journey with a road in it is not only a portal.
+    const mixed = [road("r", "harbour", "brightwater", 24), gate("g", "brightwater", "farholt", 0)];
+    const long = journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads: mixed, travel: ctx() })!;
+    expect(isPortalOnly(long, mixed)).toBe(false);
+    expect(long.summary).toMatchObject({ distance: 24, time: { days: 1, hours: 0 } });
+  });
+
+  // Bug caught: a portal's own unit ("mi") turning a way of 24 km into 14.9 mi, though the portal has no distance.
+  it("writes the distance in the unit of the roads that have one, not a portal's", () => {
+    const roads = [road("r", "harbour", "brightwater", 24, { unit: "km" }), gate("g", "brightwater", "farholt", 0, { unit: "mi" })];
+    expect(journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx() })?.summary).toMatchObject({ distance: 24, unit: "km" });
+  });
+
+  // Bug caught: the shortest way chosen by miles, so a gate that takes a day lost to 5 miles of marsh that take two.
+  it("takes the quickest way, a gate against a long walk", () => {
+    const roads = [road("marsh", "harbour", "farholt", 24, { terrain: "difficult" }), gate("g", "harbour", "farholt", 24)];
+    expect(journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx() })?.roadIds).toEqual(["g"]);
+    const slowGate = [roads[0], gate("g", "harbour", "farholt", 24 * 5)];
+    expect(journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads: slowGate, travel: ctx() })?.roadIds).toEqual(["marsh"]);
+  });
+
+  // Bug caught: wildspace walked at a walking pace, so a party on foot "arrives" at another world after a few
+  // hundred million years, or the journey simply offered.
+  it("is nothing for a way that cannot cross wildspace, and is blocked by space rather than by no road", () => {
+    const roads = [void_("v", "harbour", "farholt", 150_000_000)];
+    const input = { ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx() };
+    expect(journeyByRoad(input)).toBeNull();
+    expect(journeyBlockedBySpace(input)).toBe(true);
+    // No road at all is not "blocked by space".
+    expect(journeyBlockedBySpace({ ...input, roads: [road("r", "harbour", "brightwater", 5)], toId: "farholt" })).toBe(false);
+  });
+
+  // Bug caught: the spelljamming ship refused the void it alone can cross, or its time taken from its tactical speed.
+  it("lets a spelljamming ship cross wildspace at its wildspace speed", () => {
+    const roads = [void_("v", "harbour", "farholt", 100_000_000)];
+    const input = { ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx("normal", "spelljamming_ship") };
+    const journey = journeyByRoad(input)!;
+    expect(journey.summary).toMatchObject({ distance: 100_000_000, time: { days: 1, hours: 0 } });
+    expect(journey.waterLegs).toBe(false);
+    expect(journeyBlockedBySpace(input)).toBe(false);
+  });
+
+  // Bug caught: a party on foot sent through the void when a way round exists, because the void was shorter.
+  it("goes round the void on foot when a road round exists", () => {
+    const roads = [void_("v", "harbour", "farholt", 5), road("r1", "harbour", "brightwater", 24), road("r2", "brightwater", "farholt", 24)];
+    expect(journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx() })?.roadIds).toEqual(["r1", "r2"]);
+  });
+
+  // Bug caught: a portal's or the void's terrain listed as ground ("12 mi of snow" for a gate), though nobody crosses it.
+  it("names no ground for a portal or wildspace", () => {
+    const legs = [{ miles: 0, terrain: "snow", going: "portal" }, { miles: 9, terrain: "snow", going: "space" }, { miles: 3, terrain: "snow", going: "track" }];
+    expect(groundsOf(legs, "mi")).toEqual([{ terrain: "snow", distance: 3 }]);
   });
 });

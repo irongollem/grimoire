@@ -27,7 +27,7 @@ function seed(over: Partial<DowntimeSeed> = {}): DowntimeSeed {
     weight: 1,
     title: "A title",
     vignette: "A vignette",
-    artUrl: null,
+    art: null,
     proposedEffects: [],
     reward: {
       kind: "npc",
@@ -41,7 +41,7 @@ function seed(over: Partial<DowntimeSeed> = {}): DowntimeSeed {
         backstory: null,
         relationship: "indifferent",
         tags: [],
-        portrait_url: null,
+        portrait: null,
       },
     },
     ...over,

@@ -43,13 +43,24 @@ describe("usePlayerLocationRoads", () => {
   // Bug caught: the DM's encounter table leaking to players, or numeric distance left a string.
   it("maps a row to a road with a numeric distance, no encounter table and its terrain", async () => {
     fake.onRpc("get_player_roads", () => [
-      { id: "r1", from_location_id: "a", to_location_id: "b", distance: "40", unit: "mi", name: "", going: "road", terrain: "snow" },
+      { id: "r1", from_location_id: "a", to_location_id: "b", distance: "40", hours: null, unit: "mi", name: "", going: "road", terrain: "snow" },
     ]);
     const { result, queryClient } = run(() => usePlayerLocationRoads());
     await flushPromises();
     expect(result.data.value).toEqual([
-      { id: "r1", from_location_id: "a", to_location_id: "b", distance: 40, unit: "mi", name: "", going: "road", terrain: "snow", roll_table_id: null },
+      { id: "r1", from_location_id: "a", to_location_id: "b", distance: 40, hours: null, unit: "mi", name: "", going: "road", terrain: "snow", roll_table_id: null },
     ]);
     expect(queryClient.getQueryCache().getAll()[0]?.queryKey.slice(0, 3)).toEqual(["location-roads", "player", "c1"]);
+  });
+
+  // Bug caught: a portal's time dropped on the way to the player (hours read as null, so the portal read as a road with
+  // no distance), or its missing distance turned into 0 (Number(null)), which reads as a road of no length.
+  it("keeps a portal's hours and its missing distance", async () => {
+    fake.onRpc("get_player_roads", () => [
+      { id: "g", from_location_id: "a", to_location_id: "b", distance: null, hours: "48.5", unit: "mi", name: "", going: "portal", terrain: "open" },
+    ]);
+    const { result } = run(() => usePlayerLocationRoads());
+    await flushPromises();
+    expect(result.data.value?.[0]).toMatchObject({ going: "portal", distance: null, hours: 48.5 });
   });
 });

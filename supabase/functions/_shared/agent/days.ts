@@ -19,25 +19,31 @@ export const PASS_DAYS_TOOL: AgentTool = {
   description:
     "Moves the campaign's date on by whole days, when the story did: a journey (give the days on the calendar that " +
     "travel answered), a long wait, days of rest or work. Call it once, with the total, in the reply that tells " +
-    "those days. Not for hours, a night's sleep in the same place, or anything inside a fight.",
+    "those days. Not for hours, a night's sleep in the same place, or anything inside a fight. Set on_the_road when " +
+    "the days were days of travel: in a campaign that counts food, the character's rations for those days are then " +
+    "eaten by the table, and only days on the road eat any.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     required: ["days"],
     properties: {
       days: { type: "integer", minimum: 1, maximum: MAX_DAYS_PASSED, description: "Whole days that passed." },
+      on_the_road: { type: "boolean", description: "True when these days were days of travel (a journey the travel tool answered). Leave it out for days in a town, a wait or a rest." },
     },
   },
 };
 
 export type ParsedDays = { ok: true; days: number } | { ok: false; error: string };
+export type ParsedPassedDays = { ok: true; days: number; onTheRoad: boolean } | { ok: false; error: string };
 
-export function parsePassDays(input: Record<string, unknown>): ParsedDays {
+export function parsePassDays(input: Record<string, unknown>): ParsedPassedDays {
   const days = input.days;
   if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > MAX_DAYS_PASSED) {
     return { ok: false, error: `days must be a whole number from 1 to ${MAX_DAYS_PASSED}.` };
   }
-  return { ok: true, days };
+  const road = input.on_the_road;
+  if (road !== undefined && typeof road !== "boolean") return { ok: false, error: "on_the_road must be true or false." };
+  return { ok: true, days, onTheRoad: road === true };
 }
 
 export function passedText(days: number): string {

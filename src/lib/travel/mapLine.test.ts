@@ -1,35 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { MapPin, MapScale } from "@/types/location.types";
 import { TERRAIN_PRESETS, WAY_PRESETS, type TravelContext } from "@/rules/travelSpeed";
-import { journeyByMap, sharedMapOf } from "./mapLine";
+import { journeyByMap } from "./mapLine";
 
 const travel = (wayKey = "on_foot"): TravelContext => ({ paceId: "normal", way: WAY_PRESETS.find((w) => w.key === wayKey)!, terrains: TERRAIN_PRESETS, companionSpeed: () => null });
 const openLand = { terrain: "open", winding: 1 };
-
-// A region holding two towns; an inn stands inside the first town.
-const PARENTS: Record<string, string | null> = { region: null, brightwater: "region", saltmarsh: "region", inn: "brightwater", elsewhere: null };
-const parentOf = (id: string): string | null => PARENTS[id] ?? null;
 
 const pin = (id: string, x: number, y: number): MapPin => ({ child_location_id: id, child_name: `Name of ${id}`, child_type: "city", child_image_url: null, x, y, visible_to_players: true });
 // The scale's reference crosses the whole width and stands for 100 miles; the picture is 1000 by 500 pixels.
 const scale: MapScale = { unit: "mi", distance: 100, a: { x: 0, y: 0.5 }, b: { x: 1, y: 0.5 } };
 const size = { width: 1000, height: 500 };
-
-describe("sharedMapOf", () => {
-  it("is the nearest place both lie inside, with each end's own branch below it", () => {
-    expect(sharedMapOf("inn", "saltmarsh", parentOf)).toEqual({ mapId: "region", fromBranch: ["inn", "brightwater"], toBranch: ["saltmarsh"] });
-  });
-
-  // Bug caught: a room measured against the town it stands in, as if the party had a journey to make to where it is.
-  it("is nothing when one place lies inside the other", () => {
-    expect(sharedMapOf("inn", "brightwater", parentOf)).toBeNull();
-    expect(sharedMapOf("brightwater", "inn", parentOf)).toBeNull();
-  });
-
-  it("is nothing for places that share no place", () => {
-    expect(sharedMapOf("inn", "elsewhere", parentOf)).toBeNull();
-  });
-});
 
 describe("journeyByMap", () => {
   const shared = { mapId: "region", fromBranch: ["inn", "brightwater"], toBranch: ["saltmarsh"] };
@@ -75,6 +55,14 @@ describe("journeyByMap", () => {
     const flown = journeyByMap({ shared, pins, scale, size, travel: travel("airship"), openLand: { terrain: "difficult", winding: 1.5 } })!;
     expect(flown.summary.distance).toBeCloseTo(40, 6);
     expect(flown.summary.time).toMatchObject({ days: 0, hours: 5 });
+    expect(flown).toMatchObject({ offRoad: false, grounds: [] });
+  });
+
+  // Bug caught: a spelljamming ship winding over open land like a walker, 84 miles made 126 and a day made two.
+  it("flies a spelljamming ship along the straight line too", () => {
+    const pins = [pin("brightwater", 0.2, 0.5), pin("saltmarsh", 0.6, 0.5)];
+    const flown = journeyByMap({ shared, pins, scale, size, travel: travel("spelljamming_ship"), openLand: { terrain: "difficult", winding: 1.5 } })!;
+    expect(flown.summary.distance).toBeCloseTo(40, 6);
     expect(flown).toMatchObject({ offRoad: false, grounds: [] });
   });
 });

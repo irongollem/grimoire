@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import type { DowntimeActivity } from "@/types/downtime.types";
 import { RISK_LABELS } from "@/data/downtimeActivities";
+import { art } from "@/data/downtimeArt";
 import { truncateCard } from "@/types/card.types";
 
 /**
@@ -8,11 +9,14 @@ import { truncateCard } from "@/types/card.types";
  *
  * `DowntimeActivity` was shaped card-ready in Phase 1 precisely so this adapter
  * would be a read, not a refactor: `accent` + `glyph` already drive the portal's
- * procedural card face, and `artUrl` is null until real artwork exists — so the
+ * procedural card face, and `art` is null until real artwork exists — so the
  * Card Forge styles fall back to the same glyph face rather than a blank frame.
  */
 export function useDowntimeCardData(data: MaybeRefOrGetter<DowntimeActivity>) {
-  const portrait = computed(() => toValue(data).artUrl);
+  const portrait = computed(() => {
+    const name = toValue(data).art;
+    return name === null ? null : art(name);
+  });
   const glyph = computed(() => toValue(data).glyph);
   const risk = computed(() => toValue(data).risk);
 

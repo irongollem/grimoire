@@ -73,7 +73,7 @@ const refString = (ref: ItemRef): string | null => inventoryItemRef(columnsOf(re
  * The items these references name, an entry on a base composed (name, price, weight) under its reference: the shop and the
  * floor are read the way the app reads them. One read per table for the entries and the bases together.
  */
-async function composedItems(admin: SupabaseClient, refs: readonly string[]): Promise<Map<string, Item>> {
+export async function composedItems(admin: SupabaseClient, refs: readonly string[]): Promise<Map<string, Item>> {
   const ids = rowIdsOf(refs);
   const customIds = ids.filter((id) => isUuid(id));
   const libraryIds = ids.filter((id) => !isUuid(id));

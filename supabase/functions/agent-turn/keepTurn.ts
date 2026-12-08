@@ -7,6 +7,7 @@ import { shownText, speakerIdsOf } from "../_shared/agent/conduct.ts";
 import { followersOf } from "../_shared/agent/pursuit.ts";
 import { creditsForUsd, usdForSteps } from "../_shared/agent/metering.ts";
 import { harvestFacts, handsLine, type HandsChange } from "../_shared/agent/hands.ts";
+import type { DowntimeGift } from "../_shared/agent/downtime.ts";
 import type { StoredTurn, TurnRow } from "../_shared/agent/transcript.ts";
 import { foldIntoSummary } from "../_shared/agent/conversation/foldSummary.ts";
 import { round6, saveTurn } from "../_shared/agent/conversation/turnStore.ts";
@@ -164,20 +165,63 @@ async function carryOutKeptTurn(
   let today = campaign.date ?? null;
   // A correction's days taken back are carried out the same way, with the same failure handling. The two never
   // meet in one reply (turnTools refuses the second), so only one of these runs.
-  const dateMoves: Array<{ days: number; move: (campaignId: string, days: number) => ReturnType<AgentTurnDeps["advanceDate"]> }> = [
-    { days: fx.daysPassed, move: (id, days) => deps.advanceDate(id, days) },
-    { days: fx.daysTakenBack, move: (id, days) => deps.rewindDate(id, days) },
+  const dateMoves: Array<{ days: number; forward: boolean; move: (campaignId: string, days: number) => ReturnType<AgentTurnDeps["advanceDate"]> }> = [
+    { days: fx.daysPassed, forward: true, move: (id, days) => deps.advanceDate(id, days) },
+    { days: fx.daysTakenBack, forward: false, move: (id, days) => deps.rewindDate(id, days) },
   ];
-  for (const { days, move } of dateMoves) {
+  let daysAdvanced = false;
+  for (const { days, forward, move } of dateMoves) {
     if (days <= 0) continue;
     try {
       const moved = await move(campaign.id, days);
       today = moved.date;
+      daysAdvanced ||= forward;
       if (moved.text !== null) await safely(() => deps.announce(campaign.id, `📅 The date is now ${moved.text}`));
     } catch (error) {
       console.error("agent-turn: moving the campaign's date failed:", error);
     }
   }
+  // What changed hands, in the order it was told. One that cannot be made (the giver's pockets changed, the
+  // purse was emptied meanwhile) costs that change and its line, never the turn.
+  const changeHands = async (changes: readonly HandsChange[]): Promise<HandsChange[]> => {
+    if (!character || hands === null) return [];
+    const done: HandsChange[] = [];
+    for (const change of changes) {
+      try {
+        await deps.hands.apply({ campaignId: campaign.id, userId, memberId: character.id, memberName: character.name }, change);
+        emit({ type: "hands", text: handsLine(change, character.name, hands.coinsText) });
+        done.push(change);
+      } catch (error) {
+        console.error("agent-turn: a change of hands failed:", error);
+      }
+    }
+    return done;
+  };
+  // The item a downtime card brings, as a thing the character takes: a held one by its reference, a seed's made a
+  // campaign item first, so it keeps what it is.
+  const giftChange = async (gift: DowntimeGift): Promise<HandsChange> => {
+    if (gift.kind === "held") return { kind: "take", thing: gift.name, quantity: 1, ref: gift.ref };
+    const id = await deps.mintSeedItem(campaign.id, userId, gift.item);
+    return { kind: "take", thing: gift.item.name, quantity: 1, ref: { itemId: id, libraryItemId: null, baseLibraryItemId: null } };
+  };
+  // What changed hands before the days on the road passed (rations bought for the trip) is made before the meal,
+  // so the journey eats from it; what changed after is made after the journey, in its place below.
+  const eats = daysAdvanced && fx.daysOnTheRoad && character !== null;
+  const beforeTheRoad = eats && fx.handedBeforeDays !== null ? fx.handed.slice(0, fx.handedBeforeDays) : [];
+  const made = await changeHands(beforeTheRoad);
+  // The days were days on the road and the date moved: the character has eaten them (only where the campaign counts
+  // food; the call says so itself). Days in a town eat nothing, and a date that did not move eats nothing either, so
+  // a retry is not charged twice. A failure costs the meal, never the turn; the player is told what was eaten.
+  if (eats && character) {
+    await safely(async () => {
+      const line = await deps.eatOnTheRoad({ campaignId: campaign.id, memberId: character.id, gameSystem: campaign.game_system, days: fx.daysPassed });
+      if (line !== null) emit({ type: "hands", text: line });
+    });
+  }
+  // A prepped back the narrator drew is used up now, as the DM's own resolve would: a back dealt in a turn that was
+  // not kept stays on the pile for the retry. A failure costs that mark (the back may be dealt again), never the turn.
+  const dealt = fx.downtimeBack;
+  if (dealt !== null) await safely(() => deps.consumeDowntimeBack(campaign.id, dealt));
   // The map the narrator drew for a place that had none, now that the turn is kept. A place that has one by now (the
   // DM drew it meanwhile) is skipped, never an error: the DM's map wins. One that cannot be written costs the map,
   // never the turn. The painting runs on after this, in the background.
@@ -211,19 +255,14 @@ async function carryOutKeptTurn(
   for (const ruling of fx.rulings) await safely(() => deps.decideInvention(ruling));
   await settleFight(scope, fx, session, ctx, here);
   // (The fight's own line on the record is filed in `settleFight`, where the conversation lets go of it.)
-  // What changed hands, in the order it was told. One that cannot be made (the giver's pockets changed, the
-  // purse was emptied meanwhile) costs that change and its line, never the turn.
+  // The rest of what changed hands, and the item a drawn downtime card brings (a seed's made the campaign's own
+  // first, as the DM's resolve mints it). An item that cannot be made costs that item, never the turn.
   if (character && hands !== null) {
-    const made: HandsChange[] = [];
-    for (const change of fx.handed) {
-      try {
-        await deps.hands.apply({ campaignId: campaign.id, userId, memberId: character.id, memberName: character.name }, change);
-        emit({ type: "hands", text: handsLine(change, character.name, hands.coinsText) });
-        made.push(change);
-      } catch (error) {
-        console.error("agent-turn: a change of hands failed:", error);
-      }
-    }
+    const gift = fx.downtimeGift === null ? null : await giftChange(fx.downtimeGift).catch((error: unknown) => {
+      console.error("agent-turn: making the downtime card's item failed:", error);
+      return null;
+    });
+    made.push(...(await changeHands([...fx.handed.slice(beforeTheRoad.length), ...(gift === null ? [] : [gift])])));
     // A body that parts were cut from is used up, and the record says so: that is what keeps the same wolf
     // from being skinned twice. One that cannot be filed costs the sentence, never the parts.
     for (const fact of harvestFacts(made, character.name)) {

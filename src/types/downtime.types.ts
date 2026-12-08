@@ -1,8 +1,8 @@
 import type { Tables } from "./database.generated.ts";
-import type { NpcInsert } from "./npc.types";
-import type { ItemInsert } from "./item.types";
-import type { AiProvenance } from "@/ai/provenance";
-import type { Coins } from "@/lib/currency/currency";
+import type { NpcInsert } from "./npc.types.ts";
+import type { ItemInsert } from "./item.types.ts";
+import type { AiProvenance } from "../ai/provenance.ts";
+import type { Coins } from "../lib/currency/currency.ts";
 
 // ── Reward + status vocabularies ──────────────────────────────────────────────
 // Mirrors the CHECK constraints in migration 20260710000001.
@@ -67,8 +67,11 @@ export interface DowntimeActivity {
   accent: string;
   /** Single glyph for the procedural card face. */
   glyph: string;
-  /** Real artwork once we have it; null means render the procedural face. */
-  artUrl: string | null;
+  /**
+   * The artwork's name under `downtime-images/srd/`, once we have it; null means render the procedural face. A name,
+   * not a URL, so the deck stays plain data the narrator's edge function can read (#1222): `art()` makes the URL.
+   */
+  art: string | null;
 }
 
 // ── Seed content ──────────────────────────────────────────────────────────────
@@ -84,7 +87,7 @@ export interface DowntimeActivity {
 /**
  * The NPC-shaped fields a seed contributes; the rest get campaign defaults.
  *
- * `portrait_url` is a **canonical** URL under `downtime-images/srd/` — the same
+ * `portrait` names a **canonical** picture under `downtime-images/srd/`, the same
  * image for every campaign that draws this seed. It is null until the artwork
  * ships; the card falls back to its procedural face, so no milestone waits on it.
  */
@@ -99,8 +102,10 @@ export type DowntimeSeedNpc = Pick<
   | "backstory"
   | "relationship"
   | "tags"
-  | "portrait_url"
->;
+> & {
+  /** The portrait's name under `downtime-images/srd/` (`art()` makes its URL); null until the artwork ships. */
+  portrait: string | null;
+};
 
 /** The item-shaped fields a seed contributes; the builder fills sane defaults. */
 export type DowntimeSeedItem = Pick<
@@ -114,8 +119,10 @@ export type DowntimeSeedItem = Pick<
   | "cost"
   | "requires_attunement"
   | "tags"
-  | "image_url"
->;
+> & {
+  /** The picture's name under `downtime-images/srd/` (`art()` makes its URL); null until the artwork ships. */
+  image: string | null;
+};
 
 /**
  * The note-shaped fields a seed contributes. `body` is authored as Markdown and
@@ -152,9 +159,10 @@ export interface DowntimeSeed {
    * The image lives only here, on the seed.
    *
    * Null for npc/item seeds, which fall back to the reward's own art
-   * (`portrait_url` / `image_url`) — the contact's face *is* the card.
+   * (`portrait` / `image`) — the contact's face *is* the card. A name under `downtime-images/srd/`; `art()`
+   * makes its URL.
    */
-  artUrl: string | null;
+  art: string | null;
 }
 
 // ── DB rows ───────────────────────────────────────────────────────────────────

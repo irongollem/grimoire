@@ -88,7 +88,7 @@ describe("LocationJourney", () => {
 
   // Bug caught: the ruler on the picture overruling the distance someone wrote down for the road.
   it("goes by the road when there is one, whatever the map would measure", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road" }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road" }]);
     const wrapper = await mountAt("saltmarsh");
     const said = wrapper.get("[data-testid=location-journey]").text();
     expect(said).toContain("55 mi");
@@ -102,7 +102,7 @@ describe("LocationJourney", () => {
   it("offers a roll on the table of the road the journey takes, and shows what came up", async () => {
     useCampaignStore().activeCampaign = { id: "c1", user_id: "dm", current_location_id: "brightwater" } as Campaign;
     fake.seed("roll_tables", [{ id: "t1", user_id: "dm", campaign_id: "c1", name: "The coast road", dice: "1d4", tags: [], entries: [{ id: "e1", min: 1, max: 4, label: "Smugglers on the shingle" }] }]);
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: "t1" }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: "t1" }]);
     const wrapper = await mountAt("saltmarsh");
     const roll = wrapper.findAll("button").find((b) => b.text().includes("Roll on The coast road"));
     expect(roll).toBeDefined();
@@ -123,7 +123,7 @@ describe("LocationJourney", () => {
       { id: "p2", user_id: "dm", location_id: "saltmarsh", roll_table_id: "marsh", sort_order: 0 },
       { id: "p3", user_id: "dm", location_id: "faraway", roll_table_id: "elsewhere", sort_order: 0 },
     ]);
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
     const wrapper = await mountAt("saltmarsh");
     const offered = wrapper.findAll("[data-testid=location-journey-tables] button").map((b) => b.text());
     expect(offered).toEqual(["Roll on Coast encounters", "Roll on Marsh encounters"]);
@@ -133,7 +133,7 @@ describe("LocationJourney", () => {
   // Bug caught: food counted for a table that never switched the rule on; or counted for the wrong number of days;
   // or a member following the party (no place of their own) not counted as setting out.
   it("says the food a journey takes only where the campaign counts food", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
     given.party = [{ id: "p1", current_location_id: "brightwater" }, { id: "p2", current_location_id: null }, { id: "p3", current_location_id: "saltmarsh" }];
     const off = await mountAt("saltmarsh");
     expect(off.find("[data-testid=location-journey-food]").exists()).toBe(false);
@@ -160,17 +160,17 @@ describe("LocationJourney", () => {
   // Book numbers: 12 miles of difficult going at a normal pace on foot is half speed, 24 miles a day halved.
   // Bug caught: the ground left out of the sentence, or named by the preset's word when the campaign has its own.
   it("names the ground the road crosses, in the campaign's words", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 12, unit: "mi", name: "", going: "track", terrain: "difficult", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 12, hours: null, unit: "mi", name: "", going: "track", terrain: "difficult", roll_table_id: null }]);
     expect((await mountAt("saltmarsh")).get("[data-testid=location-journey]").text()).toContain("12 mi of difficult going");
     fake.reset();
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 30, unit: "mi", name: "", going: "track", terrain: "snow", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 30, hours: null, unit: "mi", name: "", going: "track", terrain: "snow", roll_table_id: null }]);
     expect((await mountAt("saltmarsh")).get("[data-testid=location-journey]").text()).toContain("30 mi of deep drift");
   });
 
   // Rime of the Frostmaiden: snow by dogsled is 1 mph, so 24 miles is three 8-hour days; on foot it is slower still.
   // Bug caught: the way of travelling picked but not reaching the time, or not said in the sentence.
   it("takes the way of travelling into the time and says it", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 24, unit: "mi", name: "", going: "track", terrain: "snow", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 24, hours: null, unit: "mi", name: "", going: "track", terrain: "snow", roll_table_id: null }]);
     const wrapper = await mountAt("saltmarsh");
     expect(wrapper.get("[data-testid=location-journey]").text()).not.toContain("pace by");
     await wrapper.get("[data-testid=location-journey-way]").setValue("dogsled");
@@ -188,7 +188,7 @@ describe("LocationJourney", () => {
   // it sails through the night. On foot the same sea road is 4 days.
   // Bug caught: a ship crossing the sea at a walking pace.
   it("sails the sea road by the ship the DM picks", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 96, unit: "mi", name: "", going: "sea", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 96, hours: null, unit: "mi", name: "", going: "sea", terrain: "road", roll_table_id: null }]);
     given.extraWays = [{ ...WAY_PRESETS.find((w) => w.key === "galley")!, key: "crewed", name: "Crewed galley", throughTheNight: true, source: null }];
     const wrapper = await mountAt("saltmarsh");
     const picker = wrapper.get("[data-testid=location-journey-way]");
@@ -205,7 +205,7 @@ describe("LocationJourney", () => {
   // Decision 10. Bug caught (seen in the app, 21 Nov 2026): an airship following the roads for want of a map said
   // "20 mi of snow", as if the ground slowed it.
   it("does not name the ground under a flyer", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 24, unit: "mi", name: "", going: "track", terrain: "snow", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 24, hours: null, unit: "mi", name: "", going: "track", terrain: "snow", roll_table_id: null }]);
     given.map = { ...given.map, map_scale: null };
     const wrapper = await mountAt("saltmarsh");
     expect(wrapper.get("[data-testid=location-journey]").text()).toContain("of deep drift");
@@ -219,7 +219,7 @@ describe("LocationJourney", () => {
   // Decision 10: a flyer ignores the ground. Roads join the two towns (55 mi) and the map says 40 as the crow flies.
   // Bug caught: the airship following the roads, or a flyer with no shared map left without any journey.
   it("takes a flyer straight over the shared map even where a road joins the two, and says so", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
     given.offRoad = true;
     const wrapper = await mountAt("saltmarsh");
     expect(wrapper.get("[data-testid=location-journey]").text()).toContain("55 mi");
@@ -236,7 +236,7 @@ describe("LocationJourney", () => {
 
   // Bug caught: a flyer whose two places share no scaled map left with no journey instead of the roads.
   it("takes a flyer by the roads where the map cannot measure", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
     given.map = { ...given.map, map_scale: null };
     const wrapper = await mountAt("saltmarsh");
     await wrapper.get("[data-testid=location-journey-way]").setValue("airship");
@@ -247,7 +247,7 @@ describe("LocationJourney", () => {
   // Decision 4: "Travel to" is an act. Bug caught: the dialog handed the party's place as staying put though the
   // party stands in the town the road leaves, so the party is left behind; or handed the wrong destination.
   it("opens Set out for this place, moving the party when it stands where the journey starts", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
     given.places = [...given.places, { id: "inn", name: "The Drowned Rat", parent_id: "brightwater" }];
     useCampaignStore().activeCampaign = { id: "c1", current_location_id: "inn" } as Campaign;
     const wrapper = await mountAt("saltmarsh");
@@ -261,7 +261,7 @@ describe("LocationJourney", () => {
   // Bug caught (seen in the app, 20 Nov 2026): setting out moves the party, which ends the journey and unmounts the
   // dialog before it can close; Undo brought the journey back and the dialog with it, by itself.
   it("does not open Set out again by itself when the journey ends and comes back", async () => {
-    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: null }]);
     const campaign = useCampaignStore();
     const wrapper = await mountAt("saltmarsh");
     await wrapper.get("[data-testid=location-journey-set-out]").trigger("click");
@@ -275,5 +275,47 @@ describe("LocationJourney", () => {
     await flushPromises();
     expect(wrapper.find("[data-testid=location-journey]").exists()).toBe(true);
     expect(wrapper.findComponent(SetOutDialog).exists()).toBe(false);
+  });
+  // Bug caught: a gate shown as "0 mi ... at a normal pace: 0 hours", with its real time (10 days) and the way's pace
+  // in the sentence, or the calendar's description naming a distance that is not there.
+  it("says a portal takes its time and no distance, and describes the trip the same way", async () => {
+    fake.seed("location_roads", [{ id: "g", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: null, hours: 240, unit: "mi", name: "", going: "portal", terrain: "open", roll_table_id: null }]);
+    const wrapper = await mountAt("saltmarsh");
+    const said = wrapper.get("[data-testid=location-journey-portal]").text();
+    expect(said).toBe("By portal from Brightwater, where the party is: 10 days.");
+    expect(wrapper.get("[data-testid=location-journey]").text()).not.toContain("0 mi");
+    await wrapper.get("[data-testid=location-journey-set-out]").trigger("click");
+    expect(wrapper.getComponent(SetOutDialog).props("description")).toBe("By portal from Brightwater to Saltmarsh: 10 days.");
+  });
+
+  // Bug caught: a gate stepped through at once reading "0 hours" as if the journey were missing.
+  it("says a portal of no time is crossed at once", async () => {
+    fake.seed("location_roads", [{ id: "g", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: null, hours: 0, unit: "mi", name: "", going: "portal", terrain: "open", roll_table_id: null }]);
+    const wrapper = await mountAt("saltmarsh");
+    expect(wrapper.get("[data-testid=location-journey-portal]").text()).toContain("at once");
+  });
+
+  // Bug caught: a party on foot offered a way across the void, or the entry vanishing (with its way picker) so the
+  // DM can never pick the ship that would cross it.
+  it("says only a spelljamming ship crosses wildspace, keeps the picker, and shows the way once the ship is picked", async () => {
+    fake.seed("location_roads", [{ id: "v", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 100_000_000, hours: null, unit: "mi", name: "", going: "space", terrain: "open", roll_table_id: null }]);
+    given.map = null;
+    const wrapper = await mountAt("saltmarsh");
+    expect(wrapper.get("[data-testid=location-journey-blocked]").text()).toContain("Only a spelljamming ship crosses wildspace");
+    expect(wrapper.find("[data-testid=location-journey-set-out]").exists()).toBe(false);
+    await wrapper.get("[data-testid=location-journey-way]").setValue("spelljamming_ship");
+    await flushPromises();
+    expect(wrapper.find("[data-testid=location-journey-blocked]").exists()).toBe(false);
+    expect(wrapper.get("[data-testid=location-journey]").text()).toContain("100,000,000 mi");
+    expect(wrapper.get("[data-testid=location-journey]").text()).toContain("1 day");
+  });
+
+  // Bug caught: two places pinned on one map but joined only through wildspace measured across the map for a party
+  // on foot, so Set out walked them to another world while the narrator said the way was blocked.
+  it("keeps a way blocked by wildspace blocked, though both places are on one map", async () => {
+    fake.seed("location_roads", [{ id: "v", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 100_000_000, hours: null, unit: "mi", name: "", going: "space", terrain: "open", roll_table_id: null }]);
+    const wrapper = await mountAt("saltmarsh");
+    expect(wrapper.get("[data-testid=location-journey-blocked]").text()).toContain("Only a spelljamming ship crosses wildspace");
+    expect(wrapper.find("[data-testid=location-journey-set-out]").exists()).toBe(false);
   });
 });

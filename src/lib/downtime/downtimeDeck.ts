@@ -2,7 +2,7 @@ import type {
   DowntimeDeckBack,
   DowntimeSeed,
   DrawResult,
-} from "@/types/downtime.types";
+} from "../../types/downtime.types.ts";
 
 /**
  * Resolve what a downtime draw yields, for one archetype.

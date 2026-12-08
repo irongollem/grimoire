@@ -116,7 +116,7 @@ describe("rewardFromAi", () => {
       ),
     ).toEqual({
       kind: "npc",
-      npc: { name: "Sela", race: "Half-elf", alignment: "Neutral", occupation: "Fence", appearance: "Wiry", personality: "Terse", backstory: "Old debts", relationship: "indifferent", tags: ["a", "b"], portrait_url: null },
+      npc: { name: "Sela", race: "Half-elf", alignment: "Neutral", occupation: "Fence", appearance: "Wiry", personality: "Terse", backstory: "Old debts", relationship: "indifferent", tags: ["a", "b"], portrait: null },
     });
   });
 
@@ -158,7 +158,7 @@ describe("rewardFromAi", () => {
       ),
     ).toEqual({
       kind: "item",
-      item: { name: "T", item_type: "weapon", subtype: "dagger", rarity: "uncommon", requires_attunement: false, weight: 1.5, cost: "2 gp", description: "d", tags: ["x"], image_url: null },
+      item: { name: "T", item_type: "weapon", subtype: "dagger", rarity: "uncommon", requires_attunement: false, weight: 1.5, cost: "2 gp", description: "d", tags: ["x"], image: null },
     });
   });
 
@@ -205,7 +205,7 @@ describe("rewardFromAi", () => {
       { kind: "npc", npc: { name: "S", portrait_url: "https://evil.example/x.png" } },
       "npc",
     );
-    expect(npc).toMatchObject({ npc: { portrait_url: null } });
+    expect(npc).toMatchObject({ npc: { portrait: null } });
 
     const item = rewardFromAi(
       {
@@ -214,7 +214,7 @@ describe("rewardFromAi", () => {
       },
       "item",
     );
-    expect(item).toMatchObject({ item: { image_url: null } });
+    expect(item).toMatchObject({ item: { image: null } });
   });
 });
 
