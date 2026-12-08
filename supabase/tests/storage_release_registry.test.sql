@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(23);
 
--- The server half of releasing stored files (#1422, 20261208182045). A row that lets go of a file's URL queues the file;
+-- The server half of releasing stored files (#1422, 20261208221812). A row that lets go of a file's URL queues the file;
 -- the nightly `storage-release` drain deletes it only when `storage_stems_in_use` finds it nowhere.
 --
 -- Registry: every table with a text, JSON or array column releases, since any of them can carry a file's URL. The

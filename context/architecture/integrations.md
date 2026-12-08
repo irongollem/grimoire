@@ -251,7 +251,7 @@ that no row referenced.
   Whoever wrote the row: the app, the MCP server, a script, a cascade. A new
   table needs the trigger in its own migration, or
   `storage_release_registry.test.sql` fails. Exempt, each with its reason in
-  migration `20261208182045`: `stored_objects` and `image_provenance` (the
+  migration `20261208221812`: `stored_objects` and `image_provenance` (the
   bookkeeping the drain itself deletes), `rate_limit_events`, and the derived
   `*_embeddings` tables. `encounter_state` and `agent_turns` hold only copies
   and fire on delete alone: a fight writes on every action, but the in-use
