@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
 import { supabase } from "@/lib/supabase";
 import { readDeckSlice } from "@/lib/audio/deck/deckBatch";
-import { uploadToBucket, deleteFromBucket, removeByPublicUrl } from "@/lib/storage";
+import { uploadToBucket, contentAddressedName, deleteFromBucket, removeByPublicUrl } from "@/lib/storage";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { toOpus } from "@/lib/mediaConvert";
@@ -181,8 +181,8 @@ export function useSoundUpload() {
     isUploading.value = true;
     try {
       const ext = processed.name.split(".").pop() ?? "mp3";
-      const storagePath = `${auth.user.id}/${crypto.randomUUID()}.${ext}`;
-      const fileUrl = await uploadToBucket({ bucket: "sounds", blob: processed, path: storagePath, contentType: processed.type });
+      const storagePath = `${auth.user.id}/${await contentAddressedName(processed)}.${ext}`;
+      const fileUrl = await uploadToBucket({ bucket: "sounds", blob: processed, path: storagePath, contentType: processed.type, contentAddressed: true });
       if (!fileUrl) return null;
       return { file_url: fileUrl, storage_path: storagePath };
     } catch {

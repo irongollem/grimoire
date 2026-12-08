@@ -63,6 +63,7 @@ const LEAF = { url: "https://cdn/leaf.webp", hingeX: 0.25, hingeY: 0.5, openDegr
 const DOORS = { ...SNAPSHOT, doors: [{ edge: "1,1:N", open: false, leaf: LEAF }, { edge: "2,1:W", open: true, leaf: null }] };
 vi.mock("@/cartographer/mapLive", () => ({ buildMapLive: () => mocks.snapshot }));
 vi.mock("@/lib/storage", () => ({
+  contentAddressedName: async () => "abc123",
   deleteByPublicUrl: mocks.deleteNow,
   deleteUnreferencedByPublicUrl: mocks.deleteUnreferenced,
   uploadToBucket: async ({ path }: { path?: string }) => {

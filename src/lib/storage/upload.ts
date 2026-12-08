@@ -19,12 +19,23 @@ import { registerImageProvenance, clearImageProvenance } from "./imageProvenance
 import { usesR2, uploadToR2, uploadAllToR2, R2UnavailableError, StorageFullError, type PreparedUpload } from "./r2";
 import { notifyStorageFull, storageFullKind } from "./storageFull";
 
+/**
+ * The file name for stored bytes: the full SHA-256 of the blob, lowercase hex.
+ * Uploading the same bytes twice to one folder lands on one object (#1422). Hash
+ * the blob that is actually stored (after WebP or Opus conversion), never the
+ * source file.
+ */
+export async function contentAddressedName(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export interface UploadParams {
   bucket: BucketKey;
   blob: Blob;
   /**
    * Required when `path` is not provided — used to construct the
-   * auto-generated `<userId>/<uuid>.<ext>` storage path.
+   * auto-generated `<userId>/<sha256>.<ext>` storage path.
    */
   userId?: string;
   /** Explicit storage path; skips auto-generation and makes `userId` optional. */
@@ -35,6 +46,13 @@ export interface UploadParams {
   contentType?: string;
   /** When true, overwrite an existing object at the same path. */
   upsert?: boolean;
+  /**
+   * The path's name is the hash of `blob` (`contentAddressedName`), so an existing
+   * object at it already holds these bytes. Only affects the Supabase Storage
+   * fallback, which then upserts instead of failing on the duplicate. Implied
+   * when `path` is omitted.
+   */
+  contentAddressed?: boolean;
 }
 
 /**
@@ -61,15 +79,24 @@ function validate(bucket: BucketKey, blob: Blob, contentType?: string): string {
   return mime;
 }
 
+function isAlreadyExists(error: { message: string; statusCode?: string | number }): boolean {
+  return String(error.statusCode) === "409" || /already exists/i.test(error.message);
+}
+
 async function uploadToSupabase(
   bucket: BucketKey,
   path: string,
   blob: Blob,
   mime: string,
   upsert: boolean,
+  contentAddressed = false,
 ): Promise<boolean> {
   const cfg = BUCKETS[bucket];
   const { error } = await supabase.storage.from(cfg.id).upload(path, blob, { contentType: mime, upsert });
+  // A content-addressed path that already exists holds these exact bytes, so
+  // "already exists" is success. Not upsert: some buckets have no UPDATE policy,
+  // and an upsert needs one.
+  if (error && contentAddressed && isAlreadyExists(error)) return true;
   if (error) {
     console.warn(`[uploadToBucket] ${cfg.id}/${path}:`, error.message);
     return false;
@@ -127,10 +154,15 @@ export async function uploadToBucket({
   ext,
   contentType,
   upsert = false,
+  contentAddressed = false,
 }: UploadParams): Promise<string | null> {
   const cfg = BUCKETS[bucket];
   const mime = validate(bucket, blob, contentType);
-  const storagePath = path ?? `${userId}/${crypto.randomUUID()}.${ext ?? "webp"}`;
+  const storagePath = path ?? `${userId}/${await contentAddressedName(blob)}.${ext ?? "webp"}`;
+  // Same bytes at the same path are legitimately written again. With R2 down the
+  // Supabase fallback would refuse the duplicate, so a content-addressed path
+  // treats "already exists" as success (see uploadToSupabase).
+  const addressed = contentAddressed || path === undefined;
 
   let stored = false;
   if (usesR2(bucket)) {
@@ -146,10 +178,10 @@ export async function uploadToBucket({
         console.warn(`[uploadToBucket] ${cfg.id}/${storagePath}:`, err);
         return null;
       }
-      stored = await uploadToSupabase(bucket, storagePath, blob, mime, upsert);
+      stored = await uploadToSupabase(bucket, storagePath, blob, mime, upsert, addressed);
     }
   } else {
-    stored = await uploadToSupabase(bucket, storagePath, blob, mime, upsert);
+    stored = await uploadToSupabase(bucket, storagePath, blob, mime, upsert, addressed);
   }
   if (!stored) return null;
 
@@ -238,7 +270,7 @@ async function buildVariants(
  * Upload an image and pre-generate all 4 size variants.
  *
  * The original is stored at the canonical path (returned as the public URL and
- * saved in the DB). Variants are stored alongside it at e.g. `{uuid}_w400.webp`.
+ * saved in the DB). Variants are stored alongside it at e.g. `{sha256}_w400.webp`.
  * Variant upload failures are non-fatal — FocalImage falls back to the original
  * via @error.
  *
@@ -254,7 +286,7 @@ export async function uploadWithVariants({
   folderPrefix,
 }: UploadWithVariantsParams): Promise<string | null> {
   const ext = blob.type === "image/jpeg" ? "jpeg" : "webp";
-  const originalPath = `${folderPrefix ?? userId}/${crypto.randomUUID()}.${ext}`;
+  const originalPath = `${folderPrefix ?? userId}/${await contentAddressedName(blob)}.${ext}`;
   const mime = validate(bucket, blob, blob.type);
 
   // Variants are resized exactly once, whichever store ends up holding them.
@@ -283,13 +315,13 @@ export async function uploadWithVariants({
     }
   }
 
-  const stored = await uploadToSupabase(bucket, originalPath, blob, mime, false);
+  const stored = await uploadToSupabase(bucket, originalPath, blob, mime, false, true);
   if (!stored) return null;
 
   await syncImageProvenance(bucket, originalPath, xmpPacket, userId, false);
 
   await Promise.allSettled(
-    variants.map((variant) => uploadToSupabase(bucket, variant.path, variant.blob, "image/webp", false)),
+    variants.map((variant) => uploadToSupabase(bucket, variant.path, variant.blob, "image/webp", false, true)),
   );
 
   return getPublicUrl(bucket, originalPath);
@@ -419,7 +451,7 @@ export async function healVariants(bucket: BucketKey, storagePath: string, origi
   // yet so plain INSERT is correct.
   const results = await Promise.allSettled(
     variants.map(async (variant) => {
-      const stored = await uploadToSupabase(bucket, variant.path, variant.blob, "image/webp", false);
+      const stored = await uploadToSupabase(bucket, variant.path, variant.blob, "image/webp", false, true);
       if (!stored) throw new Error(`upload returned null for ${variant.path}`);
     }),
   );

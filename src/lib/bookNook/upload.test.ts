@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/mediaConvert", () => ({ toWebP: mocks.toWebP }));
 vi.mock("@/lib/storage", () => ({
   uploadToBucket: mocks.uploadToBucket,
+  contentAddressedName: async () => "abc123",
   removeByPublicUrl: mocks.removeByPublicUrl,
 }));
 

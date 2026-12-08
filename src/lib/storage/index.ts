@@ -34,6 +34,7 @@ export {
 
 export {
   uploadToBucket,
+  contentAddressedName,
   uploadWithVariants,
   readEmbeddedXmp,
   inheritXmpIntoVariant,

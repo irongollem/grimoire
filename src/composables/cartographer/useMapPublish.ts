@@ -22,7 +22,7 @@ import type { CellBounds, DressingCatalog } from "@/cartographer/dressing";
 import type { TilePackRuntime } from "@/cartographer/packLoader";
 import type { PackCategory } from "@/cartographer/packSchema";
 import { placementColumnFor, placementTargetId } from "@/lib/dungeon-features/library";
-import { deleteByPublicUrl, deleteUnreferencedByPublicUrl, uploadToBucket } from "@/lib/storage";
+import { deleteByPublicUrl, deleteUnreferencedByPublicUrl, uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { getCurrentUser } from "@/lib/supabase";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { bindableSpaces, childSpaceType, isSiteType } from "@/lib/locations/tiers";
@@ -347,7 +347,8 @@ export function useMapPublish(opts: {
           bucket: "locationImages",
           blob: standBlob,
           userId: user.id,
-          path: `${user.id}/${crypto.randomUUID()}-stand.webp`,
+          path: `${user.id}/${await contentAddressedName(standBlob)}-stand.webp`,
+          contentAddressed: true,
           contentType: "image/webp",
         }),
         standLiveBlob
@@ -355,7 +356,8 @@ export function useMapPublish(opts: {
               bucket: "locationImages",
               blob: standLiveBlob,
               userId: user.id,
-              path: `${user.id}/${crypto.randomUUID()}-stand-live.webp`,
+              path: `${user.id}/${await contentAddressedName(standLiveBlob)}-stand-live.webp`,
+              contentAddressed: true,
               contentType: "image/webp",
             })
           : null,

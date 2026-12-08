@@ -1,10 +1,10 @@
 import { toWebP } from "@/lib/mediaConvert";
 import { layersOf, type Scene } from "@/lib/bookNook/scene";
-import { uploadToBucket, removeByPublicUrl } from "@/lib/storage";
+import { uploadToBucket, removeByPublicUrl, contentAddressedName } from "@/lib/storage";
 
 /**
  * Stores a nook image (a cut-out, a backdrop or the still) as WebP under the owner's prefix:
- * `location-images/{userId}/nooks/{nookId}/{uuid}.webp`. Never under `srd/`: this is user content.
+ * `location-images/{userId}/nooks/{sha256}.webp`. Never under `srd/`: this is user content.
  * Returns the public URL.
  */
 export async function uploadNookImage(blob: Blob, nookId: string, userId: string): Promise<string> {
@@ -14,7 +14,8 @@ export async function uploadNookImage(blob: Blob, nookId: string, userId: string
   const url = await uploadToBucket({
     bucket: "locationImages",
     blob: webp,
-    path: `${userId}/nooks/${nookId}/${crypto.randomUUID()}.webp`,
+    path: `${userId}/nooks/${nookId}/${await contentAddressedName(webp)}.webp`,
+    contentAddressed: true,
     contentType: "image/webp",
   });
   if (!url) throw new Error("the nook image could not be stored");
@@ -22,7 +23,7 @@ export async function uploadNookImage(blob: Blob, nookId: string, userId: string
 }
 
 /**
- * Stores an own frame as WebP at `location-images/{userId}/nooks/frames/{uuid}.webp`. Not in a nook's folder on
+ * Stores an own frame as WebP at `location-images/{userId}/nooks/frames/{sha256}.webp`. Not in a nook's folder on
  * purpose: a frame is the DM's and reused across nooks, and `nookFiles` deletes only what runs through
  * `/nooks/{nookId}/`, so deleting the first nook that used it cannot break the others.
  */
@@ -32,7 +33,8 @@ export async function uploadNookFrame(blob: Blob, userId: string): Promise<strin
   const url = await uploadToBucket({
     bucket: "locationImages",
     blob: webp,
-    path: `${userId}/nooks/frames/${crypto.randomUUID()}.webp`,
+    path: `${userId}/nooks/frames/${await contentAddressedName(webp)}.webp`,
+    contentAddressed: true,
     contentType: "image/webp",
   });
   if (!url) throw new Error("the frame could not be stored");
