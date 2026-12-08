@@ -12,6 +12,22 @@
 -- place as a room maps it (`location_map_regions.space_location_id`), the same rule the table's `siteOf` now keeps, so
 -- a building in a city whose map is somewhere else entirely can be given a map of its own.
 
+-- Carried over before the drop: until now a sitting's start place (`?place=`, the prologue's beat) went only into
+-- `scene_location_id`, and the campaign's place moved only with a kept `go_to`. So a campaign whose newest sitting is
+-- still open takes that sitting's place (a Familiar conversation, `ask`, has none and is not a sitting); an ended sitting is history, and the campaign's own place stands.
+update public.campaigns c
+   set current_location_id = s.scene_location_id
+  from (
+    select distinct on (campaign_id) campaign_id, scene_location_id, left_at
+      from public.agent_sessions
+     where kind = 'solo_table'
+     order by campaign_id, updated_at desc
+  ) s
+ where s.campaign_id = c.id
+   and s.left_at is null
+   and s.scene_location_id is not null
+   and c.current_location_id is distinct from s.scene_location_id;
+
 drop trigger agent_sessions_refs_in_campaign on public.agent_sessions;
 drop trigger zz_same_campaign_refs on public.agent_sessions;
 
