@@ -5,8 +5,8 @@
  * Instead the `r2-sign-upload` edge function re-derives the caller from their
  * JWT, applies the same prefix / MIME / size rules the `storage.objects`
  * policies express, and hands back a URL that is valid for exactly one key, one
- * content type and one byte length. Deletes go through `r2-delete` for the same
- * reason, minus the presigning — there is no body to stream around us.
+ * content type and one byte length. The browser deletes nothing here: files a row lets go of are
+ * released by the server (`release.ts`, #1422).
  *
  * WHEN THIS PATH IS USED, and why the gate has two conditions:
  * only when the bucket is R2-backed **and** an asset CDN is configured. An R2
@@ -18,7 +18,6 @@
 
 import { supabase } from "@/lib/supabase";
 import { r2WritesEnabled } from "@edge-shared/r2/config.ts";
-import { MAX_DELETE_PATHS } from "@edge-shared/r2/api.ts";
 import { functionErrorPayload } from "@edge-shared/functionError.ts";
 import { ASSET_CDN_BASE, BUCKETS, type BucketKey } from "./buckets";
 
@@ -235,33 +234,4 @@ export async function uploadAllToR2(
   const signed = await signUploads(bucket, uploads);
   const byPath = new Map(signed.map((s) => [s.path, s]));
   return putAllSettled(bucket, uploads, byPath);
-}
-
-/**
- * Delete objects from R2.
- *
- * Deleting a key that is not there is a success — the client's cleanup paths
- * fire optimistically and can run twice, and during the dual-read window an
- * object may legitimately exist in only one of the two stores.
- */
-export async function deleteFromR2(bucket: BucketKey, paths: string[]): Promise<void> {
-  if (!paths.length) return;
-  // Chunked to the function's own MAX_DELETE_PATHS. `deleteByPublicUrl` expands
-  // each URL to five keys (original + four variants), so a multi-image cleanup
-  // clears that ceiling easily, and the function rejects the whole batch rather
-  // than truncating it.
-  const chunks: string[][] = [];
-  for (let i = 0; i < paths.length; i += MAX_DELETE_PATHS) {
-    chunks.push(paths.slice(i, i + MAX_DELETE_PATHS));
-  }
-  await Promise.all(
-    chunks.map(async (chunk) => {
-      const { error } = await supabase.functions.invoke("r2-delete", {
-        body: { bucket: BUCKETS[bucket].id, paths: chunk },
-      });
-      if (error) {
-        console.warn(`[deleteFromR2] ${BUCKETS[bucket].id}:`, error.message);
-      }
-    }),
-  );
 }

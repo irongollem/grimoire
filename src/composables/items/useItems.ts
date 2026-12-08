@@ -5,7 +5,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { createIdBatcher } from "@/lib/batchById";
 import type { Item, ItemInsert, ItemUpdate } from "@/types/item.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useToast } from "@/composables/useToast";
 import { isUuid } from "@/lib/library/contentIdentity";
@@ -58,10 +57,6 @@ async function updateItem(id: string, update: ItemUpdate): Promise<Item> {
 async function deleteItem(item: Item): Promise<void> {
   const { error } = await supabase.from("items").delete().eq("id", item.id);
   if (error) throw error;
-  // #917: a same-account campaign copy (copyToCampaign's buildCopyPlan) or a
-  // cloneItem() duplicate can point at this same image_url/mundane_image_url —
-  // only remove the files nothing else still references.
-  await deleteUnreferencedByPublicUrl({ urls: [item.image_url, item.mundane_image_url, ...(item.bases?.items.map((b) => b.image_url) ?? [])] });
 }
 
 /** The player-visible custom items (their vault + shared store items) via the

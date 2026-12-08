@@ -39,8 +39,7 @@ const mocks = vi.hoisted(() => ({
   dimsCovers: [] as unknown[],
   picture: { map_url: null as string | null, grid_calibration: null as unknown },
   measure: vi.fn(),
-  deleteNow: vi.fn(),
-  deleteUnreferenced: vi.fn(),
+  release: vi.fn(),
 }));
 
 vi.mock("@tanstack/vue-query", () => ({ useQueryClient: () => ({ invalidateQueries: mocks.invalidate }) }));
@@ -64,8 +63,7 @@ const DOORS = { ...SNAPSHOT, doors: [{ edge: "1,1:N", open: false, leaf: LEAF },
 vi.mock("@/cartographer/mapLive", () => ({ buildMapLive: () => mocks.snapshot }));
 vi.mock("@/lib/storage", () => ({
   contentAddressedName: async () => "abc123",
-  deleteByPublicUrl: mocks.deleteNow,
-  deleteUnreferencedByPublicUrl: mocks.deleteUnreferenced,
+  releaseStoredUrl: mocks.release,
   uploadToBucket: async ({ path }: { path?: string }) => {
     mocks.uploads.push(path);
     if (mocks.failStandUpload && path?.endsWith("-stand.webp")) throw new Error("stand upload broke");
@@ -149,8 +147,7 @@ describe("useMapPublish.publish", () => {
     mocks.emptyStandUpload = false;
     mocks.user = { id: "user-1" };
     mocks.previous = { map_layer_url: "https://cdn/old.webp", map_layer_stand_url: "https://cdn/old-stand.webp", map_layer_stand_live_url: null };
-    mocks.deleteNow.mockResolvedValue(undefined);
-    mocks.deleteUnreferenced.mockResolvedValue(undefined);
+    mocks.release.mockResolvedValue("deleted");
     const record = (name: string) => async () => void mocks.order.push(name);
     mocks.updateDrawing.mockImplementation(record("drawing"));
     mocks.insertLocations.mockImplementation(record("rooms"));
@@ -278,30 +275,28 @@ describe("useMapPublish.publish", () => {
     expect(mocks.omits).toEqual([undefined, undefined, true]);
   });
 
-  it("removes the images the publish replaced once the site points at the new ones, unless still referenced", async () => {
+  // Bug: the browser deleting the replaced images itself could take a file a campaign copy of the site still names.
+  it("deletes nothing itself when the publish succeeds: the replaced images are the server's to release", async () => {
     const { publish } = setup();
     await publish();
-    expect(mocks.deleteUnreferenced).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteUnreferenced).toHaveBeenCalledWith({ urls: ["https://cdn/old.webp", "https://cdn/old-stand.webp"] });
-    expect(mocks.deleteNow).not.toHaveBeenCalled();
+    expect(mocks.updateDrawing).toHaveBeenCalledTimes(1);
+    expect(mocks.release).not.toHaveBeenCalled();
   });
 
-  it("a failed upload removes the ones that landed, writes nothing and reports the error", async () => {
+  it("a failed upload releases the ones that landed, writes nothing and reports the error", async () => {
     mocks.failStandUpload = true;
     const { publish, review } = setup();
     await publish();
-    expect(mocks.deleteNow).toHaveBeenCalledWith("https://cdn/x.webp", null, null);
+    expect(mocks.release.mock.calls).toEqual([["https://cdn/x.webp"]]);
     expect(mocks.updateDrawing).not.toHaveBeenCalled();
-    expect(mocks.deleteUnreferenced).not.toHaveBeenCalled();
     expect(review.value.error).toBe("stand upload broke");
   });
 
-  it("a failed Drawing write offers the new images for removal and keeps the old ones", async () => {
+  it("a failed Drawing write releases the new images, which the server refuses if the site names them", async () => {
     mocks.updateDrawing.mockRejectedValueOnce({ message: "drawing broke" });
     const { publish, review } = setup();
     await publish();
-    expect(mocks.deleteUnreferenced).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteUnreferenced).toHaveBeenCalledWith({ urls: ["https://cdn/x.webp", "https://cdn/stand.webp", null] });
+    expect(mocks.release.mock.calls).toEqual([["https://cdn/x.webp"], ["https://cdn/stand.webp"]]);
     expect(review.value.error).toBe("drawing broke");
   });
 
@@ -475,8 +470,7 @@ describe("useMapPublish.publish guards", () => {
     mocks.emptyLiveUpload = false;
     mocks.user = { id: "user-1" };
     mocks.previous = { map_layer_url: "https://cdn/old.webp", map_layer_stand_url: "https://cdn/old-stand.webp", map_layer_stand_live_url: null };
-    mocks.deleteNow.mockResolvedValue(undefined);
-    mocks.deleteUnreferenced.mockResolvedValue(undefined);
+    mocks.release.mockResolvedValue("deleted");
     for (const m of [mocks.updateDrawing, mocks.insertLocations, mocks.insertRegions, mocks.updateRegions, mocks.reconcile, mocks.insertDoors, mocks.updateDoors, mocks.insertPlacements, mocks.updatePlacements, mocks.updateLocation]) {
       m.mockResolvedValue(undefined);
     }
@@ -516,12 +510,12 @@ describe("useMapPublish.publish guards", () => {
     expect(mocks.invalidate).not.toHaveBeenCalled();
   });
 
-  it("an upload that comes back without a url is treated as failed: what landed is removed and the site is untouched", async () => {
+  it("an upload that comes back without a url is treated as failed: what landed is released and the site is untouched", async () => {
     mocks.emptyStandUpload = true;
     const { publish, review } = setup();
     await publish();
     expect(review.value.error).toBe("Upload failed");
-    expect(mocks.deleteNow).toHaveBeenCalledTimes(1);
+    expect(mocks.release).toHaveBeenCalledTimes(1);
     expect(mocks.updateDrawing).not.toHaveBeenCalled();
     expect(mocks.invalidate).not.toHaveBeenCalled();
   });
@@ -540,15 +534,6 @@ describe("useMapPublish.publish guards", () => {
     await publish();
     expect(mocks.updateRegions).toHaveBeenCalledTimes(1);
     expect(mocks.reconcile).toHaveBeenCalledTimes(1);
-  });
-
-  it("never offers an image for removal that the publish has just uploaded", async () => {
-    // The site already points at the picture a re-publish produces (the bake is byte-identical), so the new ground url is also the "old" one.
-    mocks.previous = { map_layer_url: "https://cdn/x.webp", map_layer_stand_url: "https://cdn/old-stand.webp", map_layer_stand_live_url: null };
-    const { publish } = setup();
-    await publish();
-    const offered = mocks.deleteUnreferenced.mock.calls.flatMap(([arg]) => (arg as { urls: (string | null)[] }).urls);
-    expect(offered).toEqual(["https://cdn/old-stand.webp"]);
   });
 });
 

@@ -192,34 +192,3 @@ describe("uploadToR2", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
-
-describe("deleteFromR2", () => {
-  it("chunks to the edge function's batch limit", async () => {
-    // r2-delete rejects an oversized batch outright rather than truncating it,
-    // and deleteByPublicUrl expands each URL to five keys.
-    const { deleteFromR2 } = await loadR2();
-    invoke.mockResolvedValue({ data: { deleted: 0 }, error: null });
-
-    await deleteFromR2("npcPortraits", Array.from({ length: 150 }, (_, i) => `u1/${i}.webp`));
-
-    expect(invoke).toHaveBeenCalledTimes(3);
-    expect(invoke.mock.calls[0][1].body.paths).toHaveLength(64);
-    expect(invoke.mock.calls[2][1].body.paths).toHaveLength(22);
-  });
-
-  it("warns instead of throwing when the function refuses, because cleanup is best-effort", async () => {
-    const { deleteFromR2 } = await loadR2();
-    invoke.mockResolvedValue({ data: null, error: new Error("r2 down") });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-
-    await expect(deleteFromR2("npcPortraits", ["u1/a.webp"])).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
-  });
-
-  it("does nothing for an empty list", async () => {
-    const { deleteFromR2 } = await loadR2();
-    await deleteFromR2("npcPortraits", []);
-    expect(invoke).not.toHaveBeenCalled();
-  });
-});

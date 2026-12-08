@@ -134,7 +134,7 @@ const inputId = useId();
 const fileInput = ref<HTMLInputElement | null>(null);
 const root = ref<HTMLElement | null>(null);
 const dragOver = ref(false);
-const { isUploading, uploadError, upload, remove } = useImageUpload(bucket);
+const { isUploading, uploadError, upload } = useImageUpload(bucket);
 const pasteKey = pasteKeyLabel();
 const { armed } = usePasteFiles(root, ([file]) => void handleFile(file), {
   accept: isImageFile,
@@ -147,10 +147,10 @@ const aspectClass = computed(() => {
 });
 
 async function handleFile(file: File) {
-  const oldUrl = imageUrl.value;
   const url = await upload(file);
   if (!url) return;
-  if (oldUrl) remove(oldUrl);
+  // The field only changes its value. The old picture is released by the
+  // server once the saved row stops naming it, so Cancel stays safe (#1422).
   imageUrl.value = url;
   if (showFocalPoint) focalPoint.value = null;
 }
@@ -194,7 +194,6 @@ async function onDrop(e: DragEvent) {
 }
 
 function removeImage() {
-  if (imageUrl.value) remove(imageUrl.value);
   imageUrl.value = null;
   if (showFocalPoint) focalPoint.value = null;
 }

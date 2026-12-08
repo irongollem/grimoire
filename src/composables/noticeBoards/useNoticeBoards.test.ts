@@ -8,11 +8,8 @@ const { fake } = await vi.hoisted(async () => {
   return { fake: createSupabaseFake() };
 });
 const mocks = vi.hoisted(() => ({
-  sweep: vi.fn(),
   user: { id: "dm-1" } as { id: string } | null,
 }));
-
-vi.mock("@/lib/storage", () => ({ deleteUnreferencedByPublicUrl: mocks.sweep }));
 
 vi.mock("@/lib/supabase", () => ({
   supabase: fake.client,
@@ -48,7 +45,6 @@ const OTHER = "https://cdn.example.invalid/other-board.webp";
 
 beforeEach(() => {
   fake.reset();
-  mocks.sweep.mockReset();
   mocks.user = { id: "dm-1" };
 });
 
@@ -130,41 +126,31 @@ describe("notice board writes", () => {
     ]);
   });
 
-  it("surfaces a failed pin delete and sweeps nothing", async () => {
+  it("surfaces a failed pin delete", async () => {
     fake.seed("notice_board_pins", [{ id: "p1", image_url: A }]);
     fake.failNext("notice_board_pins", { message: "row not found" });
     await expect(deleteNoticeBoardPin("p1")).rejects.toMatchObject({ message: "row not found" });
-    expect(mocks.sweep).not.toHaveBeenCalled();
   });
 
-  it("sweeps a deleted pin's picture after the row is gone, and only that pin's", async () => {
+  it("deletes only that pin's row, leaving its picture to the server", async () => {
     fake.seed("notice_board_pins", [{ id: "p1", image_url: A }, { id: "p2", image_url: B }]);
     await deleteNoticeBoardPin("p1");
     expect(fake.rows("notice_board_pins").map((p) => p.id)).toEqual(["p2"]);
-    expect(mocks.sweep).toHaveBeenCalledWith({ urls: [A] });
   });
 
-  it("sweeps every picture of a deleted board's pins and none of another board's", async () => {
+  it("deletes a board and its pins' rows and none of another board's", async () => {
     fake.seed("notice_boards", [{ id: "b1" }, { id: "b2" }]);
-    fake.seed("notice_board_pins", [
-      { id: "p1", board_id: "b1", image_url: A, sort_order: 0, created_at: "t" },
-      { id: "p2", board_id: "b1", image_url: null, sort_order: 1, created_at: "t" },
-      { id: "p3", board_id: "b1", image_url: B, sort_order: 2, created_at: "t" },
-      { id: "p4", board_id: "b2", image_url: OTHER, sort_order: 0, created_at: "t" },
-    ]);
+    fake.seed("notice_board_pins", [{ id: "p4", board_id: "b2", image_url: OTHER, sort_order: 0, created_at: "t" }]);
     await deleteNoticeBoard("b1");
     expect(fake.rows("notice_boards").map((b) => b.id)).toEqual(["b2"]);
-    const swept = mocks.sweep.mock.calls[0]?.[0].urls as (string | null)[];
-    expect(swept).toEqual(expect.arrayContaining([A, B]));
-    expect(swept).not.toContain(OTHER);
+    expect(fake.rows("notice_board_pins").map((p) => p.id)).toEqual(["p4"]);
   });
 
-  it("keeps the pictures when the board delete fails", async () => {
+  it("keeps the board when its delete fails", async () => {
     fake.seed("notice_boards", [{ id: "b1" }]);
     fake.seed("notice_board_pins", [{ id: "p1", board_id: "b1", image_url: A, sort_order: 0, created_at: "t" }]);
     fake.failNext("notice_boards", { message: "denied" });
     await expect(deleteNoticeBoard("b1")).rejects.toMatchObject({ message: "denied" });
-    expect(mocks.sweep).not.toHaveBeenCalled();
   });
 });
 

@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
 import { supabase } from "@/lib/supabase";
 import { readDeckSlice } from "@/lib/audio/deck/deckBatch";
-import { uploadToBucket, contentAddressedName, deleteFromBucket, removeByPublicUrl } from "@/lib/storage";
+import { uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { toOpus } from "@/lib/mediaConvert";
@@ -44,23 +44,11 @@ async function updateSound(id: string, update: SoundUpdate): Promise<Sound> {
   return data as Sound;
 }
 
-async function deleteSound(sound: Sound, currentUserId: string): Promise<void> {
+// The audio file and the cover art are released by the server once no row names them (#1422), which also
+// covers the catalogue file that backs every campaign that added it.
+async function deleteSound(sound: Sound): Promise<void> {
   const { error } = await supabase.from("sounds").delete().eq("id", sound.id);
   if (error) throw error;
-  // Only the file's owner removes the underlying objects: a co-DM deleting the
-  // row must not take away an upload its owner may still hold elsewhere.
-  if (sound.user_id === currentUserId) {
-    // `library_id` is checked as well as `storage_path` even though catalogue
-    // rows are written with a null path. The catalogue file backs every
-    // campaign that added it, so one stray path on one row would take the
-    // sound away from everyone.
-    if (sound.storage_path && sound.library_id === null) {
-      await deleteFromBucket("sounds", [sound.storage_path]);
-    }
-    if (sound.thumbnail_url) {
-      await removeByPublicUrl("soundImages", sound.thumbnail_url);
-    }
-  }
 }
 
 // ── Query hooks ───────────────────────────────────────────────────────────
@@ -124,13 +112,9 @@ export function useUpdateSound() {
 export function useDeleteSound() {
   const qc = useQueryClient();
   const { activeCampaignId } = storeToRefs(useCampaignStore());
-  const auth = useAuthStore();
 
   return useMutation({
-    mutationFn: (sound: Sound) => {
-      if (auth.user === null) throw new Error("useDeleteSound called signed out");
-      return deleteSound(sound, auth.user.id);
-    },
+    mutationFn: deleteSound,
     // Optimistic: the row leaves the library on the click, not after the round trip.
     onMutate: async (sound) => {
       const key = [QUERY_KEY, activeCampaignId.value];
@@ -192,11 +176,7 @@ export function useSoundUpload() {
     }
   }
 
-  async function remove(storagePath: string): Promise<void> {
-    await deleteFromBucket("sounds", [storagePath]);
-  }
-
-  return { isBusy, statusText, isConverting, isUploading, upload, remove };
+  return { isBusy, statusText, isConverting, isUploading, upload };
 }
 
 // ── Thumbnail upload ──────────────────────────────────────────────────────
@@ -204,4 +184,4 @@ export function useSoundUpload() {
 // Uploads a cover-art image for a sound to the sound-images bucket.
 // Images are converted to WebP by useImageUpload before upload.
 // The public URL is stored in sounds.thumbnail_url; no storage path is
-// persisted because removeByPublicUrl() can derive it from the URL.
+// persisted: the URL names the object.

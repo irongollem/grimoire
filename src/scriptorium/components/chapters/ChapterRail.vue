@@ -70,15 +70,11 @@
 import { computed, ref, onBeforeUnmount } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import {
-  useBookChaptersFull,
   useCreateChapter,
   useDeleteChapter,
   useReorderChapters,
 } from "@/scriptorium/composables/useScriptoriumChapters";
 import { useConfirm } from "@/composables/useConfirm";
-import { markForSweep, sweepInBackground } from "@/scriptorium/composables/illuminatorSweep";
-import { chapterUrlsToDelete } from "@/scriptorium/lib/chapterImages";
-import { getCurrentUser } from "@/lib/supabase";
 import { IconAdd } from "@/lib/icons";
 import { dropSlot, moveBy, moveToSlot, neighbourAfterDelete, pagesLine } from "@/scriptorium/lib/chapters/railOrder";
 import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
@@ -102,7 +98,6 @@ const createChapter = useCreateChapter();
 const deleteChapter = useDeleteChapter();
 const reorder = useReorderChapters();
 // Only for the images of a chapter about to go: read on demand, never on mount.
-const bodies = useBookChaptersFull(() => documentId, { enabled: false });
 
 const errorText = ref<string | null>(null);
 const listRef = ref<HTMLElement | null>(null);
@@ -166,13 +161,9 @@ async function remove(chapter: ScriptoriumChapterSummary) {
   if (!confirmed) return;
   errorText.value = null;
   try {
-    const body = (bodies.data.value ?? (await bodies.refetch({ throwOnError: true })).data)?.find((row) => row.id === chapter.id);
     const next = chapter.id === currentId ? neighbourAfterDelete(ids.value, chapter.id) : null;
     await deleteChapter.mutateAsync({ id: chapter.id, documentId });
-    if (body) {
-      markForSweep(...chapterUrlsToDelete(JSON.stringify(body.content), getCurrentUser()?.id));
-      sweepInBackground();
-    }
+    // Its pictures are released by the server once the row is gone (#1422).
     if (next) emit("select", next);
   } catch (e: unknown) {
     errorText.value = message(e, "Could not delete the chapter.");

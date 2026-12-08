@@ -16,8 +16,7 @@ import type {
 } from "@/lib/campaign/campaignHomebrewDisposition";
 import { LOCATION_STATE_QUERY_KEY } from "@/composables/locations/useLocationState";
 import { HOMEBREW_TABLES, EMPTY_HOMEBREW_COUNTS } from "@/lib/campaign/campaignHomebrewDisposition";
-import { campaignFileUrls, campaignImportSourcePaths, deleteCampaignMinis, deleteCampaignVoiceClips, sweepNoteReadings, deleteImportSourcePaths } from "@/lib/campaign/campaignFiles";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
+import { campaignImportSourcePaths, deleteCampaignMinis, deleteCampaignVoiceClips, sweepNoteReadings, deleteImportSourcePaths } from "@/lib/campaign/campaignFiles";
 import { reportHandledError } from "@/lib/observability/sentry";
 
 // All campaign-scoped tables whose orphaned rows (campaign_id IS NULL) can be claimed
@@ -186,8 +185,7 @@ export async function disposeHomebrewAndDeleteCampaign(
 ): Promise<void> {
   const user = getCurrentUser();
   if (!user) throw new Error("Not authenticated");
-  // Read before the delete, which removes the rows that name the files (#918).
-  const fileUrls = await campaignFileUrls(campaignId, user.id, disposition);
+  // Read before the delete, which removes the rows that name the files (#963). The pictures are the server's to release (#1422).
   const importPaths = await campaignImportSourcePaths(campaignId, user.id);
   // Minis go first: their rows are the only record of their files (#963).
   await deleteCampaignMinis(campaignId);
@@ -200,14 +198,8 @@ export async function disposeHomebrewAndDeleteCampaign(
   if (error) throw error;
   // Its notes went with it: their recordings are nobody's now (the sweep only takes what nothing refers to).
   void sweepNoteReadings(campaignId);
-  // The campaign is gone either way; a storage failure leaves files behind,
-  // which is today's outcome, not a reason to report the delete as failed.
-  try {
-    await deleteUnreferencedByPublicUrl({ urls: fileUrls });
-  } catch (cleanupError) {
-    reportHandledError(cleanupError, "campaign:deleteFiles", { campaignId, files: fileUrls.length });
-  }
-  // Separate attempt: the import pages are private-bucket paths, not URLs (#963).
+  // The campaign is gone either way; a storage failure leaves files behind, not a failed delete.
+  // The import pages are private-bucket paths, not URLs, so no trigger sees them (#963).
   try {
     await deleteImportSourcePaths(importPaths);
   } catch (cleanupError) {

@@ -6,7 +6,6 @@ import { deleteFeatureRows, saveFeatureRows } from "@/composables/features/saveF
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { featureMapOf, traitIdsOf } from "@/rules/speciesTraits";
 import { backgroundFeatureOf, backgroundOriginFeatRow, backgroundRowIds } from "@/rules/backgroundFeatures";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { isUuid } from "@/lib/library/contentIdentity";
@@ -163,9 +162,6 @@ async function updateBackground(id: string, update: BackgroundUpdate): Promise<B
 async function deleteBackground(bg: Background): Promise<void> {
   const { error } = await supabase.from("backgrounds").delete().eq("id", bg.id);
   if (error) throw error;
-  // By URL rather than by bucket: older art sits in asset-images, newer in
-  // background-images (#978). And only when nothing else still points at it.
-  await deleteUnreferencedByPublicUrl({ urls: [bg.image_url] });
 }
 
 /**

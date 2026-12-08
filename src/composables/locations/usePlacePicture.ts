@@ -3,6 +3,8 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { useToast } from "@/composables/useToast";
 import { useUpdateLocation } from "@/composables/locations/useLocations";
+import { releaseStoredUrl } from "@/lib/storage";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { storePicture } from "@/lib/mapImport/storePicture";
 import { deleteLocalMap } from "@/lib/mapImport/localMedia";
 import { MAP_STILL_MAX_PX } from "@/lib/mapImport/mapStill";
@@ -18,7 +20,7 @@ type PictureHost = Pick<Location, "id" | "map_url" | "map_motion" | "is_battle_m
 export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
   const toast = useToast();
   const { confirm } = useConfirm();
-  const { upload, remove } = useImageUpload("location-images", { maxPx: MAP_STILL_MAX_PX });
+  const { upload } = useImageUpload("location-images", { maxPx: MAP_STILL_MAX_PX });
   const update = useUpdateLocation();
   const busy = ref(false);
 
@@ -38,9 +40,14 @@ export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
     return run(async () => {
       const current = toValue(place);
       const stored = await storePicture(file, current.id, upload);
-      await update.mutateAsync({ id: current.id, update: { map_url: stored.mapUrl, map_motion: stored.motion } });
-      // A replaced still is no longer needed; a replaced moving file is overwritten or, for a still, deleted.
-      if (current.map_url && current.map_url !== stored.mapUrl) await remove(current.map_url);
+      try {
+        await update.mutateAsync({ id: current.id, update: { map_url: stored.mapUrl, map_motion: stored.motion } });
+      } catch (e) {
+        // No row names the upload, so nothing would ever release it; the server refuses if the write did land.
+        void releaseStoredUrl(stored.mapUrl).catch((err: unknown) => reportHandledError(err, "placePicture:release-unsaved"));
+        throw e;
+      }
+      // The replaced still is released by the server once the row stops naming it (#1422).
       if (!stored.motion) await deleteLocalMap(current.id);
       if (stored.couldNotKeepMoving) {
         toast.info("This browser cannot keep a moving map on the device, so the still was added instead.");
@@ -54,7 +61,6 @@ export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
       const ok = await confirm("Remove this picture? Its grid goes with it.", { confirmLabel: "Remove", danger: true });
       if (!ok) return;
       await update.mutateAsync({ id: current.id, update: { map_url: null, grid_calibration: null, map_motion: null } });
-      if (current.map_url) await remove(current.map_url);
       await deleteLocalMap(current.id);
     });
   }

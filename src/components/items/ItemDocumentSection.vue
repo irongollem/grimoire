@@ -101,8 +101,6 @@ import {
   useDeleteItemEntry,
 } from "@/composables/items/useItemEntries";
 import {
-  cleanupRemovedRichTextImages,
-  removeRichTextImages,
   extractRichTextImageUrls,
 } from "@/composables/useImageUpload";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -213,10 +211,7 @@ function cancelEdit() {
 }
 async function saveEdit(entry: ItemEntry) {
   if (isBlankDoc(editContent.value)) return;
-  const oldContent = entry.content;
-  const nextContent = editContent.value!;
-  await updateEntryMut({ id: entry.id, update: { content: nextContent } });
-  cleanupRemovedRichTextImages(oldContent, nextContent);
+  await updateEntryMut({ id: entry.id, update: { content: editContent.value! } });
   cancelEdit();
 }
 
@@ -224,6 +219,5 @@ async function saveEdit(entry: ItemEntry) {
 async function removeEntry(entry: ItemEntry) {
   if (!(await confirm("Delete this entry? This cannot be undone."))) return;
   await deleteEntryMut(entry.id);
-  removeRichTextImages(entry.content);
 }
 </script>

@@ -1086,7 +1086,7 @@ green tests red.
 
 ### Deleting a campaign removes an in-review import's pages (#963)
 
-`disposeHomebrewAndDeleteCampaign` reads the caller's `document_imports.source_paths` for the campaign before the delete RPC (`campaignImportSourcePaths`, `src/lib/campaign/campaignFiles.ts`) and removes them from `import-documents` once it succeeds, reporting a storage failure rather than failing the delete. Extraction and discard already remove pages; this covers an import still in review when the campaign goes.
+`disposeHomebrewAndDeleteCampaign` reads the caller's `document_imports.source_paths` for the campaign before the delete RPC (`campaignImportSourcePaths`, `src/lib/campaign/campaignFiles.ts`) and removes them from `import-documents` once it succeeds, reporting a storage failure rather than failing the delete. Extraction and discard already remove pages; this covers an import still in review when the campaign goes. `import-documents` is outside the R2 registry, so the browser deletes it itself; the campaign's pictures are the server's to release (#1422, `context/architecture/integrations.md` "Releasing files"), and `campaignFiles.ts` keeps only this, the minis, the voice clips and the note recordings.
 
 ### `document_model` is separate from `text_model`
 

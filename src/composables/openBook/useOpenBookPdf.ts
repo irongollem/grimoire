@@ -12,8 +12,8 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { downloadBlob } from "@/lib/downloadBlob";
-import { uploadToBucket } from "@/lib/storage/upload";
-import { deleteByPublicUrl } from "@/lib/storage/remove";
+import { uploadToBucket, releaseStoredUrl } from "@/lib/storage";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { bookPdfFilename, bookPdfPath } from "@/lib/openBook/pdf/bookDocument";
 import type { OpenBook, OpenBookRelease } from "@/types/openBook.types";
 import { fetchReleaseSnapshot, releaseSnapshotKey, useSetReleasePdf } from "./useOpenBookReleases";
@@ -74,10 +74,11 @@ export function useOpenBookPdf(campaignId: () => string) {
       });
       if (!url) throw new Error("The PDF could not be stored. Please try again.");
       try {
-        await setPdf.mutateAsync({ campaignId: cid, releaseId: release.id, pdfUrl: url, previousUrl: release.pdf_url });
+        await setPdf.mutateAsync({ campaignId: cid, releaseId: release.id, pdfUrl: url });
       } catch (e) {
-        // Nothing points at the new file now (the release may have been deleted meanwhile): remove it, best effort.
-        await deleteByPublicUrl(url).catch(() => undefined);
+        // Nothing points at the new file now (the release may have been deleted meanwhile): release it, best effort.
+        // The file the release named before is released by the server once the row stops naming it (#1422).
+        void releaseStoredUrl(url).catch((err: unknown) => reportHandledError(err, "openBook:release-unsaved-pdf"));
         throw e;
       }
 

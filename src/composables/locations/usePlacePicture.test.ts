@@ -3,19 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   store: vi.fn(),
   upload: vi.fn(),
-  removeFile: vi.fn(),
   update: vi.fn(),
   confirm: vi.fn(),
   deleteLocal: vi.fn(),
   info: vi.fn(),
   error: vi.fn(),
+  release: vi.fn(),
+  report: vi.fn(),
 }));
 
 vi.mock("@/lib/mapImport/storePicture", () => ({ storePicture: (...a: unknown[]) => m.store(...a) }));
 vi.mock("@/lib/mapImport/localMedia", () => ({ deleteLocalMap: (...a: unknown[]) => m.deleteLocal(...a) }));
-vi.mock("@/composables/useImageUpload", () => ({ useImageUpload: () => ({ upload: m.upload, remove: m.removeFile }) }));
+vi.mock("@/composables/useImageUpload", () => ({ useImageUpload: () => ({ upload: m.upload }) }));
 vi.mock("@/composables/locations/useLocations", () => ({ useUpdateLocation: () => ({ mutateAsync: m.update }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: m.confirm }) }));
+vi.mock("@/lib/storage", () => ({ releaseStoredUrl: (...a: unknown[]) => m.release(...a) }));
+vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: (...a: unknown[]) => m.report(...a) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: m.info, error: m.error, fromError: String }) }));
 
 import { usePlacePicture } from "./usePlacePicture";
@@ -28,15 +31,14 @@ beforeEach(() => {
   m.store.mockResolvedValue({ mapUrl: "https://cdn/new.webp", motion: null, couldNotKeepMoving: false });
   m.update.mockResolvedValue({});
   m.confirm.mockResolvedValue(true);
+  m.release.mockResolvedValue("deleted");
 });
 
 describe("usePlacePicture", () => {
-  it("replaces a picture: writes the new still, then removes the old one from the store", async () => {
+  it("replaces a picture: writes the new still and leaves the old file to the server", async () => {
     const pic = usePlacePicture(place);
     await pic.setPicture(file);
     expect(m.update).toHaveBeenCalledWith({ id: "p1", update: { map_url: "https://cdn/new.webp", map_motion: null } });
-    expect(m.removeFile).toHaveBeenCalledWith("https://cdn/old.webp");
-    expect(m.update.mock.invocationCallOrder[0]).toBeLessThan(m.removeFile.mock.invocationCallOrder[0]!);
   });
 
   it("keeps the calibration when a picture is replaced: a sharper scan of the same map keeps its grid", async () => {
@@ -72,10 +74,23 @@ describe("usePlacePicture", () => {
     expect(pic.busy.value).toBe(false);
   });
 
+  it("releases the uploaded still when the place could not be written", async () => {
+    // Bug: no row ever names the new upload, and no trigger sees it, so it sits in storage for good.
+    m.update.mockRejectedValue(new Error("offline"));
+    await usePlacePicture(place).setPicture(file);
+    expect(m.release).toHaveBeenCalledWith("https://cdn/new.webp");
+    expect(m.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the new still alone once the place names it", async () => {
+    // Bug: releasing after a successful write asks the server to delete the picture the place now shows.
+    await usePlacePicture(place).setPicture(file);
+    expect(m.release).not.toHaveBeenCalled();
+  });
+
   it("removes a picture with its grid and its moving file, after the DM confirms", async () => {
     await usePlacePicture(place).removePicture();
     expect(m.update).toHaveBeenCalledWith({ id: "p1", update: { map_url: null, grid_calibration: null, map_motion: null } });
-    expect(m.removeFile).toHaveBeenCalledWith("https://cdn/old.webp");
     expect(m.deleteLocal).toHaveBeenCalledWith("p1");
   });
 
@@ -83,7 +98,6 @@ describe("usePlacePicture", () => {
     m.confirm.mockResolvedValue(false);
     await usePlacePicture(place).removePicture();
     expect(m.update).not.toHaveBeenCalled();
-    expect(m.removeFile).not.toHaveBeenCalled();
   });
 
   it("writes a calibration and the battle-map flag to the place", async () => {

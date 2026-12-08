@@ -22,8 +22,9 @@ import type { CellBounds, DressingCatalog } from "@/cartographer/dressing";
 import type { TilePackRuntime } from "@/cartographer/packLoader";
 import type { PackCategory } from "@/cartographer/packSchema";
 import { placementColumnFor, placementTargetId } from "@/lib/dungeon-features/library";
-import { deleteByPublicUrl, deleteUnreferencedByPublicUrl, uploadToBucket, contentAddressedName } from "@/lib/storage";
+import { releaseStoredUrl, uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { getCurrentUser } from "@/lib/supabase";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { bindableSpaces, childSpaceType, isSiteType } from "@/lib/locations/tiers";
 import {
@@ -150,6 +151,16 @@ function publishErrorMessage(e: unknown): string {
  * publish is never held up by it, it just frames the drawing alone as before). The frame the grid, fog and tokens
  * play in is the bake's image, so it has to be at least the picture it sits over.
  */
+/**
+ * Files this publish uploaded that no row names (the set was half uploaded, or the write failed). The server refuses
+ * when a row does name one, so a write that landed but reported a failure keeps its images. Never fails the publish.
+ */
+function releaseUnused(urls: readonly (string | null)[]): void {
+  for (const url of urls) {
+    if (url) void releaseStoredUrl(url).catch((err: unknown) => reportHandledError(err, "mapPublish:release-unused"));
+  }
+}
+
 async function pictureCover(site: Location | null): Promise<CellBounds | null> {
   if (!site?.map_url || !site.grid_calibration) return null;
   try {
@@ -366,16 +377,11 @@ export function useMapPublish(opts: {
       const [url, standUrl, standLiveUrl] = uploaded;
       if (uploads.some((u) => u.status === "rejected") || !url || !standUrl || (standLiveBlob && !standLiveUrl)) {
         // Nothing points at a half-published set yet, so whatever did upload is removed rather than stranded.
-        await deleteByPublicUrl(...uploaded).catch((e: unknown) => console.warn("Publish: could not remove partial upload", e));
+        releaseUnused(uploaded);
         const rejected = uploads.find((u): u is PromiseRejectedResult => u.status === "rejected");
         throw rejected ? rejected.reason : new Error("Upload failed");
       }
-      // The images this publish replaces; removed once the site points at the new ones, unless something else
-      // (a campaign copy of the site) still holds them.
-      const previous = targetSite.value;
-      const replaced = previous
-        ? [previous.map_layer_url, previous.map_layer_stand_url, previous.map_layer_stand_live_url]
-        : [];
+      // The images this publish replaces are released by the server once the site stops naming them (#1422).
       wrote = true;
       try {
         await updateLocationDrawing.mutateAsync({
@@ -397,16 +403,10 @@ export function useMapPublish(opts: {
         });
       } catch (e) {
         // A write that failed leaves the new images unused; one that landed but reported a failure leaves the site
-        // holding them, and the reference check keeps them.
-        void deleteUnreferencedByPublicUrl({ urls: uploaded }).catch((err: unknown) =>
-          console.warn("Publish: could not remove unused images", err),
-        );
+        // holding them, and the server refuses to release those.
+        releaseUnused(uploaded);
         throw e;
       }
-      // Best effort: a file left behind costs storage, not correctness, so it never fails the publish.
-      void deleteUnreferencedByPublicUrl({ urls: replaced.filter((u) => u && !uploaded.includes(u)) }).catch(
-        (e: unknown) => console.warn("Publish: could not remove the replaced images", e),
-      );
       // (b) Spaces — create rooms + bind fresh regions; reshape existing ones;
       // clear an orphan's geometry without touching the room it still names.
       // Room ids are minted here, so every region, way and placement below

@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
@@ -7,13 +7,7 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const mocks = vi.hoisted(() => ({
-  deleteByPublicUrl: vi.fn(),
-  report: vi.fn(),
-}));
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
-vi.mock("@/lib/storage/remove", () => ({ deleteByPublicUrl: mocks.deleteByPublicUrl }));
-vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: mocks.report }));
 
 import {
   RELEASE_LIST_COLUMNS,
@@ -62,7 +56,6 @@ describe("release PDFs", () => {
 
   beforeEach(() => {
     fake.reset();
-    for (const mock of Object.values(mocks)) mock.mockReset();
     fake.seed("open_book_releases", [
       { id: "r", campaign_id: "c", pdf_url: OLD },
       { id: "r", campaign_id: "other", pdf_url: "https://cdn/theirs.pdf" },
@@ -72,60 +65,35 @@ describe("release PDFs", () => {
   const vars = { campaignId: "c", releaseId: "r", pdfUrl: NEW };
   const pdfOf = (campaign: string) => fake.rows("open_book_releases").find((r) => r.campaign_id === campaign)?.pdf_url;
 
-  it("points the release at the new file before removing the one it replaces", async () => {
-    // A reader following the link must never land on a deleted file.
-    let addressWhenRemoved: unknown;
-    mocks.deleteByPublicUrl.mockImplementation(async () => { addressWhenRemoved = pdfOf("c"); });
+  it("points the release at the new file and deletes nothing: the server releases the old one", async () => {
     const { result } = run(() => useSetReleasePdf());
-    await result().mutateAsync({ ...vars, previousUrl: OLD });
-    expect(addressWhenRemoved).toBe(NEW);
-    expect(mocks.deleteByPublicUrl).toHaveBeenCalledWith(OLD);
+    await result().mutateAsync(vars);
+    expect(pdfOf("c")).toBe(NEW);
     expect(pdfOf("other")).toBe("https://cdn/theirs.pdf");
   });
 
-  it("removes nothing the first time, or when the new file is the one already recorded", async () => {
-    const first = run(() => useSetReleasePdf());
-    await first.result().mutateAsync({ ...vars, previousUrl: null });
-    await first.result().mutateAsync({ ...vars, previousUrl: NEW });
-    expect(mocks.deleteByPublicUrl).not.toHaveBeenCalled();
-  });
-
-  it("keeps the old file and says so when the release is no longer in the book", async () => {
+  it("says so when the release is no longer in the book", async () => {
     const { result } = run(() => useSetReleasePdf());
-    await expect(
-      result().mutateAsync({ ...vars, releaseId: "gone", previousUrl: OLD }),
-    ).rejects.toThrow(/no longer in the book/);
-    expect(mocks.deleteByPublicUrl).not.toHaveBeenCalled();
-  });
-
-  it("throws the update error and removes nothing", async () => {
-    fake.failNext("open_book_releases", { message: "denied" });
-    const { result } = run(() => useSetReleasePdf());
-    await expect(result().mutateAsync({ ...vars, previousUrl: OLD })).rejects.toMatchObject({ message: "denied" });
-    expect(mocks.deleteByPublicUrl).not.toHaveBeenCalled();
+    await expect(result().mutateAsync({ ...vars, releaseId: "gone" })).rejects.toThrow(/no longer in the book/);
     expect(pdfOf("c")).toBe(OLD);
   });
 
-  it("removes a deleted release's PDF once the row is gone, and only that campaign's row goes", async () => {
+  it("throws the update error and keeps the recorded file", async () => {
+    fake.failNext("open_book_releases", { message: "denied" });
+    const { result } = run(() => useSetReleasePdf());
+    await expect(result().mutateAsync(vars)).rejects.toMatchObject({ message: "denied" });
+    expect(pdfOf("c")).toBe(OLD);
+  });
+
+  it("deletes only that campaign's row", async () => {
     const { result } = run(() => useDeleteRelease());
     await result().mutateAsync({ campaignId: "c", releaseId: "r" });
-    expect(mocks.deleteByPublicUrl).toHaveBeenCalledWith(OLD);
     expect(fake.rows("open_book_releases").map((r) => r.campaign_id)).toEqual(["other"]);
   });
 
-  it("keeps the PDF of a release the database refused to delete", async () => {
+  it("refuses the live release, which the database will not delete", async () => {
     // RLS refuses the live release silently: nothing matches, nothing is returned.
     const { result } = run(() => useDeleteRelease());
     await expect(result().mutateAsync({ campaignId: "c", releaseId: "live" })).rejects.toThrow(/live release/);
-    expect(mocks.deleteByPublicUrl).not.toHaveBeenCalled();
-  });
-
-  it("does not fail the delete when the file cannot be removed, but reports it", async () => {
-    mocks.deleteByPublicUrl.mockRejectedValue(new Error("storage down"));
-    const { result } = run(() => useDeleteRelease());
-    await result().mutateAsync({ campaignId: "c", releaseId: "r" });
-    await flushPromises();
-    expect(mocks.report).toHaveBeenCalled();
-    expect(pdfOf("c")).toBeUndefined();
   });
 });

@@ -12,18 +12,12 @@ enableAutoUnmount(afterEach);
 const mocks = vi.hoisted(() => ({
   invalidateQuota: vi.fn(),
   save: vi.fn(),
-  cleanup: vi.fn(),
 }));
 
 vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
   useSaveChapter: () => ({ mutateAsync: mocks.save }),
 }));
 vi.mock("@/composables/billing/useQuota", () => ({ useInvalidateQuota: () => mocks.invalidateQuota }));
-vi.mock("@/composables/useImageUpload", () => ({
-  ASSET_IMAGES_BUCKET: "asset-images",
-  removeStorageImages: vi.fn(),
-}));
-vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: (...args: unknown[]) => mocks.cleanup(...args) }));
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/ai/useTextEnhancement", async () => {
   const { ref } = await import("vue");
@@ -81,7 +75,6 @@ beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
   mocks.save.mockReset().mockResolvedValue(chapter);
-  mocks.cleanup.mockReset();
   mocks.invalidateQuota.mockReset();
 });
 
@@ -112,19 +105,6 @@ describe("ScriptoriumChapterEditor", () => {
     await exposed.hold();
     await exposed.saveNow();
     expect(mocks.save).not.toHaveBeenCalled();
-  });
-
-  it("marks the images an edit removed from this chapter for the sweep, once the save landed", async () => {
-    const exposed = await typeInto(open());
-    await exposed.saveNow();
-    expect(mocks.cleanup).toHaveBeenCalledTimes(1);
-  });
-
-  it("marks nothing when the save failed", async () => {
-    mocks.save.mockRejectedValueOnce(new Error("offline"));
-    const exposed = await typeInto(open());
-    await exposed.saveNow();
-    expect(mocks.cleanup).not.toHaveBeenCalled();
   });
 });
 

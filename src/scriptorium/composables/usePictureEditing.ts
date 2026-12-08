@@ -10,11 +10,10 @@
  */
 import { computed, ref, watch, type Ref } from "vue";
 import type { Editor } from "@tiptap/core";
-import { ASSET_IMAGES_BUCKET, removeStorageImages } from "@/composables/useImageUpload";
 import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { getCurrentUser } from "@/lib/supabase";
-import { parsePublicUrl } from "@/lib/storage";
+import { parsePublicUrl, releaseStoredUrl } from "@/lib/storage";
 import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
 import { parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import { markSheetForSweep } from "@/scriptorium/composables/illuminatorSweep";
@@ -202,7 +201,7 @@ export function usePictureEditing(opts: Options) {
     if (!now || !isEmptySheet(parseSettings(now.illuminate))) return;
     opts.pictures.remove(open.target);
     const file = typeof now.src === "string" ? now.src : null;
-    if (file) removeStorageImages(ASSET_IMAGES_BUCKET, file).catch((error: unknown) => reportHandledError(error, "scriptorium:blank-sheet-cancel"));
+    if (file) releaseStoredUrl(file).catch((error: unknown) => reportHandledError(error, "scriptorium:blank-sheet-cancel"));
   }
 
   return { canEditPicture, workbench, openWorkbench, onWorkbenchDone, onWorkbenchFlatten, onWorkbenchCancel, currentUserId, bakeErrors: bakes.errors, retryBakes: bakes.retry };

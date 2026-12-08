@@ -1,5 +1,4 @@
-import { ASSET_IMAGES_BUCKET, removeStorageImages } from "@/composables/useImageUpload";
-import { uploadToBucket } from "@/lib/storage";
+import { releaseStoredUrls, uploadToBucket } from "@/lib/storage";
 import { encodeWebp } from "@/lib/webpEncode";
 import type { GrainImage, TipImage } from "../engine/types";
 
@@ -13,6 +12,7 @@ export interface BrushFileDeps {
   encodeGrain(grain: GrainImage): Promise<Blob>;
   /** Stores one encoded picture for this painter and returns its URL. */
   upload(blob: Blob, userId: string): Promise<string>;
+  /** Releases pictures that were uploaded but never saved on a brush row. A saved brush's files are the server's. */
   remove(urls: readonly string[]): Promise<void>;
 }
 
@@ -56,5 +56,5 @@ export const browserBrushFiles: BrushFileDeps = {
     if (!url) throw new Error("Could not store the brush picture.");
     return url;
   },
-  remove: (urls) => removeStorageImages(ASSET_IMAGES_BUCKET, ...urls),
+  remove: (urls) => releaseStoredUrls(urls),
 };

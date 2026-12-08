@@ -17,8 +17,6 @@ vi.mock("@/composables/items/useItemEntries", () => {
   };
 });
 vi.mock("@/composables/useImageUpload", () => ({
-  cleanupRemovedRichTextImages: vi.fn(),
-  removeRichTextImages: vi.fn(),
   extractRichTextImageUrls: () => [],
 }));
 vi.mock("@/components/common/richtext/RichTextEditor.vue", () => ({ default: { template: "<div data-composer />" } }));

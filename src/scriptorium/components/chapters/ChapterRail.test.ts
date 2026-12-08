@@ -1,25 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import type { ScriptoriumChapter, ScriptoriumChapterSummary } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   del: vi.fn(),
   reorder: vi.fn(),
-  refetch: vi.fn(),
-  mark: vi.fn(),
-  sweep: vi.fn(),
 }));
 
 vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
   useCreateChapter: () => ({ mutateAsync: mocks.create, isPending: ref(false) }),
   useDeleteChapter: () => ({ mutateAsync: mocks.del }),
   useReorderChapters: () => ({ mutateAsync: mocks.reorder }),
-  useBookChaptersFull: () => ({ data: ref(undefined), refetch: mocks.refetch }),
 }));
-vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }) }));
-vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: mocks.mark, sweepInBackground: mocks.sweep }));
 
 import { useConfirm } from "@/composables/useConfirm";
 import ChapterRail from "./ChapterRail.vue";
@@ -54,7 +48,6 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ id: "new" });
   mocks.del.mockResolvedValue(undefined);
   mocks.reorder.mockResolvedValue(undefined);
-  mocks.refetch.mockResolvedValue({ data: [{ id: "b", content: { type: "doc" } }] as ScriptoriumChapter[] });
 });
 afterEach(() => {
   wrapper.unmount();
@@ -152,20 +145,17 @@ describe("deleting", () => {
     expect(selected()).toEqual([]);
   });
 
-  it("deleting the open chapter selects the next one, cleans its images, and the last selects the previous", async () => {
+  it("deleting the open chapter selects the next one, and the last selects the previous", async () => {
     mountRail();
     await clickDelete("Peoples");
     useConfirm()._resolve(true);
     await flushPromises();
     expect(mocks.del).toHaveBeenCalledWith({ id: "b", documentId: "book" });
-    expect(mocks.mark).toHaveBeenCalled();
-    expect(mocks.sweep).toHaveBeenCalled();
     expect(selected()).toEqual(["c"]);
   });
 
   it("selects the previous chapter when the last one is deleted", async () => {
     mountRail({ currentId: "c" });
-    mocks.refetch.mockResolvedValue({ data: [{ id: "c", content: { type: "doc" } }] });
     await clickDelete("Untitled chapter");
     useConfirm()._resolve(true);
     await flushPromises();
@@ -174,7 +164,6 @@ describe("deleting", () => {
 
   it("deleting another chapter leaves the open one alone", async () => {
     mountRail();
-    mocks.refetch.mockResolvedValue({ data: [{ id: "a", content: { type: "doc" } }] });
     await clickDelete("Welcome");
     useConfirm()._resolve(true);
     await flushPromises();
@@ -189,13 +178,12 @@ describe("deleting", () => {
     expect(menuItem("Delete chapter")).toBeUndefined();
   });
 
-  it("keeps the images and the selection when the delete fails", async () => {
+  it("keeps the selection when the delete fails", async () => {
     mountRail();
     mocks.del.mockRejectedValue(new Error("A book needs at least one chapter."));
     await clickDelete("Peoples");
     useConfirm()._resolve(true);
     await flushPromises();
-    expect(mocks.sweep).not.toHaveBeenCalled();
     expect(selected()).toEqual([]);
     expect(wrapper.text()).toContain("A book needs at least one chapter.");
   });

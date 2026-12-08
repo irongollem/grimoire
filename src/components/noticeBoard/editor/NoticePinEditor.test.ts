@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   bucket: vi.fn(),
 }));
 
-vi.mock("@/lib/storage", () => ({ deleteUnreferencedByPublicUrl: mocks.sweep }));
+vi.mock("@/lib/storage", () => ({ releaseStoredUrl: mocks.sweep }));
 
 vi.mock("@/composables/noticeBoards/useNoticeBoards", () => ({
   useUpdateNoticeBoardPin: () => ({ mutateAsync: mocks.update, isPending: ref(false) }),
@@ -60,12 +60,12 @@ describe("NoticePinEditor", () => {
     expect(w.get("img.h-16").attributes("src")).toBe("https://cdn.example.invalid/npc-portraits/u/grell.webp");
   });
 
-  describe("pictures left behind", () => {
+  describe("pictures left behind (the server releases saved ones, #1422)", () => {
     const OLD = "https://cdn.example.invalid/dungeon-feature-images/u/old.webp";
     const NEW = "https://cdn.example.invalid/dungeon-feature-images/u/new.webp";
     const posterWith = () => mountEditor(grellRow({ image_url: OLD, status: "draft" }));
 
-    it("sweeps the old file once a replacement has saved, never before", async () => {
+    it("never deletes the old file from the browser, saved or not", async () => {
       mocks.upload.mockResolvedValue(NEW);
       const w = posterWith();
       const input = w.get('input[type="file"]');
@@ -75,19 +75,19 @@ describe("NoticePinEditor", () => {
       expect(mocks.sweep).not.toHaveBeenCalled();
       await find(w, "Put it up")?.trigger("click");
       await flushPromises();
-      expect(mocks.sweep).toHaveBeenCalledWith({ urls: [OLD] });
+      expect(mocks.sweep).not.toHaveBeenCalled();
     });
 
-    it("sweeps the file when the picture is removed and saved", async () => {
+    it("does not delete the file when the picture is removed and saved", async () => {
       const w = posterWith();
       await find(w, "Remove picture")?.trigger("click");
       await find(w, "Put it up")?.trigger("click");
       await flushPromises();
       expect(mocks.update).toHaveBeenCalledWith({ id: "pin-grell", update: expect.objectContaining({ image_url: null }) });
-      expect(mocks.sweep).toHaveBeenCalledWith({ urls: [OLD] });
+      expect(mocks.sweep).not.toHaveBeenCalled();
     });
 
-    it("sweeps an upload that was replaced before it ever saved", async () => {
+    it("releases an upload that was replaced before it ever saved", async () => {
       mocks.upload.mockResolvedValueOnce(NEW).mockResolvedValueOnce("https://cdn.example.invalid/dungeon-feature-images/u/newer.webp");
       const w = posterWith();
       const input = w.get('input[type="file"]');
@@ -96,7 +96,7 @@ describe("NoticePinEditor", () => {
       await flushPromises();
       await input.trigger("change");
       await flushPromises();
-      expect(mocks.sweep).toHaveBeenCalledWith({ urls: [NEW] });
+      expect(mocks.sweep).toHaveBeenCalledWith(NEW);
     });
   });
 

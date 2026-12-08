@@ -38,7 +38,6 @@ vi.mock("@/lib/supabase", () => ({
     }),
   },
 }));
-vi.mock("@/lib/storage", () => ({ deleteUnreferencedByPublicUrl: vi.fn() }));
 vi.mock("@/composables/library/useEnabledSources", () => ({ useLibrarySourceSlugs: () => ({ slugs: { value: [] }, isLoading: { value: false } }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: { value: "2014" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({}) }));

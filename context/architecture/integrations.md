@@ -207,8 +207,8 @@ kept by a trigger. The owner is the first path segment; shared prefixes
 - **Accounting fails open.** If `reserve_storage` errors, the upload goes ahead
   and the error is logged: this is a backstop, not a gate that may take uploads
   down.
-- **Deletes give the room back:** `r2-delete`, `deleteByPrefix` and the
-  `storage-release` drain call `release_storage`; deleting the account
+- **Deletes give the room back:** `deleteByPrefix` and `storage-release` (the
+  nightly drain and the art picker's delete) call `release_storage`; deleting the account
   cascades. A file a row lets go of is released by the nightly drain after its
   24-hour grace (see "Releasing files" below), so that room returns the next
   night; a delete from the art picker returns it at once.
@@ -242,16 +242,18 @@ pointing at a deleted file. On 8 Dec 2026 R2 held about 2,400 images (1.6 GB)
 that no row referenced.
 
 - **The trigger** `private.queue_released_files()` runs after update and
-  delete on every table with a `*_url` column and on the four rich-text tables
-  (`entity_notes`, `notes`, `player_journal_entries`, `scriptorium_chapters`).
-  It queues each file URL the old row named and the new row does not into
-  `private.storage_release_queue`, keyed by bucket and **stem** (the path less
-  its `_w<digits>` suffix and extension, `imageProvenanceStem`), so an original
-  and its sizes are one entry. Whoever wrote the row: the app, the MCP server, a
-  script, a cascade. A new table with a `*_url` column fails
-  `storage_release_registry.test.sql` until it has the trigger or a written
-  exemption. `encounter_state` and `agent_turns` have none on purpose: they are
-  written constantly and only hold copies of files other rows own.
+  delete on **every** table with a text, JSON or array column, because any of
+  them can carry a file's URL; a first, list-based registry of "picture tables"
+  missed rich text at once (`item_entries.content`). It queues each file URL the
+  old row named and the new row does not into `private.storage_release_queue`,
+  keyed by bucket and **stem** (the path less its `_w<digits>` suffix and
+  extension, `imageProvenanceStem`), so an original and its sizes are one entry.
+  Whoever wrote the row: the app, the MCP server, a script, a cascade. A new
+  table needs the trigger in its own migration, or
+  `storage_release_registry.test.sql` fails. Exempt, each with its reason in
+  migration `20261208182045`: `encounter_state` and `agent_turns` (only copies),
+  `stored_objects` and `image_provenance` (the bookkeeping the drain itself
+  deletes), `rate_limit_events`, and the derived `*_embeddings` tables.
 - **The drain** is the `storage-release` edge function, called nightly by the
   `drain-storage-releases` cron job (Vault secrets `storage_release_url` and
   `storage_release_token`, the token also the function secret
@@ -269,11 +271,16 @@ that no row referenced.
   twice is one object. Never across accounts (maintainer, 8 Dec 2026): that
   would need cross-account reference counting, complicate erasure and the
   storage total, and tell one account whether another holds a file.
-- **The art picker's delete** calls `storage-release` with the user's token;
-  it refuses (409) a file something still uses.
-- **What the queue never sees** is a file no row ever named: an upload
-  abandoned before save. A user prunes those from the art picker; library art
-  under `srd/` is swept by script.
+- **A signed-in delete** (`src/lib/storage/release.ts`) calls `storage-release`
+  with the user's token and up to 200 paths of one bucket in the caller's own
+  folder; it deletes those nothing names and answers the rest in `in_use`. One
+  request is one scan of the database, so a caller with many files sends them
+  as one set (the Illuminator's sweep), never file by file.
+- **What the queue never sees** is a file no row ever named: an upload whose
+  save failed (each such path releases it), an Illuminator file made and
+  dropped (the sweep), or a picture uploaded and abandoned before save. A user
+  prunes the last from the art picker; library art under `srd/` is swept by
+  script.
 
 ### Static app art (#864/#877) — `app-art/` in the same bucket
 

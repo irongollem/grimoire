@@ -10,11 +10,12 @@
  *   buckets.ts  the registry: ids, limits, MIME allowlists, variant widths
  *   urls.ts     building and parsing public URLs (origin shape + CDN shape)
  *   upload.ts   uploads, size variants, XMP provenance inheritance, backfill
- *   remove.ts   deletes, by path and by public URL
- *   deleteUnreferenced.ts  delete-by-URL, but only when nothing else refers to it
  *   list.ts     merged both-stores enumeration of a user's own objects
+ *   sweep.ts    the variant sweep: which stored images lack size variants
+ *   storageFull.ts  the "storage full" signal an upload raises
  *   imageProvenance.ts  per-image AI provenance registry (#935)
- *   r2.ts       the R2 transport: presigned PUTs, deletes and listing
+ *   r2.ts       the R2 transport: presigned PUTs and listing
+ *   release.ts  the browser's only delete of a stored file: the server's, refused while any row names it (#1422)
  */
 
 export {
@@ -42,16 +43,6 @@ export {
   healVariants,
 } from "./upload";
 
-export {
-  deleteFromBucket,
-  removeByPublicUrl,
-  deleteByPublicUrl,
-} from "./remove";
-
-export {
-  deleteUnreferencedByPublicUrl,
-} from "./deleteUnreferenced";
-
 export { listOwnedPaths, listPathsUnder } from "./list";
 export { planVariantSweep, sweepTargets, targetLabel, type SweepTarget, type MissingVariants } from "./sweep";
 
@@ -61,3 +52,5 @@ export {
 } from "./imageProvenance";
 
 export { onStorageFull } from "./storageFull";
+
+export { releaseStoredFile, releaseStoredUrl, releaseStoredUrls, type ReleaseOutcome } from "./release";

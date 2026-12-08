@@ -3,8 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { readJson } from "@/lib/readJson";
 import { OPEN_BOOK_KEY, OPEN_BOOK_RELEASES_KEY } from "@/lib/campaignLiveSync/registry";
-import { deleteByPublicUrl } from "@/lib/storage/remove";
-import { reportHandledError } from "@/lib/observability/sentry";
 import type { OpenBookPreview, OpenBookRelease, OpenBookSnapshot, OpenBookStats } from "@/types/openBook.types";
 
 /** Every column but `snapshot`, which is the bulk of a row and is read only when one release is opened. */
@@ -62,19 +60,6 @@ export function useReleaseOpenBook() {
   });
 }
 
-/**
- * Removes a PDF object once nothing points at it. Best effort: the row it belonged to is already changed or gone,
- * so a failure here leaves an unreferenced file, which is worth a report and not worth failing the action for.
- */
-async function removePdfObject(url: string | null): Promise<void> {
-  if (!url) return;
-  try {
-    await deleteByPublicUrl(url);
-  } catch (err) {
-    reportHandledError(err, "openBook:removePdf", { url });
-  }
-}
-
 /** Deletes a release. The live one is refused silently by RLS, so the row is read back to say so. */
 export function useDeleteRelease() {
   const queryClient = useQueryClient();
@@ -85,11 +70,10 @@ export function useDeleteRelease() {
         .delete()
         .eq("campaign_id", campaignId)
         .eq("id", releaseId)
-        .select("id, pdf_url");
+        .select("id");
       if (error) throw error;
       if (data.length === 0) throw new Error("The live release cannot be deleted; put another back first.");
-      // The release's PDF goes with it, once the row is certainly gone.
-      await removePdfObject(data[0].pdf_url);
+      // The release's PDF is released by the server once the row is gone (#1422).
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [OPEN_BOOK_RELEASES_KEY] }),
   });
@@ -97,7 +81,7 @@ export function useDeleteRelease() {
 
 /**
  * Records the PDF exported for a release (`pdf_url` is one of the two columns the owner may update). The file it
- * replaces is removed after the row points at the new one, so a reader never follows a link to a deleted file.
+ * replaces is released by the server once the row no longer names it, so a reader never follows a link to a deleted file.
  */
 export function useSetReleasePdf() {
   const queryClient = useQueryClient();
@@ -106,12 +90,10 @@ export function useSetReleasePdf() {
       campaignId,
       releaseId,
       pdfUrl,
-      previousUrl,
     }: {
       campaignId: string;
       releaseId: string;
       pdfUrl: string;
-      previousUrl: string | null;
     }) => {
       const { data, error } = await supabase
         .from("open_book_releases")
@@ -121,7 +103,6 @@ export function useSetReleasePdf() {
         .select("id");
       if (error) throw error;
       if (data.length === 0) throw new Error("That release is no longer in the book.");
-      if (previousUrl && previousUrl !== pdfUrl) await removePdfObject(previousUrl);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [OPEN_BOOK_RELEASES_KEY] }),
   });
