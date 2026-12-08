@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(23);
 
 -- The server half of releasing stored files (#1422, 20261208182045). A row that lets go of a file's URL queues the file;
 -- the nightly `storage-release` drain deletes it only when `storage_stems_in_use` finds it nowhere.
@@ -11,7 +11,7 @@ select plan(17);
 
 create temporary table storage_release_exempt (name text primary key) on commit drop;
 insert into storage_release_exempt (name) values
-  ('encounter_state'), ('agent_turns'), ('stored_objects'), ('image_provenance'), ('rate_limit_events');
+  ('stored_objects'), ('image_provenance'), ('rate_limit_events');
 
 -- 1. A new table that can hold text and never joins the registry leaks every file it lets go of.
 select is_empty(
@@ -36,6 +36,16 @@ select ok(
   exists (select 1 from pg_trigger g join pg_class c on c.oid = g.tgrelid
            where c.relname = 'item_entries' and g.tgname = 'item_entries_release_files'),
   'item_entries (rich text, no picture column) releases'
+);
+
+-- 2b. The fight and the AI table's transcript hold copies the in-use check counts. Their rows must queue on delete, or a
+-- file they alone kept alive is never checked again; on update they must not fire, since a fight writes every action.
+select is(
+  (select string_agg(format('%s delete=%s update=%s', c.relname, (g.tgtype & 8) <> 0, (g.tgtype & 16) <> 0), '; ' order by c.relname)
+     from pg_trigger g join pg_class c on c.oid = g.tgrelid
+    where g.tgname in ('encounter_state_release_files', 'agent_turns_release_files')),
+  'agent_turns delete=t update=f; encounter_state delete=t update=f',
+  'encounter_state and agent_turns release on delete only'
 );
 
 -- Fixture: content_sources has a `*_url` column and three required fields.
@@ -133,7 +143,29 @@ select results_eq(
   'settling keeps an entry released again during the drain'
 );
 
--- 14-16. The drain's functions are the service role's alone: a client that could call them could delete any file.
+-- 14. A failed delete goes back behind a fresh grace period, so it cannot fill every read and starve the queue.
+select public.queue_storage_releases('monster-images', array['u1/bbb', 'u9/new']);
+select is(
+  (select count(*)::int from public.due_storage_releases('1 hour', 100) where stem in ('u1/bbb', 'u9/new')), 0,
+  'a requeued or newly queued file waits out the grace period'
+);
+select is(
+  (select count(*)::int from private.storage_release_queue where stem in ('u1/bbb', 'u9/new')), 2,
+  'queueing adds a new entry and keeps an existing one'
+);
+
+-- 15. An upload signed after a moment is reported, so the drain does not delete what a form is about to save.
+select results_eq(
+  $$ select * from public.storage_stems_signed_since('monster-images', array['u1/aaa', 'u1/zzz'], now() - interval '1 minute') $$,
+  $$ values ('u1/aaa'::text) $$,
+  'a stem signed since the given time is reported; one never signed is not'
+);
+select is_empty(
+  $$ select * from public.storage_stems_signed_since('monster-images', array['u1/aaa'], now() + interval '1 minute') $$,
+  'a stem signed before the given time is not reported'
+);
+
+-- 16-18. The drain's functions are the service role's alone: a client that could call them could delete any file.
 select ok(
   not has_function_privilege('authenticated', 'public.storage_stems_in_use(text[])', 'execute')
   and not has_function_privilege('anon', 'public.storage_stems_in_use(text[])', 'execute'),
@@ -148,6 +180,13 @@ select ok(
   not has_function_privilege('authenticated', 'public.settle_storage_releases(text, text[], timestamptz)', 'execute')
   and not has_function_privilege('anon', 'public.settle_storage_releases(text, text[], timestamptz)', 'execute'),
   'settle_storage_releases is not client-callable'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.queue_storage_releases(text, text[])', 'execute')
+  and not has_function_privilege('anon', 'public.queue_storage_releases(text, text[])', 'execute')
+  and not has_function_privilege('authenticated', 'public.storage_stems_signed_since(text, text[], timestamptz)', 'execute')
+  and not has_function_privilege('anon', 'public.storage_stems_signed_since(text, text[], timestamptz)', 'execute'),
+  'queue_storage_releases and storage_stems_signed_since are not client-callable'
 );
 
 select * from finish();

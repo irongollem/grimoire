@@ -16,6 +16,10 @@ export interface ReleaseDeps {
   stemsInUse(stems: string[]): Promise<string[]>;
   /** Removes queue entries not released again since `before`. */
   settle(bucket: string, stems: string[], before: string): Promise<void>;
+  /** Queues these stems, or puts queued ones back at the end, behind a fresh grace period. */
+  queue(bucket: string, stems: string[]): Promise<void>;
+  /** The stems signed for upload after `since`: an unsaved form may hold them, so they are not deleted now. */
+  signedSince(bucket: string, stems: string[], since: string): Promise<string[]>;
   /** Bucket-relative paths of R2 objects whose key starts with the stem; may over-match. */
   listR2Paths(bucket: string, stem: string): Promise<string[]>;
   deleteR2Paths(bucket: string, paths: string[]): Promise<void>;
@@ -38,8 +42,10 @@ export interface DrainResult {
   deleted: number;
   kept: number;
   files: number;
-  /** Stems whose delete threw; they stay queued for the next run. Counted so a night of failures is not a quiet night. */
+  /** Stems whose delete threw; they go back to the end of the queue. Counted so a night of failures is not a quiet night. */
   failed: number;
+  /** Stems signed for upload while the drain ran; left queued, the next drain decides. */
+  deferred: number;
 }
 
 /** The stem lookup scans every text column; 200 per call keeps one call to a couple of seconds. */
@@ -70,17 +76,16 @@ export async function deleteStem(deps: ReleaseDeps, bucket: string, stem: string
 }
 
 export async function drain(deps: ReleaseDeps, opts: DrainOptions): Promise<DrainResult> {
-  const result: DrainResult = { examined: 0, deleted: 0, kept: 0, files: 0, failed: 0 };
+  const result: DrainResult = { examined: 0, deleted: 0, kept: 0, files: 0, failed: 0, deferred: 0 };
   const startedAt = opts.now();
-  // A stem whose delete failed stays queued, so the next read returns it again; remember it to avoid looping on it.
-  const failed = new Set<string>();
 
+  // Every due entry leaves the due set in its turn: settled (deleted, kept, unknown bucket), put back behind a fresh
+  // grace period (a failed delete), or held by an upload signed after its release (which `due_storage_releases` skips).
+  // So the read always moves on, and a run of failures at the head of the queue cannot starve the rest.
   while (opts.now() - startedAt < opts.deadlineMs) {
     // Taken before the read: a file released again after this moment keeps its queue entry (settle compares to it).
     const before = new Date(opts.now()).toISOString();
-    const due = (await deps.dueReleases(opts.graceText, opts.batchSize)).filter(
-      (entry) => !failed.has(`${entry.bucket}/${entry.stem}`),
-    );
+    const due = await deps.dueReleases(opts.graceText, opts.batchSize);
     if (due.length === 0) break;
     result.examined += due.length;
 
@@ -99,8 +104,15 @@ export async function drain(deps: ReleaseDeps, opts: DrainOptions): Promise<Drai
         for (const stem of await deps.stemsInUse(chunk)) inUse.add(stem);
       }
 
+      // An upload signed since this read may be about to be saved into a row the scan could not see yet.
+      const free = stems.filter((stem) => !inUse.has(stem));
+      const fresh = new Set(free.length > 0 ? await deps.signedSince(bucket, free, before) : []);
+      result.deferred += fresh.size;
+
       const settled: string[] = [];
+      const failed: string[] = [];
       for (const stem of stems) {
+        if (fresh.has(stem)) continue;
         if (inUse.has(stem)) {
           result.kept += 1;
           settled.push(stem);
@@ -111,12 +123,13 @@ export async function drain(deps: ReleaseDeps, opts: DrainOptions): Promise<Drai
           result.deleted += 1;
           settled.push(stem);
         } catch {
-          // Left queued so tomorrow's run retries it; the error text could name a path.
-          failed.add(`${bucket}/${stem}`);
+          // Tried again after another grace period; the error text could name a path, so only the count is reported.
+          failed.push(stem);
           result.failed += 1;
         }
       }
       if (settled.length > 0) await deps.settle(bucket, settled, before);
+      if (failed.length > 0) await deps.queue(bucket, failed);
     }
   }
   return result;
@@ -124,17 +137,24 @@ export async function drain(deps: ReleaseDeps, opts: DrainOptions): Promise<Drai
 
 /**
  * A signed-in caller's delete (the art picker, an upload whose save failed, the Illuminator's sweep): one lookup for
- * the whole set, then every file nothing names is removed now. Returns the stems kept because a row still names them.
+ * the whole set. A file a row names is kept. A file signed for upload since `graceSince` is queued instead of deleted:
+ * content-addressed names mean an unsaved form in another tab may hold the very same object, and the nightly drain
+ * deletes it after the grace period only if nothing has saved it by then. Every other file is removed now.
  */
 export async function releaseNow(
   deps: ReleaseDeps,
   bucket: string,
   stems: readonly string[],
-): Promise<{ deleted: number; inUse: string[] }> {
+  graceSince: string,
+): Promise<{ deleted: number; inUse: string[]; queued: string[] }> {
   const unique = [...new Set(stems)];
   if (unique.length > IN_USE_CHUNK) throw new Error(`at most ${IN_USE_CHUNK} files per release`);
   const inUse = new Set(await deps.stemsInUse(unique));
+  const free = unique.filter((stem) => !inUse.has(stem));
+  const queued = free.length > 0 ? await deps.signedSince(bucket, free, graceSince) : [];
+  if (queued.length > 0) await deps.queue(bucket, queued);
+  const waiting = new Set(queued);
   let deleted = 0;
-  for (const stem of unique) if (!inUse.has(stem)) deleted += await deleteStem(deps, bucket, stem);
-  return { deleted, inUse: [...inUse] };
+  for (const stem of free) if (!waiting.has(stem)) deleted += await deleteStem(deps, bucket, stem);
+  return { deleted, inUse: [...inUse], queued };
 }

@@ -19,6 +19,7 @@ import { imageProvenanceStem } from "../_shared/provenance/key.ts";
 import { drain, releaseNow, IN_USE_CHUNK, type ReleaseDeps, type DueRelease } from "../_shared/storage-release.ts";
 
 const GRACE_TEXT = "24 hours";
+const GRACE_MS = 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 200;
 // The edge runtime allows a few minutes; stopping early leaves the rest queued for tomorrow.
 const DEADLINE_MS = 100_000;
@@ -49,6 +50,15 @@ function depsFor(admin: SupabaseClient, r2: R2Config): ReleaseDeps {
     async settle(bucket, stems, before) {
       const { error } = await admin.rpc("settle_storage_releases", { p_bucket: bucket, p_stems: stems, p_before: before });
       if (error) throw new Error(`settle_storage_releases: ${error.message}`);
+    },
+    async queue(bucket, stems) {
+      const { error } = await admin.rpc("queue_storage_releases", { p_bucket: bucket, p_stems: stems });
+      if (error) throw new Error(`queue_storage_releases: ${error.message}`);
+    },
+    async signedSince(bucket, stems, since) {
+      const { data, error } = await admin.rpc("storage_stems_signed_since", { p_bucket: bucket, p_stems: stems, p_since: since });
+      if (error) throw new Error(`storage_stems_signed_since: ${error.message}`);
+      return (data ?? []) as string[];
     },
     async listR2Paths(bucket, stem) {
       const keys = await listObjects(r2, r2ObjectKey(bucket, stem));
@@ -102,7 +112,7 @@ serve(withCors(async (req: Request) => {
         now: () => Date.now(),
       });
       // Counts only: a path names an account. The failed stems stay queued and are retried tomorrow.
-      if (result.failed > 0) report(new Error(`storage-release: ${result.failed} file(s) could not be deleted and stay queued`));
+      if (result.failed > 0) report(new Error(`storage-release: ${result.failed} file(s) could not be deleted; queued again`));
       return json(result);
     }
 
@@ -135,8 +145,10 @@ serve(withCors(async (req: Request) => {
     });
     if (!authorized.allowed) return jsonError(403, "forbidden", authorized.reason);
 
-    const { deleted, inUse } = await releaseNow(depsFor(admin, r2), bucket, paths.map(imageProvenanceStem));
+    const graceSince = new Date(Date.now() - GRACE_MS).toISOString();
+    const { deleted, inUse } = await releaseNow(depsFor(admin, r2), bucket, paths.map(imageProvenanceStem), graceSince);
     const kept = new Set(inUse);
+    // A queued file counts as released: the drain deletes it once its grace period passes with no row naming it.
     return json({ deleted, in_use: paths.filter((path) => kept.has(imageProvenanceStem(path))) });
   } catch (err) {
     report(err);

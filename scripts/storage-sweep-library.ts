@@ -68,6 +68,9 @@ function depsFor(admin: SupabaseClient, r2: R2Config): ReleaseDeps {
   return {
     dueReleases: unused("dueReleases"),
     settle: unused("settle"),
+    queue: unused("queue"),
+    // Fresh files never reach the sweep: it skips anything written inside --grace-hours.
+    signedSince: unused("signedSince"),
     async stemsInUse(stems) {
       const { data, error } = await admin.rpc("storage_stems_in_use", { p_stems: stems });
       if (error) throw new Error(`storage_stems_in_use: ${error.message}`);

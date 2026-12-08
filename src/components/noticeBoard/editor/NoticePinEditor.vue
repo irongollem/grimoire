@@ -235,15 +235,23 @@ async function onFile(event: Event) {
   input.value = "";
   if (!file) return;
   const url = await upload(file);
-  if (url) setPicture(url);
+  if (!url) return;
+  uploadedHere.add(url);
+  setPicture(url);
 }
+
+/** Files this editor uploaded. Only these are ever released from here: a subject's portrait belongs to its subject. */
+const uploadedHere = new Set<string>();
 
 /**
  * A picture uploaded here and replaced before it ever saved is held by no row, so it is released now (the server
- * refuses when another row, such as the NPC it was copied from, names it); a saved one is released with the save.
+ * keeps it while another row names it, and holds a fresh upload until its grace period passes); a saved one is
+ * released with the save. A portrait copied from a subject is never released here: it may be library art the
+ * caller may not delete, and its own row keeps it.
  */
 function setPicture(next: string | null) {
-  const unsaved = draft.image_url !== savedImage && draft.image_url !== next ? draft.image_url : null;
+  const current = draft.image_url;
+  const unsaved = current && current !== savedImage && current !== next && uploadedHere.has(current) ? current : null;
   draft.image_url = next;
   if (unsaved) void releaseStoredUrl(unsaved).catch((err: unknown) => reportHandledError(err, "noticePin:release-unsaved-picture"));
 }

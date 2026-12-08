@@ -18143,6 +18143,10 @@ export type Database = {
         Args: { p_caster_id: string; p_spell_id: string; p_target_id: string }
         Returns: Json
       }
+      queue_storage_releases: {
+        Args: { p_bucket: string; p_stems: string[] }
+        Returns: undefined
+      }
       record_inactivity_notice: {
         Args: { p_sent: boolean; p_user_id: string }
         Returns: undefined
@@ -18601,6 +18605,10 @@ export type Database = {
         }
       }
       storage_stems_in_use: { Args: { p_stems: string[] }; Returns: string[] }
+      storage_stems_signed_since: {
+        Args: { p_bucket: string; p_since: string; p_stems: string[] }
+        Returns: string[]
+      }
       subclass_feature_map: {
         Args: {
           p_row: Database["public"]["Tables"]["character_classes"]["Row"]

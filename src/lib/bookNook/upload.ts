@@ -3,7 +3,7 @@ import { uploadToBucket, contentAddressedName } from "@/lib/storage";
 
 /**
  * Stores a nook image (a cut-out, a backdrop or the still) as WebP under the owner's prefix:
- * `location-images/{userId}/nooks/{sha256}.webp`. Never under `srd/`: this is user content.
+ * `location-images/{userId}/nooks/{nookId}/{sha256}.webp`. Never under `srd/`: this is user content.
  * Returns the public URL.
  */
 export async function uploadNookImage(blob: Blob, nookId: string, userId: string): Promise<string> {
@@ -22,9 +22,9 @@ export async function uploadNookImage(blob: Blob, nookId: string, userId: string
 }
 
 /**
- * Stores an own frame as WebP at `location-images/{userId}/nooks/frames/{sha256}.webp`. Not in a nook's folder on
- * purpose: a frame is the DM's and reused across nooks, and `nookFiles` deletes only what runs through
- * `/nooks/{nookId}/`, so deleting the first nook that used it cannot break the others.
+ * Stores an own frame as WebP at `location-images/{userId}/nooks/frames/{sha256}.webp`. Not in a nook's folder: a
+ * frame is the DM's and reused across nooks. Deleting a nook lets go of its files through the server's release
+ * (#1422), which keeps a frame while any other nook still names it.
  */
 export async function uploadNookFrame(blob: Blob, userId: string): Promise<string> {
   const webp = await toWebP(new File([blob], "frame.png", { type: blob.type }), 4096);

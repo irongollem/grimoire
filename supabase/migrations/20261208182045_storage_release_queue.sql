@@ -96,12 +96,14 @@ revoke execute on function private.queue_released_files() from public, anon, aut
 -- once (`item_entries.content`). The trigger only runs on update and delete, and returns before any regex for a row
 -- naming no URL, so the cost on tables that never hold files is a serialisation per write. Exempt, each for a reason,
 -- and still counted as references by `storage_stems_in_use`:
---   encounter_state     written on every combat action; it only holds copies of pictures other rows own
---   agent_turns         a transcript; copies too
 --   stored_objects      storage bookkeeping: the drain deletes these rows, which must not queue the files again
 --   image_provenance    storage bookkeeping, keyed by stem
 --   rate_limit_events   purged hourly by cron, never names a file
 --   *_embeddings        derived search rows, rebuilt in bulk; they copy text, they own nothing
+-- Two tables release on delete only: `encounter_state` (written on every combat action) and `agent_turns` (a
+-- transcript). They hold copies of pictures other rows own, so an update there never lets go of a file anyone owns,
+-- but the in-use check counts their copies: without a delete trigger, a file kept alive only by a fight or a turn
+-- would never be queued again once that row went.
 -- `supabase/tests/storage_release_registry.test.sql` holds every such table to "has the trigger, or is on this list".
 -- A new table gets the trigger in the migration that creates it:
 --   create trigger <table>_release_files after update or delete on public.<table>
@@ -127,6 +129,11 @@ begin
   end loop;
 end;
 $$;
+
+create trigger encounter_state_release_files after delete on public.encounter_state
+  for each row execute procedure private.queue_released_files();
+create trigger agent_turns_release_files after delete on public.agent_turns
+  for each row execute procedure private.queue_released_files();
 
 -- Which of these stems does any row still name? Scans every text, JSON and array column in `public` except the storage
 -- bookkeeping (`stored_objects`, `image_provenance`), so the answer never depends on the trigger registry. A stem is
@@ -213,6 +220,41 @@ $$;
 
 revoke execute on function public.settle_storage_releases(text, text[], timestamptz) from public, anon, authenticated;
 grant execute on function public.settle_storage_releases(text, text[], timestamptz) to service_role;
+
+-- Queue files by hand, or put them back at the end of the queue. The drain calls it for a file whose delete failed, so
+-- one that keeps failing waits out another grace period instead of heading every read and starving the rest. A
+-- signed-in release calls it for a file uploaded inside the grace period, which an unsaved form may still be holding.
+create function public.queue_storage_releases(p_bucket text, p_stems text[])
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into private.storage_release_queue (bucket, stem)
+  select p_bucket, s from unnest(p_stems) as s
+  on conflict (bucket, stem) do update set updated_at = now();
+$$;
+
+revoke execute on function public.queue_storage_releases(text, text[]) from public, anon, authenticated;
+grant execute on function public.queue_storage_releases(text, text[]) to service_role;
+
+-- Which of these stems were signed for upload after `p_since`? Asked between the in-use scan and the delete: an upload
+-- signed in that window may be about to be saved into a row, so its file is not deleted now.
+create function public.storage_stems_signed_since(p_bucket text, p_stems text[], p_since timestamptz)
+returns setof text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select distinct s
+    from unnest(p_stems) as s
+    join public.stored_objects as so
+      on so.bucket = p_bucket and starts_with(so.path, s) and so.signed_at > p_since;
+$$;
+
+revoke execute on function public.storage_stems_signed_since(text, text[], timestamptz) from public, anon, authenticated;
+grant execute on function public.storage_stems_signed_since(text, text[], timestamptz) to service_role;
 
 -- Nightly drain. No queue, no call and no Vault read. The URL and bearer token are Vault secrets
 -- (`storage_release_url`, `storage_release_token`), the token also the function's STORAGE_RELEASE_TOKEN secret; until

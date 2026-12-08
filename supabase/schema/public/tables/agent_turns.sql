@@ -57,6 +57,11 @@ ALTER TABLE ONLY public.agent_turns
     ADD CONSTRAINT agent_turns_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: agent_turns agent_turns_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER agent_turns_release_files AFTER DELETE ON public.agent_turns FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: agent_turns; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.agent_turns ENABLE ROW LEVEL SECURITY;

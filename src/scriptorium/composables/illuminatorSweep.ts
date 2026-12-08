@@ -4,8 +4,8 @@
  *
  * A save, a layer move, a cut and paste or an undo can each stop one place from using a file while another still does.
  * So nothing is released at the moment of the edit: a path only marks a file as a candidate, and the sweep runs when
- * the editor closes (or a book is deleted). The server then decides: `releaseStoredUrl` deletes a file only when no row
- * anywhere still names it (#1422). A file a chapter held and dropped is not this module's business: the chapter's
+ * the editor closes (or a book is deleted). The server then decides (`releaseStoredUrls`, #1422): it keeps a file any
+ * row still names, queues one uploaded in the last 24 hours for the nightly drain, and deletes the rest. A file a chapter held and dropped is not this module's business: the chapter's
  * release trigger queues it.
  */
 import { releaseStoredUrls } from "@/lib/storage";

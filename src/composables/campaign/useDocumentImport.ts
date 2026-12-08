@@ -45,7 +45,6 @@ import { useCampaignStore } from "@/stores/campaign";
 import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
 import { IMPORT_DOCUMENTS_BUCKET, MAX_UPLOAD_BYTES, validateTotalUploadBytes } from "@/lib/documentImport/limits";
 import { downscalePagePhoto } from "@/lib/documentImport/downscale";
-import { contentAddressedName } from "@/lib/storage";
 import { useGenerationCreditCosts } from "@/composables/billing/useCreditConfig";
 import type {
   DocumentImport,
@@ -307,11 +306,13 @@ export function useCreateDocumentImport() {
       const uploadedPaths: string[] = [];
       try {
         for (const file of files) {
-          const path = `${user.id}/${await contentAddressedName(file)}.${extensionFor(file)}`;
-          // Deliberately not `uploadToBucket` (see file header). Upsert because the name is the file's hash: the same page twice in one import is the same object.
+          // A random name, not the content hash other uploads use (#1422): every cleanup path deletes an import's
+          // sources outright, so two imports of the same file must never share one object.
+          const path = `${user.id}/${crypto.randomUUID()}.${extensionFor(file)}`;
+          // Deliberately not `uploadToBucket` — see file header.
           const { error: uploadError } = await supabase.storage
             .from(IMPORT_DOCUMENTS_BUCKET)
-            .upload(path, file, { contentType: file.type, upsert: true });
+            .upload(path, file, { contentType: file.type });
           if (uploadError) throw uploadError;
           uploadedPaths.push(path);
         }

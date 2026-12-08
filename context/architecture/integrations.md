@@ -251,9 +251,12 @@ that no row referenced.
   Whoever wrote the row: the app, the MCP server, a script, a cascade. A new
   table needs the trigger in its own migration, or
   `storage_release_registry.test.sql` fails. Exempt, each with its reason in
-  migration `20261208182045`: `encounter_state` and `agent_turns` (only copies),
-  `stored_objects` and `image_provenance` (the bookkeeping the drain itself
-  deletes), `rate_limit_events`, and the derived `*_embeddings` tables.
+  migration `20261208182045`: `stored_objects` and `image_provenance` (the
+  bookkeeping the drain itself deletes), `rate_limit_events`, and the derived
+  `*_embeddings` tables. `encounter_state` and `agent_turns` hold only copies
+  and fire on delete alone: a fight writes on every action, but the in-use
+  check counts their copies, so a file they alone kept alive must be checked
+  again once their row goes.
 - **The drain** is the `storage-release` edge function, called nightly by the
   `drain-storage-releases` cron job (Vault secrets `storage_release_url` and
   `storage_release_token`, the token also the function secret
@@ -264,8 +267,13 @@ that no row referenced.
   column in `public`, so the answer never depends on the trigger list: a table
   missing from it can leak a file, never lose one in use. Copies,
   customized library clones, Gallery entries and Open Book releases all keep a
-  file alive by naming it. A file signed for upload again after its release (the
-  same bytes, now that names are content-addressed) waits for the next night.
+  file alive by naming it (so replaced AI art stays while its Gallery entry
+  does; deleting the entry releases it). A file signed for upload again after
+  its release (the same bytes, now that names are content-addressed), before
+  the read or during the drain, waits for the next night. A failed delete goes
+  back to the end of the queue behind a fresh grace period
+  (`queue_storage_releases`), so failures never fill every read and starve the
+  rest; the run reports their count to Sentry.
 - **Names are content-addressed per account:** an upload's name is the SHA-256
   of its stored bytes inside the owner's folder, so the same file uploaded
   twice is one object. Never across accounts (maintainer, 8 Dec 2026): that
@@ -273,14 +281,19 @@ that no row referenced.
   storage total, and tell one account whether another holds a file.
 - **A signed-in delete** (`src/lib/storage/release.ts`) calls `storage-release`
   with the user's token and up to 200 paths of one bucket in the caller's own
-  folder; it deletes those nothing names and answers the rest in `in_use`. One
-  request is one scan of the database, so a caller with many files sends them
-  as one set (the Illuminator's sweep), never file by file.
+  folder. It answers in `in_use` those a row names, queues those signed for
+  upload in the last 24 hours (an unsaved form in another tab may hold the same
+  content-addressed object; the drain decides once the grace period has
+  passed), and deletes the rest now. One request is one scan of the database,
+  so a caller with many files sends them as one set (the Illuminator's sweep),
+  never file by file.
 - **What the queue never sees** is a file no row ever named: an upload whose
   save failed (each such path releases it), an Illuminator file made and
-  dropped (the sweep), or a picture uploaded and abandoned before save. A user
-  prunes the last from the art picker; library art under `srd/` is swept by
-  script.
+  dropped (the sweep), or a picture uploaded and abandoned before save (the
+  picture field, `ImageUpload`, hands every file it uploaded to the server when
+  it closes; one held by a saved row is kept). Library art under `srd/` is
+  swept by script. Document imports keep random names: every cleanup path
+  deletes an import's sources outright, so two imports must never share one.
 
 ### Static app art (#864/#877) — `app-art/` in the same bucket
 

@@ -8,6 +8,7 @@ interface Fake {
   deps: ReleaseDeps;
   calls: string[];
   settled: { bucket: string; stems: string[]; before: string }[];
+  queued: string[];
   deletedR2: string[];
 }
 
@@ -17,14 +18,17 @@ function fake(opts: {
   inUse?: string[];
   objects?: string[];
   failDeleteOf?: string;
+  /** Stems signed for upload after the time the code asks about. */
+  signed?: string[];
 }): Fake {
-  const state: Fake = { deps: undefined as unknown as ReleaseDeps, calls: [], settled: [], deletedR2: [] };
+  const state: Fake = { deps: undefined as unknown as ReleaseDeps, calls: [], settled: [], queued: [], deletedR2: [] };
   let queue = [...opts.due];
+  // An entry put back behind a fresh grace period, or held by a newer upload, is no longer due.
+  const notDue = new Set<string>(opts.signed ?? []);
   state.deps = {
-    async dueReleases() {
+    async dueReleases(_grace, limit) {
       state.calls.push("due");
-      const batch = queue;
-      return batch;
+      return queue.filter((d) => !notDue.has(d.stem)).slice(0, limit);
     },
     async stemsInUse(stems) {
       state.calls.push("inUse");
@@ -34,6 +38,14 @@ function fake(opts: {
       state.calls.push("settle");
       state.settled.push({ bucket, stems, before });
       queue = queue.filter((d) => !(d.bucket === bucket && stems.includes(d.stem)));
+    },
+    async queue(_bucket, stems) {
+      state.calls.push("queue");
+      state.queued.push(...stems);
+      for (const stem of stems) notDue.add(stem);
+    },
+    async signedSince(_bucket, stems) {
+      return stems.filter((s) => (opts.signed ?? []).includes(s));
     },
     async listR2Paths(_bucket, stem) {
       return (opts.objects ?? []).filter((p) => p.startsWith(stem));
@@ -52,9 +64,9 @@ function fake(opts: {
   return state;
 }
 
-const options = (now: () => number = () => 1_000, deadlineMs = 100_000) => ({
+const options = (now: () => number = () => 1_000, deadlineMs = 100_000, batchSize = 200) => ({
   graceText: "24 hours",
-  batchSize: 200,
+  batchSize,
   deadlineMs,
   now,
 });
@@ -74,7 +86,7 @@ describe("drain", () => {
     const result = await drain(f.deps, options());
     expect(f.deletedR2).toEqual(["u/abc.webp", "u/abc_w200.webp"]);
     expect(f.settled[0].stems).toEqual(["u/abc"]);
-    expect(result).toEqual({ examined: 1, deleted: 1, kept: 0, files: 2, failed: 0 });
+    expect(result).toEqual({ examined: 1, deleted: 1, kept: 0, files: 2, failed: 0, deferred: 0 });
   });
 
   it("keeps a file a row still names, and still settles it so it is not re-checked nightly", async () => {
@@ -94,7 +106,7 @@ describe("drain", () => {
     expect(f.settled).toEqual([{ bucket: "not-a-bucket", stems: ["u/abc"], before: expect.any(String) }]);
   });
 
-  it("does not settle a stem whose delete failed, but still handles the others", async () => {
+  it("puts a stem whose delete failed back in the queue instead of settling it, and still handles the others", async () => {
     // Bug: settling a failed delete drops it from the queue and the file leaks forever.
     const f = fake({
       due: [{ bucket: BUCKET, stem: "u/bad" }, { bucket: BUCKET, stem: "u/good" }],
@@ -103,6 +115,7 @@ describe("drain", () => {
     });
     const result = await drain(f.deps, options());
     expect(f.settled.flatMap((s) => s.stems)).toEqual(["u/good"]);
+    expect(f.queued).toEqual(["u/bad"]);
     expect(f.deletedR2).toEqual(["u/good.webp"]);
     expect(result.deleted).toBe(1);
     // Bug: a swallowed failure with no count makes a night of failed deletes look like a quiet night.
@@ -138,26 +151,42 @@ describe("drain", () => {
     expect(reads).toBe(2);
   });
 
-  it("does not spin on a failed stem that the next read returns again", async () => {
-    // Bug: an unsettled failure comes back every read, so the loop would run to the deadline.
-    const f = fake({ due: [{ bucket: BUCKET, stem: "u/bad" }], objects: ["u/bad.webp"], failDeleteOf: "u/bad" });
-    await drain(f.deps, options());
-    expect(f.calls.filter((c) => c === "due")).toHaveLength(2);
+  it("gets past a batch that failed to delete instead of reading it again every night", async () => {
+    // Bug: failures left at the head of the queue fill every read, so nothing behind them is ever drained.
+    const f = fake({
+      due: [{ bucket: BUCKET, stem: "u/bad" }, { bucket: BUCKET, stem: "u/good" }],
+      objects: ["u/bad.webp", "u/good.webp"],
+      failDeleteOf: "u/bad",
+    });
+    await drain(f.deps, options(() => 1_000, 100_000, 1));
+    expect(f.deletedR2).toEqual(["u/good.webp"]);
+  });
+
+  it("neither deletes nor settles a file signed for upload since the batch was read", async () => {
+    // Bug: a form saving that upload right after the in-use scan would point at a deleted file.
+    const f = fake({ due: [{ bucket: BUCKET, stem: "u/abc" }], objects: ["u/abc.webp"], signed: ["u/abc"] });
+    f.deps.dueReleases = async () => (f.calls.push("due") === 1 ? [{ bucket: BUCKET, stem: "u/abc" }] : []);
+    const result = await drain(f.deps, options());
+    expect(f.deletedR2).toEqual([]);
+    expect(f.settled).toEqual([]);
+    expect(result.deferred).toBe(1);
   });
 });
 
 describe("releaseNow", () => {
+  const SINCE = new Date(0).toISOString();
+
   it("keeps a file a row still names and deletes the rest", async () => {
     // Bug: the picker's delete would remove a picture another row shows.
     const f = fake({ due: [], inUse: ["u/abc"], objects: ["u/abc.webp", "u/def.webp", "u/def_w300.webp"] });
-    expect(await releaseNow(f.deps, BUCKET, ["u/abc", "u/def"])).toEqual({ deleted: 2, inUse: ["u/abc"] });
+    expect(await releaseNow(f.deps, BUCKET, ["u/abc", "u/def"], SINCE)).toEqual({ deleted: 2, inUse: ["u/abc"], queued: [] });
     expect(f.deletedR2).toEqual(["u/def.webp", "u/def_w300.webp"]);
   });
 
   it("asks which files are in use once for the whole set", async () => {
     // Bug: one lookup per file scans the whole database again for every chunk of a painting.
     const f = fake({ due: [], objects: ["u/a.webp", "u/b.webp", "u/c.webp"] });
-    await releaseNow(f.deps, BUCKET, ["u/a", "u/b", "u/c", "u/a"]);
+    await releaseNow(f.deps, BUCKET, ["u/a", "u/b", "u/c", "u/a"], SINCE);
     expect(f.calls.filter((c) => c === "inUse")).toHaveLength(1);
   });
 
@@ -165,6 +194,15 @@ describe("releaseNow", () => {
     // Bug: an unbounded set turns one request into a lookup the database cannot finish.
     const f = fake({ due: [] });
     const many = Array.from({ length: IN_USE_CHUNK + 1 }, (_, i) => `u/${i}`);
-    await expect(releaseNow(f.deps, BUCKET, many)).rejects.toThrow(/at most/);
+    await expect(releaseNow(f.deps, BUCKET, many, SINCE)).rejects.toThrow(/at most/);
+  });
+
+  it("queues a file uploaded inside the grace period instead of deleting it", async () => {
+    // Bug: names are content hashes, so an unsaved form in another tab can hold the very object; deleting it now
+    // leaves that form saving a URL to nothing.
+    const f = fake({ due: [], objects: ["u/new.webp", "u/old.webp"], signed: ["u/new"] });
+    expect(await releaseNow(f.deps, BUCKET, ["u/new", "u/old"], SINCE)).toEqual({ deleted: 1, inUse: [], queued: ["u/new"] });
+    expect(f.deletedR2).toEqual(["u/old.webp"]);
+    expect(f.queued).toEqual(["u/new"]);
   });
 });

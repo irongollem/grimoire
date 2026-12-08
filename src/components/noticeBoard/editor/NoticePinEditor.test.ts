@@ -35,7 +35,7 @@ vi.mock("@/composables/useImageUpload", () => ({
 }));
 // The pickers read whole-campaign lists; the editor's own behaviour is what is under test.
 vi.mock("./NoticePinOffers.vue", () => ({ default: { template: "<div data-offers />" } }));
-vi.mock("./NoticePinSubjectPicker.vue", () => ({ default: { template: "<div data-subject />" } }));
+vi.mock("./NoticePinSubjectPicker.vue", () => ({ default: { name: "NoticePinSubjectPicker", template: "<div data-subject />" } }));
 
 const mountEditor = (pin = pinRow({ status: "draft" })) =>
   mount(NoticePinEditor, { props: { pin }, global: { directives: { "no-pwm": {} }, stubs: { Teleport: true } } });
@@ -97,6 +97,18 @@ describe("NoticePinEditor", () => {
       await input.trigger("change");
       await flushPromises();
       expect(mocks.sweep).toHaveBeenCalledWith(NEW);
+    });
+
+    it("never releases a subject's portrait when another subject is picked", async () => {
+      // Bug: the editor asked the server to delete the library Owlbear's art, which it refuses with a 403 that went
+      // to Sentry on every change of subject; a portrait copied from a subject is that subject's to keep.
+      const w = posterWith();
+      const picker = w.findComponent({ name: "NoticePinSubjectPicker" });
+      picker.vm.$emit("pick", { name: "Owlbear", image: "https://cdn.example.invalid/monster-images/srd/owlbear.webp" });
+      await flushPromises();
+      picker.vm.$emit("pick", { name: "Grell", image: "https://cdn.example.invalid/npc-portraits/u/grell.webp" });
+      await flushPromises();
+      expect(mocks.sweep).not.toHaveBeenCalled();
     });
   });
 
