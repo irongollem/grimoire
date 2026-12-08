@@ -83,6 +83,20 @@ than one cursor through that same ledger at once.
   never be walked because its sibling was) needs no funnel beat, and a thread
   that was never opened, has ended, or stands somewhere the join is
   unreachable from never strands it.
+- **An outcome matrix is threads, a join and gated exits, not a compound
+  consequence (#835).** A chapter that runs two independent decision axes and
+  resolves on their cross-product ("kobold leader resolved AND the monster
+  still loose → the quest giver is killed") is written as: a parallel route
+  that opens one thread per axis, each axis tracked by its own objective; a
+  `converge_mode = all` beat both threads end at; and one choice route out of
+  that beat per cell of the matrix, each gated `all` over the axis objectives'
+  status sets (the compound gate, #1011). Each cell's ending beat holds that
+  cell's payoffs, with `after_days` for the delayed ones. So a
+  `quest_consequences` row keeps exactly one condition: the conjunction lives
+  once, on the gate, and the DM at the join sees only the route the ledger
+  opened. #835 asked for a conjunction on the consequence row and was closed
+  on 7 Dec 2026 because this composition already says it; adding one would
+  store the same rule in two places.
 - **A payoff can be held instead of fired.** The Advance dialog lets the DM
   untick a consequence before submitting; a held rule still logs its event
   (`held_at` set) but performs nothing, and sits in the beat's Held payoff
@@ -222,7 +236,7 @@ before that. `quests.description`/`.notes` are gone outright; the same prose is
 now the opening beat's `dm_content`/`how_it_plays`, moved once by #793's
 migration and never duplicated again. What belongs to no scene (premise, goals,
 themes, prep) is the quest's own `dm_content` (#1194), which partly reverses
-#793: a session plan's premise has no single beat to live on.
+\#793: a session plan's premise has no single beat to live on.
 
 **Dead residue — all of it swept by #799.** `quests.flow_enabled_at` was
 `NOT NULL DEFAULT now()`, so it was always set: a dead opt-in flag, non-null on
@@ -1156,7 +1170,7 @@ Vue Flow view-model wrappers only.
 | `/quests/:id`               | `QuestDetailView.vue`                           |
 | `/quests/:id/beats/:beatId` | redirects to `/quests/:id?beat=…&open=1`        |
 
-**The Level Plan** (#1021 row 27; canvas *Level Plan*, `https://claude.ai/artifact/VV84bn6q3VdXQPqJezBiwz`, frames 01 to 03, approved 19 Nov 2026) sits above the board for the DM (`QuestLevelPlan` in `components/quests/levels/`). By milestone it shows the last level reached, the next milestone (gilt, with its items, "1 of 2 done" and a meter) and the one after, and the first level nobody has set ("Set one" goes to the Party page's Levels card, the only place milestones are edited); `levelStations` in `lib/quests/levelPlan.ts` picks them. By experience it shows each character toward the next level and what each open quest is worth shared (`questWorths`, rounded down as the database gives it, "brings all to level N" only when it lifts every character). Under the next milestone, `QuestLevelFlags` warns of the prepared fights of its quests (and its objectives' quests) that will be **Trivial**, **Deadly** or beyond at the level the milestone brings (`fightFlags`: the encounter's own rating, `lib/encounters/difficulty`, every character taken at that level; an encounter with no party of its own is judged against the whole party; a finished one is past). Medium and Hard stay quiet. The flags component is mounted only where there is something to check, so its encounter reads happen only then. The strip folds to one line, kept per campaign (`levelPlanFoldedFor` in the quests UI store); on a phone only the next milestone shows, with the later ones behind a link. The maintainer on the warnings: "estimates on quests! I never asked for that but it sure is welcome".
+**The Level Plan** (#1021 row 27; canvas _Level Plan_, `https://claude.ai/artifact/VV84bn6q3VdXQPqJezBiwz`, frames 01 to 03, approved 19 Nov 2026) sits above the board for the DM (`QuestLevelPlan` in `components/quests/levels/`). By milestone it shows the last level reached, the next milestone (gilt, with its items, "1 of 2 done" and a meter) and the one after, and the first level nobody has set ("Set one" goes to the Party page's Levels card, the only place milestones are edited); `levelStations` in `lib/quests/levelPlan.ts` picks them. By experience it shows each character toward the next level and what each open quest is worth shared (`questWorths`, rounded down as the database gives it, "brings all to level N" only when it lifts every character). Under the next milestone, `QuestLevelFlags` warns of the prepared fights of its quests (and its objectives' quests) that will be **Trivial**, **Deadly** or beyond at the level the milestone brings (`fightFlags`: the encounter's own rating, `lib/encounters/difficulty`, every character taken at that level; an encounter with no party of its own is judged against the whole party; a finished one is past). Medium and Hard stay quiet. The flags component is mounted only where there is something to check, so its encounter reads happen only then. The strip folds to one line, kept per campaign (`levelPlanFoldedFor` in the quests UI store); on a phone only the next milestone shows, with the later ones behind a link. The maintainer on the warnings: "estimates on quests! I never asked for that but it sure is welcome".
 
 `/quests/:id` and `/quests/new` are top-level siblings of `/quests`: a quest is a
 full page at every width (see below for why it stopped being a modal on 8 Sep
@@ -1218,8 +1232,8 @@ the total climb. Single sitting, create only: editing an existing tree is a
 different feature (#834's diff surface, not built), and nothing here touches
 runtime, the ledger or an existing quest.
 
-`/quests/:id` is **one screen** (epic #1183, 13 Nov 2026, canvas *Quest One
-Screen*, frames `01 Delta` to `07 Phone`; second pass #1194, 14 Nov 2026, frames
+`/quests/:id` is **one screen** (epic #1183, 13 Nov 2026, canvas _Quest One
+Screen_, frames `01 Delta` to `07 Phone`; second pass #1194, 14 Nov 2026, frames
 `08 Second pass` to `11 Nothing selected: the quest`): the story flow with a
 drawer on its right. There are no tabs. The drawer reads what is selected:
 
@@ -1401,7 +1415,7 @@ notes folded, so the table side never has to leave the beat to find them.
 
 **The route column** (`QuestRouteColumn`, frame `10`): a route says **what the
 party does** (`label`), **what it costs** (`note`, one line) and its **kind**,
-*choice* or *and also* (`parallel`). `label` replaced `thread_label` (#1194): an
+_choice_ or _and also_ (`parallel`). `label` replaced `thread_label` (#1194): an
 "and also" route's label already names the thread it opens, so it is the one
 field. Below them the gate editor, what taking the route does, **Save route**, and
 pinned at the foot **Take this route** and **Delete route**. A route read in a beat's
@@ -2402,9 +2416,9 @@ built — not a reason to build it beside.
 
 ## Design record: the quest model
 
-*These records were the numbered design list in `CLAUDE.md` ("The Design Is The Spec"). The numbers are kept because the records cite each other. `CLAUDE.md` keeps the one-line table that points here.*
+_These records were the numbered design list in `CLAUDE.md` ("The Design Is The Spec"). The numbers are kept because the records cite each other. `CLAUDE.md` keeps the one-line table that points here._
 
-**Design 1.** **The model** is the 14-board canvas — <https://claude.ai/code/artifact/30dd83c5-1688-4848-b168-86e9af9ae34e> — boards `Main` `Today` `Site` `SiteEditor` `Graph` `Runner` `Prep` `Player` `Plan` `Cutover` `Gaps` `DirectionA/B/C`. Its `Main` board still holds: beats are events, objectives are state, a beat raises / achieves / fails / reveals; the dungeon is a place in the Atlas. Its *surface* boards were superseded by the second design. (Content lives in the `appifact-doc` state block, not the DOM: after `Artifact action:"read"`, `json.loads(re.search(r'<script[^>]*id="appifact-doc"[^>]*>(.*?)</script>', html, re.S).group(1))["content"]["files"]`.)
+**Design 1.** **The model** is the 14-board canvas — <https://claude.ai/code/artifact/30dd83c5-1688-4848-b168-86e9af9ae34e> — boards `Main` `Today` `Site` `SiteEditor` `Graph` `Runner` `Prep` `Player` `Plan` `Cutover` `Gaps` `DirectionA/B/C`. Its `Main` board still holds: beats are events, objectives are state, a beat raises / achieves / fails / reveals; the dungeon is a place in the Atlas. Its _surface_ boards were superseded by the second design. (Content lives in the `appifact-doc` state block, not the DOM: after `Artifact action:"read"`, `json.loads(re.search(r'<script[^>]_id="appifact-doc"[^>]_>(.*?)</script>', html, re.S).group(1))["content"]["files"]`.)
 
 ## Design record: the quest surfaces
 
