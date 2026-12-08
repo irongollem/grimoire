@@ -49,12 +49,12 @@ export interface DrainResult {
 }
 
 /**
- * The stem lookup scans every text column, and a call through the API is cut off at 8 seconds (the `authenticator`
- * role's statement_timeout). Measured on production, 9 Dec 2026: about 1.3 s for the scan plus about 42 ms per stem,
- * so 200 stems took 9.7 s and always timed out, while 50 take about 3.4 s and leave room for the database to grow.
- * A plain `LIKE ANY` prefilter was tried and is slower (34 s for 200).
+ * The stem lookup reads every text column once, and a call through the API is cut off at 8 seconds (the
+ * `authenticator` role's statement_timeout). Since `20261208233055` it matches paths by equality, so its cost barely
+ * depends on how many stems it is asked about (52 took 2.1 s on production, 9 Dec 2026); this cap bounds the request,
+ * not the scan. The first version matched a pattern of every stem and timed out past about 50.
  */
-export const IN_USE_CHUNK = 50;
+export const IN_USE_CHUNK = 200;
 
 /** A listing is by prefix, so `u/abc` also lists `u/abcdef.webp`; only the file's own objects count. */
 export function filesOfStem(paths: readonly string[], stem: string): string[] {

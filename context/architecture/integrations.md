@@ -265,7 +265,11 @@ that no row referenced.
   replace that is put back. A due file is deleted only when
   `storage_stems_in_use` finds its stem nowhere in **any** text, JSON or array
   column in `public`, so the answer never depends on the trigger list: a table
-  missing from it can leak a file, never lose one in use. Copies,
+  missing from it can leak a file, never lose one in use. It reads each column
+  once, pulls every path out of it with one fixed pattern and compares each
+  tail of a path (size suffix and extension dropped) to the stems by equality
+  (`20261208233055`); a pattern of every stem, the first version, timed out past
+  about 50 stems on production. Copies,
   customized library clones, Gallery entries and Open Book releases all keep a
   file alive by naming it (so replaced AI art stays while its Gallery entry
   does; deleting the entry releases it). A file signed for upload again after
@@ -280,7 +284,7 @@ that no row referenced.
   would need cross-account reference counting, complicate erasure and the
   storage total, and tell one account whether another holds a file.
 - **A signed-in delete** (`src/lib/storage/release.ts`) calls `storage-release`
-  with the user's token and up to 50 paths of one bucket in the caller's own
+  with the user's token and up to 200 paths of one bucket in the caller's own
   folder. It answers in `in_use` those a row names, queues those signed for
   upload in the last 24 hours (an unsaved form in another tab may hold the same
   content-addressed object; the drain decides once the grace period has

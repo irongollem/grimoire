@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(25);
 
 -- The server half of releasing stored files (#1422, 20261208221812). A row that lets go of a file's URL queues the file;
 -- the nightly `storage-release` drain deletes it only when `storage_stems_in_use` finds it nowhere.
@@ -101,6 +101,23 @@ select results_eq(
   $$ select * from public.storage_stems_in_use(array['u5/eee', 'u5/nobody']) $$,
   $$ values ('u5/eee'::text) $$,
   'a stem named anywhere, even as a bare path, is in use; an unnamed one is not'
+);
+
+-- 9b. A full URL with a host, bucket and size suffix names its stem: that is how nearly every picture is held.
+insert into public.content_sources (key, title, publisher, product_url)
+values ('t1422c', 'Test', 'Test', 'https://cdn.example.test/monster-images/u7/fff_w400.webp');
+select results_eq(
+  $$ select * from public.storage_stems_in_use(array['u7/fff']) $$,
+  $$ values ('u7/fff'::text) $$,
+  'a CDN URL of a size variant keeps its original in use'
+);
+
+-- 9c. A longer name that only starts with the stem is a different file, so it keeps nothing alive.
+insert into public.content_sources (key, title, publisher, product_url)
+values ('t1422d', 'Test', 'Test', 'https://cdn.example.test/monster-images/u8/gggextra.webp');
+select is_empty(
+  $$ select * from public.storage_stems_in_use(array['u8/ggg']) $$,
+  'a name that merely starts with the stem does not keep it in use'
 );
 
 -- 10. A stem that cannot be matched as a literal is kept, never deleted on a guess.
