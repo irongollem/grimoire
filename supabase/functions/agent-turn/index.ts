@@ -53,6 +53,7 @@ import type { Prologue } from "../_shared/agent/prologue.ts";
 import { loadAgentCalibration, loadModelPrice, resolveAgentProvider } from "../_shared/agent/providerIo.ts";
 import { loadLeads } from "./leadsIo.ts";
 import { applyQuestMove, loadQuests } from "./questIo.ts";
+import { loadHooks } from "./hooksIo.ts";
 import { CANON_JUDGE_TIMEOUT_MS, narrationJudgeFor } from "./narrationJudge.ts";
 import { canonStore } from "./canonIo.ts";
 import { EmbeddingProviderConfigError, resolveEmbeddingProvider } from "../_shared/embeddings.ts";
@@ -940,6 +941,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
 
     // Quests: read and written as the caller (the quest functions check the DM); the conversation's own row as the server.
     loadQuests: (campaignId, pressureClockId) => loadQuests(supabase, campaignId, pressureClockId, dateTextFor(rawCampaign)),
+    loadHooks: (campaignId, placeId) => loadHooks(admin, campaignId, placeId),
     applyQuestMove: (ctx, move) => applyQuestMove(supabase, admin, ctx, move),
     // Time moves as the caller (the campaign's own update policy decides who may); the chat line is the server's.
     advanceDate: (campaignId, days) => moveDate("advance_campaign_date", campaignId, days),

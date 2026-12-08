@@ -276,7 +276,9 @@ export type QuestMove =
   | { kind: "pressure"; mode: "start"; questId: string; label: string; segments: number }
   | { kind: "pressure"; mode: "stop" }
   /** Fires a payoff the DM held back (`fire_consequence`); performed with the campaign's date once the turn is kept. */
-  | { kind: "fire"; eventId: string };
+  | { kind: "fire"; eventId: string }
+  /** Opens a thread at the quest's entry beat when the party takes up a hook (`take_up_quest`); the thread is labelled with the quest's title. */
+  | { kind: "open"; questId: string; beatId: string; label: string; reason: string };
 
 export const QUEST_ROUTE_TOOL = "quest_route";
 export const QUEST_BEAT_TOOL = "quest_beat";

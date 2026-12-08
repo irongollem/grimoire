@@ -17,6 +17,8 @@ import type { SceneMemory } from "../_shared/agent/memories.ts";
 import type { InventionRuling, PendingInvention } from "../_shared/agent/invention.ts";
 import { STRIKES_BEFORE_CLOSED, violenceLine } from "../_shared/agent/conduct.ts";
 import type { HandsChange } from "../_shared/agent/hands.ts";
+import type { Hook } from "../_shared/agent/hooks.ts";
+import { OFF_PREP_SENTENCE } from "../_shared/agent/introduce.ts";
 import { describe, expect, it, vi } from "vitest";
 import { beginTurn, handleAgentTurn } from "./handler";
 import { THING_FIRST_TEXT } from "./turnTools";
@@ -233,6 +235,9 @@ interface Harness {
     knownNamesThrow: boolean;
     quests: QuestsInPlay;
     questsThrow: boolean;
+    /** The quests nobody has begun (`hooks.ts`), and a switch that makes reading them fail. */
+    hooks: Hook[];
+    hooksThrow: boolean;
     /** What the party's place has had marked on it, what its characters remember, and whether either read fails. */
     site: SiteState;
     siteThrows: boolean;
@@ -425,6 +430,8 @@ function harness(script: Script = [step(600)]): Harness {
       knownNamesThrow: false,
       quests: NO_QUESTS,
       questsThrow: false,
+      hooks: [],
+      hooksThrow: false,
       site: NO_SITE,
       siteThrows: false,
       sceneMemories: [],
@@ -789,6 +796,10 @@ function harness(script: Script = [step(600)]): Harness {
       h.questLoads.push({ campaignId, pressureClockId });
       if (h.state.questsThrow) throw new Error("db down");
       return h.state.quests;
+    },
+    loadHooks: async () => {
+      if (h.state.hooksThrow) throw new Error("db down");
+      return h.state.hooks;
     },
     loadSiteState: async () => {
       if (h.state.siteThrows) throw new Error("db down");
@@ -1712,9 +1723,18 @@ describe("a character speaks for itself", () => {
     const introduce = (input: Record<string, unknown>): ModelStep =>
       step(10, { blocks: [{ type: "tool_call", id: "i1", name: "introduce", input }], stop: "tool_calls" });
     const floret = { name: "Master Floret", about: "Bought Rosie as a child on the Old Buy-Floor." };
+    // The sitting where the narrator has already asked whether to leave the prepared material and the player said yes.
+    const cleared = (h: Harness) => {
+      h.turns.push(
+        { seq: 1, role: "user", blocks: [{ type: "text", text: "I walk on.", player: { kind: "do", text: "I walk on." } }] },
+        { seq: 2, role: "assistant", blocks: [{ type: "text", text: `The road forks. ${OFF_PREP_SENTENCE}` }] },
+        { seq: 3, role: "user", blocks: [{ type: "text", text: "Yes.", player: { kind: "say", text: "Yes." } }] },
+      );
+    };
 
     it("gets a record once the turn is kept, and the page is told who", async () => {
       const h = harness([introduce(floret), step(10)]);
+      cleared(h);
       await play(h);
       expect(h.introduced.map((i) => i.intro.name)).toEqual(["Master Floret"]);
       expect(h.events.filter((e) => e.type === "introduced")).toEqual([{ type: "introduced", person: { id: "new-1", name: "Master Floret" } }]);
@@ -1723,14 +1743,45 @@ describe("a character speaks for itself", () => {
     // Bug caught: a record written for a turn the player never got to keep, so a retry makes the person twice.
     it("gets no record when the turn is not kept", async () => {
       const h = harness([introduce(floret), step(10)]);
+      cleared(h);
       h.state.saveThrows = true;
       await play(h);
       expect(h.introduced).toEqual([]);
     });
 
+    // Bug caught (#1419 4b): the first invented person of a sitting got a record straight away, so the party was
+    // walked off the prepared material without ever being asked.
+    it("is refused the first time, and the narrator is told to ask the player first", async () => {
+      const h = harness([introduce(floret), step(10)]);
+      await play(h);
+      expect(h.introduced).toEqual([]);
+      const result = h.requests[1].messages.flatMap((m) => m.blocks).find((b) => b.type === "tool_result");
+      expect(result).toMatchObject({ isError: true });
+      expect(JSON.stringify(result)).toContain(OFF_PREP_SENTENCE);
+    });
+
+    // Bug caught: the player's own character's past blocked behind a question, though the player named the person.
+    it("needs no question when the player named them in their message", async () => {
+      const h = harness([introduce(floret), step(10)]);
+      await play(h, { body: { campaignId: CAMPAIGN, message: "I remember master floret, who bought me.", mode: "say" } });
+      expect(h.introduced.map((i) => i.intro.name)).toEqual(["Master Floret"]);
+    });
+
+    // Bug caught: the question asked and answered, and the narrator still refused for the rest of the sitting.
+    it("is made once the player has answered the question, in the turn that follows it", async () => {
+      const h = harness([introduce(floret), step(10)]);
+      h.turns.push(
+        { seq: 1, role: "user", blocks: [{ type: "text", text: "I walk on.", player: { kind: "do", text: "I walk on." } }] },
+        { seq: 2, role: "assistant", blocks: [{ type: "text", text: OFF_PREP_SENTENCE }] },
+      );
+      await play(h, { body: { campaignId: CAMPAIGN, message: "Yes, I venture forth.", mode: "say" } });
+      expect(h.introduced).toHaveLength(1);
+    });
+
     // Bug caught: someone the narrator keeps hidden announced to the player as a person they now know.
     it("is not announced when the player's character does not know of them", async () => {
       const h = harness([introduce({ ...floret, known: false }), step(10)]);
+      cleared(h);
       await play(h);
       expect(h.introduced).toHaveLength(1);
       expect(h.events.some((e) => e.type === "introduced")).toBe(false);
@@ -1756,6 +1807,7 @@ describe("a character speaks for itself", () => {
     // Bug caught: a plan's limit on characters failing the whole turn the player just paid for.
     it("costs the record, never the turn, when it cannot be written", async () => {
       const h = harness([introduce(floret), step(10)]);
+      cleared(h);
       h.state.introduceThrows = true;
       await play(h);
       expect(last(h)).toMatchObject({ type: "done" });
@@ -6012,5 +6064,134 @@ describe("a turn the server owns", () => {
       const h = harness();
       expect(await stopTurn({ userId: DM, sessionId: "not-an-id", deps: stopDeps(h) })).toEqual({ status: 400, error: MESSAGES.badBody });
     });
+  });
+});
+
+// Hooks and take_up_quest (#1419 story 4b): work the campaign has ready that nobody has begun.
+describe("hooks", () => {
+  const BODY = { campaignId: CAMPAIGN, sessionId: SESSION, message: "Maybe I could help with that.", mode: "say" };
+  const RATS = "00000000-0000-4000-8000-000000000b01";
+  const RATS_BEAT = "00000000-0000-4000-8000-000000000b02";
+  const hook = (over: Partial<Hook> = {}): Hook => ({ questId: RATS, title: "HOOK-MARK the rats in the cellar", giver: "Floss", place: "The Inn", placeId: null, entryBeatId: RATS_BEAT, ...over });
+  const take = (id: string): ModelStep =>
+    step(10, { blocks: [{ type: "tool_call", id: "t1", name: "take_up_quest", input: { quest_id: id } }], stop: "tool_calls" });
+  const player = (seq: number, text: string): StoredTurn => ({ seq, role: "user", blocks: [{ type: "text", text, player: { kind: "say", text } }] });
+  const narrator = (seq: number): StoredTurn => ({ seq, role: "assistant", blocks: [{ type: "text", text: "Rain on the roof." }] });
+  const quiet = (h: Harness, turns: number) => {
+    for (let i = 0; i < turns; i++) h.turns.push(player(2 * i + 1, `Turn ${i}.`), narrator(2 * i + 2));
+  };
+
+  // Bug caught: the hooks were read and never shown, so the narrator could not offer work the campaign had ready.
+  it("shows the hooks in the state, after the quests and out of the instructions", async () => {
+    const h = harness();
+    existingSession(h, { at: CELLAR });
+    h.state.hooks = [hook()];
+    await play(h, { body: BODY });
+    expect(h.requests[0].system).not.toContain("HOOK-MARK");
+    const sent = opening(h.requests[0]);
+    expect(sent.indexOf("HOOK-MARK")).toBeGreaterThan(sent.indexOf("## Quests in play"));
+    expect(sent).toContain(`quest id ${RATS}`);
+  });
+
+  // Bug caught: a failed read of the hooks failing the turn the player paid for.
+  it("runs the turn with no hooks section and no tool when the hooks cannot be read", async () => {
+    const h = harness();
+    existingSession(h);
+    h.state.hooks = [hook()];
+    h.state.hooksThrow = true;
+    await play(h, { body: BODY });
+    expect(last(h)).toMatchObject({ type: "done" });
+    expect(opening(h.requests[0])).not.toContain("## Hooks");
+    expect(h.requests[0].tools.map((t) => t.name)).not.toContain("take_up_quest");
+  });
+
+  // Bug caught: the tool offered with nothing to take up, an invitation to invent an id.
+  it("offers take_up_quest only when there is a hook", async () => {
+    const without = harness();
+    existingSession(without);
+    await play(without, { body: BODY });
+    expect(without.requests[0].tools.map((t) => t.name)).not.toContain("take_up_quest");
+    const withHook = harness();
+    existingSession(withHook);
+    withHook.state.hooks = [hook()];
+    await play(withHook, { body: BODY });
+    expect(withHook.requests[0].tools.map((t) => t.name)).toContain("take_up_quest");
+  });
+
+  // Bug caught: the party agreed and no thread ever opened, so the quest stayed unbegun and was offered again.
+  it("opens a thread at the entry beat when the turn is kept, labelled with the quest's title", async () => {
+    const h = harness([take(RATS), step(10)]);
+    existingSession(h);
+    h.state.hooks = [hook()];
+    await play(h, { body: BODY });
+    expect(h.applied.map((a) => a.move)).toEqual([{ kind: "open", questId: RATS, beatId: RATS_BEAT, label: "HOOK-MARK the rats in the cellar", reason: "Taken up at the table" }]);
+  });
+
+  // Bug caught: a quest begun for a turn the player never got to keep.
+  it("opens nothing when the turn is not kept", async () => {
+    const h = harness([take(RATS), step(10)]);
+    existingSession(h);
+    h.state.hooks = [hook()];
+    h.state.conflict = true;
+    await play(h, { body: BODY });
+    expect(h.applied).toEqual([]);
+  });
+
+  // Bug caught: a made-up id opening whatever quest it happened to name, in this or another campaign.
+  it("refuses a quest that is not among the hooks and opens nothing", async () => {
+    const h = harness([take("00000000-0000-4000-8000-000000000bff"), step(10)]);
+    existingSession(h);
+    h.state.hooks = [hook()];
+    await play(h, { body: BODY });
+    expect(h.applied).toEqual([]);
+    const result = h.requests[1].messages.flatMap((m) => m.blocks).find((b) => b.type === "tool_result");
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain("Hooks");
+  });
+
+  // Bug caught: the narrator calling it twice in a reply opened two threads on the one quest.
+  it("opens the thread once when it is called twice for the same quest in one turn", async () => {
+    const twice = step(10, {
+      blocks: [
+        { type: "tool_call", id: "t1", name: "take_up_quest", input: { quest_id: RATS } },
+        { type: "tool_call", id: "t2", name: "take_up_quest", input: { quest_id: RATS } },
+      ],
+      stop: "tool_calls",
+    });
+    const h = harness([twice, step(10)]);
+    existingSession(h);
+    h.state.hooks = [hook()];
+    await play(h, { body: BODY });
+    expect(h.applied.filter((a) => a.move.kind === "open")).toHaveLength(1);
+  });
+
+  // Bug caught: the sitting sat idle for many turns and nothing asked a character to offer the work.
+  it("carries the ruling to offer a hook once three player turns have passed with no quest moving", async () => {
+    const h = harness();
+    existingSession(h);
+    h.state.hooks = [hook()];
+    quiet(h, 3);
+    await play(h, { body: BODY });
+    expect(opening(h.requests[0])).toContain("No quest has moved for 3 turns. Within the next two, let a character here offer one of the Hooks, in their own words.");
+  });
+
+  it("carries no ruling after two quiet turns", async () => {
+    const h = harness();
+    existingSession(h);
+    h.state.hooks = [hook()];
+    quiet(h, 2);
+    await play(h, { body: BODY });
+    expect(opening(h.requests[0])).not.toContain("No quest has moved");
+  });
+
+  // Bug caught: asking characters to offer work while a quest is already running.
+  it("carries no ruling while a quest thread is running", async () => {
+    const h = harness();
+    existingSession(h);
+    h.state.hooks = [hook()];
+    h.state.quests = { threads: [{ questId: "q", questTitle: "Running", threadId: "t", threadLabel: null, beat: null, routes: [], objectives: [], clocks: [], held: [], delayed: [] }], pressure: null };
+    quiet(h, 5);
+    await play(h, { body: BODY });
+    expect(opening(h.requests[0])).not.toContain("No quest has moved");
   });
 });

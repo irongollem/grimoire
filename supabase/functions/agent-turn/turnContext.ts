@@ -9,7 +9,8 @@ import { skySection } from "../_shared/agent/sky.ts";
 import { POSSESSIONS_UNREAD, possessionsSection, type Coins, type Possessions } from "../_shared/agent/hands.ts";
 import { historyFrom, systemWithSummary, type StoredTurn } from "../_shared/agent/transcript.ts";
 import { coinsText, coinValuesOf } from "./handsIo.ts";
-import { characterOf, fightsOf, inventionsOf, memoriesOf, questsOf, recordOf, safely, sceneOf, siteOf, stateFor, systemFor } from "./turnSupport.ts";
+import { hookNudge, quietTurns } from "../_shared/agent/hooks.ts";
+import { characterOf, fightsOf, hooksOf, inventionsOf, memoriesOf, questsOf, recordOf, safely, sceneOf, siteOf, stateFor, systemFor } from "./turnSupport.ts";
 import { assembleScreened } from "./campaignTextScreen.ts";
 import type { TurnScope } from "./turnScope.ts";
 import type { SessionRow } from "./turnTypes.ts";
@@ -33,6 +34,9 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow, pla
   // party moves, and the summary, which only grows, stays last.
   const questState = await questsOf(deps, campaign.id, session.pressure_clock_id);
   const record = await recordOf(deps, campaign.id, scene);
+  // Work nobody has begun, and the ruling to offer it when the sitting has gone quiet. Unreadable quests are not known to be none: no ruling.
+  const hooks = await hooksOf(deps, campaign.id, place);
+  const nudge = hookNudge({ quiet: quietTurns(stored), threadsRunning: questState === null ? null : questState.threads.length, hooks });
   // Where the party stands, and who remembers what: both are state that moves in play, so both go with the scene.
   const site = await siteOf(deps, campaign.id, place);
   const memories = await memoriesOf(deps, campaign.id, scene);
@@ -160,11 +164,11 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow, pla
     io: deps.campaignText,
     assemble: (through) => ({
       system: systemFor({ campaign, character, peoples, world, previously, through }),
-      state: stateFor({ scene, quests: questState, record, fights, fightTurn, possessions, handouts: handoutsText, companions: companionsText, sky, canon: canonHere, today: campaign.today, site, memories, inventions, through }),
+      state: stateFor({ scene, quests: questState, record, hooks, hookNudge: nudge, fights, fightTurn, possessions, handouts: handoutsText, companions: companionsText, sky, canon: canonHere, today: campaign.today, site, memories, inventions, through }),
     }),
   });
   if (anyWithheld) emit({ type: "screened" });
   const system = systemWithSummary(result.system, session.summary);
   const state = result.state;
-  return { acquainted, place, scene, character, stored, lastSeqLoaded, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions };
+  return { acquainted, place, scene, character, stored, lastSeqLoaded, history, questState, hooks, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions };
 }

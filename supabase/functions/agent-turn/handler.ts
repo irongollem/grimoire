@@ -95,7 +95,7 @@ export async function beginTurn(input: {
         claimed = session.id;
         stopWatching = watchForStop({ sessionId: session.id, deps, controller: stopper });
         const ctx = await readTurnContext(scope, session, place);
-        const { acquainted, scene, character, stored, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
+        const { acquainted, scene, character, stored, history, questState, hooks, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
         const fightRunning = fights !== null && fights.fight !== null && fights.fight.phase === "running";
         // The canon's material is read once a turn and shared by the invention check and the narration check. A failed
         // read is forgotten so the next asker may try again.
@@ -146,6 +146,8 @@ export async function beginTurn(input: {
           }),
           filed: fx.filed,
           quests: questState === null ? null : { state: questState, queued: fx.queued },
+          hooks,
+          playerMessage: body.message,
           // A held payoff is fired by the story, not in a round of a fight.
           fireHeld: !fightRunning,
           // A ruling is the story's too: offered only with a character whose invention is waiting, and none is read in a fight (`turnContext.ts`).

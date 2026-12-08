@@ -326,6 +326,18 @@ export async function applyQuestMove(
       if (error) throw error;
       return;
     }
+    case "open": {
+      // The same function the quest screen calls, as the caller: it checks they are the campaign's DM.
+      const { error } = await client.rpc("open_quest_thread", {
+        p_campaign_id: ctx.campaignId,
+        p_quest_id: move.questId,
+        p_beat_id: move.beatId,
+        p_label: move.label,
+        p_reason: move.reason,
+      });
+      if (error) throw error;
+      return;
+    }
     case "pressure": {
       let next: NextPressure = null;
       if (move.mode === "run") next = { clockId: move.clockId, made: false };

@@ -33,6 +33,7 @@ import type { SceneView } from "../_shared/agent/scene.ts";
 import type { RecordedFact, RecordKind } from "../_shared/agent/record.ts";
 import type { DatePoint } from "../_shared/npcAge.ts";
 import type { QuestMove, QuestsInPlay } from "../_shared/agent/quests.ts";
+import type { Hook } from "../_shared/agent/hooks.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
 import type { FightPlan, FightsInView } from "../_shared/agent/fight.ts";
 import type { Statless } from "./fightIo.ts";
@@ -409,6 +410,8 @@ export interface AgentTurnDeps {
   discardFacts(campaignId: string, ids: string[]): Promise<void>;
   /** The quests running in the campaign, what the narrator may mark, and where the pressure clock stands. */
   loadQuests(campaignId: string, pressureClockId: string | null): Promise<QuestsInPlay>;
+  /** The quests nobody has begun, the nearest to the party's place first, at most a handful (`hooksIo.ts`). Throws on a failed read. */
+  loadHooks(campaignId: string, placeId: string | null): Promise<Hook[]>;
   /** What has become true of the party's place and its rooms (explored, cleared, looted, doors found or unlocked). Throws on a failed read. */
   loadSiteState(campaignId: string, locationId: string): Promise<SiteState>;
   /** The newest memories of the characters who are here, as the Narrator is shown them. Throws on a failed read. */

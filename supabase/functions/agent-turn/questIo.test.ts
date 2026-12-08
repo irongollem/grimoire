@@ -143,3 +143,19 @@ describe("applyQuestMove: fire", () => {
     await expect(missing.run).rejects.toThrow("no campaign date");
   });
 });
+
+describe("applyQuestMove: open", () => {
+  // Bug caught: the quest's title sent as the reason (or the beat as the label), so the thread opened with a log line
+  // for a name; and the same function and arguments as the DM's own screen (`beginPrologue`).
+  it("opens the thread at the entry beat, labelled with the title, with the reason written on its log", async () => {
+    const fake = createSupabaseFake();
+    const calls: unknown[] = [];
+    fake.onRpc("open_quest_thread", (args) => {
+      calls.push(args);
+      return null;
+    });
+    const client = fake.client as unknown as SupabaseClient;
+    await applyQuestMove(client, client, { campaignId: C, agentSessionId: "s" }, { kind: "open", questId: ev(1), beatId: ev(2), label: "The rats", reason: "Taken up at the table" });
+    expect(calls).toEqual([{ p_campaign_id: C, p_quest_id: ev(1), p_beat_id: ev(2), p_label: "The rats", p_reason: "Taken up at the table" }]);
+  });
+});

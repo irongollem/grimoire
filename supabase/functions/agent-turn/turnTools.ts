@@ -16,7 +16,9 @@ import { HIT_POINTS_TOOL, HIT_POINTS_TOOL_NAME, hitPointsText, parseHitPointChan
 import { CALL_OFF_FIGHT_TOOL, CALL_OFF_FIGHT_TOOL_NAME, calledOffText, parseCallOff, type CallOffHow } from "../_shared/agent/callOffFight.ts";
 import { cannotAttempt, changedText, FIGHT_CHANGE_TOOL, parseFightChange, type FightChange, type TurnBudget } from "../_shared/agent/fightChange.ts";
 import type { FightState } from "../_shared/agent/fight.ts";
-import { alreadyRecorded, existsText, INTRODUCE_TOOL, INTRODUCE_TOOL_NAME, INTRODUCTIONS_PER_TURN, introducedText, parseIntroduction, type Introduction } from "../_shared/agent/introduce.ts";
+import { alreadyRecorded, existsText, INTRODUCE_TOOL, INTRODUCE_TOOL_NAME, INTRODUCTIONS_PER_TURN, introducedText, offPrepDecision, parseIntroduction, type Introduction } from "../_shared/agent/introduce.ts";
+import type { Hook } from "../_shared/agent/hooks.ts";
+import { planTakeUp, TAKE_UP_QUEST_TOOL, TAKE_UP_QUEST_TOOL_NAME } from "../_shared/agent/takeUpQuest.ts";
 import { GO_TO_TOOL, makeSceneTool } from "../_shared/agent/scene.ts";
 import { HERE_TOOL, HERE_TOOL_NAME, makeHereTool } from "../_shared/agent/here.ts";
 import { parsePassDays, parseTakeDaysBack, PASS_DAYS_TOOL, PASS_DAYS_TOOL_NAME, passedText, TAKE_DAYS_BACK_TOOL, TAKE_DAYS_BACK_TOOL_NAME, takenBackText } from "../_shared/agent/days.ts";
@@ -81,6 +83,10 @@ export interface TurnToolsInput {
    * could not be read: no quest tool is offered then, since its ids could not be checked.
    */
   quests: { state: QuestsInPlay; queued: QuestMove[] } | null;
+  /** The quests nobody has begun, as the state showed them this turn: the only ones `take_up_quest` accepts (`hooks.ts`). */
+  hooks?: readonly Hook[];
+  /** What the player sent this turn: a name in it is the player's own, so the off-prep question is not asked for it (`offPrepDecision`). */
+  playerMessage?: string;
   /** The party at the table, the played character first: what a character that does not know a name is told instead (#1419). */
   party?: readonly PartyFace[];
   /** Which characters already know which party member's name when the turn begins. */
@@ -595,6 +601,11 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     if (!parsed.ok) return { content: parsed.error, isError: true };
     if (introductions >= INTRODUCTIONS_PER_TURN) return { content: `At most ${INTRODUCTIONS_PER_TURN} people get a record in one turn.`, isError: true };
     const existing = alreadyRecorded(parsed.value.name, await deps.findCharacters(campaignId, parsed.value.name));
+    // A new person is made only once the player has agreed to leave the prepared material (`offPrepDecision`).
+    if (existing === null) {
+      const gate = offPrepDecision({ name: parsed.value.name, stored: input.stored, playerMessage: input.playerMessage ?? "" });
+      if (!gate.ok) return { content: gate.error, isError: true };
+    }
     // Someone the table made up itself may be rewritten; a record the DM wrote or edited is theirs.
     if (existing !== null && !(await deps.isTableMadeCharacter(campaignId, existing.id))) return { content: existsText(existing), isError: true };
     const intro = existing === null ? parsed.value : { ...parsed.value, replaces: existing.id };
@@ -708,6 +719,15 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     }
   };
 
+  // The party takes up work the state listed as a Hook; queued with the quest moves and made only if the turn is kept.
+  const takeUpQuest = (toolInput: Record<string, unknown>) => {
+    if (input.quests === null) return { content: "No quest can be taken up now.", isError: true };
+    const planned = planTakeUp(input.hooks ?? [], input.quests.queued, toolInput);
+    if (!planned.ok) return { content: planned.error, isError: true };
+    if (planned.move !== null) input.quests.queued.push(planned.move);
+    return { content: planned.says, isError: false };
+  };
+
   // A payoff the DM held back, fired when the story reaches its moment. Checked against what the turn started with
   // and queued with the quest moves, so it is performed once, and only if the turn is kept.
   const fireConsequence = (toolInput: Record<string, unknown>) => {
@@ -789,7 +809,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
   };
 
   return {
-    tools: [...deps.tools, ...speech.tools, go.tool, ...(startedAt !== null && input.fightRunning !== true ? [HERE_TOOL] : []), record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
+    tools: [...deps.tools, ...speech.tools, go.tool, ...(startedAt !== null && input.fightRunning !== true ? [HERE_TOOL] : []), record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.quests !== null && (input.hooks ?? []).length > 0 ? [TAKE_UP_QUEST_TOOL] : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
     remembered,
     spoke,
     place: () => place,
@@ -817,6 +837,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
       if (input.show && name === SHOW_TOOL_NAME) return show(toolInput);
       if (input.travel && name === TRAVEL_TOOL_NAME) return travel(toolInput);
       if (input.travel && name === ROLL_TABLE_TOOL_NAME) return rollTable(toolInput);
+      if (name === TAKE_UP_QUEST_TOOL_NAME) return Promise.resolve(takeUpQuest(toolInput));
       if (name === FIRE_CONSEQUENCE_TOOL_NAME) return Promise.resolve(fireConsequence(toolInput));
       if (name === RULE_INVENTION_TOOL_NAME) return Promise.resolve(ruleInvention(toolInput));
       if (input.makeMap && name === MAKE_MAP_TOOL.name) return Promise.resolve(makeMap(toolInput));
