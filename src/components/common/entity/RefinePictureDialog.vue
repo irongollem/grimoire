@@ -30,7 +30,7 @@
           :maxlength="MAX_INSTRUCTION_LENGTH"
           placeholder="make the cloak green"
           :disabled="isRefining"
-          @keydown.enter.prevent="run"
+          @keydown.enter="onEnter"
         />
       </label>
 
@@ -70,10 +70,11 @@ import { nearestAiSize } from "@/scriptorium/illuminator/lib/aiPicture";
  * Refine a picture (#278): the DM says what to change, optionally paints where, and the picture comes back with
  * only that change. Hands the stored result to the caller, which decides what a refined picture replaces.
  */
-const { open, pictureUrl, bucket, aiKind, targetId } = defineProps<{
+const { open, pictureUrl, bucket, folderPrefix, aiKind, targetId } = defineProps<{
   open: boolean;
   pictureUrl: string;
   bucket: BucketId;
+  folderPrefix?: string;
   aiKind?: string;
   targetId?: string | null;
 }>();
@@ -94,19 +95,25 @@ const { requireCredits } = useOutOfCredits();
 const cost = computed(() => costFor(naturalSize.value ? nearestAiSize(naturalSize.value.width, naturalSize.value.height) : "1024x1024"));
 const canRefine = computed(() => instruction.value.trim().length > 0 && !isRefining.value && !!naturalSize.value);
 
-// A different picture is a different job: the old words and the old error do not carry over.
-watch(
-  () => pictureUrl,
-  () => {
-    instruction.value = "";
-    error.value = null;
-    naturalSize.value = null;
-  },
-);
+// A different picture, or a closed dialog, is a different job: the old words and the old error do not carry over.
+// The painted area cannot carry over either, because the modal unmounts its canvas on close; keeping the words
+// without the paint would send them unmasked, to a picture the DM had limited.
+watch([() => open, () => pictureUrl], () => {
+  instruction.value = "";
+  error.value = null;
+  naturalSize.value = null;
+});
 
 function onClose() {
   if (isRefining.value) return;
   emit("close");
+}
+
+// Enter that confirms an IME candidate (Japanese, Chinese, Korean input) is not a request to spend credits.
+function onEnter(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  event.preventDefault();
+  void run();
 }
 
 async function run() {
@@ -117,6 +124,7 @@ async function run() {
     instruction: instruction.value,
     brush: canvas.value?.selection() ?? null,
     bucket,
+    folderPrefix,
     aiKind,
     targetId,
   });

@@ -31,3 +31,26 @@ describe("useImageUpload maxPx", () => {
     expect(toWebP.mock.calls[0][1]).toBeUndefined();
   });
 });
+
+describe("useImageUpload folderPrefix", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    toWebP.mockReset().mockResolvedValue(new File(["x"], "a.webp", { type: "image/webp" }));
+    uploadWithVariants.mockReset().mockResolvedValue("https://cdn/x.webp");
+  });
+
+  // Bug: an admin's AI art for a library monster landed under the admin's own uuid, so the canonical URL
+  // belonged to one account (CLAUDE.md, Storage Path Convention).
+  it("stores under the prefix the caller names, read when the upload runs", async () => {
+    let prefix: string | undefined = undefined;
+    const { upload } = useImageUpload("monster-images", { folderPrefix: () => prefix });
+    prefix = "srd";
+    await upload(new File(["y"], "m.png"));
+    expect(uploadWithVariants.mock.calls[0][0].folderPrefix).toBe("srd");
+  });
+
+  it("names the prefixed path itself for a bucket without variants", async () => {
+    await useImageUpload("asset-images", { folderPrefix: "srd" }).upload(new File(["y"], "m.png"));
+    expect(uploadWithVariants.mock.calls[0][0].path).toMatch(/^srd\/[0-9a-f-]+\.webp$/);
+  });
+});

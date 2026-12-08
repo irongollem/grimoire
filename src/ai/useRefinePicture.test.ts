@@ -5,13 +5,22 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   log: vi.fn(),
   ack: vi.fn(),
-  buildMask: vi.fn(),
+  prepare: vi.fn(),
+  crop: vi.fn(),
+  imageUpload: vi.fn(),
+  stopQuotes: vi.fn(),
   campaign: { isAiEnabled: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
 }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
-vi.mock("@/composables/useImageUpload", () => ({ useImageUpload: () => ({ upload: mocks.upload }) }));
+vi.mock("@/composables/useImageUpload", () => ({
+  useImageUpload: (...args: unknown[]) => {
+    mocks.imageUpload(...args);
+    return { upload: mocks.upload };
+  },
+}));
+vi.mock("@/ai/aiGenerationState", () => ({ startAiQuotes: () => {}, stopAiQuotes: mocks.stopQuotes }));
 vi.mock("@/composables/ai/useImageGenerationLog", async (orig) => ({
   ...(await orig<typeof import("@/composables/ai/useImageGenerationLog")>()),
   useImageGenerationLog: () => ({ logImageGeneration: mocks.log }),
@@ -20,31 +29,36 @@ vi.mock("@/composables/ai/useLikenessGate", () => ({ useLikenessGate: () => ({ e
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: (_k: string) => 50 }) }));
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
 vi.mock("@/lib/loadPicture", () => ({ loadPicture: async () => ({}) }));
-vi.mock("@/scriptorium/illuminator/lib/aiPictureCanvas", () => ({
-  preparePicture: async () => ({ image: new Blob(["png"]), size: "1024x1024" }),
-}));
 vi.mock("@/lib/blobToBase64", () => ({ blobToBase64: async () => "B64" }));
-vi.mock("@/ai/refineMask", async (orig) => ({
-  ...(await orig<typeof import("@/ai/refineMask")>()),
-  buildRefineMask: mocks.buildMask,
+vi.mock("@/ai/refineCanvas", async (orig) => ({
+  ...(await orig<typeof import("@/ai/refineCanvas")>()),
+  prepareRefine: mocks.prepare,
+  cropToPicture: mocks.crop,
 }));
 
 import { useRefinePicture, useRefinePictureCost } from "./useRefinePicture";
 
 const PAINTED = { brush: { data: new Uint8ClampedArray([0, 0, 0, 255]), width: 1, height: 1 } };
 const BLANK = { brush: { data: new Uint8ClampedArray([0, 0, 0, 0]), width: 1, height: 1 } };
+const LAYOUT = { size: "1536x1024", canvas: { width: 1536, height: 1024 }, picture: { x: 85, y: 0, width: 1365, height: 1024 } };
 const base = { pictureUrl: "https://cdn/a.webp", instruction: "make the cloak green", bucket: "monster-images" as const };
 
 describe("useRefinePicture", () => {
   beforeEach(() => {
-    for (const m of [mocks.invoke, mocks.upload, mocks.log, mocks.ack, mocks.buildMask]) m.mockReset();
+    for (const m of [mocks.invoke, mocks.upload, mocks.log, mocks.ack, mocks.prepare, mocks.crop, mocks.imageUpload, mocks.stopQuotes]) {
+      m.mockReset();
+    }
     mocks.campaign.isAiEnabled = true;
     mocks.campaign.activeCampaign = { id: "campaign-1" };
     mocks.ack.mockResolvedValue(true);
     mocks.invoke.mockResolvedValue({ data: { image_b64: btoa("webp") }, error: null });
     mocks.upload.mockResolvedValue("https://cdn/new.webp");
-    mocks.buildMask.mockResolvedValue(new Blob(["mask"]));
-    vi.stubGlobal("createImageBitmap", async () => ({ width: 512, height: 512, close: () => {} }));
+    mocks.prepare.mockImplementation(async (_source: unknown, brush: unknown) => ({
+      image: new Blob(["png"]),
+      mask: brush ? new Blob(["mask"]) : null,
+      layout: LAYOUT,
+    }));
+    mocks.crop.mockResolvedValue(new Blob(["cropped"], { type: "image/webp" }));
   });
 
   it("returns null with no error and sends nothing when the DM declines the likeness notice", async () => {
@@ -53,6 +67,8 @@ describe("useRefinePicture", () => {
     expect(await refine(base)).toBeNull();
     expect(error.value).toBeNull();
     expect(mocks.invoke).not.toHaveBeenCalled();
+    // Bug: the shared loading line was stopped by a run that never started it, freezing another generator's.
+    expect(mocks.stopQuotes).not.toHaveBeenCalled();
   });
 
   it("refuses a blank instruction before the likeness notice or any request, so nobody pays for an empty edit", async () => {
@@ -84,16 +100,31 @@ describe("useRefinePicture", () => {
     await refine({ ...base, instruction: "  make the cloak green  ", brush: BLANK });
     const body = mocks.invoke.mock.calls[0][1].body;
     expect(mocks.invoke.mock.calls[0][0]).toBe("refine-picture");
-    expect(body).toMatchObject({ campaign_id: "campaign-1", size: "1024x1024", instruction: "make the cloak green" });
+    expect(body).toMatchObject({ campaign_id: "campaign-1", size: "1536x1024", instruction: "make the cloak green" });
+    expect(mocks.prepare.mock.calls[0][1]).toBeNull();
     expect(body.mask_b64).toBeUndefined();
-    expect(mocks.buildMask).not.toHaveBeenCalled();
   });
 
-  it("sends a mask sized to the prepared picture when an area was painted", async () => {
+  it("prepares the painted brush and sends its mask when an area was painted", async () => {
     const { refine } = useRefinePicture();
     await refine({ ...base, brush: PAINTED });
-    expect(mocks.buildMask).toHaveBeenCalledWith(PAINTED.brush, { width: 512, height: 512 });
+    expect(mocks.prepare.mock.calls[0][1]).toBe(PAINTED.brush);
     expect(mocks.invoke.mock.calls[0][1].body.mask_b64).toBe("B64");
+  });
+
+  // Bug: the model's oblong was stored as returned, so a 4:3 picture came back 3:2.
+  it("crops the result back to the picture's own region before it is stored", async () => {
+    const { refine } = useRefinePicture();
+    await refine(base);
+    expect(mocks.crop.mock.calls[0][1]).toBe(LAYOUT);
+    expect(await (mocks.upload.mock.calls[0][0] as File).text()).toBe("cropped");
+  });
+
+  // Bug: the admin's refine of library art was stored under the admin's own uuid instead of srd/.
+  it("uploads under the folder prefix the picture block names", async () => {
+    const { refine } = useRefinePicture();
+    await refine({ ...base, folderPrefix: "srd" });
+    expect(mocks.imageUpload).toHaveBeenCalledWith("monster-images", { folderPrefix: "srd" });
   });
 
   it("uploads to the entity bucket, logs a Gallery row for a Gallery kind and returns the url", async () => {
@@ -101,7 +132,7 @@ describe("useRefinePicture", () => {
     const url = await refine({ ...base, aiKind: "npc_portrait", targetId: "n1" });
     expect(url).toBe("https://cdn/new.webp");
     expect(mocks.log).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "npc_portrait", imageUrl: url, targetId: "n1", prompt: "make the cloak green", size: "1024x1024" }),
+      expect.objectContaining({ kind: "npc_portrait", imageUrl: url, targetId: "n1", prompt: "make the cloak green", size: "1536x1024" }),
     );
   });
 

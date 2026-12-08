@@ -6,5 +6,5 @@
 -- the other single OpenAI image edits (`entity_cutout`, `illuminate_picture`): 50 credits before the provider and
 -- size multipliers. No quality tier, so it renders at the provider's own default until an admin sets one.
 insert into public.ai_generation_credit_costs (generation_type, label, credit_cost, sort_order, image_quality_tier)
-values ('entity_refine', 'Refine picture (AI)', 50.00, 16, null)
+values ('entity_refine', 'Refine picture (AI)', 50.00, 15, null)
 on conflict (generation_type) do nothing;

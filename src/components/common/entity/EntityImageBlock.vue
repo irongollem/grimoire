@@ -109,6 +109,7 @@
       :open="refineOpen"
       :picture-url="modelValue"
       :bucket="bucket"
+      :folder-prefix="folderPrefix"
       :ai-kind="aiKind"
       :target-id="aiTargetId"
       @close="refineOpen = false"
@@ -149,6 +150,7 @@ export interface ImageVariant {
 const {
   modelValue,
   bucket,
+  folderPrefix,
   disabled = false,
   aiKind,
   aiContext,
@@ -213,7 +215,7 @@ watch(
 );
 
 const campaign = useCampaignStore();
-const { isGenerating, error, generate } = useEntityImageGeneration(bucket);
+const { isGenerating, error, generate } = useEntityImageGeneration(bucket, () => folderPrefix);
 
 // Entity portraits (generate-entity-image) run on the campaign's resolved image provider at 1024×1536 (portrait → 1.5× cost).
 const { costOf } = useAiCredits();

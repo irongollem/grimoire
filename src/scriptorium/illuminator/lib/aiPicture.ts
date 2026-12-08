@@ -70,3 +70,39 @@ export function extendLayout(natural: { width: number; height: number }, edge: P
   const y = edge === "bottom" ? 0 : edge === "top" ? canvas.height - height : 0;
   return { size, canvas, picture: { x, y, width, height } };
 }
+
+export interface RefineLayout {
+  size: AiSize;
+  /** The canvas sent: the oblong's shape, its long edge at the edge asked for. */
+  canvas: { width: number; height: number };
+  /** Where the whole picture sits on it, centred; outside it is padding the result is cropped back from. */
+  picture: Box;
+}
+
+/**
+ * Where a picture goes to be refined (#278). The model answers in one of three oblongs whatever shape it is
+ * sent, so a 4:3 picture sent as it is came back 3:2, squashed or reframed. Instead it is letterboxed: fitted
+ * whole into the nearest oblong, centred, so the result can be cropped back to exactly the picture's shape.
+ * Under 4 px of padding is nothing, and the picture then fills the canvas.
+ */
+export function refineLayout(natural: { width: number; height: number }, maxEdge: number = MAX_SEND_EDGE): RefineLayout {
+  const size = nearestAiSize(natural.width, natural.height);
+  const oblong = dimensionsOf(size);
+  const k = maxEdge / Math.max(oblong.width, oblong.height);
+  const canvas = { width: Math.round(oblong.width * k), height: Math.round(oblong.height * k) };
+  const fit = Math.min(canvas.width / natural.width, canvas.height / natural.height);
+  let width = Math.round(natural.width * fit);
+  let height = Math.round(natural.height * fit);
+  if (canvas.width - width < 4 && canvas.height - height < 4) {
+    width = canvas.width;
+    height = canvas.height;
+  }
+  const x = Math.floor((canvas.width - width) / 2);
+  const y = Math.floor((canvas.height - height) / 2);
+  return { size, canvas, picture: { x, y, width, height } };
+}
+
+/** Whether a refine layout has padding to crop away, which also means a mask must keep the padding. */
+export function isLetterboxed(layout: RefineLayout): boolean {
+  return layout.picture.width !== layout.canvas.width || layout.picture.height !== layout.canvas.height;
+}

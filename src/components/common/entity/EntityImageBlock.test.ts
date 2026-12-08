@@ -18,12 +18,16 @@ vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => campaignMock,
 }));
 const imageGenerateMock = vi.fn();
+const generationFolder = vi.hoisted(() => ({ read: null as null | (() => string | undefined) }));
 vi.mock("@/ai/useEntityImageGeneration", () => ({
-  useEntityImageGeneration: () => ({
-    isGenerating: { value: false },
-    error: { value: null },
-    generate: imageGenerateMock,
-  }),
+  useEntityImageGeneration: (_bucket: string, folderPrefix?: () => string | undefined) => {
+    generationFolder.read = folderPrefix ?? null;
+    return {
+      isGenerating: { value: false },
+      error: { value: null },
+      generate: imageGenerateMock,
+    };
+  },
 }));
 const cutoutGenerateMock = vi.fn();
 vi.mock("@/ai/useCutoutGeneration", () => ({
@@ -341,5 +345,12 @@ describe("EntityImageBlock — Refine (#278)", () => {
     await flushPromises();
     expect(wrapper.emitted("update:modelValue")).toEqual([["https://cdn.test/refined.webp"]]);
     expect(wrapper.emitted("update:focalPoint")).toBeUndefined();
+  });
+
+  // Bug: the admin's AI art for a library monster or spell was stored under the admin's own uuid, not srd/.
+  it("hands its folder prefix to both Generate and Refine, so library art stays under srd/", () => {
+    const wrapper = mountBlock({ ...refineProps, folderPrefix: "srd" });
+    expect(generationFolder.read?.()).toBe("srd");
+    expect(wrapper.findComponent(RefinePictureDialog).props("folderPrefix")).toBe("srd");
   });
 });

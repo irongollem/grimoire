@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-// buildRefineMask paints on a canvas, which the test DOM does not have, so only the pure part is tested here.
-// Its output was checked in a real browser (8 Dec 2026): a 100x50 layer painted on its left half became a 200x100
-// PNG, alpha 0 under the paint and 255 elsewhere.
-import { hasPaintedArea } from "./refineMask";
+// prepareRefine and cropToPicture paint on a canvas, which the test DOM does not have, so only the pure part is
+// tested here; their geometry is refineLayout's, tested in aiPicture.test.ts. The output was checked in a real
+// browser (8 Dec 2026).
+import { hasPaintedArea } from "./refineCanvas";
 
 function layer(alphas: number[]) {
   const data = new Uint8ClampedArray(alphas.length * 4);

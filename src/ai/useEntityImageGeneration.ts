@@ -1,5 +1,5 @@
 import type { BucketId } from "@/lib/storage";
-import { ref } from "vue";
+import { ref, type MaybeRefOrGetter } from "vue";
 import { useCampaignStore } from "@/stores/campaign";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { supabase } from "@/lib/supabase";
@@ -42,11 +42,11 @@ export interface GenerateEntityImageOptions {
  * and the public URL is returned for the caller to persist.
  *
  * `bucketId` is the storage bucket *id* (e.g. "monster-images") — the same value
- * EntityImageBlock already passes to ImageUpload.
+ * EntityImageBlock already passes to ImageUpload; `folderPrefix` the same prefix ("srd" for the admin's library art).
  */
-export function useEntityImageGeneration(bucketId: BucketId) {
+export function useEntityImageGeneration(bucketId: BucketId, folderPrefix?: MaybeRefOrGetter<string | undefined>) {
   const campaign = useCampaignStore();
-  const { upload } = useImageUpload(bucketId);
+  const { upload } = useImageUpload(bucketId, { folderPrefix });
   const { logImageGeneration } = useImageGenerationLog();
 
   const isGenerating = ref(false);

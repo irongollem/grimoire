@@ -5,14 +5,13 @@ import type { BucketId } from "@/lib/storage";
 import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
 import { wholeCredits } from "@edge-shared/credit-math.ts";
 import { startAiQuotes, stopAiQuotes } from "@/ai/aiGenerationState";
-import { buildRefineMask, hasPaintedArea, type RefineSelection } from "@/ai/refineMask";
+import { cropToPicture, hasPaintedArea, prepareRefine, type RefineSelection } from "@/ai/refineCanvas";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useLikenessGate } from "@/composables/ai/useLikenessGate";
 import { useProviderConfig } from "@/composables/ai/useProviderConfig";
 import { IMAGE_GEN_KINDS, useImageGenerationLog, type ImageGenKind } from "@/composables/ai/useImageGenerationLog";
 import { useImageUpload } from "@/composables/useImageUpload";
 import type { AiSize } from "@/scriptorium/illuminator/lib/aiPicture";
-import { preparePicture } from "@/scriptorium/illuminator/lib/aiPictureCanvas";
 import { loadPicture } from "@/lib/loadPicture";
 import { blobToBase64 } from "@/lib/blobToBase64";
 
@@ -25,6 +24,8 @@ export interface RefineOptions {
   /** What the DM painted, or null/absent to let the change go anywhere. */
   brush?: RefineSelection | null;
   bucket: BucketId;
+  /** The storage folder in place of the user id ("srd" for the admin's library art), as the picture block has it. */
+  folderPrefix?: string;
   /** The block's Gallery kind; a row is logged only when it is one of the Gallery's kinds. */
   aiKind?: string;
   targetId?: string | null;
@@ -80,25 +81,22 @@ export function useRefinePicture() {
     // Claimed before the first await: a second click while the likeness notice is open must not start a second run.
     isRefining.value = true;
     error.value = null;
+    // The loading quotes are one shared rotation: stop them only if this run started them, or a decline here
+    // freezes another generator's line.
+    let quoting = false;
     try {
       if (!(await likeness.ensureLikenessAck())) return null;
       startAiQuotes("image");
+      quoting = true;
       const source = await loadPicture(opts.pictureUrl);
-      const prepared = await preparePicture(source);
+      const prepared = await prepareRefine(source, hasPaintedArea(opts.brush) ? opts.brush.brush : null);
       const body: Record<string, string> = {
         campaign_id: campaignId,
-        size: prepared.size,
+        size: prepared.layout.size,
         image_b64: await blobToBase64(prepared.image),
         instruction,
       };
-      if (hasPaintedArea(opts.brush)) {
-        // The mask must match the sent picture's pixels, which preparePicture may have shrunk.
-        const sent = await createImageBitmap(prepared.image);
-        const sentSize = { width: sent.width, height: sent.height };
-        sent.close();
-        const mask = await buildRefineMask(opts.brush.brush, sentSize);
-        body.mask_b64 = await blobToBase64(mask);
-      }
+      if (prepared.mask) body.mask_b64 = await blobToBase64(prepared.mask);
 
       const { data, error: fnError } = await supabase.functions.invoke("refine-picture", { body });
       if (fnError) throw new Error(await edgeErrorMessage(fnError));
@@ -108,8 +106,9 @@ export function useRefinePicture() {
 
       // refine-picture is OpenAI-only and always asks for webp, so the bytes are reliably webp.
       const bytes = Uint8Array.from(atob(res.image_b64), (c) => c.charCodeAt(0));
-      const file = new File([bytes], "refined.webp", { type: "image/webp" });
-      const { upload } = useImageUpload(opts.bucket);
+      const refined = await cropToPicture(new Blob([bytes], { type: "image/webp" }), prepared.layout);
+      const file = new File([refined], "refined.webp", { type: "image/webp" });
+      const { upload } = useImageUpload(opts.bucket, { folderPrefix: opts.folderPrefix });
       const url = await upload(file);
       if (!url) throw new Error("Failed to upload the refined picture.");
 
@@ -119,7 +118,7 @@ export function useRefinePicture() {
           imageUrl: url,
           targetId: opts.targetId ?? null,
           prompt: instruction,
-          size: prepared.size,
+          size: prepared.layout.size,
           provider: "openai",
         });
       }
@@ -129,7 +128,7 @@ export function useRefinePicture() {
       return null;
     } finally {
       isRefining.value = false;
-      stopAiQuotes();
+      if (quoting) stopAiQuotes();
     }
   }
 

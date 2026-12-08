@@ -7,7 +7,7 @@ import { embedXmpInWebp, readXmpFromWebp } from "@edge-shared/provenance/embed.t
 import { MAX_SEND_EDGE, dimensionsOf, nearestAiSize, sendDimensions, type AiSize, type ExtendLayout } from "./aiPicture";
 
 /** Decoded, a PNG over this does not fit the server's 6 MB limit once base64 is counted in; shrink and retry. */
-const MAX_PNG_BYTES = 5.5 * 1024 * 1024;
+export const MAX_PNG_BYTES = 5.5 * 1024 * 1024;
 const RESULT_QUALITY = 0.92;
 
 type Source = HTMLImageElement | ImageBitmap;
@@ -73,8 +73,6 @@ export async function prepareExtend(source: Source, layout: ExtendLayout): Promi
  * from the result and put back.
  */
 export async function restoreOriginal(result: Blob, source: Source, layout: ExtendLayout): Promise<Blob> {
-  const bytes = new Uint8Array(await result.arrayBuffer());
-  const mark = readXmpFromWebp(bytes);
   const { width, height } = dimensionsOf(layout.size);
   const { canvas, ctx } = canvasOf(width, height);
   const bitmap = await createImageBitmap(result);
@@ -82,6 +80,15 @@ export async function restoreOriginal(result: Blob, source: Source, layout: Exte
   bitmap.close();
   const { x, y, width: pw, height: ph } = layout.picture;
   ctx.drawImage(source, x, y, pw, ph);
+  return encodeKeepingMark(canvas, result);
+}
+
+/**
+ * A canvas drawn from a server result, encoded as webp with the result's AI mark put back: re-encoding drops the
+ * XMP packet the server embedded, and an AI picture must not lose its disclosure on the way to storage.
+ */
+export async function encodeKeepingMark(canvas: HTMLCanvasElement, markedResult: Blob): Promise<Blob> {
+  const mark = readXmpFromWebp(new Uint8Array(await markedResult.arrayBuffer()));
   const out = await encodeWebp(canvas, RESULT_QUALITY);
   if (!mark) return out;
   return new Blob([new Uint8Array(embedXmpInWebp(new Uint8Array(await out.arrayBuffer()), mark))], { type: "image/webp" });

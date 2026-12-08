@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { ref, toValue, type MaybeRefOrGetter } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import { toWebP } from "@/lib/mediaConvert";
 import {
@@ -85,10 +85,15 @@ export function cleanupRemovedRichTextImages(
  *   const { isUploading, upload } = useImageUpload('asset-images')
  *   const url = await upload(file)   // returns public URL or null on error
  *
- * The file is stored at: {bucket}/{user_id}/{uuid}.webp
+ * The file is stored at: {bucket}/{user_id}/{uuid}.webp, or under `options.folderPrefix` in place of the user id
+ * ("srd" for the admin's canonical library art: never store canonical art under a user UUID). The prefix is read
+ * at upload time, so a getter follows a prop.
  * All images are converted to WebP before upload (max 1920px unless `options.maxPx` says otherwise, 85% quality).
  */
-export function useImageUpload(bucket: BucketId, options: { maxPx?: number } = {}) {
+export function useImageUpload(
+  bucket: BucketId,
+  options: { maxPx?: number; folderPrefix?: MaybeRefOrGetter<string | undefined> } = {},
+) {
   const auth = useAuthStore();
   const isUploading = ref(false);
   const uploadError = ref<string | null>(null);
@@ -104,9 +109,16 @@ export function useImageUpload(bucket: BucketId, options: { maxPx?: number } = {
     try {
       const webpFile = await toWebP(file, options.maxPx);
       const cfg = BUCKETS[key];
+      const folderPrefix = toValue(options.folderPrefix);
       const url = cfg.generateVariants
-        ? await uploadWithVariants({ bucket: key, userId: auth.user.id, blob: webpFile })
-        : await uploadToBucket({ bucket: key, userId: auth.user.id, blob: webpFile, contentType: webpFile.type });
+        ? await uploadWithVariants({ bucket: key, userId: auth.user.id, blob: webpFile, folderPrefix })
+        : await uploadToBucket({
+            bucket: key,
+            userId: auth.user.id,
+            blob: webpFile,
+            contentType: webpFile.type,
+            path: folderPrefix ? `${folderPrefix}/${crypto.randomUUID()}.webp` : undefined,
+          });
       if (!url) uploadError.value = "Upload failed";
       return url;
     } catch (e) {
