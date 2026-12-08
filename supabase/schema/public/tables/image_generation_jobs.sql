@@ -64,6 +64,11 @@ ALTER TABLE ONLY public.image_generation_jobs
     ADD CONSTRAINT image_generation_jobs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: image_generation_jobs image_generation_jobs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER image_generation_jobs_release_files AFTER DELETE OR UPDATE ON public.image_generation_jobs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: image_generation_jobs image_generation_jobs_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER image_generation_jobs_updated_at BEFORE UPDATE ON public.image_generation_jobs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

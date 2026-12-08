@@ -27,6 +27,11 @@ ALTER TABLE ONLY public.content_sources
     ADD CONSTRAINT content_sources_pkey PRIMARY KEY (key);
 
 --
+-- Name: content_sources content_sources_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER content_sources_release_files AFTER DELETE OR UPDATE ON public.content_sources FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: content_sources content_sources_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER content_sources_updated_at BEFORE UPDATE ON public.content_sources FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

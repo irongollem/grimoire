@@ -94,6 +94,11 @@ CREATE TRIGGER factions_guard_content_author BEFORE UPDATE ON public.factions FO
 CREATE TRIGGER factions_guard_demo_source BEFORE INSERT OR UPDATE ON public.factions FOR EACH ROW EXECUTE FUNCTION public.guard_demo_source();
 
 --
+-- Name: factions factions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER factions_release_files AFTER DELETE OR UPDATE ON public.factions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: factions factions_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER factions_signal_delete AFTER DELETE ON public.factions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

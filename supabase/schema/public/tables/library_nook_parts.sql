@@ -38,6 +38,11 @@ ALTER TABLE ONLY public.library_nook_parts
     ADD CONSTRAINT library_nook_parts_source_fkey FOREIGN KEY (source) REFERENCES public.content_sources(key);
 
 --
+-- Name: library_nook_parts library_nook_parts_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_nook_parts_release_files AFTER DELETE OR UPDATE ON public.library_nook_parts FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_nook_parts library_nook_parts_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_nook_parts_updated_at BEFORE UPDATE ON public.library_nook_parts FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

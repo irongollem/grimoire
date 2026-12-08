@@ -63,6 +63,11 @@ ALTER TABLE ONLY public.player_journal_entries
     ADD CONSTRAINT player_journal_entries_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: player_journal_entries player_journal_entries_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER player_journal_entries_release_files AFTER DELETE OR UPDATE ON public.player_journal_entries FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: player_journal_entries player_journal_entries_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER player_journal_entries_signal_delete AFTER DELETE ON public.player_journal_entries REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

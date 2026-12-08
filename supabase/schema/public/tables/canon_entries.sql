@@ -207,6 +207,11 @@ CREATE TRIGGER canon_entries_record_reveals_insert AFTER INSERT ON public.canon_
 CREATE TRIGGER canon_entries_record_reveals_update AFTER UPDATE OF audience, audience_members, revealed_at, knowledge ON public.canon_entries FOR EACH ROW WHEN (((new.part = ANY (ARRAY['secret'::text, 'truth'::text, 'lore'::text])) AND ((new.audience IS DISTINCT FROM old.audience) OR (new.audience_members IS DISTINCT FROM old.audience_members) OR (new.revealed_at IS DISTINCT FROM old.revealed_at) OR (new.knowledge IS DISTINCT FROM old.knowledge)))) EXECUTE FUNCTION private.record_canon_entry_reveals();
 
 --
+-- Name: canon_entries canon_entries_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_entries_release_files AFTER DELETE OR UPDATE ON public.canon_entries FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_entries canon_entries_server_clock; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_entries_server_clock BEFORE UPDATE OF revealed_at ON public.canon_entries FOR EACH ROW WHEN ((new.revealed_at IS DISTINCT FROM old.revealed_at)) EXECUTE FUNCTION private.keep_moment_server_side('revealed_at');

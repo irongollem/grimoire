@@ -63,6 +63,11 @@ CREATE INDEX sound_library_collection_idx ON public.sound_library USING btree (c
 CREATE INDEX sound_library_tags_idx ON public.sound_library USING gin (tags);
 
 --
+-- Name: sound_library sound_library_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER sound_library_release_files AFTER DELETE OR UPDATE ON public.sound_library FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: sound_library sound_library_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER sound_library_updated_at BEFORE UPDATE ON public.sound_library FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

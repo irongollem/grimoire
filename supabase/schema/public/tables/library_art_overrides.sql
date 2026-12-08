@@ -35,6 +35,11 @@ ALTER TABLE ONLY public.library_art_overrides
     ADD CONSTRAINT library_art_overrides_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: library_art_overrides library_art_overrides_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_art_overrides_release_files AFTER DELETE OR UPDATE ON public.library_art_overrides FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_art_overrides library_art_overrides_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_art_overrides_updated_at BEFORE UPDATE ON public.library_art_overrides FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

@@ -16611,6 +16611,13 @@ export type Database = {
           message_id: string
         }[]
       }
+      due_storage_releases: {
+        Args: { p_grace: string; p_limit: number }
+        Returns: {
+          bucket: string
+          stem: string
+        }[]
+      }
       edit_memorial_account: {
         Args: {
           p_account?: string
@@ -18492,6 +18499,10 @@ export type Database = {
           free_left: number
         }[]
       }
+      settle_storage_releases: {
+        Args: { p_before: string; p_bucket: string; p_stems: string[] }
+        Returns: undefined
+      }
       share_handout: {
         Args: {
           p_document_id: string
@@ -18594,6 +18605,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      storage_stems_in_use: { Args: { p_stems: string[] }; Returns: string[] }
       subclass_feature_map: {
         Args: {
           p_row: Database["public"]["Tables"]["character_classes"]["Row"]

@@ -31,6 +31,11 @@ ALTER TABLE ONLY public.class_spellcasting_policies
     ADD CONSTRAINT class_spellcasting_policies_pkey PRIMARY KEY (ruleset, class_name);
 
 --
+-- Name: class_spellcasting_policies class_spellcasting_policies_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER class_spellcasting_policies_release_files AFTER DELETE OR UPDATE ON public.class_spellcasting_policies FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: class_spellcasting_policies; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.class_spellcasting_policies ENABLE ROW LEVEL SECURITY;

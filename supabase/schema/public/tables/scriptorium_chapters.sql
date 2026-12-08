@@ -46,6 +46,11 @@ ALTER TABLE ONLY public.scriptorium_chapters
 CREATE TRIGGER scriptorium_chapters_keep_one AFTER DELETE ON public.scriptorium_chapters REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION private.keep_one_chapter();
 
 --
+-- Name: scriptorium_chapters scriptorium_chapters_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER scriptorium_chapters_release_files AFTER DELETE OR UPDATE ON public.scriptorium_chapters FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: scriptorium_chapters scriptorium_chapters_touch_book_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER scriptorium_chapters_touch_book_delete AFTER DELETE ON public.scriptorium_chapters REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION private.touch_book_from_chapters();

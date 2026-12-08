@@ -172,6 +172,11 @@ CREATE TRIGGER locations_record_npc_reveals AFTER UPDATE OF is_npcs_shared, audi
 CREATE TRIGGER locations_record_reveals AFTER INSERT OR UPDATE OF audience, audience_members ON public.locations FOR EACH ROW EXECUTE FUNCTION public.record_location_reveals();
 
 --
+-- Name: locations locations_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER locations_release_files AFTER DELETE OR UPDATE ON public.locations FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: locations locations_room_parent_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER locations_room_parent_guard BEFORE INSERT OR UPDATE OF parent_id, location_type, campaign_id, is_level ON public.locations FOR EACH ROW EXECUTE FUNCTION public.guard_location_room_parent();

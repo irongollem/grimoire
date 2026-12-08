@@ -86,6 +86,11 @@ CREATE TRIGGER species_cleanup_references AFTER DELETE ON public.species FOR EAC
 CREATE TRIGGER species_guard_content_author BEFORE UPDATE ON public.species FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: species species_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER species_release_files AFTER DELETE OR UPDATE ON public.species FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: species species_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER species_resync_feature_spells AFTER UPDATE OF features, subraces ON public.species FOR EACH ROW WHEN (((old.features IS DISTINCT FROM new.features) OR (old.subraces IS DISTINCT FROM new.subraces))) EXECUTE FUNCTION private.origin_resyncs_feature_spells();

@@ -97,6 +97,11 @@ ALTER TABLE ONLY public.minis
     ADD CONSTRAINT minis_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: minis minis_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER minis_release_files AFTER DELETE OR UPDATE ON public.minis FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: minis minis_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER minis_signal_delete AFTER DELETE ON public.minis REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

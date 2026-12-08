@@ -65,6 +65,11 @@ ALTER TABLE ONLY public.open_books
 CREATE TRIGGER open_books_guard_publish BEFORE INSERT OR UPDATE ON public.open_books FOR EACH ROW EXECUTE FUNCTION private.guard_open_book_publish();
 
 --
+-- Name: open_books open_books_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER open_books_release_files AFTER DELETE OR UPDATE ON public.open_books FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: open_books open_books_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER open_books_signal_delete AFTER DELETE ON public.open_books REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

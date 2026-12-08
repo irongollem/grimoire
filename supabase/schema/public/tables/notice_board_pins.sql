@@ -124,6 +124,11 @@ CREATE TRIGGER notice_board_pins_offer_this_campaign BEFORE INSERT OR UPDATE OF 
 CREATE TRIGGER notice_board_pins_record_reveals AFTER INSERT OR UPDATE OF status, board_id ON public.notice_board_pins FOR EACH ROW EXECUTE FUNCTION private.record_notice_board_pin_reveals();
 
 --
+-- Name: notice_board_pins notice_board_pins_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER notice_board_pins_release_files AFTER DELETE OR UPDATE ON public.notice_board_pins FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: notice_board_pins notice_board_pins_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER notice_board_pins_signal_delete AFTER DELETE ON public.notice_board_pins REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

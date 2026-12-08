@@ -91,6 +91,11 @@ CREATE TRIGGER deities_guard_content_author BEFORE UPDATE ON public.deities FOR 
 CREATE TRIGGER deities_guard_demo_source BEFORE INSERT OR UPDATE ON public.deities FOR EACH ROW EXECUTE FUNCTION public.guard_demo_source();
 
 --
+-- Name: deities deities_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER deities_release_files AFTER DELETE OR UPDATE ON public.deities FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: deities deities_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER deities_signal_delete AFTER DELETE ON public.deities REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

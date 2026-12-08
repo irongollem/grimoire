@@ -84,6 +84,11 @@ ALTER TABLE ONLY public.character_memorials
     ADD CONSTRAINT character_memorials_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
 
 --
+-- Name: character_memorials character_memorials_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER character_memorials_release_files AFTER DELETE OR UPDATE ON public.character_memorials FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: character_memorials character_memorials_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER character_memorials_signal_delete AFTER DELETE ON public.character_memorials REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

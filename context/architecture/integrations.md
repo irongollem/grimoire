@@ -207,8 +207,11 @@ kept by a trigger. The owner is the first path segment; shared prefixes
 - **Accounting fails open.** If `reserve_storage` errors, the upload goes ahead
   and the error is logged: this is a backstop, not a gate that may take uploads
   down.
-- **Deletes give the room back:** `r2-delete` and `deleteByPrefix` call
-  `release_storage`; deleting the account cascades.
+- **Deletes give the room back:** `r2-delete`, `deleteByPrefix` and the
+  `storage-release` drain call `release_storage`; deleting the account
+  cascades. A file a row lets go of is released by the nightly drain after its
+  24-hour grace (see "Releasing files" below), so that room returns the next
+  night; a delete from the art picker returns it at once.
 - **A row cannot shrink or vanish while its signed URL still works** (sixteen
   minutes, `private.storage_signature_window()`, which must stay above
   `UPLOAD_URL_TTL_SECONDS`). Otherwise signing a large file, then signing the
@@ -226,6 +229,51 @@ kept by a trigger. The owner is the first path segment; shared prefixes
   bucket registry and live in Supabase Storage, so they are not counted. An
   upload that falls back to Supabase Storage because the sign call itself was
   unreachable is not recorded either; nothing reads those bytes into the total.
+
+### Releasing files: the server deletes what no row uses (#1422)
+
+A file is deleted by the server, never by the screen that stopped using it.
+Until #1422 each client path decided for itself, about a dozen never deleted
+(AI art over an existing picture, cutouts, Illuminate, library art edits, the
+faction/deity/pantheon/Gallery deletes, rich text outside Notes, Items and the
+Journal, every script), and the one that did, the picture field, deleted at
+pick time without a reference check, so Cancel after a replace left the row
+pointing at a deleted file. On 8 Dec 2026 R2 held about 2,400 images (1.6 GB)
+that no row referenced.
+
+- **The trigger** `private.queue_released_files()` runs after update and
+  delete on every table with a `*_url` column and on the four rich-text tables
+  (`entity_notes`, `notes`, `player_journal_entries`, `scriptorium_chapters`).
+  It queues each file URL the old row named and the new row does not into
+  `private.storage_release_queue`, keyed by bucket and **stem** (the path less
+  its `_w<digits>` suffix and extension, `imageProvenanceStem`), so an original
+  and its sizes are one entry. Whoever wrote the row: the app, the MCP server, a
+  script, a cascade. A new table with a `*_url` column fails
+  `storage_release_registry.test.sql` until it has the trigger or a written
+  exemption. `encounter_state` and `agent_turns` have none on purpose: they are
+  written constantly and only hold copies of files other rows own.
+- **The drain** is the `storage-release` edge function, called nightly by the
+  `drain-storage-releases` cron job (Vault secrets `storage_release_url` and
+  `storage_release_token`, the token also the function secret
+  `STORAGE_RELEASE_TOKEN`; unset, the queue just waits). An entry is due 24
+  hours after its last release, which covers an undo, a draft saved late, and a
+  replace that is put back. A due file is deleted only when
+  `storage_stems_in_use` finds its stem nowhere in **any** text, JSON or array
+  column in `public`, so the answer never depends on the trigger list: a table
+  missing from it can leak a file, never lose one in use. Copies,
+  customized library clones, Gallery entries and Open Book releases all keep a
+  file alive by naming it. A file signed for upload again after its release (the
+  same bytes, now that names are content-addressed) waits for the next night.
+- **Names are content-addressed per account:** an upload's name is the SHA-256
+  of its stored bytes inside the owner's folder, so the same file uploaded
+  twice is one object. Never across accounts (maintainer, 8 Dec 2026): that
+  would need cross-account reference counting, complicate erasure and the
+  storage total, and tell one account whether another holds a file.
+- **The art picker's delete** calls `storage-release` with the user's token;
+  it refuses (409) a file something still uses.
+- **What the queue never sees** is a file no row ever named: an upload
+  abandoned before save. A user prunes those from the art picker; library art
+  under `srd/` is swept by script.
 
 ### Static app art (#864/#877) — `app-art/` in the same bucket
 

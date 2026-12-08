@@ -55,6 +55,11 @@ CREATE INDEX library_species_ruleset_concept_idx ON public.library_species USING
 CREATE UNIQUE INDEX library_species_source_identity_unique ON public.library_species USING btree (source_document_key, source_record_key);
 
 --
+-- Name: library_species library_species_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_species_release_files AFTER DELETE OR UPDATE ON public.library_species FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_species library_species_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_species_resync_feature_spells AFTER UPDATE OF features, subraces ON public.library_species FOR EACH ROW WHEN (((old.features IS DISTINCT FROM new.features) OR (old.subraces IS DISTINCT FROM new.subraces))) EXECUTE FUNCTION private.origin_resyncs_feature_spells();

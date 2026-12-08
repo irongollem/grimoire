@@ -124,6 +124,11 @@ CREATE TRIGGER notes_guard_reading BEFORE INSERT OR UPDATE ON public.notes FOR E
 CREATE TRIGGER notes_record_reveals AFTER INSERT OR UPDATE OF audience, audience_members ON public.notes FOR EACH ROW EXECUTE FUNCTION private.record_note_reveals();
 
 --
+-- Name: notes notes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER notes_release_files AFTER DELETE OR UPDATE ON public.notes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: notes notes_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER notes_signal_delete AFTER DELETE ON public.notes REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
