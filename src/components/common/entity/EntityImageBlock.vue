@@ -29,7 +29,7 @@
     </p>
 
     <!-- AI generation — only when the parent opts in and the campaign allows AI -->
-    <div v-if="showAiButton || showMiniButton || showCutoutButton" class="mt-2 flex flex-col gap-1">
+    <div v-if="showAiButton || showMiniButton || showCutoutButton || showRefineButton" class="mt-2 flex flex-col gap-1">
       <div class="flex gap-1.5">
         <AppButton
           v-if="showAiButton"
@@ -44,6 +44,23 @@
             <IconGenerate class="h-3.5 w-3.5" :class="isGenerating ? 'animate-pulse text-primary' : ''" />
           </template>
           {{ isGenerating ? "Generating…" : (modelValue ? "Regenerate with AI" : "Generate with AI") }}
+        </AppButton>
+        <!-- Refine (#278): changes only what the DM describes in the picture that is there. Never on a cutout
+             slot, where a repaint would lose the transparency. -->
+        <AppButton
+          v-if="showRefineButton"
+          variant="outline"
+          fill="muted"
+          size="sm"
+          class="shrink-0"
+          tooltip="Change one thing in this picture"
+          label="Refine"
+          :disabled="isGenerating || isCutoutGenerating"
+          @click="refineOpen = true"
+        >
+          <template #icon>
+            <IconBrush class="h-3.5 w-3.5" />
+          </template>
         </AppButton>
         <AppButton
           v-if="showMiniButton"
@@ -87,6 +104,16 @@
       </p>
       <p v-if="error || cutoutError" class="text-caption text-destructive">{{ error || cutoutError }}</p>
     </div>
+    <RefinePictureDialog
+      v-if="modelValue"
+      :open="refineOpen"
+      :picture-url="modelValue"
+      :bucket="bucket"
+      :ai-kind="aiKind"
+      :target-id="aiTargetId"
+      @close="refineOpen = false"
+      @refined="emit('update:modelValue', $event)"
+    />
   </div>
 </template>
 
@@ -99,7 +126,8 @@ import ImageUpload from "@/components/common/media/ImageUpload.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
 import VitruvianIcon from "@/components/common/media/VitruvianIcon.vue";
-import { IconGenerate } from "@/lib/icons";
+import RefinePictureDialog from "@/components/common/entity/RefinePictureDialog.vue";
+import { IconBrush, IconGenerate } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
 import { useEntityImageGeneration } from "@/ai/useEntityImageGeneration";
 import { useCutoutGeneration, type CutoutTable } from "@/ai/useCutoutGeneration";
@@ -198,6 +226,11 @@ const imageCost = computed(
 
 const showAiButton = computed(
   () => !!aiKind && !!aiContext?.trim() && !disabled && campaign.isAiEnabled,
+);
+
+const refineOpen = ref(false);
+const showRefineButton = computed(
+  () => !!aiKind && !!modelValue && !disabled && campaign.isAiEnabled && !expectTransparency && !cutoutFrom,
 );
 
 const router = useRouter();

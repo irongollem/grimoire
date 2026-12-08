@@ -3,8 +3,8 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ applySteps: vi.fn(), loaded: [] as string[] }));
 vi.mock("@/scriptorium/illuminator/lib/applySteps", () => ({ applySteps: mocks.applySteps }));
-vi.mock("@/scriptorium/illuminator/lib/loadImage", () => ({
-  loadDomImage: async (url: string) => {
+vi.mock("@/lib/loadPicture", () => ({
+  loadPicture: async (url: string) => {
     mocks.loaded.push(url);
     return { naturalWidth: 400, naturalHeight: 200 };
   },

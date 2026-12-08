@@ -33,7 +33,8 @@ import { dragCrop, fitRatio, FULL_CROP, shapeRatio, type CropHandle, type CropRe
 import { DEFAULT_COLOUR_GRADING, type ColourGradingOptions } from "@/scriptorium/illuminator/lib/colourGrading";
 import { DEFAULT_DOF_BLUR, drawFocalCrosshair, type DofBlurOptions } from "@/scriptorium/illuminator/lib/dofBlur";
 import { DEFAULT_EDGE_TREATMENT, type EdgeTreatmentOptions } from "@/scriptorium/illuminator/lib/edgeTreatment";
-import { loadDomImage, type LoadImage } from "@/scriptorium/illuminator/lib/loadImage";
+import { loadPicture } from "@/lib/loadPicture";
+import type { LoadImage } from "@/scriptorium/illuminator/lib/loadImage";
 import { FADED_SIDE, PAPER_PANEL_SIDE, type EdgeStyle } from "@/scriptorium/illuminator/lib/recipeEdits";
 import { DEFAULT_TEXTURE_OVERLAY, type DecodedImage, type TextureOverlayOptions } from "@/scriptorium/illuminator/lib/textureOverlay";
 import { DEFAULT_PAPER_SIDE, PAPER_SIDES, type PaperEdgeOptions, type PaperSide } from "@/scriptorium/illuminator/lib/tornPaper";
@@ -406,7 +407,7 @@ export function useIlluminateWorkbench(opts: WorkbenchOptions) {
     }
     let loaded = pictureCache.get(url);
     if (!loaded) {
-      loaded = loadDomImage(url);
+      loaded = loadPicture(url);
       pictureCache.set(url, loaded);
     }
     return loaded;
@@ -434,9 +435,9 @@ export function useIlluminateWorkbench(opts: WorkbenchOptions) {
     const recipe = opts.settings();
     loadSettings(recipe);
     try {
-      originalImage.value = await loadDomImage(opts.original());
+      originalImage.value = await loadPicture(opts.original());
       const base = baseImageUrl(opts.original(), recipe);
-      image.value = base === opts.original() ? originalImage.value : await loadDomImage(base);
+      image.value = base === opts.original() ? originalImage.value : await loadPicture(base);
       dropMismatchedPainting();
     } catch {
       loadError.value = "The picture could not be opened.";
@@ -799,7 +800,7 @@ export function useIlluminateWorkbench(opts: WorkbenchOptions) {
   async function setAiResult(url: string, action: string) {
     // A second action replaces the first, and Cancel drops both: mark it, the sweep keeps what the recipe commits.
     markForSweep(url);
-    const next = await loadDomImage(url);
+    const next = await loadPicture(url);
     const was = image.value;
     aiStep.value = { type: "ai", action: aiStep.value ? `${aiStep.value.action}+${action}` : action, output: url };
     // Paint on a differently shaped picture would land in the wrong place: it goes with it.

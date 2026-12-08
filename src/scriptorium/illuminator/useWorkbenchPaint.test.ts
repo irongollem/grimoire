@@ -61,8 +61,8 @@ vi.mock("@/lib/storage", () => ({ uploadToBucket: mocks.upload }));
 vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: mocks.mark }));
 vi.mock("@/lib/webpEncode", () => ({ encodeWebp: mocks.encode }));
 vi.mock("@/lib/mediaConvert", () => ({ toWebP: (...args: unknown[]) => mocks.webp(...args) }));
-vi.mock("@/scriptorium/illuminator/lib/loadImage", () => ({
-  loadDomImage: async (url: string) => {
+vi.mock("@/lib/loadPicture", () => ({
+  loadPicture: async (url: string) => {
     mocks.loaded.push(url);
     const img = document.createElement("img");
     Object.defineProperty(img, "naturalWidth", { value: 400 });

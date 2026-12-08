@@ -7,7 +7,7 @@
  * loader runs in tests without a DOM.
  */
 import { artUrl } from "@/lib/assets/artUrl";
-import { loadDomImage } from "../../lib/loadImage";
+import { loadPicture } from "@/lib/loadPicture";
 import { STOCK_GRAIN_PATHS, type Paper } from "@/scriptorium/papers/papers";
 import { STOCK_TIP_PATHS } from "../brushes/stockBrushes";
 import type { GrainImage, PaintAssets, TipImage } from "../engine/types";
@@ -23,7 +23,7 @@ export type PixelDecoder = (url: string) => Promise<DecodedPixels>;
 
 /** The browser decoder: the image read with CORS (the CDN allows it), drawn to a canvas and read back. */
 export const decodeInBrowser: PixelDecoder = async (url) => {
-  const img = await loadDomImage(url);
+  const img = await loadPicture(url);
   const canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
@@ -142,7 +142,7 @@ const surfaces = new Map<string, Promise<PaperSurface>>();
 /** A paper's picture for the compositor to tile under the painting; loaded once per paper. */
 export function loadPaperSurface(
   paper: Pick<Paper, "id" | "surfacePath">,
-  load: (url: string) => Promise<PaperSurface> = loadDomImage,
+  load: (url: string) => Promise<PaperSurface> = loadPicture,
 ): Promise<PaperSurface> {
   const hit = surfaces.get(paper.id);
   if (hit) return hit;

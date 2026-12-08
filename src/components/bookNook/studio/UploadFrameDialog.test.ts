@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({ upload: vi.fn(), clearMiddle: true }));
 
 vi.mock("@/lib/bookNook/upload", () => ({ uploadNookFrame: h.upload }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u1" } }) }));
-vi.mock("./addCutout/canvas", () => ({ loadImage: vi.fn(async () => ({ naturalWidth: 100, naturalHeight: 100 })) }));
+vi.mock("@/lib/loadPicture", () => ({ loadPicture: vi.fn(async () => ({ naturalWidth: 100, naturalHeight: 100 })) }));
 
 import UploadFrameDialog from "./UploadFrameDialog.vue";
 

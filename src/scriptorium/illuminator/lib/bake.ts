@@ -9,7 +9,7 @@
  * runs it in a Web Worker with an OffscreenCanvas when the browser has both,
  * and on the main thread when it does not.
  */
-import { loadDomImage } from "./loadImage";
+import { loadPicture } from "@/lib/loadPicture";
 import { renderBake } from "./renderBake";
 import type { IlluminateSettings } from "./treatment";
 
@@ -38,6 +38,6 @@ export async function bakePicture(originalUrl: string, settings: IlluminateSetti
   }
   const { encodeWebp } = await import("@/lib/webpEncode");
   const { makeScratchCanvas } = await import("./scratch");
-  return renderBake(originalUrl, settings, maxBytes, { loadImage: loadDomImage, makeCanvas: makeScratchCanvas, encode: encodeWebp });
+  return renderBake(originalUrl, settings, maxBytes, { loadImage: loadPicture, makeCanvas: makeScratchCanvas, encode: encodeWebp });
 }
 

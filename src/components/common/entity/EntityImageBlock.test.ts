@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import EntityImageBlock from "./EntityImageBlock.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import RefinePictureDialog from "./RefinePictureDialog.vue";
 
 /**
  * Covers the cutout-slot transparency warning (#917 story 2) and the
@@ -71,6 +72,7 @@ function mountBlock(props: Record<string, unknown> = {}) {
         AppButton: true,
         GenerationCostBadge: true,
         VitruvianIcon: true,
+        RefinePictureDialog: true,
       },
     },
   });
@@ -301,5 +303,43 @@ describe("EntityImageBlock — AI picture button", () => {
     simulacrumVisible.value = false;
     const wrapper = mountBlock({ miniSource: { table: "npcs", id: "n1" }, modelValue: "https://cdn.test/a.webp" });
     expect(wrapper.findAllComponents(AppButton)).toHaveLength(0);
+  });
+});
+
+describe("EntityImageBlock — Refine (#278)", () => {
+  const refineProps = { aiKind: "npc_portrait", aiTargetId: "n1", modelValue: "https://cdn.test/a.webp" };
+  const refineButton = (wrapper: ReturnType<typeof mountBlock>) =>
+    wrapper.findAllComponents(AppButton).find((b) => b.props("label") === "Refine");
+
+  beforeEach(() => {
+    campaignMock.isAiEnabled = true;
+    simulacrumVisible.value = false;
+  });
+
+  it.each([
+    ["there is no picture to refine", { ...refineProps, modelValue: null }],
+    ["it is a cutout slot, where a repaint would lose the transparency", { ...refineProps, expectTransparency: true }],
+    ["it is the Cutout tab's own block", { ...refineProps, cutoutFrom: { table: "npcs", id: "n1", hasPicture: true } }],
+    ["the block is disabled", { ...refineProps, disabled: true }],
+    ["the surface opted out of AI (no aiKind)", { modelValue: refineProps.modelValue }],
+  ])("is hidden when %s", (_why, props) => {
+    expect(refineButton(mountBlock(props))).toBeUndefined();
+  });
+
+  it("is hidden when the campaign has AI switched off", () => {
+    campaignMock.isAiEnabled = false;
+    expect(refineButton(mountBlock(refineProps))).toBeUndefined();
+  });
+
+  it("is shown for a picture on an AI-enabled surface", () => {
+    expect(refineButton(mountBlock(refineProps))).toBeDefined();
+  });
+
+  it("a refined picture replaces the picture but leaves the focal point alone, since the composition is the same", async () => {
+    const wrapper = mountBlock(refineProps);
+    wrapper.findComponent(RefinePictureDialog).vm.$emit("refined", "https://cdn.test/refined.webp");
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")).toEqual([["https://cdn.test/refined.webp"]]);
+    expect(wrapper.emitted("update:focalPoint")).toBeUndefined();
   });
 });

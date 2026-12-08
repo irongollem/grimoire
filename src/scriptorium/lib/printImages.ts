@@ -20,7 +20,7 @@ import type { PageFurnitureItem } from "@/scriptorium/types";
 import { hasTransparentPixels } from "@/lib/mediaConvert";
 import { applySteps } from "@/scriptorium/illuminator/lib/applySteps";
 import { cropOf, croppedSize, drawBase } from "@/scriptorium/illuminator/lib/crop";
-import { loadDomImage } from "@/scriptorium/illuminator/lib/loadImage";
+import { loadPicture } from "@/lib/loadPicture";
 import { baseImageUrl, hasSteps, parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 
 /** Print resolution the pictures are resampled to. */
@@ -74,7 +74,7 @@ export function printRecipe(el: HTMLImageElement) {
 /** Width over height a recipe's picture comes out at, or null when the recipe does not crop. */
 async function croppedAspect(original: string, settings: IlluminateSettings): Promise<number | null> {
   if (!cropOf(settings)) return null;
-  const base = await loadDomImage(baseImageUrl(original, settings));
+  const base = await loadPicture(baseImageUrl(original, settings));
   const { width, height } = croppedSize({ width: base.naturalWidth, height: base.naturalHeight }, settings);
   return width / height;
 }
@@ -125,7 +125,7 @@ async function compactOne(el: HTMLImageElement): Promise<void> {
   const recipe = printRecipe(el);
   const from = recipe?.base ?? el.currentSrc;
   if (!from || rect.width === 0 || rect.height === 0) return;
-  const source = await loadDomImage(from);
+  const source = await loadPicture(from);
   const full = { width: source.naturalWidth, height: source.naturalHeight };
   // A cropped picture prints at the cropped size, from the same cut the bake and the page make.
   const natural = recipe ? croppedSize(full, recipe.settings) : full;
@@ -139,7 +139,7 @@ async function compactOne(el: HTMLImageElement): Promise<void> {
   if (!ctx) return;
   if (recipe) drawBase(ctx, source, full, recipe.settings, target.width, target.height);
   else ctx.drawImage(source, 0, 0, target.width, target.height);
-  if (recipe) await applySteps(ctx, target.width, target.height, recipe.settings, loadDomImage, { sourceWidth: natural.width });
+  if (recipe) await applySteps(ctx, target.width, target.height, recipe.settings, loadPicture, { sourceWidth: natural.width });
   // getImageData throws on a tainted canvas; the caller keeps the original.
   const opaque = !hasTransparentPixels(ctx.getImageData(0, 0, target.width, target.height).data);
   el.removeAttribute("srcset");

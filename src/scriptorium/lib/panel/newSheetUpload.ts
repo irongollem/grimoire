@@ -5,7 +5,7 @@
  */
 import { artUrl } from "@/lib/assets/artUrl";
 import { uploadToBucket } from "@/lib/storage";
-import { loadDomImage } from "@/scriptorium/illuminator/lib/loadImage";
+import { loadPicture } from "@/lib/loadPicture";
 import { encodeWebp } from "@/lib/webpEncode";
 import type { Paper } from "@/scriptorium/papers/papers";
 import { tileSurface, type SheetSize } from "@/scriptorium/lib/panel/newSheet";
@@ -16,7 +16,7 @@ export function sheetPath(userId: string, random: string = crypto.randomUUID().s
 
 /** Render the paper at this size and store it. Returns the public URL of the original. */
 export async function uploadBlankSheet(paper: Paper, size: SheetSize, userId: string): Promise<string> {
-  const tile = await loadDomImage(artUrl(paper.surfacePath));
+  const tile = await loadPicture(artUrl(paper.surfacePath));
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;

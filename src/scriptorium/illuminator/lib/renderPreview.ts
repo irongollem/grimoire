@@ -9,7 +9,8 @@
  */
 import { applySteps } from "./applySteps";
 import { croppedSize, drawBase } from "./crop";
-import { loadDomImage, type LoadImage } from "./loadImage";
+import { loadPicture } from "@/lib/loadPicture";
+import type { LoadImage } from "./loadImage";
 import { baseImageUrl, type IlluminateSettings } from "./treatment";
 
 /** Long edge of a page preview: sharp enough at the page's display size, cheap enough to redo as a slider moves. */
@@ -18,9 +19,9 @@ export const PAGE_PREVIEW_EDGE = 720;
 export async function renderPreviewBlob(
   originalUrl: string,
   settings: IlluminateSettings,
-  loadImage: LoadImage = loadDomImage,
+  loadImage: LoadImage = loadPicture,
 ): Promise<Blob> {
-  const image = await loadDomImage(baseImageUrl(originalUrl, settings));
+  const image = await loadPicture(baseImageUrl(originalUrl, settings));
   const natural = { width: image.naturalWidth, height: image.naturalHeight };
   const kept = croppedSize(natural, settings);
   const scale = Math.min(1, PAGE_PREVIEW_EDGE / Math.max(kept.width, kept.height));

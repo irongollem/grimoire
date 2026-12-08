@@ -134,7 +134,8 @@ import { uploadNookImage } from "@/lib/bookNook/upload";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import type { LibraryNookPart, NookPartGroup } from "@/types/bookNook.types";
-import { blobHasTransparency, canvasLiftDeps, loadImage, redrawAsPng } from "./canvas";
+import { loadPicture } from "@/lib/loadPicture";
+import { blobHasTransparency, canvasLiftDeps, redrawAsPng } from "./canvas";
 import {
   EMPTY_SHELF,
   LIFT_PRICE_NOTE,
@@ -268,7 +269,7 @@ async function onLift(selection: LiftSelection) {
   }
   if (!requireCredits(liftCredits(picture.value))) return;
   await route("lift", async () => {
-    const room = await loadImage(roomSrc.value);
+    const room = await loadPicture(roomSrc.value);
     const crop = paddedCrop(selection.bounds, { width: room.naturalWidth, height: room.naturalHeight });
     const result = await runLift(
       {

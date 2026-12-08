@@ -11,7 +11,7 @@ import { useLikenessGate } from "@/composables/ai/useLikenessGate";
 import { useProviderConfig } from "@/composables/ai/useProviderConfig";
 import { extendLayout, type AiSize, type ExtendLayout, type PageEdge } from "@/scriptorium/illuminator/lib/aiPicture";
 import { prepareExtend, preparePicture, restoreOriginal } from "@/scriptorium/illuminator/lib/aiPictureCanvas";
-import { loadDomImage } from "@/scriptorium/illuminator/lib/loadImage";
+import { loadPicture } from "@/lib/loadPicture";
 import { blobToBase64 } from "@/lib/blobToBase64";
 
 export type IlluminateAction = "cutout" | "ink" | "watercolour" | "extend" | "match";
@@ -79,7 +79,7 @@ export function useIlluminatePicture() {
     error.value = null;
     startAiQuotes("image");
     try {
-      const source = await loadDomImage(opts.baseUrl);
+      const source = await loadPicture(opts.baseUrl);
       let layout: ExtendLayout | null = null;
       if (opts.action === "extend") {
         if (!opts.edge) throw new Error("Choose the page edge to extend toward.");

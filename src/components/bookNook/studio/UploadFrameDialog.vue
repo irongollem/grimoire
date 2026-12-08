@@ -48,7 +48,7 @@ import { hasOpening } from "@/lib/bookNook/frames";
 import { uploadNookFrame } from "@/lib/bookNook/upload";
 import { IconAddImage } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
-import { loadImage } from "./addCutout/canvas";
+import { loadPicture } from "@/lib/loadPicture";
 
 /**
  * "Upload your own frame": a wide and a tall picture (one is enough) with a see-through middle. The pictures are
@@ -80,7 +80,7 @@ const uploading = ref(false);
 const canUse = computed(() => !uploading.value && (!!picked.wide || !!picked.tall));
 
 async function opening(file: File): Promise<boolean> {
-  const img = await loadImage(file);
+  const img = await loadPicture(file);
   const k = Math.min(1, READ_MAX / Math.max(img.naturalWidth, img.naturalHeight));
   const width = Math.max(1, Math.round(img.naturalWidth * k));
   const height = Math.max(1, Math.round(img.naturalHeight * k));

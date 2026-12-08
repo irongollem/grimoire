@@ -16,7 +16,8 @@ import { drawBase, croppedSize } from "./crop";
 import { applyEdgeTreatmentToCtx } from "./edgeTreatment";
 import { chunkRect, parseChunkKey } from "./paintChunks";
 import { applyPaperWash } from "./paperWash";
-import { loadDomImage, type LoadImage } from "./loadImage";
+import { loadPicture } from "@/lib/loadPicture";
+import type { LoadImage } from "./loadImage";
 import { applyTextureOverlay, decodedSize } from "./textureOverlay";
 import { applyTornPaper } from "./tornPaper";
 import { normaliseSettings, type IlluminateSettings } from "./treatment";
@@ -115,7 +116,7 @@ export async function applySteps(
 export async function processImage(
   image: HTMLImageElement,
   settings: IlluminateSettings,
-  loadImage: LoadImage = loadDomImage,
+  loadImage: LoadImage = loadPicture,
 ): Promise<Blob> {
   const natural = { width: image.naturalWidth, height: image.naturalHeight };
   const { width: w, height: h } = croppedSize(natural, settings);

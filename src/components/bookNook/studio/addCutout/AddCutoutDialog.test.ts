@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
   ai: true,
   runLift: vi.fn(async () => ({ notice: null })),
   deps: vi.fn(() => ({})),
-  loadImage: vi.fn(() => new Promise(() => {})),
+  loadPicture: vi.fn(() => new Promise(() => {})),
 }));
 
 vi.mock("@/composables/bookNook/useLibraryNookParts", () => ({ useLibraryNookParts: () => h.parts }));
@@ -28,7 +28,8 @@ vi.mock("@/composables/bookNook/useAddCutout", () => ({
 }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return h.ai; } }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u" } }) }));
-vi.mock("./canvas", () => ({ blobHasTransparency: vi.fn(async () => false), canvasLiftDeps: h.deps, loadImage: h.loadImage, redrawAsPng: vi.fn(async () => h.png) }));
+vi.mock("./canvas", () => ({ blobHasTransparency: vi.fn(async () => false), canvasLiftDeps: h.deps, redrawAsPng: vi.fn(async () => h.png) }));
+vi.mock("@/lib/loadPicture", () => ({ loadPicture: h.loadPicture }));
 
 vi.mock("./liftFlow", () => ({ runLift: h.runLift }));
 vi.mock("@/lib/bookNook/upload", () => ({ uploadNookImage: vi.fn() }));
@@ -122,7 +123,7 @@ describe("AddCutoutDialog", () => {
   describe("Lift", () => {
     const brush = { data: new Uint8ClampedArray(4), width: 200, height: 100 };
     const lifted = async (hint: string | null) => {
-      h.loadImage.mockResolvedValue({ naturalWidth: 200, naturalHeight: 100 } as never);
+      h.loadPicture.mockResolvedValue({ naturalWidth: 200, naturalHeight: 100 } as never);
       const w = mount(AddCutoutDialog, { props: { open: true, nookId: "n1", scene }, attachTo: document.body, global: { stubs: { LiftTool: true } } });
       button("Lift · 6 credits")!.click();
       await flushPromises();
