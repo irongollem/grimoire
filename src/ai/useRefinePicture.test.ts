@@ -71,6 +71,20 @@ describe("useRefinePicture", () => {
     expect(mocks.stopQuotes).not.toHaveBeenCalled();
   });
 
+  // Bug: the loading line showed a stale quote behind the likeness notice, before anything was running.
+  it("is not working while the likeness notice is open, only once the request runs", async () => {
+    let answer: (v: boolean) => void = () => {};
+    mocks.ack.mockReturnValue(new Promise<boolean>((r) => (answer = r)));
+    const { refine, isRefining, isWorking } = useRefinePicture();
+    const run = refine(base);
+    expect(isRefining.value).toBe(true);
+    expect(isWorking.value).toBe(false);
+    answer(true);
+    await run;
+    expect(mocks.invoke).toHaveBeenCalled();
+    expect(isWorking.value).toBe(false);
+  });
+
   it("refuses a blank instruction before the likeness notice or any request, so nobody pays for an empty edit", async () => {
     const { refine, error } = useRefinePicture();
     expect(await refine({ ...base, instruction: "   " })).toBeNull();

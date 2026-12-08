@@ -34,7 +34,7 @@
         />
       </label>
 
-      <p v-if="isRefining" class="text-center text-caption italic text-muted-foreground">{{ currentLoadingQuote }}</p>
+      <p v-if="isWorking" class="text-center text-caption italic text-muted-foreground">{{ currentLoadingQuote }}</p>
       <p v-if="error" class="text-caption text-destructive" role="alert">{{ error }}</p>
     </div>
 
@@ -88,7 +88,7 @@ const canvas = ref<InstanceType<typeof BrushMaskCanvas> | null>(null);
 const instruction = ref("");
 const naturalSize = ref<{ width: number; height: number } | null>(null);
 
-const { isRefining, error, refine } = useRefinePicture();
+const { isRefining, isWorking, error, refine } = useRefinePicture();
 const { costFor } = useRefinePictureCost();
 const { requireCredits } = useOutOfCredits();
 

@@ -60,6 +60,8 @@ export function useRefinePicture() {
   const likeness = useLikenessGate();
   const { logImageGeneration } = useImageGenerationLog();
   const isRefining = ref(false);
+  /** True only while the request runs, after the likeness notice: what the loading line is shown for. */
+  const isWorking = ref(false);
   const error = ref<string | null>(null);
 
   async function refine(opts: RefineOptions): Promise<string | null> {
@@ -88,6 +90,7 @@ export function useRefinePicture() {
       if (!(await likeness.ensureLikenessAck())) return null;
       startAiQuotes("image");
       quoting = true;
+      isWorking.value = true;
       const source = await loadPicture(opts.pictureUrl);
       const prepared = await prepareRefine(source, hasPaintedArea(opts.brush) ? opts.brush.brush : null);
       const body: Record<string, string> = {
@@ -128,9 +131,10 @@ export function useRefinePicture() {
       return null;
     } finally {
       isRefining.value = false;
+      isWorking.value = false;
       if (quoting) stopAiQuotes();
     }
   }
 
-  return { isRefining, error, refine };
+  return { isRefining, isWorking, error, refine };
 }

@@ -12,7 +12,7 @@ vi.mock("@/ai/useRefinePicture", () => ({
   useRefinePicture: () => {
     const isRefining = ref(false);
     mocks.isRefining = isRefining;
-    return { isRefining, error: ref(null), refine: mocks.refine };
+    return { isRefining, isWorking: ref(false), error: ref(null), refine: mocks.refine };
   },
   useRefinePictureCost: () => ({ costFor: () => 50 }),
 }));
