@@ -6,8 +6,9 @@
 // `tool_result`. A provider rejects the next request when one is missing, and a stored conversation that cannot be
 // continued is a dead table.
 
+import { cutSpeech, QUOTE_HANDBACK, type QuoteGateInput, speechSpans, stepStream } from "./quoteGate.ts";
 import type { Shown } from "./show.ts";
-import type { DmRoll, PlayerMove, PlayerRolled, AgentBlock, AgentLine, ToolAnswer, AgentMessage, AgentTool, AgentUsage, CallModel, CallTool } from "./types.ts";
+import type { DmRoll, PlayerMove, PlayerRolled, AgentBlock, AgentLine, ToolAnswer, AgentMessage, AgentTool, AgentUsage, CallModel, CallTool, ModelStep } from "./types.ts";
 
 export type TurnEvent =
   | { type: "text"; delta: string }
@@ -43,6 +44,13 @@ export interface TurnInput {
   limits: { maxSteps: number; maxOutputTokens: number; tokenBudget: number | null };
   onEvent?: (event: TurnEvent) => void;
   signal?: AbortSignal;
+  /**
+   * Holds the narrator's text to the quote gate (`quoteGate.ts`): words in quotes are a character's, made by `speak`.
+   * A step that quotes speech is handed back once (the text before the quote is kept, the narrator told to call
+   * `speak` and continue); a second offence in the same turn has its sentences with speech cut out. Left out, the
+   * text goes as the model wrote it.
+   */
+  quoteGate?: QuoteGateInput;
 }
 
 export interface TurnResult {
@@ -148,6 +156,9 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     text: visibleText([...added].reverse().find((m) => m.role === "assistant")),
   });
 
+  // The quote gate (`quoteGate.ts`); `null` when the caller set none or the turn is exempt.
+  const gate = input.quoteGate !== undefined && !input.quoteGate.exempt ? input.quoteGate : null;
+
   // Rule 3: answer every call that will not run, so the stored conversation stays valid.
   const answerPending = async (calls: ToolCall[], end: "step_limit" | "budget" | "aborted"): Promise<TurnResult> => {
     added.push({
@@ -165,17 +176,26 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     // reach for, says where things stand. Stopped by the player is different: they asked for silence.
     if (end === "aborted" || signal?.aborted) return result(end);
     try {
+      // No hand-back is possible after the last call: the closing words are held whole and cut, as a second offence is.
+      const stream = gate === null ? null : stepStream((delta) => emit({ type: "text", delta }), true);
       const closing = await callModel({
         system: input.system,
         messages: [...input.history, ...sent()],
         tools: [],
         maxOutputTokens: limits.maxOutputTokens,
-        onText: (delta) => emit({ type: "text", delta }),
+        onText: stream === null ? (delta) => emit({ type: "text", delta }) : stream.onText,
         signal,
       });
       steps.push(closing.usage);
       emit({ type: "step", usage: closing.usage });
-      const kept = closing.blocks.filter((b) => b.type !== "tool_call");
+      let kept: AgentBlock[] = closing.blocks.filter((b) => b.type !== "tool_call");
+      if (gate !== null && stream !== null) {
+        const text = kept.map((b) => (b.type === "text" ? b.text : "")).join("");
+        const cut = cutSpeech(text, speechSpans(text, gate.playerMessage));
+        stream.release(cut);
+        const first = kept.findIndex((b) => b.type === "text");
+        kept = kept.flatMap((b, i): AgentBlock[] => (b.type !== "text" ? [b] : i === first && cut !== "" ? [{ type: "text", text: cut }] : []));
+      }
       if (kept.length > 0) added.push({ role: "assistant", blocks: kept });
     } catch (error) {
       // The closing words are a courtesy: a failure here leaves the turn as it stood.
@@ -218,34 +238,83 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     return { block, usage: answer.usage ?? [] };
   };
 
+  // The quote gate. A hand-back is never stored (a stored message that is not the player's would be drawn as theirs):
+  // the model reads it on the one call that follows, and the text it wrote before the quote (`carry`) is stored in
+  // front of that call's answer, so the conversation still alternates and reads as one message.
+  let handedBack = false;
+  let handBackNext = false;
+  let carry = "";
+  const requestMessages = (): AgentMessage[] => {
+    const base = [...input.history, ...sent()];
+    if (!handBackNext) return base;
+    const note: AgentBlock = { type: "text", text: QUOTE_HANDBACK };
+    if (carry !== "") return [...base, { role: "assistant", blocks: [{ type: "text", text: carry }] }, { role: "user", blocks: [note] }];
+    // Nothing of the step stood before the quote, so the note joins the user message it would have followed.
+    const last = base[base.length - 1];
+    return [...base.slice(0, -1), { ...last, blocks: [...last.blocks, note] }];
+  };
+  const withCarry = (blocks: AgentBlock[]): AgentBlock[] => {
+    if (carry === "") return blocks;
+    const front: AgentBlock = { type: "text", text: carry };
+    carry = "";
+    return [front, ...blocks];
+  };
+
   for (;;) {
     if (signal?.aborted) return result("aborted");
 
-    let step;
+    const stream = gate === null ? null : stepStream((delta) => emit({ type: "text", delta }), handedBack);
+    let step: ModelStep;
     try {
       step = await callModel({
         system: input.system,
-        messages: [...input.history, ...sent()],
+        messages: requestMessages(),
         tools,
         maxOutputTokens: limits.maxOutputTokens,
-        onText: (delta) => emit({ type: "text", delta }),
+        onText: stream === null ? (delta) => emit({ type: "text", delta }) : stream.onText,
         signal,
       });
     } catch (error) {
-      if (isAbort(error, signal)) return result("aborted");
+      if (isAbort(error, signal)) {
+        if (carry !== "") added.push({ role: "assistant", blocks: withCarry([]) });
+        return result("aborted");
+      }
       throw error;
     }
+    handBackNext = false;
     steps.push(step.usage);
     emit({ type: "step", usage: step.usage });
+
+    if (gate !== null && stream !== null) {
+      const text = step.blocks.map((b) => (b.type === "text" ? b.text : "")).join("");
+      const speech = speechSpans(text, gate.playerMessage);
+      if (speech.length === 0) {
+        stream.release(text);
+      } else if (!handedBack) {
+        // First offence: the step goes back. Its tools are not run and nothing of it is stored but the words before the quote.
+        carry = text.slice(0, speech[0].start);
+        stream.release(carry);
+        handedBack = true;
+        handBackNext = true;
+        continue;
+      } else {
+        const cut = cutSpeech(text, speech);
+        stream.release(cut);
+        const first = step.blocks.findIndex((b) => b.type === "text");
+        step = { ...step, blocks: step.blocks.flatMap((b, i): AgentBlock[] => (b.type !== "text" ? [b] : i === first && cut !== "" ? [{ type: "text", text: cut }] : [])) };
+      }
+    }
 
     if (step.stop === "max_tokens") {
       // A call cut off at the cap may be half a call, so only the text and opaque blocks survive.
       const kept = step.blocks.filter((b) => b.type !== "tool_call");
-      if (kept.length > 0) added.push({ role: "assistant", blocks: kept });
+      const stored = withCarry(kept);
+      if (stored.length > 0) added.push({ role: "assistant", blocks: stored });
       return result("max_tokens");
     }
 
-    if (step.blocks.length > 0) added.push({ role: "assistant", blocks: step.blocks });
+    const stored = withCarry(step.blocks);
+    if (stored.length > 0) added.push({ role: "assistant", blocks: stored });
     if (step.stop === "refusal") return result("refusal");
 
     const calls = step.blocks.filter((b): b is ToolCall => b.type === "tool_call");

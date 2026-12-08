@@ -6195,3 +6195,44 @@ describe("hooks", () => {
     expect(opening(h.requests[0])).not.toContain("No quest has moved");
   });
 });
+
+describe("narration in quotes is handed back to speak (#1419)", () => {
+  const writes = (text: string): ((request: ModelRequest) => ModelStep) => (request) => {
+    for (const piece of text.match(/.{1,9}/gs) ?? []) request.onText?.(piece);
+    return step(10, { blocks: [{ type: "text", text }] });
+  };
+  const shownText = (h: Harness) => h.events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join("");
+  const storedAssistant = (h: Harness) =>
+    h.appends[0].rows.filter((r) => r.role === "assistant").flatMap((r) => r.blocks.map((b) => (b.type === "text" ? b.text : ""))).join("");
+
+  it("hands a quoted line back once: the browser gets the words before the quote and then the second answer, which is what is kept", async () => {
+    const h = harness([writes('Bram scowls. "You are late, friend," he says.'), writes("Bram steps aside.")]);
+    await play(h);
+    expect(h.modelCalls()).toBe(2);
+    expect(shownText(h)).toBe("Bram scowls. Bram steps aside.");
+    expect(storedAssistant(h)).toBe("Bram scowls. Bram steps aside.");
+    const last = h.requests[1].messages[h.requests[1].messages.length - 1];
+    expect(JSON.stringify(last)).toContain("call speak and let them say it");
+    expect(JSON.stringify(h.appends[0].rows)).not.toContain("call speak and let them say it");
+  });
+
+  it("cuts the sentence with a quote out of a second offence rather than asking again", async () => {
+    const h = harness([
+      writes('Bram scowls. "You are late, friend," he says.'),
+      writes('He steps aside. Then he adds, "Mind the stairs, they are steep." The lamp flickers.'),
+    ]);
+    await play(h);
+    expect(h.modelCalls()).toBe(2);
+    expect(shownText(h)).toBe("Bram scowls. He steps aside. The lamp flickers.");
+    expect(JSON.stringify(h.events)).not.toContain("stairs");
+    expect(storedAssistant(h)).toBe("Bram scowls. He steps aside. The lamp flickers.");
+  });
+
+  it("leaves the campaign's opening alone, speech and all", async () => {
+    const text = 'The herald cries, "Hear ye, hear ye, the fair begins at dawn!"';
+    const h = harness([writes(text)]);
+    await play(h, { body: { campaignId: CAMPAIGN, message: "", mode: "do", opening: true } });
+    expect(h.modelCalls()).toBe(1);
+    expect(shownText(h)).toBe(text);
+  });
+});

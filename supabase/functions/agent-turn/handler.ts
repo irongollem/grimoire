@@ -331,6 +331,8 @@ export async function beginTurn(input: {
           callTool: turnTools.callTool,
           limits: { maxSteps: MAX_STEPS, maxOutputTokens: MAX_OUTPUT_TOKENS, tokenBudget: TOKEN_BUDGET },
           signal: stopSignal,
+          // Words in quotes are a character's, made by `speak`. The campaign's opening reads the DM's own text aloud, speech included.
+          quoteGate: { exempt: body.opening === true, playerMessage: body.message },
           onEvent: (event) => {
             // Words of the narrator's own, streamed before the step's tools run, settle a claimed thing in time.
             if (event.type === "text" && event.delta.trim() !== "") turnTools.narrated();
