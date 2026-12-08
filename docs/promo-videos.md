@@ -102,6 +102,15 @@ SS_PERFORMANCE`, set in `reelContainerParams`). It is not also shared to the
 feed. A trial sits under the profile's trial Reels until it graduates, so a
 new post may not show on the grid at once.
 
+A post's **first comment** is `scripts/promo/comments/<id>.txt`, approved like
+its caption: a question with easy answers. After the post goes up the job
+leaves it as the account on Instagram and as the channel on the Short, and
+records its id (`commentId` in posted.json and youtube.json) so it is never
+left twice. Neither API can pin a comment: pin it in each app. A refused
+comment never fails the post. It needs `instagram_manage_comments` on the
+system user's token and the `youtube.force-ssl` scope (run
+`npm run promo:youtube-auth` again after 9 Dec 2026).
+
 A post folder with `slides/slide-1.jpg`, `slide-2.jpg`, ... and no
 `manifest.json` is a **carousel** (`carousels.ts`), posted the same way: the
 dry run checks there are 2 to 20 slides, all JPEG and all the size of the

@@ -287,6 +287,15 @@ export async function createCarousel(
   }
 }
 
+/**
+ * Leaves a comment on a post as the account itself. Needs `instagram_manage_comments` on the token; the API cannot
+ * pin it, so pinning is a tap in the app.
+ */
+export async function postComment(token: string, mediaId: string, message: string): Promise<string> {
+  const { id } = await graph<{ id: string }>(token, `${mediaId}/comments`, { method: "POST", params: { message } });
+  return id;
+}
+
 /** Publishes a processed container and returns the post's public link. */
 export async function publish(token: string, igId: string, containerId: string): Promise<{ mediaId: string; permalink: string }> {
   const { id } = await graph<{ id: string }>(token, `${igId}/media_publish`, { method: "POST", params: { creation_id: containerId } });

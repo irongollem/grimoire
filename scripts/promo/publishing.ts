@@ -12,12 +12,18 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostJpeg } from "./cdn";
-import { captionProblems, findAccount, postsLeft, publish, recentMedia, uploadReel, type RecentMedia } from "./instagram";
+import { captionProblems, findAccount, postComment, postsLeft, publish, recentMedia, uploadReel, type RecentMedia } from "./instagram";
 import { parseSchedule, type ScheduleEntry } from "./schedule";
 import type { EpisodeManifest } from "./types";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const CAPTIONS_DIR = join(HERE, "captions");
+/**
+ * A post's first comment, one file per post like its caption, and approved the same way: a question with easy
+ * answers, so a viewer who reaches the comments has something to reply to (the maintainer, 9 Dec 2026: no comments,
+ * ever). Neither Instagram nor YouTube lets the API pin it; that is a tap in each app.
+ */
+export const COMMENTS_DIR = join(HERE, "comments");
 export const SCHEDULE_FILE = join(HERE, "schedule.json");
 const VOICE_EXTS = [".wav", ".m4a", ".mp3", ".aif", ".aiff"];
 
@@ -27,6 +33,8 @@ export interface PostedRecord {
   mediaId: string;
   permalink: string;
   postedAt: string;
+  /** The first comment's id, once it is on the post, so it is never left twice. */
+  commentId?: string;
 }
 
 export interface ReelCheck {
@@ -51,6 +59,37 @@ export const TITLE_COVER = "title-cover.jpg";
 
 export function readCaption(id: string): string | null {
   return existsSync(captionFile(id)) ? readFileSync(captionFile(id), "utf8").trimEnd() : null;
+}
+
+export function readFirstComment(id: string, dir = COMMENTS_DIR): string | null {
+  const file = join(dir, `${id}.txt`);
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, "utf8").trim();
+  return text === "" ? null : text;
+}
+
+/**
+ * Leaves the post's first comment, once. It never throws: a post that went up stays up whatever the comment does, and a
+ * token without the comment permission costs only the comment.
+ */
+export async function leaveFirstComment(
+  token: string,
+  root: string,
+  record: PostedRecord,
+  log: (line: string) => void,
+  comment: string | null = readFirstComment(record.id),
+): Promise<PostedRecord> {
+  if (!comment || record.commentId) return record;
+  try {
+    const commentId = await postComment(token, record.mediaId, comment);
+    const next = { ...record, commentId };
+    writeFileSync(join(root, record.id, "posted.json"), JSON.stringify(next, null, 2) + "\n");
+    log(`comment   left (pin it in the app): ${comment}`);
+    return next;
+  } catch (e) {
+    log(`comment   not left: ${e instanceof Error ? e.message : String(e)}`);
+    return record;
+  }
 }
 
 export function writeCaption(id: string, text: string): void {

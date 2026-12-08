@@ -18,7 +18,7 @@ import { durationOf } from "./compose/ffmpeg";
 import { checkCarousel, isCarousel, postCarousel } from "./carousels";
 import { findAccount, postsLeft } from "./instagram";
 import { runDue } from "./dueRun";
-import { checkReel, postReel, readCaption, readPosted, readSchedule, writeSchedule } from "./publishing";
+import { checkReel, leaveFirstComment, postReel, readCaption, readFirstComment, readPosted, readSchedule, writeSchedule } from "./publishing";
 import { dayMarkDue, postedRecords, takeSnapshot } from "./stats";
 import { nextShort, planShort, publishShort, readShortRecord, readShortTitles, scheduledWithoutTitle } from "./youtube";
 
@@ -53,8 +53,9 @@ function notify(title: string, message: string) {
 }
 
 /** Posts a Reel or a carousel, whichever the post's folder holds. */
-function post(token: string, root: string, id: string, log: (l: string) => void, opts: { again?: boolean } = {}) {
-  return isCarousel(root, id) ? postCarousel(token, root, id, log, opts) : postReel(token, root, id, log, opts);
+async function post(token: string, root: string, id: string, log: (l: string) => void, opts: { again?: boolean } = {}) {
+  const record = await (isCarousel(root, id) ? postCarousel(token, root, id, log, opts) : postReel(token, root, id, log, opts));
+  return leaveFirstComment(token, root, record, log);
 }
 
 /** Prints what would go out and every reason it cannot; true when it is ready. */
@@ -77,6 +78,7 @@ async function dryRun(token: string, root: string, id: string): Promise<boolean>
   console.log(`quota     ${quota.used} of ${quota.total} posts used in the last 24 hours`);
   if (c.posted) console.log(`posted    ${c.posted.postedAt}: ${c.posted.permalink}`);
   console.log(`caption\n\n${c.caption ?? "(none)"}\n`);
+  console.log(`comment   ${readFirstComment(id) ?? "(none)"}`);
   for (const p of c.problems) console.log(`NOT READY ${p}`);
   return c.problems.length === 0;
 }
@@ -115,7 +117,7 @@ async function shortCommand(root: string, id: string, publishNow: boolean, again
   }
   const refresh = process.env.YOUTUBE_REFRESH_TOKEN;
   if (!refresh) throw new Error("YOUTUBE_REFRESH_TOKEN is not set. Run `npm run promo:youtube-auth` once.");
-  const r = await publishShort(refresh, root, id, plan, { again });
+  const r = await publishShort(refresh, root, id, plan, { again, comment: readFirstComment(id), log });
   log(`uploaded ${id} to YouTube: ${r.url}`);
 }
 
@@ -141,7 +143,7 @@ async function uploadWaitingShort(root: string, log: (l: string) => void) {
     await networkUp(log);
     const plan = planShort(root, id, readShortTitles(), readCaption(id));
     if (!plan) return;
-    const r = await publishShort(refresh, root, id, plan);
+    const r = await publishShort(refresh, root, id, plan, { comment: readFirstComment(id), log });
     log(`youtube: uploaded ${id}: ${r.url}`);
     notify("Short uploaded", `${id}: ${r.url}`);
   } catch (e) {

@@ -16,8 +16,16 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Upload, and read the channel's own videos' numbers for promo:stats. */
-export const YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+/**
+ * Upload, read the channel's own videos' numbers for promo:stats, and leave a Short's first comment (force-ssl, the
+ * only scope YouTube takes for commentThreads.insert; added 9 Dec 2026, so a token signed in before then has no
+ * comment rights until `promo:youtube-auth` is run again).
+ */
+export const YOUTUBE_SCOPES = [
+  "https://www.googleapis.com/auth/youtube.upload",
+  "https://www.googleapis.com/auth/youtube.readonly",
+  "https://www.googleapis.com/auth/youtube.force-ssl",
+];
 
 export interface YoutubeClient {
   clientId: string;

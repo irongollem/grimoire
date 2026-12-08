@@ -22,6 +22,8 @@ export interface ShortRecord {
   videoId: string;
   url: string;
   uploadedAt: string;
+  /** The first comment's id, once it is on the Short. */
+  commentId?: string;
 }
 
 export type ShortTitles = Record<string, { title: string }>;
@@ -146,6 +148,19 @@ export async function uploadShort(access: string, up: ShortUpload, io: YoutubeIo
   return { videoId, url: `https://youtu.be/${videoId}` };
 }
 
+/** Leaves a top-level comment on a video as the channel. YouTube's API cannot pin it; that is a tap in YouTube Studio. */
+export async function commentOnShort(access: string, videoId: string, text: string, io: Pick<YoutubeIo, "fetch"> = realIo): Promise<string> {
+  const res = await io.fetch("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet", {
+    method: "POST",
+    headers: { authorization: `Bearer ${access}`, "content-type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ snippet: { videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  const id = typeof body === "object" && body !== null && "id" in body ? body.id : null;
+  if (!res.ok || typeof id !== "string") throw new Error(`YouTube refused the comment: ${res.status}${res.status === 403 ? " (run promo:youtube-auth again to grant comments)" : ""}`);
+  return id;
+}
+
 /**
  * An Instagram caption as a YouTube description. Instagram allows no links in a caption, so the captions point at
  * the profile ("Link in bio."); a YouTube description can carry the link itself.
@@ -171,15 +186,25 @@ export async function publishShort(
   root: string,
   id: string,
   plan: NonNullable<ReturnType<typeof planShort>>,
-  opts: { again?: boolean } = {},
+  opts: { again?: boolean; comment?: string | null; log?: (line: string) => void } = {},
   io: YoutubeIo = realIo,
 ): Promise<ShortRecord> {
   if (!opts.again && readShortRecord(root, id)) throw new Error(`${id} is already on YouTube (youtube.json). Add --again to upload it twice.`);
   if (plan.problems.length > 0 || plan.description === null) throw new Error(`${id} is not ready for YouTube: ${plan.problems.join("; ")}`);
   const access = await accessToken(refreshToken, undefined, io);
   const { videoId, url } = await uploadShort(access, { title: plan.title, description: plan.description, tags: plan.tags, videoPath: plan.video }, io);
-  const record: ShortRecord = { id, videoId, url, uploadedAt: new Date().toISOString() };
+  let record: ShortRecord = { id, videoId, url, uploadedAt: new Date().toISOString() };
   writeFileSync(join(root, id, "youtube.json"), JSON.stringify(record, null, 2) + "\n");
+  // The Short is up whatever the comment does: a refused comment is logged, never thrown.
+  if (opts.comment) {
+    try {
+      record = { ...record, commentId: await commentOnShort(access, videoId, opts.comment, io) };
+      writeFileSync(join(root, id, "youtube.json"), JSON.stringify(record, null, 2) + "\n");
+      opts.log?.(`youtube: comment left on ${id} (pin it in YouTube Studio)`);
+    } catch (e) {
+      opts.log?.(`youtube: comment not left on ${id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   return record;
 }
 

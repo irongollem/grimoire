@@ -150,6 +150,48 @@ describe("uploads without a network", () => {
     await expect(publishShort("refresh", root, "ep", plan, {}, fakeIo(calls))).rejects.toThrow(/already on YouTube/);
     expect(calls.length).toBe(before);
   });
+
+  const shortWithComment = async (commentAnswer: Response) => {
+    const root = mkdtempSync(join(tmpdir(), "promo-yt-"));
+    mkdirSync(join(root, "ep"));
+    writeFileSync(join(root, "ep", "ep.mp4"), "v");
+    const plan = planShort(root, "ep", { ep: { title: "T" } }, "caption #dnd");
+    if (!plan) throw new Error("no plan");
+    const file = join(root, "client.json");
+    writeFileSync(file, JSON.stringify({ installed: { client_id: "c", client_secret: "s" } }));
+    process.env.YOUTUBE_CLIENT_FILE = file;
+    const sent: string[] = [];
+    const base = fakeIo([]);
+    const io: YoutubeIo = {
+      ...base,
+      fetch: (url, init) => {
+        if (String(url).includes("commentThreads")) {
+          sent.push(String(init?.body));
+          return Promise.resolve(commentAnswer);
+        }
+        return base.fetch(url, init);
+      },
+    };
+    const lines: string[] = [];
+    const r = await publishShort("refresh", root, "ep", plan, { comment: "Long, crooked or broad?", log: (l) => lines.push(l) }, io);
+    return { r, sent, lines, saved: JSON.parse(readFileSync(join(root, "ep", "youtube.json"), "utf8")) };
+  };
+
+  // Fails on: the first comment never being sent, or sent to another video.
+  it("leaves the first comment on the uploaded Short and records it", async () => {
+    const { r, sent, saved } = await shortWithComment(new Response(JSON.stringify({ id: "c1" }), { status: 200 }));
+    expect(JSON.parse(sent[0]).snippet).toEqual({ videoId: "vid123", topLevelComment: { snippet: { textOriginal: "Long, crooked or broad?" } } });
+    expect(r.commentId).toBe("c1");
+    expect(saved.commentId).toBe("c1");
+  });
+
+  // Fails on: a token without comment rights (signed in before 9 Dec 2026) failing the upload that already went up.
+  it("keeps the Short when YouTube refuses the comment, and says how to grant it", async () => {
+    const { r, lines, saved } = await shortWithComment(new Response("{}", { status: 403 }));
+    expect(r.videoId).toBe("vid123");
+    expect(saved).not.toHaveProperty("commentId");
+    expect(lines.join("\n")).toMatch(/promo:youtube-auth/);
+  });
 });
 
 describe("readShortStats", () => {
