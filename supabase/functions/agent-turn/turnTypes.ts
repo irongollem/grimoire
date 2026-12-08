@@ -20,6 +20,7 @@ import type { LootHeld } from "../_shared/agent/encounterLoot.ts";
 import type { FightChange } from "../_shared/agent/fightChange.ts";
 import type { HazardRules, KeptHazard } from "../_shared/agent/hazard.ts";
 import type { Companion } from "../_shared/agent/companions.ts";
+import type { Acquaintance } from "../_shared/agent/acquaintance.ts";
 import type { KeyedLine } from "../_shared/agent/lineKey.ts";
 import type { HandsStore } from "./handsIo.ts";
 import type { Introduction } from "../_shared/agent/introduce.ts";
@@ -271,6 +272,16 @@ export interface AgentTurnDeps {
     /** The sitting it happened in, so "what did she promise last time" has an answer. */
     campaignSessionId: string | null;
   }): Promise<void>;
+  /**
+   * Which characters already know which of these party members' names (`character_acquaintances`): the DM's prep and
+   * what earlier turns taught. Throws on a failed read.
+   */
+  loadAcquaintances(campaignId: string, partyMemberIds: readonly string[]): Promise<Acquaintance[]>;
+  /**
+   * Files names a character heard said this turn (#1419), after the turn itself was saved: an unsaved turn teaches
+   * nobody. `userId` is the campaign's owner, the DM, whose table it is. A pair already filed is left as it is.
+   */
+  saveAcquaintances(input: { campaignId: string; userId: string; pairs: readonly Acquaintance[] }): Promise<void>;
   /**
    * Folds the oldest memories of these characters into their own summaries where a fold is due (#1021), and answers
    * what each model call used, for the caller to bill. One character's failure is logged and costs that fold only.

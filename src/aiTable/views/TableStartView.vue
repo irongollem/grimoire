@@ -15,6 +15,7 @@
 
       <div v-else class="flex max-w-2xl flex-col gap-6">
         <SoloSittingSettings />
+        <AcquaintancePicker />
         <!-- Picking the story up: the lobby comes before its Sit down. The character played takes no seat. -->
         <SoloSeats v-if="resume.kind === 'again' && !choosing" :played-id="seatedAs" />
         <!-- The story goes on where it was left: the campaign already knows who is played and where the party is. -->
@@ -104,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import AcquaintancePicker from "@/aiTable/components/prep/AcquaintancePicker.vue";
 import CampaignPrepDialog from "@/aiTable/components/prep/CampaignPrepDialog.vue";
 import { computed, ref, watch } from "vue";
 import { resumeOf } from "@/aiTable/lib/resume";

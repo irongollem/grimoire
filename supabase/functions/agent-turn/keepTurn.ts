@@ -143,6 +143,11 @@ async function carryOutKeptTurn(
       })
     );
   }
+  // Names a character heard said at the table (#1419), filed with the kept turn for the same reason as a memory. A
+  // failure costs that learning, never the turn: the name is read again from the lines of the next turn that says it.
+  if (fx.learned.length > 0) {
+    await safely(() => deps.saveAcquaintances({ campaignId: campaign.id, userId: campaign.user_id, pairs: fx.learned }));
+  }
   // The days the story told have passed, on the server, so a table with no browser open still moves time. Before the
   // quest moves: a payoff fired this turn is fired as of the new date. A date that cannot be moved costs the days,
   // never the turn, and the payoff is then fired as of the date the turn began with. The campaign row rings the

@@ -115,6 +115,15 @@ describe("TableStartView", () => {
     expect(useTableUiStore().tablePlay).toEqual({ memberId: "m2", sessionId: null });
   });
 
+  // Bug caught: the panel for marking who already knows the party dropped from the start page, where the DM prepares.
+  it("shows who already knows each party member on the start page", async () => {
+    fake.seed("npcs", [{ id: "n1", campaign_id: "c1", name: "Corvin", disguise_name: null, disguise_portrait_url: null, is_revealed: true }]);
+    fake.seed("character_acquaintances", [{ id: "a1", campaign_id: "c1", npc_id: "n1", party_member_id: "m1", created_at: "2026-12-08T10:00:00Z" }]);
+    const { wrapper } = await mountView();
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="acquaintances-m1"]').text()).toContain("Corvin"));
+    expect(wrapper.find('[data-testid="acquaintances-m2"]').text()).toContain("Nobody yet");
+  });
+
   describe("deleting a sitting", () => {
     const left = { left_at: "2026-11-10T11:00:00Z" };
     const forgets = () => mocks.invoked.filter((i) => i.fn === "agent-forget");

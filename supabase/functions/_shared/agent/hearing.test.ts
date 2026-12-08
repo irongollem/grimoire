@@ -169,12 +169,17 @@ describe("who hears what, by how loud it was said", () => {
 });
 
 
-describe("heardFrom with the player's character's name", () => {
+describe("heardFrom with names put for one listener", () => {
   const rows = spoke(1, { speaker_id: A, happening: "h", player_said: "Is it safe?" }, "speak", "Hm.", A, [B]);
-  it("lists the player's words under their name, so a character can address them", () => {
-    expect(heardBy(rows, { id: B, name: "B" }, "Wren")[0]).toMatchObject({ speaker: "Wren", text: "Is it safe?" });
+  const names = { player: "a halfling woman", mask: (t: string) => t.replace(/Wren/g, "a halfling woman") };
+  it("lists the player's words under the label the listener was given, flagged as the player's", () => {
+    expect(heardBy(rows, { id: B, name: "B" }, names)[0]).toMatchObject({ speaker: "a halfling woman", fromPlayer: true, text: "Is it safe?" });
   });
-  it("keeps the fixed name when there is no character", () => {
+  it("keeps the fixed name when no names are given", () => {
     expect(heardBy(rows, { id: B, name: "B" })[0].speaker).toBe("The player's character");
+  });
+  it("puts every other line through the mask too, so a deed that names someone does not hand the name over", () => {
+    const deed = spoke(1, { speaker_id: A, happening: "Wren stands", player_said: "Hi" }, "act", "Wren nods.", A, [B]);
+    expect(heardBy(deed, { id: A, name: "Mira" }, names).map((h) => `${h.text}|${h.happening}`)).toEqual(["Hi|null", "a halfling woman nods.|a halfling woman stands"]);
   });
 });

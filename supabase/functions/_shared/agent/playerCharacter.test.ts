@@ -15,6 +15,9 @@ describe("playerCharacterSection", () => {
 
   it("says to describe what they perceive and never decide what they say or do", () => {
     expect(playerCharacterSection(wren)).toMatch(/Never decide what they say or do/);
+    // Bug caught (seen live, 5 Dec 2026): the narrator was told to hand characters the name, so strangers used it.
+    expect(playerCharacterSection(wren)).toMatch(/knows the name only once it has heard it/);
+    expect(playerCharacterSection(wren)).not.toMatch(/Use this name/);
   });
 
   it("leaves out what the sheet does not have instead of printing empty brackets or 'null'", () => {
@@ -23,10 +26,10 @@ describe("playerCharacterSection", () => {
     expect(text).toContain("Wren Ashfield\n\nThis is who");
   });
 
-  it("stays under 600 characters however long the typed fields are, since it is paid for every turn", () => {
+  it("stays under 650 characters however long the typed fields are, since it is paid for every turn", () => {
     const long = "x".repeat(500);
     const text = playerCharacterSection({ ...wren, name: long, pronouns: long, species: long, className: long, subclass: long });
-    expect(text.length).toBeLessThan(600);
+    expect(text.length).toBeLessThan(650);
     expect(text).not.toContain("x".repeat(61));
   });
 });

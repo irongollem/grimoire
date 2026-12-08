@@ -127,6 +127,9 @@ interface Harness {
   /** What characters chose to remember, as the handler filed it. */
   memories: Array<{ characterId: string; kind: string; body: string }>;
   memorySessions: Array<string | null>;
+  /** The names characters heard said, as the handler filed them, and the account each was filed under (#1419). */
+  acquaintances: Array<{ npcId: string; partyMemberId: string }>;
+  acquaintanceOwners: string[];
   /** The characters the handler asked to fold their memories, per ask, and the log index of each. */
   folds: string[][];
   /** Every read of who is in a room, by place. */
@@ -174,6 +177,9 @@ interface Harness {
     sheetLoads: string[][];
     sceneThrows: boolean;
     memoriesThrow: boolean;
+    /** Who already knows which party member's name, and a switch that makes filing a new one fail. */
+    acquainted: Array<{ npcId: string; partyMemberId: string }>;
+    acquaintancesThrow: boolean;
     /** What the memory folds used, as the fold dep answers. */
     foldUsages: AgentUsage[];
     foldThrows: boolean;
@@ -342,6 +348,8 @@ function harness(script: Script = [step(600)]): Harness {
     appends: [],
     memories: [],
     memorySessions: [],
+    acquaintances: [],
+    acquaintanceOwners: [],
     folds: [],
     placed: [],
     roomReads: [],
@@ -378,6 +386,8 @@ function harness(script: Script = [step(600)]): Harness {
       sheetLoads: [],
       sceneThrows: false,
       memoriesThrow: false,
+      acquainted: [],
+      acquaintancesThrow: false,
       foldUsages: [],
       foldThrows: false,
       playSessionThrows: false,
@@ -699,6 +709,13 @@ function harness(script: Script = [step(600)]): Harness {
       if (h.state.memoriesThrow) throw new Error("db down");
       h.memories.push(...input.memories);
       h.memorySessions.push(input.campaignSessionId);
+    },
+    loadAcquaintances: async (_campaignId, ids) => h.state.acquainted.filter((a) => ids.includes(a.partyMemberId)),
+    saveAcquaintances: async (input) => {
+      log.push("acquaintances");
+      if (h.state.acquaintancesThrow) throw new Error("db down");
+      h.acquaintances.push(...input.pairs);
+      h.acquaintanceOwners.push(input.userId);
     },
     foldMemories: async ({ characterIds }) => {
       log.push("fold-memories");
@@ -3650,13 +3667,25 @@ describe("who the player plays", () => {
     expect(h.events[0]).toEqual({ type: "session", sessionId: SESSION });
   });
 
-  it("tells a character the player's words under the character's name, not the fixed one", async () => {
+  // Bug caught (seen live, 5 Dec 2026): a character the party had never met called the player's character by name,
+  // because every call was handed it.
+  it("tells a character who has not heard the name the player's words by how the player's character looks, never by name", async () => {
     const h = withWren([...toBram]);
     h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
     await play(h, { body: START });
     const asked = JSON.stringify(h.requests[2].messages);
-    expect(asked).toContain("Wren Ashfield said: Is the cellar safe?");
+    expect(asked).toContain("a wood elf woman said: Is the cellar safe?");
+    expect(asked).not.toContain("Wren Ashfield said");
     expect(asked).not.toContain("The player's character said");
+  });
+
+  // Bug caught: the DM's prep marked in the table but never read, so a character told to know the name was still kept from it.
+  it("tells a character the DM marked as knowing the name the player's words under it", async () => {
+    const h = withWren([...toBram]);
+    h.state.acquainted = [{ npcId: BRAM, partyMemberId: WREN }];
+    h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
+    await play(h, { body: START });
+    expect(JSON.stringify(h.requests[2].messages)).toContain("Wren Ashfield said: Is the cellar safe?");
   });
 
   it("tells a character the player's words under the fixed name when the conversation has no character", async () => {
@@ -3664,6 +3693,53 @@ describe("who the player plays", () => {
     h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
     await play(h, { body: { ...START, characterId: undefined } });
     expect(JSON.stringify(h.requests[2].messages)).toContain("The player's character said: Is the cellar safe?");
+  });
+
+  const introduces = (extra: Record<string, unknown> = {}): Script => [
+    step(100, {
+      blocks: [{ type: "tool_call", id: "s1", name: "speak", input: { speaker_id: HONEYCOMB, happening: "A stranger greets you.", player_said: "I'm Wren, pleased to meet you.", ...extra } }],
+      stop: "tool_calls",
+    }),
+    step(100, { blocks: [{ type: "text", text: "SAYS: Welcome." }] }),
+    step(100, { blocks: [{ type: "text", text: "DOES: -\nSAYS: -" }] }),
+    step(50),
+  ];
+
+  // Bug caught: names learned from a turn the player never got to keep, so the resent turn finds the introduction already made.
+  it("files who heard the name under the campaign's owner, only after the turn is saved", async () => {
+    const h = withWren(introduces());
+    h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
+    await play(h, { body: START });
+    expect(h.acquaintances).toEqual([{ npcId: HONEYCOMB, partyMemberId: WREN }, { npcId: BRAM, partyMemberId: WREN }]);
+    expect(h.acquaintanceOwners).toEqual([DM]);
+    expect(h.log.indexOf("acquaintances")).toBeGreaterThan(h.log.indexOf("save"));
+  });
+
+  it("files nobody when the turn was not kept", async () => {
+    const h = withWren(introduces());
+    h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
+    h.state.conflict = true;
+    await play(h, { body: START });
+    expect(h.acquaintances).toEqual([]);
+    expect(h.log).not.toContain("acquaintances");
+  });
+
+  it("still finishes the turn when a name cannot be filed", async () => {
+    const h = withWren(introduces());
+    h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
+    h.state.acquaintancesThrow = true;
+    await play(h, { body: START });
+    expect(last(h)).toMatchObject({ type: "done" });
+  });
+
+  it("still plays, naming the player's character by how they look, when who knows the name cannot be read", async () => {
+    const h = withWren([...toBram]);
+    h.deps.loadAcquaintances = async () => { throw new Error("db down"); };
+    h.state.acquainted = [{ npcId: BRAM, partyMemberId: WREN }];
+    h.state.places.set(CELLAR, cellarScene({ characters: [HONEYCOMB_HERE, BRAM_HERE] }));
+    await play(h, { body: START });
+    expect(last(h)).toMatchObject({ type: "done" });
+    expect(JSON.stringify(h.requests[2].messages)).toContain("a wood elf woman said");
   });
 
   const endedOf = (h: Harness): string[] =>

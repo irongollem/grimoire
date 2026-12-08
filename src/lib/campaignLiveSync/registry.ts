@@ -14,6 +14,8 @@ import { SESSION_LEARNED_KEY } from "@/lib/sessions/learned";
 
 /** Root of every NPC memory query (#1019); the table rings the `npc_memories` signal. */
 export const NPC_MEMORIES_KEY = "npc-memories";
+/** Root of every query of who knows a party member's name (#1419): the DM's marks in the AI table's prep; the table rings `character_acquaintances`. */
+export const CHARACTER_ACQUAINTANCES_KEY = "character-acquaintances";
 /** Root of every level milestone query (#1021 row 27): the milestones and their items ring the same key. */
 export const LEVEL_MILESTONES_KEY = "level-milestones";
 /** Root of every level grant query (#1298): the DM's recent grants; the table rings the `level_grants` signal through its character. */
@@ -256,6 +258,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // REVEALS_KEY root, and the session log files each reveal as a learned moment.
   ["reveals", [REVEALS_KEY, "session-learned"]],
   ["npc_memories", [NPC_MEMORIES_KEY]],
+  // Who knows a party member's name (#1419): the DM marks it in the AI table's prep; the table also learns it by itself.
+  ["character_acquaintances", [CHARACTER_ACQUAINTANCES_KEY]],
   // What a party member lived through while someone else played them (#1021 row 26): their player reads it.
   ["party_member_memories", [PARTY_MEMBER_MEMORIES_KEY]],
   ["level_milestones", [LEVEL_MILESTONES_KEY]],

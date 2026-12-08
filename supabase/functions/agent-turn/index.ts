@@ -539,6 +539,37 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       }
     },
 
+    async loadAcquaintances(campaignId, partyMemberIds) {
+      if (partyMemberIds.length === 0) return [];
+      const { data, error } = await admin
+        .from("character_acquaintances")
+        .select("npc_id, party_member_id")
+        .eq("campaign_id", campaignId)
+        .in("party_member_id", [...partyMemberIds]);
+      if (error) throw error;
+      return (data ?? []).map((row) => ({ npcId: row.npc_id as string, partyMemberId: row.party_member_id as string }));
+    },
+
+    // `user_id` is set to the campaign's owner: the admin client has no auth.uid() to default it from. The ids are the
+    // server's own, but each is kept only where it is a character and a party member of this campaign.
+    async saveAcquaintances({ campaignId, userId, pairs }) {
+      if (pairs.length === 0) return;
+      const [npcs, party] = await Promise.all([
+        admin.from("npcs").select("id").eq("campaign_id", campaignId).in("id", pairs.map((p) => p.npcId)),
+        admin.from("party_members").select("id").eq("campaign_id", campaignId).in("id", pairs.map((p) => p.partyMemberId)),
+      ]);
+      if (npcs.error) throw npcs.error;
+      if (party.error) throw party.error;
+      const npcIds = new Set((npcs.data ?? []).map((n) => n.id as string));
+      const memberIds = new Set((party.data ?? []).map((n) => n.id as string));
+      const rows = pairs
+        .filter((p) => npcIds.has(p.npcId) && memberIds.has(p.partyMemberId))
+        .map((p) => ({ campaign_id: campaignId, user_id: userId, npc_id: p.npcId, party_member_id: p.partyMemberId }));
+      if (rows.length === 0) return;
+      const { error } = await admin.from("character_acquaintances").upsert(rows, { onConflict: "npc_id,party_member_id", ignoreDuplicates: true });
+      if (error) throw error;
+    },
+
     // Each character that remembered something folds its oldest memories into its summary when a fold is due. The ids
     // came out of a model's tool call, so each is kept only where it is a character, or a party member, of this
     // campaign. One character's failure is logged and does not stop the others.

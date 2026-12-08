@@ -27,6 +27,7 @@ import { ROLL_TABLE_TOOL, ROLL_TABLE_TOOL_NAME, rollAnswer } from "../_shared/ag
 import { parseTravel, rollableTables, TRAVEL_TOOL, TRAVEL_TOOL_NAME, travelAnswer, type TravelMap } from "../_shared/agent/travel.ts";
 import { DOWNTIME_TOOL, DOWNTIME_TOOL_NAME, drawDowntime, parseDowntime, type DowntimeDraw, type PreppedBack } from "../_shared/agent/downtime.ts";
 import type { Remembered } from "../_shared/agent/characterTurn.ts";
+import type { Acquaintance, PartyFace } from "../_shared/agent/acquaintance.ts";
 import { makeSpeechTools } from "../_shared/agent/speak.ts";
 import { SPEECH_TOOL_NAMES } from "../_shared/agent/speakInput.ts";
 import { shownDmRoll } from "../_shared/agent/dmRoll.ts";
@@ -76,8 +77,12 @@ export interface TurnToolsInput {
    * could not be read: no quest tool is offered then, since its ids could not be checked.
    */
   quests: { state: QuestsInPlay; queued: QuestMove[] } | null;
-  /** The name of the character the player plays, when the conversation has one: characters hear the player under it. */
-  playerName?: string;
+  /** The party at the table, the played character first: what a character that does not know a name is told instead (#1419). */
+  party?: readonly PartyFace[];
+  /** Which characters already know which party member's name when the turn begins. */
+  acquainted?: readonly Acquaintance[];
+  /** A recorded character heard a party member's name for the first time; filed once the turn is kept. */
+  onLearned?(pair: Acquaintance): void;
   /** The party member the player plays; nobody speaks for them. */
   playedId?: string;
   /** The rest of the party, by id: a fact is never tied to one of them as if they were a character of the campaign's. */
@@ -292,7 +297,10 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     onSpoke: (id) => spoke.add(id),
     onExchange: (ended, cutShort) => input.onExchange?.(ended, cutShort),
     onSaid: (lines) => input.onSaid?.(lines),
-    playerName: input.playerName,
+    party: input.party,
+    playedId: input.playedId,
+    acquainted: input.acquainted,
+    onLearned: input.onLearned,
     peoples: input.peoples,
     silentParty: input.silentParty,
     checkHappening: input.checkHappening,
@@ -311,7 +319,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     },
     party: {
       ids: new Set([...partyIds].map((id) => id.toLowerCase())),
-      names: [...(input.playerName === undefined ? [] : [input.playerName]), ...(input.partyNames ?? [])],
+      names: [...(input.party ?? []).filter((p) => p.id === input.playedId).map((p) => p.name), ...(input.partyNames ?? [])],
     },
     moveCharacters: deps.moveCharacters,
   });

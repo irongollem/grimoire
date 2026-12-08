@@ -4,6 +4,7 @@
 import { handoutsSection, type HandoutOffer } from "../_shared/agent/show.ts";
 import { lootIsWon } from "../_shared/agent/encounterLoot.ts";
 import { companionsSection, type Companion } from "../_shared/agent/companions.ts";
+import type { Acquaintance } from "../_shared/agent/acquaintance.ts";
 import { skySection } from "../_shared/agent/sky.ts";
 import { POSSESSIONS_UNREAD, possessionsSection, type Coins, type Possessions } from "../_shared/agent/hands.ts";
 import { historyFrom, systemWithSummary, type StoredTurn } from "../_shared/agent/transcript.ts";
@@ -125,6 +126,17 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow, pla
   } catch (error) {
     console.error("agent-turn: reading the rest of the party failed:", error);
   }
+  // Who already knows which party member's name (#1419). Unreadable, every character is told them by how they look
+  // for the turn: it fails closed, and costs a name, never the turn.
+  let acquainted: Acquaintance[] = [];
+  const partyIds = [...(character ? [character.id] : []), ...companions.map((c) => c.id)];
+  if (partyIds.length > 0) {
+    try {
+      acquainted = await deps.loadAcquaintances(campaign.id, partyIds);
+    } catch (error) {
+      console.error("agent-turn: reading who knows the party's names failed:", error);
+    }
+  }
   // A pack that could not be read is said to be unknown, never left out: silence read as "carry anything".
   const possessions = character === null ? "" : hands === null ? POSSESSIONS_UNREAD : possessionsSection(hands.possessions, hands.coinsText);
   const handoutsText = handoutsSection(handouts);
@@ -154,5 +166,5 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow, pla
   if (anyWithheld) emit({ type: "screened" });
   const system = systemWithSummary(result.system, session.summary);
   const state = result.state;
-  return { place, scene, character, stored, lastSeqLoaded, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions };
+  return { acquainted, place, scene, character, stored, lastSeqLoaded, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions };
 }

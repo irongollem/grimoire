@@ -406,12 +406,22 @@ describe("what a listener wanted to say and did not get to", () => {
   });
 });
 
-describe("a line addressed to the player's character by name", () => {
-  it("ends the exchange as to_player, as TO: player does, or the narrator is asked to answer a question already put to the player", async () => {
+const WREN = { id: "99999999-9999-4999-8999-999999999999", name: "Wren Ashfield", pronouns: "she/her", species: "Halfling" };
+const BREN_VALE = { ...WREN, name: "Bren Vale" };
+const withWren = (...who: string[]) => ({ ...inRoom(...who), party: [WREN], playedId: WREN.id });
+
+describe("a line addressed to the player's character", () => {
+  it("by name ends the exchange as to_player, as TO: player does, or the narrator is asked to answer a question already put to the player", async () => {
     const m = byCharacter({ Alda: ["SAYS: And you, Wren?\nTO: Wren"] });
-    const got = await tools(m, { ...inRoom(A, B), playerName: "Wren Ashfield" }).call("speak", { speaker_id: A, happening: "h" });
+    const got = await tools(m, withWren(A, B)).call("speak", { speaker_id: A, happening: "h" });
     expect(JSON.parse(got.content).ended).toBe("to_player");
     expect(JSON.parse(got.content).exchange[0].to).toBe("player");
+  });
+
+  it("by how they look is also said to the player, for a character that does not know the name yet", async () => {
+    const m = byCharacter({ Alda: ["SAYS: And you?\nTO: a halfling woman"] });
+    const got = await tools(m, withWren(A, B)).call("speak", { speaker_id: A, happening: "h" });
+    expect(JSON.parse(got.content).ended).toBe("to_player");
   });
 
   it("does not read the name as the player's when the conversation has no character", async () => {
@@ -422,21 +432,15 @@ describe("a line addressed to the player's character by name", () => {
 
   it("prefers a recorded character who shares the name, so that character can still be answered", async () => {
     const m = byCharacter({ Alda: ["SAYS: Well?\nTO: Bren"], Bren: ["SAYS: Fine."] });
-    const got = await tools(m, { ...inRoom(A, B), playerName: "Bren Vale" }).call("speak", { speaker_id: A, happening: "h" });
+    const got = await tools(m, { ...inRoom(A, B), party: [BREN_VALE], playedId: BREN_VALE.id }).call("speak", { speaker_id: A, happening: "h" });
     expect(said(got.lines)).toEqual(["Alda: Well?", "Bren: Fine."]);
-  });
-
-  it("tells the listener who answers the player's words under the character's name", async () => {
-    const m = byCharacter({ Alda: ["SAYS: Ask Bren.\nTO: Bren"], Bren: ["DOES: -\nSAYS: -"] });
-    await tools(m, { ...inRoom(A, B), playerName: "Wren Ashfield" }).call("speak", { speaker_id: A, happening: "h", player_said: "Who has the keys?" });
-    expect(JSON.stringify(m.requests[1])).toContain("Wren Ashfield said: Who has the keys?");
   });
 });
 
-describe("a listener who only saw a whisper pass, when the player has a name", () => {
-  it("is not asked to answer just because the player's words, now under their name, were heard", async () => {
+describe("a listener who only saw a whisper pass, when the player is known by name", () => {
+  it("is not asked to answer just because the player's words, under their name, were heard", async () => {
     const m = byCharacter({ Alda: ["SAYS: Closer.\nTO: -"] });
-    await tools(m, { ...inRoom(A, B, C), playerName: "Wren Ashfield" }).call("speak", {
+    await tools(m, { ...inRoom(A, B, C), party: [WREN], playedId: WREN.id, acquainted: [{ npcId: B, partyMemberId: WREN.id }] }).call("speak", {
       speaker_id: A, happening: "h", volume: "whisper", whispered_to: [C], player_said: "Hello",
     });
     expect(m.asked).not.toContain("Bren");

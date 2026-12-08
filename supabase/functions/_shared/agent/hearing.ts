@@ -9,6 +9,8 @@ import type { AgentLine, AgentWithheld } from "./types.ts";
 
 export interface Heard {
   speaker: string;
+  /** Set on the player's own words and deeds, so a caller never has to tell them by their label. */
+  fromPlayer?: true;
   kind: "spoken" | "acted";
   text: string;
   /** What the speaker perceived when it spoke. Only ever set for the speaker's own lines. */
@@ -49,6 +51,17 @@ export interface SpeechEvent {
 /** The player's character has no record in a conversation yet, so its lines carry this name. */
 export const PLAYER_SPEAKER = "The player's character";
 
+/**
+ * How one listener is told who is who (#1419): what the player's character is called to them, and how any text is
+ * put when the listener does not know a party member's name yet. Never the same for every listener.
+ */
+export interface HeardNames {
+  player: string;
+  mask(text: string): string;
+}
+
+export const PLAIN_NAMES: HeardNames = { player: PLAYER_SPEAKER, mask: (text) => text };
+
 const norm = (s: string): string => s.trim().toLowerCase();
 
 function isSpeaker(who: Who, e: SpeechEvent): boolean {
@@ -85,8 +98,8 @@ function takeIn(who: Who, e: SpeechEvent, line: AgentLine, mine: boolean): "word
   return hears(who, e, e.volume);
 }
 
-/** `playerName` is the player's character's own name when the conversation knows it; otherwise the fixed one. */
-export function heardFrom(events: SpeechEvent[], who: Who, playerName: string = PLAYER_SPEAKER): Heard[] {
+/** What `who` heard of `events`, told in `names` (what this listener calls the player's character, and what it may not name). */
+export function heardFrom(events: SpeechEvent[], who: Who, names: HeardNames = PLAIN_NAMES): Heard[] {
   const out: Heard[] = [];
   let lastSaid: string | null = null;
   for (const e of events) {
@@ -100,19 +113,19 @@ export function heardFrom(events: SpeechEvent[], who: Who, playerName: string = 
     // them once: the newest thing the player said is not repeated. (The player asking the very same thing again
     // later reads as one question, which loses nothing.)
     if (player === "words" && e.playerSaid && lastSaid !== e.playerSaid) {
-      out.push({ speaker: playerName, kind: "spoken", text: e.playerSaid, happening: null });
+      out.push({ speaker: names.player, fromPlayer: true, kind: "spoken", text: names.mask(e.playerSaid), happening: null });
       lastSaid = e.playerSaid;
     } else if (player === "seen") {
-      out.push({ speaker: playerName, kind: "acted", text: `Whispers something to ${e.lines[0].speaker.name} that cannot be made out.`, happening: null });
+      out.push({ speaker: names.player, fromPlayer: true, kind: "acted", text: names.mask(`Whispers something to ${e.lines[0].speaker.name} that cannot be made out.`), happening: null });
     }
     // The speaker's own perception is handed back once per event, on its first line.
     let own = mine;
     for (const { line, how } of taken) {
       if (how === "words") {
-        out.push({ speaker: line.speaker.name, kind: line.kind, text: line.text, happening: own ? e.happening : null });
+        out.push({ speaker: names.mask(line.speaker.name), kind: line.kind, text: names.mask(line.text), happening: own && e.happening !== null ? names.mask(e.happening) : null });
         own = false;
       } else if (how === "seen") {
-        out.push({ speaker: line.speaker.name, kind: "acted", text: "Whispers something that cannot be made out.", happening: null });
+        out.push({ speaker: names.mask(line.speaker.name), kind: "acted", text: "Whispers something that cannot be made out.", happening: null });
       }
     }
   }
@@ -224,8 +237,8 @@ export function recordlessSince(events: SpeechEvent[], visit: number): string[] 
  * not: a summary shortens what the narrator re-reads, but a character's memory of what happened to it is not the
  * narrator's to lose. What one character perceived (`happening`) is handed back only to that character.
  */
-export function heardBy(stored: StoredTurn[], who: Who, playerName: string = PLAYER_SPEAKER): Heard[] {
-  return heardFrom(storedEvents(stored), who, playerName);
+export function heardBy(stored: StoredTurn[], who: Who, names: HeardNames = PLAIN_NAMES): Heard[] {
+  return heardFrom(storedEvents(stored), who, names);
 }
 
 /** The newest entries that fit both limits, still oldest first. */

@@ -63,6 +63,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   canon_trash: "campaign_id created_at deleted_at entry_id id part snapshot title updated_at user_id",
   canon_walk_skips: "campaign_id created_at id section updated_at user_id",
   canon_wonders: "adopted_entry_id body campaign_id created_at dismissed_at id party_member_id updated_at user_id",
+  character_acquaintances: "campaign_id created_at id npc_id party_member_id updated_at user_id",
   character_caretakers: "campaign_id caretaker_user_id created_at granted_by id party_member_id return_member_id revoked_at revoked_by session_id updated_at",
   character_classes: "class_definition_id class_definition_kind class_name created_at hit_dice_used id is_primary levels party_member_id sort_order subclass_definition_id subclass_name subclass_variant updated_at",
   character_content_reviews: "campaign_id created_at decided_at decided_by id kind label party_member_id reason ref source_slug source_title status updated_at",

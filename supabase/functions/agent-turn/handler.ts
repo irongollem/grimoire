@@ -95,7 +95,7 @@ export async function beginTurn(input: {
         claimed = session.id;
         stopWatching = watchForStop({ sessionId: session.id, deps, controller: stopper });
         const ctx = await readTurnContext(scope, session, place);
-        const { scene, character, stored, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
+        const { acquainted, scene, character, stored, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
         const fightRunning = fights !== null && fights.fight !== null && fights.fight.phase === "running";
         // The canon's material is read once a turn and shared by the invention check and the narration check. A failed
         // read is forgotten so the next asker may try again.
@@ -138,7 +138,9 @@ export async function beginTurn(input: {
           fireHeld: !fightRunning,
           // A ruling is the story's too: offered only with a character whose invention is waiting, and none is read in a fight (`turnContext.ts`).
           rulings: character === null || inventions.length === 0 ? null : { pending: inventions, onRule: (ruling) => { fx.rulings.push(ruling); } },
-          playerName: character ? character.name : undefined,
+          party: [...(character ? [character] : []), ...companions].map((p) => ({ id: p.id, name: p.name, pronouns: p.pronouns, species: p.species })),
+          acquainted,
+          onLearned: (pair) => { fx.learned.push(pair); },
           playedId: character ? character.id : undefined,
           partyIds: companions.map((c) => c.id),
           silentParty: companions.filter((c) => !companionSpeaks(c)).map((c) => c.name),

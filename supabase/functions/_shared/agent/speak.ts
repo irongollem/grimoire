@@ -10,8 +10,9 @@ import {
   characterTurn, heardLines, speakerSystem, type Remembered, type TurnAnswer,
 } from "./characterTurn.ts";
 import {
-  answerEvent, hears, heardFrom, PLAYER_SPEAKER, recordlessSince, storedArrivals, storedEvents, trimHeard, unsaidBy, type SpeechEvent, type Who,
+  answerEvent, hears, heardFrom, PLAYER_SPEAKER, recordlessSince, storedArrivals, storedEvents, trimHeard, unsaidBy, type HeardNames, type SpeechEvent, type Who,
 } from "./hearing.ts";
+import { acquaintanceKey, appearanceOf, isAppearanceOf, maskNames, mentionsName, type Acquaintance, type PartyFace } from "./acquaintance.ts";
 import { isPlayerName } from "./playerCharacter.ts";
 import { ACT_TOOL, parseActInput, parseSpeakInput, SPEAK_TOOL } from "./speakInput.ts";
 import type { StoredTurn } from "./transcript.ts";
@@ -98,10 +99,20 @@ export interface SpeechToolsDeps {
    */
   maxChainedAnswers?: number;
   /**
-   * The name of the character the player plays, when the conversation has one. Characters are told the player's words
-   * and deeds under it instead of the fixed "The player's character", and a line addressed TO it is said to the player.
+   * The party at the table, the played character and the companions (#1419 story 3). A character is told a party
+   * member's name only once it knows it (`acquainted`, or heard said at this table); until then every call names them
+   * by how they look. A line addressed TO the played character, by name or by how they look, is said to the player.
    */
-  playerName?: string;
+  party?: readonly PartyFace[];
+  /** The played character's id, among `party`; null or absent when the conversation has none. */
+  playedId?: string | null;
+  /** The pairs already known when the turn began: the DM's prep and every earlier turn. */
+  acquainted?: readonly Acquaintance[];
+  /**
+   * Called when a recorded character hears a party member's name said for the first time this turn. The caller files
+   * it once the turn itself is kept; a turn that is not kept teaches nobody.
+   */
+  onLearned?(pair: Acquaintance): void;
   /**
    * What of the narrator's `happening` the character is told (`happeningCheck.ts`): only what it perceives, and no
    * campaign secret. Never rejects; the caller fails open to the text whole. Absent: the text is told as written.
@@ -166,8 +177,53 @@ function linesOf(s: Said): AgentLine[] {
 }
 
 export function makeSpeechTools(deps: SpeechToolsDeps) {
-  const playerName = deps.playerName ?? PLAYER_SPEAKER;
+  const party = deps.party ?? [];
+  const played = party.find((p) => p.id === deps.playedId) ?? null;
   const stored = storedEvents(deps.stored);
+  // Who knows which party member's name, by `acquaintanceKey`; a character with no record is kept by its name for
+  // this turn only (there is no row to file it in).
+  const known = new Set((deps.acquainted ?? []).map((a) => acquaintanceKey(a.npcId, a.partyMemberId)));
+  const norm = (s: string): string => s.trim().toLowerCase();
+  const keyOf = (who: Who, p: PartyFace): string => acquaintanceKey(who.id ?? `name:${norm(who.name)}`, p.id);
+  // A party member is never a stranger to the rest of the party.
+  const isParty = (who: Who): boolean => party.some((p) => (who.id !== null ? p.id === who.id : norm(p.name) === norm(who.name)));
+  const knows = (who: Who, p: PartyFace): boolean => isParty(who) || known.has(keyOf(who, p));
+  /** How `who` is told who is who: the names of the party members it has not heard, put by how they look. */
+  const namesFor = (who: Who): HeardNames => {
+    const strangers = party.filter((p) => !knows(who, p));
+    const wren = played !== null && strangers.includes(played) ? appearanceOf(played) : played !== null ? played.name : PLAYER_SPEAKER;
+    return { player: wren, mask: (text) => (strangers.length === 0 ? text : maskNames(text, strangers)) };
+  };
+  const teach = (who: Who, text: string): void => {
+    if (isParty(who) || (who.id === null && who.name.trim() === "")) return;
+    for (const p of party) {
+      if (!mentionsName(text, p.name) || known.has(keyOf(who, p))) continue;
+      known.add(keyOf(who, p));
+      if (who.id !== null) deps.onLearned?.({ npcId: who.id, partyMemberId: p.id });
+    }
+  };
+  /**
+   * Whoever heard a name said as words learns it: the player's words by their volume, each spoken line by its own, and
+   * whoever said it. Read from the lines, with no model.
+   */
+  const learnFrom = (e: SpeechEvent): void => {
+    const whoOf = (c: string): Who => (UUID_RE.test(c) ? { id: c, name: "" } : { id: null, name: c });
+    const listeners = [...new Set([...e.inEarshot, ...e.alsoHeardBy, ...e.whisperedTo])].map(whoOf);
+    const speaker: Who | null = e.speakerId !== null ? { id: e.speakerId, name: "" } : e.speakerName !== null ? { id: null, name: e.speakerName } : null;
+    const isSpeaker = (who: Who, s: Who | null): boolean => s !== null && (who.id !== null ? who.id === s.id : s.id === null && norm(who.name) === norm(s.name));
+    if (e.playerSaid !== null) {
+      for (const who of [...(speaker ? [speaker] : []), ...listeners]) {
+        if (isSpeaker(who, speaker) || hears(who, e, e.playerVolume) === "words") teach(who, e.playerSaid);
+      }
+    }
+    for (const line of e.lines) {
+      if (line.kind !== "spoken") continue;
+      const sayer: Who = { id: line.speaker.id, name: line.speaker.name };
+      for (const who of [sayer, ...listeners]) {
+        if (isSpeaker(who, sayer) || hears(who, e, e.volume) === "words") teach(who, line.text);
+      }
+    }
+  };
   // What this same turn produced so far: its rows are not stored yet, but a later call in the turn must hear them.
   const thisTurn: SpeechEvent[] = [];
   const allEvents = (): SpeechEvent[] => [...stored, ...thisTurn];
@@ -243,7 +299,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const picked = pickRecorded(raw, found);
     if (picked) return { kind: "character", id: picked.id, name: picked.shownName };
     // After the recorded people, so a character who shares the player's first name is still reachable by it.
-    return deps.playerName !== undefined && isPlayerName(raw, deps.playerName) ? { kind: "player" } : { kind: "none" };
+    return played !== null && (isPlayerName(raw, played.name) || isAppearanceOf(raw, played)) ? { kind: "player" } : { kind: "none" };
   }
 
   /**
@@ -253,17 +309,18 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
   async function ask(record: Speaker, parent: SpeechEvent, nudge: string): Promise<{ record: Speaker; turn: TurnAnswer & { usage: AgentUsage } } | null> {
     try {
       const who: Who = { id: record.id, name: record.shownName };
-      const heardNow = heardFrom([parent], who, playerName);
-      // Someone who only saw that a whisper passed has nothing to answer.
-      if (!heardNow.some((h) => h.kind === "spoken" && h.speaker !== playerName)) return null;
+      const names = namesFor(who);
+      const heardNow = heardFrom([parent], who, names);
+      // Someone who only saw that a whisper passed has nothing to answer. The player's words are not what a listener answers here.
+      if (!heardNow.some((h) => h.kind === "spoken" && h.fromPlayer !== true)) return null;
       const before = allEvents().filter((e) => e !== parent);
       const system = speakerSystem({
         name: record.shownName, profile: record.profile, manner: null, memories: record.memories,
-        heard: trimHeard(heardFrom(before, who, playerName)), unsaid: unsaidBy(before, record.id),
+        heard: trimHeard(heardFrom(before, who, names)), unsaid: unsaidBy(before, record.id),
         peoples: deps.peoples,
       });
       const answer = await characterTurn({
-        callModel: deps.callModel, system, happening: `${heardLines(heardNow)}\n\n${nudge}`, signal: deps.signal,
+        callModel: deps.callModel, system, happening: `${heardLines(heardNow)}\n\n${names.mask(nudge)}`, signal: deps.signal,
       });
       // A posture they already hold is not a deed: with nothing new done and nothing said, they have not answered.
       const turn = { ...answer, did: freshDeed(answer.did, deedsOf({ id: record.id, name: record.shownName })) };
@@ -288,6 +345,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const said: Said = { speaker, did: turn.did, said: turn.said, how: turn.how, target };
     event.lines = linesOf(said);
     thisTurn.push(event);
+    learnFrom(event);
     voices.add(record.id);
     for (const memory of turn.remembered) deps.onRemember?.({ characterId: record.id, ...memory });
     deps.onSpoke?.(record.id);
@@ -392,14 +450,18 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     // Counted for as long as this call runs, so no other line's answer speaks for this character meanwhile.
     if (input.id) inFlight.set(input.id, (inFlight.get(input.id) ?? 0) + 1);
     try {
+      // The player spoke to the speaker, so the speaker has heard the name before it answers (and the narrator's
+      // happening, which quotes it, must not hide it from the one it was said to).
+      if (input.playerSaid !== null) teach(who, input.playerSaid);
+      const names = namesFor(who);
       const everything = allEvents();
       const system = speakerSystem({
         name: shownName, profile, manner: input.manner, memories,
-        heard: trimHeard(heardFrom(everything, who, playerName)),
+        heard: trimHeard(heardFrom(everything, who, names)),
         unsaid: who.id ? unsaidBy(everything, who.id) : [],
         peoples: deps.peoples,
       });
-      const answer = await characterTurn({ callModel: deps.callModel, system, happening: input.happening, signal: deps.signal });
+      const answer = await characterTurn({ callModel: deps.callModel, system, happening: names.mask(input.happening), signal: deps.signal });
       // A posture they already hold is not a deed (`deeds.ts`).
       const turn = { ...answer, did: freshDeed(answer.did, deedsOf({ id: who.id, name: shownName })) };
       if (!turn.said && !turn.did) return failure(`${shownName} neither says nor does anything new.`, [turn.usage]);
@@ -427,6 +489,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       const first: Said = { speaker, did: turn.did, said: turn.said, how: turn.how, target: await resolveTarget(turn.to, event, who.id) };
       event.lines = linesOf(first);
       thisTurn.push(event);
+      learnFrom(event);
       if (who.id) deps.onSpoke?.(who.id);
 
       const exchange: Said[] = [first];

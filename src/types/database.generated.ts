@@ -3588,6 +3588,58 @@ export type Database = {
           },
         ]
       }
+      character_acquaintances: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          npc_id: string
+          party_member_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          npc_id: string
+          party_member_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          npc_id?: string
+          party_member_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_acquaintances_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_acquaintances_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_acquaintances_party_member_id_fkey"
+            columns: ["party_member_id"]
+            isOneToOne: false
+            referencedRelation: "party_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_caretakers: {
         Row: {
           campaign_id: string
