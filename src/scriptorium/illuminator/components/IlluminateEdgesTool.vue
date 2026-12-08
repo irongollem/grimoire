@@ -24,15 +24,13 @@
               <label class="text-eyebrow text-muted-foreground" :for="`paper-${slider.key}`">{{ slider.label }}</label>
               <span class="text-caption tabular-nums text-muted-foreground">{{ Math.round(paperValue(slider.key) * 100) }}</span>
             </div>
-            <input
+            <AppRange
               :id="`paper-${slider.key}`"
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              :value="paperValue(slider.key)"
-              class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary"
-              @input="(e) => emit('paper-slider', slider.key, parseFloat((e.target as HTMLInputElement).value))"
+              :model-value="paperValue(slider.key)"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              @update:model-value="(v) => emit('paper-slider', slider.key, v)"
             />
           </div>
         </template>
@@ -61,6 +59,7 @@
  */
 import { computed, reactive } from "vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import IlluminateEdgePanel from "@/scriptorium/illuminator/components/IlluminateEdgePanel.vue";
 import type { EdgeOptions, EdgeTreatmentOptions } from "@/scriptorium/illuminator/lib/edgeTreatment";

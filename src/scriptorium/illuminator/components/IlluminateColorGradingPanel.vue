@@ -56,14 +56,13 @@
             {{ gradingDisplay(gs.key) }}
           </span>
         </div>
-        <input
-          type="range"
+        <AppRange
+          :model-value="grading[gs.key]"
           :min="gs.min"
           :max="gs.max"
           :step="gs.step"
-          :value="grading[gs.key]"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-slider', gs.key, parseFloat((e.target as HTMLInputElement).value))"
+          :aria-label="gs.label"
+          @update:model-value="(v) => emit('set-slider', gs.key, v)"
         />
       </div>
     </div>
@@ -73,6 +72,7 @@
 <script setup lang="ts">
 import { IconChevronRight } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import { GRADING_PRESETS, type ColourGradingOptions } from "@/scriptorium/illuminator/lib/colourGrading";
 

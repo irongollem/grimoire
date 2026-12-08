@@ -4,15 +4,7 @@
       <SegmentedControl v-model="tool" :options="TOOLS" :disabled="busy" />
       <label class="flex items-center gap-2 text-label text-muted-foreground">
         Size
-        <input
-          v-model.number="brushSize"
-          type="range"
-          :min="BRUSH_MIN"
-          :max="BRUSH_MAX"
-          step="4"
-          :disabled="busy"
-          class="h-1.5 w-28 cursor-pointer appearance-none rounded-full bg-border accent-primary"
-        />
+        <AppRange v-model="brushSize" :min="BRUSH_MIN" :max="BRUSH_MAX" :step="4" :disabled="busy" class="w-28" />
       </label>
       <div class="flex items-center gap-1">
         <AppButton variant="ghost" size="sm" :icon="IconZoomOut" aria-label="Zoom out" tooltip="Zoom out" :disabled="busy" @click="zoomTo('out')" />
@@ -57,6 +49,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { BRUSH_MAX, BRUSH_MIN, useLiftCanvas } from "@/composables/bookNook/useLiftCanvas";
 import { IconBrush, IconEraser, IconUndo, IconZoomIn, IconZoomOut } from "@/lib/icons";

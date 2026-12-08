@@ -93,3 +93,40 @@
   border-width: 4px 4px 0 4px;
   border-color: var(--popover) transparent transparent transparent;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   AppRange's thumb (#1424)
+   No utility reaches a range thumb's pseudo-element, and `accent-color` only
+   colours a thumb the browser draws itself, which Safari stops doing once the
+   track is restyled and Firefox never matched. So the thumb is drawn here, in
+   the input's `currentColor` (the accent axis in rangeVariants.ts sets the text
+   colour) at `--range-thumb` (the size axis), ringed in the page colour so it
+   reads against the track. The focus ring follows the app's ring token.
+───────────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .app-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--range-thumb);
+    height: var(--range-thumb);
+    border: none;
+    border-radius: 9999px;
+    background: currentColor;
+    box-shadow: 0 0 0 2px var(--background);
+  }
+  .app-range::-moz-range-thumb {
+    width: var(--range-thumb);
+    height: var(--range-thumb);
+    border: none;
+    border-radius: 9999px;
+    background: currentColor;
+    box-shadow: 0 0 0 2px var(--background);
+  }
+  .app-range::-moz-range-track {
+    background: transparent;
+  }
+  .app-range:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+  }
+}

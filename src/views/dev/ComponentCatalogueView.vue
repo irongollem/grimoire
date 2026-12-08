@@ -450,6 +450,29 @@
     </CatalogueSection>
 
     <CatalogueSection
+      title="AppRange"
+      note="size × accent from rangeVariants (#1424). A native range input with one track and a thumb drawn in components.css (.app-range), so it looks the same in Chrome, Safari and Firefox and keeps arrow keys, Home/End and the screen-reader value. `success` is a meaning (a recorded soundboard layer against a generated one), not a colour. The caller sets only the width. Tab to a slider to see its focus ring; check this page at a narrow width."
+    >
+      <div class="flex flex-col gap-3">
+        <div v-for="size in RANGE_SIZES" :key="size" class="flex flex-wrap items-center gap-4">
+          <span class="text-label text-muted-foreground w-16 shrink-0">{{ size }}</span>
+          <AppRange
+            v-for="accent in RANGE_ACCENTS"
+            :key="accent"
+            v-model="rangeValue"
+            :size="size"
+            :accent="accent"
+            class="w-40"
+            :aria-label="`${size} ${accent}`"
+          />
+          <AppRange v-model="rangeValue" :size="size" disabled class="w-40" aria-label="disabled" />
+          <span class="text-caption tabular-nums text-muted-foreground">{{ rangeValue }}</span>
+        </div>
+        <AppRange v-model="rangeValue" aria-label="Full width" />
+      </div>
+    </CatalogueSection>
+
+    <CatalogueSection
       title="AppCheckbox"
       note="size × labelRole from checkboxVariants. One box recipe: the 100 raw checkboxes it replaced had drifted into twelve visual states (#751). Two accents only: `amber` is semantic (DM-private, like the amber DM Notes panel). There is no `gold`: gold-500 is a fixed literal that happens to equal the default theme's primary, so five soundboard checkboxes had silently opted out of theming; switch this page to ?theme=tome to see what that would have looked like. labelWeight/labelTone are opt-out axes: omit them and the role's own bundle stands. Bound to a string[] it behaves as Vue's checkbox group."
     >
@@ -704,6 +727,8 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
+import { RANGE_ACCENTS, RANGE_SIZES } from "@/components/common/controls/rangeVariants";
 import { CHECKBOX_SIZES, CHECKBOX_LABEL_ROLES, CHECKBOX_ACCENTS } from "@/components/common/controls/checkboxVariants";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import ColorInput from "@/components/common/controls/ColorInput.vue";
@@ -755,6 +780,7 @@ const SWITCH_ROWS = [
 
 const switchStates = ref<Record<string, boolean>>({ md: true, lg: true });
 const insetValue = ref("");
+const rangeValue = ref(40);
 const wrapValue = ref("Debts outlive the people who owe them, and a ledger page is never really closed.");
 
 const SEGMENT_OPTIONS = [

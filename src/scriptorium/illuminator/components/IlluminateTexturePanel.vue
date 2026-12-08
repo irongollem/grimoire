@@ -61,11 +61,13 @@
           <label class="text-eyebrow text-muted-foreground">Opacity</label>
           <span class="text-caption text-muted-foreground tabular-nums">{{ Math.round(texture.opacity * 100) }}</span>
         </div>
-        <input
-          type="range" min="0" max="1" step="0.01"
-          :value="texture.opacity"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'opacity', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="texture.opacity"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          aria-label="Opacity"
+          @update:model-value="(v) => emit('set-field', 'opacity', v)"
         />
       </div>
 
@@ -75,11 +77,13 @@
           <label class="text-eyebrow text-muted-foreground">Tile scale</label>
           <span class="text-caption text-muted-foreground tabular-nums">×{{ texture.scale.toFixed(2) }}</span>
         </div>
-        <input
-          type="range" min="0.1" max="3" step="0.05"
-          :value="texture.scale"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'scale', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="texture.scale"
+          :min="0.1"
+          :max="3"
+          :step="0.05"
+          aria-label="Tile scale"
+          @update:model-value="(v) => emit('set-field', 'scale', v)"
         />
       </div>
     </div>
@@ -90,6 +94,7 @@
 import { computed } from "vue";
 import { IconChevronRight } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import {
   BLEND_MODES,

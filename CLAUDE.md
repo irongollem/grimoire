@@ -530,7 +530,7 @@ Tests are colocated next to the module they cover — never a `__tests__/` direc
 
 ## Component Granularity
 
-**The shared control primitives are catalogued at `/dev/components`** (dev-only route, stripped from production). It renders every variant and size of `AppButton`, `SegmentedControl`, `AppSelect`, `AppInput` and the two action-row wrappers, in any theme via `?theme=<id>`.
+**The shared control primitives are catalogued at `/dev/components`** (dev-only route, stripped from production). It renders every variant and size of `AppButton`, `SegmentedControl`, `AppSelect`, `AppInput`, `AppCheckbox`, `AppRange` and the two action-row wrappers, in any theme via `?theme=<id>`.
 
 Add a variant or size and you must add it to `BUTTON_VARIANTS` / `BUTTON_SIZES` in `appButtonVariants.ts` — a compile-time assertion there fails otherwise, so the catalogue cannot silently omit it. Check the page at a narrow width too: label collapse is invisible to lint, typecheck and unit tests, and has regressed twice.
 
@@ -544,6 +544,7 @@ A new `<button class="px-2 py-0.5 border rounded …">` or `<input class="bg-mut
 | `<input>` with the field recipe                       | `AppInput` — tone + size                    |
 | `<select>` with chrome (small fixed option set)       | `AppSelect`; dynamic/searchable → `EntityCombobox` |
 | `<input type="checkbox">` — any, labelled or not      | `AppCheckbox` — size + labelRole + accent (#751) |
+| `<input type="range">` — any slider                   | `AppRange` — size + accent; `@commit` on release (#1424) |
 | A coloured pill whose colour means something          | `AppButton variant="tinted"` + `tone` + `emphasis` |
 | A toggle/segmented picker                             | `AppButton :active` or `SegmentedControl`   |
 | Any sort on a list                                    | `SortControl`, at the right end of the list's toolbar (on a phone, first in its "Sort and filter" sheet where it has one). Options are `SortOption`s (`lib/sortOptions.ts`): a plain noun ("Title", never "Title A–Z") and an `order` (`date` / `text` / `number`, or `fixed` for an order with no reverse), which words the direction ("Newest first", "A to Z"). Never segmented buttons (they read as the view toggles and filters beside them), never a chevron for direction, never ⇕ (the maintainer, 14 Nov 2026: one sort language everywhere) |
@@ -555,7 +556,7 @@ The waving bookmark flag is the app's only loading indicator, at every size from
 
 A skeleton is not a second loading indicator: it stands in for *content*, where the flag stands for *work*. The maintainer's direction (8 Oct 2026) is that a list shows its frame at once with shimmer rows shaped like what will land, never a blank page or a lone spinner, because on a phone a page that waits for its data reads as a tap that failed. `navigationPending` (`src/router/navigationPending.ts`) does the same one step earlier: a navigation whose route chunk takes longer than 100 ms shows `RouteSkeleton` instead of leaving the old page on screen, and keeps the old page mounted so a cancelled navigation loses nothing.
 
-Every variant is rendered at `/dev/components` — open it rather than guessing which one matches. If none does, add a variant to `appButtonVariants.ts` / `fieldVariants.ts` / `checkboxVariants.ts` (the compile-time assertion forces it into the catalogue); do **not** fall back to a class string. A raw `<button>`/`<input>` is fine only when it carries *no* chrome — a bare word of clickable text, or a radio/file input. Checkboxes are **not** in that exception: the original carve-out assumed a checkbox carries no chrome, and measurement (#751, 21 Aug 2026) found 100 of them in twelve visual states — they route through `AppCheckbox`, whose one deliberate raw survivor (the `sr-only` travel chip in `EventModalTravelFields`) is named in its docstring.
+Every variant is rendered at `/dev/components` — open it rather than guessing which one matches. If none does, add a variant to `appButtonVariants.ts` / `fieldVariants.ts` / `checkboxVariants.ts` / `rangeVariants.ts` (the compile-time assertion forces it into the catalogue); do **not** fall back to a class string. A raw `<button>`/`<input>` is fine only when it carries *no* chrome — a bare word of clickable text, or a radio/file input. Checkboxes are **not** in that exception: the original carve-out assumed a checkbox carries no chrome, and measurement (#751, 21 Aug 2026) found 100 of them in twelve visual states — they route through `AppCheckbox`, whose one deliberate raw survivor (the `sr-only` travel chip in `EventModalTravelFields`) is named in its docstring.
 
 `cn()` registers the #552 typography roles in tailwind-merge's `font-size` group, so a call-site `class="text-caption"` genuinely overrides a variant's `text-label-lg`. Overriding one token on a primitive is expected; re-declaring the whole box is not.
 

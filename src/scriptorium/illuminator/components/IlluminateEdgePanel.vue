@@ -58,14 +58,13 @@
                 {{ sliderDisplay(edge, slider.key) }}
               </span>
             </div>
-            <input
-              type="range"
+            <AppRange
+              :model-value="opts[edge][slider.key]"
               :min="slider.min"
               :max="slider.max"
               :step="slider.step"
-              :value="opts[edge][slider.key]"
-              class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-              @input="(e) => emit('set-slider', edge, slider.key, parseFloat((e.target as HTMLInputElement).value))"
+              :aria-label="slider.label"
+              @update:model-value="(v) => emit('set-slider', edge, slider.key, v)"
             />
           </div>
         </div>
@@ -76,6 +75,7 @@
 
 <script setup lang="ts">
 import { IconChevronRight } from "@/lib/icons";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import type { EdgeTreatmentOptions } from "@/scriptorium/illuminator/lib/edgeTreatment";
 

@@ -25,17 +25,17 @@
     class="absolute inset-x-2 top-1/2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded border border-gold-500/40 bg-card px-2 py-1.5 shadow-lg"
   >
     <span class="shrink-0 text-label text-muted-foreground">Trim</span>
-    <input
+    <AppRange
       ref="rangeInput"
-      type="range"
+      size="sm"
       :min="MIN_TRIM"
       :max="MAX_TRIM"
-      step="0.05"
-      class="h-1 min-w-0 flex-1 accent-primary"
-      :value="draftTrim"
+      :step="0.05"
+      class="flex-1"
+      :model-value="draftTrim"
       aria-label="Trim level"
-      @input="onInput"
-      @change="onChange"
+      @update:model-value="onInput"
+      @commit="onChange"
       @blur="editing = false"
     />
     <span class="w-9 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">{{ draftLabel }}</span>
@@ -56,7 +56,8 @@
 // uploaded track sit at wildly different perceived levels; trim is the
 // one-time fix the DM sets and forgets, distinct from the volume slider
 // (live, per-session) that it composes with.
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import { IconReset } from "@/lib/icons";
 import { useSoundboardStore } from "@/stores/soundboard";
 import { useUpdateSound } from "@/composables/soundboard/useSounds";
@@ -75,7 +76,7 @@ const soundboardStore = useSoundboardStore();
 const { mutate: updateSound } = useUpdateSound();
 
 const editing = ref(false);
-const rangeInput = ref<HTMLInputElement | null>(null);
+const rangeInput = useTemplateRef<InstanceType<typeof AppRange>>("rangeInput");
 const draftTrim = ref(sound.gain_trim);
 
 const isTrimmed = computed(() => Math.abs(sound.gain_trim - 1) > 0.005);
@@ -97,14 +98,14 @@ function startEdit() {
   nextTick(() => rangeInput.value?.focus());
 }
 
-function onInput(e: Event) {
-  const value = clamp(Number((e.target as HTMLInputElement).value));
+function onInput(raw: number) {
+  const value = clamp(raw);
   draftTrim.value = value;
   soundboardStore.setTrim(sound.id, value); // live preview while dragging
 }
 
-function onChange(e: Event) {
-  const value = clamp(Number((e.target as HTMLInputElement).value));
+function onChange(raw: number) {
+  const value = clamp(raw);
   draftTrim.value = value;
   soundboardStore.setTrim(sound.id, value);
   // `change` fires once per interaction (release, or a single keypress) —

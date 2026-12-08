@@ -49,11 +49,13 @@
           <label class="text-eyebrow text-muted-foreground">Focus radius</label>
           <span class="text-caption text-muted-foreground tabular-nums">{{ Math.round(dof.focusRadius * 100) }}</span>
         </div>
-        <input
-          type="range" min="0" max="1" step="0.01"
-          :value="dof.focusRadius"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'focusRadius', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="dof.focusRadius"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          aria-label="Focus radius"
+          @update:model-value="(v) => emit('set-field', 'focusRadius', v)"
         />
       </div>
 
@@ -63,11 +65,13 @@
           <label class="text-eyebrow text-muted-foreground">Blur</label>
           <span class="text-caption text-muted-foreground tabular-nums">{{ Math.round(dof.blurStrength * 100) }}</span>
         </div>
-        <input
-          type="range" min="0" max="1" step="0.01"
-          :value="dof.blurStrength"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'blurStrength', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="dof.blurStrength"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          aria-label="Blur"
+          @update:model-value="(v) => emit('set-field', 'blurStrength', v)"
         />
       </div>
 
@@ -77,11 +81,13 @@
           <label class="text-eyebrow text-muted-foreground">Desaturation</label>
           <span class="text-caption text-muted-foreground tabular-nums">{{ Math.round(dof.desaturation * 100) }}</span>
         </div>
-        <input
-          type="range" min="0" max="1" step="0.01"
-          :value="dof.desaturation"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'desaturation', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="dof.desaturation"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          aria-label="Desaturation"
+          @update:model-value="(v) => emit('set-field', 'desaturation', v)"
         />
       </div>
     </div>
@@ -91,6 +97,7 @@
 <script setup lang="ts">
 import { IconChevronRight } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import type { DofBlurOptions, FalloffCurve } from "@/scriptorium/illuminator/lib/dofBlur";
 

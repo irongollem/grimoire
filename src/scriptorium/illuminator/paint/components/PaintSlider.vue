@@ -2,17 +2,16 @@
   <label class="flex min-w-0 gap-2" :class="layout === 'stacked' ? 'flex-col items-stretch gap-1' : layout === 'bar' ? 'w-22 shrink-0 flex-col items-stretch gap-1' : 'items-center'" :data-layout="layout">
     <template v-if="layout === 'row'">
       <span class="w-24 shrink-0 text-caption text-muted-foreground">{{ label }}</span>
-      <input
-        type="range"
-        class="min-w-0 flex-1 cursor-pointer accent-primary disabled:opacity-40"
+      <AppRange
+        class="flex-1"
+        :model-value="modelValue"
         :min="min"
         :max="max"
         :step="step"
-        :value="modelValue"
         :disabled="disabled"
         :aria-label="label"
-        @input="emit('update:modelValue', parseFloat(($event.target as HTMLInputElement).value))"
-        @change="emit('commit')"
+        @update:model-value="(v) => emit('update:modelValue', v)"
+        @commit="emit('commit')"
       />
       <span class="w-12 shrink-0 text-right text-caption-sm tabular-nums text-muted-foreground">{{ shown }}</span>
     </template>
@@ -21,18 +20,16 @@
         <span class="text-eyebrow text-muted-foreground">{{ label }}</span>
         <span class="text-caption tabular-nums text-foreground">{{ shown }}</span>
       </span>
-      <input
-        type="range"
+      <AppRange
+        :model-value="modelValue"
         :min="min"
         :max="max"
         :step="step"
-        :value="modelValue"
         :disabled="disabled"
         :aria-label="label"
-        class="h-1.5 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:opacity-40"
-        :class="layout === 'stacked' ? 'min-w-[5rem] flex-1' : 'w-full'"
-        @input="emit('update:modelValue', parseFloat(($event.target as HTMLInputElement).value))"
-        @change="emit('commit')"
+        :class="layout === 'stacked' ? 'min-w-[5rem] flex-1' : ''"
+        @update:model-value="(v) => emit('update:modelValue', v)"
+        @commit="emit('commit')"
       />
     </template>
   </label>
@@ -40,6 +37,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 
 /**
  * A labelled range with its value shown. One component for the options bar (`bar`), the layers panel (`stacked`)

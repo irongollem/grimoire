@@ -7,18 +7,18 @@
     >
       {{ label }}
     </span>
-    <input
-      type="range"
-      min="0"
-      max="1"
-      step="0.02"
-      class="h-1 shrink-0 min-w-0 disabled:cursor-not-allowed disabled:opacity-40"
-      :class="[wide ? 'flex-1' : compact ? 'w-10' : 'w-16', ACCENT_CLASS[accent]]"
-      :value="modelValue"
+    <AppRange
+      size="sm"
+      :accent="accent === 'green' ? 'success' : 'primary'"
+      :min="0"
+      :max="1"
+      :step="0.02"
+      :class="['shrink-0', wide ? 'flex-1' : compact ? 'w-10' : 'w-16']"
+      :model-value="modelValue"
       :aria-label="label ? `${label} volume` : 'Volume'"
       :disabled="!!disabledReason"
       :title="disabledReason || undefined"
-      @input="onInput"
+      @update:model-value="onInput"
     />
     <span
       v-if="showPercent"
@@ -31,30 +31,20 @@
 </template>
 
 <script setup lang="ts">
+import AppRange from "@/components/common/controls/AppRange.vue";
+
 // One slider for every level in the soundboard: master, the three buses,
 // per-sound, and Spotify. These were four copies of the same markup before the
 // bus graph added two more places that needed one.
 
-// Written out in full so Tailwind's scanner can see every class name — an
-// interpolated `accent-${x}-500` would compile to nothing.
+// Two accents, and the shrink is the point (#754). The map this once held opened with
+// `gold: "accent-gold-500"`, which read as the soundboard's house colour and was not one:
+// `--color-gold-500` is a fixed literal while `--primary` is themed, so the faders quietly
+// stopped following the theme. `primary` follows it, as every other control does. `blue` and
+// `purple` went too: they existed for a per-category fader that was never built.
 //
-// Two accents, and the shrink is the point (#754). This map opened with
-// `gold: "accent-gold-500"`, which read as the soundboard's house colour and
-// was not one: `--color-gold-500` is the fixed literal #c9920a, `--primary` is
-// themed, and they differ by (2,0,1)/255 in the grimoire theme — invisible —
-// while diverging visibly in tome. Every session that reached for gold here
-// was working where no difference could be seen, so the faders quietly stopped
-// following the theme. `primary` follows it, as every other control does.
-//
-// `blue` and `purple` went with it: they existed for a per-category fader that
-// was never built, and neither colour ever reached a call site.
-//
-// `green` earns its place twice — Spotify's own branding, and the
-// generator-vs-file distinction in `SceneMixer` / `PlaylistTrackRow`.
-const ACCENT_CLASS = {
-  primary: "accent-primary",
-  green: "accent-tone-success",
-} as const;
+// `green` earns its place twice: Spotify's own branding, and the generator-vs-file
+// distinction in `SceneMixer` / `PlaylistTrackRow`. It maps to AppRange's `success` accent.
 
 const {
   modelValue,
@@ -81,7 +71,7 @@ const {
   /** Dim the label — used when the level is inaudible because a parent is at zero. */
   muted?: boolean;
   /** `green` for Spotify's branding and for file layers sitting beside a generator's; otherwise the themed default. */
-  accent?: keyof typeof ACCENT_CLASS;
+  accent?: "primary" | "green";
   /**
    * Why this level cannot be changed right now, or null when it can.
    *
@@ -95,7 +85,7 @@ const {
 
 const emit = defineEmits<{ "update:modelValue": [value: number] }>();
 
-function onInput(event: Event): void {
-  emit("update:modelValue", Number((event.target as HTMLInputElement).value));
+function onInput(value: number): void {
+  emit("update:modelValue", value);
 }
 </script>

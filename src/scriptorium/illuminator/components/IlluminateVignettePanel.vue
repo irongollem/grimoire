@@ -56,11 +56,13 @@
           <label class="text-eyebrow text-muted-foreground">Strength</label>
           <span class="text-caption text-muted-foreground tabular-nums">{{ Math.round(vignette.strength * 100) }}</span>
         </div>
-        <input
-          type="range" min="0" max="1" step="0.01"
-          :value="vignette.strength"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'strength', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="vignette.strength"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          aria-label="Strength"
+          @update:model-value="(v) => emit('set-field', 'strength', v)"
         />
       </div>
 
@@ -70,11 +72,13 @@
           <label class="text-eyebrow text-muted-foreground">Softness</label>
           <span class="text-caption text-muted-foreground tabular-nums">{{ Math.round(vignette.softness * 100) }}</span>
         </div>
-        <input
-          type="range" min="0" max="1" step="0.01"
-          :value="vignette.softness"
-          class="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-border accent-primary"
-          @input="(e) => emit('set-field', 'softness', parseFloat((e.target as HTMLInputElement).value))"
+        <AppRange
+          :model-value="vignette.softness"
+          :min="0"
+          :max="1"
+          :step="0.01"
+          aria-label="Softness"
+          @update:model-value="(v) => emit('set-field', 'softness', v)"
         />
       </div>
     </div>
@@ -84,6 +88,7 @@
 <script setup lang="ts">
 import { IconChevronRight } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppRange from "@/components/common/controls/AppRange.vue";
 import ColorInput from "@/components/common/controls/ColorInput.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import type { VignetteOptions, VignetteMode } from "@/scriptorium/illuminator/lib/vignette";
