@@ -6,7 +6,7 @@ import { defineComponent, h, ref } from "vue";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { _resetModalStack, useModalStack } from "@/components/common/overlays/modalStack";
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ fullPath: "/x", path: "/x", query: {}, meta: {} }), useRouter: () => ({ push: vi.fn() }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRoute: () => ({ fullPath: "/x", path: "/x", query: {}, meta: {} }), useRouter: () => ({ push: vi.fn() }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(true) }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}), drawerTransition: () => ({}), prefersReducedMotion: () => true }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ openOutOfCredits: vi.fn() }) }));

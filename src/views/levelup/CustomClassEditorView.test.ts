@@ -13,10 +13,10 @@ const routeState: { name: string; params: Record<string, string>; query: Record<
 };
 const record = ref<unknown>(undefined);
 
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async () => ({
   useRoute: () => routeState,
   useRouter: () => ({ push }),
-  RouterLink: { template: "<a><slot /></a>" },
+  RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 vi.mock("@/composables/rules/useCustomClasses", () => ({
   canEditClass: () => true,

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ createEntry: vi.fn(), connect: vi.fn(), push: 
 // What is tied to this person, and the told counts, are `get_canon_here`'s (canon_story_shape.test.sql).
 const here = ref<CanonHere>({ clues: [], passages: [], lore: [], knows: [], about: [] });
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: { props: ["to"], template: "<a :href=\"to.query.entry\"><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: (await import("@/test/routerLinkStub")).routerLinkStub((to) => (typeof to === "object" && "query" in to ? String(to.query?.entry) : undefined)) }));
 vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError, fromError: (e: unknown) => (e instanceof Error ? e.message : "?") } }));
 vi.mock("@/composables/connections/useConnections", () => ({ useCreateConnection: () => ({ mutateAsync: mocks.connect }) }));
 vi.mock("@/composables/canon/useCanonEntries", () => ({ useCreateCanonEntry: () => ({ mutateAsync: mocks.createEntry }) }));

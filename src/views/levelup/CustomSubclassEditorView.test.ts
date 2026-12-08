@@ -17,10 +17,10 @@ const routeState: { name: string; params: Record<string, string>; query: Record<
 
 const existing = ref<unknown>(undefined);
 
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async () => ({
   useRoute: () => routeState,
   useRouter: () => ({ push }),
-  RouterLink: { template: "<a><slot /></a>" },
+  RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 vi.mock("@/composables/rules/useCustomSubclasses", () => ({
   // The fixture is the viewer's own archetype.

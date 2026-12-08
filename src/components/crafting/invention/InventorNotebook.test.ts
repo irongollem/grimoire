@@ -15,10 +15,10 @@ const mocks = vi.hoisted(() => ({
   query: {} as Record<string, string>,
 }));
 
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async () => ({
   useRoute: () => ({ query: mocks.query }),
   useRouter: () => ({ push: vi.fn() }),
-  RouterLink: { props: ["to"], template: "<a><slot /></a>" },
+  RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));

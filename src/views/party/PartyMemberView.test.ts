@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { computed } from "vue";
 import { mount } from "@vue/test-utils";
-vi.mock("vue-router", () => ({ useRoute: () => ({ params: { id: "m1" } }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRoute: () => ({ params: { id: "m1" } }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: computed(() => [{ id: "m1", name: "Tansy" }]) }) }));
 vi.mock("@/composables/memorials/useMemorials", () => ({ useCampaignMemorials: () => ({ data: computed(() => []) }) }));
 

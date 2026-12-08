@@ -40,12 +40,12 @@ vi.mock("@/stores/campaign", () => ({
 }));
 const mockRouterPush = vi.hoisted(() => vi.fn());
 const mockRouterReplace = vi.hoisted(() => vi.fn());
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async () => ({
   useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace }),
   // SpellDetail itself never renders a RouterLink (shallowMount stubs
   // SpellDetailHeader out entirely), but the "SpellDetailHeader send
   // actions" suite below mounts the real header, which does.
-  RouterLink: { name: "RouterLink", template: "<a><slot /></a>" },
+  RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 const isMobile = vi.hoisted(() => ({ value: false }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({

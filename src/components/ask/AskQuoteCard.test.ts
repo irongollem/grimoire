@@ -10,7 +10,7 @@ import AskQuoteCard from "./AskQuoteCard.vue";
 
 const push = vi.fn();
 vi.mock("@/ai/ask/askSceneMentions", () => ({ useAskSceneMentions: () => ({ mentionItems: { value: [] } }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
 const proposal: AskProposal = { proposalId: "p1", generator: "npc", concept: "a baker", inputs: {} };
 const ready: AskQuote = { lines: [{ label: "NPC", value: "a baker", credits: 4 }], total: 4, block: null };

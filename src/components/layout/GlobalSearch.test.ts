@@ -7,7 +7,7 @@ import { useAskUiStore } from "@/stores/ui/ask";
 
 const push = vi.fn();
 const canAsk = ref(true);
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }), RouterLink: { template: "<a><slot /></a>" } }));
+vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
 vi.mock("@/composables/useHotkeys", () => ({ useHotkeys: vi.fn() }));
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(false) }) }));
