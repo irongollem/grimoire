@@ -23,6 +23,11 @@ ALTER TABLE ONLY public.announcement_dismissals
     ADD CONSTRAINT announcement_dismissals_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: announcement_dismissals announcement_dismissals_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER announcement_dismissals_release_files AFTER DELETE OR UPDATE ON public.announcement_dismissals FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: announcement_dismissals; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.announcement_dismissals ENABLE ROW LEVEL SECURITY;

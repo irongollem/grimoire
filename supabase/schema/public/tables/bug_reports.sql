@@ -48,6 +48,11 @@ ALTER TABLE ONLY public.bug_reports
     ADD CONSTRAINT bug_reports_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: bug_reports bug_reports_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER bug_reports_release_files AFTER DELETE OR UPDATE ON public.bug_reports FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: bug_reports bug_reports_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER bug_reports_updated_at BEFORE UPDATE ON public.bug_reports FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

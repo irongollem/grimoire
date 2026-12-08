@@ -8,10 +8,9 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const scope = vi.hoisted(() => ({ ruleset: "2014" as "2014" | "2024", deleted: [] as unknown[], disabled: [] as string[] }));
+const scope = vi.hoisted(() => ({ ruleset: "2014" as "2014" | "2024", disabled: [] as string[] }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
-vi.mock("@/lib/storage", () => ({ deleteUnreferencedByPublicUrl: async (arg: unknown) => void scope.deleted.push(arg) }));
 vi.mock("@/composables/rules/useRuleset", () => ({
   useRuleset: () => ({ ruleset: { get value() { return scope.ruleset; } } }),
 }));
@@ -67,7 +66,6 @@ describe("fetchClassRecord", () => {
   beforeEach(() => {
     fake.reset();
     scope.ruleset = "2014";
-    scope.deleted = [];
     scope.disabled = [];
   });
 
@@ -96,7 +94,6 @@ describe("class lookups and writes", () => {
   beforeEach(() => {
     fake.reset();
     scope.ruleset = "2014";
-    scope.deleted = [];
     scope.disabled = [];
   });
 
@@ -147,15 +144,14 @@ describe("class lookups and writes", () => {
     expect(fake.rows("custom_classes")).toMatchObject([{ class_name: "Mine", user_id: "u1" }]);
   });
 
-  it("deleting removes the class and then its art, but keeps the art when the delete fails", async () => {
+  it("deleting removes the class, and a refused delete removes nothing", async () => {
     fake.seed("custom_classes", [{ id: "c1", user_id: "u1", class_name: "A", image_url: "https://cdn.test/a.webp" }, { id: "c2", user_id: "u1", class_name: "B" }]);
     const del = run(() => useDeleteCustomClass());
     fake.failNext("custom_classes", { message: "denied" });
     await expect(del.mutateAsync({ id: "c1", image_url: "https://cdn.test/a.webp" })).rejects.toMatchObject({ message: "denied" });
-    expect(scope.deleted).toEqual([]);
+    expect(fake.rows("custom_classes")).toHaveLength(2);
     await del.mutateAsync({ id: "c1", image_url: "https://cdn.test/a.webp" });
     expect(fake.rows("custom_classes").map((r) => r.id)).toEqual(["c2"]);
-    expect(scope.deleted).toEqual([{ urls: ["https://cdn.test/a.webp"] }]);
   });
 
   it("offers the edition's system classes, minus the ones the DM disabled, while keeping the full list for existing characters", async () => {

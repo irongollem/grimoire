@@ -4,7 +4,6 @@ import type { Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { Spell, CustomSpellInsert, SpellUpdate } from "@/types/spell.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useToast } from "@/composables/useToast";
 import { isUuid } from "@/lib/library/contentIdentity";
 
@@ -43,7 +42,6 @@ async function updateSpell(id: string, update: SpellUpdate): Promise<Spell> {
 async function deleteSpell(spell: Spell): Promise<void> {
   const { error } = await supabase.from("spells").delete().eq("id", spell.id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: [spell.image_url] });
 }
 
 export function useLibrarySpell(id: Ref<string>) {

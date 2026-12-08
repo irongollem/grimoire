@@ -23,6 +23,11 @@ ALTER TABLE ONLY public.ai_generation_credit_costs
     ADD CONSTRAINT ai_generation_credit_costs_pkey PRIMARY KEY (generation_type);
 
 --
+-- Name: ai_generation_credit_costs ai_generation_credit_costs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER ai_generation_credit_costs_release_files AFTER DELETE OR UPDATE ON public.ai_generation_credit_costs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: ai_generation_credit_costs ai_generation_credit_costs_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER ai_generation_credit_costs_updated_at BEFORE UPDATE ON public.ai_generation_credit_costs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

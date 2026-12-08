@@ -24,7 +24,7 @@ import { useToast } from "@/composables/useToast";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { toWebP } from "@/lib/mediaConvert";
 import { encodeWebp } from "@/lib/webpEncode";
-import { uploadToBucket } from "@/lib/storage";
+import { uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
 import { applySteps, processImage } from "@/scriptorium/illuminator/lib/applySteps";
 import { croppedSize, drawBase } from "@/scriptorium/illuminator/lib/crop";
@@ -784,7 +784,7 @@ export function useIlluminateWorkbench(opts: WorkbenchOptions) {
       const png = await renderPng();
       const webp = await toWebP(new File([png], `${exportName()}.png`, { type: "image/png" }));
       const ext = webp.type === "image/jpeg" ? "jpeg" : "webp";
-      const url = await uploadToBucket({ bucket: "assetImages", blob: webp, path: `${user}/rte-${Date.now()}.${ext}`, contentType: webp.type });
+      const url = await uploadToBucket({ bucket: "assetImages", blob: webp, path: `${user}/rte-${await contentAddressedName(webp)}.${ext}`, contentType: webp.type, contentAddressed: true });
       if (!url) throw new Error("Upload failed");
       toast.success("Saved as a new picture in your pictures.");
     });

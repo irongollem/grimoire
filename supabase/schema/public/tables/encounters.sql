@@ -91,6 +91,11 @@ CREATE TRIGGER encounters_guard_demo_source BEFORE INSERT OR UPDATE ON public.en
 CREATE TRIGGER encounters_guard_library_traps BEFORE INSERT OR UPDATE OF library_trap_ids ON public.encounters FOR EACH ROW WHEN ((cardinality(new.library_trap_ids) > 0)) EXECUTE FUNCTION private.guard_encounter_library_traps();
 
 --
+-- Name: encounters encounters_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER encounters_release_files AFTER DELETE OR UPDATE ON public.encounters FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: encounters encounters_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER encounters_signal_delete AFTER DELETE ON public.encounters REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

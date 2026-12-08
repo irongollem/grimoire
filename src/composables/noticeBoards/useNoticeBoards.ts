@@ -1,7 +1,6 @@
 import { computed, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useCampaignStore } from "@/stores/campaign";
 import { NOTICE_BOARDS_KEY } from "@/lib/campaignLiveSync/registry";
 import type {
@@ -72,15 +71,10 @@ export async function updateNoticeBoard(id: string, update: NoticeBoardUpdate): 
   return data as NoticeBoard;
 }
 
-/**
- * The pins go with the board (cascade), and so would their pictures stay behind in storage, so the urls are read
- * first. A portrait copied from an NPC is still the NPC's: the sweep keeps any file another row holds.
- */
+/** The pins go with the board (cascade); the server releases their pictures (#1422). */
 export async function deleteNoticeBoard(id: string): Promise<void> {
-  const pins = await fetchNoticeBoardPins(id);
   const { error } = await supabase.from("notice_boards").delete().eq("id", id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: pins.map((p) => p.image_url) });
 }
 
 export async function createNoticeBoardPin(pin: NoticeBoardPinInsert): Promise<NoticeBoardPin> {
@@ -101,11 +95,9 @@ export async function updateNoticeBoardPin(id: string, update: NoticeBoardPinUpd
   return data as NoticeBoardPin;
 }
 
-/** Returns the deleted row's picture so its file can be swept once the row no longer counts as a reference to it. */
 export async function deleteNoticeBoardPin(id: string): Promise<void> {
-  const { data, error } = await supabase.from("notice_board_pins").delete().eq("id", id).select("image_url");
+  const { error } = await supabase.from("notice_board_pins").delete().eq("id", id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: (data ?? []).map((row: { image_url: string | null }) => row.image_url) });
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────

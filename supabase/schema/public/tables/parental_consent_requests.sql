@@ -45,6 +45,11 @@ ALTER TABLE ONLY public.parental_consent_requests
     ADD CONSTRAINT parental_consent_requests_child_user_id_fkey FOREIGN KEY (child_user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: parental_consent_requests parental_consent_requests_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER parental_consent_requests_release_files AFTER DELETE OR UPDATE ON public.parental_consent_requests FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: parental_consent_requests parental_consent_requests_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER parental_consent_requests_updated_at BEFORE UPDATE ON public.parental_consent_requests FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

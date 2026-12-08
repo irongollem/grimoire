@@ -259,6 +259,11 @@ CREATE TRIGGER party_members_inherit_truths_insert AFTER INSERT ON public.party_
 CREATE TRIGGER party_members_inherit_truths_move AFTER UPDATE OF campaign_id ON public.party_members FOR EACH ROW WHEN ((new.campaign_id IS DISTINCT FROM old.campaign_id)) EXECUTE FUNCTION private.party_inherits_truths();
 
 --
+-- Name: party_members party_members_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_release_files AFTER DELETE OR UPDATE ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: party_members party_members_reset_ai_play; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_reset_ai_play BEFORE UPDATE OF campaign_id, owner_user_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.reset_party_member_ai_play();

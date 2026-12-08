@@ -127,6 +127,11 @@ verify_jwt = false
 [functions.poll-meshy-jobs]
 verify_jwt = false
 
+# Stored-file release (#1422): the nightly pg_cron drain sends a shared bearer token (STORAGE_RELEASE_TOKEN), the art
+# picker sends a user JWT. The function validates whichever it gets itself (see storage-release/index.ts).
+[functions.storage-release]
+verify_jwt = false
+
 # Parent-consent email request (#919). A young player asking a parent to set
 # up or approve their account has, by definition, no Grimoire account of
 # their own yet — the pure signup-page path has no JWT to send. When the

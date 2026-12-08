@@ -109,6 +109,11 @@ ALTER TABLE ONLY public.loot_placements
     ADD CONSTRAINT quest_beat_loot_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 --
+-- Name: loot_placements loot_placements_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER loot_placements_release_files AFTER DELETE OR UPDATE ON public.loot_placements FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: loot_placements loot_placements_signal_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER loot_placements_signal_insert AFTER INSERT ON public.loot_placements REFERENCING NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

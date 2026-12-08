@@ -21,7 +21,6 @@ const mocks = await vi.hoisted(async () => {
   sweep: vi.fn(),
   confirm: vi.fn(),
   replace: vi.fn(),
-  refetch: vi.fn(),
   list: vueRef<{ id: string; title: string }[]>([]),
   kind: "book" as "book" | "handout",
   campaignId: null as string | null,
@@ -65,7 +64,6 @@ vi.mock("@/scriptorium/composables/useBookChapterHtml", () => ({
     chapters: () => [],
     version: ref(0),
     entityRefs: ref([]),
-    fullQuery: { refetch: mocks.refetch },
   }),
 }));
 vi.mock("@/scriptorium/composables/useBookSettings", () => ({
@@ -340,22 +338,14 @@ describe("ScriptoriumBookEditor", () => {
     expect(book.find("[data-testid=canon-here]").exists()).toBe(false);
   });
 
-  // Fails on: a deleted book leaving its chapters' Illuminator files behind, or sweeping before they are marked.
-  it("marks every chapter's Illuminator files, then sweeps, when the book is deleted, and leaves for the list", async () => {
-    const url = (name: string) => `https://x.supabase.co/storage/v1/object/public/asset-images/u1/${name}`;
-    const image = (src: string) => ({ type: "doc", content: [{ type: "image", attrs: { src } }] });
-    mocks.refetch.mockResolvedValue({
-      data: [{ content: image(url("ill-one.webp")) }, { content: image(url("ill-two.webp")) }],
-    });
+  // Fails on: the delete still reading every chapter body to sweep their pictures from the browser; the server
+  // releases a deleted chapter's pictures (#1422), so the book's delete reads nothing and leaves for the list.
+  it("deletes the book and leaves for the list, without reading the chapters' bodies", async () => {
     const wrapper = open();
     await flushPromises();
     wrapper.findComponent(ScriptoriumBookSettings).vm.$emit("delete");
     await flushPromises();
     expect(mocks.deleteDoc).toHaveBeenCalledWith("d1");
-    const marked = mocks.mark.mock.calls.flat();
-    expect(marked).toContain(url("ill-one.webp"));
-    expect(marked).toContain(url("ill-two.webp"));
-    expect(mocks.sweep).toHaveBeenCalledTimes(1);
     expect(mocks.replace).toHaveBeenCalledWith("/scriptorium");
   });
 

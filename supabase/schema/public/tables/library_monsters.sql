@@ -61,6 +61,11 @@ CREATE UNIQUE INDEX library_monsters_source_identity_unique ON public.library_mo
 CREATE TRIGGER library_monsters_keep_tactics BEFORE UPDATE OF stat_block ON public.library_monsters FOR EACH ROW EXECUTE FUNCTION private.keep_library_monster_tactics();
 
 --
+-- Name: library_monsters library_monsters_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_monsters_release_files AFTER DELETE OR UPDATE ON public.library_monsters FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_monsters library_monsters_stat_block_shape; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_monsters_stat_block_shape BEFORE INSERT OR UPDATE OF stat_block ON public.library_monsters FOR EACH ROW EXECUTE FUNCTION private.guard_stat_block_shape();

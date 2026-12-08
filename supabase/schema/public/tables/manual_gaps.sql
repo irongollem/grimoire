@@ -37,6 +37,11 @@ ALTER TABLE ONLY public.manual_gaps
 CREATE INDEX manual_gaps_open_idx ON public.manual_gaps USING btree (asked_count DESC) WHERE (covered_at IS NULL);
 
 --
+-- Name: manual_gaps manual_gaps_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER manual_gaps_release_files AFTER DELETE OR UPDATE ON public.manual_gaps FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: manual_gaps manual_gaps_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER manual_gaps_updated_at BEFORE UPDATE ON public.manual_gaps FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

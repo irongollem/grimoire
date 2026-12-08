@@ -101,6 +101,12 @@ export const buttonVariants = cva(
          * `icon-sm`; `active` rings the swatch in use. The Illuminator's paint colours.
          */
         swatch: "border border-border",
+        /**
+         * A picture to choose: the image fills the box, and a primary edge on hover or focus says which one is under
+         * the pointer. Transparent at rest so the edge moves nothing. Pair with `size="picture"`. The art picker's
+         * grid (#1422).
+         */
+        picture: "overflow-hidden border-2 border-transparent bg-muted hover:border-primary focus-visible:border-primary",
       },
       size: {
         /**
@@ -207,6 +213,8 @@ export const buttonVariants = cva(
         "tile-icon": "relative size-11 justify-center rounded-md text-caption-sm",
         "icon-2xs": "h-5 w-5 rounded text-label",
         "icon-xs": "h-6 w-6 rounded text-label-lg",
+        /** A square that fills its grid cell, no padding: the picture is the whole button. */
+        picture: "aspect-square w-full rounded-md p-0",
         "icon-sm": "h-8 w-8 rounded-md text-label-lg",
       },
       /**
@@ -657,11 +665,11 @@ export type ButtonSurface = NonNullable<ButtonVariants["surface"]>;
 type Assert<T extends true> = T;
 
 export const BUTTON_VARIANTS = [
-  "primary", "live", "outline", "subtle", "ghost", "link", "destructive", "chip", "tinted", "menu", "well", "tool", "dashed", "swatch",
+  "primary", "live", "outline", "subtle", "ghost", "link", "destructive", "chip", "tinted", "menu", "well", "tool", "dashed", "swatch", "picture",
 ] as const satisfies readonly ButtonVariant[];
 
 export const BUTTON_SIZES = [
-  "inline-xs", "inline", "inline-body", "inline-caption", "xs", "sm", "md", "lg", "body", "caption", "toolbar", "strip", "well", "tile", "tile-icon", "icon-2xs", "icon-xs", "icon-sm",
+  "inline-xs", "inline", "inline-body", "inline-caption", "xs", "sm", "md", "lg", "body", "caption", "toolbar", "strip", "well", "tile", "tile-icon", "icon-2xs", "icon-xs", "icon-sm", "picture",
 ] as const satisfies readonly ButtonSize[];
 
 // `[X] extends [never]` rather than `X extends never`: a naked conditional

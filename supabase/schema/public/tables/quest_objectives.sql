@@ -48,6 +48,11 @@ ALTER TABLE ONLY public.quest_objectives
 CREATE TRIGGER quest_objectives_reach_level_milestones AFTER UPDATE OF status ON public.quest_objectives FOR EACH ROW EXECUTE FUNCTION private.reach_level_milestones_on_objective();
 
 --
+-- Name: quest_objectives quest_objectives_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_objectives_release_files AFTER DELETE OR UPDATE ON public.quest_objectives FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_objectives quest_objectives_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_objectives_signal_delete AFTER DELETE ON public.quest_objectives REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('quests', 'quest_id', 'quest_objectives_player');

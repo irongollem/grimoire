@@ -45,6 +45,11 @@ ALTER TABLE ONLY public.user_subscriptions
     ADD CONSTRAINT user_subscriptions_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: user_subscriptions user_subscriptions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER user_subscriptions_release_files AFTER DELETE OR UPDATE ON public.user_subscriptions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: user_subscriptions user_subscriptions_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER user_subscriptions_updated_at BEFORE UPDATE ON public.user_subscriptions FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

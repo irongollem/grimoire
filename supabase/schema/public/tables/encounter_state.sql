@@ -93,6 +93,11 @@ CREATE TRIGGER encounter_state_count_write BEFORE UPDATE ON public.encounter_sta
 CREATE TRIGGER encounter_state_guard_content_author BEFORE UPDATE ON public.encounter_state FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: encounter_state encounter_state_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER encounter_state_release_files AFTER DELETE ON public.encounter_state FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: encounter_state encounter_state_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER encounter_state_signal_delete AFTER DELETE ON public.encounter_state REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

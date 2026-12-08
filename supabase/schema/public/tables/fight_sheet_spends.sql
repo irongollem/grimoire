@@ -30,6 +30,11 @@ ALTER TABLE ONLY public.fight_sheet_spends
     ADD CONSTRAINT fight_sheet_spends_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
+-- Name: fight_sheet_spends fight_sheet_spends_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER fight_sheet_spends_release_files AFTER DELETE OR UPDATE ON public.fight_sheet_spends FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: fight_sheet_spends fight_sheet_spends_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER fight_sheet_spends_updated_at BEFORE UPDATE ON public.fight_sheet_spends FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

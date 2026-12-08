@@ -5,7 +5,6 @@ import {
   BUCKETS,
   uploadToBucket,
   uploadWithVariants,
-  removeByPublicUrl,
   isBucketUrl,
   type BucketKey,
   type BucketId,
@@ -27,17 +26,6 @@ function resolveBucketKey(bucketId: BucketId): BucketKey {
 }
 
 /**
- * Remove one or more files from a storage bucket given their public URLs.
- * Silently no-ops on null/undefined/external URLs that don't match the bucket.
- * Ignores storage errors (e.g. file not found, permission denied for shared images).
- */
-export async function removeStorageImages(bucket: BucketId, ...urls: (string | null | undefined)[]): Promise<void> {
-  await removeByPublicUrl(resolveBucketKey(bucket), ...urls);
-}
-
-export const ASSET_IMAGES_BUCKET = "asset-images";
-
-/**
  * Walk a serialised Tiptap JSON string and return all asset-images URLs
  * that are embedded as image nodes. Safe to call with null/invalid JSON.
  */
@@ -49,9 +37,7 @@ export function extractRichTextImageUrls(json: string | null | undefined): strin
   function walk(node: Record<string, unknown>) {
     if (node.type === "image" && node.attrs) {
       const src = (node.attrs as Record<string, unknown>).src;
-      // Registry-based rather than a URL-prefix match, so embeds keep being
-      // collected once asset-images is served from the CDN (#577) — otherwise
-      // this returns [] and rich-text image cleanup silently stops deleting.
+      // Registry-based rather than a URL-prefix match, so embeds are still found once asset-images is served from the CDN (#577).
       if (typeof src === "string" && isBucketUrl("assetImages", src)) urls.push(src);
     }
     if (Array.isArray(node.content)) {
@@ -60,22 +46,6 @@ export function extractRichTextImageUrls(json: string | null | undefined): strin
   }
   walk(doc);
   return urls;
-}
-
-/** Fire-and-forget: delete all storage images embedded in a rich-text JSON blob. */
-export function removeRichTextImages(json: string | null | undefined): void {
-  void removeStorageImages(ASSET_IMAGES_BUCKET, ...extractRichTextImageUrls(json));
-}
-
-/** Fire-and-forget: delete storage images that were removed between two versions of a rich-text blob. */
-export function cleanupRemovedRichTextImages(
-  oldJson: string | null | undefined,
-  newJson: string | null | undefined,
-): void {
-  const oldUrls = new Set(extractRichTextImageUrls(oldJson));
-  const newUrls = new Set(extractRichTextImageUrls(newJson));
-  const removed = [...oldUrls].filter((u) => !newUrls.has(u));
-  void removeStorageImages(ASSET_IMAGES_BUCKET, ...removed);
 }
 
 /**
@@ -129,11 +99,5 @@ export function useImageUpload(
     }
   }
 
-  /** Delete a file from the bucket given its public URL. Silently no-ops on bad URLs. */
-  async function remove(publicUrl: string): Promise<void> {
-    if (!publicUrl) return;
-    await removeByPublicUrl(key, publicUrl);
-  }
-
-  return { isUploading, uploadError, upload, remove };
+  return { isUploading, uploadError, upload };
 }

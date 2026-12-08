@@ -13,7 +13,7 @@ const scope_ = vi.hoisted(() => ({
   /** Each delete of feature rows, with what the backgrounds table listed at that moment. */
   deleted: [] as { ids: string[]; listed: unknown[] }[],
 }));
-const scope = vi.hoisted(() => ({ ruleset: "2014" as "2014" | "2024", slugs: ["srd-2014"] as string[] | null, deleted: [] as unknown[] }));
+const scope = vi.hoisted(() => ({ ruleset: "2014" as "2014" | "2024", slugs: ["srd-2014"] as string[] | null }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/composables/features/saveFeatureRows", () => ({
@@ -27,7 +27,6 @@ vi.mock("@/composables/features/saveFeatureRows", () => ({
     scope_.deleted.push({ ids: [...ids], listed: fake.rows("backgrounds").map((r) => r.features) });
   },
 }));
-vi.mock("@/lib/storage", () => ({ deleteUnreferencedByPublicUrl: async (arg: unknown) => void scope.deleted.push(arg) }));
 vi.mock("@/composables/rules/useRuleset", () => ({
   useRuleset: () => ({ ruleset: { get value() { return scope.ruleset; } } }),
 }));
@@ -104,7 +103,6 @@ describe("the backgrounds on offer", () => {
     fake.reset();
     scope.ruleset = "2014";
     scope.slugs = ["srd-2014"];
-    scope.deleted = [];
   });
 
   it("lists the library's backgrounds from the enabled books in this edition, with the user's own, by name", async () => {
@@ -189,7 +187,6 @@ describe("backgrounds a character already has", () => {
 describe("saving and deleting backgrounds", () => {
   beforeEach(() => {
     fake.reset();
-    scope.deleted = [];
   });
 
   it("stamps the new background with the signed-in user", async () => {
@@ -277,19 +274,18 @@ describe("saving and deleting backgrounds", () => {
     expect(scope_.saved[0]!.scope).toMatchObject({ aiProvenance: { model: "edited" } });
   });
 
-  it("deleting removes the row and then its art, once nothing else uses it", async () => {
+  it("deleting removes the row and leaves its art to the server", async () => {
     fake.seed("backgrounds", [custom(UUID_A, "Mine", { image_url: "https://cdn.test/a.webp" }), custom(UUID_B, "Other")]);
     const del = run(() => useDeleteBackground());
     await del.mutateAsync(custom(UUID_A, "Mine", { image_url: "https://cdn.test/a.webp" }) as unknown as Background);
     expect(fake.rows("backgrounds").map((r) => r.id)).toEqual([UUID_B]);
-    expect(scope.deleted).toEqual([{ urls: ["https://cdn.test/a.webp"] }]);
   });
 
-  it("keeps the art when the row could not be deleted", async () => {
+  it("removes nothing when the row could not be deleted", async () => {
     fake.seed("backgrounds", [custom(UUID_A, "Mine", { image_url: "https://cdn.test/a.webp" })]);
     fake.failNext("backgrounds", { message: "denied" });
     const del = run(() => useDeleteBackground());
     await expect(del.mutateAsync(custom(UUID_A, "Mine", { image_url: "https://cdn.test/a.webp" }) as unknown as Background)).rejects.toMatchObject({ message: "denied" });
-    expect(scope.deleted).toEqual([]);
+    expect(fake.rows("backgrounds")).toHaveLength(1);
   });
 });

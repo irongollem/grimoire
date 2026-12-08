@@ -243,7 +243,6 @@ import {
 } from "@/scriptorium/composables/useScriptoriumChapters";
 import { useScriptoriumPdf } from "@/scriptorium/composables/useScriptoriumPdf";
 import { markForSweep, sweepInBackground } from "@/scriptorium/composables/illuminatorSweep";
-import { chapterUrlsToDelete } from "@/scriptorium/lib/chapterImages";
 import { furnitureMadeUrls } from "@/scriptorium/lib/furniture/artUrls";
 import { getCurrentUser } from "@/lib/supabase";
 import { useConfirm } from "@/composables/useConfirm";
@@ -634,13 +633,10 @@ async function destroy() {
   deleting.value = true;
   await Promise.all([settings.hold(), chapterEditor.value?.hold()]);
   try {
-    // Every chapter's images go with the book, so read every body first.
-    const bodies = await html.fullQuery.refetch({ throwOnError: true });
     await deleteDoc(doc.id);
-    const userId = getCurrentUser()?.id;
-    for (const row of bodies.data ?? []) markForSweep(...chapterUrlsToDelete(JSON.stringify(row.content), userId));
-    markForSweep(...furnitureMadeUrls(settings.draft.furniture, userId));
-    // The rows are gone, so nothing refers to these unless a picture was pasted into another book.
+    // What the book's rows held is released by the server once they are gone (#1422). Furniture made in the draft
+    // may never have been saved, so it is offered to the sweep too; the server refuses any a row still names.
+    markForSweep(...furnitureMadeUrls(settings.draft.furniture, getCurrentUser()?.id));
     sweepInBackground();
     router.replace("/scriptorium");
   } catch (e: unknown) {

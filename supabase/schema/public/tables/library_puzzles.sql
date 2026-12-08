@@ -43,6 +43,11 @@ ALTER TABLE ONLY public.library_puzzles
     ADD CONSTRAINT library_puzzles_source_fkey FOREIGN KEY (source) REFERENCES public.content_sources(key);
 
 --
+-- Name: library_puzzles library_puzzles_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_puzzles_release_files AFTER DELETE OR UPDATE ON public.library_puzzles FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_puzzles library_puzzles_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_puzzles_updated_at BEFORE UPDATE ON public.library_puzzles FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

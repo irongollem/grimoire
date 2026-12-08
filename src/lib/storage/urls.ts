@@ -59,8 +59,8 @@ export function isBucketUrl(bucket: BucketKey, url: string | null | undefined): 
  * Host-agnostic on purpose. Rows written before the CDN existed, rows written
  * by Edge Functions, and rows written after a stage-2 origin swap all coexist
  * indefinitely; a parser keyed on the current hostname would stop matching the
- * others and deletes would start silently no-oping — the failure mode #577
- * calls out for `removeByPublicUrl`.
+ * others and the release of a replaced file would start silently no-oping —
+ * the failure mode #577 called out for deletes by URL.
  *
  * Returns null when the URL belongs to no registered bucket (external images
  * pasted into rich text, `downtime-images`).

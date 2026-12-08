@@ -108,8 +108,9 @@
 </template>
 
 <script setup lang="ts">
-import type { BucketId } from "@/lib/storage";
-import { ref, computed, useId } from "vue";
+import { releaseStoredUrls, type BucketId } from "@/lib/storage";
+import { ref, computed, useId, onBeforeUnmount } from "vue";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { IconAddImage } from '@/lib/icons';
 import { useImageUpload } from "@/composables/useImageUpload";
 import { isImageFile, pasteKeyLabel, usePasteFiles } from "@/composables/usePasteFiles";
@@ -134,7 +135,15 @@ const inputId = useId();
 const fileInput = ref<HTMLInputElement | null>(null);
 const root = ref<HTMLElement | null>(null);
 const dragOver = ref(false);
-const { isUploading, uploadError, upload, remove } = useImageUpload(bucket);
+const { isUploading, uploadError, upload } = useImageUpload(bucket);
+
+// Every file this field uploaded. A picture replaced before the form saved, or a form cancelled after an upload, is
+// named by no row, so no trigger ever queues it. When the field goes away they are handed to the server in one call:
+// it keeps any a saved row names and queues the rest behind its grace period, so this is safe after a save too (#1422).
+const uploads = new Set<string>();
+onBeforeUnmount(() => {
+  releaseStoredUrls([...uploads]).catch((err: unknown) => reportHandledError(err, "imageUpload:release-unsaved"));
+});
 const pasteKey = pasteKeyLabel();
 const { armed } = usePasteFiles(root, ([file]) => void handleFile(file), {
   accept: isImageFile,
@@ -147,10 +156,11 @@ const aspectClass = computed(() => {
 });
 
 async function handleFile(file: File) {
-  const oldUrl = imageUrl.value;
   const url = await upload(file);
   if (!url) return;
-  if (oldUrl) remove(oldUrl);
+  uploads.add(url);
+  // The field only changes its value. A saved picture is released by the
+  // server once the saved row stops naming it, so Cancel stays safe (#1422).
   imageUrl.value = url;
   if (showFocalPoint) focalPoint.value = null;
 }
@@ -194,7 +204,6 @@ async function onDrop(e: DragEvent) {
 }
 
 function removeImage() {
-  if (imageUrl.value) remove(imageUrl.value);
   imageUrl.value = null;
   if (showFocalPoint) focalPoint.value = null;
 }

@@ -81,6 +81,11 @@ CREATE TRIGGER canon_line_requests_guard_content_author BEFORE UPDATE ON public.
 CREATE TRIGGER canon_line_requests_keep_words BEFORE UPDATE ON public.canon_line_requests FOR EACH ROW EXECUTE FUNCTION private.canon_line_requests_keep_words();
 
 --
+-- Name: canon_line_requests canon_line_requests_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_line_requests_release_files AFTER DELETE OR UPDATE ON public.canon_line_requests FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_line_requests canon_line_requests_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_line_requests_signal_delete AFTER DELETE ON public.canon_line_requests REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

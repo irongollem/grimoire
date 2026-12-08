@@ -28,7 +28,6 @@ import { WORKSHOP_LIBRARY_EQUIVALENTS } from "@/data/workshopLibraryEquivalents"
 import { gameSystemEdition } from "@/systems/registry";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
 import { nobodyAudience, wholePartyAudience } from "@/lib/reveal";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage/deleteUnreferenced";
 
 const RECIPES_KEY    = "crafting-recipes";
 const INGREDIENTS_KEY = "crafting-ingredients";
@@ -132,8 +131,6 @@ async function updateRecipe(id: string, update: CraftingRecipeUpdate): Promise<C
 async function deleteRecipe(recipe: Pick<CraftingRecipe, "id" | "image_url">): Promise<void> {
   const { error } = await supabase.from("crafting_recipes").delete().eq("id", recipe.id);
   if (error) throw error;
-  // A campaign copy or backup restore can share the file, so only an unused one goes.
-  await deleteUnreferencedByPublicUrl({ urls: [recipe.image_url] });
 }
 
 // Replace all ingredients for a recipe

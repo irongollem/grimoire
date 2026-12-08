@@ -189,6 +189,11 @@ ALTER TABLE ONLY public.quest_consequence_events
 CREATE TRIGGER quest_consequence_events_due_on BEFORE INSERT OR UPDATE OF after_days, fires_on_year, fires_on_month, fires_on_day ON public.quest_consequence_events FOR EACH ROW EXECUTE FUNCTION private.stamp_consequence_due_on();
 
 --
+-- Name: quest_consequence_events quest_consequence_events_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_consequence_events_release_files AFTER DELETE OR UPDATE ON public.quest_consequence_events FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_consequence_events quest_consequence_events_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_consequence_events_signal_delete AFTER DELETE ON public.quest_consequence_events REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

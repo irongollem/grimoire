@@ -57,6 +57,11 @@ CREATE TRIGGER dsr_requests_guard_delete BEFORE DELETE ON public.dsr_requests FO
 CREATE TRIGGER dsr_requests_guard_update BEFORE UPDATE ON public.dsr_requests FOR EACH ROW EXECUTE FUNCTION public.dsr_requests_guard_write();
 
 --
+-- Name: dsr_requests dsr_requests_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER dsr_requests_release_files AFTER DELETE OR UPDATE ON public.dsr_requests FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: dsr_requests dsr_requests_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER dsr_requests_updated_at BEFORE UPDATE ON public.dsr_requests FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

@@ -460,12 +460,12 @@ All note creation and editing happens here. Key integrations:
 
    **Retrieval grounding (#600).** The server path embeds `raw_text` once and injects two independent blocks (either can be present without the other; any failure drops both and degrades to the pre-#600 prompt): the shared campaign-entity block (`_shared/campaignEntityRetrieval.ts`, same as quest/roll-table), and a Chronicler-specific `---BEGIN PRIOR CHRONICLES---` block — up to 6 prior **notes linked to a session only** via `match_campaign_notes` (`p_session_notes_only`, passed as `CHRONICLER_NOTE_SCOPE` from `_shared/campaignSearch.ts`), re-sorted chronologically (by the linked session's date, since a session number is a label that may repeat or be missing; a note with no session sorts last; the number printed with each snippet is read through `notes.session_id`) with 600-char snippets and an instruction to use them for continuity/callbacks, never re-narration. Every note is _embedded_ (the corpus also serves #599), but the Chronicler retrieves session notes exclusively: a recap is player-facing prose, and every note not linked to a session is the DM's planning material — an unrevealed twist retrieved from one would surface in the recap as a "callback", leaking the spoiler in the DM's own voice. Do not widen the scope without a per-note "revealed" signal. The note open in the editor is excluded via `exclude_note_id` so a recap never retrieves the note it will be inserted into. Only the DM-authored `notes` table is embedded — never `entity_notes` / `player_journal_entries` (player-authored; #599's exclusion rule). Notes embed on every save (`queueNoteEmbedding` in `useNotes.ts`, plus the downtime seed-reward path) and are the sixth admin backfill target. There is no chip/resolution surface here: the output is prose the DM edits, nothing maps back into rows — grounding is input-side only. Full mechanism: world-building.md's "Retrieval grounding" section.
 
-10. **Image cleanup** — on update, calls `cleanupRemovedRichTextImages(oldContent, newContent)` from `src/composables/useImageUpload.ts`; on delete, calls `removeRichTextImages(content)`
+10. **Image cleanup** — none in the browser: `notes` carries a release trigger, so a picture an edit cuts from the text, or a deleted note's pictures, is released by the server once no row names it (#1422, see `context/architecture/integrations.md` "Releasing files"). Until #1422 the editor called `cleanupRemovedRichTextImages` and `removeRichTextImages`
 
 **`src/components/notes/NoteSheet.vue`**
 
 - Read-only view; shows metadata badges + `RichTextViewer` content
-- "Edit" button pushes `?edit=true` to query params; "Delete" uses `useDeleteNote()` + `removeRichTextImages`
+- "Edit" button pushes `?edit=true` to query params; "Delete" uses `useDeleteNote()`
 
 **Post-mutation navigation:**
 

@@ -170,10 +170,6 @@ import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions"
 import { useNoteSession } from "@/composables/notes/useNoteSession";
 import { useNoteCalendarSync } from "@/composables/notes/useNoteCalendarSync";
 import { useDeleteCalendarEvent } from "@/composables/calendar/useCalendarEvents";
-import {
-  removeRichTextImages,
-  cleanupRemovedRichTextImages,
-} from "@/composables/useImageUpload";
 import type { Audience } from "@/types/audience.types";
 import type { Note, NoteSessionDates } from "@/types/notes.types";
 import type { ChronicleInsert } from "@/types/chronicler.types";
@@ -493,13 +489,11 @@ async function save() {
         draft.aiProvenance = markEdited(draft.aiProvenance);
       }
 
-      const oldContent = props.note.content;
       // Only the columns the DM touched: the rest may have moved on the server
       // since this note loaded, and a whole-row write would put them back (#946).
       const changed = changes(buildPayload);
       if (Object.keys(changed).length > 0) await update({ id: props.note.id, update: changed });
       commit();
-      cleanupRemovedRichTextImages(oldContent, draft.body);
       await syncSessionCalendarEvent(calendarSyncInput(props.note.id));
       if (justShared && activeCampaignId.value)
         void sendCampaignAnnouncement(
@@ -536,11 +530,9 @@ async function remove() {
     return;
   deleting.value = true;
   try {
-    const oldContent = props.note.content;
     if (props.note.linked_calendar_event_id)
       await deleteCalEvent(props.note.linked_calendar_event_id);
     await del(props.note.id);
-    removeRichTextImages(oldContent);
     allowLeave();
     router.push("/notes");
   } catch {

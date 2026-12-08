@@ -306,6 +306,8 @@ export function useCreateDocumentImport() {
       const uploadedPaths: string[] = [];
       try {
         for (const file of files) {
+          // A random name, not the content hash other uploads use (#1422): every cleanup path deletes an import's
+          // sources outright, so two imports of the same file must never share one object.
           const path = `${user.id}/${crypto.randomUUID()}.${extensionFor(file)}`;
           // Deliberately not `uploadToBucket` — see file header.
           const { error: uploadError } = await supabase.storage

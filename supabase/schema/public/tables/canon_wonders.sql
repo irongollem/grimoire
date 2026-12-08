@@ -79,6 +79,11 @@ CREATE TRIGGER canon_wonders_guard BEFORE UPDATE ON public.canon_wonders FOR EAC
 CREATE TRIGGER canon_wonders_own_character BEFORE INSERT OR UPDATE OF party_member_id ON public.canon_wonders FOR EACH ROW EXECUTE FUNCTION private.canon_wonders_own_character();
 
 --
+-- Name: canon_wonders canon_wonders_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_wonders_release_files AFTER DELETE OR UPDATE ON public.canon_wonders FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_wonders canon_wonders_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_wonders_signal_delete AFTER DELETE ON public.canon_wonders REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

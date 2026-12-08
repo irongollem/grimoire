@@ -104,6 +104,11 @@ CREATE TRIGGER campaign_peoples_guard_content_author BEFORE UPDATE ON public.cam
 CREATE TRIGGER campaign_peoples_library_ids_exist BEFORE INSERT OR UPDATE OF library_species_id, library_monster_id ON public.campaign_peoples FOR EACH ROW EXECUTE FUNCTION private.campaign_peoples_library_ids_exist();
 
 --
+-- Name: campaign_peoples campaign_peoples_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_peoples_release_files AFTER DELETE OR UPDATE ON public.campaign_peoples FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_peoples campaign_peoples_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_peoples_signal_delete AFTER DELETE ON public.campaign_peoples REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

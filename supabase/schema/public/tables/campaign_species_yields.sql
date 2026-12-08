@@ -102,6 +102,11 @@ CREATE TRIGGER campaign_species_yields_guard_content_author BEFORE UPDATE ON pub
 CREATE TRIGGER campaign_species_yields_library_id_exists BEFORE INSERT OR UPDATE OF library_item_id ON public.campaign_species_yields FOR EACH ROW EXECUTE FUNCTION private.campaign_species_yields_library_id_exists();
 
 --
+-- Name: campaign_species_yields campaign_species_yields_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_species_yields_release_files AFTER DELETE OR UPDATE ON public.campaign_species_yields FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_species_yields campaign_species_yields_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_species_yields_signal_delete AFTER DELETE ON public.campaign_species_yields REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

@@ -222,6 +222,11 @@ CREATE TRIGGER campaigns_guard_opening_quest BEFORE UPDATE OF opening_quest_id O
 CREATE TRIGGER campaigns_guard_owner_columns BEFORE UPDATE ON public.campaigns FOR EACH ROW EXECUTE FUNCTION private.guard_campaign_owner_columns();
 
 --
+-- Name: campaigns campaigns_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaigns_release_files AFTER DELETE OR UPDATE ON public.campaigns FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaigns campaigns_review_content_blocklists; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaigns_review_content_blocklists AFTER UPDATE OF disabled_species_ids, disabled_class_names ON public.campaigns FOR EACH ROW EXECUTE FUNCTION public.review_content_of_campaign_row();

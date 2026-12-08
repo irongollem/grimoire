@@ -10,6 +10,7 @@ import {
   uploadWithVariants,
   backfillVariants,
   healVariants,
+  contentAddressedName,
 } from "./upload";
 import { embedXmpInWebp, embedXmpInPng, readXmpFromWebp } from "@edge-shared/provenance/embed.ts";
 
@@ -359,6 +360,31 @@ describe("what uploadToBucket accepts and where it files it", () => {
     for (const [, , options] of storageUpload.mock.calls) expect(options.upsert).toBe(false);
     const variantOptions = storageUpload.mock.calls.filter(([path]) => /_w\d+\./.test(path)).map(([, , options]) => options);
     expect(variantOptions.every((o) => o.contentType === "image/webp")).toBe(true);
+  });
+
+  // Bug: a random name stored every re-upload of the same bytes as a new object.
+  it("files the same bytes at the same path and different bytes at another (#1422)", async () => {
+    const bytes = (n: number) => new Blob([new Uint8Array([n, 2, 3])], { type: "image/webp" });
+    await uploadToBucket({ bucket: "npcPortraits", blob: bytes(1), userId: "u1" });
+    await uploadToBucket({ bucket: "npcPortraits", blob: bytes(1), userId: "u1" });
+    await uploadToBucket({ bucket: "npcPortraits", blob: bytes(9), userId: "u1" });
+    const [first, again, other] = storageUpload.mock.calls.map(([path]) => path);
+    expect(first).toBe(again);
+    expect(first).toMatch(/^u1\/[0-9a-f]{64}\.webp$/);
+    expect(other).not.toBe(first);
+    expect(first).toContain(await contentAddressedName(bytes(1)));
+  });
+
+  // Bug: with R2 down, the second upload of identical bytes failed on "already exists" and the user lost the file.
+  it("treats an existing content-addressed object as stored when falling back to Supabase", async () => {
+    storageUpload.mockResolvedValue({ data: null, error: { message: "The resource already exists", statusCode: "409" } as { message: string } });
+    expect(await uploadToBucket({ bucket: "npcPortraits", blob: webp(8), userId: "u1" })).not.toBeNull();
+  });
+
+  // Bug: the same tolerance applied to a path a caller chose, hiding a real collision.
+  it("still fails on an existing object at a path that is not content-addressed", async () => {
+    storageUpload.mockResolvedValue({ data: null, error: { message: "The resource already exists", statusCode: "409" } as { message: string } });
+    expect(await uploadToBucket({ bucket: "npcPortraits", blob: webp(8), path: "u1/fixed.webp" })).toBeNull();
   });
 
   describe("when the bucket is R2-backed", () => {

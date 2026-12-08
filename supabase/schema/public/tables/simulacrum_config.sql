@@ -19,6 +19,11 @@ ALTER TABLE ONLY public.simulacrum_config
     ADD CONSTRAINT simulacrum_config_pkey PRIMARY KEY (id);
 
 --
+-- Name: simulacrum_config simulacrum_config_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER simulacrum_config_release_files AFTER DELETE OR UPDATE ON public.simulacrum_config FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: simulacrum_config simulacrum_config_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER simulacrum_config_updated_at BEFORE UPDATE ON public.simulacrum_config FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

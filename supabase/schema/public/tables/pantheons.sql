@@ -70,6 +70,11 @@ CREATE TRIGGER pantheons_guard_content_author BEFORE UPDATE ON public.pantheons 
 CREATE TRIGGER pantheons_guard_demo_source BEFORE INSERT OR UPDATE ON public.pantheons FOR EACH ROW EXECUTE FUNCTION public.guard_demo_source();
 
 --
+-- Name: pantheons pantheons_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER pantheons_release_files AFTER DELETE OR UPDATE ON public.pantheons FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: pantheons pantheons_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER pantheons_signal_delete AFTER DELETE ON public.pantheons REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

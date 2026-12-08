@@ -109,6 +109,11 @@ CREATE TRIGGER location_doors_endpoint_guard BEFORE INSERT OR UPDATE OF from_loc
 CREATE TRIGGER location_doors_guard_content_author BEFORE UPDATE ON public.location_doors FOR EACH ROW WHEN ((new.user_id IS DISTINCT FROM old.user_id)) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: location_doors location_doors_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER location_doors_release_files AFTER DELETE OR UPDATE ON public.location_doors FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: location_doors location_doors_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER location_doors_signal_delete AFTER DELETE ON public.location_doors REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('locations', 'from_location_id');

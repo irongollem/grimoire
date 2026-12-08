@@ -49,6 +49,11 @@ ALTER TABLE ONLY public.canon_tonight_plans
 CREATE TRIGGER canon_tonight_plans_guard_content_author BEFORE UPDATE ON public.canon_tonight_plans FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: canon_tonight_plans canon_tonight_plans_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_tonight_plans_release_files AFTER DELETE OR UPDATE ON public.canon_tonight_plans FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_tonight_plans canon_tonight_plans_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_tonight_plans_signal_delete AFTER DELETE ON public.canon_tonight_plans REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

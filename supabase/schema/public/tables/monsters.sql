@@ -104,6 +104,11 @@ CREATE TRIGGER monsters_guard_content_author BEFORE UPDATE ON public.monsters FO
 CREATE TRIGGER monsters_guard_demo_source BEFORE INSERT OR UPDATE ON public.monsters FOR EACH ROW EXECUTE FUNCTION public.guard_demo_source();
 
 --
+-- Name: monsters monsters_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER monsters_release_files AFTER DELETE OR UPDATE ON public.monsters FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: monsters monsters_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER monsters_signal_delete AFTER DELETE ON public.monsters REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

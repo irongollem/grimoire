@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 vi.mock("@/composables/ai/useLikenessGate", () => ({ useLikenessGate: () => ({ ensureLikenessAck: mocks.ack }) }));
-vi.mock("@/lib/storage", () => ({ uploadToBucket: mocks.upload }));
+vi.mock("@/lib/storage", () => ({ uploadToBucket: mocks.upload, contentAddressedName: async () => "abc123" }));
 vi.mock("@/lib/mediaConvert", () => ({ toWebP: async (f: File) => f }));
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError }) }));

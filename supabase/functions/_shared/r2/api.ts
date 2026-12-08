@@ -17,12 +17,6 @@ import { isR2Bucket } from "./config.ts";
  */
 export const MAX_UPLOAD_OBJECTS = 8;
 
-/**
- * A delete request covers an entity's images plus their variants — five keys per
- * URL, and `deleteByPublicUrl` may be handed several URLs at once.
- */
-export const MAX_DELETE_PATHS = 64;
-
 /** Short enough that a leaked URL is not a standing grant; long enough for a 50 MB mini on a slow line. */
 export const UPLOAD_URL_TTL_SECONDS = 900;
 
@@ -94,23 +88,6 @@ export function parseSignUploadRequest(body: unknown): Parsed<SignUploadRequest>
   if (paths.size !== objects.length) return fail("duplicate paths in one request");
 
   return { ok: true, value: { bucket: bucket.value, objects } };
-}
-
-export function parseDeleteRequest(body: unknown): Parsed<DeleteRequest> {
-  const record = asRecord(body);
-  if (!record) return fail("body must be a JSON object");
-
-  const bucket = parseBucket(record.bucket);
-  if (!bucket.ok) return bucket;
-
-  const raw = record.paths;
-  if (!Array.isArray(raw) || raw.length === 0) return fail("paths must be a non-empty array");
-  if (raw.length > MAX_DELETE_PATHS) return fail(`at most ${MAX_DELETE_PATHS} paths per request`);
-  if (!raw.every((p): p is string => typeof p === "string" && !!p)) {
-    return fail("paths must be non-empty strings");
-  }
-
-  return { ok: true, value: { bucket: bucket.value, paths: [...new Set(raw)] } };
 }
 
 export interface Caller {

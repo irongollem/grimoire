@@ -16653,6 +16653,13 @@ export type Database = {
           message_id: string
         }[]
       }
+      due_storage_releases: {
+        Args: { p_grace: string; p_limit: number }
+        Returns: {
+          bucket: string
+          stem: string
+        }[]
+      }
       edit_memorial_account: {
         Args: {
           p_account?: string
@@ -18137,7 +18144,6 @@ export type Database = {
       }
       note_text_for_reading: { Args: { p_note_id: string }; Returns: string }
       open_backstory: { Args: { p_party_member_id: string }; Returns: string }
-      open_book_images_in_use: { Args: { p_urls: string[] }; Returns: string[] }
       open_quest_thread: {
         Args: {
           p_beat_id: string
@@ -18178,6 +18184,10 @@ export type Database = {
       put_spell_effect: {
         Args: { p_caster_id: string; p_spell_id: string; p_target_id: string }
         Returns: Json
+      }
+      queue_storage_releases: {
+        Args: { p_bucket: string; p_stems: string[] }
+        Returns: undefined
       }
       record_inactivity_notice: {
         Args: { p_sent: boolean; p_user_id: string }
@@ -18421,10 +18431,6 @@ export type Database = {
         }
         Returns: Json
       }
-      scriptorium_pictures_in_use: {
-        Args: { p_urls: string[] }
-        Returns: string[]
-      }
       search_campaign_location_text: {
         Args: { p_campaign_id: string; p_query: string }
         Returns: string[]
@@ -18534,6 +18540,10 @@ export type Database = {
           free_left: number
         }[]
       }
+      settle_storage_releases: {
+        Args: { p_before: string; p_bucket: string; p_stems: string[] }
+        Returns: undefined
+      }
       share_handout: {
         Args: {
           p_document_id: string
@@ -18635,6 +18645,11 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      storage_stems_in_use: { Args: { p_stems: string[] }; Returns: string[] }
+      storage_stems_signed_since: {
+        Args: { p_bucket: string; p_since: string; p_stems: string[] }
+        Returns: string[]
       }
       subclass_feature_map: {
         Args: {

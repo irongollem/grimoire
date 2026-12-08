@@ -108,6 +108,11 @@ CREATE TRIGGER location_roads_guard_content_author BEFORE UPDATE ON public.locat
 CREATE TRIGGER location_roads_normalize BEFORE INSERT OR UPDATE OF from_location_id, to_location_id, name ON public.location_roads FOR EACH ROW EXECUTE FUNCTION public.location_roads_normalize();
 
 --
+-- Name: location_roads location_roads_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER location_roads_release_files AFTER DELETE OR UPDATE ON public.location_roads FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: location_roads location_roads_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER location_roads_signal_delete AFTER DELETE ON public.location_roads REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

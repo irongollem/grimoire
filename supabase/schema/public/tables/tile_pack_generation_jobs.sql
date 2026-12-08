@@ -50,6 +50,11 @@ ALTER TABLE ONLY public.tile_pack_generation_jobs
     ADD CONSTRAINT tile_pack_generation_jobs_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.tile_pack_generation_runs(id) ON DELETE CASCADE;
 
 --
+-- Name: tile_pack_generation_jobs tile_pack_generation_jobs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER tile_pack_generation_jobs_release_files AFTER DELETE OR UPDATE ON public.tile_pack_generation_jobs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: tile_pack_generation_jobs tile_pack_generation_jobs_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER tile_pack_generation_jobs_updated_at BEFORE UPDATE ON public.tile_pack_generation_jobs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

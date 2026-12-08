@@ -98,6 +98,11 @@ CREATE TRIGGER character_spells_guard_server_columns BEFORE INSERT OR UPDATE OF 
 CREATE TRIGGER character_spells_refuse_granted_pick BEFORE INSERT OR UPDATE OF spell_id, source_type, source_class_id ON public.character_spells FOR EACH ROW EXECUTE FUNCTION private.refuse_granted_class_pick();
 
 --
+-- Name: character_spells character_spells_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER character_spells_release_files AFTER DELETE OR UPDATE ON public.character_spells FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: character_spells character_spells_review_content_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER character_spells_review_content_delete AFTER DELETE ON public.character_spells REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.review_content_of_changed_members();

@@ -73,6 +73,11 @@ CREATE INDEX library_items_ruleset_concept_idx ON public.library_items USING btr
 CREATE UNIQUE INDEX library_items_source_identity_unique ON public.library_items USING btree (source_document_key, source_record_key);
 
 --
+-- Name: library_items library_items_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_items_release_files AFTER DELETE OR UPDATE ON public.library_items FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_items library_items_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_items_updated_at BEFORE UPDATE ON public.library_items FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

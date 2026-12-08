@@ -21,6 +21,11 @@ ALTER TABLE ONLY public.class_ritual_policies
     ADD CONSTRAINT class_ritual_policies_pkey PRIMARY KEY (ruleset, class_name);
 
 --
+-- Name: class_ritual_policies class_ritual_policies_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER class_ritual_policies_release_files AFTER DELETE OR UPDATE ON public.class_ritual_policies FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: class_ritual_policies class_ritual_policies_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER class_ritual_policies_updated_at BEFORE UPDATE ON public.class_ritual_policies FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

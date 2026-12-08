@@ -318,7 +318,6 @@ import { usePlayerEntityMentionItems } from "@/composables/player/usePlayerEntit
 import { useAuthStore } from "@/stores/auth";
 import { useMemberByUserId } from "@/composables/campaign/useCampaignMembers";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
-import { removeRichTextImages, cleanupRemovedRichTextImages } from "@/composables/useImageUpload";
 
 // ── Mention items ─────────────────────────────────────────────────────────────
 const { mentionItems } = usePlayerEntityMentionItems();
@@ -711,9 +710,6 @@ function cancelEdit() {
 async function submitEdit() {
   if (!editingId.value || isRteEmpty(editDraft.content)) return;
   saving.value = true;
-  // The latest server copy, not the text the form opened with: it is what the
-  // new content replaces, so it is what image cleanup must compare against.
-  const oldContent = editingEntry.value?.content ?? "";
   try {
     const changed: PlayerJournalEntryUpdate = changes(buildEntryRow);
     if (changed.ref_type !== undefined || changed.ref_id !== undefined) {
@@ -721,7 +717,6 @@ async function submitEdit() {
     }
     if (Object.keys(changed).length > 0) await update({ id: editingId.value, update: changed });
     commit();
-    if (changed.content !== undefined) cleanupRemovedRichTextImages(oldContent, editDraft.content);
     editingId.value = null;
   } finally {
     saving.value = false;
@@ -732,7 +727,6 @@ async function removeEntry(entry: PlayerJournalEntry) {
   if (!await confirm("Delete this journal entry?")) return;
   if (expanded.value === entry.id) expanded.value = null;
   await del(entry.id);
-  removeRichTextImages(entry.content);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

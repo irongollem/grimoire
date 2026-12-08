@@ -15,8 +15,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: mocks.invoke } }, getCurrentUser: () => mocks.user }));
-vi.mock("@/lib/storage/upload", () => ({ uploadToBucket: mocks.upload }));
-vi.mock("@/lib/storage/remove", () => ({ deleteByPublicUrl: mocks.remove }));
+vi.mock("@/lib/storage", () => ({ uploadToBucket: mocks.upload, releaseStoredUrl: mocks.remove }));
 vi.mock("@/lib/downloadBlob", () => ({ downloadBlob: mocks.download }));
 vi.mock("@/lib/openBook/pdf/buildBookPdfHtml", () => ({ buildBookPdfHtml: mocks.build }));
 vi.mock("./useOpenBookReleases", () => ({
@@ -69,12 +68,13 @@ describe("useOpenBookPdf", () => {
       campaignId: "c-1",
       releaseId: "r-1",
       pdfUrl: "https://cdn/open-book-pdfs/u-1/c-1/r-1-new.pdf",
-      previousUrl: "https://cdn/old.pdf",
     });
     expect(mocks.download).toHaveBeenCalledWith(expect.any(Blob), "The Saltreach (release 2).pdf");
     expect(pdf.error.value).toBe("");
     expect(pdf.releaseId.value).toBeNull();
     expect(pdf.phase.value).toBeNull();
+    // A saved export keeps its file; the one it replaced is the server's to release.
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
   it("reports each phase in order", async () => {
@@ -114,11 +114,12 @@ describe("useOpenBookPdf", () => {
     expect(mocks.setPdf).not.toHaveBeenCalled();
   });
 
-  it("removes the new file when the release cannot record it", async () => {
+  it("releases the new file when the release cannot record it, and only then", async () => {
     mocks.setPdf.mockRejectedValue(new Error("That release is no longer in the book."));
     const pdf = run();
     expect(await pdf.exportRelease({ slug: "s" }, release)).toBe(false);
     expect(mocks.remove).toHaveBeenCalledWith("https://cdn/open-book-pdfs/u-1/c-1/r-1-new.pdf");
+    expect(mocks.remove).toHaveBeenCalledTimes(1);
     expect(pdf.error.value).toMatch(/no longer in the book/);
     expect(mocks.download).not.toHaveBeenCalled();
   });

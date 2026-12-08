@@ -56,6 +56,11 @@ ALTER TABLE ONLY public.level_grants
 CREATE CONSTRAINT TRIGGER level_grants_level_cap AFTER INSERT OR UPDATE OF party_member_id, level, taken_back_at ON public.level_grants DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.guard_level_cap();
 
 --
+-- Name: level_grants level_grants_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER level_grants_release_files AFTER DELETE OR UPDATE ON public.level_grants FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: level_grants level_grants_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER level_grants_signal_delete AFTER DELETE ON public.level_grants REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('party_members', 'party_member_id');

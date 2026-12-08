@@ -56,6 +56,11 @@ ALTER TABLE ONLY public.downtime_grants
     ADD CONSTRAINT downtime_grants_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
 
 --
+-- Name: downtime_grants downtime_grants_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER downtime_grants_release_files AFTER DELETE OR UPDATE ON public.downtime_grants FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: downtime_grants downtime_grants_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER downtime_grants_signal_delete AFTER DELETE ON public.downtime_grants REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

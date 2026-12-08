@@ -354,8 +354,3 @@ export function variantPath(originalPath: string, width: VariantWidth): string {
   const stem = lastDot > originalPath.lastIndexOf("/") ? originalPath.slice(0, lastDot) : originalPath;
   return `${stem}_w${width}.webp`;
 }
-
-/** Expand a list of storage paths to include all pre-generated variant paths. */
-export function pathsWithVariants(paths: string[]): string[] {
-  return paths.flatMap((p) => [p, ...VARIANT_WIDTHS.map((w) => variantPath(p, w))]);
-}

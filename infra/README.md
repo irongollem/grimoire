@@ -112,7 +112,7 @@ Supabase originals (the current, real rollback) are finally released.
 Order matters, for the same reason it did in stage 1.
 
 **a. Supabase secrets** (edge functions — `uploadWithRetry`, `r2-sign-upload`,
-`r2-delete`):
+`storage-release`):
 
 ```bash
 supabase secrets set \

@@ -54,6 +54,11 @@ ALTER TABLE ONLY public.level_milestones
 CREATE TRIGGER level_milestones_reach AFTER INSERT OR UPDATE OF needs, level ON public.level_milestones FOR EACH ROW EXECUTE FUNCTION private.reach_level_milestones_on_edit();
 
 --
+-- Name: level_milestones level_milestones_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER level_milestones_release_files AFTER DELETE OR UPDATE ON public.level_milestones FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: level_milestones level_milestones_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER level_milestones_signal_delete AFTER DELETE ON public.level_milestones REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

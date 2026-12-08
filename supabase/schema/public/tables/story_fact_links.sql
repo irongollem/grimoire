@@ -126,6 +126,11 @@ ALTER TABLE ONLY public.story_fact_links
     ADD CONSTRAINT story_fact_links_quest_id_fkey FOREIGN KEY (quest_id) REFERENCES public.quests(id) ON DELETE CASCADE;
 
 --
+-- Name: story_fact_links story_fact_links_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER story_fact_links_release_files AFTER DELETE OR UPDATE ON public.story_fact_links FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: story_fact_links story_fact_links_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER story_fact_links_signal_delete AFTER DELETE ON public.story_fact_links REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

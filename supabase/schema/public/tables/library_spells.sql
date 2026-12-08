@@ -80,6 +80,11 @@ ALTER TABLE ONLY public.library_spells
 CREATE INDEX library_spells_ruleset_concept_idx ON public.library_spells USING btree (ruleset, conceptual_key);
 
 --
+-- Name: library_spells library_spells_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_spells_release_files AFTER DELETE OR UPDATE ON public.library_spells FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_spells library_spells_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_spells_updated_at BEFORE UPDATE ON public.library_spells FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

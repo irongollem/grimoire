@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import sharp from "sharp";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PROVENANCE_SIDECAR, provenanceFor } from "./bookImages";
+import { PROVENANCE_SIDECAR, prepareImage, provenanceFor } from "./bookImages";
 
 const AT = "2026-11-16T18:00:00.000Z";
 
@@ -40,5 +41,20 @@ describe("provenanceFor", () => {
   it("refuses a sidecar that names no model rather than disclose a wrong one", () => {
     const file = withSidecar(pipelinePicture("creature-broken.png"), JSON.stringify({ provider: "openai" }));
     expect(() => provenanceFor(file, AT)).toThrow(/must name a provider and a model/);
+  });
+});
+
+describe("prepareImage", () => {
+  // Bug: the hash covered the XMP mark, which carries the file's mtime, so touching a source file stored a new object and orphaned the old one.
+  it("keys the same picture to the same path whatever its mtime", async () => {
+    const file = pipelinePicture("creature-mtime.png");
+    mkdirSync(join(file, ".."), { recursive: true });
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: "#336699" } }).png().toFile(file);
+    utimesSync(file, new Date("2026-01-01T00:00:00Z"), new Date("2026-01-01T00:00:00Z"));
+    const before = await prepareImage(file, "user-1");
+    utimesSync(file, new Date("2026-06-01T00:00:00Z"), new Date("2026-06-01T00:00:00Z"));
+    const after = await prepareImage(file, "user-1");
+    expect(after.path).toBe(before.path);
+    expect(Buffer.compare(Buffer.from(after.bytes), Buffer.from(before.bytes))).not.toBe(0);
   });
 });

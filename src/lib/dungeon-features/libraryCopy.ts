@@ -4,7 +4,8 @@
 // The name is kept on purpose: an own row hides the library row of the same
 // name (see `shadowByName`), so the copy replaces its original in every pick
 // list. The image is shared canonical art, copied by URL; deleting the copy is
-// safe because `deleteUnreferencedByPublicUrl` sees the library column.
+// safe because the server releases a file only when no row names it, and the
+// library row still does (#1422).
 
 import type { DungeonFeatureInsert, LibraryDungeonFeature } from "@/types/dungeonFeature.types";
 import { nobodyAudience } from "@/lib/reveal";

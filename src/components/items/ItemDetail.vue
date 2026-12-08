@@ -392,8 +392,6 @@ import WeightInput from "@/components/common/controls/WeightInput.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import {
-  cleanupRemovedRichTextImages,
-  removeRichTextImages,
   extractRichTextImageUrls,
 } from "@/composables/useImageUpload";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -642,7 +640,6 @@ function effectiveContentOf(d: ItemDraft): string | null {
   if (!d.hasWrittenContent) return null;
   return isBlankContent(d.content) ? null : d.content;
 }
-const effectiveContent = computed(() => effectiveContentOf(draft));
 
 // ── Save / Delete ─────────────────────────────────────────────────────────────
 const { mutateAsync: createItem } = useCreateItem();
@@ -746,7 +743,6 @@ async function save() {
         isArcaneFocus.value !== props.item.is_arcane_focus;
       if (contentChanged) aiProvenance.value = markEdited(aiProvenance.value);
 
-      const oldContent = props.item.content;
       // Only the columns this edit changed, so a stale cached copy cannot write
       // untouched fields back at old values (#946).
       const changed = changes(buildPayload);
@@ -754,7 +750,6 @@ async function save() {
         await updateItem({ id: props.item.id, update: changed });
         commit();
       }
-      cleanupRemovedRichTextImages(oldContent, effectiveContent.value);
       router.push("/vault");
     } else {
       // A new item has no import provenance; the builder stays pure over the draft.
@@ -774,9 +769,7 @@ async function confirmDelete() {
   if (!await confirm(`Delete "${props.item.name}"? This cannot be undone.`)) return;
   isDeleting.value = true;
   try {
-    const oldContent = props.item.content;
     await deleteItem(props.item);
-    removeRichTextImages(oldContent);
     router.push("/vault");
   } catch {
     notify("Failed to delete item. Please try again.");

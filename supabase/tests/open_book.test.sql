@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(39);
 
 -- open_book (20261023230210, #1085): the owner releases a frozen snapshot of what the whole party can read.
 -- Proven here: only the owner reaches the book, its releases and its two functions; a release needs Pro; anon
@@ -267,27 +267,6 @@ select is(
   (select count(*)::int from public.open_book_entries where entity_id = '10850000-0000-4000-8000-000000000031'),
   0,
   'deleting an NPC forgets its Open Book choice');
-
--- ── A release keeps its pictures ────────────────────────────────────────────────
-
-reset role;
-update public.open_book_releases
-   set snapshot = snapshot || '{"probe":"https://cdn.example.invalid/npc-portraits/x/kept.webp","probe2":"https://cdn.example.invalid/npc-portraits/x/long.webp-thumb"}'::jsonb
- where number = 1;
-set local role authenticated;
-select set_config('request.jwt.claim.role', 'authenticated', true);
-select set_config('request.jwt.claim.sub', '10850000-0000-4000-8000-000000000002', true);
-select is(public.open_book_images_in_use(array['https://cdn.example.invalid/npc-portraits/x/kept.webp',
-                                               'https://cdn.example.invalid/npc-portraits/x/other.webp']),
-  array['https://cdn.example.invalid/npc-portraits/x/kept.webp'],
-  'a co-DM is told which pictures a release still shows, though they cannot read the release');
-select is(public.open_book_images_in_use(array['https://cdn.example.invalid/npc-portraits/x/long.webp']),
-  '{}'::text[],
-  'a URL that only begins a longer one in a release is free');
-select set_config('request.jwt.claim.sub', '10850000-0000-4000-8000-000000000005', true);
-select is(public.open_book_images_in_use(array['https://cdn.example.invalid/npc-portraits/x/kept.webp']),
-  '{}'::text[],
-  'a stranger learns nothing about another campaign''s releases');
 
 -- ── Opening a book is Pro, however it is written ────────────────────────────────
 

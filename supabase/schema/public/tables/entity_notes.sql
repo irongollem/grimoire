@@ -47,6 +47,11 @@ ALTER TABLE ONLY public.entity_notes
     ADD CONSTRAINT entity_notes_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: entity_notes entity_notes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER entity_notes_release_files AFTER DELETE OR UPDATE ON public.entity_notes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: entity_notes entity_notes_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER entity_notes_signal_delete AFTER DELETE ON public.entity_notes REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

@@ -30,6 +30,11 @@ ALTER TABLE ONLY public.app_invites
     ADD CONSTRAINT app_invites_token_key UNIQUE (token);
 
 --
+-- Name: app_invites app_invites_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER app_invites_release_files AFTER DELETE OR UPDATE ON public.app_invites FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: app_invites; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.app_invites ENABLE ROW LEVEL SECURITY;

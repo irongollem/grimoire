@@ -10,7 +10,6 @@ import { useTableUiStore } from "@/aiTable/public/table";
 import { useToast } from "@/composables/useToast";
 import type { GridCalibration, Location, LocationInsert, LocationSummary, LocationUpdate, MapScale } from "@/types/location.types";
 import type { MapLive } from "@/types/mapLive.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { LOCATION_SUMMARY_SELECT, VAGUE_LOCATION_TYPES } from "@/types/location.types";
 import { PLANAR_LOCATIONS, type LocationPreset } from "@/data/settingLocations";
 import { loadSettingContent } from "@/settings/content";
@@ -221,28 +220,14 @@ async function deleteLocation(id: string): Promise<void> {
   // Delete the location row FIRST. Its foreign keys handle the rest: quests and
   // npcs location_id are ON DELETE SET NULL, child locations / world_links
   // / calendar_events cascade. Only after the delete succeeds do we run the
-  // irreversible cleanup — previously quest_refs were wiped and quests delinked
-  // BEFORE the delete, so a failed delete destroyed those references while the
-  // location still existed.
-  const { data: loc, error: readError } = await supabase
-    .from("locations")
-    .select("image_url, map_url, map_layer_url, map_layer_stand_url, map_layer_stand_live_url")
-    .eq("id", id)
-    // A second delete of the same place (a double click, another tab) finds no
-    // row: nothing to clean up, and the delete below is a no-op, not an error.
-    .maybeSingle();
-  if (readError) throw readError;
+  // irreversible cleanup: quest_refs were once wiped BEFORE the delete, so a
+  // failed delete destroyed those references while the location still existed.
+  // Its pictures and maps are released by the server (#1422).
   const { error } = await supabase.from("locations").delete().eq("id", id);
   if (error) throw error;
   // quest_refs is polymorphic (ref_type/ref_id, no FK) so it needs manual cleanup.
   const { error: refsError } = await supabase.from("quest_refs").delete().eq("ref_type", "location").eq("ref_id", id);
   if (refsError) throw refsError;
-  // #917: a same-account campaign copy can point at this same
-  // image_url/map_url/map_layer_url — only remove the files nothing else
-  // still references.
-  if (loc) {
-    await deleteUnreferencedByPublicUrl({ urls: [loc.image_url, loc.map_url, loc.map_layer_url, loc.map_layer_stand_url, loc.map_layer_stand_live_url] });
-  }
 }
 
 // ── Public composables ─────────────────────────────────────────────────────────

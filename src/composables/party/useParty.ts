@@ -5,7 +5,6 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import type { Json } from "@/types/database.generated";
 import type { PartyMember, PartyMemberInsert, PartyMemberUpdate, SpellSlotEntry } from "@/types/party.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useToast } from "@/composables/useToast";
 
 const QUERY_KEY = "party";
@@ -58,7 +57,6 @@ async function deletePartyMember(member: PartyMember): Promise<void> {
   if (!data?.length) {
     throw new Error("This character could not be removed. Detach claimed characters instead, and restore anyone in the Hall of the Fallen first.");
   }
-  await deleteUnreferencedByPublicUrl({ urls: [member.portrait_url] });
 }
 
 /** The roster read; shared by `useParty` and the navigation prefetch. */

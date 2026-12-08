@@ -42,6 +42,11 @@ ALTER TABLE ONLY public.downtime_deck_backs
     ADD CONSTRAINT downtime_deck_backs_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
+-- Name: downtime_deck_backs downtime_deck_backs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER downtime_deck_backs_release_files AFTER DELETE OR UPDATE ON public.downtime_deck_backs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: downtime_deck_backs downtime_deck_backs_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER downtime_deck_backs_signal_delete AFTER DELETE ON public.downtime_deck_backs REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

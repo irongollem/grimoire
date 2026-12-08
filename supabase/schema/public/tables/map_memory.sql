@@ -46,6 +46,11 @@ ALTER TABLE ONLY public.map_memory
     ADD CONSTRAINT map_memory_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.locations(id) ON DELETE CASCADE;
 
 --
+-- Name: map_memory map_memory_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER map_memory_release_files AFTER DELETE OR UPDATE ON public.map_memory FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: map_memory map_memory_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER map_memory_signal_delete AFTER DELETE ON public.map_memory REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

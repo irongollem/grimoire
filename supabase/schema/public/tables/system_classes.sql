@@ -52,6 +52,11 @@ ALTER TABLE ONLY public.system_classes
     ADD CONSTRAINT system_classes_ruleset_name_unique UNIQUE (ruleset, class_name);
 
 --
+-- Name: system_classes system_classes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER system_classes_release_files AFTER DELETE OR UPDATE ON public.system_classes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: system_classes system_classes_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER system_classes_resync_feature_spells AFTER UPDATE OF features ON public.system_classes FOR EACH ROW WHEN ((old.features IS DISTINCT FROM new.features)) EXECUTE FUNCTION private.class_definition_resyncs_feature_spells();

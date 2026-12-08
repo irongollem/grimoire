@@ -99,6 +99,11 @@ CREATE TRIGGER custom_subclasses_drop_grants AFTER DELETE ON public.custom_subcl
 CREATE TRIGGER custom_subclasses_guard_content_author BEFORE UPDATE ON public.custom_subclasses FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: custom_subclasses custom_subclasses_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER custom_subclasses_release_files AFTER DELETE OR UPDATE ON public.custom_subclasses FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: custom_subclasses custom_subclasses_resync_characters; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER custom_subclasses_resync_characters AFTER UPDATE OF granted_spells, spell_variants ON public.custom_subclasses FOR EACH ROW WHEN (((old.granted_spells IS DISTINCT FROM new.granted_spells) OR (old.spell_variants IS DISTINCT FROM new.spell_variants))) EXECUTE FUNCTION private.custom_subclasses_resync_characters();

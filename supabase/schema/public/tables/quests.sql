@@ -161,6 +161,11 @@ CREATE TRIGGER quests_guard_xp_awarded BEFORE INSERT OR UPDATE ON public.quests 
 CREATE TRIGGER quests_reach_level_milestones AFTER UPDATE OF status ON public.quests FOR EACH ROW EXECUTE FUNCTION private.reach_level_milestones_on_quest();
 
 --
+-- Name: quests quests_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quests_release_files AFTER DELETE OR UPDATE ON public.quests FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quests quests_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quests_signal_delete AFTER DELETE ON public.quests REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

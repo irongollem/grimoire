@@ -9,14 +9,17 @@ import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment
 const toastError = vi.fn();
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: toastError }) }));
 const removeFiles = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("@/composables/useImageUpload", () => ({ ASSET_IMAGES_BUCKET: "asset-images", removeStorageImages: removeFiles }));
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: vi.fn() }));
-const rpc = vi.hoisted(() => vi.fn().mockResolvedValue({ data: [], error: null }));
-vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }), supabase: { rpc } }));
+vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }) }));
 // A URL is ours when the storage registry can read a bucket and a path out of it, in either URL shape.
 vi.mock("@/lib/storage", async () => {
   const urls = await vi.importActual<typeof import("@/lib/storage/urls")>("@/lib/storage/urls");
-  return { parsePublicUrl: urls.parsePublicUrl };
+  return {
+    parsePublicUrl: urls.parsePublicUrl,
+    releaseStoredUrl: removeFiles,
+    // The sweep sends its files as one set; seen here file by file.
+    releaseStoredUrls: async (list: string[]) => { for (const url of list) await removeFiles(url); },
+  };
 });
 vi.mock("@/scriptorium/composables/usePictureBakes", () => ({ usePictureBakes: () => ({ schedule: vi.fn() }) }));
 vi.mock("@/scriptorium/composables/usePicturePreviews", () => ({ usePicturePreviews: () => ({ schedule: vi.fn() }) }));
@@ -137,7 +140,7 @@ describe("the workbench for the selected picture", () => {
   });
 
   // Fails on: Flatten leaving the blank sheet's original in storage for good (Cancel removes it, Flatten did not).
-  it("flatten offers the old blank-sheet original to the sweep, which still checks it is unused", async () => {
+  it("flatten offers the old blank-sheet original to the sweep, which asks the server to release it", async () => {
     clearSweepMarks();
     removeFiles.mockClear();
     const base = "https://x.supabase.co/storage/v1/object/public/asset-images/u1/";
@@ -145,22 +148,14 @@ describe("the workbench for the selected picture", () => {
     const { api } = setup({ src: sheet, original: sheet, illuminate: recipe });
     api.openWorkbench("brush");
     api.onWorkbenchFlatten(`${base}ill-flat-ab12cd34.webp`);
-    rpc.mockResolvedValueOnce({ data: [sheet], error: null });
     await sweepIlluminatorFiles();
-    // Still referenced elsewhere: kept.
-    expect(removeFiles).not.toHaveBeenCalled();
-    const second = setup({ src: sheet, original: sheet, illuminate: recipe });
-    second.api.openWorkbench("brush");
-    second.api.onWorkbenchFlatten(`${base}ill-flat-ef56.webp`);
-    await sweepIlluminatorFiles();
-    expect(removeFiles).toHaveBeenCalledWith("asset-images", sheet);
+    expect(removeFiles).toHaveBeenCalledWith(sheet);
   });
 
   // Fails on: Flatten deleting an original that is the author's picture or somebody else's, because it was marked like a sheet.
   it("flatten never marks an original that is not the author's own sheet file", async () => {
     clearSweepMarks();
     removeFiles.mockClear();
-    rpc.mockClear();
     const base = "https://x.supabase.co/storage/v1/object/public/asset-images/";
     for (const original of [`${base}u1/rte-170.webp`, `${base}u2/sheet-1.webp`, `${base}u1/sub/sheet-1.webp`, "https://x.supabase.co/storage/v1/object/public/monster-images/u1/sheet-1.webp"]) {
       const { api } = setup({ src: original, original, illuminate: recipe });
@@ -168,7 +163,6 @@ describe("the workbench for the selected picture", () => {
       api.onWorkbenchFlatten(`${base}u1/ill-flat-1.webp`);
     }
     await sweepIlluminatorFiles();
-    expect(rpc).not.toHaveBeenCalled();
     expect(removeFiles).not.toHaveBeenCalled();
   });
 
@@ -181,7 +175,7 @@ describe("the workbench for the selected picture", () => {
     api.openWorkbench("brush", item);
     api.onWorkbenchCancel();
     expect(remove).toHaveBeenCalledWith({ source: "furniture", id: "new-art" });
-    expect(removeFiles).toHaveBeenCalledWith("asset-images", own);
+    expect(removeFiles).toHaveBeenCalledWith(own);
     expect(api.workbench.value).toBeNull();
   });
 
@@ -194,7 +188,7 @@ describe("the workbench for the selected picture", () => {
     api.openWorkbench("brush", { id: "page-art", kind: "art", props } as never);
     api.onWorkbenchCancel();
     expect(remove).toHaveBeenCalledWith({ source: "furniture", id: "page-art" });
-    expect(removeFiles).toHaveBeenCalledWith("asset-images", own);
+    expect(removeFiles).toHaveBeenCalledWith(own);
   });
 
   // Fails on: Cancel deleting a picture the author opened to edit, or a sheet that already carries painting.

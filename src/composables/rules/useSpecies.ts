@@ -3,7 +3,6 @@ import { computed, type MaybeRefOrGetter, toValue, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { readJson } from "@/lib/readJson";
 import type { Tables } from "@/types/database.generated";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { Species, SpeciesInsert, SpeciesSubrace, SpeciesSubraceDraft, SpeciesTraitDraft, SpeciesUpdate } from "@/types/species.types";
 import { featureMapOfDrafts, speciesTraitIds, traitIdsOf, traitLevelsOf, traitRowsOf } from "@/rules/speciesTraits";
 import { deleteFeatureRows, saveFeatureRows, type FeatureRowScope } from "@/composables/features/saveFeatureRows";
@@ -152,7 +151,6 @@ async function updateSpecies(id: string, update: SpeciesUpdate): Promise<Species
 async function deleteSpecies(species: Species): Promise<void> {
   const { error } = await supabase.from("species").delete().eq("id", species.id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: [species.image_url] });
 }
 
 async function fetchLibrarySpecies(enabledSlugs: string[], ruleset: RulesetKey): Promise<Species[]> {

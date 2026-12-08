@@ -83,6 +83,11 @@ ALTER TABLE ONLY public.party_member_memories
     ADD CONSTRAINT party_member_memories_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: party_member_memories party_member_memories_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_member_memories_release_files AFTER DELETE OR UPDATE ON public.party_member_memories FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: party_member_memories party_member_memories_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_member_memories_signal_delete AFTER DELETE ON public.party_member_memories REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

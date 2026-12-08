@@ -6,7 +6,6 @@ import type {
   CustomSubclassInsert,
   CustomSubclassUpdate,
 } from "@/levelup/customTypes";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useCampaignStore } from "@/stores/campaign";
 import { allowedCampaignScoped } from "@/lib/campaignContentGating";
@@ -74,7 +73,6 @@ async function updateCustomSubclass(
 async function deleteCustomSubclass(sub: Pick<CustomSubclass, "id" | "image_url">): Promise<void> {
   const { error } = await supabase.from("custom_subclasses").delete().eq("id", sub.id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: [sub.image_url] });
 }
 
 export function useAllCustomSubclasses() {

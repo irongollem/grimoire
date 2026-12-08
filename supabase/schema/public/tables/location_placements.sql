@@ -170,6 +170,11 @@ ALTER TABLE ONLY public.location_placements
 CREATE TRIGGER location_placements_guard_content_author BEFORE UPDATE ON public.location_placements FOR EACH ROW WHEN ((new.user_id IS DISTINCT FROM old.user_id)) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: location_placements location_placements_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER location_placements_release_files AFTER DELETE OR UPDATE ON public.location_placements FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: location_placements location_placements_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER location_placements_signal_delete AFTER DELETE ON public.location_placements REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('locations', 'location_id');

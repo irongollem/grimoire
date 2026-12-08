@@ -91,6 +91,11 @@ ALTER TABLE ONLY public.custom_classes
 CREATE TRIGGER custom_classes_guard_content_author BEFORE UPDATE ON public.custom_classes FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: custom_classes custom_classes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER custom_classes_release_files AFTER DELETE OR UPDATE ON public.custom_classes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: custom_classes custom_classes_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER custom_classes_resync_feature_spells AFTER UPDATE OF features ON public.custom_classes FOR EACH ROW WHEN ((old.features IS DISTINCT FROM new.features)) EXECUTE FUNCTION private.class_definition_resyncs_feature_spells();

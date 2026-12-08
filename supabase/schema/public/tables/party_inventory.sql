@@ -136,6 +136,11 @@ CREATE TRIGGER party_inventory_drop_unheld_disguise AFTER DELETE OR UPDATE OF is
 CREATE TRIGGER party_inventory_keeps_campaign BEFORE UPDATE OF campaign_id ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION private.guard_party_inventory_campaign();
 
 --
+-- Name: party_inventory party_inventory_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_inventory_release_files AFTER DELETE OR UPDATE ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: party_inventory party_inventory_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_inventory_signal_delete AFTER DELETE ON public.party_inventory REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

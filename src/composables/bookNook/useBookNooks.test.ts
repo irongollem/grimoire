@@ -7,13 +7,9 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const mocks = vi.hoisted(() => ({ campaignId: "camp-1" as string | null, removeFiles: vi.fn() }));
+const mocks = vi.hoisted(() => ({ campaignId: "camp-1" as string | null }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "dm-1" }) }));
-vi.mock("@/lib/bookNook/upload", async (importActual) => ({
-  ...(await importActual<typeof import("@/lib/bookNook/upload")>()),
-  removeNookImages: mocks.removeFiles,
-}));
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: vi.fn() }));
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({ activeCampaignId: mocks.campaignId }),
@@ -100,9 +96,10 @@ describe("writes that match no row", () => {
     await expect(deleteBookNook("missing")).rejects.toThrow(/author or the campaign's owner/);
   });
 
-  it("a delete returns the row that went, so its files can follow", async () => {
+  it("a delete the caller may make goes through without an error", async () => {
+    // Bug: reading the wrong result as "no rows" refuses every delete, even the author's own.
     fake.seed("book_nooks", [{ id: "n1", scene: { stack: [] }, still_url: "s" }]);
-    expect(await deleteBookNook("n1")).toMatchObject({ id: "n1", still_url: "s" });
+    await expect(deleteBookNook("n1")).resolves.toBeUndefined();
     expect(fake.rows("book_nooks")).toEqual([]);
   });
 
@@ -112,33 +109,10 @@ describe("writes that match no row", () => {
   });
 });
 
-// Bug: deleting a nook left its uploaded images in storage forever.
+// The nook's files are released by the server once the row is gone (#1422); the browser only deletes the row.
 describe("useDeleteBookNook", () => {
-  const own = "https://cdn.example.invalid/location-images/u1/nooks/n1/a.webp";
-  const stock = "https://cdn.example.invalid/location-images/srd/nooks/lamp-0123456789.webp";
-  const still = "https://cdn.example.invalid/location-images/u1/nooks/n1/still.webp";
-  const seedNook = () =>
-    fake.seed("book_nooks", [{ id: "n1", scene: { stack: [{ kind: "layer", id: "a", src: own }, { kind: "layer", id: "b", src: stock }] }, still_url: null }]);
-
-  it("removes the nook's own files and never a stock part", async () => {
-    mocks.removeFiles.mockReset();
-    seedNook();
-    await mountWith(() => useDeleteBookNook()).mutateAsync("n1");
-    expect(mocks.removeFiles).toHaveBeenCalledWith([own]);
-  });
-
-  // Bug: a place keeps the nook's still as its picture after the nook goes; removing the file blanked the place.
-  it("keeps a file a place still uses as its picture", async () => {
-    mocks.removeFiles.mockReset();
-    fake.seed("book_nooks", [{ id: "n1", campaign_id: "camp-1", scene: { stack: [{ kind: "layer", id: "a", src: own }] }, still_url: still }]);
-    fake.seed("locations", [{ id: "p1", campaign_id: "camp-1", image_url: still }]);
-    await mountWith(() => useDeleteBookNook()).mutateAsync("n1");
-    expect(mocks.removeFiles).toHaveBeenCalledWith([own]);
-  });
-
-  it("a failed file removal does not fail a delete that succeeded", async () => {
-    mocks.removeFiles.mockReset().mockRejectedValue(new Error("storage down"));
-    seedNook();
+  it("deletes the row, leaving its files to the server", async () => {
+    fake.seed("book_nooks", [{ id: "n1", scene: { stack: [{ kind: "layer", id: "a", src: "https://cdn.example.invalid/location-images/u1/nooks/n1/a.webp" }] }, still_url: null }]);
     await expect(mountWith(() => useDeleteBookNook()).mutateAsync("n1")).resolves.toBeUndefined();
     expect(fake.rows("book_nooks")).toEqual([]);
   });

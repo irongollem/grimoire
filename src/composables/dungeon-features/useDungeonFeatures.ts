@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { DungeonFeature, DungeonFeatureEntry, DungeonFeatureInsert, DungeonFeatureUpdate, LibraryDungeonFeature } from "@/types/dungeonFeature.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { allowedCampaignScoped } from "@/lib/campaignContentGating";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
@@ -80,7 +79,6 @@ async function updateDungeonFeature(id: string, update: DungeonFeatureUpdate): P
 async function deleteDungeonFeature(feature: DungeonFeature): Promise<void> {
   const { error } = await supabase.from("dungeon_features").delete().eq("id", feature.id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: [feature.image_url] });
 }
 
 /** Null-means-global scoping (#800), same rule as `useMonsters`/`useTraps`:

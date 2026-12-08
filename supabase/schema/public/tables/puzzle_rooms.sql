@@ -118,6 +118,11 @@ CREATE TRIGGER puzzle_rooms_guard_demo_source BEFORE INSERT OR UPDATE ON public.
 CREATE TRIGGER puzzle_rooms_record_reveals AFTER INSERT OR UPDATE OF audience, audience_members ON public.puzzle_rooms FOR EACH ROW EXECUTE FUNCTION private.record_puzzle_reveals();
 
 --
+-- Name: puzzle_rooms puzzle_rooms_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER puzzle_rooms_release_files AFTER DELETE OR UPDATE ON public.puzzle_rooms FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: puzzle_rooms puzzle_rooms_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER puzzle_rooms_signal_delete AFTER DELETE ON public.puzzle_rooms REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

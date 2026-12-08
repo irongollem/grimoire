@@ -83,6 +83,11 @@ ALTER TABLE ONLY public.tile_pack_generation_runs
     ADD CONSTRAINT tile_pack_generation_runs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: tile_pack_generation_runs tile_pack_generation_runs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER tile_pack_generation_runs_release_files AFTER DELETE OR UPDATE ON public.tile_pack_generation_runs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: tile_pack_generation_runs tile_pack_generation_runs_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER tile_pack_generation_runs_updated_at BEFORE UPDATE ON public.tile_pack_generation_runs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

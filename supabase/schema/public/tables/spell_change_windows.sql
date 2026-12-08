@@ -38,6 +38,11 @@ ALTER TABLE ONLY public.spell_change_windows
     ADD CONSTRAINT spell_change_windows_source_class_id_fkey FOREIGN KEY (source_class_id) REFERENCES public.character_classes(id) ON DELETE CASCADE;
 
 --
+-- Name: spell_change_windows spell_change_windows_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER spell_change_windows_release_files AFTER DELETE OR UPDATE ON public.spell_change_windows FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: spell_change_windows spell_change_windows_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER spell_change_windows_signal_delete AFTER DELETE ON public.spell_change_windows REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('party_members', 'party_member_id');

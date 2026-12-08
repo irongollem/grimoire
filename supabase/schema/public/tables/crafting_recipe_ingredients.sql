@@ -68,6 +68,11 @@ ALTER TABLE ONLY public.crafting_recipe_ingredients
     ADD CONSTRAINT crafting_recipe_ingredients_recipe_id_fkey FOREIGN KEY (recipe_id) REFERENCES public.crafting_recipes(id) ON DELETE CASCADE;
 
 --
+-- Name: crafting_recipe_ingredients crafting_recipe_ingredients_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER crafting_recipe_ingredients_release_files AFTER DELETE OR UPDATE ON public.crafting_recipe_ingredients FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: crafting_recipe_ingredients crafting_recipe_ingredients_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER crafting_recipe_ingredients_signal_delete AFTER DELETE ON public.crafting_recipe_ingredients REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('crafting_recipes', 'recipe_id');

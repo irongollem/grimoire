@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { LibraryTrap, Trap, TrapEntry, TrapInsert, TrapUpdate } from "@/types/trap.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { MaybeRefOrGetter, Ref } from "vue";
 import { computed, isRef, ref, toValue } from "vue";
 import { storeToRefs } from "pinia";
@@ -53,9 +52,6 @@ async function updateTrap(id: string, update: TrapUpdate): Promise<Trap> {
 async function deleteTrap(trap: Trap): Promise<void> {
   const { error } = await supabase.from("traps").delete().eq("id", trap.id);
   if (error) throw error;
-  // #917: a same-account campaign copy can point at this same image_url —
-  // only remove the file if nothing else still references it.
-  await deleteUnreferencedByPublicUrl({ urls: [trap.image_url] });
 }
 
 export interface UseTrapsOptions {

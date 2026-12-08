@@ -381,7 +381,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { EDITOR_MIN_HEIGHTS, type EditorSize } from "./richTextEditorSizes";
 import { getCurrentUser } from "@/lib/supabase";
 import { toWebP } from "@/lib/mediaConvert";
-import { uploadToBucket } from "@/lib/storage";
+import { uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { useEditor, EditorContent } from "@tiptap/vue-3";
 import { Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -887,7 +887,8 @@ async function uploadImageToEditor(file: File): Promise<void> {
     const url = await uploadToBucket({
       bucket: "assetImages",
       blob: webpFile,
-      path: `${user!.id}/rte-${Date.now()}.${ext}`,
+      path: `${user!.id}/rte-${await contentAddressedName(webpFile)}.${ext}`,
+      contentAddressed: true,
       contentType: webpFile.type,
     });
     if (!url) throw new Error("upload failed");

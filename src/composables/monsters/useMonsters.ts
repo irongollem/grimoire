@@ -8,7 +8,6 @@ import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Monster, MonsterInsert, MonsterUpdate } from "@/types/monster.types";
 import { useToast } from "@/composables/useToast";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { libraryMonsterRow } from "@/lib/library/libraryMonsterRow";
 
@@ -49,10 +48,6 @@ async function updateMonster(id: string, update: MonsterUpdate): Promise<Monster
 async function deleteMonster(monster: Monster): Promise<void> {
   const { error } = await supabase.from("monsters").delete().eq("id", monster.id);
   if (error) throw error;
-  // #917: a customized clone (libraryMonsterToInsert) or a same-account
-  // campaign copy can point at this same image_url/cutout_url — only remove
-  // the files nothing else still references.
-  await deleteUnreferencedByPublicUrl({ urls: [monster.image_url, monster.cutout_url] });
 }
 
 /**

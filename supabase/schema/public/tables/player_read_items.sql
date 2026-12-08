@@ -45,6 +45,11 @@ ALTER TABLE ONLY public.player_read_items
     ADD CONSTRAINT player_read_items_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: player_read_items player_read_items_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER player_read_items_release_files AFTER DELETE OR UPDATE ON public.player_read_items FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: player_read_items player_read_items_stamp_read_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER player_read_items_stamp_read_at BEFORE INSERT OR UPDATE ON public.player_read_items FOR EACH ROW EXECUTE FUNCTION private.stamp_read_at();

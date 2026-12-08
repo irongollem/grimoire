@@ -56,6 +56,11 @@ ALTER TABLE ONLY public.open_book_releases
     ADD CONSTRAINT open_book_releases_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 --
+-- Name: open_book_releases open_book_releases_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER open_book_releases_release_files AFTER DELETE OR UPDATE ON public.open_book_releases FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: open_book_releases open_book_releases_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER open_book_releases_signal_delete AFTER DELETE ON public.open_book_releases REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

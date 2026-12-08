@@ -59,22 +59,35 @@
 
         <!-- Thumbnail grid -->
         <div v-else class="grid grid-cols-4 gap-2">
-          <button
-            v-for="img in images"
-            :key="img.url"
-            type="button"
-            class="aspect-square rounded-md overflow-hidden border-2 border-transparent hover:border-primary focus:border-primary focus:outline-none transition-colors bg-muted"
-            :title="img.name"
-            @click="pick(img.url)"
-          >
-            <img
-              :src="img.thumbUrl"
-              :alt="img.name"
-              class="w-full h-full object-cover"
-              loading="lazy"
-              @error="($event.target as HTMLImageElement).src = img.url"
+          <div v-for="img in images" :key="img.url" class="relative aspect-square">
+            <AppButton
+              variant="picture"
+              size="picture"
+              :tooltip="img.name"
+              :disabled="deleting.has(img.name)"
+              @click="pick(img.url)"
+            >
+              <img
+                :src="img.thumbUrl"
+                :alt="img.name"
+                class="w-full h-full object-cover"
+                loading="lazy"
+                @error="($event.target as HTMLImageElement).src = img.url"
+              />
+            </AppButton>
+            <!-- A sibling of the pick button, never inside it: a button in a button is invalid and a click here must not pick. -->
+            <AppButton
+              variant="ghost"
+              size="icon-xs"
+              class="absolute top-1 right-1 z-10 text-white hover:text-white"
+              :class="CARD_OVERLAY_ACTION"
+              :icon="IconDelete"
+              :loading="deleting.has(img.name)"
+              :tooltip="`Delete ${img.name}`"
+              :aria-label="`Delete ${img.name}`"
+              @click="remove(img)"
             />
-          </button>
+          </div>
         </div>
       </div>
     </div>
@@ -84,6 +97,9 @@
 <script setup lang="ts">
 import { ref, watch, type Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { CARD_OVERLAY_ACTION } from "@/components/common/controls/appButtonVariants";
+import { useConfirm } from "@/composables/useConfirm";
+import { useToast } from "@/composables/useToast";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import {
@@ -91,10 +107,10 @@ import {
   IconUserRound, IconMonster, IconGem, IconGenerate,
   IconLocation, IconFaction, IconTrap, IconPuzzle,
   IconNote, IconScriptorium, IconStar, IconLoot, IconScrollText,
-  IconSpecies, IconDungeon,
+  IconSpecies, IconDungeon, IconDelete,
 } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
-import { BUCKETS, variantPath, VARIANT_WIDTHS, getPublicUrl, type BucketKey, listOwnedPaths } from "@/lib/storage";
+import { BUCKETS, variantPath, VARIANT_WIDTHS, getPublicUrl, type BucketKey, listOwnedPaths, releaseStoredFile } from "@/lib/storage";
 
 // Variant files are anything containing `_w{width}` before either an extension (`.`)
 // or another variant suffix (`_`). Catches `_w200.webp`, `_w200.png`, and historical
@@ -142,6 +158,10 @@ const activeCategory = ref<ArtCategory | null>(null);
 const images = ref<ArtImage[]>([]);
 const isLoading = ref(false);
 const loadError = ref<string | null>(null);
+// Names whose delete is in flight: the tile cannot be picked or deleted twice meanwhile.
+const deleting = ref<Set<string>>(new Set());
+const { confirm } = useConfirm();
+const toast = useToast();
 
 watch(
   () => props.show,
@@ -187,6 +207,36 @@ async function selectCategory(cat: ArtCategory) {
     });
   } finally {
     isLoading.value = false;
+  }
+}
+
+async function remove(img: ArtImage) {
+  const cat = activeCategory.value;
+  const userId = auth.user?.id;
+  if (!cat || !userId || deleting.value.has(img.name)) return;
+  const ok = await confirm(
+    "This picture is deleted for good. If any record still uses it, it is kept.",
+    { title: "Delete picture?", confirmLabel: "Delete" },
+  );
+  if (!ok) return;
+  deleting.value = new Set(deleting.value).add(img.name);
+  try {
+    const outcome = await releaseStoredFile(cat.bucketKey, `${userId}/${img.name}`);
+    if (outcome === "deleted") {
+      // Only while the same category is open: the user may have switched while the call was out.
+      if (activeCategory.value?.bucketKey === cat.bucketKey) {
+        images.value = images.value.filter((i) => i.name !== img.name);
+      }
+    } else {
+      toast.info("A record still uses this picture, so it was kept.");
+    }
+  } catch (err) {
+    toast.error("Could not delete the picture. It was kept.");
+    console.warn("releaseStoredFile failed", err);
+  } finally {
+    const next = new Set(deleting.value);
+    next.delete(img.name);
+    deleting.value = next;
   }
 }
 

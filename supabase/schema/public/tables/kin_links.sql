@@ -107,6 +107,11 @@ ALTER TABLE ONLY public.kin_links
     ADD CONSTRAINT kin_links_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: kin_links kin_links_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER kin_links_release_files AFTER DELETE OR UPDATE ON public.kin_links FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: kin_links kin_links_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER kin_links_signal_delete AFTER DELETE ON public.kin_links REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

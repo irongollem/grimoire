@@ -159,10 +159,7 @@ import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
 import { useAutosave, type AutosaveStatus } from "@/composables/useAutosave";
 import { useSaveChapter } from "@/scriptorium/composables/useScriptoriumChapters";
 import { usePictureEditing } from "@/scriptorium/composables/usePictureEditing";
-import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
 import { usePaintQuotaRefresh } from "@/scriptorium/composables/usePaintQuotaRefresh";
-import { chapterUrlsRemoved } from "@/scriptorium/lib/chapterImages";
-import { getCurrentUser } from "@/lib/supabase";
 import { countWords } from "@/scriptorium/lib/chapterTitle";
 import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
 import { pageGeometry, pageGeometryCssVars } from "@/scriptorium/lib/pageGeometry";
@@ -360,8 +357,7 @@ const autosave = useAutosave({
     await saveChapter({ id: chapter.id, documentId, content });
     savedJson = json;
     refreshPaintQuota(previous, json);
-    // Marked, not deleted: the file may still be on a page or in another chapter, and undo may bring it back.
-    markForSweep(...chapterUrlsRemoved(previous, json, getCurrentUser()?.id));
+    // A picture this edit dropped is released by the server once no row names it (#1422).
   },
   errorMessage: "Could not save your changes",
 });

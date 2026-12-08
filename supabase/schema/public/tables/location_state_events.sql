@@ -67,6 +67,11 @@ CREATE TRIGGER location_state_events_door_guard BEFORE INSERT ON public.location
 CREATE TRIGGER location_state_events_fire_consequences AFTER INSERT ON public.location_state_events FOR EACH ROW EXECUTE FUNCTION private.fire_location_fact_consequences();
 
 --
+-- Name: location_state_events location_state_events_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER location_state_events_release_files AFTER DELETE OR UPDATE ON public.location_state_events FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: location_state_events location_state_events_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER location_state_events_signal_delete AFTER DELETE ON public.location_state_events REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('locations', 'location_id');

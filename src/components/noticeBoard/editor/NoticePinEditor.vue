@@ -137,7 +137,8 @@ import {
   useUpdateNoticeBoardPin,
 } from "@/composables/noticeBoards/useNoticeBoards";
 import { IconDelete, IconUpload } from "@/lib/icons";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
+import { releaseStoredUrl } from "@/lib/storage";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { stubLabel, STYLE_LABELS, toPinFace } from "@/lib/noticeBoard/faces";
 import { keepOnBoard } from "@/lib/noticeBoard/geometry";
 import { cn } from "@/lib/utils";
@@ -164,21 +165,8 @@ const { upload, isUploading, uploadError } = useImageUpload("dungeon-feature-ima
 
 const draft = reactive(pinToDraft(pin));
 const version = ref(pin.updated_at);
-/** The picture the row holds right now. A save that moves off it (removed, replaced, or the pin became a note) sweeps it. */
+/** The picture the row holds right now. Only used to tell an unsaved upload from a saved picture. */
 let savedImage = pin.image_url;
-
-/**
- * Delete a stored picture nothing else points at: a portrait copied from an NPC or monster is theirs, and the sweep
- * keeps any file another row holds. Failing to tidy up must not read as a failed save, so it is reported on its own.
- */
-async function sweep(url: string | null) {
-  if (!url) return;
-  try {
-    await deleteUnreferencedByPublicUrl({ urls: [url] });
-  } catch (error) {
-    setTimeout(() => { throw error; });
-  }
-}
 
 const { status, dirty, saving, saveError, saveNow, reset, hold, release } = useAutosave({
   draft,
@@ -193,12 +181,8 @@ const { status, dirty, saving, saveError, saveNow, reset, hold, release } = useA
     if (spot.x !== pin.x || spot.y !== pin.y) Object.assign(next, spot);
     const saved = await update.mutateAsync({ id: pin.id, update: next });
     version.value = saved.updated_at;
-    const written = next.image_url ?? null;
-    if (written !== savedImage) {
-      const old = savedImage;
-      savedImage = written;
-      await sweep(old);
-    }
+    // A saved-over picture is released by the server once the row stops naming it (#1422).
+    savedImage = next.image_url ?? null;
   },
 });
 
@@ -251,20 +235,31 @@ async function onFile(event: Event) {
   input.value = "";
   if (!file) return;
   const url = await upload(file);
-  if (url) await setPicture(url);
+  if (!url) return;
+  uploadedHere.add(url);
+  setPicture(url);
 }
 
-/** A picture uploaded here and replaced before it ever saved is held by no row, so it goes now; a saved one goes with the save. */
-async function setPicture(next: string | null) {
-  const unsaved = draft.image_url !== savedImage && draft.image_url !== next ? draft.image_url : null;
+/** Files this editor uploaded. Only these are ever released from here: a subject's portrait belongs to its subject. */
+const uploadedHere = new Set<string>();
+
+/**
+ * A picture uploaded here and replaced before it ever saved is held by no row, so it is released now (the server
+ * keeps it while another row names it, and holds a fresh upload until its grace period passes); a saved one is
+ * released with the save. A portrait copied from a subject is never released here: it may be library art the
+ * caller may not delete, and its own row keeps it.
+ */
+function setPicture(next: string | null) {
+  const current = draft.image_url;
+  const unsaved = current && current !== savedImage && current !== next && uploadedHere.has(current) ? current : null;
   draft.image_url = next;
-  await sweep(unsaved);
+  if (unsaved) void releaseStoredUrl(unsaved).catch((err: unknown) => reportHandledError(err, "noticePin:release-unsaved-picture"));
 }
 
 /** A wanted poster of someone from the campaign: their name on the paper, their portrait in the frame. */
 function onSubject(subject: { name: string; image: string | null }) {
   draft.headline = subject.name;
-  if (subject.image) void setPicture(subject.image);
+  if (subject.image) setPicture(subject.image);
 }
 
 // ── Moving between states ────────────────────────────────────────────────────

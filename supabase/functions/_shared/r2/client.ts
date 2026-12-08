@@ -197,28 +197,37 @@ function unescapeXml(value: string): string {
  * `<CommonPrefixes>` uses `<Prefix>`, so there is nothing to confuse it with.
  * Size is read from the same block as its key, so two objects never share one.
  */
+/** One `<Contents>` entry; a field the listing left out is null rather than guessed. */
+export interface ListedR2Object {
+  key: string;
+  size: number | null;
+  /** ISO timestamp of the last write, as R2 reports it. */
+  lastModified: string | null;
+}
+
 export function parseListResponse(xml: string): {
   keys: string[];
-  objects: { key: string; size: number | null }[];
+  objects: ListedR2Object[];
   nextToken: string | null;
 } {
   const keys: string[] = [];
-  const objects: { key: string; size: number | null }[] = [];
+  const objects: ListedR2Object[] = [];
   for (const [, contents] of xml.matchAll(/<Contents\b[^>]*>([\s\S]*?)<\/Contents>/g)) {
     const key = /<Key>([\s\S]*?)<\/Key>/.exec(contents);
     if (!key) continue;
     const name = unescapeXml(key[1]);
     keys.push(name);
     const size = /<Size>\s*(\d+)\s*<\/Size>/.exec(contents);
-    objects.push({ key: name, size: size ? Number(size[1]) : null });
+    const modified = /<LastModified>\s*([^<\s]+)\s*<\/LastModified>/.exec(contents);
+    objects.push({ key: name, size: size ? Number(size[1]) : null, lastModified: modified ? modified[1] : null });
   }
   const truncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
   const token = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml);
   return { keys, objects, nextToken: truncated && token ? unescapeXml(token[1]) : null };
 }
 
-async function listAll(config: R2Config, prefix: string): Promise<{ key: string; size: number | null }[]> {
-  const found: { key: string; size: number | null }[] = [];
+async function listAll(config: R2Config, prefix: string): Promise<ListedR2Object[]> {
+  const found: ListedR2Object[] = [];
   let token: string | null = null;
 
   do {
@@ -268,6 +277,22 @@ export async function listObjectsWithSizes(
     // under-count an account, so it is an error rather than a default.
     if (object.size === null) throw new Error(`R2 LIST ${prefix}: no <Size> for ${object.key}`);
     return { key: object.key, size: object.size };
+  });
+}
+
+/**
+ * Like `listObjectsWithSizes`, plus when each object was last written (the library art sweep keeps anything written
+ * in the last day, #1422). A missing timestamp is an error: defaulting it would make a fresh upload look old enough
+ * to delete.
+ */
+export async function listObjectsDetailed(
+  config: R2Config,
+  prefix: string,
+): Promise<{ key: string; size: number; lastModified: string }[]> {
+  return (await listAll(config, prefix)).map((object) => {
+    if (object.size === null) throw new Error(`R2 LIST ${prefix}: no <Size> for ${object.key}`);
+    if (object.lastModified === null) throw new Error(`R2 LIST ${prefix}: no <LastModified> for ${object.key}`);
+    return { key: object.key, size: object.size, lastModified: object.lastModified };
   });
 }
 

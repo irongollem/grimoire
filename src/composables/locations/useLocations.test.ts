@@ -21,7 +21,6 @@ const { fake } = await vi.hoisted(async () => {
 });
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
-  deleteUnreferenced: vi.fn(),
   stamp: vi.fn(),
   embed: vi.fn(),
 }));
@@ -39,7 +38,6 @@ vi.mock("@/stores/campaign", () => ({
 }));
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({}) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: (e: unknown) => String(e) }) }));
-vi.mock("@/lib/storage", () => ({ deleteUnreferencedByPublicUrl: mocks.deleteUnreferenced }));
 vi.mock("@/lib/reorder", () => ({ persistReorder: vi.fn(), toReorderEntries: vi.fn() }));
 vi.mock("@/lib/queueEmbeddings", () => ({ queueEmbeddingsInBackground: mocks.embed }));
 vi.mock("@/lib/populateSetting/settingContent", () => ({
@@ -103,7 +101,6 @@ beforeEach(() => {
   ownerId.value = null;
   rowLoaded.value = true;
   mocks.invoke.mockReset().mockResolvedValue({ data: null, error: null });
-  mocks.deleteUnreferenced.mockReset();
   mocks.stamp.mockReset();
   mocks.embed.mockReset();
 });
@@ -318,37 +315,26 @@ describe("useDeleteLocation", () => {
     ]);
   });
 
-  it("deletes the place, its quest references (and only those) and the files nothing else uses", async () => {
+  it("deletes the place, and its quest references (and only those)", async () => {
     const { result, unmount } = withQueryClient(() => useDeleteLocation());
     await result.mutateAsync("tower");
     expect(fake.rows("locations").map((l) => l.id)).toEqual(["keep"]);
     expect(fake.rows("quest_refs").map((r) => r.id)).toEqual(["r2", "r3"]);
-    expect(mocks.deleteUnreferenced).toHaveBeenCalledWith({ urls: ["i.png", "m.png", "l.png", "s.png", null] });
     unmount();
   });
 
-  it("keeps the references and the files when the delete itself fails, so a failed delete destroys nothing", async () => {
-    fake.failNext("locations", { message: "boom" }, { after: 1 });
-    const { result, unmount } = withQueryClient(() => useDeleteLocation());
-    await expect(result.mutateAsync("tower")).rejects.toMatchObject({ message: "boom" });
-    expect(fake.rows("locations")).toHaveLength(2);
-    expect(fake.rows("quest_refs")).toHaveLength(3);
-    expect(mocks.deleteUnreferenced).not.toHaveBeenCalled();
-    unmount();
-  });
-
-  it("deletes nothing when the place cannot even be read first", async () => {
+  it("keeps the references when the delete itself fails, so a failed delete destroys nothing", async () => {
     fake.failNext("locations", { message: "boom" });
     const { result, unmount } = withQueryClient(() => useDeleteLocation());
     await expect(result.mutateAsync("tower")).rejects.toMatchObject({ message: "boom" });
     expect(fake.rows("locations")).toHaveLength(2);
+    expect(fake.rows("quest_refs")).toHaveLength(3);
     unmount();
   });
 
   it("deleting a place that is already gone is a no-op, not an error", async () => {
     const { result, unmount } = withQueryClient(() => useDeleteLocation());
     await expect(result.mutateAsync("never-existed")).resolves.toBeUndefined();
-    expect(mocks.deleteUnreferenced).not.toHaveBeenCalled();
     unmount();
   });
 });

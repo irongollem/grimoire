@@ -100,6 +100,11 @@ ALTER TABLE ONLY public.crafting_inventions
 CREATE TRIGGER crafting_inventions_freeze_draft BEFORE UPDATE OF draft, bench, revision ON public.crafting_inventions FOR EACH ROW EXECUTE FUNCTION private.guard_invention_draft_frozen();
 
 --
+-- Name: crafting_inventions crafting_inventions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER crafting_inventions_release_files AFTER DELETE OR UPDATE ON public.crafting_inventions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: crafting_inventions crafting_inventions_seat; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER crafting_inventions_seat BEFORE INSERT OR UPDATE OF user_id, campaign_id, party_member_id ON public.crafting_inventions FOR EACH ROW EXECUTE FUNCTION private.guard_invention_seat();

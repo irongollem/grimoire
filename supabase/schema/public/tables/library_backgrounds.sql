@@ -62,6 +62,11 @@ CREATE UNIQUE INDEX library_backgrounds_source_identity_unique ON public.library
 CREATE INDEX library_backgrounds_source_idx ON public.library_backgrounds USING btree (source, ruleset);
 
 --
+-- Name: library_backgrounds library_backgrounds_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_backgrounds_release_files AFTER DELETE OR UPDATE ON public.library_backgrounds FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_backgrounds library_backgrounds_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_backgrounds_resync_feature_spells AFTER UPDATE OF features ON public.library_backgrounds FOR EACH ROW WHEN ((old.features IS DISTINCT FROM new.features)) EXECUTE FUNCTION private.origin_resyncs_feature_spells();

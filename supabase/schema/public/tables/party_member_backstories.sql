@@ -31,6 +31,11 @@ ALTER TABLE ONLY public.party_member_backstories
     ADD CONSTRAINT party_member_backstories_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
 
 --
+-- Name: party_member_backstories party_member_backstories_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_member_backstories_release_files AFTER DELETE OR UPDATE ON public.party_member_backstories FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: party_member_backstories party_member_backstories_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_member_backstories_signal_delete AFTER DELETE ON public.party_member_backstories REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('party_members', 'party_member_id');

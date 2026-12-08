@@ -25,6 +25,11 @@ ALTER TABLE ONLY public.campaign_rules
     ADD CONSTRAINT campaign_rules_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
+-- Name: campaign_rules campaign_rules_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_rules_release_files AFTER DELETE OR UPDATE ON public.campaign_rules FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_rules campaign_rules_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_rules_signal_delete AFTER DELETE ON public.campaign_rules REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

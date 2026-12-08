@@ -26,6 +26,11 @@ ALTER TABLE ONLY public.campaign_text_screenings
     ADD CONSTRAINT campaign_text_screenings_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
+-- Name: campaign_text_screenings campaign_text_screenings_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_text_screenings_release_files AFTER DELETE OR UPDATE ON public.campaign_text_screenings FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_text_screenings campaign_text_screenings_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_text_screenings_updated_at BEFORE UPDATE ON public.campaign_text_screenings FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

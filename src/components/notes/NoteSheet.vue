@@ -73,7 +73,6 @@ import { IconDelete, IconEdit, IconPin } from '@/lib/icons';
 import { useRoute, useRouter } from "vue-router";
 import { useConfirm } from "@/composables/useConfirm";
 import { useDeleteNote, useUpdateNote } from "@/composables/notes/useNotes";
-import { removeRichTextImages } from "@/composables/useImageUpload";
 import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import type { Note } from "@/types/notes.types";
@@ -112,7 +111,6 @@ async function handleDelete() {
     confirmLabel: "Delete",
   });
   if (!ok) return;
-  removeRichTextImages(props.note.content);
   router.push("/notes");
   await deleteMut.mutateAsync(props.note.id);
 }

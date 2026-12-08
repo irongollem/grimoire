@@ -59,6 +59,11 @@ ALTER TABLE ONLY public.hall_of_heroes
     ADD CONSTRAINT hall_of_heroes_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: hall_of_heroes hall_of_heroes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER hall_of_heroes_release_files AFTER DELETE OR UPDATE ON public.hall_of_heroes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: hall_of_heroes hall_of_heroes_stat_block_shape; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER hall_of_heroes_stat_block_shape BEFORE INSERT OR UPDATE OF stat_block ON public.hall_of_heroes FOR EACH ROW EXECUTE FUNCTION private.guard_stat_block_shape();

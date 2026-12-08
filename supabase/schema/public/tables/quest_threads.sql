@@ -100,6 +100,11 @@ ALTER TABLE ONLY public.quest_threads
     ADD CONSTRAINT quest_threads_quest_id_campaign_id_fkey FOREIGN KEY (quest_id, campaign_id) REFERENCES public.quests(id, campaign_id) ON DELETE CASCADE;
 
 --
+-- Name: quest_threads quest_threads_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_threads_release_files AFTER DELETE OR UPDATE ON public.quest_threads FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_threads quest_threads_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_threads_signal_delete AFTER DELETE ON public.quest_threads REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { parseListResponse, headObject, putObject, getObject, deleteObjects, listObjects, listObjectsWithSizes, __testing } from "./client.ts";
+import { parseListResponse, headObject, putObject, getObject, deleteObjects, listObjects, listObjectsWithSizes, listObjectsDetailed, __testing } from "./client.ts";
 import { r2ConfigFrom } from "./config.ts";
 
 const config = r2ConfigFrom((key) =>
@@ -49,9 +49,20 @@ describe("parseListResponse", () => {
 
   it("pairs each size with its own key, never swapped or shared", () => {
     expect(parseListResponse(LISTING).objects).toEqual([
-      { key: "mini-models/u1/m7/model.stl", size: 1024 },
-      { key: "mini-models/u1/m7/nested/thumb.webp", size: 2048 },
-      { key: "mini-models/u1/m7/rock & roll.stl", size: 32 },
+      { key: "mini-models/u1/m7/model.stl", size: 1024, lastModified: "2026-08-06T00:00:00.000Z" },
+      { key: "mini-models/u1/m7/nested/thumb.webp", size: 2048, lastModified: null },
+      { key: "mini-models/u1/m7/rock & roll.stl", size: 32, lastModified: null },
+    ]);
+  });
+
+  it("reads each object's own LastModified, not a neighbour's", () => {
+    const two = `<ListBucketResult>
+      <Contents><Key>a</Key><LastModified>2026-01-01T00:00:00.000Z</LastModified><Size>1</Size></Contents>
+      <Contents><Key>b</Key><LastModified>2026-02-02T00:00:00.000Z</LastModified><Size>2</Size></Contents>
+    </ListBucketResult>`;
+    expect(parseListResponse(two).objects.map((o) => o.lastModified)).toEqual([
+      "2026-01-01T00:00:00.000Z",
+      "2026-02-02T00:00:00.000Z",
     ]);
   });
 
@@ -263,6 +274,29 @@ describe("the object operations, against an in-memory store", () => {
       vi.fn(async () => new Response("<ListBucketResult><Contents><Key>a/b</Key></Contents></ListBucketResult>")),
     );
     await expect(listObjectsWithSizes(config, "a/")).rejects.toThrow(/Size/);
+  });
+
+  it("refuses a listing without LastModified rather than let a fresh upload look old", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<ListBucketResult><Contents><Key>a/b</Key><Size>3</Size></Contents></ListBucketResult>")),
+    );
+    await expect(listObjectsDetailed(config, "a/")).rejects.toThrow(/LastModified/);
+  });
+
+  it("returns key, size and last write together", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            "<ListBucketResult><Contents><Key>a/b</Key><LastModified>2026-03-03T00:00:00.000Z</LastModified><Size>3</Size></Contents></ListBucketResult>",
+          ),
+      ),
+    );
+    expect(await listObjectsDetailed(config, "a/")).toEqual([
+      { key: "a/b", size: 3, lastModified: "2026-03-03T00:00:00.000Z" },
+    ]);
   });
 
   it("reports a failed listing rather than returning a partial one", async () => {

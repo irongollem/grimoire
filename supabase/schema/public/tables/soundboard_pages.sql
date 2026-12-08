@@ -61,6 +61,11 @@ CREATE TRIGGER soundboard_pages_guard_content_author BEFORE UPDATE ON public.sou
 CREATE TRIGGER soundboard_pages_guard_demo_source BEFORE INSERT OR UPDATE ON public.soundboard_pages FOR EACH ROW EXECUTE FUNCTION public.guard_demo_source();
 
 --
+-- Name: soundboard_pages soundboard_pages_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER soundboard_pages_release_files AFTER DELETE OR UPDATE ON public.soundboard_pages FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: soundboard_pages soundboard_pages_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER soundboard_pages_signal_delete AFTER DELETE ON public.soundboard_pages REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

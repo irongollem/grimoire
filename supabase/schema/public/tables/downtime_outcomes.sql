@@ -51,6 +51,11 @@ ALTER TABLE ONLY public.downtime_outcomes
     ADD CONSTRAINT downtime_outcomes_draw_id_fkey FOREIGN KEY (draw_id) REFERENCES public.downtime_draws(id) ON DELETE CASCADE;
 
 --
+-- Name: downtime_outcomes downtime_outcomes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER downtime_outcomes_release_files AFTER DELETE OR UPDATE ON public.downtime_outcomes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: downtime_outcomes downtime_outcomes_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER downtime_outcomes_signal_delete AFTER DELETE ON public.downtime_outcomes REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

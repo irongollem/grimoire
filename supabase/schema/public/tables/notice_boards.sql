@@ -58,6 +58,11 @@ CREATE TRIGGER notice_boards_hidden_leaves_the_table AFTER UPDATE OF is_revealed
 CREATE TRIGGER notice_boards_record_reveals AFTER INSERT OR UPDATE OF is_revealed ON public.notice_boards FOR EACH ROW EXECUTE FUNCTION private.record_notice_board_reveals();
 
 --
+-- Name: notice_boards notice_boards_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER notice_boards_release_files AFTER DELETE OR UPDATE ON public.notice_boards FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: notice_boards notice_boards_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER notice_boards_signal_delete AFTER DELETE ON public.notice_boards REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

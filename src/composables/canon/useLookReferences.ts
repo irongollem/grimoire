@@ -1,5 +1,5 @@
 import { ref, watch } from "vue";
-import { uploadToBucket } from "@/lib/storage";
+import { uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { toWebP } from "@/lib/mediaConvert";
 import { getCurrentUser } from "@/lib/supabase";
 import { useLikenessGate } from "@/composables/ai/useLikenessGate";
@@ -66,7 +66,7 @@ export function useLookReferences(saved: () => readonly string[], persist: (urls
       const urls: string[] = [];
       for (const file of pictures) {
         const small = await toWebP(file, LOOK_PICTURE_SIZE);
-        const url = await uploadToBucket({ bucket: "assetImages", blob: small, path: `${user.id}/look-${crypto.randomUUID()}.webp`, contentType: "image/webp" });
+        const url = await uploadToBucket({ bucket: "assetImages", blob: small, path: `${user.id}/look-${await contentAddressedName(small)}.webp`, contentType: "image/webp", contentAddressed: true });
         if (!url) throw new Error("A picture could not be uploaded.");
         urls.push(url);
       }

@@ -75,6 +75,11 @@ ALTER TABLE ONLY public.table_questions
 CREATE TRIGGER table_questions_guard BEFORE INSERT OR UPDATE ON public.table_questions FOR EACH ROW EXECUTE FUNCTION private.guard_table_question();
 
 --
+-- Name: table_questions table_questions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER table_questions_release_files AFTER DELETE OR UPDATE ON public.table_questions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: table_questions table_questions_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER table_questions_signal_delete AFTER DELETE ON public.table_questions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { LibraryPuzzle, PuzzleRoom, PuzzleInsert, PuzzleUpdate } from "@/types/puzzle.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { MaybeRefOrGetter, Ref } from "vue";
 import { computed, isRef, ref, toValue } from "vue";
 import { storeToRefs } from "pinia";
@@ -62,7 +61,6 @@ async function updatePuzzle(id: string, update: PuzzleUpdate): Promise<PuzzleRoo
 async function deletePuzzle(puzzle: PuzzleRoom): Promise<void> {
   const { error } = await supabase.from("puzzle_rooms").delete().eq("id", puzzle.id);
   if (error) throw error;
-  await deleteUnreferencedByPublicUrl({ urls: [puzzle.image_url] });
 }
 
 export interface UsePuzzlesOptions {

@@ -5,7 +5,6 @@ let rpcError: Error | null = null;
 let cleanupError: Error | null = null;
 let minisError: Error | null = null;
 let voicesError: Error | null = null;
-let urlsError: Error | null = null;
 let user: { id: string } | null = { id: "me" };
 
 vi.mock("@/lib/supabase", () => ({
@@ -19,7 +18,6 @@ vi.mock("@/lib/supabase", () => ({
 }));
 vi.mock("@/lib/analytics", () => ({ track: () => {} }));
 vi.mock("@/lib/campaign/campaignFiles", () => ({
-  campaignFileUrls: async () => ["https://cdn/a.webp"],
   campaignImportSourcePaths: async () => ["me/page1.png"],
   deleteCampaignMinis: async () => {
     order.push("minis");
@@ -37,12 +35,6 @@ vi.mock("@/lib/campaign/campaignFiles", () => ({
     if (cleanupError) throw cleanupError;
   },
 }));
-vi.mock("@/lib/storage", () => ({
-  deleteUnreferencedByPublicUrl: async () => {
-    order.push("urls");
-    if (urlsError) throw urlsError;
-  },
-}));
 const reported = vi.fn();
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: (...args: unknown[]) => reported(...args) }));
 
@@ -54,7 +46,6 @@ beforeEach(() => {
   cleanupError = null;
   minisError = null;
   voicesError = null;
-  urlsError = null;
   user = { id: "me" };
   reported.mockClear();
 });
@@ -62,7 +53,7 @@ beforeEach(() => {
 describe("disposeHomebrewAndDeleteCampaign file cleanup (#963)", () => {
   it("removes the import pages only after the delete succeeded", async () => {
     await disposeHomebrewAndDeleteCampaign("c1", "promote");
-    expect(order).toEqual(["minis", "voices", "rpc", "sweep:c1", "urls", "import:me/page1.png"]);
+    expect(order).toEqual(["minis", "voices", "rpc", "sweep:c1", "import:me/page1.png"]);
   });
 
   // The recordings of notes read aloud are swept only once the campaign is gone: the sweep takes what nothing refers
@@ -91,13 +82,6 @@ describe("disposeHomebrewAndDeleteCampaign file cleanup (#963)", () => {
     user = null;
     await expect(disposeHomebrewAndDeleteCampaign("c1", "promote")).rejects.toThrow("Not authenticated");
     expect(order).toEqual([]);
-  });
-
-  it("reports a failed art cleanup instead of failing the delete, and still removes the import pages", async () => {
-    urlsError = new Error("cdn down");
-    await expect(disposeHomebrewAndDeleteCampaign("c1", "promote")).resolves.toBeUndefined();
-    expect(reported).toHaveBeenCalledWith(urlsError, "campaign:deleteFiles", { campaignId: "c1", files: 1 });
-    expect(order).toEqual(["minis", "voices", "rpc", "sweep:c1", "urls", "import:me/page1.png"]);
   });
 
   it("reports a cleanup failure instead of failing the delete", async () => {

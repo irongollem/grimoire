@@ -31,8 +31,7 @@ vi.mock("@/lib/supabase", () => ({
   },
 }));
 
-import { campaignFileUrls, campaignImportSourcePaths, deleteCampaignMinis, deleteCampaignVoiceClips, deleteImportSourcePaths, CASCADED_TABLES, DISPOSED_TABLES } from "./campaignFiles";
-import { IMAGE_REFERENCES } from "@/lib/storage/deleteUnreferenced";
+import { campaignImportSourcePaths, deleteCampaignMinis, deleteCampaignVoiceClips, deleteImportSourcePaths } from "./campaignFiles";
 
 beforeEach(() => {
   fake.reset();
@@ -41,65 +40,6 @@ beforeEach(() => {
   invoked.length = 0;
   invokeError = null;
   fake.seed("campaigns", [{ id: "c1", user_id: "u1", group_portrait_url: "https://cdn/group.webp", demo_source: null }]);
-});
-
-describe("campaignFileUrls (#918)", () => {
-  it("collects the files the cascade orphans, and the campaign's own portrait", async () => {
-    fake.seed("locations", [{ campaign_id: "c1", user_id: "u1", image_url: "https://cdn/loc.webp", map_url: "https://cdn/map.webp", map_layer_url: null }]);
-    fake.seed("deities", [{ campaign_id: "c1", user_id: "u1", portrait_url: null, symbol_image_url: "https://cdn/sym.webp" }]);
-    fake.seed("monsters", [{ campaign_id: "c1", user_id: "u1", image_url: "https://cdn/m.webp", cutout_url: null }]);
-
-    const urls = await campaignFileUrls("c1", "u1", "promote");
-
-    expect(urls.sort()).toEqual(["https://cdn/group.webp", "https://cdn/loc.webp", "https://cdn/map.webp", "https://cdn/sym.webp"]);
-  });
-
-  it("adds the deleted homebrew's files only when the DM deletes it", async () => {
-    fake.seed("monsters", [{ campaign_id: "c1", user_id: "u1", image_url: "https://cdn/m.webp", cutout_url: "https://cdn/m-cut.webp" }]);
-    const urls = await campaignFileUrls("c1", "u1", "delete");
-    expect(urls).toContain("https://cdn/m.webp");
-    expect(urls).toContain("https://cdn/m-cut.webp");
-  });
-
-  // RLS is a ceiling: a DM can read other members' rows in their campaign, and the delete may only
-  // remove the files of rows the caller owns (a same-account copy elsewhere shares them).
-  it("never collects another member's files, or files of the same account in another campaign", async () => {
-    fake.seed("locations", [
-      { campaign_id: "c1", user_id: "player", image_url: "https://cdn/theirs.webp", map_url: null, map_layer_url: null },
-      { campaign_id: "other", user_id: "u1", image_url: "https://cdn/elsewhere.webp", map_url: null, map_layer_url: null },
-      { campaign_id: "c1", user_id: "u1", image_url: "https://cdn/mine.webp", map_url: null, map_layer_url: null },
-    ]);
-    fake.seed("ai_generation_jobs", [
-      { campaign_id: "c1", user_id: "player", artifact_url: "https://cdn/their-track.mp3" },
-      { campaign_id: "c1", user_id: "u1", artifact_url: "https://cdn/my-track.mp3" },
-    ]);
-
-    const urls = await campaignFileUrls("c1", "u1", "delete");
-
-    expect(urls.sort()).toEqual(["https://cdn/group.webp", "https://cdn/mine.webp", "https://cdn/my-track.mp3"]);
-  });
-
-  it("collects nothing for a campaign the caller does not own", async () => {
-    fake.seed("locations", [{ campaign_id: "c1", user_id: "u1", image_url: "https://cdn/loc.webp", map_url: null, map_layer_url: null }]);
-    expect(await campaignFileUrls("c1", "someone-else", "delete")).toEqual([]);
-  });
-
-  it("throws when a read fails rather than reading it as no files", async () => {
-    fake.failNext("locations", { message: "boom" });
-    await expect(campaignFileUrls("c1", "u1", "promote")).rejects.toThrow("boom");
-  });
-
-  it("leaves a demo campaign's files alone: they are the template author's", async () => {
-    fake.reset();
-    fake.seed("campaigns", [{ id: "c1", user_id: "u1", group_portrait_url: "https://cdn/group.webp", demo_source: "sugarwell" }]);
-    fake.seed("locations", [{ campaign_id: "c1", user_id: "u1", image_url: "https://cdn/loc.webp", map_url: null, map_layer_url: null }]);
-    expect(await campaignFileUrls("c1", "u1", "delete")).toEqual([]);
-  });
-
-  it("names only tables the reference check knows, so every collected file is checked", () => {
-    const known = new Set<string>(IMAGE_REFERENCES.map(([table]) => table));
-    for (const table of [...CASCADED_TABLES, ...DISPOSED_TABLES]) expect(known.has(table)).toBe(true);
-  });
 });
 
 describe("campaignImportSourcePaths (#963)", () => {

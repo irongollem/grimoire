@@ -14,7 +14,8 @@ import {
 import { useShowNookAtPlace } from "@/composables/bookNook/useShowNookAtPlace";
 import { newScene } from "@/lib/bookNook/edit";
 import { measureImage } from "@/lib/measureImage";
-import { removeNookImages, uploadNookImage } from "@/lib/bookNook/upload";
+import { uploadNookImage } from "@/lib/bookNook/upload";
+import { releaseStoredUrl } from "@/lib/storage";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { getCurrentUser } from "@/lib/supabase";
 
@@ -121,10 +122,11 @@ export function useStartNook() {
           still_url: uploaded,
         });
       } catch (e) {
-        // Files first, then the row: what was uploaded is removed so a failed start leaves nothing behind.
-        // Cleanup failures are logged; the failure the DM needs to read is the original one.
+        // Files first, then the row: what was uploaded is released so a failed start leaves nothing behind (the
+        // server refuses if the row did get to name it). Cleanup failures are logged; the failure the DM needs to
+        // read is the original one.
         try {
-          if (uploaded) await removeNookImages([uploaded]);
+          if (uploaded) await releaseStoredUrl(uploaded);
           await deleteBookNook(row.id);
         } catch (cleanup) {
           reportHandledError(cleanup, "bookNook.startRollback", { nookId: row.id });

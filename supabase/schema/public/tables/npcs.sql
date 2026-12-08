@@ -184,6 +184,11 @@ CREATE TRIGGER npcs_guard_speech_voice BEFORE INSERT OR UPDATE OF speech_voice_i
 CREATE TRIGGER npcs_record_reveals AFTER INSERT OR UPDATE OF audience, audience_members, location_id ON public.npcs FOR EACH ROW EXECUTE FUNCTION public.record_npc_reveals_from_npc();
 
 --
+-- Name: npcs npcs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER npcs_release_files AFTER DELETE OR UPDATE ON public.npcs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: npcs npcs_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER npcs_signal_delete AFTER DELETE ON public.npcs REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

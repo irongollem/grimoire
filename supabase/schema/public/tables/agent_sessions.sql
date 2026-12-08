@@ -145,6 +145,11 @@ ALTER TABLE ONLY public.agent_sessions
 CREATE TRIGGER agent_sessions_refs_in_campaign BEFORE INSERT OR UPDATE OF campaign_session_id, pressure_clock_id, party_member_id, fight_encounter_id, pursuit_encounter_id, campaign_id ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION public.agent_session_refs_in_campaign();
 
 --
+-- Name: agent_sessions agent_sessions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER agent_sessions_release_files AFTER DELETE OR UPDATE ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: agent_sessions agent_sessions_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER agent_sessions_updated_at BEFORE UPDATE ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

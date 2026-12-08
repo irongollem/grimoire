@@ -38,6 +38,11 @@ ALTER TABLE ONLY public.dashboard_layouts
     ADD CONSTRAINT dashboard_layouts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: dashboard_layouts dashboard_layouts_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER dashboard_layouts_release_files AFTER DELETE OR UPDATE ON public.dashboard_layouts FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: dashboard_layouts dashboard_layouts_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER dashboard_layouts_updated_at BEFORE UPDATE ON public.dashboard_layouts FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

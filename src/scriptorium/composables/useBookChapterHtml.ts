@@ -137,5 +137,5 @@ export function useBookChapterHtml(options: {
     return out;
   }
 
-  return { chapters, version, ready, entityRefs, fullQuery };
+  return { chapters, version, ready, entityRefs };
 }

@@ -93,7 +93,7 @@ export interface PreparedImage {
   sourceBytes: number;
 }
 
-/** Resize, encode as WebP, mark as AI-generated, and key by the hash of the final bytes. */
+/** Resize, encode as WebP, mark as AI-generated, and key by the hash of the image bytes before the mark. */
 export async function prepareImage(file: string, userId: string, generatorType: string = GENERATOR_TYPE): Promise<PreparedImage> {
   const prov = provenanceFor(file, statSync(file).mtime.toISOString(), generatorType);
   const source = readFileSync(file);
@@ -102,8 +102,11 @@ export async function prepareImage(file: string, userId: string, generatorType: 
     .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
     .webp({ quality: WEBP_QUALITY })
     .toBuffer();
+  // Hash the WebP before the mark: the XMP carries generatedAt from the file's
+  // mtime, so hashing the marked bytes made a touched file a new object and
+  // orphaned the old one (#1422).
+  const hash = createHash("sha256").update(webp).digest("hex").slice(0, 40);
   const bytes = markGeneratedImage(new Uint8Array(webp), "image/webp", prov);
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 40);
   return { path: assetImagePath(userId, hash), bytes, provenance: prov, sourceBytes: source.byteLength };
 }
 

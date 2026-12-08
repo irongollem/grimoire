@@ -239,6 +239,11 @@ ALTER TABLE ONLY public.quest_consequences
     ADD CONSTRAINT quest_consequences_target_quest_id_fkey FOREIGN KEY (target_quest_id) REFERENCES public.quests(id) ON DELETE CASCADE;
 
 --
+-- Name: quest_consequences quest_consequences_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_consequences_release_files AFTER DELETE OR UPDATE ON public.quest_consequences FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_consequences quest_consequences_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_consequences_signal_delete AFTER DELETE ON public.quest_consequences REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('quests', 'quest_id');

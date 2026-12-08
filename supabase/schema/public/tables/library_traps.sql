@@ -51,6 +51,11 @@ ALTER TABLE ONLY public.library_traps
     ADD CONSTRAINT library_traps_source_fkey FOREIGN KEY (source) REFERENCES public.content_sources(key);
 
 --
+-- Name: library_traps library_traps_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_traps_release_files AFTER DELETE OR UPDATE ON public.library_traps FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_traps library_traps_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_traps_updated_at BEFORE UPDATE ON public.library_traps FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

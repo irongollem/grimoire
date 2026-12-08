@@ -9,7 +9,6 @@ import { useToast } from "@/composables/useToast";
 import { loadSettingContent } from "@/settings/content";
 import { NPC_LIST_COLUMNS } from "@/types/npc.types";
 import type { Npc, NpcInsert, NpcListRow, NpcUpdate, PlayerNpc } from "@/types/npc.types";
-import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
 import { PLAYER_NPCS_KEY } from "@/lib/campaignLiveSync/registry";
 
@@ -65,14 +64,6 @@ async function updateNpc(id: string, update: NpcUpdate): Promise<Npc> {
 async function deleteNpc(npc: Pick<NpcListRow, "id" | "portrait_url" | "cutout_url" | "disguise_portrait_url">): Promise<void> {
   const { error } = await supabase.from("npcs").delete().eq("id", npc.id);
   if (error) throw error;
-  // NPC portraits live in the `npc-portraits` bucket, not `asset-images` —
-  // `removeStorageImages("asset-images", ...)` used to run here, which never
-  // matched anything and so never deleted a single file (#917 story 4). This
-  // also checks whether another row (e.g. a monster promoted from this NPC)
-  // still points at the same file before removing it.
-  await deleteUnreferencedByPublicUrl({
-    urls: [npc.portrait_url, npc.cutout_url, npc.disguise_portrait_url],
-  });
 }
 
 /**
