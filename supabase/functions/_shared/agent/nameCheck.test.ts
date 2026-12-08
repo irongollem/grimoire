@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JudgeRequest, JudgeResult } from "../typesafe";
-import { candidateNames, NAME_CANDIDATES_MAX, nameCheckRequest, nameCore, namesJudged, unknownNames, unknownNamesHint, UNKNOWN_NAME_MIN } from "./nameCheck";
+import { candidateNames, NAME_CANDIDATES_MAX, nameCheckRequest, nameCore, namesJudged, unknownNames, unknownNamesHint, UNKNOWN_NAME_MIN, withoutNames } from "./nameCheck";
 
 describe("candidateNames", () => {
   it.each([
@@ -151,5 +151,43 @@ describe("nameCore", () => {
     ["Ravi the Captain", "Ravi the Captain"],
   ])("%s is looked up as %s", (name, core) => {
     expect(nameCore(name)).toBe(core);
+  });
+});
+
+describe("unknownNames except (#1419 story 4a)", () => {
+  const yes = async (): Promise<JudgeResult> => ({ model: "jev-1", inputTokens: 1, answers: { name_0: { type: "noul", noul: 0.95 } } });
+
+  // Bug caught: a character saying a name it had itself been told (the party's, or one in its own memories) was held
+  // back as an invention, and asked again for nothing.
+  it("never looks up or asks the judge about an excepted name, whatever the case", async () => {
+    const judge = vi.fn(yes);
+    const known = vi.fn(async () => []);
+    expect(await unknownNames({ narration: "Ask Wren about it.", known, judge, limitMs: 50, except: ["wren"] })).toEqual([]);
+    expect(known).not.toHaveBeenCalled();
+    expect(judge).not.toHaveBeenCalled();
+  });
+
+  it("still asks about a name that is not excepted", async () => {
+    expect(await unknownNames({ narration: "Try Wren and Rimtown.", known: async () => [], judge: yes, limitMs: 50, except: ["Wren"] })).toEqual(["Rimtown"]);
+  });
+});
+
+describe("withoutNames", () => {
+  // Bug caught: a character that kept naming a place it does not know had its whole line cut, or none of it.
+  it("cuts the sentences that name one of the names and keeps the rest", () => {
+    expect(withoutNames("Go to the rim towns. The road is long. Rimtown is far.", ["rim towns", "Rimtown"])).toBe("The road is long.");
+  });
+
+  it("gives null when nothing is left", () => {
+    expect(withoutNames("Rimtown is that way.", ["Rimtown"])).toBeNull();
+  });
+
+  // Bug caught: a name matched inside a longer word cut an innocent sentence ("Rim" in "primrose").
+  it("matches whole words only", () => {
+    expect(withoutNames("The primrose blooms.", ["Rim"])).toBe("The primrose blooms.");
+  });
+
+  it("returns the text untouched for no names", () => {
+    expect(withoutNames("Hello there.", [])).toBe("Hello there.");
   });
 });

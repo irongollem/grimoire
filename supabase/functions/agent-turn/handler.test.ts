@@ -1860,6 +1860,75 @@ describe("a character speaks for itself", () => {
   });
 });
 
+describe("a character's call is checked by the judge in a whole turn (#1419 story 4a)", () => {
+  // These run the turn through `handleAgentTurn`, so they fail when `checkHappening`, `checkTeach` or `checkNames` is
+  // not handed from the handler to the speech tools: a unit test of the checks stays green with the plumbing missing.
+  const speakCall = (input: Record<string, unknown>): ModelStep =>
+    step(100, { blocks: [{ type: "tool_call", id: "s1", name: "speak", input }], stop: "tool_calls" });
+  const says = (text: string): ModelStep => step(300, { blocks: [{ type: "text", text }] });
+  /** Answers by what is asked: a name is a name, a sentence with INNER in it is inner life, a bare secret question is a leak. */
+  const judge = async (request: JudgeRequest): Promise<JudgeResult> => {
+    const keys = Object.keys(request.questions);
+    const answers: JudgeResult["answers"] = {};
+    if (keys.some((k) => k.startsWith("name_"))) {
+      answers.name_0 = { type: "noul", noul: 0.95 };
+    } else if (keys.includes("p0")) {
+      (request.state as { sentences: string[] }).sentences.forEach((sentence, i) => {
+        answers[`p${i}`] = { type: "noul", noul: sentence.includes("INNER") ? 0.05 : 0.9 };
+      });
+    } else if (keys.length > 0 && keys.every((k) => k.startsWith("leak_"))) {
+      for (const k of keys) answers[k] = { type: "noul", noul: 0.95 };
+    }
+    return { model: "jev-1", inputTokens: 1, answers };
+  };
+  const sentToCharacter = (h: Harness): string => JSON.stringify(h.requests[1]);
+
+  // Bug caught: the name hold was written and tested alone, but never handed to the speech tools, so Floss still sent
+  // the party to a place the campaign does not have.
+  it("asks a character again when it names a place the world does not have, and shows the second answer", async () => {
+    const h = harness([
+      speakCall({ speaker_id: HONEYCOMB, happening: "A stranger asks where work is." }),
+      says("SAYS: You will find work in Rimtown, friend."),
+      says("SAYS: I know of no such work, friend."),
+      step(200),
+    ]);
+    h.state.knownNames = new Set();
+    h.deps.judgeNarration = judge;
+    await play(h);
+    expect(JSON.stringify(h.requests[2])).toContain("You named Rimtown, which you do not know of");
+    const shown = JSON.stringify(h.events);
+    expect(shown).toContain("I know of no such work, friend.");
+    expect(shown).not.toContain("Rimtown");
+  });
+
+  // Bug caught: a campaign secret handed to a character through `teach`, because the secret check never ran in a real turn.
+  it("never gives a character a teach that states a secret", async () => {
+    const h = harness([
+      speakCall({ speaker_id: HONEYCOMB, happening: "A stranger asks about the well.", teach: "The Baron poisoned the well." }),
+      says("SAYS: I could not say."),
+      step(200),
+    ]);
+    h.state.canonMaterial = { truths: [], questions: [], secrets: [{ id: "sec-1", statement: "BARON-STATEMENT" }] };
+    h.deps.judgeNarration = judge;
+    await play(h);
+    expect(sentToCharacter(h)).toContain("HONEYCOMB-SECRET");
+    expect(sentToCharacter(h)).not.toContain("poisoned");
+  });
+
+  // Bug caught: the narrator wrote a character's inner life into `happening` and the character answered from it.
+  it("never gives a character a happening sentence the judge marks as inner life", async () => {
+    const h = harness([
+      speakCall({ speaker_id: HONEYCOMB, happening: "A stranger asks who you are. INNER she remembers the debt." }),
+      says("SAYS: Honeycomb."),
+      step(200),
+    ]);
+    h.deps.judgeNarration = judge;
+    await play(h);
+    expect(sentToCharacter(h)).toContain("A stranger asks who you are.");
+    expect(sentToCharacter(h)).not.toContain("INNER");
+  });
+});
+
 describe("where the party is", () => {
   const GO = { campaignId: CAMPAIGN, sessionId: SESSION, message: "I look around.", mode: "say" };
   const goTo = (input: Record<string, unknown>): ModelStep =>

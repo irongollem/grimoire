@@ -35,7 +35,7 @@ import { admitTurn } from "./admitTurn.ts";
 import { mapsHere } from "../_shared/agent/scene.ts";
 import { openSitting } from "./turnSitting.ts";
 import { watchForStop } from "./turnRun.ts";
-import { happeningCheckFor } from "./happeningGate.ts";
+import { happeningCheckFor, teachCheckFor } from "./happeningGate.ts";
 import { chooseRoles, PROFILE_JUDGE_LIMIT_MS, roleName } from "../_shared/agent/defaultProfile.ts";
 import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
 import { gameSystemEdition } from "../_shared/gameSystem.ts";
@@ -131,6 +131,18 @@ export async function beginTurn(input: {
           checkHappening: happeningCheckFor({
             judge: deps.judgeNarration,
             secrets: () => loadMaterial().then((m) => m.secrets.map((s) => s.statement), () => []),
+          }),
+          checkTeach: teachCheckFor({
+            judge: deps.judgeNarration,
+            secrets: () => loadMaterial().then((m) => m.secrets.map((s) => s.statement), () => []),
+          }),
+          // What a character says is held to the world's names as the narrator's is, within the same limit; it fails open.
+          checkNames: (said, except) => unknownNames({
+            narration: said,
+            known: (candidates) => deps.knownNames(campaign.id, candidates),
+            judge: deps.judgeNarration,
+            limitMs: NARRATION_JUDGE_LIMIT_MS,
+            except,
           }),
           filed: fx.filed,
           quests: questState === null ? null : { state: questState, queued: fx.queued },

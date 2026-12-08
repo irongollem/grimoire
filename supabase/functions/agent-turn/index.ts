@@ -51,6 +51,7 @@ import { abandonFight, finishFight, layFightLoot, loadFights, setFight, setPursu
 import { loadPlayerSheets } from "../_shared/fightPlayerSheets.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
 import { loadAgentCalibration, loadModelPrice, resolveAgentProvider } from "../_shared/agent/providerIo.ts";
+import { loadLeads } from "./leadsIo.ts";
 import { applyQuestMove, loadQuests } from "./questIo.ts";
 import { CANON_JUDGE_TIMEOUT_MS, narrationJudgeFor } from "./narrationJudge.ts";
 import { canonStore } from "./canonIo.ts";
@@ -413,22 +414,25 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadSpeaker(campaignId, characterId) {
       const { data, error } = await admin
         .from("npcs")
-        .select(NPC_PROFILE_COLUMNS)
+        .select(`${NPC_PROFILE_COLUMNS}, location_id`)
         .eq("id", characterId)
         .eq("campaign_id", campaignId)
         .maybeSingle();
       if (error) throw error;
       // Not a character of the campaign's: one of the party, perhaps, played while their own player is away.
       if (!data) return loadCompanionSpeaker(campaignId, characterId);
-      const npc = data as unknown as NpcProfileRow;
-      const [memories, carried] = await Promise.all([
+      const npc = data as unknown as NpcProfileRow & { location_id: string | null };
+      const [memories, carried, leads] = await Promise.all([
         loadNpcPromptLayers(admin, npc.id, campaignId),
         admin.from("npc_inventory").select("name, quantity").eq("npc_id", npc.id).eq("campaign_id", campaignId).order("name").limit(MAX_BELONGINGS + 1),
+        // The work it offers and the talk it has heard (#1419 story 4a): what stops it sending the party to a place the campaign lacks.
+        loadLeads(admin, campaignId, npc.id, npc.location_id),
       ]);
       if (carried.error) throw carried.error;
       const belongings = belongingsText((carried.data ?? []) as Belonging[]);
       return {
         id: npc.id,
+        leads,
         shownName: shownNpcName(npc),
         profile: `${buildNpcProfile(npc, campaignToday(rawCampaign))}\n\n${belongings}`,
         memories: formatNpcPromptLayers(memories, npc),

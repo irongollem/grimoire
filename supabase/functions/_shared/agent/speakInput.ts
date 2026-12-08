@@ -12,6 +12,8 @@ const PLAYER_SAID_MAX = 400;
 const NAME_MAX = 120;
 const LIST_MAX = 12;
 const VIA_MAX = 80;
+/** What the narrator hands a character to know: a fact or two, never a speech. */
+export const TEACH_MAX = 300;
 
 /** How loud something is said decides who hears it, as at a table. */
 export const VOLUMES = ["whisper", "normal", "shout"] as const;
@@ -32,8 +34,9 @@ export const SPEAK_TOOL: AgentTool = {
   name: "speak",
   description:
     "Gives a character its turn. The character decides for itself what it says AND what it does, knowing only its " +
-    "own record and what happened in front of it. Never write a character's words or deeds yourself, and never tell " +
-    "it what to say or do. What it does is an attempt: you judge afterwards what comes of it. Put in `happening` only " +
+    "own record and what happened in front of it. Never write a character's words or deeds yourself. When it should know " +
+    "something its record lacks, give that as `teach` and never as words for it to say: it then says it in its own words. " +
+    "What it does is an attempt: you judge afterwards what comes of it. Put in `happening` only " +
     "what this character can perceive right now, including what was just said to them, and never their own memories, " +
     "anything from DM notes or another character's secrets.",
   inputSchema: {
@@ -86,6 +89,16 @@ export const SPEAK_TOOL: AgentTool = {
         description:
           "How loudly the player's character said player_said. whisper: only this character heard the words. " +
           "shout: also_heard_by heard them too.",
+      },
+      teach: {
+        type: "string",
+        maxLength: TEACH_MAX,
+        description:
+          "Only with a character that has a record. What you hand this character to know: a fact it plausibly knows that " +
+          "its record lacks (\"the way to the mill goes along the river\"), told as a fact and not as words to say. The " +
+          "character says it in its own words and keeps it as a memory. It never states a secret that is not the " +
+          "character's, and it reaches this character alone. Use it for a person or place YOU have made up or found: a " +
+          "character never makes one up itself.",
       },
       player_said: {
         type: "string",
@@ -141,6 +154,8 @@ export interface SpeakInput extends SpeakerRef {
   whisperedTo: string[];
   alsoHeardBy: string[];
   via: string | null;
+  /** What the narrator hands the speaker to know; the speaker alone has it (`speak.ts`). Only a recorded speaker may be taught. */
+  teach: string | null;
 }
 
 export interface ActInput extends SpeakerRef {
@@ -226,6 +241,8 @@ export function parseSpeakInput(input: Record<string, unknown>): Parsed<SpeakInp
   if (!alsoHeardBy.ok) return alsoHeardBy;
   const via = text(input, "via", VIA_MAX);
   if (!via.ok) return via;
+  const teach = text(input, "teach", TEACH_MAX);
+  if (!teach.ok) return teach;
   if (whisperedTo.value.length > 0 && volume.value !== "whisper") {
     return fail("whispered_to is only for volume whisper.");
   }
@@ -245,6 +262,7 @@ export function parseSpeakInput(input: Record<string, unknown>): Parsed<SpeakInp
       whisperedTo: whisperedTo.value,
       alsoHeardBy: alsoHeardBy.value,
       via: via.value || null,
+      teach: teach.value || null,
     },
   };
 }

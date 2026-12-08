@@ -12,6 +12,7 @@ import {
 import {
   answerEvent, hears, heardFrom, PLAYER_SPEAKER, recordlessSince, storedArrivals, storedEvents, trimHeard, unsaidBy, type HeardNames, type SpeechEvent, type Who,
 } from "./hearing.ts";
+import { candidateNames, withoutNames } from "./nameCheck.ts";
 import { acquaintanceKey, appearanceOf, isAppearanceOf, maskNames, mentionsName, type Acquaintance, type PartyFace } from "./acquaintance.ts";
 import { isPlayerName } from "./playerCharacter.ts";
 import { ACT_TOOL, parseActInput, parseSpeakInput, SPEAK_TOOL } from "./speakInput.ts";
@@ -56,7 +57,8 @@ export function pickRecorded(
   return holding.length === 1 ? holding[0] : null;
 }
 
-type Speaker = { id: string; shownName: string; profile: string; memories: string };
+/** `leads` is the work it can offer and the talk it has heard, already formatted (`leads.ts`); "" or absent for none. */
+type Speaker = { id: string; shownName: string; profile: string; memories: string; leads?: string };
 
 export interface SpeechToolsDeps {
   /** The stored conversation before this turn. */
@@ -118,6 +120,17 @@ export interface SpeechToolsDeps {
    * campaign secret. Never rejects; the caller fails open to the text whole. Absent: the text is told as written.
    */
   checkHappening?(happening: string): Promise<string>;
+  /**
+   * What of the narrator's `teach` the speaker is handed (`happeningCheck.ts` `teachKept`): minus anything that states a
+   * campaign secret; null when nothing is left. Never rejects; the caller fails open to the text whole. Absent: as written.
+   */
+  checkTeach?(teach: string): Promise<string | null>;
+  /**
+   * Which of the proper names in a line a character said are ones the world does not have (#1419 story 4a): not known
+   * to the campaign, not in `except`, and judged to be the name of a specific person, creature, group or place. Bounded
+   * and failing open to none by its caller. Absent: nothing is held back.
+   */
+  checkNames?(said: string, except: readonly string[]): Promise<string[]>;
   /** The names of the world's peoples, told to every character as common knowledge. */
   peoples?: readonly string[];
   /**
@@ -302,11 +315,65 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     return played !== null && (isPlayerName(raw, played.name) || isAppearanceOf(raw, played)) ? { kind: "player" } : { kind: "none" };
   }
 
+  type Held = TurnAnswer & { usages: AgentUsage[] };
+
+  /**
+   * A character's call, and the hold on what it names (#1419 story 4a): characters never invent places or people, only
+   * the narrator creates content. Seen live, Floss sent the party to "the rim towns", which the campaign does not have.
+   * The words are read for proper names the campaign does not know and the character was not told (not in its own call,
+   * not the party's); if the judge says one is the name of a person or place, the character is asked once more with that
+   * said, and a name that survives that costs its sentence. Fails open: anything that cannot be judged shows the line.
+   */
+  async function heldCall(system: string, happening: string): Promise<Held> {
+    const call = (text: string) => characterTurn({ callModel: deps.callModel, system, happening: text, signal: deps.signal });
+    const first = await call(happening);
+    const plain = (t: TurnAnswer & { usage: AgentUsage }, usages: AgentUsage[]): Held => ({ ...t, usages });
+    if (!deps.checkNames || first.said === null) return plain(first, [first.usage]);
+    const named = await inventedIn(first.said, `${system}\n${happening}`);
+    if (named.length === 0) return plain(first, [first.usage]);
+    console.warn(`agent-turn: a character named ${named.length} place(s) or person(s) the world does not have; asked again.`);
+    const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+    let second: (TurnAnswer & { usage: AgentUsage }) | null = null;
+    try {
+      second = await call(`${happening}\n\nYou named ${list}, which you do not know of. Say it again without naming people or places you do not know.`);
+    } catch {
+      // The second call failing costs the names, not the line: the first answer is cut below.
+    }
+    if (second === null) return cut(first, named, [first.usage]);
+    const usages = [first.usage, second.usage];
+    if (second.said === null) return plain(second, usages);
+    const again = await inventedIn(second.said, `${system}\n${happening}`);
+    if (again.length > 0) console.warn(`agent-turn: a character still named ${again.length} place(s) or person(s) the world does not have; the sentences were cut.`);
+    return again.length === 0 ? plain(second, usages) : cut(second, again, usages);
+  }
+
+  /** The answer without the sentences that name `names`; a cue belongs to words, so it goes with them. */
+  function cut(t: TurnAnswer, names: readonly string[], usages: AgentUsage[]): Held {
+    const said = t.said === null ? null : withoutNames(t.said, names);
+    return { ...t, said, how: said === null ? null : t.how, usages };
+  }
+
+  /** The names in `said` that are inventions. The party's own names and what the call told the character are never. */
+  async function inventedIn(said: string, callText: string): Promise<string[]> {
+    if (!deps.checkNames) return [];
+    const told = callText.toLowerCase();
+    const except = [
+      ...party.flatMap((p) => [p.name, appearanceOf(p)]),
+      // A verb that opens a sentence is read into the name ("Try Saltmarsh"), so the name without its first word counts too.
+      ...candidateNames(said).filter((c) => told.includes(c.toLowerCase()) || (c.includes(" ") && told.includes(c.split(" ").slice(1).join(" ").toLowerCase()))),
+    ];
+    try {
+      return await deps.checkNames(said, except);
+    } catch {
+      return [];
+    }
+  }
+
   /**
    * One character's answer to a line it heard: a call of its own, told what it heard through the hearing rules and
    * nothing of the narrator's. `nudge` says why it is being asked. A call that fails costs this voice only.
    */
-  async function ask(record: Speaker, parent: SpeechEvent, nudge: string): Promise<{ record: Speaker; turn: TurnAnswer & { usage: AgentUsage } } | null> {
+  async function ask(record: Speaker, parent: SpeechEvent, nudge: string): Promise<{ record: Speaker; turn: Held } | null> {
     try {
       const who: Who = { id: record.id, name: record.shownName };
       const names = namesFor(who);
@@ -317,11 +384,9 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       const system = speakerSystem({
         name: record.shownName, profile: record.profile, manner: null, memories: record.memories,
         heard: trimHeard(heardFrom(before, who, names)), unsaid: unsaidBy(before, record.id),
-        peoples: deps.peoples,
+        peoples: deps.peoples, leads: record.leads,
       });
-      const answer = await characterTurn({
-        callModel: deps.callModel, system, happening: `${heardLines(heardNow)}\n\n${names.mask(nudge)}`, signal: deps.signal,
-      });
+      const answer = await heldCall(system, `${heardLines(heardNow)}\n\n${names.mask(nudge)}`);
       // A posture they already hold is not a deed: with nothing new done and nothing said, they have not answered.
       const turn = { ...answer, did: freshDeed(answer.did, deedsOf({ id: record.id, name: record.shownName })) };
       return { record, turn };
@@ -377,7 +442,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
           `wait) to 5 (you cannot let it pass) for how much you want to say it now.`,
       );
     }));
-    const usage = answers.flatMap((a) => (a ? [a.turn.usage] : []));
+    const usage = answers.flatMap((a) => (a ? a.turn.usages : []));
     const speaking = answers.filter((a): a is NonNullable<typeof a> => answered(a));
     // Strictly greater, so a tie goes to whoever comes first in the room's list.
     let winner: (typeof speaking)[number] | null = null;
@@ -399,6 +464,10 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const parsedInput = parsed.value;
     // Judged while the speaker is looked up: the character's call waits for it, nothing before it does.
     const perceived = deps.checkHappening === undefined ? Promise.resolve(parsedInput.happening) : deps.checkHappening(parsedInput.happening);
+    // The same secret question as `happening`, asked beside it: only the speaker is told what it is taught.
+    const handed: Promise<string | null> = parsedInput.teach === null || deps.checkTeach === undefined
+      ? Promise.resolve(parsedInput.teach)
+      : deps.checkTeach(parsedInput.teach).catch(() => parsedInput.teach);
 
     // A name is the way to say who speaks: a character with a record is found by it, and its record used. The model
     // does not copy a uuid reliably (it retypes it token by token), and once one slipped it copied its own slip:
@@ -411,6 +480,10 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       if (silent !== undefined) return failure(`${silent} is one of the party and only acts: tell what ${silent} does in your own narration, with no words of theirs.`);
       const recorded = await recordedBy(parsedInput.name as string);
       if (recorded) id = recorded.id;
+    }
+    // A teach is handed to a character with a record, and a name that finds one is a record: refused before anything is claimed.
+    if (!id && parsedInput.teach !== null) {
+      return failure("teach is only for a character with a record: someone with no record knows nothing of its own, so put what they know into your narration.");
     }
     const input = { ...parsedInput, id, happening: await perceived };
     // Who is in the room is read now, not from the turn's start: a `here` earlier in this turn has already moved people.
@@ -425,6 +498,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     let shownName: string;
     let profile: string | null = null;
     let memories = "";
+    let leads = "";
     if (input.id) {
       // Read directly, not through the quiet lookup: a database that is down must fail the call, not read as "no such character".
       const record = await deps.loadSpeaker(input.id);
@@ -442,6 +516,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       shownName = record.shownName;
       profile = record.profile;
       memories = record.memories;
+      leads = record.leads ?? "";
     } else {
       shownName = parsedInput.name as string;
       who = { id: null, name: shownName };
@@ -455,20 +530,25 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       if (input.playerSaid !== null) teach(who, input.playerSaid);
       const names = namesFor(who);
       const everything = allEvents();
+      const taught = await handed;
       const system = speakerSystem({
-        name: shownName, profile, manner: input.manner, memories,
+        name: shownName, profile, manner: input.manner, memories, leads, taught,
         heard: trimHeard(heardFrom(everything, who, names)),
         unsaid: who.id ? unsaidBy(everything, who.id) : [],
         peoples: deps.peoples,
       });
-      const answer = await characterTurn({ callModel: deps.callModel, system, happening: names.mask(input.happening), signal: deps.signal });
+      const answer = await heldCall(system, names.mask(input.happening));
       // A posture they already hold is not a deed (`deeds.ts`).
       const turn = { ...answer, did: freshDeed(answer.did, deedsOf({ id: who.id, name: shownName })) };
-      if (!turn.said && !turn.did) return failure(`${shownName} neither says nor does anything new.`, [turn.usage]);
+      if (!turn.said && !turn.did) return failure(`${shownName} neither says nor does anything new.`, turn.usages);
 
       // Only a character with a record has a ledger to keep it in, and only a turn in which it did or said
       // something is a moment that happened.
-      if (who.id) for (const memory of turn.remembered) deps.onRemember?.({ characterId: who.id, ...memory });
+      if (who.id) {
+        for (const memory of turn.remembered) deps.onRemember?.({ characterId: who.id, ...memory });
+        // What it was handed is kept with the turn, like what it chose to remember, and only this character keeps it.
+        if (taught !== null) deps.onRemember?.({ characterId: who.id, kind: "event", body: taught });
+      }
 
       const speaker = { id: who.id, name: shownName };
       const event: SpeechEvent = {
@@ -501,7 +581,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
         deps.onSaid?.(lines);
       };
       tell(first);
-      const usage: AgentUsage[] = [turn.usage];
+      const usage: AgentUsage[] = [...turn.usages];
       const counts = new Map<string, number>();
       if (who.id) counts.set(who.id, 1);
       let chained = 0;
@@ -552,7 +632,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
             `name of the one you are answering.`,
         );
         if (!reply) break;
-        usage.push(reply.turn.usage);
+        usage.push(...reply.turn.usages);
         if (!answered(reply)) break;
         const said = await commit(record, reply.turn, cursor.event);
         exchange.push(said);

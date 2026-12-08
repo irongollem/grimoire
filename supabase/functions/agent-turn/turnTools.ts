@@ -70,6 +70,10 @@ export interface TurnToolsInput {
   onMove(place: { id: string; name: string }): void;
   /** What of the narrator's `happening` a character is told (`happeningGate.ts`); absent with no judge. */
   checkHappening?: (happening: string) => Promise<string>;
+  /** What of the narrator's `teach` the speaker is handed: the same secret question, null when nothing is left (`happeningGate.ts`). */
+  checkTeach?: (teach: string) => Promise<string | null>;
+  /** The names in a character's line that the world does not have (`speak.ts` `checkNames`); absent with no judge. */
+  checkNames?: (said: string, except: readonly string[]) => Promise<string[]>;
   /** The turn's own list of filed facts, owned by the caller so it can still reach them when the turn throws. */
   filed: FiledFact[];
   /**
@@ -304,6 +308,8 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     peoples: input.peoples,
     silentParty: input.silentParty,
     checkHappening: input.checkHappening,
+    checkTeach: input.checkTeach,
+    checkNames: input.checkNames,
   });
 
   const partyIds = new Set([...(input.playedId === undefined ? [] : [input.playedId]), ...(input.partyIds ?? [])]);

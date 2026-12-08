@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { HAPPENING_JUDGE_LIMIT_MS, happeningCheckFor } from "./happeningGate";
+import { HAPPENING_JUDGE_LIMIT_MS, happeningCheckFor, teachCheckFor } from "./happeningGate";
 import type { JudgeResult } from "../_shared/typesafe";
 
 const TEXT = "Wren holds out a coin. She remembers the debt.";
@@ -42,5 +42,29 @@ describe("happeningCheckFor", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("teachCheckFor (#1419 story 4a)", () => {
+  const leaks = async (): Promise<JudgeResult> => ({ model: "jev-1", inputTokens: 1, answers: { leak_0_0: { type: "noul", noul: 0.99 } } });
+
+  it("offers no check without a judge", () => {
+    expect(teachCheckFor({ judge: null, secrets: async () => ["x"] })).toBeUndefined();
+  });
+
+  // Bug caught: the secret itself written into a log line, or a secret taught because the check was skipped.
+  it("drops a teach that states a secret, logging a count and never the words", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const check = teachCheckFor({ judge: leaks, secrets: async () => ["The Baron poisoned the well"] })!;
+    expect(await check("The Baron poisoned the well.")).toBeNull();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("Baron");
+    warn.mockRestore();
+  });
+
+  it("teaches the text whole when the judge throws", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const check = teachCheckFor({ judge: async () => { throw new Error("down"); }, secrets: async () => ["x"] })!;
+    expect(await check("A fact.")).toBe("A fact.");
+    error.mockRestore();
   });
 });
