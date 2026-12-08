@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawDowntime, DOWNTIME_TOOL, effectText, parseDowntime, type PreppedBack } from "./downtime";
+import { drawDowntime, DOWNTIME_TOOL, effectText, heldRef, parseDowntime, type PreppedBack } from "./downtime";
 import { DOWNTIME_ACTIVITIES } from "../../../../src/data/downtimeActivities";
 import { DOWNTIME_SEEDS } from "../../../../src/data/downtimeSeeds";
 
@@ -72,9 +72,41 @@ describe("drawDowntime", () => {
     expect(drawn.answer.content).toContain("could not be read");
   });
 
+  // Bug caught: a seed's item the narrator could not give (hand_over needs a giver who holds it), so the card's reward
+  // never reached the character. The card itself brings it, once the turn is kept.
+  it("brings a seed's item with the card, and tells the narrator not to give it again", () => {
+    const withItem = DOWNTIME_SEEDS.find((s) => s.reward.kind === "item");
+    if (withItem === undefined) throw new Error("no seed brings an item");
+    const seeds = DOWNTIME_SEEDS.filter((s) => s.activityKey === withItem.activityKey);
+    const before = seeds.slice(0, seeds.indexOf(withItem)).reduce((n, s) => n + s.weight, 0);
+    const total = seeds.reduce((n, s) => n + s.weight, 0);
+    const drawn = drawDowntime(withItem.activityKey, [], (max) => Math.ceil(max * ((before + withItem.weight / 2) / total)));
+    expect(drawn.gift).toEqual({ kind: "seed", item: withItem.reward.kind === "item" ? withItem.reward.item : null });
+    expect(drawn.answer.content).toContain("goes into the character's pack with the card");
+  });
+
+  // Bug caught: a prepped item reward handed out by its name alone (losing what it is), or one whose name could not
+  // be read handed out as a nameless thing.
+  it("brings a prepped card's item by its reference, and only when it could be named", () => {
+    const flame = drawDowntime("carouse", [back({ reward_type: "item", reward_id: "srd_flame_tongue@srd_greatsword" }, "Flame Tongue")], () => 1);
+    expect(flame.gift).toEqual({ kind: "held", name: "Flame Tongue", ref: { itemId: null, libraryItemId: "srd_flame_tongue", baseLibraryItemId: "srd_greatsword" } });
+    expect(drawDowntime("carouse", [back({ reward_type: "item", reward_id: "srd_flame_tongue" }, null)], () => 1).gift).toBeNull();
+    expect(drawDowntime("carouse", [back()], () => 1).gift).toBeNull();
+  });
+
   // Bug caught: a deck with nothing to give counted as a draw (the reply's one draw spent).
   it("answers an error when the deck has no card", () => {
     expect(drawDowntime("nonsense", [], () => 1).answer.isError).toBe(true);
+  });
+});
+
+describe("heldRef", () => {
+  // Bug caught: a campaign item's id read as a library entry, or an entry on a base kept whole as one id.
+  it("reads a campaign item's id, a library entry, and an entry on a base", () => {
+    const own = "00000000-0000-4000-8000-0000000000aa";
+    expect(heldRef(own)).toEqual({ itemId: own, libraryItemId: null, baseLibraryItemId: null });
+    expect(heldRef("srd_rope")).toEqual({ itemId: null, libraryItemId: "srd_rope", baseLibraryItemId: null });
+    expect(heldRef("srd_flame_tongue@srd_greatsword")).toEqual({ itemId: null, libraryItemId: "srd_flame_tongue", baseLibraryItemId: "srd_greatsword" });
   });
 });
 

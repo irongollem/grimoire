@@ -309,4 +309,13 @@ describe("LocationJourney", () => {
     expect(wrapper.get("[data-testid=location-journey]").text()).toContain("100,000,000 mi");
     expect(wrapper.get("[data-testid=location-journey]").text()).toContain("1 day");
   });
+
+  // Bug caught: two places pinned on one map but joined only through wildspace measured across the map for a party
+  // on foot, so Set out walked them to another world while the narrator said the way was blocked.
+  it("keeps a way blocked by wildspace blocked, though both places are on one map", async () => {
+    fake.seed("location_roads", [{ id: "v", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 100_000_000, hours: null, unit: "mi", name: "", going: "space", terrain: "open", roll_table_id: null }]);
+    const wrapper = await mountAt("saltmarsh");
+    expect(wrapper.get("[data-testid=location-journey-blocked]").text()).toContain("Only a spelljamming ship crosses wildspace");
+    expect(wrapper.find("[data-testid=location-journey-set-out]").exists()).toBe(false);
+  });
 });

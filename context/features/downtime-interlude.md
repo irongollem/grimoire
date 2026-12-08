@@ -41,11 +41,12 @@ The loop:
 | --- | --- |
 | `src/lib/downtime/downtimeDeck.ts` | `drawFromDeck(activityKey, backs, seeds, rng)` — prepped FIFO first, else weighted seed. **RNG is injected**; the function is pure. Also `nextPreppedBack`, `pickWeightedSeed` |
 | `src/lib/downtime/downtimeBalance.ts` | `computeBalance(grants, draws)` |
-| `src/lib/downtime/downtimeSeedReward.ts` | `npcInsertFromSeed` / `itemInsertFromSeed` / `noteInsertFromSeed` — per-kind clone payloads, `Omit<…,"campaign_id">`. Minted rows are private + hidden from players by default; notes convert Markdown → Tiptap here |
+| `src/lib/downtime/downtimeSeedReward.ts` | `npcInsertFromSeed` / `noteInsertFromSeed` — per-kind clone payloads, `Omit<…,"campaign_id">`. Minted rows are private + hidden from players by default; notes convert Markdown → Tiptap here |
+| `src/lib/downtime/seedItemInsert.ts` | `itemInsertFromSeed(item, artUrl)`: the item payload, kept apart with relative imports because the AI table mints a seed's item too (#1222); the caller turns the picture's name into its URL |
 | `src/lib/downtime/downtimeReward.ts` | `downtimeRewardHref` (an `item` is at `/vault/:id`, **not** `/items/:id`), `pendingRewardLabel` (voice-neutral, because the DM board renders it too), `RESOLVABLE_REWARD_TYPES` / `isResolvableRewardType` |
 | `src/lib/downtime/downtimeEffects.ts` | `applyCoinEffects` / `applyHpEffects` / `applyConditionEffects` (pure, ticked-only), `isAutoAppliedKind`, `hasApplicableMemberEffect` — the state transforms the app enacts automatically |
 
-Tests: `downtimeDeck.test.ts` (21), `downtimeBalance.test.ts` (7), `downtimeEffects.test.ts` (24), `downtimeSeedReward.test.ts` (13, incl. deck-data invariants), `downtimeReward.test.ts` (7, incl. a guard that every kind a seed can mint is one the boards can name).
+Tests: `downtimeDeck.test.ts` (21), `downtimeBalance.test.ts` (7), `downtimeEffects.test.ts` (24), `downtimeSeedReward.test.ts` (19, incl. deck-data invariants), `downtimeReward.test.ts` (7, incl. a guard that every kind a seed can mint is one the boards can name).
 
 ### Composable
 

@@ -65,7 +65,7 @@ import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
 import { loadTravelMapLine } from "./travelMapIo.ts";
 import { eatOnTheRoad } from "./rationsIo.ts";
-import { consumeBack, downtimeEnabled, loadPreppedBacks } from "./downtimeIo.ts";
+import { consumeBack, downtimeEnabled, loadPreppedBacks, mintSeedItem } from "./downtimeIo.ts";
 import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts";
 import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, seatedCompanionRows, seatRows } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
@@ -764,6 +764,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     downtimeEnabled: (campaignId) => downtimeEnabled(supabase, campaignId),
     loadPreppedBacks: (campaignId) => loadPreppedBacks(supabase, campaignId),
     consumeDowntimeBack: (campaignId, back) => consumeBack(supabase, campaignId, back),
+    mintSeedItem: (campaignId, userId, item) => mintSeedItem(supabase, campaignId, userId, item),
     async loadTravelMap(campaignId, gameSystem) {
       const [places, roads, placed, rations, terrains, ways, companions] = await Promise.all([
         supabase.from("locations").select("id, name, parent_id").eq("campaign_id", campaignId),

@@ -44,6 +44,15 @@ describe("travelAnswer through portals and wildspace", () => {
     expect(content).not.toMatch(/\d mi\b/);
   });
 
+  // Bug caught: a 100-day crossing answered with "call pass_days with 100", which pass_days refuses (60 at most), so
+  // the narrator could not carry out the arrival it was told to.
+  it("tells a journey longer than one reply can pass in stages, never clamped", async () => {
+    const { content } = await travelAnswer(NEVERWINTER, SIGIL, "normal", { ...map, places, roads: [gate(1, NEVERWINTER, SIGIL, 2400, "the long crossing")] });
+    expect(content).toContain("100 days on the calendar");
+    expect(content).toContain(`at most 60, until 100 have passed in all, and call go_to with ${SIGIL} only in the reply that passes the last of them`);
+    expect(content).not.toContain("call pass_days with 100");
+  });
+
   // Bug caught: a gate stepped through at once told as a journey of "0 days", with pass_days asked for 0 (refused).
   it("a portal crossed at once takes no time and asks for no days", async () => {
     const { content } = await travelAnswer(NEVERWINTER, SIGIL, "normal", { ...map, places, roads: [gate(1, NEVERWINTER, SIGIL, 0, "the Sigil gate")] });
@@ -261,6 +270,23 @@ describe("travelAnswer by the map's straight line", () => {
     expect(content).not.toContain("lengthened");
     expect(content).not.toContain("difficult going");
     expect(content).toContain("They travel by sky skiff.");
+  });
+
+  // Bug caught: a spelljamming ship winding over open land like a walker (60 mi for a 40 mi line).
+  it("a spelljamming ship flies the line too, unlengthened", async () => {
+    const { content } = await travelAnswer(MARSH, BRIGHT, "normal", placed, "spelljamming_ship");
+    expect(content).toContain("In a straight line on the map of The Region: 40 mi, ");
+    expect(content).not.toContain("difficult going");
+  });
+
+  // Bug caught: a flyer sent the long way round by road where the Atlas flies it straight over the map (decision 10),
+  // so the table and the place's journey line disagreed about the same trip.
+  it("a flyer takes the map's line even where a road joins the places", async () => {
+    const flying: TravelMap = { ...placed, roads: [...placed.roads, road(3, MARSH, BRIGHT, 55)], ways: campaignWays([{ key: "skiff", name: "Sky skiff", kind: "air", speed_feet: 300, mph: null, companion_id: null, at_home: [], sink: {}, through_the_night: false }]) };
+    const { content } = await travelAnswer(MARSH, BRIGHT, "normal", flying, "skiff");
+    expect(content).toContain("In a straight line on the map of The Region: 40 mi, ");
+    // Walkers still keep to the road.
+    expect((await travelAnswer(MARSH, BRIGHT, "normal", flying)).content).toContain("By road from Saltmarsh to Brightwater: 55 mi");
   });
 
   // Bug caught: a map with no scale (or no readable picture) read as zero miles, and the narrator arrives at once.

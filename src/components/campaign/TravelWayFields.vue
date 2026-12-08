@@ -107,11 +107,17 @@ const { traits, flies } = useBeastTravel(() => (form.value.speedMode === "compan
 // Applied when the DM picks a creature other than the one the form opened with (as soon as its traits arrive),
 // never over a way reopened with its creature unchanged: what the DM saved stands.
 const openedWith = form.value.companionId;
+// The kind the form had when the DM picked the creature, or the one last suggested for it: traits that arrive after
+// the DM chose another kind (a spelljamming ship's `space`) leave that choice alone.
+let pick: { id: string; kind: WayForm["kind"] } | null = null;
+watch(() => form.value.companionId, (id) => { pick = { id, kind: form.value.kind }; }, { flush: "sync" });
 watch(
   [() => form.value.companionId, traits],
   ([id, t]) => {
     if (!t || id === "" || id === openedWith) return;
+    if (pick !== null && pick.id === id && form.value.kind !== pick.kind) return;
     const suggestion = suggestWay(t, flies.value, form.value.kind);
+    pick = { id, kind: suggestion.kind };
     form.value = { ...form.value, kind: suggestion.kind, atHome: suggestion.atHome };
   },
 );

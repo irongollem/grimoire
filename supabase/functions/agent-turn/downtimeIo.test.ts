@@ -56,6 +56,18 @@ describe("loadPreppedBacks", () => {
     const backs = await loadPreppedBacks(client, C);
     expect(backs.map((b) => [b.back.id, b.rewardName])).toEqual([["b1", "Sela"], ["gone", null]]);
   });
+
+  // Bug caught: an item reward stored as an entry on its base (as the deck editor writes it) looked up as one id,
+  // found nowhere, and told to the narrator as "whose name could not be read".
+  it("names an item reward held on a base, as the table names anything held", async () => {
+    fake.seed("library_items", [
+      { id: "srd_flame_tongue", name: "Flame Tongue", rarity: "rare", item_type: "weapon", cost: null, tags: [], bases: { items: [{ item: "srd_greatsword" }] } },
+      { id: "srd_greatsword", name: "Greatsword", rarity: "mundane", item_type: "weapon", cost: "50 gp", weight: 6, tags: [] },
+    ]);
+    fake.seed("downtime_deck_backs", [row({ reward_type: "item", reward_id: "srd_flame_tongue@srd_greatsword" })]);
+    const [prepped] = await loadPreppedBacks(client, C);
+    expect(prepped.rewardName).toBe("Flame Tongue (Greatsword)");
+  });
 });
 
 describe("consumeBack", () => {
@@ -70,6 +82,13 @@ describe("consumeBack", () => {
   it("leaves a recurring back alone", async () => {
     fake.seed("downtime_deck_backs", [row({ is_recurring: true })]);
     await consumeBack(client, C, { id: "b1", is_recurring: true });
+    expect(fake.rows("downtime_deck_backs")[0].consumed_at).toBeNull();
+  });
+
+  // Bug caught: a back the DM made recurring while the turn ran used up by the stale read, so it left the pile.
+  it("leaves a back that became recurring after it was read", async () => {
+    fake.seed("downtime_deck_backs", [row({ is_recurring: true })]);
+    await consumeBack(client, C, { id: "b1", is_recurring: false });
     expect(fake.rows("downtime_deck_backs")[0].consumed_at).toBeNull();
   });
 

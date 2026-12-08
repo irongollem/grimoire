@@ -134,7 +134,7 @@ export function journeyBlockedBySpace(input: JourneyInput): boolean {
 /**
  * The journey by road between two places at a pace, or null when no chain of roads joins them (or they are the
  * same place for the road, or only wildspace joins them and the way cannot cross it: `journeyBlockedBySpace`).
- * Written in kilometres only when every road of the way is; otherwise in miles.
+ * Written in kilometres only when every road of the way that has a distance is (a portal has none); otherwise in miles.
  */
 export function journeyByRoad(input: JourneyInput): Journey | null {
   const ends = roadEnds(input);
@@ -143,7 +143,8 @@ export function journeyByRoad(input: JourneyInput): Journey | null {
   const way = shortestWay(from, to, input.roads, { cost: hoursCost(input.travel) });
   if (way === null || way.legs.length === 0) return null;
   const byId = new Map(input.roads.map((road) => [road.id, road]));
-  const unit = way.legs.every((leg) => byId.get(leg.roadId)?.unit === "km") ? "km" : "mi";
+  // A portal has no distance, so its unit says nothing: the roads with one decide, as the narrator's answer does.
+  const unit = way.legs.filter((leg) => leg.going !== "portal").every((leg) => byId.get(leg.roadId)?.unit === "km") ? "km" : "mi";
   const distance = fromMiles(way.miles, unit);
   return {
     summary: {

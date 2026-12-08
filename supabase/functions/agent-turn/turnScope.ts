@@ -15,6 +15,7 @@ import type { InventionRuling } from "../_shared/agent/invention.ts";
 import type { PendingRoll } from "../_shared/agent/playerRoll.ts";
 import type { MapPlan } from "../_shared/agent/mapPlan.ts";
 import type { DowntimeDeckBack } from "../../../src/types/downtime.types.ts";
+import type { DowntimeGift } from "../_shared/agent/downtime.ts";
 import type { QuestMove } from "../_shared/agent/quests.ts";
 import type { FiledFact } from "./turnTools.ts";
 import { safely } from "./turnSupport.ts";
@@ -61,8 +62,13 @@ export interface TurnEffects {
   daysPassed: number;
   // Whether those days were days on the road, whose rations the table eats once the turn is kept (`rationsIo.ts`).
   daysOnTheRoad: boolean;
+  // How many changes of hands were told before those days passed (a ration bought for the road): made before the
+  // meal, so the journey eats from them. Null when no days passed.
+  handedBeforeDays: number | null;
   // The prepped downtime back the narrator drew this turn; used up only once the turn is kept.
   downtimeBack: DowntimeDeckBack | null;
+  // The item the drawn downtime card brings; put in the played character's pack only once the turn is kept.
+  downtimeGift: DowntimeGift | null;
   // Days a correction takes the campaign's date back by; carried out only once the turn is kept.
   daysTakenBack: number;
   // The map the narrator drew for the place it has none for; written (and painted) only once the turn is kept.
@@ -93,7 +99,9 @@ export function newEffects(): TurnEffects {
     madeHazards: [],
     daysPassed: 0,
     daysOnTheRoad: false,
+    handedBeforeDays: null,
     downtimeBack: null,
+    downtimeGift: null,
     daysTakenBack: 0,
     mapPlan: null,
     fightPlan: null,

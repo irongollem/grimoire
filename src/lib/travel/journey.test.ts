@@ -170,6 +170,12 @@ describe("journeys through portals and wildspace", () => {
     expect(long.summary).toMatchObject({ distance: 24, time: { days: 1, hours: 0 } });
   });
 
+  // Bug caught: a portal's own unit ("mi") turning a way of 24 km into 14.9 mi, though the portal has no distance.
+  it("writes the distance in the unit of the roads that have one, not a portal's", () => {
+    const roads = [road("r", "harbour", "brightwater", 24, { unit: "km" }), gate("g", "brightwater", "farholt", 0, { unit: "mi" })];
+    expect(journeyByRoad({ ...base, fromId: "harbour", toId: "farholt", roads, travel: ctx() })?.summary).toMatchObject({ distance: 24, unit: "km" });
+  });
+
   // Bug caught: the shortest way chosen by miles, so a gate that takes a day lost to 5 miles of marsh that take two.
   it("takes the quickest way, a gate against a long walk", () => {
     const roads = [road("marsh", "harbour", "farholt", 24, { terrain: "difficult" }), gate("g", "harbour", "farholt", 24)];

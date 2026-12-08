@@ -86,7 +86,7 @@ import { sharedMapOf } from "@/lib/travel/sharedMap";
 import { tablesForPlaces } from "@/lib/travel/wayTables";
 import { useEntityPlacementsFor } from "@/composables/locations/useLocationPlacements";
 import { DEFAULT_TRAVEL_PACE, formatTravelTime, getTravelPace, TRAVEL_PACES, type TravelPaceId } from "@/rules/travelPace";
-import { ON_FOOT_KEY, WAY_PRESETS, type TravelContext, type WayOfTravel } from "@/rules/travelSpeed";
+import { ON_FOOT_KEY, WAY_PRESETS, wayFlies, type TravelContext, type WayOfTravel } from "@/rules/travelSpeed";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
 
@@ -144,9 +144,13 @@ const byRoad = computed(() => (roadInput.value === null ? null : journeyByRoad(r
 // With no road between them: the straight line on the map both are pinned on. Its place is read (with its pins,
 // scale and picture) only once the roads are known to have no way, so a campaign with roads pays nothing for it.
 // A flyer ignores the ground (decision 10), so it asks for the map's line even where roads join the two places.
-const flies = computed(() => way.value.kind === "air");
+// Anyone else is held to the roads that join them: a way of wildspace it cannot cross is a way blocked, not a
+// way unknown, so it is not measured across the map instead (the narrator answers the same).
+const flies = computed(() => wayFlies(way.value));
+/** Roads join the two places but only through wildspace, which this way of travelling cannot cross. */
+const spaceBetween = computed(() => roadInput.value !== null && byRoad.value === null && journeyBlockedBySpace(roadInput.value));
 const shared = computed(() => {
-  if (!partyAt.value || roads.data.value === undefined || (byRoad.value !== null && !flies.value) || byId.value.size === 0) return null;
+  if (!partyAt.value || roads.data.value === undefined || ((byRoad.value !== null || spaceBetween.value) && !flies.value) || byId.value.size === 0) return null;
   return sharedMapOf(partyAt.value, locationId, parentOf);
 });
 const { data: mapPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
@@ -159,8 +163,8 @@ const byMap = computed(() => {
 
 // A flyer takes the map's straight line when the two places share a scaled map, and the roads otherwise.
 const journey = computed(() => (flies.value ? (byMap.value ?? byRoad.value) : (byRoad.value ?? byMap.value)));
-/** Roads join the two places but only through wildspace, which this way of travelling cannot cross. */
-const blockedBySpace = computed(() => journey.value === null && roadInput.value !== null && journeyBlockedBySpace(roadInput.value));
+/** No journey, because only wildspace joins the two places. */
+const blockedBySpace = computed(() => journey.value === null && spaceBetween.value);
 const portalOnly = computed(() => journey.value !== null && journey.value === byRoad.value && roads.data.value !== undefined && isPortalOnly(journey.value, roads.data.value));
 /** "at once" for a portal stepped through, else the time it takes. */
 const portalTime = computed(() => (journey.value === null || journey.value.summary.time.totalHours === 0 ? "at once" : formatTravelTime(journey.value.summary.time)));
@@ -181,7 +185,7 @@ const straightWords = computed(() => {
 const groundText = computed(() => {
   const j = journey.value;
   // A flyer is not slowed by the ground it passes over, so the ground is not worth naming.
-  if (!j || j.offRoad || j.grounds.length === 0 || way.value.kind === "air") return "";
+  if (!j || j.offRoad || j.grounds.length === 0 || flies.value) return "";
   const parts = j.grounds.map((g) => `${formatDistance(g.distance, j.summary.unit)} of ${terrainName(g.terrain)}`);
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 });

@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  itemInsertFromSeed,
-  noteInsertFromSeed,
-  npcInsertFromSeed,
-} from "@/lib/downtime/downtimeSeedReward";
+import { noteInsertFromSeed, npcInsertFromSeed } from "@/lib/downtime/downtimeSeedReward";
+import { itemInsertFromSeed } from "@/lib/downtime/seedItemInsert";
 import { DOWNTIME_ACTIVITIES } from "@/data/downtimeActivities";
 import { art } from "@/data/downtimeArt";
 import { DOWNTIME_SEEDS, seedsForActivity } from "@/data/downtimeSeeds";
@@ -62,13 +59,18 @@ describe("npcInsertFromSeed", () => {
     });
   });
 
+  // Bug caught: a seed with no portrait yet minted with a URL ending in "null.webp", a broken picture on the card.
+  it("gives a contact whose portrait has not shipped no portrait at all", () => {
+    expect(npcInsertFromSeed(npc).portrait_url).toBeNull();
+  });
+
   it("mints a living contact hidden from players until the DM shares it", () => {
     expect(npcInsertFromSeed(npc)).toMatchObject({ status: "alive", is_revealed: true, audience: "nobody", audience_members: [], player_visible_fields: [], stat_block: null });
   });
 
   it("reads where a seed item is worn once, from its words (a seed Cloak minted with no slot never reached the doll)", () => {
-    expect(itemInsertFromSeed({ ...item, name: "Traveller's Cloak", item_type: "gear", subtype: null, tags: [] }).worn_slot).toBe("shoulders");
-    expect(itemInsertFromSeed(item).worn_slot).toBeNull();
+    expect(itemInsertFromSeed({ ...item, name: "Traveller's Cloak", item_type: "gear", subtype: null, tags: [] }, art).worn_slot).toBe("shoulders");
+    expect(itemInsertFromSeed(item, art).worn_slot).toBeNull();
   });
 
   it("copies tags rather than aliasing the seed array", () => {
@@ -86,7 +88,7 @@ describe("npcInsertFromSeed", () => {
 
 describe("itemInsertFromSeed", () => {
   it("carries each of the seed's item fields to its own column", () => {
-    expect(itemInsertFromSeed({ ...item, requires_attunement: true, image: "blade" })).toMatchObject({
+    expect(itemInsertFromSeed({ ...item, requires_attunement: true, image: "blade" }, art)).toMatchObject({
       name: "Well-Forged Blade",
       item_type: "weapon",
       subtype: "longsword",
@@ -100,8 +102,13 @@ describe("itemInsertFromSeed", () => {
     });
   });
 
+  // Bug caught: a seed item with no picture yet minted with a URL ending in "null.webp".
+  it("gives an item whose picture has not shipped no picture at all", () => {
+    expect(itemInsertFromSeed(item, art).image_url).toBeNull();
+  });
+
   it("defaults everything the seed does not supply to mundane", () => {
-    expect(itemInsertFromSeed(item)).toMatchObject({
+    expect(itemInsertFromSeed(item, art)).toMatchObject({
       damage_rolls: null,
       armor: null,
       mechanics: {},
@@ -114,7 +121,7 @@ describe("itemInsertFromSeed", () => {
   });
 
   it("copies tags rather than aliasing the seed array", () => {
-    expect(itemInsertFromSeed(item).tags).not.toBe(item.tags);
+    expect(itemInsertFromSeed(item, art).tags).not.toBe(item.tags);
   });
 });
 

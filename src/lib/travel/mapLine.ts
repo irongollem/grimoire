@@ -1,6 +1,6 @@
 import type { ImageSize } from "@/lib/locations/mapScale";
 import { timeOfTravelHours, toMiles, travelTime } from "@/rules/travelPace";
-import type { TravelContext } from "@/rules/travelSpeed";
+import { wayFlies, type TravelContext } from "@/rules/travelSpeed";
 import type { MapPin, MapScale } from "@/types/location.types";
 import { groundsOf, type Journey } from "./journey";
 import { travelHoursOf } from "./wayCost";
@@ -44,7 +44,7 @@ export function journeyByMap(input: {
     from: { id: from.child_location_id, name: from.child_name },
     to: { id: to.child_location_id, name: to.child_name },
   };
-  const flies = input.travel.way.kind === "air";
+  const flies = wayFlies(input.travel.way);
   const winding = flies ? 1 : Math.max(1, input.openLand.winding);
   const distance = measured.distance * winding;
   const leg = { miles: toMiles(distance, measured.unit), terrain: input.openLand.terrain, going: "track" as const };

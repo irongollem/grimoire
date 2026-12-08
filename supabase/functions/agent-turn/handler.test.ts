@@ -47,7 +47,8 @@ import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerShe
 import type { CreditLogFields } from "../_shared/credits";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe";
 import { stopTurn, TURN_STALE_MS, turnRunning } from "./turnRun";
-import type { PreppedBack } from "../_shared/agent/downtime";
+import { drawDowntime, type PreppedBack } from "../_shared/agent/downtime";
+import { DOWNTIME_ACTIVITIES } from "../../../src/data/downtimeActivities";
 import { NO_CANON_HERE, type BroughtOut, type CanonHere, type CanonLookupEntry } from "../_shared/agent/canon";
 import { NO_CHECK_MATERIAL, type CanonCheckMaterial } from "../_shared/agent/canonCheck";
 
@@ -263,9 +264,12 @@ interface Harness {
   dateRewinds: Array<{ campaignId: string; days: number }>;
   /** Every meal the table was asked to eat on the road, and what the fake says about it. */
   meals: Array<{ campaignId: string; memberId: string; gameSystem: string | null; days: number }>;
-  /** The prepped downtime backs the database holds, and the ones the handler used up. */
+  /** What had changed hands by the time the meal was eaten. */
+  handedAtMeal: string[] | null;
+  /** The prepped downtime backs the database holds, the ones the handler used up, and the seed items it minted. */
   downtimeBacks: PreppedBack[];
   downtimeUsed: Array<{ campaignId: string; backId: string }>;
+  minted: string[];
   /** Every invention read (campaign and character) and every ruling asked of the database. */
   inventionReads: Array<{ campaignId: string; memberId: string }>;
   rulingsMade: InventionRuling[];
@@ -434,8 +438,10 @@ function harness(script: Script = [step(600)]): Harness {
     dateMoves: [],
     dateRewinds: [],
     meals: [],
+    handedAtMeal: null,
     downtimeBacks: [],
     downtimeUsed: [],
+    minted: [],
     inventionReads: [],
     rulingsMade: [],
     announced: [],
@@ -637,6 +643,10 @@ function harness(script: Script = [step(600)]): Harness {
     consumeDowntimeBack: async (campaignId, back) => {
       if (h.state.downtimeConsumeFails) throw new Error("rls refused");
       h.downtimeUsed.push({ campaignId, backId: back.id });
+    },
+    mintSeedItem: async (_campaignId, _userId, item) => {
+      h.minted.push(item.name);
+      return "00000000-0000-4000-8000-0000000000e9";
     },
     loadPicture: async (_campaignId, what, id) => (id === PICTURED ? { title: `The ${what}`, url: "https://assets.example/p.webp" } : null),
     loadPlace: async (_campaignId, id) => (id === SHOWN_PLACE ? { title: "The Salt Hall", url: null, hasMapPicture: true, mapShared: false, hasNook: true } : null),
@@ -849,6 +859,7 @@ function harness(script: Script = [step(600)]): Harness {
     },
     eatOnTheRoad: async (input) => {
       h.meals.push(input);
+      h.handedAtMeal = h.state.handed.map((change) => ("thing" in change ? change.thing : change.kind));
       if (h.state.mealsFail) throw new Error("db down");
       return h.state.mealsLine;
     },
@@ -4033,6 +4044,15 @@ describe("time and held payoffs, performed by the server once the turn is kept",
       expect(last(h)).toMatchObject({ type: "done" });
     });
 
+    // Bug caught: rations bought for the road queued behind the meal, so the journey ate from an empty pack and the
+    // character went hungry with five rations unopened. What came after the journey still comes after the meal.
+    it("makes what changed hands before the road before the meal, and the rest after it", async () => {
+      const h = withCharacter(table([call("t1", "take", { name: "Waybread bundle" }), call("d1", "pass_days", { days: 3, on_the_road: true }), call("t2", "take", { name: "a ribbon" }), step(10)]));
+      await play(h, { body: BODY });
+      expect(h.handedAtMeal).toEqual(["Waybread bundle"]);
+      expect(h.state.handed.map((change) => ("thing" in change ? change.thing : change.kind))).toEqual(["Waybread bundle", "a ribbon"]);
+    });
+
     // Bug caught: a campaign that does not count food told "Wren eats 0 rations" (the call answers null).
     it("says nothing when the campaign does not count food", async () => {
       const h = withCharacter(table([call("d1", "pass_days", { days: 3, on_the_road: true }), step(10)]));
@@ -4211,6 +4231,43 @@ describe("the story turns into a fight", () => {
       await play(h, { body: BODY });
       expect(h.requests[0].tools.map((t) => t.name)).not.toContain("downtime");
       expect(last(h)).toMatchObject({ type: "done" });
+    });
+
+    // Bug caught: a fight that could not be read taken as no fight, so a draw (and a back used up) came mid-round.
+    it("is not offered when the fights cannot be read", async () => {
+      const h = played([step(10)]);
+      h.state.fightsThrow = true;
+      await play(h, { body: BODY });
+      expect(h.requests[0].tools.map((t) => t.name)).not.toContain("downtime");
+      expect(last(h)).toMatchObject({ type: "done" });
+    });
+
+    // Bug caught: a prepped card's item that the narrator had no tool to give, so the DM's reward never arrived.
+    it("puts a prepped card's item in the pack once the turn is kept, and not for a turn that was not", async () => {
+      const rope = { ...back({ reward_type: "item", reward_id: "srd_rope" }), rewardName: "Rope" };
+      const kept = played([carouse(), step(10)]);
+      kept.downtimeBacks = [rope];
+      await play(kept, { body: BODY });
+      expect(kept.state.handed).toEqual([{ kind: "take", thing: "Rope", quantity: 1, ref: { itemId: null, libraryItemId: "srd_rope", baseLibraryItemId: null } }]);
+
+      const lost = played([carouse(), step(10)]);
+      lost.downtimeBacks = [rope];
+      lost.state.conflict = true;
+      await play(lost, { body: BODY });
+      expect(lost.state.handed).toEqual([]);
+    });
+
+    // Bug caught: a seed's item told to the player but never made, so nothing was in the pack (or a name with no item).
+    it("makes a seed's item the campaign's own and puts it in the pack", async () => {
+      // The die behind the screen answers 1: the activity whose first card is a seed that brings an item.
+      const activity = DOWNTIME_ACTIVITIES.find((a) => drawDowntime(a.key, [], () => 1).gift?.kind === "seed");
+      if (activity === undefined) throw new Error("no activity's first seed brings an item");
+      const gift = drawDowntime(activity.key, [], () => 1).gift;
+      if (gift === null || gift.kind !== "seed") throw new Error("unreachable");
+      const h = played([step(10, { blocks: [{ type: "tool_call", id: "w1", name: "downtime", input: { activity: activity.key } }], stop: "tool_calls" }), step(10)]);
+      await play(h, { body: BODY });
+      expect(h.minted).toEqual([gift.item.name]);
+      expect(h.state.handed).toEqual([{ kind: "take", thing: gift.item.name, quantity: 1, ref: { itemId: "00000000-0000-4000-8000-0000000000e9", libraryItemId: null, baseLibraryItemId: null } }]);
     });
 
     // Bug caught: the tool offered in the middle of a round.

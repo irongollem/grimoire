@@ -57,4 +57,12 @@ describe("journeyByMap", () => {
     expect(flown.summary.time).toMatchObject({ days: 0, hours: 5 });
     expect(flown).toMatchObject({ offRoad: false, grounds: [] });
   });
+
+  // Bug caught: a spelljamming ship winding over open land like a walker, 84 miles made 126 and a day made two.
+  it("flies a spelljamming ship along the straight line too", () => {
+    const pins = [pin("brightwater", 0.2, 0.5), pin("saltmarsh", 0.6, 0.5)];
+    const flown = journeyByMap({ shared, pins, scale, size, travel: travel("spelljamming_ship"), openLand: { terrain: "difficult", winding: 1.5 } })!;
+    expect(flown.summary.distance).toBeCloseTo(40, 6);
+    expect(flown).toMatchObject({ offRoad: false, grounds: [] });
+  });
 });

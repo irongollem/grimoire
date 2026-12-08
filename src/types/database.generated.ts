@@ -18620,6 +18620,18 @@ export type Database = {
       }
       take_back_level: { Args: { p_member_id: string }; Returns: undefined }
       take_notice_board_pin: { Args: { p_pin_id: string }; Returns: Json }
+      take_rations: {
+        Args: {
+          p_campaign_id: string
+          p_conditions: Json
+          p_member_id: string
+          p_run: number
+          p_seen_conditions: Json
+          p_seen_run: number
+          p_takes: Json
+        }
+        Returns: undefined
+      }
       take_spellcasting_rest: {
         Args: { p_hit_dice?: Json; p_party_member_id: string; p_rest: string }
         Returns: Json

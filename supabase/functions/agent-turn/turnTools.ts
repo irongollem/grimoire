@@ -24,8 +24,7 @@ import { planRuling, RULE_INVENTION_TOOL, RULE_INVENTION_TOOL_NAME, type Inventi
 import { FIRE_CONSEQUENCE_TOOL, FIRE_CONSEQUENCE_TOOL_NAME, parseFireInput, planFire } from "../_shared/agent/consequence.ts";
 import { ROLL_TABLE_TOOL, ROLL_TABLE_TOOL_NAME, rollAnswer } from "../_shared/agent/roadTables.ts";
 import { parseTravel, rollableTables, TRAVEL_TOOL, TRAVEL_TOOL_NAME, travelAnswer, type TravelMap } from "../_shared/agent/travel.ts";
-import { DOWNTIME_TOOL, DOWNTIME_TOOL_NAME, drawDowntime, parseDowntime, type PreppedBack } from "../_shared/agent/downtime.ts";
-import type { DowntimeDeckBack } from "../../../src/types/downtime.types.ts";
+import { DOWNTIME_TOOL, DOWNTIME_TOOL_NAME, drawDowntime, parseDowntime, type DowntimeDraw, type PreppedBack } from "../_shared/agent/downtime.ts";
 import type { Remembered } from "../_shared/agent/characterTurn.ts";
 import { makeSpeechTools } from "../_shared/agent/speak.ts";
 import { SPEECH_TOOL_NAMES } from "../_shared/agent/speakInput.ts";
@@ -179,8 +178,8 @@ export interface TurnToolsInput {
     backs(): Promise<PreppedBack[]>;
     /** A whole number from 1 to `max`: the die behind the screen. */
     roll(max: number): number;
-    /** A prepped back was dealt: used up once the turn is kept. */
-    onDrawn(back: DowntimeDeckBack): void;
+    /** A card was dealt: its prepped back is used up, and its item put in the pack, once the turn is kept. */
+    onDrawn(drawn: Pick<DowntimeDraw, "back" | "gift">): void;
   } | null;
   /** Whole days passed in the story (`days.ts`): the page moves the campaign's date once the turn is kept. Null in a fight. */
   onDaysPassed: ((days: number, onTheRoad: boolean) => void) | null;
@@ -635,11 +634,21 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     const parsed = parseDowntime(toolInput);
     if (!parsed.ok) return { content: parsed.error, isError: true };
     if (downtimeDrawn) return { content: "A downtime event was already drawn in this reply. Tell it, and go on.", isError: true };
-    const drawn = drawDowntime(parsed.activity, await input.downtime.backs(), input.downtime.roll);
-    if (drawn.answer.isError) return drawn.answer;
+    // Taken before the backs are read: calls of one step run together, and a second must find the draw already
+    // taken. Given back when nothing was drawn, so another activity may be asked.
     downtimeDrawn = true;
-    if (drawn.back !== null) input.downtime.onDrawn(drawn.back);
-    return drawn.answer;
+    try {
+      const drawn = drawDowntime(parsed.activity, await input.downtime.backs(), input.downtime.roll);
+      if (drawn.answer.isError) {
+        downtimeDrawn = false;
+        return drawn.answer;
+      }
+      input.downtime.onDrawn(drawn);
+      return drawn.answer;
+    } catch (error) {
+      downtimeDrawn = false;
+      throw error;
+    }
   };
 
   // A payoff the DM held back, fired when the story reaches its moment. Checked against what the turn started with

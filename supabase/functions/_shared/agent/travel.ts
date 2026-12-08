@@ -17,10 +17,11 @@ import type { MapPin, MapScale } from "../../../../src/types/location.types.ts";
 import { portalTimeText, type Road } from "../../../../src/lib/travel/roads.ts";
 import { rationsNeeded } from "../../../../src/rules/rations.ts";
 import { DEFAULT_TRAVEL_PACE, formatTravelTime, fromMiles, getTravelPace, timeOfTravelHours, toMiles, TRAVEL_PACES, type TravelPaceId } from "../../../../src/rules/travelPace.ts";
-import { type CompanionSpeed, baseMph, ON_FOOT_KEY, wildspaceMph, WAY_PRESETS, type Terrain, type TravelContext, type WayOfTravel } from "../../../../src/rules/travelSpeed.ts";
+import { type CompanionSpeed, baseMph, ON_FOOT_KEY, wayFlies, wildspaceMph, WAY_PRESETS, type Terrain, type TravelContext, type WayOfTravel } from "../../../../src/rules/travelSpeed.ts";
 import { tablesAlong, tablesLine, type PlacedTable, type TableOnTheWay } from "./roadTables.ts";
 import type { AgentTool } from "./types.ts";
 import { UUID_RE } from "./parse.ts";
+import { MAX_DAYS_PASSED } from "./days.ts";
 
 export const TRAVEL_TOOL_NAME = "travel";
 
@@ -211,11 +212,20 @@ function toldJourney(input: {
     ...[tablesLine(input.tables)].filter((line): line is string => line !== null),
     ...(input.map.food === null || atOnce ? [] : [foodLine(time.calendarDays, input.map.food)]),
     waysLine(input.map),
-    atOnce
-      ? `When they arrive, call go_to with ${input.toId}; no days pass, so do not call pass_days.`
-      : `When they arrive, call pass_days with ${time.calendarDays} and on_the_road true, and go_to with ${input.toId}.`,
+    arrival(time.calendarDays, input.toId),
   ];
   return { content: lines.join("\n"), isError: false };
+}
+
+/**
+ * How the narrator carries the journey out. One reply passes at most `MAX_DAYS_PASSED` days (`pass_days` and the
+ * date's own function both hold to it), so a longer journey is told in stages, the party arriving in the reply
+ * that passes its last days. The total is never clamped: every day of it passes.
+ */
+function arrival(days: number, toId: string): string {
+  if (days === 0) return `When they arrive, call go_to with ${toId}; no days pass, so do not call pass_days.`;
+  if (days <= MAX_DAYS_PASSED) return `When they arrive, call pass_days with ${days} and on_the_road true, and go_to with ${toId}.`;
+  return `One reply passes at most ${MAX_DAYS_PASSED} days, so tell this journey in stages: in each reply call pass_days with on_the_road true for the days that stretch took, at most ${MAX_DAYS_PASSED}, until ${days} have passed in all, and call go_to with ${toId} only in the reply that passes the last of them.`;
 }
 
 /**
@@ -231,7 +241,7 @@ async function answerByMap(fromId: string, toId: string, paceId: TravelPaceId, m
   const line = straightLineOnMap({ shared, pins: place.pins, scale: place.scale, size: place.size });
   if (line === null) return null;
   // A flyer takes the line as it is and crosses no ground; anyone else winds over the campaign's open land.
-  const flies = by.way.kind === "air";
+  const flies = wayFlies(by.way);
   const winding = flies ? 1 : Math.max(1, map.openLand.winding);
   const distance = line.distance * winding;
   const leg = { miles: toMiles(distance, line.unit), terrain: map.openLand.terrain, going: "track" as const };
@@ -278,6 +288,11 @@ export async function travelAnswer(fromId: string | null, toId: string, paceId: 
   const by: TravelContext = { ...walked, way: chosen ?? walked.way };
   // The quickest way by the time it takes this way of travelling, as the Atlas finds it (`journeyByRoad`): a portal
   // costs its own time and wildspace is crossed only by a ship.
+  // A flyer takes the straight line on the map both places share, roads or not, as the Atlas has it (decision 10).
+  if (wayFlies(by.way)) {
+    const flown = await answerByMap(fromId, toId, paceId, map, by, parentOf, nameOf);
+    if (flown !== null) return flown;
+  }
   const way = start === null || end === null ? null : shortestWay(start, end, map.roads, { cost: hoursCost(by) });
   if (start !== null && end !== null && way === null && blockedBySpace(start, end, map.roads, by)) return { content: spaceBlocked(map, nameOf(start), to.name), isError: false };
   // Roads come first: a distance someone wrote down is truer than a ruler laid across a picture. Only with no

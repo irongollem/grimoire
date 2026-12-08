@@ -191,9 +191,17 @@ export function wildspaceMph(w: WayOfTravel): number | null {
   return w.kind === "space" && w.mph !== null && w.mph > 0 ? w.mph : null;
 }
 
+/**
+ * Whether a way flies over the ground (decision 10): an `air` way, and a spelljamming ship (`space`), which flies
+ * every leg that is not wildspace. A flyer meets no terrain and takes the straight line where a map gives one.
+ */
+export function wayFlies(w: Pick<WayOfTravel, "kind">): boolean {
+  return w.kind === "air" || w.kind === "space";
+}
+
 /** What a terrain does to a way: 1 at home or in the air; its factor, and its sinking for those who walk or ride. */
 export function terrainMultiplier(w: WayOfTravel, terrain: Terrain | undefined): number {
-  if (terrain === undefined || w.kind === "air" || w.kind === "space" || w.atHome.includes(terrain.key)) return 1;
+  if (terrain === undefined || wayFlies(w) || w.atHome.includes(terrain.key)) return 1;
   const sinks = w.kind === "foot" || w.kind === "ride";
   const sink = sinks ? (w.sink[terrain.key] ?? terrain.sink) : 1;
   return terrain.factor * sink;

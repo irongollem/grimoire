@@ -105,7 +105,7 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
     onDaysPassed: (days, road) => { passed.push(days); onRoad.push(road); },
     onDaysTakenBack: (days) => { takenBack.push(days); },
     correcting,
-    downtime: deck === null ? null : { backs: async () => deck, roll: () => 1, onDrawn: (back) => { dealt.push(back); } },
+    downtime: deck === null ? null : { backs: async () => deck, roll: () => 1, onDrawn: ({ back }) => { if (back !== null) dealt.push(back); } },
     travel: {
       roll: () => 3,
       map: async () => {
@@ -155,6 +155,15 @@ describe("makeTurnTools", () => {
     expect(first.isError).toBe(false);
     const second = await turn.callTool("downtime", { activity: "carouse" });
     expect(second.isError).toBe(true);
+    expect(dealt.map((b) => b.id)).toEqual(["b1"]);
+  });
+
+  // Bug caught: two draws in one model step (its calls run together) both passing the one-draw check before either
+  // was counted, so one reply drew two events and dealt two backs.
+  it("draws once when two draws of one step run together", async () => {
+    const { turn, dealt } = build(null, false, null, {}, {}, false, null, [PREPPED, { ...PREPPED, back: { ...PREPPED.back, id: "b2", position: 1 } }]);
+    const answers = await Promise.all([turn.callTool("downtime", { activity: "carouse" }), turn.callTool("downtime", { activity: "carouse" })]);
+    expect(answers.map((a) => a.isError).sort()).toEqual([false, true]);
     expect(dealt.map((b) => b.id)).toEqual(["b1"]);
   });
 
