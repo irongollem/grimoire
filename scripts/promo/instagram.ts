@@ -165,13 +165,19 @@ export function tellsAiVoice(caption: string): boolean {
  * The Reel container's fields. A cover image goes as `cover_url` and no frame
  * offset: Instagram would take the image anyway, and sending both hides which
  * one the post was meant to have.
+ *
+ * Every Reel goes out as a trial Reel: shown to people who do not follow the account, and shared to its followers
+ * by Instagram itself when it does well (`SS_PERFORMANCE`). The maintainer, 9 Dec 2026, "especially our series, I
+ * want to reach people": with 25 followers a Reel shown to followers first reached a handful, and from 2 Dec the
+ * strangers Instagram tries a Reel on had shrunk to almost none. A trial is shared to followers or not at all, so
+ * it does not also go to the feed.
  */
 export function reelContainerParams(input: { caption: string; cover: ReelCover }): Record<string, string> {
   return {
     media_type: "REELS",
     upload_type: "resumable",
     caption: input.caption,
-    share_to_feed: "true",
+    trial_params: JSON.stringify({ graduation_strategy: "SS_PERFORMANCE" }),
     ...(tellsAiVoice(input.caption) ? { is_ai_generated: "true" } : {}),
     ...("url" in input.cover ? { cover_url: input.cover.url } : { thumb_offset: String(Math.round(input.cover.atMs)) }),
   };

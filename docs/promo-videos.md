@@ -95,6 +95,13 @@ the shot and the crop per episode). When the file is there, `promo:post` puts
 it on the CDN and sends it as the Reel's `cover_url` instead of the frame
 offset. For a Reel already posted, set it in the Instagram app.
 
+Every Reel goes out as a **trial Reel** (since 9 Dec 2026): Instagram shows it
+to people who do not follow the account first and shares it to the followers
+by itself when it does well (`trial_params` with `graduation_strategy:
+SS_PERFORMANCE`, set in `reelContainerParams`). It is not also shared to the
+feed. A trial sits under the profile's trial Reels until it graduates, so a
+new post may not show on the grid at once.
+
 A post folder with `slides/slide-1.jpg`, `slide-2.jpg`, ... and no
 `manifest.json` is a **carousel** (`carousels.ts`), posted the same way: the
 dry run checks there are 2 to 20 slides, all JPEG and all the size of the
