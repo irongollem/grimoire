@@ -12,10 +12,9 @@ declare
   r record;
   v_left text[];
   v_found text[];
-  v_re text;
 begin
   return query select s from unnest(p_stems) as s where s !~ '^[A-Za-z0-9/_.-]+$';
-  v_left := array(select s from unnest(p_stems) as s where s ~ '^[A-Za-z0-9/_.-]+$');
+  v_left := array(select distinct s from unnest(p_stems) as s where s ~ '^[A-Za-z0-9/_.-]+$');
 
   for r in
     select c.table_name, c.column_name
@@ -27,11 +26,20 @@ begin
        and c.table_name not in ('stored_objects', 'image_provenance')
   loop
     exit when cardinality(v_left) = 0;
-    v_re := '(' || array_to_string(array(select replace(s, '.', '\.') from unnest(v_left) as s), '|') || ')';
     execute format(
-      'select coalesce(array_agg(distinct m[1]), ''{}'') from public.%I as t, regexp_matches(t.%I::text, $1, ''g'') as m',
+      $q$
+        select coalesce(array_agg(distinct x.stem), '{}')
+          from (select distinct regexp_replace(m[1], '(_w[0-9]+)?\.[A-Za-z0-9]+$', '') as path
+                  from public.%I as t,
+                       regexp_matches(t.%I::text, '([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)', 'g') as m) as p
+          cross join lateral (
+            select array_to_string(sp.parts[i:], '/') as tail
+              from (select string_to_array(p.path, '/') as parts) as sp, generate_subscripts(sp.parts, 1) as i
+          ) as tails
+          join unnest($1) as x(stem) on x.stem = tails.tail
+      $q$,
       r.table_name, r.column_name
-    ) into v_found using v_re;
+    ) into v_found using v_left;
     if cardinality(v_found) > 0 then
       return query select unnest(v_found);
       v_left := array(select unnest(v_left) except select unnest(v_found));
