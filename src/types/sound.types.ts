@@ -57,7 +57,14 @@ export type LaunchMode = "trigger" | "toggle" | "gate" | "repeat";
  * What the columns mean beyond their type:
  * - `vary`: Nudge pitch and loudness a little on each press.
  */
-export type SoundboardPad = Omit<Tables<"soundboard_pads">, "launch_mode"> & { launch_mode: LaunchMode | null };
+export type SoundboardPad = Omit<Tables<"soundboard_pads">, "launch_mode" | "effect"> & {
+  launch_mode: LaunchMode | null;
+  /** The effect the pad plays through; null is as recorded (the engine's `none`). */
+  effect: PadEffect | null;
+};
+
+/** An effect a pad can be saved with: every preset but `none`, which the column stores as null. */
+export type PadEffect = Exclude<AudioEffectPreset, "none">;
 
 /** A `soundboard_pad_takes` row: one of the sounds a sound pad plays, in order. */
 export type SoundboardPadTake = Tables<"soundboard_pad_takes">;
@@ -67,10 +74,10 @@ export type SoundboardPadWithTakes = SoundboardPad & { takes: SoundboardPadTake[
 
 export type SoundboardPadInsert = Pick<SoundboardPad, "campaign_id" | "page_id" | "lane" | "grid_row"> &
   Partial<Pick<SoundboardPad,
-    "playlist_id" | "name" | "launch_mode" | "loop" | "volume" | "fade_in_ms" | "fade_out_ms" | "vary" | "velocity" | "repeat_ms">>;
+    "playlist_id" | "name" | "launch_mode" | "loop" | "volume" | "effect" | "fade_in_ms" | "fade_out_ms" | "vary" | "velocity" | "repeat_ms">>;
 
 export type SoundboardPadUpdate = Partial<Pick<SoundboardPad,
-  "page_id" | "lane" | "grid_row" | "playlist_id" | "name" | "launch_mode" | "loop" | "volume"
+  "page_id" | "lane" | "grid_row" | "playlist_id" | "name" | "launch_mode" | "loop" | "volume" | "effect"
   | "fade_in_ms" | "fade_out_ms" | "vary" | "velocity" | "repeat_ms">>;
 
 /**

@@ -5,7 +5,7 @@ import { draftFromPad, fadeMsFromText, moveId, padPatch } from "./padSettingsMod
 const pad: SoundboardPad = {
   id: "p", campaign_id: "c", user_id: "u", page_id: "pg", lane: 0, grid_row: 0, playlist_id: null, name: null,
   launch_mode: null, loop: null, volume: 1, fade_in_ms: null, fade_out_ms: null, vary: false, velocity: false,
-  repeat_ms: 500, created_at: "", updated_at: "",
+  repeat_ms: 500, effect: null, created_at: "", updated_at: "",
 };
 
 describe("padPatch", () => {
@@ -24,6 +24,21 @@ describe("padPatch", () => {
   it("stores a loop that differs from the default, as true or false", () => {
     const draft = { ...draftFromPad(pad, "effects", "sound"), loop: true };
     expect(padPatch(draft, pad, "effects", "sound")).toEqual({ loop: true });
+  });
+
+  it("writes a chosen effect, and writes null when it is put back to as recorded", () => {
+    // Bug: "As recorded" saved the string "none" into a column that means it with null, or a changed effect was dropped.
+    const picked = { ...draftFromPad(pad, "effects", "sound"), effect: "underwater" as const };
+    expect(padPatch(picked, pad, "effects", "sound")).toEqual({ effect: "underwater" });
+    const wet = { ...pad, effect: "underwater" as const };
+    const cleared = { ...draftFromPad(wet, "effects", "sound"), effect: "none" as const };
+    expect(padPatch(cleared, wet, "effects", "sound")).toEqual({ effect: null });
+  });
+
+  it("does not rewrite an effect the pad already has", () => {
+    // Bug: every autosave re-sent the effect, so an edit of the volume carried a stale effect over a newer one.
+    const wet = { ...pad, effect: "cave" as const };
+    expect(padPatch(draftFromPad(wet, "effects", "sound"), wet, "effects", "sound")).toEqual({});
   });
 
   it("writes the chosen launch mode", () => {

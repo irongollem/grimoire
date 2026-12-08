@@ -18,6 +18,7 @@ import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { useSoundboardStore } from "@/stores/soundboard";
 import { useSpotifyStore } from "@/stores/spotify";
 import { useSoundboardUiStore } from "@/stores/ui/soundboard";
+import { useAppUiStore } from "@/stores/ui/app";
 import { useCreatePad, useUpdatePad } from "@/composables/soundboard/useDeckPads";
 import { useActiveAudioTriggers, type ActiveTrigger } from "@/composables/soundboard/useAudioThemeTriggers";
 import { useToast } from "@/composables/useToast";
@@ -38,13 +39,14 @@ import {
   steppedPageIndex,
   takeoverLanes,
   takeVariation,
+  VOLUME_MATCH,
   velocityGain,
   type VelocityCurve,
 } from "@/lib/audio/deck/deckModel";
 import { feedOfTrigger, targetId } from "@/lib/audio/deck/deckGuests";
 import { type DeckAction, type DeckCellView, type DeckSnapshot, type DeckTool } from "@/lib/audio/deck/deckSurface";
 import type { PlayOptions } from "@/stores/soundboard";
-import type { PlaylistTrackWithSound, Sound } from "@/types/sound.types";
+import type { AudioEffectPreset, PlaylistTrackWithSound, Sound } from "@/types/sound.types";
 
 export type { DeckPadInfo };
 
@@ -56,8 +58,6 @@ export const STOP_TOOL_MS = 60;
 export const GATE_MIN_RELEASE_MS = 80;
 /** How long a dragged pad volume waits before it is written. */
 export const VOLUME_SAVE_MS = 400;
-/** Closer than this, a saved level is the dragged one: a float4 keeps about seven digits. */
-const VOLUME_MATCH = 1e-4;
 
 export interface DeckController {
   snapshot: ComputedRef<DeckSnapshot>;
@@ -71,6 +71,17 @@ export interface DeckController {
   pagePads: ComputedRef<readonly DeckPadInfo[]>;
   /** The id of the page showing; null while there are none. */
   activePageId: ComputedRef<string | null>;
+  /** Locked for play: a session locks it by itself, and the DM can unlock it to edit (or lock it early). */
+  locked: ComputedRef<boolean>;
+  /** What the pad sounds like right now (mix volume and effect), or null while it is not running. */
+  liveMix(padId: string): { volume: number; effect: AudioEffectPreset } | null;
+  /**
+   * Push values to what the pad is playing now. Writes nothing to the pad: the quick editor calls it beside its
+   * autosave, so a sheet edit while the pad plays moves what is heard and what is saved together.
+   */
+  applyPadMix(padId: string, values: { volume?: number; effect?: AudioEffectPreset }): void;
+  /** Write the pad's live volume and effect to the pad ("Keep"). */
+  keepMix(padId: string): void;
 }
 
 const CURVES: readonly VelocityCurve[] = ["gentle", "even", "punchy"];
@@ -128,6 +139,17 @@ export function createDeck(): DeckController {
   /** Levels being dragged, shown until the saved value arrives. */
   const volumeOverrides = ref<Record<string, number>>({});
   const editRequest = ref<{ padId: string } | null>(null);
+
+  // The deck locks itself when a session starts and unlocks when it ends; the DM's tap overrides that until the session state changes again.
+  const app = useAppUiStore();
+  const lockChoice = ref<boolean | null>(null);
+  const locked = computed(() => (lockChoice.value === null ? app.dmMode === "play" : lockChoice.value));
+  watch(
+    () => app.dmMode,
+    () => {
+      lockChoice.value = null;
+    },
+  );
   /** The row a screen last said was in view; keys 1 to 8 fire it. Another page starts at its top row. */
   const rowInView = ref(0);
   watch(
@@ -177,7 +199,7 @@ export function createDeck(): DeckController {
   // ── Reading the store ────────────────────────────────────────────────────
 
   const readout = useDeckReadout({ cursors, volumeOverrides });
-  const { soundPlaying, isAudible, padLoops, padSoundIds, isSoloed, volumeOf, nextSound, blockedFor } = readout;
+  const { soundPlaying, isAudible, padLoops, padSoundIds, isSoloed, volumeOf, liveMixOf, nextSound, blockedFor } = readout;
 
   /** Pad id → the press whose playlist tracks are still being fetched. */
   const pendingPlaylists = new Map<string, symbol>();
@@ -242,6 +264,10 @@ export function createDeck(): DeckController {
   }
 
   function keepGuest(lane: number, row: number) {
+    if (locked.value) {
+      toast.info("Unlock the deck to keep it");
+      return;
+    }
     const cell = guestAt(lane, row);
     const page = activePage.value;
     if (cell === null || cell.guest === null || page === null) return;
@@ -292,6 +318,8 @@ export function createDeck(): DeckController {
     }
 
     store.setVolume(sound.id, volumeOf(info.pad));
+    // The effect is remembered per sound, so a live change would otherwise leak into the next press: always say what this pad sounds like.
+    store.setEffect(sound.id, sound.file_url, info.pad.effect === null ? "none" : info.pad.effect, sound.category);
     const opts: PlayOptions = { fadeInMs: fadeInMs === undefined ? effectiveFades(info.pad, info.category).inMs : fadeInMs, loop, title: sound.name };
     let gain = 1;
     let shaped = false;
@@ -318,9 +346,10 @@ export function createDeck(): DeckController {
   function startPlaylist(info: DeckPadInfo) {
     const playlist = info.playlist;
     if (!playlist) return;
+    const effect: AudioEffectPreset = info.pad.effect === null ? "none" : info.pad.effect;
     const begin = (tracks: PlaylistTrackWithSound[]) => {
-      if (info.kind === "scene") store.playAmbientPlaylist(playlist, tracks);
-      else store.playMusicPlaylist(playlist, tracks);
+      if (info.kind === "scene") store.playAmbientPlaylist(playlist, tracks, { level: volumeOf(info.pad), effect });
+      else store.playMusicPlaylist(playlist, tracks, { volume: volumeOf(info.pad), effect });
     };
     const cached = byPlaylist.value?.get(playlist.id);
     if (cached && cached.length > 0) {
@@ -472,6 +501,8 @@ export function createDeck(): DeckController {
         solo(info);
         return;
       case "edit":
+        // Editing asks the deck to unlock, the same as the quill does.
+        lockChoice.value = false;
         editRequest.value = { padId: info.pad.id };
         return;
     }
@@ -516,13 +547,75 @@ export function createDeck(): DeckController {
     );
   }
 
+  function applyMix(info: DeckPadInfo, values: { volume?: number; effect?: AudioEffectPreset }) {
+    const { volume, effect } = values;
+    if (info.kind === "sound") {
+      for (const sound of info.sounds) {
+        if (sound.source_type === "spotify") continue;
+        if (volume !== undefined) store.setVolume(sound.id, volume);
+        // An effect goes only to a take that is sounding; the next press says its own.
+        if (effect !== undefined && soundPlaying(sound)) store.setEffect(sound.id, sound.file_url, effect, sound.category);
+      }
+      return;
+    }
+    const playlist = info.playlist;
+    if (!playlist) return;
+    if (info.kind === "scene") {
+      if (volume !== undefined) store.setSceneVolume(playlist.id, volume);
+      if (effect !== undefined) store.setSceneEffect(playlist.id, effect);
+      return;
+    }
+    if (store.activeMusicPlaylist?.playlistId !== playlist.id) return;
+    if (volume !== undefined) store.setMusicPlaylistVolume(volume);
+    if (effect !== undefined) store.setMusicPlaylistEffect(effect);
+  }
+
+  function applyPadMix(padId: string, values: { volume?: number; effect?: AudioEffectPreset }) {
+    const info = resolved.value.get(padId);
+    if (info) applyMix(info, values);
+  }
+
+  function liveMix(padId: string) {
+    const info = resolved.value.get(padId);
+    return info ? liveMixOf(info) : null;
+  }
+
+  function keepMix(padId: string) {
+    const info = resolved.value.get(padId);
+    if (!info) return;
+    const live = liveMixOf(info);
+    if (live === null) return;
+    // A pending drag is superseded by what is heard now.
+    const pending = volumeTimers.get(padId);
+    if (pending) clearTimeout(pending.timer);
+    volumeTimers.delete(padId);
+    savedVolumes.delete(padId);
+    volumeOverrides.value = { ...volumeOverrides.value, [padId]: live.volume };
+    updatePad.mutate(
+      { id: padId, patch: { volume: live.volume, effect: live.effect === "none" ? null : live.effect } },
+      {
+        onSuccess: () => savedVolumes.add(padId),
+        onError: () => {
+          const { [padId]: _dropped, ...rest } = volumeOverrides.value;
+          volumeOverrides.value = rest;
+        },
+      },
+    );
+  }
+
+  function nextTrack(lane: number, row: number) {
+    const info = infoAt(lane, row);
+    if (!info || info.kind !== "playlist" || !info.playlist) return;
+    if (store.activeMusicPlaylist?.playlistId === info.playlist.id) store.musicPlaylistNext();
+  }
+
   function padVolume(lane: number, row: number, raw: number) {
     const info = infoAt(lane, row);
     if (!info) return;
     const value = Math.min(1, Math.max(0, raw));
     savedVolumes.delete(info.pad.id);
     volumeOverrides.value = { ...volumeOverrides.value, [info.pad.id]: value };
-    for (const sound of info.sounds) if (sound.source_type !== "spotify") store.setVolume(sound.id, value);
+    applyMix(info, { volume: value });
     const pending = volumeTimers.get(info.pad.id);
     if (pending) clearTimeout(pending.timer);
     volumeTimers.set(info.pad.id, {
@@ -632,12 +725,21 @@ export function createDeck(): DeckController {
       case "keep":
         keepGuest(action.lane, action.row);
         return;
+      case "lock":
+        lockChoice.value = action.locked;
+        return;
+      case "nextTrack":
+        nextTrack(action.lane, action.row);
+        return;
+      case "keepMix":
+        keepMix(action.padId);
+        return;
     }
   }
 
   // ── The snapshot ─────────────────────────────────────────────────────────
 
-  const snapshot = useDeckSnapshot({ resolved: deckResolved, readout, cursors, heldPadIds, fadingIds, hushOn, currentTool, lockedTool, rowInView });
+  const snapshot = useDeckSnapshot({ resolved: deckResolved, readout, cursors, heldPadIds, fadingIds, hushOn, currentTool, lockedTool, rowInView, locked });
 
   // A trigger arriving in a "one" lane takes it over, as a pad pressed there would. A "together" lane is left alone.
   function padHolds(info: DeckPadInfo, id: string): boolean {
@@ -701,6 +803,10 @@ export function createDeck(): DeckController {
     setVelocityCurve,
     pagePads,
     activePageId: computed(() => (activePage.value ? activePage.value.id : null)),
+    locked,
+    liveMix,
+    applyPadMix,
+    keepMix,
   };
 }
 

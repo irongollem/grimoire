@@ -54,6 +54,8 @@ interface MusicPlaylistRunState {
   repeat: boolean;
   /** Effect carried across all tracks in this playlist session. */
   effect: AudioEffectPreset;
+  /** Playlist level, carried across tracks like the effect. */
+  volume: number;
   /** True while the playlist is paused mid-track (audio paused, state preserved). */
   paused: boolean;
 }
@@ -70,6 +72,10 @@ interface AmbientPlaylistRunState {
   fileUrls: Record<string, string>;
   /** soundId → loudness-normalisation multiplier from the sound row. */
   gainTrims: Record<string, number>;
+  /** Scene level: a layer sounds at layerVolumes[id] * level. */
+  level: number;
+  /** The scene's "Sounds like" preset, applied to every layer. */
+  effect: AudioEffectPreset;
   /** True while the ambient scene is paused (all tracks paused, state preserved). */
   paused: boolean;
 }
@@ -89,6 +95,10 @@ const CROSSFADE_MS = 1500;
 const AMBIENT_FADE_MS = 1200;
 
 const DEFAULT_VOLUME = 0.8;
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
 // ─────────────────────────────────────────────────────────────────────────
 
 export const useSoundboardStore = defineStore("soundboard", () => {
@@ -112,6 +122,7 @@ export const useSoundboardStore = defineStore("soundboard", () => {
       return st === undefined ? undefined : st.volume;
     },
     applyDim: (id, ms) => solo.applyDim(id, ms),
+    getEffect: (id) => soundEffects.value[id] ?? "none",
   });
 
   // True while a Google Cast session is active — local audio.play() is skipped
@@ -901,6 +912,7 @@ export const useSoundboardStore = defineStore("soundboard", () => {
   function playMusicPlaylist(
     playlist: { id: string; name: string; shuffle: boolean; repeat: boolean },
     tracks: PlaylistTrackWithSound[],
+    opts?: { volume?: number; effect?: AudioEffectPreset },
   ): void {
     finishedKeys.delete(`playlist:${playlist.id}`);
     // Stop any currently running music playlist track
@@ -944,7 +956,8 @@ export const useSoundboardStore = defineStore("soundboard", () => {
       gainTrims,
       currentIndex: 0,
       repeat: playlist.repeat,
-      effect: "none",
+      effect: opts?.effect ?? "none",
+      volume: clamp01(opts?.volume ?? 1),
       paused: false,
     };
 
@@ -957,6 +970,8 @@ export const useSoundboardStore = defineStore("soundboard", () => {
     getState(soundId).isLooping = false;
     const el = getInstance(soundId);
     if (el) el.loop = false;
+    // Set before play so the track comes up at the playlist's level, and the next one keeps it.
+    getState(soundId).volume = mpl.volume;
     play(soundId, mpl.fileUrls[soundId], "music", mpl.gainTrims[soundId]);
     if (mpl.effect !== "none") {
       engine.setEffect(soundId, mpl.effect);
@@ -1036,6 +1051,13 @@ export const useSoundboardStore = defineStore("soundboard", () => {
     setEffect(soundId, mpl.fileUrls[soundId], preset, "music");
   }
 
+  function setMusicPlaylistVolume(volume: number): void {
+    const mpl = activeMusicPlaylist.value;
+    if (!mpl) return;
+    mpl.volume = clamp01(volume);
+    setVolume(mpl.trackSoundIds[mpl.currentIndex], mpl.volume);
+  }
+
   function pauseMusicPlaylist(): void {
     const mpl = activeMusicPlaylist.value;
     if (!mpl || mpl.paused) return;
@@ -1057,21 +1079,61 @@ export const useSoundboardStore = defineStore("soundboard", () => {
     activeMusicPlaylist.value = null;
   }
 
+  /** What a layer actually sounds at: its own level inside the scene, times the scene's. */
+  function layerAudible(apl: AmbientPlaylistRunState, soundId: string): number {
+    return clamp01(apl.layerVolumes[soundId] * apl.level);
+  }
+
+  /** Push a running layer's audible level to wherever it plays. */
+  function pushLayerLevel(apl: AmbientPlaylistRunState, soundId: string): void {
+    const audible = layerAudible(apl, soundId);
+    // Generators pick a level per firing, so the pool takes the change as a new
+    // ceiling rather than touching a currently-audible instance.
+    if (generators.setLayerVolume(soundId, audible)) return;
+    getState(soundId).volume = audible;
+    const audio = getInstance(soundId);
+    if (audio) applyVolume(soundId, audio, audible, 120);
+  }
+
   /** Live-adjust one layer's level while its scene is running. */
   function setLayerVolume(soundId: string, volume: number): void {
-    const clamped = Math.max(0, Math.min(1, volume));
+    const clamped = clamp01(volume);
     // A sound belongs to at most one running scene — playAmbientPlaylist skips
     // layers another scene already claimed — so the first match is the only one.
     const apl = activeAmbientPlaylists.value.find((s) => s.soundIds.includes(soundId));
-    if (apl) apl.layerVolumes[soundId] = clamped;
-
-    // Generators pick a level per firing, so the pool takes the change as a new
-    // ceiling rather than touching a currently-audible instance.
+    if (apl) {
+      apl.layerVolumes[soundId] = clamped;
+      pushLayerLevel(apl, soundId);
+      return;
+    }
     if (generators.setLayerVolume(soundId, clamped)) return;
-
     getState(soundId).volume = clamped;
     const audio = getInstance(soundId);
     if (audio) applyVolume(soundId, audio, clamped, 120);
+  }
+
+  /** Live-adjust a whole scene's level; each layer keeps its own balance inside it. */
+  function setSceneVolume(playlistId: string, volume: number): void {
+    const apl = activeAmbientPlaylists.value.find((s) => s.playlistId === playlistId);
+    if (!apl) return;
+    apl.level = clamp01(volume);
+    apl.soundIds.forEach((id) => pushLayerLevel(apl, id));
+  }
+
+  /** Put every layer of a running scene (and every later one-shot) through a preset. */
+  function setSceneEffect(playlistId: string, preset: AudioEffectPreset): void {
+    const apl = activeAmbientPlaylists.value.find((s) => s.playlistId === playlistId);
+    if (!apl) return;
+    apl.effect = preset;
+    apl.soundIds.forEach((id) => {
+      generators.setEffect(id, preset);
+      setEffect(id, apl.fileUrls[id], preset, "ambient");
+    });
+  }
+
+  /** Fire one random layer's one-shot now. Does nothing for a loop or a paused scene. */
+  function fireSceneLayer(soundId: string): void {
+    generators.fireNow(soundId);
   }
 
   // ── Ambient playlist playback ───────────────────────────────────────────
@@ -1089,6 +1151,7 @@ export const useSoundboardStore = defineStore("soundboard", () => {
   function playAmbientPlaylist(
     playlist: { id: string; name: string },
     tracks: PlaylistTrackWithSound[],
+    opts?: { level?: number; effect?: AudioEffectPreset },
   ): void {
     if (tracks.length === 0) return;
     if (activeAmbientPlaylists.value.some((s) => s.playlistId === playlist.id)) return;
@@ -1108,19 +1171,22 @@ export const useSoundboardStore = defineStore("soundboard", () => {
       layerVolumes[t.sound.id] = t.layer_volume;
       isGenerator[t.sound.id] = t.is_generator;
     });
-    activeAmbientPlaylists.value = [
-      ...activeAmbientPlaylists.value,
-      {
-        playlistId: playlist.id,
-        playlistName: playlist.name,
-        soundIds,
-        fileUrls,
-        gainTrims,
-        layerVolumes,
-        generators: isGenerator,
-        paused: false,
-      },
-    ];
+    const effect = opts?.effect ?? "none";
+    const created: AmbientPlaylistRunState = {
+      playlistId: playlist.id,
+      playlistName: playlist.name,
+      soundIds,
+      fileUrls,
+      gainTrims,
+      layerVolumes,
+      generators: isGenerator,
+      level: clamp01(opts?.level ?? 1),
+      effect,
+      paused: false,
+    };
+    activeAmbientPlaylists.value = [...activeAmbientPlaylists.value, created];
+    // Read back through the store so later edits hit the reactive object.
+    const apl = activeAmbientPlaylists.value[activeAmbientPlaylists.value.length - 1];
 
     tracks.forEach((t) => {
       if (t.is_generator) {
@@ -1133,7 +1199,8 @@ export const useSoundboardStore = defineStore("soundboard", () => {
           minGain: t.min_gain,
           maxGain: t.max_gain,
           panSpread: t.pan_spread,
-          layerVolume: t.layer_volume,
+          layerVolume: layerAudible(apl, t.sound.id),
+          effect,
         });
         // Generators fire later through their own elements; the engine remembers the dim for them.
         solo.applyDim(t.sound.id, 0);
@@ -1141,9 +1208,10 @@ export const useSoundboardStore = defineStore("soundboard", () => {
         return;
       }
 
-      getState(t.sound.id).volume = t.layer_volume;
+      getState(t.sound.id).volume = layerAudible(apl, t.sound.id);
       startGaplessLoop(t.sound.id, t.sound.file_url, "ambient", t.sound.gain_trim);
       engine.fadeIn(t.sound.id, AMBIENT_FADE_MS);
+      if (effect !== "none") setEffect(t.sound.id, t.sound.file_url, effect, "ambient");
     });
   }
 
@@ -1172,6 +1240,7 @@ export const useSoundboardStore = defineStore("soundboard", () => {
 
       apl.soundIds.forEach((id) => {
         if (apl.generators[id]) return;
+        getState(id).volume = layerAudible(apl, id);
         startGaplessLoop(id, apl.fileUrls[id], "ambient", apl.gainTrims[id]);
         engine.fadeIn(id, AMBIENT_FADE_MS);
       });
@@ -1282,6 +1351,10 @@ export const useSoundboardStore = defineStore("soundboard", () => {
     const audio = getOrCreate(soundId, fileUrl);
     engine.attach(soundId, audio, busForCategory(category));
     engine.setEffect(soundId, preset);
+    // A gapless loop may be sounding through its shadow half right now; the
+    // change must reach the half you hear, not only the parked one.
+    const liveId = loops.get(soundId)?.liveId;
+    if (liveId !== undefined && liveId !== soundId) engine.setEffect(liveId, preset);
     soundEffects.value[soundId] = preset;
   }
 
@@ -1442,7 +1515,11 @@ export const useSoundboardStore = defineStore("soundboard", () => {
     isPlaylistPaused,
     setEffect,
     setMusicPlaylistEffect,
+    setMusicPlaylistVolume,
     setLayerVolume,
+    setSceneVolume,
+    setSceneEffect,
+    fireSceneLayer,
     retryLoad,
   };
 });

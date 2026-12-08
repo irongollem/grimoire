@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, type EffectScope } from "vue";
-import type { SoundboardPadWithTakes, Sound, SoundboardPlaylist, SoundboardPage } from "@/types/sound.types";
+import type { AudioEffectPreset, SoundboardPadWithTakes, Sound, SoundboardPlaylist, SoundboardPage } from "@/types/sound.types";
 import { defaultLanes } from "@/lib/audio/deck/deckModel";
 
 const h = await vi.hoisted(async () => {
@@ -15,8 +15,17 @@ const h = await vi.hoisted(async () => {
   }
   const store = reactive({
     playbackStates: {} as Record<string, PState>,
-    activeAmbientPlaylists: [] as Array<{ playlistId: string; soundIds: string[]; paused: boolean }>,
-    activeMusicPlaylist: null as null | { playlistId: string; trackSoundIds: string[]; currentIndex: number; paused: boolean },
+    soundEffects: {} as Record<string, AudioEffectPreset>,
+    activeAmbientPlaylists: [] as Array<{ playlistId: string; soundIds: string[]; paused: boolean; level?: number; effect?: AudioEffectPreset }>,
+    activeMusicPlaylist: null as null | {
+      playlistId: string;
+      trackSoundIds: string[];
+      currentIndex: number;
+      paused: boolean;
+      soundNames?: Record<string, string>;
+      volume?: number;
+      effect?: AudioEffectPreset;
+    },
     soloIds: null as string[] | null,
     hushed: false,
     isPausedAll: false,
@@ -35,6 +44,12 @@ const h = await vi.hoisted(async () => {
     togglePauseAll: vi.fn(),
     stopAll: vi.fn(),
     setVolume: vi.fn(),
+    setEffect: vi.fn(),
+    setSceneVolume: vi.fn(),
+    setSceneEffect: vi.fn(),
+    setMusicPlaylistVolume: vi.fn(),
+    setMusicPlaylistEffect: vi.fn(),
+    musicPlaylistNext: vi.fn(),
     setMasterVolume: vi.fn(),
     playMusicPlaylist: vi.fn(),
     stopMusicPlaylist: vi.fn(),
@@ -57,6 +72,7 @@ const h = await vi.hoisted(async () => {
     setRepeat: vi.fn(() => Promise.resolve()),
   });
   const ui = reactive({ soundboardActivePage: null as string | null });
+  const app = reactive({ dmMode: "prep" as "prep" | "play" });
   const data = {
     pads: ref<unknown[] | undefined>([]),
     pages: ref<unknown[] | undefined>([]),
@@ -72,10 +88,12 @@ const h = await vi.hoisted(async () => {
     store,
     spotify,
     ui,
+    app,
     data,
     updatePad: vi.fn(),
     createPad: vi.fn(),
     toastError: vi.fn(),
+    toastInfo: vi.fn(),
     fetchTracks: vi.fn(),
   };
 });
@@ -83,6 +101,7 @@ const h = await vi.hoisted(async () => {
 vi.mock("@/stores/soundboard", () => ({ useSoundboardStore: () => h.store }));
 vi.mock("@/stores/spotify", () => ({ useSpotifyStore: () => h.spotify }));
 vi.mock("@/stores/ui/soundboard", () => ({ useSoundboardUiStore: () => h.ui }));
+vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => h.app }));
 vi.mock("@/composables/soundboard/useDeckPads", () => ({
   useDeckPads: () => ({ data: h.data.pads }),
   useUpdatePad: () => ({ mutate: h.updatePad }),
@@ -92,7 +111,7 @@ vi.mock("@/composables/soundboard/useAudioThemeTriggers", () => ({
   useActiveAudioTriggers: () => ({ musicTrigger: h.data.music, ambientTriggers: h.data.ambient }),
 }));
 vi.mock("@/composables/useToast", () => ({
-  useToast: () => ({ error: h.toastError, fromError: (_e: unknown, fallback: string) => fallback }),
+  useToast: () => ({ error: h.toastError, info: h.toastInfo, fromError: (_e: unknown, fallback: string) => fallback }),
 }));
 vi.mock("@/composables/soundboard/useSoundboardPages", () => ({ useSoundboardPages: () => ({ data: h.data.pages }) }));
 vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => ({ data: h.data.sounds }) }));
@@ -133,6 +152,7 @@ function pad(id: string, over: Partial<SoundboardPadWithTakes> = {}, takeIds: st
     launch_mode: null,
     loop: null,
     volume: 0.8,
+    effect: null,
     fade_in_ms: null,
     fade_out_ms: null,
     vary: false,
@@ -189,6 +209,8 @@ beforeEach(() => {
   for (const key of Object.keys(h.store.playbackStates)) delete h.store.playbackStates[key];
   h.store.activeAmbientPlaylists = [];
   h.store.activeMusicPlaylist = null;
+  h.store.soundEffects = {};
+  h.app.dmMode = "prep";
   h.store.soloIds = null;
   h.store.hushed = false;
   h.store.isPausedAll = false;
@@ -809,7 +831,7 @@ describe("scene and playlist pads", () => {
     h.data.byPlaylist.value = new Map([["pl", [track("pl", "r")]]]);
     const deck = boot({ pads: [pad("sc", { playlist_id: "pl" }, [])], sounds: [], playlists: [playlist("pl", "ambient")] });
     press(deck);
-    expect(h.store.playAmbientPlaylist).toHaveBeenCalledWith(expect.objectContaining({ id: "pl" }), [track("pl", "r")]);
+    expect(h.store.playAmbientPlaylist).toHaveBeenCalledWith(expect.objectContaining({ id: "pl" }), [track("pl", "r")], { level: 0.8, effect: "none" });
     h.store.activeAmbientPlaylists = [{ playlistId: "pl", soundIds: ["r"], paused: false }];
     press(deck);
     expect(h.store.stopAmbientPlaylist).toHaveBeenCalledWith("pl");
@@ -820,7 +842,7 @@ describe("scene and playlist pads", () => {
     const deck = boot({ pads: [pad("mp", { playlist_id: "pl" }, [])], sounds: [], playlists: [playlist("pl", "music")] });
     press(deck);
     await vi.advanceTimersByTimeAsync(0);
-    expect(h.store.playMusicPlaylist).toHaveBeenCalledWith(expect.objectContaining({ id: "pl" }), [track("pl", "x")]);
+    expect(h.store.playMusicPlaylist).toHaveBeenCalledWith(expect.objectContaining({ id: "pl" }), [track("pl", "x")], { volume: 0.8, effect: "none" });
   });
 
   // Fails if the fetched tracks start whatever happened meanwhile: the DM
@@ -839,7 +861,7 @@ describe("scene and playlist pads", () => {
 
   it("stops a music playlist with stopMusicPlaylist", () => {
     const deck = boot({ pads: [pad("mp", { playlist_id: "pl" }, [])], sounds: [], playlists: [playlist("pl", "music")] });
-    h.store.activeMusicPlaylist = { playlistId: "pl", trackSoundIds: ["a", "b"], currentIndex: 1, paused: false };
+    h.store.activeMusicPlaylist = { playlistId: "pl", trackSoundIds: ["a", "b"], currentIndex: 1, paused: false, soundNames: {} };
     press(deck);
     expect(h.store.stopMusicPlaylist).toHaveBeenCalled();
   });
@@ -865,7 +887,7 @@ describe("scene and playlist pads", () => {
     expect(cell(deck, 1, 0).count).toBe(2);
     expect(cell(deck, 0, 0).meta).toBeNull();
     expect(cell(deck, 1, 0).meta).toBeNull();
-    h.store.activeMusicPlaylist = { playlistId: "mp", trackSoundIds: ["a", "b"], currentIndex: 1, paused: false };
+    h.store.activeMusicPlaylist = { playlistId: "mp", trackSoundIds: ["a", "b"], currentIndex: 1, paused: false, soundNames: {} };
     expect(cell(deck, 1, 0).meta).toBe("2/2");
     expect(cell(deck, 1, 0).count).toBe(2);
   });
@@ -1000,7 +1022,7 @@ describe("snapshot lights", () => {
       category: "effects",
       name: "Boom",
       mode: "gate",
-      modeIsDefault: false,
+      modeWord: "While held",
       takes: 2,
       nextTake: 0,
       volume: 0.8,
@@ -1084,7 +1106,7 @@ const mill: Trig = { sourceId: "loc1", label: "The Mill", kind: "location", slot
 
 /** The store as it is while a trigger's music plays. */
 function fightPlaying() {
-  h.store.activeMusicPlaylist = { playlistId: "battle", trackSoundIds: ["b1"], currentIndex: 0, paused: false };
+  h.store.activeMusicPlaylist = { playlistId: "battle", trackSoundIds: ["b1"], currentIndex: 0, paused: false, soundNames: {} };
   h.data.music.value = fightMusic;
 }
 
@@ -1218,7 +1240,7 @@ describe("trigger arrival", () => {
 
   it("leaves the pad alone when the trigger plays that very thing", async () => {
     boot({ pads: [pad("mp", { playlist_id: "battle" }, [])], sounds: [], playlists: [playlist("battle", "music")] });
-    h.store.activeMusicPlaylist = { playlistId: "battle", trackSoundIds: ["b1"], currentIndex: 0, paused: false };
+    h.store.activeMusicPlaylist = { playlistId: "battle", trackSoundIds: ["b1"], currentIndex: 0, paused: false, soundNames: {} };
     h.data.music.value = fightMusic;
     await nextTick();
     expect(h.store.stopMusicPlaylist).not.toHaveBeenCalled();
@@ -1241,5 +1263,267 @@ describe("trigger arrival", () => {
     h.data.ambient.value = [];
     await nextTick();
     expect(h.store.fadeOut).not.toHaveBeenCalled();
+  });
+});
+
+// ── The one deck: lock, faces, live mix against saved ──────────────────────
+
+describe("lock", () => {
+  // Fails if the deck ignored the session: a DM mid-game could drag a pad out of place.
+  it("locks when a session starts and unlocks when it ends", async () => {
+    const deck = boot({ pads: [pad("a")] });
+    expect(deck.snapshot.value.locked).toBe(false);
+    h.app.dmMode = "play";
+    await nextTick();
+    expect(deck.snapshot.value.locked).toBe(true);
+    h.app.dmMode = "prep";
+    await nextTick();
+    expect(deck.snapshot.value.locked).toBe(false);
+  });
+
+  // Fails if an explicit unlock were overwritten by the session flag on the next read.
+  it("an explicit unlock holds until the session state changes again", async () => {
+    const deck = boot({ pads: [pad("a")] });
+    h.app.dmMode = "play";
+    await nextTick();
+    deck.dispatch({ type: "lock", locked: false });
+    expect(deck.snapshot.value.locked).toBe(false);
+    h.app.dmMode = "prep";
+    await nextTick();
+    h.app.dmMode = "play";
+    await nextTick();
+    expect(deck.snapshot.value.locked).toBe(true);
+  });
+
+  it("a lock chosen in prep holds", () => {
+    const deck = boot({ pads: [pad("a")] });
+    deck.dispatch({ type: "lock", locked: true });
+    expect(deck.snapshot.value.locked).toBe(true);
+  });
+
+  const keepable = () => {
+    h.data.music.value = { sourceId: "t", label: "Fog", kind: "location", slot: "music", target: "sound:g" };
+    return boot({ pads: [], sounds: [sound("g", "music")] });
+  };
+
+  // Fails if Keep ignored the lock: a stray tap while locked would add a pad.
+  it("refuses Keep while locked, with a toast, and allows it unlocked", () => {
+    const deck = keepable();
+    playing("g");
+    deck.dispatch({ type: "lock", locked: true });
+    deck.dispatch({ type: "keep", lane: 0, row: 0 });
+    expect(h.createPad).not.toHaveBeenCalled();
+    expect(h.toastInfo).toHaveBeenCalledWith("Unlock the deck to keep it");
+    deck.dispatch({ type: "lock", locked: false });
+    deck.dispatch({ type: "keep", lane: 0, row: 0 });
+    expect(h.createPad).toHaveBeenCalledTimes(1);
+  });
+
+  // Fails if the Edit tool opened the editor on a locked deck without unlocking it: the quick editor would sit over a frozen layout.
+  it("the Edit tool on a locked deck unlocks it and asks to edit that pad", () => {
+    const deck = boot({ pads: [pad("a")] });
+    deck.dispatch({ type: "lock", locked: true });
+    deck.dispatch({ type: "tool", tool: "edit", phase: "toggle" });
+    press(deck);
+    expect(deck.snapshot.value.locked).toBe(false);
+    expect(deck.editRequest.value).toEqual({ padId: "a" });
+  });
+
+  // Fails if a guard crept into press: the DM could not play during a session.
+  it("pads still play while locked", () => {
+    const deck = boot({ pads: [pad("a")] });
+    deck.dispatch({ type: "lock", locked: true });
+    press(deck);
+    expect(h.store.play).toHaveBeenCalled();
+  });
+});
+
+describe("the mode word", () => {
+  it("is read from the effective mode and loop of the pad, guests included", () => {
+    const deck = boot({
+      pads: [
+        pad("loop", { lane: 0, loop: true, launch_mode: "toggle" }),
+        pad("through", { lane: 1, loop: false, launch_mode: "toggle" }),
+        pad("once", { lane: 2 }),
+        pad("repeat", { lane: 3, launch_mode: "repeat" }),
+      ],
+    });
+    expect([0, 1, 2, 3].map((lane) => cell(deck, lane).modeWord)).toEqual(["Loops", "Plays through", "Once", "Repeats"]);
+  });
+});
+
+describe("scene and playlist faces", () => {
+  // Fails if a generator layer were drawn as a bed (or the other way round): "N of M fire at random" would lie.
+  it("a scene lists its layers in order, random for a generator, and nothing until its tracks load", () => {
+    const deck = boot({ pads: [pad("sc", { playlist_id: "pl" }, [])], sounds: [], playlists: [playlist("pl", "ambient")] });
+    expect(cell(deck).sceneLayers).toBeNull();
+    h.data.byPlaylist.value = new Map([
+      ["pl", [{ ...(track("pl", "a") as object), is_generator: false }, { ...(track("pl", "b") as object), is_generator: true }]],
+    ]);
+    expect(cell(deck).sceneLayers).toEqual(["loop", "random"]);
+  });
+
+  it("a sound pad and a playlist pad have no scene layers", () => {
+    h.data.byPlaylist.value = new Map([["mp", [track("mp", "a")]]]);
+    const deck = boot({
+      pads: [pad("s"), pad("m", { playlist_id: "mp", lane: 1 }, [])],
+      playlists: [playlist("mp", "music")],
+    });
+    expect(cell(deck, 0).sceneLayers).toBeNull();
+    expect(cell(deck, 1).sceneLayers).toBeNull();
+  });
+
+  // Fails if the name came from any running playlist rather than this pad's.
+  it("a playlist pad names the current track only while its own playlist is the running one", () => {
+    const deck = boot({
+      pads: [pad("m", { playlist_id: "mp", lane: 0 }, []), pad("o", { playlist_id: "other", lane: 1 }, [])],
+      sounds: [],
+      playlists: [playlist("mp", "music"), playlist("other", "music")],
+    });
+    expect(cell(deck, 0).trackName).toBeNull();
+    h.store.activeMusicPlaylist = { playlistId: "mp", trackSoundIds: ["a", "b"], currentIndex: 1, paused: false, soundNames: { a: "Dawn", b: "Dusk" } };
+    expect(cell(deck, 0).trackName).toBe("Dusk");
+    expect(cell(deck, 1).trackName).toBeNull();
+  });
+
+  it("nextTrack skips only when it is that pad's playlist that plays", () => {
+    const deck = boot({
+      pads: [pad("m", { playlist_id: "mp", lane: 0 }, []), pad("o", { playlist_id: "other", lane: 1 }, [])],
+      sounds: [],
+      playlists: [playlist("mp", "music"), playlist("other", "music")],
+    });
+    h.store.activeMusicPlaylist = { playlistId: "mp", trackSoundIds: ["a", "b"], currentIndex: 0, paused: false, soundNames: {} };
+    deck.dispatch({ type: "nextTrack", lane: 1, row: 0 });
+    expect(h.store.musicPlaylistNext).not.toHaveBeenCalled();
+    deck.dispatch({ type: "nextTrack", lane: 0, row: 0 });
+    expect(h.store.musicPlaylistNext).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("saved effect and volume at play", () => {
+  // Fails if a press left the effect the sound last had (soundEffects persists per sound): last night's "through_door" would colour today's press.
+  it("a sound pad plays with its saved effect, and 'none' when it has none", () => {
+    const deck = boot({ pads: [pad("a", { effect: "through_door" }), pad("b", { lane: 1 })] });
+    press(deck, 0);
+    expect(h.store.setEffect).toHaveBeenCalledWith("a", "https://x.test/a.mp3", "through_door", "effects");
+    press(deck, 1);
+    expect(h.store.setEffect).toHaveBeenLastCalledWith("b", "https://x.test/b.mp3", "none", "effects");
+  });
+
+  it("a scene and a playlist pad start with the pad's volume and effect", () => {
+    h.data.byPlaylist.value = new Map([
+      ["sc", [track("sc", "a")]],
+      ["mp", [track("mp", "b")]],
+    ]);
+    const deck = boot({
+      pads: [
+        pad("s", { playlist_id: "sc", lane: 0, volume: 0.4, effect: "cave" }, []),
+        pad("m", { playlist_id: "mp", lane: 1, volume: 0.6, effect: "underwater" }, []),
+      ],
+      sounds: [],
+      playlists: [playlist("sc", "ambient"), playlist("mp", "music")],
+    });
+    press(deck, 0);
+    press(deck, 1);
+    expect(h.store.playAmbientPlaylist).toHaveBeenCalledWith(expect.anything(), expect.anything(), { level: 0.4, effect: "cave" });
+    expect(h.store.playMusicPlaylist).toHaveBeenCalledWith(expect.anything(), expect.anything(), { volume: 0.6, effect: "underwater" });
+  });
+});
+
+describe("live mix against saved", () => {
+  const live = (volume: number) => playing("a", { volume });
+
+  // Fails if a fader move in the mix did not show on the pad.
+  it("a mixer change to the audible take lights the dot; an unchanged pad does not", () => {
+    const deck = boot({ pads: [pad("a")] });
+    expect(cell(deck).mixDiffers).toBe(false);
+    live(0.8);
+    expect(cell(deck).mixDiffers).toBe(false);
+    live(0.5);
+    expect(cell(deck).mixDiffers).toBe(true);
+  });
+
+  // Fails if velocity or vary were folded into the volume: every hard press would claim the mix changed.
+  it("a press with velocity does not light the dot", () => {
+    const deck = boot({ pads: [pad("a", { velocity: true })] });
+    h.store.play.mockImplementation((id: string) => playing(id, { volume: 0.8 }));
+    press(deck, 0, 0, 0.3);
+    expect(h.store.play.mock.calls[0][4]).toMatchObject({ gain: expect.any(Number) });
+    expect(cell(deck).mixDiffers).toBe(false);
+  });
+
+  it("a live effect that differs from the saved one lights the dot", () => {
+    const deck = boot({ pads: [pad("a")] });
+    live(0.8);
+    h.store.soundEffects["a"] = "through_door";
+    expect(cell(deck).mixDiffers).toBe(true);
+  });
+
+  // Fails if a pad lit only because its sound is a running scene's layer compared that layer's level with its own
+  // volume: a dot appeared on the pad, and Keep would have saved the scene's layer level as the pad's (seen live, 8 Dec).
+  it("a take sounding as a scene layer or a playlist track is not the pad's mix", () => {
+    const deck = boot({ pads: [pad("a")] });
+    live(0.3);
+    h.store.activeAmbientPlaylists = [{ playlistId: "sc", soundIds: ["a"], paused: false, level: 1, effect: "none" }];
+    expect(cell(deck).mixDiffers).toBe(false);
+    expect(deck.liveMix("a")).toBeNull();
+    h.store.activeAmbientPlaylists = [];
+    h.store.activeMusicPlaylist = { playlistId: "mp", trackSoundIds: ["a"], currentIndex: 0, paused: false, soundNames: {}, volume: 1, effect: "none" };
+    expect(deck.liveMix("a")).toBeNull();
+    h.store.activeMusicPlaylist = null;
+    expect(cell(deck).mixDiffers).toBe(true);
+  });
+
+  it("a silent pad never differs", () => {
+    const deck = boot({ pads: [pad("a")] });
+    h.store.soundEffects["a"] = "through_door";
+    expect(cell(deck).mixDiffers).toBe(false);
+  });
+
+  it("reads a running scene and playlist from their own level and effect", () => {
+    const deck = boot({
+      pads: [pad("s", { playlist_id: "sc", lane: 0, volume: 0.5 }, []), pad("m", { playlist_id: "mp", lane: 1, volume: 0.5 }, [])],
+      sounds: [],
+      playlists: [playlist("sc", "ambient"), playlist("mp", "music")],
+    });
+    h.store.activeAmbientPlaylists = [{ playlistId: "sc", soundIds: ["x"], paused: false, level: 0.5, effect: "none" }];
+    h.store.activeMusicPlaylist = { playlistId: "mp", trackSoundIds: ["y"], currentIndex: 0, paused: false, soundNames: {}, volume: 0.9, effect: "none" };
+    expect(cell(deck, 0).mixDiffers).toBe(false);
+    expect(cell(deck, 1).mixDiffers).toBe(true);
+    expect(deck.liveMix("m")).toEqual({ volume: 0.9, effect: "none" });
+    expect(deck.liveMix("nope")).toBeNull();
+  });
+
+  it("applyPadMix moves what plays and writes nothing to the pad", () => {
+    const deck = boot({ pads: [pad("a")] });
+    live(0.8);
+    deck.applyPadMix("a", { volume: 0.3, effect: "cave" });
+    expect(h.store.setVolume).toHaveBeenCalledWith("a", 0.3);
+    expect(h.store.setEffect).toHaveBeenCalledWith("a", "https://x.test/a.mp3", "cave", "effects");
+    expect(h.updatePad).not.toHaveBeenCalled();
+  });
+
+  // Fails if Keep wrote only the volume, or wrote "none" instead of null (the column means "as recorded").
+  it("keepMix writes the live volume and effect, 'none' as null, and the dot clears at once and after read-back", async () => {
+    const deck = boot({ pads: [pad("a")] });
+    live(64 / 127);
+    h.store.soundEffects["a"] = "through_door";
+    expect(cell(deck).mixDiffers).toBe(true);
+    deck.dispatch({ type: "keepMix", padId: "a" });
+    expect(h.updatePad.mock.calls[0][0]).toEqual({ id: "a", patch: { volume: 64 / 127, effect: "through_door" } });
+    h.store.soundEffects["a"] = "none";
+    deck.dispatch({ type: "keepMix", padId: "a" });
+    expect(h.updatePad.mock.calls[1][0].patch.effect).toBeNull();
+    expect(cell(deck).volume).toBe(64 / 127);
+    (h.updatePad.mock.calls[1][1] as { onSuccess: () => void }).onSuccess();
+    h.data.pads.value = [pad("a", { volume: Math.fround(64 / 127) })];
+    await nextTick();
+    expect(cell(deck).mixDiffers).toBe(false);
+  });
+
+  it("keepMix on a silent pad writes nothing", () => {
+    const deck = boot({ pads: [pad("a")] });
+    deck.dispatch({ type: "keepMix", padId: "a" });
+    expect(h.updatePad).not.toHaveBeenCalled();
   });
 });

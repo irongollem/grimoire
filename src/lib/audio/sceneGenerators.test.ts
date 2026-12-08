@@ -15,6 +15,7 @@ function makeEngine() {
     setSoundTrim: vi.fn(),
     setPan: vi.fn(),
     setSoundVolume: vi.fn(),
+    setEffect: vi.fn(),
   };
 }
 
@@ -215,5 +216,49 @@ describe("createSceneGeneratorPool", () => {
 
     vi.advanceTimersByTime(5_000);
     expect(audio.play).toHaveBeenCalledTimes(1);
+  });
+
+  describe("fireNow", () => {
+    it("fires exactly one one-shot immediately for a running generator, and the schedule moves to a fresh interval", () => {
+      const { pool, audio, config } = setup();
+      pool.start(config);
+      vi.advanceTimersByTime(10_000);
+      pool.fireNow("drip");
+      expect(audio.play).toHaveBeenCalledTimes(1);
+      // The original firing (due at 15s) must not also land: 5s later is silent.
+      vi.advanceTimersByTime(5_000);
+      expect(audio.play).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(10_000);
+      expect(audio.play).toHaveBeenCalledTimes(2);
+    });
+
+    it("refuses an unknown id", () => {
+      const { pool, audio } = setup();
+      expect(pool.fireNow("nope")).toBe(false);
+      expect(audio.play).not.toHaveBeenCalled();
+    });
+
+    it("refuses a paused generator rather than restarting a scene the DM paused", () => {
+      const { pool, audio, config } = setup();
+      pool.start(config);
+      pool.pause(["drip"]);
+      expect(pool.fireNow("drip")).toBe(false);
+      vi.advanceTimersByTime(60_000);
+      expect(audio.play).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("effect", () => {
+    it("every firing is put through the layer's effect, and none is applied for none", () => {
+      const { pool, engine, config } = setup();
+      pool.start({ ...config, effect: "cave" });
+      vi.advanceTimersByTime(15_000);
+      expect(engine.setEffect).toHaveBeenCalledWith("drip", "cave");
+      expect(pool.setEffect("drip", "none")).toBe(true);
+      engine.setEffect.mockClear();
+      vi.advanceTimersByTime(15_000);
+      expect(engine.setEffect).not.toHaveBeenCalled();
+      expect(pool.setEffect("nope", "cave")).toBe(false);
+    });
   });
 });

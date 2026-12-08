@@ -8,8 +8,9 @@ import { placeGuests, targetId, type GuestTrigger, type PlacedGuest } from "@/li
 import {
   effectiveLaunchMode,
   emptyDeckCell,
-  isDefaultLaunchMode,
   laneCategory,
+  mixDiffers,
+  modeWordOf,
   padArt,
   rowsForPage,
   keyRowFor,
@@ -21,6 +22,7 @@ import {
   type DeckCellView,
   type DeckLaneView,
   type DeckPadKind,
+  type DeckSceneLayer,
   type DeckLight,
   type DeckSnapshot,
   type DeckTool,
@@ -46,6 +48,8 @@ export interface DeckSnapshotState {
   lockedTool: Readonly<Ref<DeckTool>>;
   /** The row a screen last said was in view; the snapshot keeps it on the page. */
   rowInView: Readonly<Ref<number>>;
+  /** Locked for play (a session is running, or the DM chose). */
+  locked: Readonly<Ref<boolean>>;
 }
 
 export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnapshot> {
@@ -55,7 +59,7 @@ export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnaps
   const { pages, activePage, pagePads, byPlaylist, soundsById, playlistsById } = state.resolved;
   const { musicTrigger, ambientTriggers } = useActiveAudioTriggers();
   const { cursors, heldPadIds, fadingIds, hushOn, currentTool, lockedTool, rowInView } = state;
-  const { isAudible, padLoops, blockedFor, isSoloed, progressOf, volumeOf, nextSound } = state.readout;
+  const { isAudible, padLoops, blockedFor, isSoloed, progressOf, volumeOf, nextSound, liveMixOf } = state.readout;
 
   function lightOf(info: DeckPadInfo, audible: boolean, loop: boolean, blocked: string | null, soloed: boolean): DeckLight {
     if (heldPadIds.value.has(info.pad.id)) return "held";
@@ -94,6 +98,23 @@ export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnaps
     return byPlaylist.value?.get(info.playlist.id)?.length ?? null;
   }
 
+  /** A scene's layers in order, once its tracks have loaded. */
+  function sceneLayersOf(info: DeckPadInfo): readonly DeckSceneLayer[] | null {
+    if (info.kind !== "scene" || !info.playlist) return null;
+    const tracks = byPlaylist.value?.get(info.playlist.id);
+    if (tracks === undefined) return null;
+    return tracks.map((t): DeckSceneLayer => (t.is_generator ? "random" : "loop"));
+  }
+
+  /** The track a playlist pad is on while it is the running music playlist. */
+  function trackNameOf(info: DeckPadInfo): string | null {
+    if (info.kind !== "playlist" || !info.playlist) return null;
+    const music = store.activeMusicPlaylist;
+    if (!music || music.playlistId !== info.playlist.id) return null;
+    const id = music.trackSoundIds[music.currentIndex];
+    const name = id === undefined ? undefined : music.soundNames[id];
+    return name === undefined ? null : name;
+  }
 
   function cellOf(info: DeckPadInfo, keyRow: number): DeckCellView {
     const { pad } = info;
@@ -115,7 +136,7 @@ export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnaps
       light: lightOf(info, audible, loop, blocked, soloed),
       loop,
       mode: effectiveLaunchMode(pad, info.category, info.kind),
-      modeIsDefault: isDefaultLaunchMode(pad, info.category, info.kind),
+      modeWord: modeWordOf(effectiveLaunchMode(pad, info.category, info.kind), loop),
       takes: info.kind === "sound" ? pad.takes.length : 0,
       nextTake: count > 0 ? (cursor === undefined ? 0 : cursor) % count : 0,
       progress: progressOf(info),
@@ -124,6 +145,9 @@ export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnaps
       blockedReason: blocked,
       art: artOf(info),
       count: countOf(info),
+      sceneLayers: sceneLayersOf(info),
+      trackName: trackNameOf(info),
+      mixDiffers: mixDiffers({ volume: volumeOf(pad), effect: pad.effect }, liveMixOf(info)),
       meta: metaOf(info),
       keyLabel: rowKey(pad.lane, pad.grid_row, keyRow),
     };
@@ -201,7 +225,7 @@ export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnaps
       light,
       loop,
       mode: "toggle",
-      modeIsDefault: true,
+      modeWord: modeWordOf("toggle", loop),
       volume: 1,
       soloed,
       meta: `From ${guest.label}`,
@@ -253,6 +277,7 @@ export function useDeckSnapshot(state: DeckSnapshotState): ComputedRef<DeckSnaps
       paused: store.isPausedAll,
       audibleCount: store.activeAudioCount + (spotify.isPlaying ? 1 : 0),
       masterVolume: store.masterVolume,
+      locked: state.locked.value,
     };
   });
   return snapshot;

@@ -12,6 +12,7 @@ function snap(over: Partial<DeckSnapshot> = {}): DeckSnapshot {
       { id: "b", name: "B" },
     ],
     pageIndex: 0,
+    locked: false,
     lanes: [],
     rows: 1,
     keyRow: 0,

@@ -2,28 +2,27 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useStorage } from "@vueuse/core";
-import type { SoundCategory } from "@/types/sound.types";
 import type { DeckControls, DeckSize } from "@/lib/audio/deck/deckSurface";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 
+export type LibraryKind = "all" | "music" | "ambient" | "effects" | "scene" | "playlist";
+
 export const useSoundboardUiStore = defineStore("ui:soundboard", () => {
   // Soundboard UI state
-  const soundboardFilterCategory = ref<SoundCategory | "all">("all");
+  // The deck library's one filter row: what it lists. Tracks, Ambience and Effects are sounds by category, Scenes
+  // are ambient playlists, Playlists are music playlists.
+  const soundboardLibraryKind = ref<LibraryKind>("all");
   const soundboardSearchQuery = ref("");
   // null = "All" virtual tab; string = specific page ID
   const soundboardActivePage = ref<string | null>(null);
   const soundboardHasActiveFilters = computed(
-    () => soundboardFilterCategory.value !== "all" || soundboardSearchQuery.value !== "",
+    () => soundboardLibraryKind.value !== "all" || soundboardSearchQuery.value !== "",
   );
 
   function resetSoundboardFilters() {
-    soundboardFilterCategory.value = "all";
+    soundboardLibraryKind.value = "all";
     soundboardSearchQuery.value = "";
   }
-
-  // The mixer drawer — same pattern as the campaign chat: in-flow, pushes the
-  // board left while open. Session-scoped like chatOpen, not persisted.
-  const soundboardMixerOpen = ref(false);
 
   // The Add Sound dialog, mounted app-wide in DefaultLayout so the board and the deck library open the same one.
   // A new sound lands in the library; a pad puts it on a page.
@@ -93,12 +92,11 @@ export const useSoundboardUiStore = defineStore("ui:soundboard", () => {
   return {
     isStarterSceneOfferDismissed,
     dismissStarterSceneOffer,
-    soundboardFilterCategory,
+    soundboardLibraryKind,
     soundboardSearchQuery,
     soundboardActivePage,
     soundboardHasActiveFilters,
     resetSoundboardFilters,
-    soundboardMixerOpen,
     addSoundDialogOpen,
     soundboardSettingsOpen,
     deckSize,
