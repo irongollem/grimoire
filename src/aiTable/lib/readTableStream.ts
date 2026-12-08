@@ -59,6 +59,7 @@ export function parseTableEvent(raw: unknown): TableEvent | null {
       return {
         type: "session",
         sessionId: raw.sessionId,
+        ...(typeof raw.placeId === "string" && raw.placeId !== "" ? { placeId: raw.placeId } : {}),
         ...(isRecord(c) && typeof c.id === "string" && typeof c.name === "string" ? { character: { id: c.id, name: c.name } } : {}),
       };
     }

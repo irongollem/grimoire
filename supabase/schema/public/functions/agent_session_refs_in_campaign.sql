@@ -9,13 +9,6 @@ CREATE FUNCTION public.agent_session_refs_in_campaign() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 begin
-  if new.scene_location_id is not null and not exists (
-    select 1 from public.locations l where l.id = new.scene_location_id and l.campaign_id = new.campaign_id
-  ) then
-    raise exception using
-      errcode = '23514',
-      message = 'agent_sessions.scene_location_id must be a place of the conversation''s campaign';
-  end if;
   if new.campaign_session_id is not null and not exists (
     select 1 from public.campaign_sessions s where s.id = new.campaign_session_id and s.campaign_id = new.campaign_id
   ) then

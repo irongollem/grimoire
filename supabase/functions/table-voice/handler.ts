@@ -227,6 +227,11 @@ function speakUnderHold(
   return answered;
 }
 
+/** The fewest words a narrated stretch has before the storyteller cue goes with it (see the cue in `speakLine`). */
+export const NARRATOR_CUE_MIN_WORDS = 15;
+
+const wordsIn = (text: string): number => text.split(/\s+/).filter((w) => w !== "").length;
+
 /** The speech service's refusal as the page reads it, or the stream it opened. */
 async function openSpeech(open: () => Promise<ReadableStream<Uint8Array>>): Promise<ReadableStream<Uint8Array> | Response> {
   try {
@@ -506,8 +511,11 @@ export async function speakLine(input: {
   const rate = await deps.loadRate(voice.service);
   if (rate === null) return jsonError(503, "metering_unavailable", VOICE_MESSAGES.unpriced);
   // Narration carries no cue of its own; on ElevenLabs, which acts on one, the Narrator tells as a storyteller
-  // (the maintainer's ear: "significantly better"). The cue is sent, so it is counted like the words.
-  const how = line.role === "narrator" && voice.service === "elevenlabs" ? NARRATOR_CUE : line.how;
+  // (the maintainer's ear: "significantly better"). The cue is sent, so it is counted like the words. Only on a
+  // stretch long enough to carry it: measured 8 Dec 2026 (#1427) on eleven_v4_turbo, a cued stretch of four or five
+  // words came back said twice or three times, or stuttered, while an 18-word one was faithful; bare, the short ones
+  // were said once. Narration is voiced stretch by stretch as it streams, so short stretches are common.
+  const how = line.role === "narrator" && voice.service === "elevenlabs" ? (wordsIn(said) >= NARRATOR_CUE_MIN_WORDS ? NARRATOR_CUE : null) : line.how;
   const chars = speechChars(said, how);
   const credits = creditsForSpeech(chars, rate.usdPerMillionChars, rate.calibration);
   const reason: VoiceReason = familiar ? "ask_voice" : "table_voice";

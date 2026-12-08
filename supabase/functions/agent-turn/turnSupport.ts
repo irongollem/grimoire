@@ -15,6 +15,7 @@ import { playerCharacterSection, type PlayerCharacter } from "../_shared/agent/p
 import { rulesetLabelFor, soloTableSystem } from "../_shared/agent/soloTablePrompt.ts";
 import type { DatePoint } from "../_shared/npcAge.ts";
 import { NO_QUESTS, pressureIsSpent, pressureTick, questsSection, type QuestMove, type QuestsInPlay } from "../_shared/agent/quests.ts";
+import { hooksSection, type Hook } from "../_shared/agent/hooks.ts";
 import type { AgentTurnDeps, CampaignRow } from "./turnTypes.ts";
 
 /** What the screen does to one section of campaign text: keeps it or swaps it for the withheld line. */
@@ -120,6 +121,10 @@ export function stateFor(input: {
   memories?: readonly SceneMemory[];
   /** The played character's inventions waiting on a ruling; absent when none or nobody is played. */
   inventions?: readonly PendingInvention[];
+  /** The quests nobody has begun (`hooks.ts`); absent when there are none or they could not be read. */
+  hooks?: readonly Hook[];
+  /** The ruling to let a character offer one of the hooks (`hookNudge`), our own words; empty when the sitting is not quiet. */
+  hookNudge?: string;
   /** Applied to each section built from campaign rows; a section that says only our own "nothing here" line is not passed through it. */
   through?: SectionFilter;
 }): string {
@@ -139,7 +144,11 @@ export function stateFor(input: {
   const memories = memoriesSection(input.memories ?? []);
   const inventions = inventionsSection(input.inventions ?? []);
   const optional = (text: string) => (text === "" ? [] : [through(text)]);
-  return [rows(sceneSection(input.scene), sceneSection(null)), ...optional(today), ...optional(site), ...optional(memories), ...optional(inventions), ...companions, ...sky, ...(fights === "" ? [] : [through(fights)]), ...carried, ...handouts, rows(questsSection(input.quests ?? NO_QUESTS), questsSection(NO_QUESTS)), ...(canon === "" ? [] : [through(canon)]), rows(recordSection(input.record), recordSection([]))].join("\n\n");
+  // With the quests unread `take_up_quest` is not offered (`turnTools.ts`), so no Hook is shown that tells the narrator to call it.
+  const hooks = hooksSection(input.quests === null ? [] : (input.hooks ?? []));
+  // The ruling is our own sentence, not campaign text: it is not screened.
+  const nudge = input.hookNudge === undefined || input.hookNudge === "" ? [] : [input.hookNudge];
+  return [rows(sceneSection(input.scene), sceneSection(null)), ...optional(today), ...optional(site), ...optional(memories), ...optional(inventions), ...companions, ...sky, ...(fights === "" ? [] : [through(fights)]), ...carried, ...handouts, rows(questsSection(input.quests ?? NO_QUESTS), questsSection(NO_QUESTS)), ...optional(hooks), ...nudge, ...(canon === "" ? [] : [through(canon)]), rows(recordSection(input.record), recordSection([]))].join("\n\n");
 }
 
 /** What is marked true of the party's place and its rooms. A read that fails is no state: the turn still runs. */
@@ -188,6 +197,16 @@ export async function fightsOf(
   } catch (error) {
     console.error("agent-turn: loading the fights failed:", error);
     return null;
+  }
+}
+
+/** The quests nobody has begun. A read that fails is no hooks: the turn still runs, with nothing to offer and no tool to take one up. */
+export async function hooksOf(deps: AgentTurnDeps, campaignId: string, placeId: string | null): Promise<Hook[]> {
+  try {
+    return await deps.loadHooks(campaignId, placeId);
+  } catch (error) {
+    console.error("agent-turn: reading the hooks failed:", error);
+    return [];
   }
 }
 

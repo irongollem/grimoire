@@ -102,52 +102,40 @@ describe("writePlaceMap", () => {
 });
 
 describe("placeHasMap", () => {
-  type Row = { id: string; parent_id: string | null; map_url: string | null; map_layer_url: string | null; plan_size: unknown; source_map_id: string | null };
-  const row = (id: string, parent: string | null, over: Partial<Row> = {}): Row => ({ id, parent_id: parent, map_url: null, map_layer_url: null, plan_size: null, source_map_id: null, ...over });
-  /** Answers each place by id, and only within the campaign asked. */
-  const reads: string[] = [];
-  const fake = (rows: Row[]) => ({
-    from: () => ({
-      select: () => ({
-        eq: (_c: string, id: string) => ({
-          eq: (_k: string, campaign: string) => ({
-            maybeSingle: async () => (reads.push(id), { data: campaign === CAMPAIGN ? (rows.find((r) => r.id === id) ?? null) : null, error: null }),
-          }),
-        }),
-      }),
-    }),
-  }) as unknown as SupabaseClient;
+  const fake = (locations: Array<Record<string, unknown>>, regions: Array<Record<string, unknown>> = []) => {
+    const world = createSupabaseFake();
+    world.seed("locations", locations.map((l) => ({ campaign_id: CAMPAIGN, parent_id: null, map_url: null, map_layer_url: null, plan_size: null, source_map_id: null, ...l })));
+    world.seed("location_map_regions", regions);
+    return world.client as unknown as SupabaseClient;
+  };
+  const traced = { site_location_id: "site", region_role: "space", space_location_id: "room" };
 
   // Bug caught: only the place's own row read, so a room of a mapped dungeon was offered a second map.
-  it("finds a map on a place above, and on the place itself", async () => {
-    expect(await placeHasMap(fake([row("room", "site"), row("site", null, { map_url: "u" })]), CAMPAIGN, "room")).toBe(true);
-    expect(await placeHasMap(fake([row("room", null, { map_layer_url: "u" })]), CAMPAIGN, "room")).toBe(true);
-    expect(await placeHasMap(fake([row("room", null, { plan_size: { cols: 4, rows: 4 } })]), CAMPAIGN, "room")).toBe(true);
+  it("finds a map on the place itself and on the site that traces it as a room", async () => {
+    expect(await placeHasMap(fake([{ id: "room", parent_id: "site" }, { id: "site", map_url: "u" }], [traced]), CAMPAIGN, "room")).toBe(true);
+    expect(await placeHasMap(fake([{ id: "room", map_layer_url: "u" }]), CAMPAIGN, "room")).toBe(true);
+    expect(await placeHasMap(fake([{ id: "room", plan_size: { cols: 4, rows: 4 } }]), CAMPAIGN, "room")).toBe(true);
+  });
+
+  // Bug caught (#1419): a tavern in a mapped city read as mapped through its parent, so it was never offered a map of its own.
+  it("does not count a mapped ancestor that does not trace the place", async () => {
+    expect(await placeHasMap(fake([{ id: "tavern", parent_id: "city" }, { id: "city", map_url: "u" }]), CAMPAIGN, "tavern")).toBe(false);
+  });
+
+  // Bug caught: a site whose map traces the room but has no picture, drawing or grid counting as the room's map.
+  it("is false when the tracing site has no map layer", async () => {
+    expect(await placeHasMap(fake([{ id: "room" }, { id: "site" }], [traced]), CAMPAIGN, "room")).toBe(false);
   });
 
   // Bug caught (seen live on the demo inn, 24 Nov 2026): a place with a drawing bound and never published read as
   // mapless, so the narrator drew a map that make_place_map then refused.
   it("counts a drawing bound to the place itself as its map, published or not", async () => {
-    expect(await placeHasMap(fake([row("inn", null, { source_map_id: "drawing" })]), CAMPAIGN, "inn")).toBe(true);
+    expect(await placeHasMap(fake([{ id: "inn", source_map_id: "drawing" }]), CAMPAIGN, "inn")).toBe(true);
   });
 
-  // Bug caught: the walk going on up the tree after it found the map, one read of the database per ancestor for nothing.
-  it("stops reading at the first place that has a map", async () => {
-    reads.length = 0;
-    await placeHasMap(fake([row("room", "site"), row("site", "top", { map_url: "u" }), row("top", null)]), CAMPAIGN, "room");
-    expect(reads).toEqual(["room", "site"]);
-  });
-
-  // Bug caught: a mapless chain read as mapped, or a parent loop hanging the read.
-  it("is false for a chain with no map, and ends on a parent loop", async () => {
-    expect(await placeHasMap(fake([row("room", "site"), row("site", null)]), CAMPAIGN, "room")).toBe(false);
-    expect(await placeHasMap(fake([row("a", "b"), row("b", "a")]), CAMPAIGN, "a")).toBe(false);
-  });
-
-  // Bug caught: an ancestor beyond the step limit read as the map (a mistake in the data is not a map).
-  it("stops looking after six steps above", async () => {
-    const chain = Array.from({ length: 9 }, (_, i) => row(`p${i}`, i < 8 ? `p${i + 1}` : null, i === 8 ? { map_url: "u" } : {}));
-    expect(await placeHasMap(fake(chain), CAMPAIGN, "p0")).toBe(false);
+  // Bug caught: a place of another campaign, named by the model, read as the map.
+  it("reads nothing outside the campaign", async () => {
+    expect(await placeHasMap(fake([{ id: "far", campaign_id: "other", map_url: "u" }]), CAMPAIGN, "far")).toBe(false);
   });
 });
 

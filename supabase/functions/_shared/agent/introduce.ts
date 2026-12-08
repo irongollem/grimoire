@@ -10,12 +10,16 @@
 //   1. Never a second record for someone who has one: the name is checked against the campaign first.
 //   2. The record is made when the turn is kept, like every other write of a turn.
 //   3. Few and small: at most two a turn, a name and a few sentences. The DM fills in the rest, or deletes it.
-//   4. A record the table itself made can be brought up to date the same way (the player says who their old
+//   4. (#1419 story 4b) The first new person of a sitting is made only after the player has been asked whether they
+//      want to leave the prepared material (`offPrepDecision`), unless the player named them themselves.
+//   5. A record the table itself made can be brought up to date the same way (the player says who their old
 //      master really was, and the narrator accepts it). A record the DM wrote, or has edited, is never touched.
 //
 // Pure: no I/O.
 
 import type { AgentTool } from "./types.ts";
+import { isRecord } from "./parse.ts";
+import type { StoredTurn } from "./transcript.ts";
 
 export const INTRODUCE_TOOL_NAME = "introduce";
 export const INTRODUCTIONS_PER_TURN = 2;
@@ -93,4 +97,56 @@ export function introducedText(intro: Introduction): string {
     `When this turn is kept, ${intro.name} gets a record${intro.known ? " the player's character knows of" : ", hidden from the player"}. ` +
     "Find them with search from the next turn on. Go on with the story."
   );
+}
+
+/**
+ * The sentence the narrator says before the party goes beyond what the campaign has prepared: for a new person
+ * (`offPrepDecision`) and for a place the campaign has no record of (the narrator's rule). One constant, so the gate
+ * and the prompt cannot drift apart.
+ */
+export const OFF_PREP_SENTENCE = "You are wandering off the prepared material; we cannot vouch for what lies beyond it. Venture forth?";
+
+const squash = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+const escapeForRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether `name` stands in `text` as whole words, in any case. */
+function mentions(text: string, name: string): boolean {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeForRegExp(squash(name))}(?![\\p{L}\\p{N}])`, "iu").test(squash(text));
+}
+
+/** What the player typed in a stored row: nothing for a row that is not the player's own words (a tool result, the narrator's). */
+function playerWords(row: StoredTurn): string[] {
+  if (!Array.isArray(row.blocks)) return [];
+  return row.blocks.flatMap((b) => (isRecord(b) && b.type === "text" && isRecord(b.player) && typeof b.player.text === "string" ? [b.player.text] : []));
+}
+
+export type OffPrep = { ok: true } | { ok: false; error: string };
+
+/**
+ * Whether the narrator may make a new person now. Refused until, earlier in this sitting, a narrator message held
+ * `OFF_PREP_SENTENCE` and a message of the player's came after it, once that is so it stays so for the sitting.
+ * Never refused when the name stands in one of the player's own messages (this turn's included): the player brought
+ * that person in themselves, and the exemption is for that name alone, it does not open the gate for others.
+ */
+export function offPrepDecision(input: { name: string; stored: readonly StoredTurn[]; playerMessage: string }): OffPrep {
+  const rows = [...input.stored].sort((a, b) => a.seq - b.seq);
+  const said = [...rows.flatMap(playerWords), input.playerMessage];
+  if (said.some((text) => mentions(text, input.name))) return { ok: true };
+  let asked = false;
+  for (const row of rows) {
+    if (asked && playerWords(row).length > 0) return { ok: true };
+    if (row.role === "assistant" && Array.isArray(row.blocks)) {
+      for (const b of row.blocks) if (isRecord(b) && b.type === "text" && typeof b.text === "string" && squash(b.text).includes(OFF_PREP_SENTENCE)) asked = true;
+    }
+  }
+  // The turn's own message comes after everything stored: it is the answer to a question the last stored turn asked.
+  if (asked && input.playerMessage.trim() !== "") return { ok: true };
+  return {
+    ok: false,
+    error:
+      `${input.name} is not on record and the player has not agreed to leave the prepared material, so no record was made. ` +
+      `Say this sentence to the player, exactly and without quotation marks, and stop for their answer:\n${OFF_PREP_SENTENCE}\n` +
+      "Introduce them in a later reply, after the player has answered.",
+  };
 }

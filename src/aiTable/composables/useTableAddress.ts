@@ -24,7 +24,9 @@ export function useTableAddress() {
   const newPlaceId = ref<string | null>(queryText("place"));
   // The stored conversation to draw. Never the id this screen created itself: that story is already on the page.
   const historyId = ref<string | null>(openedId());
-  const sceneId = ref<string | null>(newPlaceId.value);
+  // The place a new sitting was opened with, shown until its first turn has put it on the campaign: where the party
+  // stands is `campaigns.current_location_id`, never a sitting's, so this is only a preview and ends at the first turn.
+  const startPlaceId = ref<string | null>(openedId() === null ? newPlaceId.value : null);
 
   // A new sitting is about someone: with nobody chosen there is nothing to begin, so it goes back to choosing.
   function backToChoosing(): void {
@@ -37,9 +39,9 @@ export function useTableAddress() {
     historyId.value = openedId();
     newCharacterId.value = queryText("character");
     newPlaceId.value = queryText("place");
-    sceneId.value = newPlaceId.value;
+    startPlaceId.value = openedId() === null ? newPlaceId.value : null;
     backToChoosing();
   }
 
-  return { param, openedId, newCharacterId, newPlaceId, historyId, sceneId, reread };
+  return { param, openedId, newCharacterId, newPlaceId, historyId, startPlaceId, reread };
 }

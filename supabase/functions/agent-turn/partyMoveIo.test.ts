@@ -52,6 +52,13 @@ describe("the party's arrival writes", () => {
     expect(rpcs(fake)).toEqual([]);
   });
 
+  // Bug caught (#1419): a building under a mapped site that does not trace it seated on the site's grid by walking up the tree.
+  it("does not seat a place the mapped site above it does not trace", async () => {
+    const fake = world();
+    await seatParty(client(fake), C, "cellar", ["a"]);
+    expect(fake.rows("campaigns")[0].explore_party).toBeNull();
+  });
+
   // Bug caught: a place of another campaign is read as the map (the caller's client is RLS-bound, but the id came from a model).
   it("does not follow a place of another campaign", async () => {
     const fake = world();

@@ -20,6 +20,7 @@ import type { LootHeld } from "../_shared/agent/encounterLoot.ts";
 import type { FightChange } from "../_shared/agent/fightChange.ts";
 import type { HazardRules, KeptHazard } from "../_shared/agent/hazard.ts";
 import type { Companion } from "../_shared/agent/companions.ts";
+import type { Acquaintance } from "../_shared/agent/acquaintance.ts";
 import type { KeyedLine } from "../_shared/agent/lineKey.ts";
 import type { HandsStore } from "./handsIo.ts";
 import type { Introduction } from "../_shared/agent/introduce.ts";
@@ -32,6 +33,7 @@ import type { SceneView } from "../_shared/agent/scene.ts";
 import type { RecordedFact, RecordKind } from "../_shared/agent/record.ts";
 import type { DatePoint } from "../_shared/npcAge.ts";
 import type { QuestMove, QuestsInPlay } from "../_shared/agent/quests.ts";
+import type { Hook } from "../_shared/agent/hooks.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
 import type { FightPlan, FightsInView } from "../_shared/agent/fight.ts";
 import type { Statless } from "./fightIo.ts";
@@ -65,7 +67,7 @@ export type { Refusal } from "../_shared/agent/conversation/gates.ts";
 
 /** What the browser hears. It never carries a tool's input or result: those can hold DM-only material. */
 export type AgentEvent =
-  | { type: "session"; sessionId: string; character?: { id: string; name: string } }
+  | { type: "session"; sessionId: string; character?: { id: string; name: string }; /** Where the campaign has the party as the turn begins, after any arrival the new sitting made: the place the server actually used. */ placeId?: string }
   | { type: "text"; delta: string }
   | { type: "tool_start"; name: string }
   | { type: "tool_end"; name: string; isError: boolean }
@@ -110,6 +112,8 @@ export interface CampaignRow {
   name: string;
   game_system: string | null;
   ai_enabled: boolean | null;
+  /** Where the party stands: `campaigns.current_location_id`, the one place the whole app reads (#1419). Null until it is set. */
+  current_location_id: string | null;
   /** How hard the narrator tells violence and horror (the DM's setting); the sexual-content rules have no setting. */
   table_violence: TableViolence;
   /** The campaign's date as its calendar names it; null when no date is set. Per-turn state, never standing text. */
@@ -129,8 +133,6 @@ export interface SessionRow {
   kind?: string;
   summary: string | null;
   summary_through_seq: number;
-  /** Where the party is; null until the narrator first calls go_to. */
-  scene_location_id: string | null;
   /** The play session this conversation is a sitting of; what the table writes into the campaign is stamped with it. */
   campaign_session_id: string | null;
   /** The quest clock this conversation ticks by one every kept turn; null when the scene is under no pressure. */
@@ -176,7 +178,6 @@ export interface AgentTurnDeps {
     campaignId: string;
     provider: string;
     model: string;
-    sceneLocationId: string | null;
     campaignSessionId: string | null;
     /** Whether the conversation started that session itself (see `SessionRow.opened_play_session`). */
     openedPlaySession: boolean;
@@ -273,6 +274,16 @@ export interface AgentTurnDeps {
     campaignSessionId: string | null;
   }): Promise<void>;
   /**
+   * Which characters already know which of these party members' names (`character_acquaintances`): the DM's prep and
+   * what earlier turns taught. Throws on a failed read.
+   */
+  loadAcquaintances(campaignId: string, partyMemberIds: readonly string[]): Promise<Acquaintance[]>;
+  /**
+   * Files names a character heard said this turn (#1419), after the turn itself was saved: an unsaved turn teaches
+   * nobody. `userId` is the campaign's owner, the DM, whose table it is. A pair already filed is left as it is.
+   */
+  saveAcquaintances(input: { campaignId: string; userId: string; pairs: readonly Acquaintance[] }): Promise<void>;
+  /**
    * Folds the oldest memories of these characters into their own summaries where a fold is due (#1021), and answers
    * what each model call used, for the caller to bill. One character's failure is logged and costs that fold only.
    */
@@ -294,11 +305,6 @@ export interface AgentTurnDeps {
   loadCharacter(campaignId: string, characterId: string): Promise<PlayerCharacter | null>;
   /** A place of THIS campaign with the people in it, as the narrator may know them. Null when it is not in the campaign. */
   loadScene(campaignId: string, locationId: string): Promise<SceneView | null>;
-  /**
-   * Moves the party: stores the place on the conversation and answers with the new scene. Null when the place is not
-   * in this campaign or the move could not be stored. It writes at once, outside the turn's own save.
-   */
-  setScene(sessionId: string, campaignId: string, locationId: string): Promise<SceneView | null>;
   /** The fights prepared at the party's place and the one this conversation started, as it stands. */
   loadFights(campaignId: string, locationId: string | null, fightEncounterId: string | null, pursuitEncounterId?: string | null): Promise<FightsInView>;
   /** Says which fight is on the party's heels, or (null) that nobody follows. */
@@ -382,13 +388,16 @@ export interface AgentTurnDeps {
    * party member or deity whose name holds it, or a story fact that mentions it. Answers with the candidates, as given.
    */
   knownNames(campaignId: string, candidates: string[]): Promise<string[]>;
+  /** The ids of every recorded character of this campaign whose place is this one: one read, uncapped (who hears a line, #1419). */
+  charactersAt(campaignId: string, placeId: string): Promise<string[]>;
   /**
-   * Puts characters where the party is. A character who just spoke to the party is evidently there, whatever
-   * their record said, and the next sitting must find them in the place it reads.
+   * Writes where characters are (`npcs.location_id`; null is nowhere), as the caller, at once: the `here` tool's
+   * write, and the place of the characters who come along with a move of the party (#1419). Who hears a line is read
+   * from it. Throws when it could not be written.
    */
-  placeCharacters(campaignId: string, locationId: string, characterIds: string[]): Promise<void>;
+  moveCharacters(campaignId: string, locationId: string | null, characterIds: string[]): Promise<void>;
   /**
-   * The party's arrival in a place the Narrator moved it to, in three writes the caller makes one by one, each as the
+   * The party's arrival in a place, in three writes the caller makes one by one (`arrival.ts`), each as the
    * caller (`partyMoveIo.ts`): the campaign's place (the arrival trigger marks the room explored), the room's squares
    * revealed on its map, and the party seated in the room on that map. Each throws when it could not be written.
    */
@@ -401,6 +410,8 @@ export interface AgentTurnDeps {
   discardFacts(campaignId: string, ids: string[]): Promise<void>;
   /** The quests running in the campaign, what the narrator may mark, and where the pressure clock stands. */
   loadQuests(campaignId: string, pressureClockId: string | null): Promise<QuestsInPlay>;
+  /** The quests nobody has begun, the nearest to the party's place first, at most a handful (`hooksIo.ts`). Throws on a failed read. */
+  loadHooks(campaignId: string, placeId: string | null): Promise<Hook[]>;
   /** What has become true of the party's place and its rooms (explored, cleared, looted, doors found or unlocked). Throws on a failed read. */
   loadSiteState(campaignId: string, locationId: string): Promise<SiteState>;
   /** The newest memories of the characters who are here, as the Narrator is shown them. Throws on a failed read. */

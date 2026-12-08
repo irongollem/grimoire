@@ -23,15 +23,19 @@ export function recorder(answers: string[]): { callModel: CallModel; requests: M
   };
 }
 
+/** Who is in the room with the party, as the server reads it for a call: the `inTheRoom` dep of `makeSpeechTools`. */
+export const room = (...who: string[]): { inTheRoom: () => Promise<string[]> } => ({ inTheRoom: async () => who });
+
 /** A stored speak call and its result, as the loop writes them. */
-export function spoke(seq: number, input: Record<string, unknown>, name: string, text: string, speakerId: string | null = null): StoredTurn[] {
+export function spoke(seq: number, input: Record<string, unknown>, name: string, text: string, speakerId: string | null = null, heardBy: string[] = []): StoredTurn[] {
   const kind = name === "act" ? "acted" : "spoken";
-  return spokeLines(seq, input, name, [{ kind, text }], speakerId);
+  return spokeLines(seq, input, name, [{ kind, text }], speakerId, heardBy);
 }
 
 /** The same, for a result that carries several lines (a deed and words from one call). */
 export function spokeLines(
   seq: number, input: Record<string, unknown>, name: string, lines: { kind: "spoken" | "acted"; text: string }[], speakerId: string | null = null,
+  heardBy: string[] = [],
 ): StoredTurn[] {
   const id = `call-${seq}`;
   return [
@@ -39,7 +43,7 @@ export function spokeLines(
     {
       seq: seq + 1, role: "user",
       blocks: [{
-        type: "tool_result", callId: id, content: "x", isError: false,
+        type: "tool_result", callId: id, content: "x", isError: false, ...(heardBy.length > 0 ? { heardBy } : {}),
         lines: lines.map((l) => ({ ...l, speaker: { id: speakerId, name: String(input.speaker_name ?? "Mira") } })),
       }],
     },

@@ -44,19 +44,18 @@ begin
     return to_jsonb(v_place);
   end if;
 
-  -- Every map the app reads as one (`hasAnyMapLayer`: a picture, a published drawing, a blank grid), on the place or a
-  -- place above it within the six steps the table walks (`MAX_ANCESTOR_STEPS`), and a drawing bound to the place itself.
-  if v_place.source_map_id is not null or exists (
-    with recursive up (id, parent_id, mapped, depth) as (
-      select l.id, l.parent_id, (l.map_url is not null or l.map_layer_url is not null or l.plan_size is not null), 0
-        from public.locations l where l.id = p_location_id
-      union all
-      select l.id, l.parent_id, (l.map_url is not null or l.map_layer_url is not null or l.plan_size is not null), up.depth + 1
-        from public.locations l join up on l.id = up.parent_id
-       where up.depth < 6
-    )
-    select 1 from up where up.mapped
-  ) then
+  -- Every map the app reads as one (`hasAnyMapLayer`: a picture, a published drawing, a blank grid), on the place itself
+  -- or on the site whose map traces the place as a room (`siteOf`, #1419). A place under a mapped place that is not
+  -- one of its traced rooms is not on that map, and gets one of its own.
+  if v_place.source_map_id is not null
+     or v_place.map_url is not null or v_place.map_layer_url is not null or v_place.plan_size is not null
+     or exists (
+       select 1
+         from public.location_map_regions r
+         join public.locations s on s.id = r.site_location_id
+        where r.space_location_id = p_location_id
+          and (s.map_url is not null or s.map_layer_url is not null or s.plan_size is not null or s.source_map_id is not null)
+     ) then
     raise exception 'This place already has a map' using errcode = '23505';
   end if;
 

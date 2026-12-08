@@ -7,6 +7,7 @@
 
 import type { AgentTool, ToolAnswer } from "./types.ts";
 import { UUID_RE } from "./parse.ts";
+import { isLocationType, LOCATION_TYPE_TIER } from "../../../../src/lib/locations/tiers.ts";
 
 /** What the narrator is told about the place. The caller's loader cuts `description` to plain text. */
 export interface SceneView {
@@ -172,12 +173,35 @@ export function sceneResult(scene: TrimmedScene): string {
 
 export interface SceneToolDeps {
   campaignId: string;
-  sessionId: string;
-  /** Stores the move and answers with the new scene; null when the place is not in this campaign or could not be stored. */
-  setScene(sessionId: string, campaignId: string, locationId: string): Promise<SceneView | null>;
-  /** Told once per successful move, with only what the browser may see. */
+  /** The place in this campaign, or null when it is not one: the model can name any id it has seen. */
+  loadScene(campaignId: string, locationId: string): Promise<SceneView | null>;
+  /**
+   * The party arrives: the campaign's place is written at once (the one fact of where the party stands), then the
+   * room is revealed and the party seated on its map. False when the campaign's place could not be written, and then
+   * nobody moved. A reveal or a seat that fails is the caller's to log; it never undoes the move. `companions` are the
+   * characters who came along: they are placed in the new place with the move.
+   */
+  arrive(scene: SceneView, companions: string[]): Promise<boolean>;
   /** The party arrived; `companions` are the characters who came along. */
   onMove(place: { id: string; name: string }, companions: string[]): void;
+}
+
+/** Types too wide to stand in: the party is always in a building, a room or a spot, never "in a city". */
+export function tooWideToStand(kind: string | null): boolean {
+  if (kind === null || !isLocationType(kind)) return false;
+  const tier = LOCATION_TYPE_TIER[kind];
+  if (tier === "settlement" || tier === "district" || tier === "cosmic") return true;
+  return tier === "land" && kind !== "wilderness";
+}
+
+/**
+ * Whether the party's own spot may be given a map: a site or an interior, or a place of no particular type. A city, a
+ * region or a wilderness never is: a map belongs to the building or room the party stands in.
+ */
+export function mapsHere(kind: string | null): boolean {
+  if (kind === null || !isLocationType(kind)) return true;
+  const tier = LOCATION_TYPE_TIER[kind];
+  return tier === "site" || tier === "interior" || tier === null;
 }
 
 /**
@@ -192,8 +216,19 @@ export function makeSceneTool(deps: SceneToolDeps): { tool: AgentTool; call: (in
       if (!parsed.ok) return { content: parsed.error, isError: true };
       // The write happens now, not with the turn's save: a move that was made stays made even when the turn fails
       // later, because the party did arrive and the next turn must not start from the old place.
-      const scene = await deps.setScene(deps.sessionId, deps.campaignId, parsed.locationId);
+      const scene = await deps.loadScene(deps.campaignId, parsed.locationId);
       if (!scene) return { content: "That place is not in this campaign, so the party did not move.", isError: true };
+      // Refused only when there is somewhere finer to stand: a city with no place of its own on record is where the party
+      // is, or a journey to it could never end. The places inside are named in the refusal, so the narrator picks one in
+      // the same step instead of looking them up (a journey ends with a go_to to its destination, often a town).
+      if (tooWideToStand(scene.kind) && scene.places.length > 0) {
+        const inside = scene.places.slice(0, PLACES_MAX).map((place) => `${place.name} (${place.id})`).join(", ");
+        return {
+          content: `${scene.name} is a ${scene.kind}, too wide to stand in. Move the party to the building, room or spot inside it where they are: ${inside}.`,
+          isError: true,
+        };
+      }
+      if (!(await deps.arrive(scene, parsed.companions))) return { content: "The party could not be moved there just now, so they did not move.", isError: true };
       deps.onMove({ id: scene.id, name: scene.name }, parsed.companions);
       return { content: sceneResult(trimScene(scene)), isError: false };
     },

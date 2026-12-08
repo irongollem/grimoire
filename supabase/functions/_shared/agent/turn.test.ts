@@ -592,3 +592,148 @@ describe("what the budget counts", () => {
     expect((await runTurn(dear)).end).toBe("budget");
   });
 });
+
+describe("runTurn quote gate (#1419)", () => {
+  const HANDBACK = /call speak and let them say it/;
+  /** A narrator step whose text streams as it is written, as a real adapter does. */
+  const writes = (text: string, over: Partial<ModelStep> = {}) => (request: ModelRequest): ModelStep => {
+    for (const piece of text.match(/.{1,7}/gs) ?? []) request.onText?.(piece);
+    return { ...say(text), ...over };
+  };
+  const shown = (events: TurnEvent[]) => events.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join("");
+  const gated = (steps: Parameters<typeof setup>[0], over: Partial<TurnInput> = {}) => {
+    const events: TurnEvent[] = [];
+    const s = setup(steps, { quoteGate: { exempt: false, playerMessage: "I knock." }, onEvent: (e) => events.push(e), ...over });
+    return { ...s, events };
+  };
+  const textOf = (m: AgentMessage) => m.blocks.map((b) => (b.type === "text" ? b.text : "")).join("");
+
+  it("hands a step with quoted speech back once: the words before the quote stay shown, the rest is never sent", async () => {
+    const { input, requests, events } = gated([
+      writes('The door opens. Bram scowls. "You are late, friend," he says.'),
+      writes("He steps aside."),
+    ]);
+    const result = await runTurn(input);
+    expect(requests).toHaveLength(2);
+    expect(shown(events)).toBe("The door opens. Bram scowls. He steps aside.");
+    expect(shown(events)).not.toContain("late");
+    expect(result.end).toBe("done");
+  });
+
+  it("shows the narrator what it wrote and the hand-back on the one call after, and stores neither the quote nor the note", async () => {
+    const { input, requests } = gated([writes('Bram scowls. "You are late, friend," he says.'), writes("He steps aside.")]);
+    const result = await runTurn(input);
+    const second = requests[1].messages;
+    expect(second.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(textOf(second[1])).toBe("Bram scowls. ");
+    expect(textOf(second[2])).toMatch(HANDBACK);
+    // The stored turn is one assistant message that reads straight through, and no stored message is the note.
+    expect(result.added.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(textOf(result.added[1])).toBe("Bram scowls. He steps aside.");
+    expect(JSON.stringify(result.added)).not.toMatch(HANDBACK);
+  });
+
+  it("puts the note on the user message when nothing stood before the quote, so two users never meet", async () => {
+    const { input, requests } = gated([writes('"Get out of my cellar, thief!" Bram roars.'), writes("Bram roars at you.")]);
+    await runTurn(input);
+    expect(requests[1].messages.map((m) => m.role)).toEqual(["user"]);
+    expect(textOf(requests[1].messages[0])).toMatch(HANDBACK);
+    expect(textOf(requests[1].messages[0])).toContain("hello");
+  });
+
+  it("runs none of the tools a handed-back step asked for, and leaves no call without its result", async () => {
+    const { input, toolCalls } = gated([
+      writes('Bram says "Welcome to my cellar, stranger."', { blocks: [{ type: "text", text: 'Bram says "Welcome to my cellar, stranger."' }, call("c1")], stop: "tool_calls" }),
+      writes("Bram nods."),
+    ]);
+    const result = await runTurn(input);
+    expect(toolCalls).toEqual([]);
+    expectNoOrphanCalls(result.added);
+  });
+
+  it("does not repeat the note on later steps of the turn", async () => {
+    const { input, requests } = gated([
+      writes('Bram says "Welcome to my cellar, stranger."'),
+      writes("He waves you in.", { blocks: [{ type: "text", text: "He waves you in." }, call("c1")], stop: "tool_calls" }),
+      writes("Done."),
+    ]);
+    await runTurn(input);
+    expect(requests).toHaveLength(3);
+    expect(JSON.stringify(requests[2].messages)).not.toMatch(HANDBACK);
+    expect(requests[2].messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  });
+
+  it("cuts the sentences with speech from a second offence and calls the model no more", async () => {
+    const { input, requests, events } = gated([
+      writes('Bram scowls. "You are late, friend," he says.'),
+      writes('He steps aside. Then he adds, "Mind the stairs, they are steep." The lamp flickers.'),
+    ]);
+    const result = await runTurn(input);
+    expect(requests).toHaveLength(2);
+    expect(shown(events)).toBe("Bram scowls. He steps aside. The lamp flickers.");
+    expect(textOf(result.added[1])).toBe("Bram scowls. He steps aside. The lamp flickers.");
+  });
+
+  it("streams nothing of a step after the hand-back until it is judged, so a cut sentence was never on screen", async () => {
+    const { input, events } = gated([writes('A. "You are late, friend," he says.'), writes('Calm words. "Mind the stairs, friend." More.')]);
+    const seen: string[] = [];
+    await runTurn({ ...input, onEvent: (e) => { events.push(e); seen.push(shown(events)); } });
+    expect(seen.some((s) => s.includes("Mind"))).toBe(false);
+    expect(seen.some((s) => s.includes("Calm words."))).toBe(true);
+  });
+
+  it("is not held to the gate on the opening turn (the DM's read-aloud keeps its speech)", async () => {
+    const text = 'The sign reads "Welcome, travellers, to Cup Town."';
+    const { input, requests, events } = gated([writes(text)], { quoteGate: { exempt: true, playerMessage: "" } });
+    await runTurn(input);
+    expect(requests).toHaveLength(1);
+    expect(shown(events)).toBe(text);
+  });
+
+  it("lets the narrator quote the player's own words", async () => {
+    const text = 'You say "Open the door, please." and wait.';
+    const { input, requests, events } = gated([writes(text)], { quoteGate: { exempt: false, playerMessage: "Open the door, please." } });
+    await runTurn(input);
+    expect(requests).toHaveLength(1);
+    expect(shown(events)).toBe(text);
+  });
+
+  it("lets a quoted name through whole", async () => {
+    const text = 'You push into "The Gilded Goose" and sit.';
+    const { input, requests, events } = gated([writes(text)]);
+    await runTurn(input);
+    expect(requests).toHaveLength(1);
+    expect(shown(events)).toBe(text);
+  });
+
+  it("stores the words written before a quote when the turn is stopped on the call that follows", async () => {
+    const stop = new AbortController();
+    const { input } = gated([writes('Bram says "Welcome to my cellar, stranger."'), () => { stop.abort(); throw new DOMException("x", "AbortError"); }], { signal: stop.signal });
+    const result = await runTurn(input);
+    expect(result.end).toBe("aborted");
+    expect(textOf(result.added[1])).toBe("Bram says ");
+  });
+
+  it("cuts a quoted line from the closing words a step limit asks for, which cannot be handed back", async () => {
+    const { input, requests, events } = gated(
+      [
+        asks([call("c1")]),
+        writes('The way is shut. "You shall not pass, wanderer," Bram says.', { blocks: [{ type: "text", text: 'The way is shut. "You shall not pass, wanderer," Bram says.' }], stop: "end" }),
+      ],
+      { limits: { maxSteps: 1, maxOutputTokens: 100, tokenBudget: null } },
+    );
+    const result = await runTurn(input);
+    expect(result.end).toBe("step_limit");
+    expect(requests).toHaveLength(2);
+    expect(shown(events)).toBe("The way is shut.");
+    expect(result.text).toBe("The way is shut.");
+  });
+
+  it("does not take a 6-inch mark for a quote, so the narration is neither handed back nor cut", async () => {
+    const text = 'The man draws a 6" blade and steps toward the door, slowly.';
+    const { input, requests, events } = gated([writes(text)]);
+    await runTurn(input);
+    expect(requests).toHaveLength(1);
+    expect(shown(events)).toBe(text);
+  });
+});

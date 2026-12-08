@@ -115,3 +115,38 @@ export async function happeningKept(input: {
   const kept = sentences.filter((_, i) => keep[i]);
   return kept.length === 0 ? NOTHING_PERCEIVED : kept.join(" ");
 }
+
+/**
+ * What the narrator hands a character to know (`teach` on `speak`, #1419 story 4a) is held to the same secret question
+ * as `happening`: a character is never given a secret that is not its own. Only that question: what a character is
+ * taught is by nature what it knows, so the inner-life question does not apply. Sentences are judged as in
+ * `happeningKept`; a sentence that states a secret is left out, and null comes back when nothing is left. A judge that
+ * throws reaches the caller.
+ */
+export async function teachKept(input: {
+  teach: string;
+  secrets: readonly string[];
+  judge: (request: JudgeRequest) => Promise<JudgeResult>;
+  /** How many sentences were left out. A count only: never the text. */
+  onDropped?: (dropped: number) => void;
+}): Promise<string | null> {
+  const sentences = splitSentences(input.teach);
+  const secrets = input.secrets.slice(0, MAX_SECRETS_CHECKED);
+  if (sentences.length === 0 || secrets.length === 0) return input.teach;
+  const judged = sentences.slice(0, MAX_SENTENCES_JUDGED);
+  const questions: Record<string, NoulQuestion> = {};
+  judged.forEach((_, i) => secrets.forEach((__, j) => { questions[leakKey(i, j)] = leakQuestion(i, j); }));
+  const result = await input.judge({
+    state: { sentences: judged.map((s) => cut(s, MAX_SENTENCE_CHARS)), secrets: secrets.map((statement) => cut(statement, STATEMENT_MAX_CHARS)) },
+    questions,
+  });
+  // A sentence past the judged eighth is kept, as in the happening check: the field is 300 characters, so it never happens.
+  const keep = sentences.map((_, i) => i >= judged.length || !secrets.some((__, j) => {
+    const p = noulOf(result, leakKey(i, j));
+    return p !== null && p >= CANON_STATES_MIN;
+  }));
+  const dropped = keep.filter((k) => !k).length;
+  if (dropped > 0) input.onDropped?.(dropped);
+  const kept = sentences.filter((_, i) => keep[i]);
+  return kept.length === 0 ? null : dropped === 0 ? input.teach : kept.join(" ");
+}

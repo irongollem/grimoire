@@ -16,7 +16,8 @@ import { buildDmFogPlan } from "@/lib/locations/siteFog";
 import { partyRoomInSite, siteReachability } from "@/lib/locations/siteRun";
 import { bindableSpaces, isInteriorType } from "@/lib/locations/tiers";
 import { compareSiblings } from "@/lib/locations/tree";
-import { onlookerTokens, seatOnlookers } from "@/aiTable/lib/onlookers";
+import { useTracingSite } from "@/aiTable/composables/useTracingSite";
+import { onlookerTokens, seatBeside, seatOnlookers } from "@/aiTable/lib/onlookers";
 import type { SceneNpc } from "@/aiTable/composables/useTableScene";
 import { goTarget, siteOf } from "@/aiTable/public/placeMap";
 import type { ExploreCell } from "@/rules/explore/explorePositions";
@@ -28,7 +29,7 @@ import type { PartyMember } from "@/types/party.types";
 /**
  * The map above the story while the party is exploring (Solo Table frame 03): the map the story's place is on, the
  * played character's token on it, and what that character has seen. The story moves the party (the server writes
- * `current_location_id` and seats the party in `campaigns.explore_party` when a turn is kept), so the token is read from
+ * `current_location_id` and seats the party in `campaigns.explore_party` at the move, as the Narrator makes it, not when the turn is kept), so the token is read from
  * there; nothing here writes the place or the doors. What the character sees is
  * remembered in the map's memory, as on the DM's exploring screen: a place seen once stays seen.
  */
@@ -44,12 +45,13 @@ export function useSoloPlaceMap(input: {
 }) {
   const campaign = useCampaignStore();
 
-  // ── Which map: the place's own, else the nearest ancestor's ───────────────
+  // ── Which map: the place's own, else the site that traces it as a room ───────────────
   const { data: all } = useAllLocations();
   const byId = computed(() => new Map((all.value ?? []).map((l) => [l.id, l])));
   /** Null until the places have loaded: the page must not hide the box on a guess. */
-  const siteId = computed(() => (all.value ? siteOf(toValue(input.placeId), byId.value) : null));
-  const hasMap = computed(() => (all.value ? siteId.value !== null : null));
+  const { tracedIn } = useTracingSite(() => toValue(input.placeId));
+  const siteId = computed(() => (all.value && tracedIn.value ? siteOf(toValue(input.placeId), byId.value, tracedIn.value) : null));
+  const hasMap = computed(() => (all.value && tracedIn.value ? siteId.value !== null : null));
   const siteRef = computed(() => siteId.value ?? "");
   const site = computed(() => (siteId.value ? (byId.value.get(siteId.value) ?? null) : null));
 
@@ -103,11 +105,17 @@ export function useSoloPlaceMap(input: {
 
   // The people at the place stand in the party's room on the squares the party leaves free. Not stored: worked out
   // afresh from who is here, in a stable order, so nothing about them can disagree with the DM's own screen.
+  // In a traced room they stand in it; anywhere else on a map of the party's own place (no room to stand in) they stand
+  // on the free squares beside the party, so a character at the place is always drawn.
   const onlookers = computed(() => {
-    const cells = currentRoomId.value === null ? undefined : roomCells.value?.get(currentRoomId.value);
     const npcs = input.here ? toValue(input.here) : [];
-    if (!cells || npcs.length === 0) return [];
-    return onlookerTokens(npcs, seatOnlookers({ ids: npcs.map((n) => n.id), roomCells: cells, standing: tokens.value }));
+    if (npcs.length === 0) return [];
+    const ids = npcs.map((n) => n.id);
+    const cells = currentRoomId.value === null ? undefined : roomCells.value?.get(currentRoomId.value);
+    if (cells) return onlookerTokens(npcs, seatOnlookers({ ids, roomCells: cells, standing: tokens.value }));
+    const own = surface.value && siteId.value !== null && siteId.value === toValue(input.placeId);
+    if (!own || !frame.value) return [];
+    return onlookerTokens(npcs, seatBeside({ ids, standing: tokens.value, bounds: frame.value, solid: surface.value?.live?.solid }));
   });
 
   /** The map handed a move: inside the current room (or open ground) the token goes there; another room is the story's to take. */

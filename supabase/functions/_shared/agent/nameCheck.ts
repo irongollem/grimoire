@@ -12,6 +12,7 @@
  */
 
 import { noulOf, type JudgeRequest, type JudgeResult, type NoulQuestion } from "../typesafe.ts";
+import { splitSentences } from "./narrationCheck.ts";
 
 /**
  * Where a candidate counts as really being a name. NOT measured: no labelled set exists yet. 0.8 errs toward fewer
@@ -202,6 +203,15 @@ export function unknownNamesHint(names: readonly string[]): string {
 }
 
 /**
+ * Whether a candidate is one of `excepted` (lower case). A capitalised verb that opens a sentence is read into the run
+ * ("Ask Wren"), so one word in front of an excepted name does not make it another name.
+ */
+function isExcepted(candidate: string, excepted: readonly string[]): boolean {
+  const lower = candidate.toLowerCase();
+  return excepted.some((e) => e !== "" && (lower === e || (lower.endsWith(` ${e}`) && !lower.slice(0, -e.length - 1).includes(" "))));
+}
+
+/**
  * The names last turn's narration used that the campaign does not know and the judge says are names. Fails open: no
  * narration, no candidates, all known, no judge, a throw (logged, without the story text), a lookup and judgment
  * together slower than `limitMs` or a missing answer all give an empty list, so the turn runs as it did before.
@@ -212,9 +222,15 @@ export async function unknownNames(input: {
   known: (candidates: string[]) => Promise<string[]>;
   judge: ((request: JudgeRequest) => Promise<JudgeResult>) | null;
   limitMs: number;
+  /**
+   * Names that are not asked about at all, with no lookup and no judge: what a speaking character was itself told
+   * (the party's names, what it heard), so the name is not an invention of its own (#1419 story 4a).
+   */
+  except?: readonly string[];
 }): Promise<string[]> {
   if (input.judge === null || input.narration.trim() === "") return [];
-  const candidates = candidateNames(input.narration);
+  const excepted = (input.except ?? []).map((n) => n.toLowerCase());
+  const candidates = candidateNames(input.narration).filter((c) => !isExcepted(c, excepted));
   if (candidates.length === 0) return [];
   const judge = input.judge;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -236,4 +252,16 @@ export async function unknownNames(input: {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * `text` without the sentences that name any of `names` (case-insensitive, as whole words). What is left is joined with
+ * a space; null when nothing is left. A name is never matched inside a longer word ("Rim" in "primrose").
+ */
+export function withoutNames(text: string, names: readonly string[]): string | null {
+  const escaped = names.map((n) => n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).filter(Boolean);
+  if (escaped.length === 0) return text;
+  const named = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+  const kept = splitSentences(text).filter((s) => !named.test(s));
+  return kept.length === 0 ? null : kept.join(" ");
 }

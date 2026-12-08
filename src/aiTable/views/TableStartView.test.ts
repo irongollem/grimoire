@@ -38,7 +38,6 @@ const sitting = (id: string, over: Record<string, unknown> = {}) => ({
   user_id: "u1",
   campaign_id: "c1",
   party_member_id: "m1",
-  scene_location_id: null,
   credits_spent: 0,
   left_at: null,
   created_at: "2026-11-10T10:00:00Z",
@@ -114,6 +113,15 @@ describe("TableStartView", () => {
     expect(router.currentRoute.value.query).toEqual({ character: "m2" });
     // Bug caught: sitting down while still on the Dungeon Master's side of the app.
     expect(useTableUiStore().tablePlay).toEqual({ memberId: "m2", sessionId: null });
+  });
+
+  // Bug caught: the panel for marking who already knows the party dropped from the start page, where the DM prepares.
+  it("shows who already knows each party member on the start page", async () => {
+    fake.seed("npcs", [{ id: "n1", campaign_id: "c1", name: "Corvin", disguise_name: null, disguise_portrait_url: null, is_revealed: true }]);
+    fake.seed("character_acquaintances", [{ id: "a1", campaign_id: "c1", npc_id: "n1", party_member_id: "m1", created_at: "2026-12-08T10:00:00Z" }]);
+    const { wrapper } = await mountView();
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="acquaintances-m1"]').text()).toContain("Corvin"));
+    expect(wrapper.find('[data-testid="acquaintances-m2"]').text()).toContain("Nobody yet");
   });
 
   describe("deleting a sitting", () => {
@@ -217,8 +225,9 @@ describe("TableStartView: picking the story up", () => {
   });
 
   // Bug caught: asking who you play and where again after leaving, as if the story started over.
-  it("offers one way back as the same character where the party was, and keeps the chooser out of the way", async () => {
-    fake.seed("agent_sessions", [sitting("left", { left_at: "2026-11-10T11:00:00Z", scene_location_id: "l1" })]);
+  it("offers one way back as the same character where the campaign has the party, and keeps the chooser out of the way", async () => {
+    useCampaignStore().activeCampaign = { ...useCampaignStore().activeCampaign!, current_location_id: "l1" };
+    fake.seed("agent_sessions", [sitting("left", { left_at: "2026-11-10T11:00:00Z" })]);
     const { wrapper, router } = await mountView();
     const again = wrapper.get('[data-testid="table-again"]');
     await vi.waitFor(() => expect(again.text()).toContain("The Cellar"));
@@ -227,7 +236,8 @@ describe("TableStartView: picking the story up", () => {
     await again.findAll("button").find((b) => b.text() === "Sit down")!.trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/play/table/new");
-    expect(router.currentRoute.value.query).toEqual({ character: "m1", place: "l1" });
+    // Bug caught: carrying a place from the old sitting; the new one starts where the campaign has the party.
+    expect(router.currentRoute.value.query).toEqual({ character: "m1" });
   });
 
   // Bug caught: coming back to the Dungeon Master's side after leaving and still wearing the character's lens.

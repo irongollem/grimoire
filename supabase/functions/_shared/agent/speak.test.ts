@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseTurnAnswer } from "./characterTurn";
 import { makeSpeechTools, pickRecorded } from "./speak";
 import { parseActInput, parseSpeakInput } from "./speakInput";
-import { A, B, recorder, spoke, step, USAGE } from "./speechTestKit";
+import { A, B, recorder, room, spoke, step, USAGE } from "./speechTestKit";
+import type { StoredTurn } from "./transcript";
 
 describe("parseSpeakInput", () => {
   const ok = { speaker_id: A, happening: "Someone asks about the keys." };
@@ -17,8 +18,8 @@ describe("parseSpeakInput", () => {
     ["blank happening after trim", { ...ok, happening: "   " }],
     ["happening over 600", { ...ok, happening: "x".repeat(601) }],
     ["manner over 200", { speaker_name: "X", happening: "h", manner: "x".repeat(201) }],
-    ["present not a list", { ...ok, present: "Bob" }],
-    ["more than 12 present", { ...ok, present: Array.from({ length: 13 }, (_, i) => `n${i}`) }],
+    ["whispered_to not a list", { ...ok, volume: "whisper", whispered_to: "Bob" }],
+    ["more than 12 in whispered_to", { ...ok, volume: "whisper", whispered_to: Array.from({ length: 13 }, (_, i) => `n${i}`) }],
     ["happening not a string", { ...ok, happening: 5 }],
   ])("refuses %s with a sentence", (_t, input) => {
     const r = parseSpeakInput(input);
@@ -158,8 +159,8 @@ describe("makeSpeechTools", () => {
 
   it("does not remember a refused act, or the deed the narrator chose would still be heard by the room", async () => {
     const rec = recorder(["ok"]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: rec.callModel });
-    await t.call("act", { speaker_id: A, what: "REFUSED-DEED", present: [B] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: rec.callModel, ...room(A, B) });
+    await t.call("act", { speaker_id: A, what: "REFUSED-DEED" });
     await t.call("speak", { speaker_id: B, happening: "h" });
     expect(rec.requests[0].system).not.toContain("REFUSED-DEED");
   });
@@ -168,10 +169,11 @@ describe("makeSpeechTools", () => {
     const C = "33333333-3333-4333-8333-333333333333";
     // The second answer is Bren's own, unasked, reaction to the shout: silence.
     const rec = recorder(["DOES: Hurls the lantern.\nSAYS: Fire!", "DOES: -\nSAYS: -", "ok", "ok"]);
-    const t = makeSpeechTools({ stored: [], callModel: rec.callModel, loadSpeaker: async (id) => id === C ? { id: C, shownName: "Cole", profile: "Name: Cole", memories: "" } : loadSpeaker(id) });
-    await t.call("speak", { speaker_id: A, happening: "h", volume: "shout", present: [B], also_heard_by: [C] });
+    const t = makeSpeechTools({ stored: [], callModel: rec.callModel, ...room(A, B), loadSpeaker: async (id) => id === C ? { id: C, shownName: "Cole", profile: "Name: Cole", memories: "" } : loadSpeaker(id) });
+    await t.call("speak", { speaker_id: A, happening: "h", volume: "shout", also_heard_by: [C] });
     await t.call("speak", { speaker_id: B, happening: "h2" });
-    await t.call("speak", { speaker_id: C, happening: "h3" });
+    // Cole is not in the room, so he speaks through something: this test is about what he is handed, not where he is.
+    await t.call("speak", { speaker_id: C, happening: "h3", via: "a door" });
     expect(rec.requests[2].system).toContain("Alda did: Hurls the lantern.");
     expect(rec.requests[2].system).toContain("Alda said: Fire!");
     expect(rec.requests[3].system).not.toContain("Hurls the lantern");
@@ -188,26 +190,26 @@ describe("makeSpeechTools", () => {
 
   it("never puts A's profile, memories or happening in B's call, same turn", async () => {
     const rec = recorder(["A says hello", "B replies"]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: rec.callModel });
+    const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: rec.callModel, ...room(A, B) });
     await t.call("speak", { speaker_id: A, happening: HAPPEN_A });
-    await t.call("speak", { speaker_id: B, happening: "B is asked something.", present: [A] });
+    await t.call("speak", { speaker_id: B, happening: "B is asked something." });
     const bSystem = rec.requests[1].system;
     expect(bSystem).not.toContain(SECRET_A);
     expect(bSystem).not.toContain(MEM_A);
     expect(JSON.stringify(rec.requests[1])).not.toContain(HAPPEN_A);
   });
 
-  it("B hears A's line in the same turn when listed present, and not when left out", async () => {
+  it("B hears A's line in the same turn when in the room, and not when elsewhere", async () => {
     const heardRec = recorder(["A-LINE-ONE", "DOES: -\nSAYS: -", "ok"]);
-    const t1 = makeSpeechTools({ stored: [], loadSpeaker, callModel: heardRec.callModel });
-    await t1.call("speak", { speaker_id: A, happening: "h", present: [B] });
+    const t1 = makeSpeechTools({ stored: [], loadSpeaker, callModel: heardRec.callModel, ...room(A, B) });
+    await t1.call("speak", { speaker_id: A, happening: "h" });
     await t1.call("speak", { speaker_id: B, happening: "h2" });
     expect(heardRec.requests[2].system).toContain("A-LINE-ONE");
 
     const absentRec = recorder(["A-LINE-TWO", "ok"]);
-    const t2 = makeSpeechTools({ stored: [], loadSpeaker, callModel: absentRec.callModel });
+    const t2 = makeSpeechTools({ stored: [], loadSpeaker, callModel: absentRec.callModel, ...room(A) });
     await t2.call("speak", { speaker_id: A, happening: "h" });
-    await t2.call("speak", { speaker_id: B, happening: "h2" });
+    await t2.call("speak", { speaker_id: B, happening: "h2", via: "a sending stone" });
     expect(absentRec.requests[1].system).not.toContain("A-LINE-TWO");
   });
 
@@ -359,16 +361,16 @@ describe("the people listening get a say of their own", () => {
 
   it("lets a listener answer unasked, after the speaker, or a room of three is three interviews", async () => {
     const rec = recorder(["SAYS: The door is safe.", "SAYS: Alda, it is not.\nWANT: 4"]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    const got = await t.call("speak", { speaker_id: A, happening: "NARRATOR-BRIEF", present: [B] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B) });
+    const got = await t.call("speak", { speaker_id: A, happening: "NARRATOR-BRIEF" });
     expect(got.lines?.map((l) => `${l.speaker.name}: ${l.text}`)).toEqual(["Alda: The door is safe.", "Bren: Alda, it is not."]);
     expect(JSON.parse(got.content).exchange.map((x: { who: string }) => x.who)).toEqual(["Alda", "Bren"]);
   });
 
   it("tells the listener only what they heard: none of the narrator's briefing, none of the speaker's record", async () => {
     const rec = recorder(["SAYS: The door is safe.", silent]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    await t.call("speak", { speaker_id: A, happening: "NARRATOR-BRIEF", present: [B] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B) });
+    await t.call("speak", { speaker_id: A, happening: "NARRATOR-BRIEF" });
     const asked = JSON.stringify(rec.requests[1]);
     expect(asked).toContain("The door is safe.");
     expect(asked).not.toContain("NARRATOR-BRIEF");
@@ -377,8 +379,8 @@ describe("the people listening get a say of their own", () => {
 
   it("adds no line for a listener who stays silent, and still counts the call that asked them", async () => {
     const rec = recorder(["SAYS: Hello.", silent]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    const got = await t.call("speak", { speaker_id: A, happening: "h", present: [B] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B) });
+    const got = await t.call("speak", { speaker_id: A, happening: "h" });
     expect(got.lines).toHaveLength(1);
     expect(got.usage).toHaveLength(2);
     expect(JSON.parse(got.content).exchange).toHaveLength(1);
@@ -386,15 +388,15 @@ describe("the people listening get a say of their own", () => {
 
   it("asks nobody who was not listening, and nobody without a record", async () => {
     const rec = recorder(["SAYS: Hello."]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    await t.call("speak", { speaker_id: A, happening: "h", present: ["The sweeper"] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, "The sweeper") });
+    await t.call("speak", { speaker_id: A, happening: "h" });
     expect(rec.requests).toHaveLength(1);
   });
 
   it("does not let a whisper be answered by someone it was not whispered to", async () => {
     const rec = recorder(["SAYS: The key is in the well."]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    await t.call("speak", { speaker_id: A, happening: "h", volume: "whisper", whispered_to: [C], present: [B, C] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B, C) });
+    await t.call("speak", { speaker_id: A, happening: "h", volume: "whisper", whispered_to: [C] });
     // Alda, and Cole who heard it. Bren only saw a whisper pass and is not asked what he thinks of it.
     expect(rec.requests).toHaveLength(2);
     expect(JSON.stringify(rec.requests[1])).toContain("Cole");
@@ -402,26 +404,26 @@ describe("the people listening get a say of their own", () => {
 
   it("does not wake each other when two characters are asked in the same round", async () => {
     const rec = recorder(["SAYS: One.", "SAYS: Two."]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B) });
     await Promise.all([
-      t.call("speak", { speaker_id: A, happening: "h", present: [B] }),
-      t.call("speak", { speaker_id: B, happening: "h", present: [A] }),
+      t.call("speak", { speaker_id: A, happening: "h" }),
+      t.call("speak", { speaker_id: B, happening: "h" }),
     ]);
     expect(rec.requests).toHaveLength(2);
   });
 
   it("gives everyone one say: a reaction wakes no further reactions", async () => {
     const rec = recorder(["SAYS: Hello.", "SAYS: Alda, no.\nWANT: 5", "SAYS: Alda, yes.\nWANT: 5"]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    await t.call("speak", { speaker_id: A, happening: "h", present: [B, C] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B, C) });
+    await t.call("speak", { speaker_id: A, happening: "h" });
     expect(rec.requests).toHaveLength(3);
   });
 
   it("asks a listener once a turn, however many people speak in front of them", async () => {
     const rec = recorder(["SAYS: Hello.", silent, "SAYS: Good day."]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel });
-    await t.call("speak", { speaker_id: A, happening: "h", present: [B] });
-    await t.call("speak", { speaker_id: C, happening: "h", present: [B] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B) });
+    await t.call("speak", { speaker_id: A, happening: "h" });
+    await t.call("speak", { speaker_id: C, happening: "h", via: "a door" });
     // Alda, Bren asked once, Cole. Without the rule Bren is asked again after Cole.
     expect(rec.requests).toHaveLength(3);
   });
@@ -430,10 +432,10 @@ describe("the people listening get a say of their own", () => {
     const ids = ["44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666", "77777777-7777-4777-8777-777777777777"];
     const rec = recorder(["SAYS: Hello.", silent, silent, silent, silent]);
     const t = makeSpeechTools({
-      stored: [], callModel: rec.callModel,
+      stored: [], callModel: rec.callModel, ...room(A, ...ids),
       loadSpeaker: async (id) => (id === A ? people(A) : { id, shownName: `P${id[0]}`, profile: "p", memories: "" }),
     });
-    await t.call("speak", { speaker_id: A, happening: "h", present: ids });
+    await t.call("speak", { speaker_id: A, happening: "h" });
     expect(rec.requests).toHaveLength(4);
   });
 
@@ -441,8 +443,8 @@ describe("the people listening get a say of their own", () => {
     const kept: unknown[] = [];
     const there: string[] = [];
     const rec = recorder(["SAYS: I am the heir.", "SAYS: Are you now.\nWANT: 4\nREMEMBERS: learned: Alda claims to be the heir."]);
-    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, onRemember: (m) => kept.push(m), onSpoke: (id) => there.push(id) });
-    await t.call("speak", { speaker_id: A, happening: "h", present: [B] });
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, onRemember: (m) => kept.push(m), onSpoke: (id) => there.push(id), ...room(A, B) });
+    await t.call("speak", { speaker_id: A, happening: "h" });
     expect(kept).toEqual([{ characterId: B, kind: "learned", body: "Alda claims to be the heir." }]);
     expect(there).toEqual([A, B]);
   });
@@ -450,16 +452,103 @@ describe("the people listening get a say of their own", () => {
   it("still gives the speaker's line when a listener cannot be asked", async () => {
     let calls = 0;
     const t = makeSpeechTools({
-      stored: [], loadSpeaker: people,
+      stored: [], loadSpeaker: people, ...room(A, B),
       callModel: async () => {
         calls++;
         if (calls === 2) throw new Error("provider down");
         return step("SAYS: Hello.");
       },
     });
-    const got = await t.call("speak", { speaker_id: A, happening: "h", present: [B] });
+    const got = await t.call("speak", { speaker_id: A, happening: "h" });
     expect(got.isError).toBe(false);
     expect(got.lines).toHaveLength(1);
   });
 
+});
+
+describe("who hears a call is the server's, read when it runs (#1419)", () => {
+  const people = async (id: string) =>
+    id === A ? { id: A, shownName: "Alda", profile: "Name: Alda", memories: "" }
+    : id === B ? { id: B, shownName: "Bren", profile: "Name: Bren", memories: "" }
+    : null;
+  const silent = "DOES: -\nSAYS: -";
+  const goTo = (seq: number): StoredTurn[] => [
+    { seq, role: "assistant", blocks: [{ type: "tool_call", id: `go-${seq}`, name: "go_to", input: { location_id: "x" } }] },
+    { seq: seq + 1, role: "user", blocks: [{ type: "tool_result", callId: `go-${seq}`, content: "{}", isError: false }] },
+  ];
+
+  // Bug caught: hearers taken from the narrator's own list, so a character it forgot to list never learned what was said.
+  it("stores the room as who heard the call, so a later call reads it back from the result", async () => {
+    const rec = recorder(["SAYS: Hello.", silent]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B, "Folio") });
+    const got = await t.call("speak", { speaker_id: A, happening: "h" });
+    expect(got.heardBy).toEqual([B, "Folio"]);
+  });
+
+  // Bug caught: a call whose room could not be read answering as if nobody were in it, so a line was lost to the room.
+  it("fails the call, and says so, when the room cannot be read", async () => {
+    const rec = recorder(["SAYS: Hello."]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, inTheRoom: async () => { throw new Error("db down"); } });
+    const got = await t.call("speak", { speaker_id: A, happening: "h" });
+    expect(got.isError).toBe(true);
+    expect(rec.requests).toHaveLength(0);
+  });
+
+  // Bug caught: a recorded character answering from a room they are not in.
+  it("refuses a recorded speaker who is not in the room, with nothing claimed and no model call", async () => {
+    const rec = recorder(["SAYS: Hello."]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(B) });
+    const got = await t.call("speak", { speaker_id: A, happening: "h" });
+    expect(got.isError).toBe(true);
+    expect(got.content).toContain("Alda is not here");
+    expect(got.content).toContain("here");
+    expect(rec.requests).toHaveLength(0);
+    // Nothing was claimed: once Alda is in the room she speaks, and is not treated as having had her say already.
+    const later = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A, B) });
+    expect((await later.call("speak", { speaker_id: A, happening: "h" })).isError).toBe(false);
+  });
+
+  it("lets a recorded speaker who is not in the room speak when something carries their words", async () => {
+    const rec = recorder(["SAYS: Can you hear me?"]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(B) });
+    const got = await t.call("speak", { speaker_id: A, happening: "h", via: "a sending stone" });
+    expect(got.isError).toBe(false);
+  });
+
+  it("does not refuse anyone when the party has no place yet", async () => {
+    const rec = recorder(["SAYS: Hello."]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, inTheRoom: async () => null });
+    expect((await t.call("speak", { speaker_id: A, happening: "h" })).isError).toBe(false);
+  });
+
+  // Bug caught: someone with no record who has been standing in the room all along not hearing the next line.
+  it("counts the people with no record who have spoken or acted here as in earshot", async () => {
+    const stored = spoke(1, { speaker_name: "The sweeper", what: "sweeps" }, "act", "Sweeps the floor.");
+    const rec = recorder(["SAYS: Hello."]);
+    const t = makeSpeechTools({ stored, loadSpeaker: people, callModel: rec.callModel, ...room(A) });
+    const got = await t.call("speak", { speaker_id: A, happening: "h" });
+    expect(got.heardBy).toEqual(["The sweeper"]);
+  });
+
+  // Bug caught: the sweeper of the last room still listening in the next one.
+  it("stops counting them once the party has arrived somewhere else", async () => {
+    const stored = [...spoke(1, { speaker_name: "The sweeper", what: "sweeps" }, "act", "Sweeps the floor."), ...goTo(3)];
+    const rec = recorder(["SAYS: Hello."]);
+    const t = makeSpeechTools({ stored, loadSpeaker: people, callModel: rec.callModel, ...room(A) });
+    expect((await t.call("speak", { speaker_id: A, happening: "h" })).heardBy).toBeUndefined();
+  });
+
+  it("stops counting them when the party arrives somewhere later in the same turn", async () => {
+    const rec = recorder(["SAYS: Hello."]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: rec.callModel, ...room(A) });
+    await t.call("act", { speaker_name: "The sweeper", what: "sweeps" });
+    t.arrived();
+    expect((await t.call("speak", { speaker_id: A, happening: "h" })).heardBy).toBeUndefined();
+  });
+
+  it("stores who heard a deed by someone with no record, and never lists the doer among them", async () => {
+    const t = makeSpeechTools({ stored: [], loadSpeaker: people, callModel: recorder([]).callModel, ...room(A, "The sweeper") });
+    const got = await t.call("act", { speaker_name: "The sweeper", what: "sweeps" });
+    expect(got.heardBy).toEqual([A]);
+  });
 });

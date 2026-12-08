@@ -3,21 +3,19 @@ import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/auth";
 import { useParty } from "@/composables/party/useParty";
-import { useLocationNames } from "@/composables/locations/useLocations";
 
 export const TABLE_SESSIONS_KEY = "table-sessions";
 
 export interface TableSittingRow {
   id: string;
   party_member_id: string | null;
-  scene_location_id: string | null;
   credits_spent: number;
   created_at: string;
   updated_at: string;
   left_at: string | null;
 }
 
-const COLUMNS = "id, party_member_id, scene_location_id, credits_spent, created_at, updated_at, left_at";
+const COLUMNS = "id, party_member_id, credits_spent, created_at, updated_at, left_at";
 
 /**
  * This account's earlier sittings at the AI table in one campaign, newest first. Both filters are in the query: RLS
@@ -43,16 +41,13 @@ export function useTableSessions(campaignId: MaybeRefOrGetter<string | null>) {
     enabled: () => !!toValue(campaignId) && !!userId.value,
   });
 
-  // Who was played and where: names come through the readers the rest of the app uses, not a second copy of them.
+  // Who was played: names come through the readers the rest of the app uses, not a second copy of them. Where the party stood is not a sitting's: it is the campaign's.
   const { data: party } = useParty();
-  const placeIds = computed(() => [...new Set((query.data.value ?? []).flatMap((s) => (s.scene_location_id ? [s.scene_location_id] : [])))]);
-  const placeNames = useLocationNames(placeIds);
 
   const sittings = computed(() =>
     (query.data.value ?? []).map((s) => ({
       ...s,
       characterName: party.value?.find((m) => m.id === s.party_member_id)?.name ?? null,
-      placeName: s.scene_location_id ? (placeNames.value.get(s.scene_location_id) ?? null) : null,
     })),
   );
 

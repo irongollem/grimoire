@@ -6,23 +6,24 @@ export type MapLayerFields = MapStackSource;
 
 export type PlaceForMap = Pick<Location, "id" | "parent_id"> & MapLayerFields;
 
-/** How many places above the story's place are searched for a map. A deeper tree is a mistake in the data, not a map. */
-export const MAX_ANCESTOR_STEPS = 6;
-
 /**
- * The place whose map the story's place is on: the place itself when it has a map layer, else the nearest ancestor
- * that has one. Null when none does within the step limit, or the parent chain loops back on itself.
+ * The place whose map the story's place is on: the place itself when it has a map layer, else the site whose map traces
+ * it as a room (`tracedIn`: a room's id to the site that traces it, from `location_map_regions`). Never an ancestor:
+ * a building in a mapped city is not on the city's map, and a map is not "inherited" down the tree (#1419). Null when
+ * neither has a map layer, or the site is not among `byId`.
  */
-export function siteOf(placeId: string | null, byId: ReadonlyMap<string, PlaceForMap>): string | null {
-  let id = placeId;
-  for (let step = 0; step <= MAX_ANCESTOR_STEPS && id !== null; step++) {
-    // A parent loop ends at the step limit, so it cannot hang.
-    const place = byId.get(id);
-    if (!place) return null;
-    if (hasAnyMapLayer(place)) return place.id;
-    id = place.parent_id;
-  }
-  return null;
+export function siteOf(
+  placeId: string | null,
+  byId: ReadonlyMap<string, PlaceForMap>,
+  tracedIn: ReadonlyMap<string, string>,
+): string | null {
+  if (placeId === null) return null;
+  const place = byId.get(placeId);
+  if (place && hasAnyMapLayer(place)) return place.id;
+  const siteId = tracedIn.get(placeId);
+  if (siteId === undefined) return null;
+  const site = byId.get(siteId);
+  return site && hasAnyMapLayer(site) ? site.id : null;
 }
 
 /**

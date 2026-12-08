@@ -13,7 +13,6 @@ import type { RollAsk, StoryItem, TableFight, TablePressure } from "@/aiTable/li
 export interface StoredSitting {
   id: string;
   party_member_id: string | null;
-  scene_location_id: string | null;
   credits_spent: number;
   /** When the player left the table; null while the sitting goes on. */
   left_at: string | null;
@@ -92,7 +91,7 @@ export function useTableConversation(sessionId: MaybeRefOrGetter<string | null>,
       const [sitting, turns, facts, board] = await Promise.all([
         supabase
           .from("agent_sessions")
-          .select("id, party_member_id, scene_location_id, credits_spent, left_at, created_at, updated_at, pressure_clock_id, pending_roll, fight_encounter_id, turn_started_at")
+          .select("id, party_member_id, credits_spent, left_at, created_at, updated_at, pressure_clock_id, pending_roll, fight_encounter_id, turn_started_at")
           .eq("id", id)
           .eq("user_id", user)
           .eq("campaign_id", campaign)

@@ -51,7 +51,9 @@ import { abandonFight, finishFight, layFightLoot, loadFights, setFight, setPursu
 import { loadPlayerSheets } from "../_shared/fightPlayerSheets.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
 import { loadAgentCalibration, loadModelPrice, resolveAgentProvider } from "../_shared/agent/providerIo.ts";
+import { loadLeads } from "./leadsIo.ts";
 import { applyQuestMove, loadQuests } from "./questIo.ts";
+import { loadHooks } from "./hooksIo.ts";
 import { CANON_JUDGE_TIMEOUT_MS, narrationJudgeFor } from "./narrationJudge.ts";
 import { canonStore } from "./canonIo.ts";
 import { EmbeddingProviderConfigError, resolveEmbeddingProvider } from "../_shared/embeddings.ts";
@@ -90,7 +92,7 @@ function dateOrNull(row: Record<string, unknown>): string | null {
   }
 }
 
-const SESSION_COLUMNS = "id, user_id, kind, campaign_id, summary, summary_through_seq, scene_location_id, campaign_session_id, pressure_clock_id, party_member_id, opened_play_session, left_at, pending_roll, fight_encounter_id, pursuit_encounter_id, updated_at, turn_started_at, stop_requested_at";
+const SESSION_COLUMNS = "id, user_id, kind, campaign_id, summary, summary_through_seq, campaign_session_id, pressure_clock_id, party_member_id, opened_play_session, left_at, pending_roll, fight_encounter_id, pursuit_encounter_id, updated_at, turn_started_at, stop_requested_at";
 
 async function loadStoredSession(sessionId: string): Promise<SessionRow | null> {
   const { data, error } = await admin.from("agent_sessions").select(SESSION_COLUMNS).eq("id", sessionId).maybeSingle();
@@ -244,7 +246,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadCampaign(campaignId): Promise<CampaignRow | null> {
       const { data, error } = await admin
         .from("campaigns")
-        .select("id, user_id, name, ai_enabled, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar")
+        .select("id, user_id, name, ai_enabled, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar, current_location_id")
         .eq("id", campaignId)
         .maybeSingle();
       if (error) throw error;
@@ -256,6 +258,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         user_id: data.user_id,
         name: data.name,
         game_system: data.game_system,
+        current_location_id: (data.current_location_id as string | null) ?? null,
         table_violence: tableViolenceOf(data.table_violence),
         ai_enabled: await tableAiEnabled(admin, data),
         today: dateOrNull(data),
@@ -325,7 +328,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       return openedSession(data, running);
     },
 
-    async createSession({ userId, campaignId, provider, model, sceneLocationId, campaignSessionId, openedPlaySession, partyMemberId, narratorVoice }): Promise<SessionRow> {
+    async createSession({ userId, campaignId, provider, model, campaignSessionId, openedPlaySession, partyMemberId, narratorVoice }): Promise<SessionRow> {
       return sessionRow(await insertAgentSession(admin, {
         kind: "solo_table",
         userId,
@@ -334,7 +337,6 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         model,
         columns: SESSION_COLUMNS,
         extra: {
-          scene_location_id: sceneLocationId,
           campaign_session_id: campaignSessionId,
           opened_play_session: openedPlaySession,
           party_member_id: partyMemberId,
@@ -413,22 +415,25 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadSpeaker(campaignId, characterId) {
       const { data, error } = await admin
         .from("npcs")
-        .select(NPC_PROFILE_COLUMNS)
+        .select(`${NPC_PROFILE_COLUMNS}, location_id`)
         .eq("id", characterId)
         .eq("campaign_id", campaignId)
         .maybeSingle();
       if (error) throw error;
       // Not a character of the campaign's: one of the party, perhaps, played while their own player is away.
       if (!data) return loadCompanionSpeaker(campaignId, characterId);
-      const npc = data as unknown as NpcProfileRow;
-      const [memories, carried] = await Promise.all([
+      const npc = data as unknown as NpcProfileRow & { location_id: string | null };
+      const [memories, carried, leads] = await Promise.all([
         loadNpcPromptLayers(admin, npc.id, campaignId),
         admin.from("npc_inventory").select("name, quantity").eq("npc_id", npc.id).eq("campaign_id", campaignId).order("name").limit(MAX_BELONGINGS + 1),
+        // The work it offers and the talk it has heard (#1419 story 4a): what stops it sending the party to a place the campaign lacks.
+        loadLeads(admin, campaignId, npc.id, npc.location_id),
       ]);
       if (carried.error) throw carried.error;
       const belongings = belongingsText((carried.data ?? []) as Belonging[]);
       return {
         id: npc.id,
+        leads,
         shownName: shownNpcName(npc),
         profile: `${buildNpcProfile(npc, campaignToday(rawCampaign))}\n\n${belongings}`,
         memories: formatNpcPromptLayers(memories, npc),
@@ -506,23 +511,6 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       if (error) throw error;
     },
 
-    async setScene(sessionId, campaignId, locationId): Promise<SceneView | null> {
-      // Checked before anything is written: the model can name any id it has seen, and this client is the service
-      // role, which the shared same-campaign trigger lets through. The column's own trigger refuses it too.
-      const scene = await deps.loadScene(campaignId, locationId);
-      if (!scene) return null;
-      const { error } = await admin
-        .from("agent_sessions")
-        .update({ scene_location_id: locationId })
-        .eq("id", sessionId)
-        .eq("campaign_id", campaignId);
-      if (error) {
-        console.error("agent-turn: moving the party failed:", error);
-        return null;
-      }
-      return scene;
-    },
-
     // Into the same ledger the DM and the Voice Coach write, so the NPC's page shows them and the character's next
     // call reads them. `campaign_id` is set from the NPC by the table's own trigger; the filter on the NPC's
     // campaign is here because the ids came out of a model's tool call.
@@ -554,6 +542,37 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         const { error } = await admin.from("party_member_memories").insert(memberRows);
         if (error) throw error;
       }
+    },
+
+    async loadAcquaintances(campaignId, partyMemberIds) {
+      if (partyMemberIds.length === 0) return [];
+      const { data, error } = await admin
+        .from("character_acquaintances")
+        .select("npc_id, party_member_id")
+        .eq("campaign_id", campaignId)
+        .in("party_member_id", [...partyMemberIds]);
+      if (error) throw error;
+      return (data ?? []).map((row) => ({ npcId: row.npc_id as string, partyMemberId: row.party_member_id as string }));
+    },
+
+    // `user_id` is set to the campaign's owner: the admin client has no auth.uid() to default it from. The ids are the
+    // server's own, but each is kept only where it is a character and a party member of this campaign.
+    async saveAcquaintances({ campaignId, userId, pairs }) {
+      if (pairs.length === 0) return;
+      const [npcs, party] = await Promise.all([
+        admin.from("npcs").select("id").eq("campaign_id", campaignId).in("id", pairs.map((p) => p.npcId)),
+        admin.from("party_members").select("id").eq("campaign_id", campaignId).in("id", pairs.map((p) => p.partyMemberId)),
+      ]);
+      if (npcs.error) throw npcs.error;
+      if (party.error) throw party.error;
+      const npcIds = new Set((npcs.data ?? []).map((n) => n.id as string));
+      const memberIds = new Set((party.data ?? []).map((n) => n.id as string));
+      const rows = pairs
+        .filter((p) => npcIds.has(p.npcId) && memberIds.has(p.partyMemberId))
+        .map((p) => ({ campaign_id: campaignId, user_id: userId, npc_id: p.npcId, party_member_id: p.partyMemberId }));
+      if (rows.length === 0) return;
+      const { error } = await admin.from("character_acquaintances").upsert(rows, { onConflict: "npc_id,party_member_id", ignoreDuplicates: true });
+      if (error) throw error;
     },
 
     // Each character that remembered something folds its oldest memories into its summary when a fold is due. The ids
@@ -725,15 +744,19 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       return candidates.filter((c) => !plain(c) || known.has(c.toLowerCase()));
     },
 
+    // Who is in a room: one read of ids, with no cap (the scene shown to the narrator is cut at 20, a hearing is not).
+    async charactersAt(campaignId, placeId) {
+      const { data, error } = await admin.from("npcs").select("id").eq("campaign_id", campaignId).eq("location_id", placeId);
+      if (error) throw error;
+      return (data ?? []).map((r) => r.id as string);
+    },
+
     // Through the caller's own client, so the campaign's rules for an NPC's place apply to this write as to any other.
-    async placeCharacters(campaignId, locationId, characterIds) {
+    // Only a row that is not already there is written: a write that changes nothing would still ring every screen.
+    async moveCharacters(campaignId, locationId, characterIds) {
       if (characterIds.length === 0) return;
-      const { error } = await supabase
-        .from("npcs")
-        .update({ location_id: locationId })
-        .eq("campaign_id", campaignId)
-        .in("id", characterIds)
-        .or(`location_id.is.null,location_id.neq.${locationId}`);
+      const update = supabase.from("npcs").update({ location_id: locationId }).eq("campaign_id", campaignId).in("id", characterIds);
+      const { error } = await (locationId === null ? update.not("location_id", "is", null) : update.or(`location_id.is.null,location_id.neq.${locationId}`));
       if (error) throw error;
     },
 
@@ -918,6 +941,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
 
     // Quests: read and written as the caller (the quest functions check the DM); the conversation's own row as the server.
     loadQuests: (campaignId, pressureClockId) => loadQuests(supabase, campaignId, pressureClockId, dateTextFor(rawCampaign)),
+    loadHooks: (campaignId, placeId) => loadHooks(admin, campaignId, placeId),
     applyQuestMove: (ctx, move) => applyQuestMove(supabase, admin, ctx, move),
     // Time moves as the caller (the campaign's own update policy decides who may); the chat line is the server's.
     advanceDate: (campaignId, days) => moveDate("advance_campaign_date", campaignId, days),

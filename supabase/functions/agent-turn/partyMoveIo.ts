@@ -1,6 +1,6 @@
 // The party's arrival in a place, written the way the DM's own exploring screen writes it (#1021 row 9). The
-// Narrator's `go_to` only moves the conversation's scene (`setScene`); a table with no DM browser open has nobody else
-// to do the rest, so a kept turn does it here.
+// narrator's `go_to` (and a new sitting's start place) writes the campaign's place at once; a table with no DM browser
+// open has nobody else to reveal the room and seat the party, so `arrival.ts` does it here, as the move is made (#1419).
 //
 // Every write goes through the CALLER's client, never the service role. The DM's JWT is what makes
 // `campaigns_arrival_marks_explored` fire (it does nothing with no `auth.uid()` or outside the `authenticated`
@@ -15,9 +15,9 @@ import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
 import type { LocationMapRegion } from "../../../src/types/locationMapRegion.types.ts";
 import { buildMapStack, type MapStackSource } from "../../../src/lib/locations/mapStack.ts";
 import { partyArrival, type RoomRegion } from "../../../src/lib/locations/exploreSeating.ts";
-import { MAX_ANCESTOR_STEPS, siteOf, type PlaceForMap } from "../../../src/aiTable/public/placeMap.ts";
+import { siteOf } from "../../../src/aiTable/public/placeMap.ts";
+import { readPlaceMap } from "./placeMapRead.ts";
 
-const MAP_COLUMNS = "id, parent_id, map_url, grid_calibration, map_layer_url, map_layer_stand_url, map_layer_calibration, plan_size";
 const REGION_COLUMNS = "region_role, space_location_id, cells";
 
 /** Moves the party's place: the campaign's own row, so the arrival trigger records the room explored. */
@@ -32,19 +32,9 @@ async function mapOf(
   campaignId: string,
   placeId: string,
 ): Promise<{ siteId: string; calibration: GridCalibration; regions: RoomRegion[] } | null> {
-  // The place, then its parents, until one has a map: the same walk the page's `siteOf` makes, read as it goes.
-  const byId = new Map<string, PlaceForMap>();
-  let id: string | null = placeId;
-  for (let step = 0; step <= MAX_ANCESTOR_STEPS && id !== null && !byId.has(id); step++) {
-    const { data, error } = await client.from("locations").select(MAP_COLUMNS).eq("id", id).eq("campaign_id", campaignId).maybeSingle();
-    if (error) throw error;
-    if (data === null) break;
-    const place = data as unknown as PlaceForMap;
-    byId.set(place.id, place);
-    if (buildMapStack(place).hasAnyLayer) break;
-    id = place.parent_id;
-  }
-  const siteId = siteOf(placeId, byId);
+  // The place's own map, else the one of the site that traces it as a room: the same rule `siteOf` keeps on the page.
+  const { byId, tracedIn } = await readPlaceMap(client, campaignId, placeId);
+  const siteId = siteOf(placeId, byId, tracedIn);
   if (siteId === null) return null;
   const site = byId.get(siteId);
   // The calibration the battle surface of a place with its own map reads: the Drawing's, else the Picture's.

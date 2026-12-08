@@ -202,7 +202,14 @@ const { balance: rawBalance } = useAiCredits();
 const balance = computed(() => rawBalance.value ?? null);
 
 const campaignId = computed(() => campaign.activeCampaignId);
-const { param, openedId, newCharacterId, newPlaceId, historyId, sceneId, reread } = useTableAddress();
+const { param, openedId, newCharacterId, newPlaceId, historyId, startPlaceId, reread } = useTableAddress();
+// Where the party stands is the campaign's: the server writes it the moment the Narrator moves the party, and the
+// campaign doorbell refreshes this row on every tab. Only a new sitting's chosen place is shown before its first turn.
+const sceneId = computed(() => startPlaceId.value ?? campaign.activeCampaign?.current_location_id ?? null);
+/** The server has already written a place to the campaign: put it in the store's row now, so the screen need not wait for the ring. */
+function partyIsAt(placeId: string): void {
+  if (campaign.activeCampaign) campaign.activeCampaign = { ...campaign.activeCampaign, current_location_id: placeId };
+}
 // The clock the scene runs against: from the stored sitting when one is opened, then from each kept turn.
 const pressure = ref<TablePressure | null>(null);
 // The roll the table is waiting for: from the stored sitting, then from the turn that asks. The card shows it.
@@ -263,12 +270,16 @@ const turn = useTableTurn({
   // In a fight every message carries what the player's turn still holds, and a ruling comes back for the board.
   fightTurn: () => fightTurn.value,
   onFightChange: (change) => stage.value?.apply(change),
-  onSession: (id) => {
+  onSession: (id, placeId) => {
     tableUi.setTablePlaySession(id);
+    // The place the server actually has the party at (a chosen start place it could not write never arrives here), so the store never claims one the server did not write.
+    if (placeId !== undefined) partyIsAt(placeId);
+    startPlaceId.value = null;
     if (route.params.sessionId !== id) void router.replace({ name: "table-session", params: { sessionId: id } });
   },
   onScene: (arrived) => {
-    sceneId.value = arrived.id;
+    startPlaceId.value = null;
+    partyIsAt(arrived.id);
     scene.refresh();
   },
   onPressure: (now) => (pressure.value = now),
@@ -359,7 +370,6 @@ function noteBoard(lines: readonly BoardLine[], byServer: boolean): void {
 watch(
   () => conversation.data.value,
   (stored) => {
-    if (stored?.sitting.scene_location_id) sceneId.value = stored.sitting.scene_location_id;
     if (stored) pressure.value = stored.sitting.pressure;
     if (stored) fight.value = stored.sitting.fight;
     // A turn already sent on this screen decided what is asked: the snapshot may be older than it.

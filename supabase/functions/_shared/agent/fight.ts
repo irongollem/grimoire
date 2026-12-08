@@ -37,6 +37,8 @@ export interface Fighter {
   side: "party" | "enemy" | "other";
   hp: number;
   maxHp: number;
+  /** The campaign character (npc row) this combatant is, when it is one: such a person may speak while the fight runs. */
+  npcId?: string;
   /**
    * What can be done to it without a weapon, read from its stat block (`temper.ts`): the line the narrator reads,
    * whether it ever gives in or flees, and the conditions it is immune to. Absent for the party and for anyone
@@ -273,7 +275,7 @@ export function asFighter(raw: unknown, ruleset: RulesetKey): Fighter | null {
   // A helper (no stat block) is nobody's fighter by the rules, though they stand in the party's faction.
   const side = raw.bystander === true ? "other" : type === "player" || faction === "players" ? "party" : faction === "enemy" ? "enemy" : "other";
   const marks = ruleMarksOf(raw.fight_effects);
-  return { name: raw.name, side, hp: Math.max(0, Math.round(Math.min(hp, maxHp))), maxHp: Math.max(0, Math.round(maxHp)), ...(marks.length > 0 ? { marks } : {}) };
+  return { name: raw.name, side, hp: Math.max(0, Math.round(Math.min(hp, maxHp))), maxHp: Math.max(0, Math.round(maxHp)), ...(typeof raw.npc_id === "string" && raw.npc_id !== "" ? { npcId: raw.npc_id } : {}), ...(marks.length > 0 ? { marks } : {}) };
 }
 
 /**

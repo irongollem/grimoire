@@ -82,6 +82,8 @@ function asBlock(x: unknown): AgentBlock | null {
         if (lines.length > 0) block.lines = lines;
         const withheld = Array.isArray(x.withheld) ? x.withheld.map(asWithheld).filter((w): w is AgentWithheld => w !== null) : [];
         if (withheld.length > 0) block.withheld = withheld;
+        const heardBy = Array.isArray(x.heardBy) ? x.heardBy.filter((h): h is string => typeof h === "string") : [];
+        if (heardBy.length > 0) block.heardBy = heardBy;
         const dmRoll = asDmRoll(x.dmRoll);
         if (dmRoll !== null) block.dmRoll = dmRoll;
         const shown = asShown(x.shown);

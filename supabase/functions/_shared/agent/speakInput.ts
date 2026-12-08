@@ -10,8 +10,10 @@ const HAPPENING_MAX = 600;
 const WHAT_MAX = 300;
 const PLAYER_SAID_MAX = 400;
 const NAME_MAX = 120;
-const PRESENT_MAX = 12;
+const LIST_MAX = 12;
 const VIA_MAX = 80;
+/** What the narrator hands a character to know: a fact or two, never a speech. */
+export const TEACH_MAX = 300;
 
 /** How loud something is said decides who hears it, as at a table. */
 export const VOLUMES = ["whisper", "normal", "shout"] as const;
@@ -26,22 +28,15 @@ const SPEAKER_PROPERTIES = {
     type: "string",
     description: "Who speaks, by name: a character with a record is found by the name the party knows them by (\"Floss\"), and someone with no record is named as they are seen (\"The sweeper\"). Use this or speaker_id, never both.",
   },
-  present: {
-    type: "array",
-    maxItems: PRESENT_MAX,
-    items: { type: "string" },
-    description:
-      "Everyone else in the same room or within normal earshot: their speaker_id when they have a record, " +
-      "otherwise their name. Someone in another room is NOT present. A character left out never learns it happened.",
-  },
 } as const;
 
 export const SPEAK_TOOL: AgentTool = {
   name: "speak",
   description:
     "Gives a character its turn. The character decides for itself what it says AND what it does, knowing only its " +
-    "own record and what happened in front of it. Never write a character's words or deeds yourself, and never tell " +
-    "it what to say or do. What it does is an attempt: you judge afterwards what comes of it. Put in `happening` only " +
+    "own record and what happened in front of it. Never write a character's words or deeds yourself. When it should know " +
+    "something its record lacks, give that as `teach` and never as words for it to say: it then says it in its own words. " +
+    "What it does is an attempt: you judge afterwards what comes of it. Put in `happening` only " +
     "what this character can perceive right now, including what was just said to them, and never their own memories, " +
     "anything from DM notes or another character's secrets.",
   inputSchema: {
@@ -71,13 +66,13 @@ export const SPEAK_TOOL: AgentTool = {
       },
       whispered_to: {
         type: "array",
-        maxItems: PRESENT_MAX,
+        maxItems: LIST_MAX,
         items: { type: "string" },
         description: "With volume whisper: the characters close enough to hear the words (speaker_id or name).",
       },
       also_heard_by: {
         type: "array",
-        maxItems: PRESENT_MAX,
+        maxItems: LIST_MAX,
         items: { type: "string" },
         description:
           "Characters who are NOT in the room and hear this anyway: a shout carrying to the next room, or a magical " +
@@ -95,12 +90,22 @@ export const SPEAK_TOOL: AgentTool = {
           "How loudly the player's character said player_said. whisper: only this character heard the words. " +
           "shout: also_heard_by heard them too.",
       },
+      teach: {
+        type: "string",
+        maxLength: TEACH_MAX,
+        description:
+          "Only with a character that has a record. What you hand this character to know: a fact it plausibly knows that " +
+          "its record lacks (\"the way to the mill goes along the river\"), told as a fact and not as words to say. The " +
+          "character says it in its own words and keeps it as a memory. It never states a secret that is not the " +
+          "character's, and it reaches this character alone. Use it for a person or place YOU have made up or found: a " +
+          "character never makes one up itself.",
+      },
       player_said: {
         type: "string",
         maxLength: PLAYER_SAID_MAX,
         description:
           "What the player's character just said aloud, word for word, when they said something. Everyone in " +
-          "`present` hears it too, so leave it out when the words were not said in front of this character.",
+          "the room hears it too, so leave it out when the words were not said in front of this character.",
       },
     },
     required: ["happening"],
@@ -113,7 +118,7 @@ export const ACT_TOOL: AgentTool = {
     "Records something visibly done by someone with NO record (a beast, a monster, a crowd, a sweeper), so the screen " +
     "can show it apart from narration. A character with a record decides its own deeds: call speak for it, never this. " +
     "Only for someone who acts: what a thing does (a lock holds, a door opens, a lamp goes out) is your narration. " +
-    "Whoever is in `present` will remember it.",
+    "Whoever is in the room will remember it.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -149,12 +154,12 @@ export interface SpeakInput extends SpeakerRef {
   whisperedTo: string[];
   alsoHeardBy: string[];
   via: string | null;
-  present: string[];
+  /** What the narrator hands the speaker to know; the speaker alone has it (`speak.ts`). Only a recorded speaker may be taught. */
+  teach: string | null;
 }
 
 export interface ActInput extends SpeakerRef {
   what: string;
-  present: string[];
 }
 
 function fail<T>(error: string): Parsed<T> {
@@ -192,11 +197,11 @@ function volumeOf(input: Record<string, unknown>, key: string): Parsed<Volume> {
   return found ? { ok: true, value: found } : fail(`${key} must be whisper, normal or shout.`);
 }
 
-function presentOf(input: Record<string, unknown>, key = "present"): Parsed<string[]> {
+function listOf(input: Record<string, unknown>, key: string): Parsed<string[]> {
   const v = input[key];
   if (v === undefined) return { ok: true, value: [] };
   if (!Array.isArray(v)) return fail(`${key} must be a list of speaker_ids or names.`);
-  if (v.length > PRESENT_MAX) return fail(`${key} lists too many characters: at most ${PRESENT_MAX}.`);
+  if (v.length > LIST_MAX) return fail(`${key} lists too many characters: at most ${LIST_MAX}.`);
   const out: string[] = [];
   for (const entry of v) {
     if (typeof entry !== "string") return fail(`${key} must hold only strings.`);
@@ -226,18 +231,18 @@ export function parseSpeakInput(input: Record<string, unknown>): Parsed<SpeakInp
   }
   const playerSaid = text(input, "player_said", PLAYER_SAID_MAX);
   if (!playerSaid.ok) return playerSaid;
-  const present = presentOf(input);
-  if (!present.ok) return present;
   const volume = volumeOf(input, "volume");
   if (!volume.ok) return volume;
   const playerVolume = volumeOf(input, "player_volume");
   if (!playerVolume.ok) return playerVolume;
-  const whisperedTo = presentOf(input, "whispered_to");
+  const whisperedTo = listOf(input, "whispered_to");
   if (!whisperedTo.ok) return whisperedTo;
-  const alsoHeardBy = presentOf(input, "also_heard_by");
+  const alsoHeardBy = listOf(input, "also_heard_by");
   if (!alsoHeardBy.ok) return alsoHeardBy;
   const via = text(input, "via", VIA_MAX);
   if (!via.ok) return via;
+  const teach = text(input, "teach", TEACH_MAX);
+  if (!teach.ok) return teach;
   if (whisperedTo.value.length > 0 && volume.value !== "whisper") {
     return fail("whispered_to is only for volume whisper.");
   }
@@ -257,7 +262,7 @@ export function parseSpeakInput(input: Record<string, unknown>): Parsed<SpeakInp
       whisperedTo: whisperedTo.value,
       alsoHeardBy: alsoHeardBy.value,
       via: via.value || null,
-      present: present.value,
+      teach: teach.value || null,
     },
   };
 }
@@ -267,7 +272,5 @@ export function parseActInput(input: Record<string, unknown>): Parsed<ActInput> 
   if (!who.ok) return who;
   const what = required(input, "what", WHAT_MAX);
   if (!what.ok) return what;
-  const present = presentOf(input);
-  if (!present.ok) return present;
-  return { ok: true, value: { ...who.value, what: what.value, present: present.value } };
+  return { ok: true, value: { ...who.value, what: what.value } };
 }

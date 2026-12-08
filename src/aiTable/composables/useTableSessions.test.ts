@@ -34,7 +34,6 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   user_id: "u1",
   campaign_id: "c1",
   party_member_id: "m1",
-  scene_location_id: null,
   credits_spent: 0,
   created_at: "2026-11-10T10:00:00Z",
   updated_at: "2026-11-10T10:00:00Z",

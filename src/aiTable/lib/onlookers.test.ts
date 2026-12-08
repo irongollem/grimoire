@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onlookerTokens, seatOnlookers } from "./onlookers";
+import { onlookerTokens, seatBeside, seatOnlookers } from "./onlookers";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { SceneNpc } from "@/aiTable/composables/useTableScene";
 
@@ -31,6 +31,49 @@ describe("seatOnlookers", () => {
   it("leaves out whoever the room has no square for", () => {
     const seated = seatOnlookers({ ids: ["a", "b", "c"], roomCells: ["0,0", "1,0"], standing: [] });
     expect(Object.keys(seated)).toEqual(["a", "b"]);
+  });
+});
+
+describe("seatBeside", () => {
+  const standing = [{ position: { x: 5, y: 5 }, footprint: 1, size: "medium" as const }];
+  const bounds = { across: 10, down: 10 };
+
+  // Bug caught: a character at a place with its own map and no traced room got no token (Floss, talking in the
+  // Conservatory), or stood on the party's own square.
+  it("seats them on the squares next to the party, never on it", () => {
+    const seated = seatBeside({ ids: ["floss", "bram"], standing, bounds });
+    expect(seated).toEqual({ bram: { x: 4, y: 4 }, floss: { x: 5, y: 4 } });
+  });
+
+  // Bug caught: nobody drawn when the party has no token on the map yet.
+  it("still seats them with no party token, from the top-left", () => {
+    expect(seatBeside({ ids: ["b", "a"], standing: [], bounds })).toEqual({ a: { x: 0, y: 0 }, b: { x: 1, y: 0 } });
+  });
+
+  // Bug caught: squares outside the map's frame, so a token is drawn off the picture.
+  it("stays inside the map", () => {
+    const seated = seatBeside({ ids: ["a", "b", "c"], standing: [], bounds: { across: 2, down: 1 } });
+    expect(Object.keys(seated)).toEqual(["a", "b"]);
+  });
+
+  // Bug caught: people swapping squares on each refetch because order followed the rows' arrival.
+  it("is stable for the same people in any order", () => {
+    const a = seatBeside({ ids: ["x", "y", "z"], standing, bounds });
+    const b = seatBeside({ ids: ["z", "x", "y"], standing, bounds });
+    expect(b).toEqual(a);
+  });
+
+  // Bug caught: a character drawn inside a wall or a pillar the map marks solid.
+  it("skips a solid square next to the party", () => {
+    const seated = seatBeside({ ids: ["floss"], standing, bounds, solid: ["4,4"] });
+    expect(seated).toEqual({ floss: { x: 5, y: 4 } });
+  });
+
+  // Bug caught: a Large party token's other squares counted free, so someone stands inside them.
+  it("counts every square of a larger party token as held", () => {
+    const large = [{ position: { x: 0, y: 0 }, footprint: 2, size: "large" as const }];
+    const seated = seatBeside({ ids: ["a"], standing: large, bounds: { across: 3, down: 2 } });
+    expect(seated).toEqual({ a: { x: 2, y: 0 } });
   });
 });
 

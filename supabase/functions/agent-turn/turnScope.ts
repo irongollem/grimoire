@@ -17,6 +17,7 @@ import type { MapPlan } from "../_shared/agent/mapPlan.ts";
 import type { DowntimeDeckBack } from "../../../src/types/downtime.types.ts";
 import type { DowntimeGift } from "../_shared/agent/downtime.ts";
 import type { QuestMove } from "../_shared/agent/quests.ts";
+import type { Acquaintance } from "../_shared/agent/acquaintance.ts";
 import type { FiledFact } from "./turnTools.ts";
 import { safely } from "./turnSupport.ts";
 import type { Admitted } from "./admitTurn.ts";
@@ -79,6 +80,8 @@ export interface TurnEffects {
   broughtOut: BroughtOut[];
   // Rulings on the played character's inventions this turn (#1103); made only once the turn is kept, because an approval has no undo.
   rulings: InventionRuling[];
+  // Names a character heard said this turn (#1419); filed only once the turn is kept, so a turn the player resends teaches nobody twice.
+  learned: Acquaintance[];
 }
 
 export function newEffects(): TurnEffects {
@@ -107,6 +110,7 @@ export function newEffects(): TurnEffects {
     fightPlan: null,
     broughtOut: [],
     rulings: [],
+    learned: [],
   };
 }
 

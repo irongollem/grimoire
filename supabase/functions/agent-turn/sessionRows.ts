@@ -14,7 +14,6 @@ export function sessionRow(row: Row): SessionRow {
     kind: row.kind as string,
     summary: (row.summary as string | null) ?? null,
     summary_through_seq: Number(row.summary_through_seq),
-    scene_location_id: (row.scene_location_id as string | null) ?? null,
     campaign_session_id: (row.campaign_session_id as string | null) ?? null,
     pressure_clock_id: (row.pressure_clock_id as string | null) ?? null,
     party_member_id: (row.party_member_id as string | null) ?? null,

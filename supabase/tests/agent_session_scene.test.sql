@@ -1,11 +1,11 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(9);
 
--- Where the party is in a conversation (#1021). The narrator moves it with a tool, and the model can be talked
--- into naming any id it has seen, so the database itself must refuse a place from another campaign: otherwise a
--- conversation in one campaign would be handed another campaign's place, its description and its people.
+-- What a conversation points at (#1021). The narrator moves things with tools, and the model can be talked into
+-- naming any id it has seen, so the database itself must refuse a row from another campaign. Where the party stands
+-- is no longer the conversation's: since #1419 it is `campaigns.current_location_id`, the one store.
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -21,21 +21,6 @@ insert into public.locations (id, user_id, campaign_id, name) values
 
 insert into public.agent_sessions (id, user_id, campaign_id, kind, provider, model)
 values ('12160000-0000-4000-8000-000000000030', '12160000-0000-4000-8000-000000000001', '12160000-0000-4000-8000-000000000010', 'solo_table', 'openai', 'gpt-test');
-
--- Positive control: a place of the conversation's own campaign is accepted.
-select lives_ok(
-  $$ update public.agent_sessions set scene_location_id = '12160000-0000-4000-8000-000000000020'
-     where id = '12160000-0000-4000-8000-000000000030' $$,
-  'the server can stand the party in a place of the conversation''s campaign'
-);
-
-select throws_ok(
-  $$ update public.agent_sessions set scene_location_id = '12160000-0000-4000-8000-000000000021'
-     where id = '12160000-0000-4000-8000-000000000030' $$,
-  '23514',
-  null,
-  'a place from another campaign is refused, even for the same owner and even from the server'
-);
 
 -- The same for the play session a conversation is a sitting of.
 insert into public.campaign_sessions (id, campaign_id, user_id, number, started_at) values
@@ -112,27 +97,19 @@ select throws_ok(
   'a fight of another campaign cannot follow, or one table''s party would be caught by another table''s creatures'
 );
 
--- The owner reads where the party is, and cannot move it: only the server writes the row.
+-- The owner reads the conversation, and cannot change it: only the server writes the row.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '12160000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select throws_ok(
-  $$ update public.agent_sessions set scene_location_id = null where id = '12160000-0000-4000-8000-000000000030' $$,
+  $$ update public.agent_sessions set party_member_id = null where id = '12160000-0000-4000-8000-000000000030' $$,
   '42501',
   null,
-  'the owner''s own client cannot move the party'
+  'the owner''s own client cannot change the conversation'
 );
 
 reset role;
-
--- A deleted place leaves the party nowhere, and the conversation survives.
-delete from public.locations where id = '12160000-0000-4000-8000-000000000020';
-select is(
-  (select scene_location_id from public.agent_sessions where id = '12160000-0000-4000-8000-000000000030'),
-  null::uuid,
-  'deleting the place clears the scene and keeps the conversation'
-);
 
 select * from finish();
 rollback;

@@ -44,6 +44,10 @@ export function speakerSystem(input: {
   unsaid?: AgentWithheld[];
   /** The names of the world's peoples (`peoples.ts`): common knowledge, so every character has it. */
   peoples?: readonly string[];
+  /** The work this character can offer and the talk it has heard (`leads.ts`), already formatted; "" for none. */
+  leads?: string;
+  /** What the narrator handed this character to know in this very call (`teach` on `speak`): told to it, to nobody else. */
+  taught?: string | null;
 }): string {
   const parts: string[] = [
     `You are playing one character, ${input.name}, in a tabletop story. You decide what the character says and what the ` +
@@ -63,7 +67,7 @@ export function speakerSystem(input: {
       `what is already among your memories below. Most moments are not worth keeping: then it is -. The kind word is one of ` +
       `${NPC_MEMORY_KINDS.join(", ")}. It is never shown to anyone. No name prefix and no ` +
       `narration beyond the one DOES sentence. The facts you know are the ones written here; never invent facts about ` +
-      `the world. That is no reason to be vague. The character has wants, opinions, suspicions and guesses of their ` +
+      `the world, and never name a person or a place that is not written here or that you were not told of: if you do not know of one, say so in your own words. That is no reason to be vague. The character has wants, opinions, suspicions and guesses of their ` +
       `own and says them as this person would, in their turns of phrase and their temper, sounding like nobody else in ` +
       `the room. A guess is spoken as a guess. Do not open by saying what you cannot know or judge, and do not echo ` +
       `how someone else just phrased their answer. When someone else in the room is the one to answer, argue with or ` +
@@ -82,6 +86,8 @@ export function speakerSystem(input: {
   const peoples = peoplesSection(input.peoples ?? []);
   if (peoples !== "") parts.push(peoples);
   if (input.memories.trim()) parts.push(input.memories.trim());
+  if (input.taught) parts.push(`You also know: ${input.taught}`);
+  if (input.leads && input.leads.trim() !== "") parts.push(input.leads.trim());
   if (input.heard.length > 0) {
     parts.push(`What has been said and done in their presence:\n${heardLines(input.heard)}`);
   }

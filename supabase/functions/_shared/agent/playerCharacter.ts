@@ -68,7 +68,8 @@ export function playerCharacterSection(c: PlayerCharacter): string {
   lines.push(
     "",
     "This is who the player plays. Speak to them by this name and describe what this character perceives. Never " +
-      "decide what they say or do. Use this name, never \"the player\", in what you hand to the characters.",
+      "decide what they say or do. A character knows the name only once it has heard it: in happening, describe them as " +
+      "that character sees them.",
   );
   return lines.join("\n");
 }

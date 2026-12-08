@@ -98,6 +98,8 @@ insert into live_sync_doorbell (name) values
   ('story_facts'), ('story_fact_links'),
   -- A party member played by the AI (#1021 row 26).
   ('party_member_memories'),
+  -- Who knows a party member's name (#1419): learned at the AI table, marked in its prep dialog.
+  ('character_acquaintances'),
   ('level_milestones'),
   ('level_milestone_steps'),
   -- Roads between places (#1222).

@@ -12,7 +12,11 @@ export type SceneNpc = Pick<
 const NPC_COLUMNS =
   "id, name, portrait_url, portrait_focal_point, disguise_name, disguise_portrait_url, disguise_portrait_focal_point, is_revealed, unmasked_at";
 
-const HERE_KEY = "table-here";
+/**
+ * Under the `npcs` root on purpose: the campaign doorbell's `npcs` signal refetches that root, so the narrator moving a
+ * character in or out of the place (a write to `npcs.location_id`) redraws who is here with no poll.
+ */
+export const HERE_KEY = ["npcs", "table-here"] as const;
 
 /**
  * Where the party is and who is with them. The name comes through `useLocation` (the app's own place reader); who is
@@ -23,8 +27,8 @@ export function useTableScene(sceneId: MaybeRefOrGetter<string | null>, campaign
   const queryClient = useQueryClient();
   const place = useLocation(() => toValue(sceneId));
   const here = useQuery({
-    queryKey: computed(() => [HERE_KEY, toValue(campaignId), toValue(sceneId)] as const),
-    queryFn: async ({ queryKey: [, campaign, scene] }): Promise<SceneNpc[]> => {
+    queryKey: computed(() => [...HERE_KEY, toValue(campaignId), toValue(sceneId)] as const),
+    queryFn: async ({ queryKey: [, , campaign, scene] }): Promise<SceneNpc[]> => {
       if (!campaign || !scene) throw new Error("useTableScene read without a campaign and a place");
       const { data, error } = await supabase
         .from("npcs")
@@ -39,7 +43,7 @@ export function useTableScene(sceneId: MaybeRefOrGetter<string | null>, campaign
   });
 
   function refresh(): void {
-    void queryClient.invalidateQueries({ queryKey: [HERE_KEY] });
+    void queryClient.invalidateQueries({ queryKey: HERE_KEY });
     const id = toValue(sceneId);
     if (id) void queryClient.invalidateQueries({ queryKey: ["locations", id] });
   }

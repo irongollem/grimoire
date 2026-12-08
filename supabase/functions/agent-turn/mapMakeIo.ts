@@ -10,39 +10,28 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GridCalibration } from "../../../src/types/location.types.ts";
 import type { MapLive } from "../../../src/types/mapLive.types.ts";
-import { hasAnyMapLayer } from "../../../src/lib/locations/mapStack.ts";
-import { MAX_ANCESTOR_STEPS, siteOf, type PlaceForMap } from "../../../src/aiTable/public/placeMap.ts";
+import { siteOf } from "../../../src/aiTable/public/placeMap.ts";
+import { readPlaceMap } from "./placeMapRead.ts";
 import { buildMap, type BuiltDoor, type BuiltRoom, type MapPlan } from "../_shared/agent/mapPlan.ts";
 import { planPicturePng, type PlanPicture } from "../_shared/planPicture.ts";
 import { buildMapStylePrompt } from "../_shared/mapStylePrompt.ts";
 import type { CreditLogFields } from "../_shared/credits.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 
-const MAP_COLUMNS = "id, parent_id, map_url, grid_calibration, map_layer_url, map_layer_stand_url, map_layer_calibration, plan_size, source_map_id";
-
 /** The ceiling on what the rooms' own words add to the styler's prompt: a long plan must not crowd out its instructions. */
 const PAINT_ABOUT_MAX = 600;
 
 /**
- * Whether the place, or a place above it (the walk `siteOf` makes, read as it goes), has a map: a picture, a drawing or
- * a blank grid. The narrator is offered `make_map` only where this is false.
+ * Whether the place has a map: its own, or the one of the site that traces it as a room (the rule `make_place_map`
+ * keeps; a map above it in the tree does not count). A picture, a drawing or a blank grid all count. The narrator is
+ * offered `make_map` only where this is false.
  */
 export async function placeHasMap(client: SupabaseClient, campaignId: string, placeId: string): Promise<boolean> {
-  const byId = new Map<string, PlaceForMap>();
-  let id: string | null = placeId;
-  for (let step = 0; step <= MAX_ANCESTOR_STEPS && id !== null && !byId.has(id); step++) {
-    const { data, error } = await client.from("locations").select(MAP_COLUMNS).eq("id", id).eq("campaign_id", campaignId).maybeSingle();
-    if (error) throw error;
-    if (data === null) break;
-    const place = data as unknown as PlaceForMap & { source_map_id: string | null };
-    // A drawing bound to the place itself, even one never published (no picture yet), is the DM's map: the table must not
-    // draw over it, and `make_place_map` would refuse it anyway. Seen live on the demo inn, 24 Nov 2026.
-    if (place.id === placeId && place.source_map_id !== null) return true;
-    byId.set(place.id, place);
-    if (hasAnyMapLayer(place)) break;
-    id = place.parent_id;
-  }
-  return siteOf(placeId, byId) !== null;
+  const { byId, tracedIn } = await readPlaceMap(client, campaignId, placeId);
+  // A drawing bound to the place itself, even one never published (no picture yet), is the DM's map: the table must not
+  // draw over it, and `make_place_map` would refuse it anyway. Seen live on the demo inn, 24 Nov 2026.
+  if (byId.get(placeId)?.source_map_id != null) return true;
+  return siteOf(placeId, byId, tracedIn) !== null;
 }
 
 /**
