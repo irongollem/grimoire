@@ -28,7 +28,6 @@ const session: SessionRow = {
   campaign_id: CAMPAIGN,
   summary: null,
   summary_through_seq: 0,
-  scene_location_id: null,
   campaign_session_id: null,
   opened_play_session: false,
   left_at: null, updated_at: "2026-11-18T20:00:00Z",
@@ -44,7 +43,7 @@ const SHOWN_PLACE = "00000000-0000-4000-8000-0000000000f3";
 
 type HandsFixture = Omit<NonNullable<TurnToolsInput["hands"]>, "memberId" | "onChange">;
 
-function build(quests: TurnToolsInput["quests"] = null, played = false, hands: HandsFixture | null = null, canon: Partial<TurnToolsInput["canon"]> = {}, sessionOver: Partial<SessionRow> = {}, correcting = false, fightSet: { fight: FightState; rolled: boolean | null } | null = null, deck: PreppedBack[] | null = null) {
+function build(quests: TurnToolsInput["quests"] = null, played = false, hands: HandsFixture | null = null, canon: Partial<TurnToolsInput["canon"]> = {}, startedAt: string | null = null, correcting = false, fightSet: { fight: FightState; rolled: boolean | null } | null = null, deck: PreppedBack[] | null = null) {
   const dealt: DowntimeDeckBack[] = [];
   const brought: BroughtOut[] = [];
   const handed: HandsChange[] = [];
@@ -59,6 +58,10 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
     throw new Error("no model in this test");
   };
   const mapReads = { count: 0 };
+  const arrivals: string[] = [];
+  const sceneKinds: Record<string, string> = {};
+  const scenePlaces: Record<string, { id: string; name: string }[]> = {};
+  let setPlaceFails = false;
   const passed: number[] = [];
   const onRoad: boolean[] = [];
   const takenBack: number[] = [];
@@ -75,11 +78,17 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
         return { content: "from the campaign", isError: false };
       },
       loadSpeaker: async () => null,
-      setScene: async (_s, _c, id) => ({ id, name: "Cellar", kind: null, description: "", within: null, withinId: null, beside: [], places: [], characters: [], hasMap: true }),
+      loadScene: async (_c, id) => ({ id, name: "Cellar", kind: sceneKinds[id] ?? null, description: "", within: null, withinId: null, beside: [], places: scenePlaces[id] ?? [], characters: [], hasMap: true }),
+      moveParty: {
+        setPlace: async (_c, id) => { if (setPlaceFails) throw new Error("denied"); arrivals.push(`place:${id}`); },
+        revealRoom: async (_c, id) => { arrivals.push(`reveal:${id}`); },
+        seatParty: async (_c, id, members) => { arrivals.push(`seat:${id}:${members.join(",")}`); },
+      },
       fileFact: async () => ({ id: "00000000-0000-4000-8000-00000000f001" }),
     },
     campaignId: CAMPAIGN,
-    session: { ...session, ...sessionOver },
+    session,
+    startedAt,
     stored: [],
     provider: "openai",
     model: "m1",
@@ -133,7 +142,7 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
       : null,
     fight: played ? { view: { prepared: [{ id: FIGHT, name: "The cellar rats", creatures: "" }], fight: null }, viewAt: async () => ({ prepared: [{ id: ATTIC_FIGHT, name: "The attic bats", creatures: "" }], fight: null }), onStart: (plan) => { fights.push(plan); }, statless: async () => ({ monsters: [], people: [] }), profiles: async () => [] } : null,
   });
-  return { turn, dealt, calls, filed, moves, asked, fights, handed, handedOut, placesShared, mapReads, passed, onRoad, takenBack, brought, calledOff, changed };
+  return { turn, dealt, calls, filed, moves, asked, fights, handed, handedOut, placesShared, mapReads, passed, onRoad, takenBack, brought, calledOff, changed, arrivals, sceneKinds, scenePlaces, failPlace: () => { setPlaceFails = true; } };
 }
 
 const PREPPED: PreppedBack = {
@@ -145,12 +154,12 @@ describe("makeTurnTools", () => {
   // Bug caught: the tool offered with nothing behind it (a fight, or a campaign that switched the rule off).
   it("offers downtime only when the deck is wired in", () => {
     expect(build().turn.tools.map((t) => t.name)).not.toContain("downtime");
-    expect(build(null, false, null, {}, {}, false, null, []).turn.tools.map((t) => t.name)).toContain("downtime");
+    expect(build(null, false, null, {}, null, false, null, []).turn.tools.map((t) => t.name)).toContain("downtime");
   });
 
   // Bug caught: a second event drawn for the same days, and a second back dealt (and later used up) for one story beat.
   it("refuses a second draw in one reply and deals only the first back", async () => {
-    const { turn, dealt } = build(null, false, null, {}, {}, false, null, [PREPPED, { ...PREPPED, back: { ...PREPPED.back, id: "b2", position: 1 } }]);
+    const { turn, dealt } = build(null, false, null, {}, null, false, null, [PREPPED, { ...PREPPED, back: { ...PREPPED.back, id: "b2", position: 1 } }]);
     const first = await turn.callTool("downtime", { activity: "carouse" });
     expect(first.isError).toBe(false);
     const second = await turn.callTool("downtime", { activity: "carouse" });
@@ -161,7 +170,7 @@ describe("makeTurnTools", () => {
   // Bug caught: two draws in one model step (its calls run together) both passing the one-draw check before either
   // was counted, so one reply drew two events and dealt two backs.
   it("draws once when two draws of one step run together", async () => {
-    const { turn, dealt } = build(null, false, null, {}, {}, false, null, [PREPPED, { ...PREPPED, back: { ...PREPPED.back, id: "b2", position: 1 } }]);
+    const { turn, dealt } = build(null, false, null, {}, null, false, null, [PREPPED, { ...PREPPED, back: { ...PREPPED.back, id: "b2", position: 1 } }]);
     const answers = await Promise.all([turn.callTool("downtime", { activity: "carouse" }), turn.callTool("downtime", { activity: "carouse" })]);
     expect(answers.map((a) => a.isError).sort()).toEqual([false, true]);
     expect(dealt.map((b) => b.id)).toEqual(["b1"]);
@@ -169,14 +178,14 @@ describe("makeTurnTools", () => {
 
   // Bug caught: an empty deck or a bad key using up the one draw of the reply, so a retry with a real activity is refused.
   it("lets the narrator ask again after an activity that is not one", async () => {
-    const { turn } = build(null, false, null, {}, {}, false, null, []);
+    const { turn } = build(null, false, null, {}, null, false, null, []);
     expect((await turn.callTool("downtime", { activity: "knitting" })).isError).toBe(true);
     expect((await turn.callTool("downtime", { activity: "carouse" })).isError).toBe(false);
   });
 
   // Bug caught: a seed draw reporting a back as dealt, which the kept turn would then try to use up.
   it("reports no back as dealt when the deck gave a seed", async () => {
-    const { turn, dealt } = build(null, false, null, {}, {}, false, null, []);
+    const { turn, dealt } = build(null, false, null, {}, null, false, null, []);
     await turn.callTool("downtime", { activity: "carouse" });
     expect(dealt).toEqual([]);
   });
@@ -242,13 +251,13 @@ describe("makeTurnTools", () => {
     expect(plain.turn.tools.map((t) => t.name)).not.toContain("take_days_back");
     expect((await plain.turn.callTool("take_days_back", { days: 2 })).isError).toBe(true);
     expect(plain.takenBack).toEqual([]);
-    const fixing = build(null, false, null, {}, {}, true);
+    const fixing = build(null, false, null, {}, null, true);
     expect(fixing.turn.tools.map((t) => t.name)).toContain("take_days_back");
   });
 
   // Bug caught: the date put back twice for days the correction took back once.
   it("takes days back once a reply and refuses a second call", async () => {
-    const { turn, takenBack } = build(null, false, null, {}, {}, true);
+    const { turn, takenBack } = build(null, false, null, {}, null, true);
     expect((await turn.callTool("take_days_back", { days: 3 })).isError).toBe(false);
     expect((await turn.callTool("take_days_back", { days: 2 })).isError).toBe(true);
     expect(takenBack).toEqual([3]);
@@ -256,11 +265,11 @@ describe("makeTurnTools", () => {
 
   // Bug caught: the date shoved both ways in one reply, so the net move is nobody's reading of the story.
   it("refuses taking days back after pass_days in the same reply, and pass_days after taking them back", async () => {
-    const a = build(null, false, null, {}, {}, true);
+    const a = build(null, false, null, {}, null, true);
     expect((await a.turn.callTool("pass_days", { days: 3 })).isError).toBe(false);
     expect((await a.turn.callTool("take_days_back", { days: 2 })).isError).toBe(true);
     expect(a.takenBack).toEqual([]);
-    const b = build(null, false, null, {}, {}, true);
+    const b = build(null, false, null, {}, null, true);
     expect((await b.turn.callTool("take_days_back", { days: 2 })).isError).toBe(false);
     expect((await b.turn.callTool("pass_days", { days: 3 })).isError).toBe(true);
     expect(b.passed).toEqual([]);
@@ -268,7 +277,7 @@ describe("makeTurnTools", () => {
 
   // Bug caught: a count outside 1 to 60 reaching the database, which then refuses the whole move.
   it("refuses a count out of range", async () => {
-    const { turn, takenBack } = build(null, false, null, {}, {}, true);
+    const { turn, takenBack } = build(null, false, null, {}, null, true);
     expect((await turn.callTool("take_days_back", { days: 61 })).isError).toBe(true);
     expect((await turn.callTool("take_days_back", { days: 0 })).isError).toBe(true);
     expect(takenBack).toEqual([]);
@@ -290,6 +299,56 @@ describe("makeTurnTools", () => {
     expect(answer.isError).toBe(false);
     expect(filed).toEqual([{ id: "00000000-0000-4000-8000-00000000f001", body: "Wren holds the key.", hidden: false }]);
     expect(calls).toEqual([]);
+  });
+
+  it("writes the campaign's place at once, then reveals the room and seats the party, so the move stands whatever the turn does", async () => {
+    // Bug caught: the move waiting for the kept turn, so a failed turn left the campaign (and the next turn) at the old place.
+    const { turn, arrivals } = build();
+    const answer = await turn.callTool("go_to", { location_id: PLACE });
+    expect(answer.isError).toBe(false);
+    expect(arrivals).toEqual([`place:${PLACE}`, `reveal:${PLACE}`, `seat:${PLACE}:`]);
+  });
+
+  it("refuses a city, a region and a district with places inside as too wide to stand in, names them, and moves nobody", async () => {
+    // Bug caught: the party "standing in" a city, which no map, no room and no scene can show.
+    for (const kind of ["city", "region", "district", "village", "world"]) {
+      const { turn, arrivals, moves, sceneKinds, scenePlaces } = build();
+      sceneKinds[PLACE] = kind;
+      scenePlaces[PLACE] = [{ id: "00000000-0000-4000-8000-0000000000b1", name: "The Gate Inn" }];
+      const answer = await turn.callTool("go_to", { location_id: PLACE });
+      expect(answer.isError).toBe(true);
+      expect(answer.content).toContain(`is a ${kind}, too wide to stand in`);
+      // Bug caught: a refusal that leaves the narrator to look the places up, a step per journey's end.
+      expect(answer.content).toContain("The Gate Inn (00000000-0000-4000-8000-0000000000b1)");
+      expect(arrivals).toEqual([]);
+      expect(moves).toEqual([]);
+    }
+  });
+
+  it("lets the party into a town with no place of its own on record, or a journey to it could never end", async () => {
+    const { turn, arrivals, sceneKinds } = build();
+    sceneKinds[PLACE] = "town";
+    expect((await turn.callTool("go_to", { location_id: PLACE })).isError).toBe(false);
+    expect(arrivals[0]).toBe(`place:${PLACE}`);
+  });
+
+  it("lets the party stand in a wilderness, a tavern, a room and a place of no type", async () => {
+    // Bug caught: the refusal reaching past the cities, so the party could not enter the woods or a taproom.
+    for (const kind of ["wilderness", "tavern", "room", "other"]) {
+      const { turn, sceneKinds } = build();
+      sceneKinds[PLACE] = kind;
+      expect((await turn.callTool("go_to", { location_id: PLACE })).isError).toBe(false);
+    }
+  });
+
+  it("does not move when the campaign's place cannot be written", async () => {
+    // Bug caught: telling the narrator the party arrived when the campaign still has them at the old place.
+    const { turn, arrivals, moves, failPlace } = build();
+    failPlace();
+    const answer = await turn.callTool("go_to", { location_id: PLACE });
+    expect(answer.isError).toBe(true);
+    expect(arrivals).toEqual([]);
+    expect(moves).toEqual([]);
   });
 
   it("runs go_to itself and reports the arrival", async () => {
@@ -594,9 +653,9 @@ describe("makeTurnTools and the canon (#1226)", () => {
   });
 
   it("allows a hint where a clue lies and refuses it once the party has moved to a place with none", async () => {
-    const lying = build(null, false, null, { here, material: async () => material, judge: judgeSaying(["hints_0"]) }, { scene_location_id: PLACE });
+    const lying = build(null, false, null, { here, material: async () => material, judge: judgeSaying(["hints_0"]) }, PLACE);
     expect((await record(lying.turn, "The ledger page is water-stained.")).isError).toBe(false);
-    const moved = build(null, false, null, { here, material: async () => material, judge: judgeSaying(["hints_0"]) }, { scene_location_id: PLACE });
+    const moved = build(null, false, null, { here, material: async () => material, judge: judgeSaying(["hints_0"]) }, PLACE);
     await moved.turn.callTool("go_to", { location_id: FAR });
     expect((await record(moved.turn, "The ledger page is water-stained.")).isError).toBe(true);
   });
@@ -609,7 +668,7 @@ describe("makeTurnTools and the canon (#1226)", () => {
   });
 
   it("offers nothing to bring out once the party has moved on", async () => {
-    const { turn, brought } = build(null, false, null, { here }, { scene_location_id: PLACE });
+    const { turn, brought } = build(null, false, null, { here }, PLACE);
     await turn.callTool("go_to", { location_id: FAR });
     expect((await turn.callTool("bring_out", { clue_id: CLUE })).isError).toBe(true);
     expect(brought).toEqual([]);
@@ -642,17 +701,17 @@ describe("call_off_fight", () => {
   // Bug caught: a way to end any fight with no roll, offered to a player who is not correcting; or withheld from a
   // fight that is only set up (the live case: the Sentry fight had not begun on the board).
   it("is offered only in a correction, with a fight on the sitting running or not", () => {
-    expect(names(build(null, false, null, {}, {}, true, set("running")))).toContain("call_off_fight");
-    expect(names(build(null, false, null, {}, {}, true, set("waiting")))).toContain("call_off_fight");
-    expect(names(build(null, false, null, {}, {}, false, set("running")))).not.toContain("call_off_fight");
-    expect(names(build(null, false, null, {}, {}, true, null))).not.toContain("call_off_fight");
+    expect(names(build(null, false, null, {}, null, true, set("running")))).toContain("call_off_fight");
+    expect(names(build(null, false, null, {}, null, true, set("waiting")))).toContain("call_off_fight");
+    expect(names(build(null, false, null, {}, null, false, set("running")))).not.toContain("call_off_fight");
+    expect(names(build(null, false, null, {}, null, true, null))).not.toContain("call_off_fight");
   });
 
   // Bug caught: a call by name from a turn that is not a correction (a tool list is advice; the call is the guard).
   it("refuses a call outside a correction and one with a way that is not listed", async () => {
-    const plain = build(null, false, null, {}, {}, false, set());
+    const plain = build(null, false, null, {}, null, false, set());
     expect((await plain.turn.callTool("call_off_fight", { how: "never_happened" })).isError).toBe(true);
-    const fixing = build(null, false, null, {}, {}, true, set());
+    const fixing = build(null, false, null, {}, null, true, set());
     expect((await fixing.turn.callTool("call_off_fight", { how: "they_die" })).isError).toBe(true);
     expect((await fixing.turn.callTool("call_off_fight", {})).isError).toBe(true);
     expect(plain.calledOff).toEqual([]);
@@ -661,7 +720,7 @@ describe("call_off_fight", () => {
 
   // Bug caught: two endings in one reply, the second silently replacing the first.
   it("takes one call-off a reply", async () => {
-    const t = build(null, false, null, {}, {}, true, set());
+    const t = build(null, false, null, {}, null, true, set());
     expect((await t.turn.callTool("call_off_fight", { how: "they_flee" })).isError).toBe(false);
     expect((await t.turn.callTool("call_off_fight", { how: "never_happened" })).isError).toBe(true);
     expect(t.calledOff).toEqual(["they_flee"]);
@@ -669,11 +728,11 @@ describe("call_off_fight", () => {
 
   // Bug caught: a ruling and a call-off both carried out for one fight, in either order.
   it("is never taken beside fight_change, in either order", async () => {
-    const ruled = build(null, false, null, {}, {}, true, set("running", true));
+    const ruled = build(null, false, null, {}, null, true, set("running", true));
     expect((await ruled.turn.callTool("fight_change", { costs: "nothing", ends: "they_flee" })).isError).toBe(false);
     expect((await ruled.turn.callTool("call_off_fight", { how: "they_give_in" })).isError).toBe(true);
     expect(ruled.calledOff).toEqual([]);
-    const called = build(null, false, null, {}, {}, true, set("running", true));
+    const called = build(null, false, null, {}, null, true, set("running", true));
     expect((await called.turn.callTool("call_off_fight", { how: "they_give_in" })).isError).toBe(false);
     expect((await called.turn.callTool("fight_change", { costs: "nothing", ends: "they_flee" })).isError).toBe(true);
     expect(called.changed).toEqual([]);

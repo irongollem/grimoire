@@ -164,6 +164,45 @@ describe("TableView: playing", () => {
     expect(wrapper.text()).toContain("1 credit this sitting");
   });
 
+  const placeLocations = () =>
+    fake.seed("locations", [
+      { id: "l1", campaign_id: "c1", user_id: "u1", name: "The Cellar", parent_id: null },
+      { id: "l2", campaign_id: "c1", user_id: "u1", name: "The Bell Tower", parent_id: null },
+    ]);
+  const standingAt = (id: string) => (useCampaignStore().activeCampaign = { ...useCampaignStore().activeCampaign!, current_location_id: id });
+  const heading = (wrapper: Awaited<ReturnType<typeof mountTable>>["wrapper"]) => wrapper.get('aside[aria-label="The scene"] h2').text();
+
+  // Bug caught: a reopened sitting drawing the place from the sitting (a second copy that goes stale the moment the
+  // DM moves the party), instead of where the campaign has the party now.
+  it("shows the place the campaign has the party at when a sitting is reopened", async () => {
+    placeLocations();
+    standingAt("l1");
+    fake.seed("agent_sessions", [{ id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null }]);
+    const { wrapper } = await mountTable("/play/table/s1");
+    await vi.waitFor(() => expect(heading(wrapper)).toBe("The Cellar"));
+  });
+
+  // Bug caught: the screen waiting for the doorbell after the Narrator moved the party, so it names the old place.
+  it("moves the shown place the moment the Narrator moves the party", async () => {
+    placeLocations();
+    standingAt("l1");
+    fetchMock.mockResolvedValueOnce(
+      sse({ type: "session", sessionId: "s1" }, { type: "scene", scene: { id: "l2", name: "The Bell Tower" } }, { type: "done", end: "end_turn", credits: 0, tokens: 1 }),
+    );
+    const { wrapper } = await mountTable("/play/table/new?character=m1");
+    await vi.waitFor(() => expect(heading(wrapper)).toBe("The Bell Tower"));
+    expect(useCampaignStore().activeCampaign?.current_location_id).toBe("l2");
+  });
+
+  // Bug caught: a chosen start place ignored until the first turn lands, so the page opens on the wrong room.
+  it("shows the place a new sitting was opened with before its first turn answers", async () => {
+    placeLocations();
+    standingAt("l1");
+    fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
+    const { wrapper } = await mountTable("/play/table/new?character=m1&place=l2");
+    await vi.waitFor(() => expect(heading(wrapper)).toBe("The Bell Tower"));
+  });
+
   // Bug caught: a failed turn losing the player's words, or Send again resending in the default mode.
   it("after a refusal keeps the player's line and Send again resends the same message in the same mode", async () => {
     fetchMock
@@ -197,8 +236,8 @@ describe("TableView: leaving", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.seed("agent_sessions", [
-      { id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null },
-      { id: "s2", user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: "2026-11-17T00:00:00Z" },
+      { id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null },
+      { id: "s2", user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: "2026-11-17T00:00:00Z" },
     ]);
   });
 
@@ -266,7 +305,7 @@ describe("TableView: a turn the server owns (#1401)", () => {
     setUp("u1");
     useTableDisclosure().accept();
   });
-  const row = (id: string, over: Record<string, unknown> = {}) => ({ id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, turn_started_at: null, ...over });
+  const row = (id: string, over: Record<string, unknown> = {}) => ({ id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, turn_started_at: null, ...over });
   const stopsSent = () => fetchMock.mock.calls.filter(([, init]) => String(init.body).includes('"stop":true'));
 
   // Bug caught: a player who opened another page mid-turn aborted the request, which was Stop, and lost their action.
@@ -315,7 +354,7 @@ describe("TableView: a turn the server owns (#1401)", () => {
 describe("TableView: a sitting has an end", () => {
   const HOUR = 60 * 60 * 1000;
   const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
-  const sitting = (over: object) => ({ id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, ...over });
+  const sitting = (over: object) => ({ id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, ...over });
   const left = () => new Response(JSON.stringify({ left: true, endedSession: true, noteId: "n1" }), { status: 200, headers: { "content-type": "application/json" } });
 
   beforeEach(() => {
@@ -396,7 +435,7 @@ describe("TableView: a sitting has an end", () => {
 describe("TableView: when the roll is yours", () => {
   const pending = { label: "Wisdom (Perception)", kind: "check", ability: "wis", skill: "perception", dc: 31337 };
   const session = (id: string, over: Record<string, unknown> = {}) => ({
-    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, pending_roll: pending, ...over,
+    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, pending_roll: pending, ...over,
   });
 
   beforeEach(() => {
@@ -459,7 +498,7 @@ describe("TableView: when the roll is yours", () => {
 
 describe("TableView: the sheet", () => {
   const sitting = (id: string, over: Record<string, unknown> = {}) => ({
-    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, pending_roll: null, ...over,
+    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, pending_roll: null, ...over,
   });
   const tabButton = (wrapper: Awaited<ReturnType<typeof mountTable>>["wrapper"], label: string) => wrapper.findAll("button").find((b) => b.text() === label);
   const sheetColumn = (wrapper: Awaited<ReturnType<typeof mountTable>>["wrapper"]) => wrapper.get('aside[aria-label="Your character"]');
@@ -600,7 +639,7 @@ describe("TableView: the sheet", () => {
 
 describe("TableView: what you are after", () => {
   const session = (id: string, over: Record<string, unknown> = {}) => ({
-    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, pending_roll: null, ...over,
+    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, pending_roll: null, ...over,
   });
   const quest = (id: string, title: string) => ({ id, title, status: "active", updated_at: "2026-11-17T00:00:00Z" });
 
@@ -640,7 +679,7 @@ describe("TableView: what you are after", () => {
 
 describe("TableView: the story turns into a fight", () => {
   const session = (id: string, over: Record<string, unknown> = {}) => ({
-    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, pending_roll: null, fight_encounter_id: null, ...over,
+    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, pending_roll: null, fight_encounter_id: null, ...over,
   });
 
   beforeEach(() => {
@@ -691,7 +730,7 @@ describe("TableView: the story turns into a fight", () => {
 
 describe("TableView: the characters' voices", () => {
   const session = (id: string) => ({
-    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, pending_roll: null, fight_encounter_id: null,
+    id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, pending_roll: null, fight_encounter_id: null,
   });
   // As the server sends a spoken line where voices are on: with the character's cue and the key for voicing it.
   const spoken = (text: string) => ({ type: "line", line: { kind: "spoken", speaker: { id: "n1", name: "Honeycomb" }, text, how: "wary" }, voice: `key:${text}` });

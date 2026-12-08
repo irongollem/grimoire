@@ -8,7 +8,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('11241700-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -29,10 +29,13 @@ insert into public.locations (id, user_id, campaign_id, name, location_type, map
   ('11241700-0000-4000-8000-0000000000d2', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1', 'The mapped keep', 'dungeon', 'https://example.invalid/keep.webp'),
   ('11241700-0000-4000-8000-0000000000e1', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1', 'Sugarport', 'city', null),
   ('11241700-0000-4000-8000-0000000000d3', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1', 'The full vault', 'dungeon', null);
--- d4 a cellar under the mapped keep, which reads the keep's map; d5 a place with a blank grid of its own.
+-- d4 a cellar under the mapped keep, which the keep's map does not trace; d6 a hall the keep's map does trace as a room;
+-- d5 a place with a blank grid of its own.
 insert into public.locations (id, user_id, campaign_id, parent_id, name, location_type) values
   ('11241700-0000-4000-8000-0000000000d4', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1',
-   '11241700-0000-4000-8000-0000000000d2', 'The keep''s cellar', 'dungeon');
+   '11241700-0000-4000-8000-0000000000d2', 'The keep''s cellar', 'dungeon'),
+  ('11241700-0000-4000-8000-0000000000d6', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1',
+   '11241700-0000-4000-8000-0000000000d2', 'The keep''s hall', 'room');
 insert into public.locations (id, user_id, campaign_id, name, location_type, plan_size) values
   ('11241700-0000-4000-8000-0000000000d5', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1',
    'The gridded yard', 'dungeon', '{"cols":4,"rows":4}'::jsonb);
@@ -40,8 +43,9 @@ insert into public.locations (id, user_id, campaign_id, parent_id, name, locatio
   ('11241700-0000-4000-8000-0000000000a1', '11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000c1',
    '11241700-0000-4000-8000-0000000000d1', 'Ossuary', 'room');
 
--- The Ossuary keeps a region from a map the crypt no longer has.
+-- The Ossuary keeps a region from a map the crypt no longer has; the keep's hall is traced on the keep's map.
 insert into public.location_map_regions (user_id, site_location_id, space_location_id, cells, region_role, derived_from, cell_signature) values
+  ('11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000d2', '11241700-0000-4000-8000-0000000000d6', '["1,1"]'::jsonb, 'space', 'dm', 's-keep-hall'),
   ('11241700-0000-4000-8000-000000000001', '11241700-0000-4000-8000-0000000000d1', '11241700-0000-4000-8000-0000000000a1', '["9,9"]'::jsonb, 'space', 'floodfill', 's-old');
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
@@ -102,16 +106,20 @@ select is(pg_temp.counts('11241700-0000-4000-8000-0000000000d1'), '1|2|2|2', 'an
 select throws_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000d2', '11241700-0000-4000-8000-0000000000f2') $$,
   '23505', 'This place already has a map', 'a place that has a map is refused');
 
--- #1271 review: the guard read only the place's own picture and drawing.
-select throws_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000d4', '11241700-0000-4000-8000-0000000000f5') $$,
-  '23505', 'This place already has a map', 'a place under a mapped place is refused');
+-- #1271 review: the guard read only the place's own picture and drawing. #1419: a place is mapped by a place above it
+-- only when that map traces it as a room; any other place under a mapped one (a building in a mapped city) is not on
+-- that map, and handing it the ancestor's picture is how the inn's floor plan came to stand for the whole city.
+select throws_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000d6', '11241700-0000-4000-8000-0000000000f7') $$,
+  '23505', 'This place already has a map', 'a room traced on a mapped place is refused');
+select lives_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000d4', '11241700-0000-4000-8000-0000000000f5') $$,
+  'a place under a mapped place that its map does not trace gets a map of its own');
 select throws_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000d5', '11241700-0000-4000-8000-0000000000f6') $$,
   '23505', 'This place already has a map', 'a place with a blank grid is refused');
 
 -- A city holds no rooms: the map is made, open ground with exact walls.
 select lives_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000e1', '11241700-0000-4000-8000-0000000000f3') $$,
   'a city gets a map');
-select is(pg_temp.counts('11241700-0000-4000-8000-0000000000e1'), '2|0|0|0', 'and no rooms, regions or doors (two drawings now: the crypt and the city; the keep was refused before its drawing)');
+select is(pg_temp.counts('11241700-0000-4000-8000-0000000000e1'), '3|0|0|0', 'and no rooms, regions or doors (three drawings now: the crypt, the cellar and the city; the keep was refused before its drawing)');
 
 -- An account whose plan has no room for more places: the plan limit refuses a room the way the quota trigger does.
 -- The map is still made, as open ground, and no room is half made.

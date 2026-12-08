@@ -3,7 +3,9 @@ import {
   CHARACTERS_MAX,
   DESCRIPTION_MAX,
   PLACES_MAX,
+  mapsHere,
   parseGoToInput,
+  tooWideToStand,
   sceneResult,
   sceneSection,
   trimScene,
@@ -119,5 +121,21 @@ describe("parseGoToInput", () => {
     const friend = "00000000-0000-4000-8000-0000000000f1";
     expect(parseGoToInput({ location_id: ID, with: [friend, friend] })).toEqual({ ok: true, locationId: ID, companions: [friend] });
     expect(parseGoToInput({ location_id: ID, with: ["Honeycomb"] })).toMatchObject({ ok: false });
+  });
+});
+
+describe("tooWideToStand", () => {
+  it("refuses the cosmic, land, settlement and district types, and lets a wilderness, a site, an interior and an unknown type through", () => {
+    // Bug caught: the refusal missing a tier (a village stood in) or reaching a wilderness the party walks through.
+    for (const kind of ["world", "plane", "continent", "region", "country", "city", "town", "village", "district"]) expect([kind, tooWideToStand(kind)]).toEqual([kind, true]);
+    for (const kind of ["wilderness", "building", "dungeon", "tavern", "inn", "wilds", "room", "grounds", "other", null, "cellar"]) expect([kind, tooWideToStand(kind)]).toEqual([kind, false]);
+  });
+});
+
+describe("mapsHere", () => {
+  it("is true for a site, an interior and a place of no type, and false for everything wider or open", () => {
+    // Bug caught: a city or a wilderness offered make_map, a floor plan it cannot have.
+    for (const kind of ["building", "dungeon", "room", "grounds", "other", null]) expect([kind, mapsHere(kind)]).toEqual([kind, true]);
+    for (const kind of ["city", "district", "region", "wilderness", "world"]) expect([kind, mapsHere(kind)]).toEqual([kind, false]);
   });
 });

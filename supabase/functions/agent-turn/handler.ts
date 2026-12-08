@@ -32,6 +32,7 @@ import { safely } from "./turnSupport.ts";
 import { AgentProviderError } from "../_shared/agent/types.ts";
 import { safeEmit } from "../_shared/agent/conversation/stream.ts";
 import { admitTurn } from "./admitTurn.ts";
+import { mapsHere } from "../_shared/agent/scene.ts";
 import { openSitting } from "./turnSitting.ts";
 import { watchForStop } from "./turnRun.ts";
 import { happeningCheckFor } from "./happeningGate.ts";
@@ -85,7 +86,7 @@ export async function beginTurn(input: {
 
       let gate: NarrationGate | null = null;
       try {
-        const { session, prologue } = await openSitting(scope);
+        const { session, prologue, place } = await openSitting(scope);
         // Claimed once the sitting exists and before the model is called: from here the sitting shows a turn running.
         if (!(await deps.turnRun.begin(session.id))) {
           emit({ type: "error", message: MESSAGES.conflict });
@@ -93,7 +94,7 @@ export async function beginTurn(input: {
         }
         claimed = session.id;
         stopWatching = watchForStop({ sessionId: session.id, deps, controller: stopper });
-        const ctx = await readTurnContext(scope, session);
+        const ctx = await readTurnContext(scope, session, place);
         const { scene, character, stored, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
         const fightRunning = fights !== null && fights.fight !== null && fights.fight.phase === "running";
         // The canon's material is read once a turn and shared by the invention check and the narration check. A failed
@@ -119,6 +120,7 @@ export async function beginTurn(input: {
           deps,
           campaignId: campaign.id,
           session,
+          startedAt: place,
           stored,
           provider: provider.provider,
           model: provider.model,
@@ -159,9 +161,9 @@ export async function beginTurn(input: {
           show: character
             ? { handouts, picture: (what, id) => deps.loadPicture(campaign.id, what, id), place: (id) => deps.loadPlace(campaign.id, id), onPlace: (place) => { fx.sharedPlaces.push(place); }, onHandout: (handout) => { fx.handedOut.push(handout); } }
             : null,
-          // Only where the party's place has no map, and not in a fight: a map is for exploring, and the board is fought on.
+          // Only where the party's own spot (a site or a room, never a city) has no map, and not in a fight: a map is for exploring, and the board is fought on.
           // Fights that could not be read might hold a running one, so no map then either (#1271 review).
-          makeMap: scene !== null && !scene.hasMap && fights !== null && !fightRunning ? { placeId: scene.id, onPlan: (plan) => { fx.mapPlan = { placeId: scene.id, plan }; } } : null,
+          makeMap: scene !== null && !scene.hasMap && mapsHere(scene.kind) && fights !== null && !fightRunning ? { placeId: scene.id, onPlan: (plan) => { fx.mapPlan = { placeId: scene.id, plan }; } } : null,
           // Days that pass in the story move the campaign's date, on the server, once the turn is kept. Not in a fight.
           onDaysPassed: fightRunning ? null : (days, onTheRoad) => { fx.daysPassed = days; fx.daysOnTheRoad = onTheRoad; fx.handedBeforeDays = fx.handed.length; },
           // A correction can take days back; not in a fight, like days passing.

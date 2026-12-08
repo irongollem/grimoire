@@ -16,8 +16,8 @@ const input = { userId: "u", campaignId: "c", provider: "openai", model: "m1", c
 describe("insertAgentSession", () => {
   it("writes the kind it was given, and a column named in `extra` can never override it", async () => {
     const rows: Record<string, unknown>[] = [];
-    await insertAgentSession(adminRecording((r) => rows.push(r)), { ...input, kind: "ask", extra: { kind: "solo_table", scene_location_id: "p" } });
-    expect(rows[0]).toMatchObject({ kind: "ask", user_id: "u", campaign_id: "c", scene_location_id: "p" });
+    await insertAgentSession(adminRecording((r) => rows.push(r)), { ...input, kind: "ask", extra: { kind: "solo_table", party_member_id: "p" } });
+    expect(rows[0]).toMatchObject({ kind: "ask", user_id: "u", campaign_id: "c", party_member_id: "p" });
   });
 
   it("throws the database's error rather than answering a row that was not made", async () => {

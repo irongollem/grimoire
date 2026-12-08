@@ -16,7 +16,8 @@ import { NO_CANON_HERE, type CanonHere } from "../_shared/agent/canon.ts";
 
 export type TurnContext = Awaited<ReturnType<typeof readTurnContext>>;
 
-export async function readTurnContext(scope: TurnScope, session: SessionRow) {
+/** `place` is where the party stands as the turn begins: the campaign's own place (#1419), after any arrival a new sitting made. */
+export async function readTurnContext(scope: TurnScope, session: SessionRow, place: string | null) {
   const { deps, body, campaign, scored, emit } = scope;
   const character = await characterOf(deps, campaign.id, session.party_member_id);
   emit({ type: "session", sessionId: session.id, ...(character ? { character: { id: character.id, name: character.name } } : {}) });
@@ -26,18 +27,18 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
   const history = historyFrom(stored, session.summary_through_seq);
   // The instructions hold nothing that changes during play; the scene, the quests and the record go at the head
   // of the new message instead (`stateFor`), because a changed instruction costs the whole prompt cache.
-  const scene = await sceneOf(deps, campaign.id, session.scene_location_id);
+  const scene = await sceneOf(deps, campaign.id, place);
   // Quests sit between the scene and the record: they change when something is marked, like the scene when the
   // party moves, and the summary, which only grows, stays last.
   const questState = await questsOf(deps, campaign.id, session.pressure_clock_id);
   const record = await recordOf(deps, campaign.id, scene);
   // Where the party stands, and who remembers what: both are state that moves in play, so both go with the scene.
-  const site = await siteOf(deps, campaign.id, session.scene_location_id);
+  const site = await siteOf(deps, campaign.id, place);
   const memories = await memoriesOf(deps, campaign.id, scene);
   // Fights: what is prepared here and the one this conversation is waiting on. Unreadable means no fight
   // tool this turn, since the ids it would be asked to name could not be checked.
   const pursuitId = session.pursuit_encounter_id === undefined ? null : session.pursuit_encounter_id;
-  let fights = await fightsOf(deps, campaign.id, session.scene_location_id, session.fight_encounter_id, pursuitId);
+  let fights = await fightsOf(deps, campaign.id, place, session.fight_encounter_id, pursuitId);
   // A fight that has not begun and has someone in it the rules cannot play can never be fought: the story
   // would wait on it for good, with the narrator sending the player to a fight screen where nothing can act.
   // The conversation lets go of it and the story goes on. Starting a fight refuses such a fighter, so this is
@@ -85,7 +86,7 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
   }
   let canonHere: CanonHere = NO_CANON_HERE;
   try {
-    canonHere = await deps.canon.here(campaign.id, session.scene_location_id, scene === null ? [] : scene.characters.map((c) => ({ id: c.id, name: c.name })));
+    canonHere = await deps.canon.here(campaign.id, place, scene === null ? [] : scene.characters.map((c) => ({ id: c.id, name: c.name })));
   } catch (error) {
     console.error("agent-turn: reading what the canon holds here failed:", error);
   }
@@ -94,7 +95,7 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
   // is read: the narrator telling what comes of the fight can then say what lies there.
   if (fights !== null && lootIsWon(fights.fight)) {
     const won = fights.fight!;
-    await safely(() => deps.layFightLoot(campaign.id, won.encounterId, session.scene_location_id, "fallen"));
+    await safely(() => deps.layFightLoot(campaign.id, won.encounterId, place, "fallen"));
   }
   // What the played character carries and the place sells. A failure to read it costs the tools, never the turn.
   let hands: { possessions: Possessions; coinValues: Map<string, number>; coinsText: (coins: Coins) => string } | null = null;
@@ -102,7 +103,7 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
     try {
       // The quest beats in play: what the campaign placed on them is within reach, like what it placed on the place.
       const beats = questState === null ? [] : questState.threads.flatMap((t) => (t.beat === null ? [] : [t.beat]));
-      const loaded = await deps.hands.load(campaign.id, character.id, session.scene_location_id, beats);
+      const loaded = await deps.hands.load(campaign.id, character.id, place, beats);
       hands = { possessions: loaded.possessions, coinValues: coinValuesOf(loaded.currency), coinsText: coinsText(loaded.currency) };
     } catch (error) {
       console.error("agent-turn: reading what the character carries failed:", error);
@@ -153,5 +154,5 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
   if (anyWithheld) emit({ type: "screened" });
   const system = systemWithSummary(result.system, session.summary);
   const state = result.state;
-  return { scene, character, stored, lastSeqLoaded, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions };
+  return { place, scene, character, stored, lastSeqLoaded, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions };
 }

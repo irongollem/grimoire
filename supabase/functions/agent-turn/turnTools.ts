@@ -42,6 +42,7 @@ import type { StatlessPerson } from "../_shared/agent/defaultProfile.ts";
 import { ASK_ROLL_TOOL, askedText, parseAskRollInput, type PendingRoll } from "../_shared/agent/playerRoll.ts";
 import type { StoredTurn } from "../_shared/agent/transcript.ts";
 import type { AgentLine, AgentTool, CallModel, CallTool } from "../_shared/agent/types.ts";
+import { arriveParty } from "./arrival.ts";
 import type { AgentTurnDeps, SessionRow } from "./turnTypes.ts";
 
 /** A fact filed during this turn. It is on record already, and is taken off again when the turn is not kept. */
@@ -52,9 +53,11 @@ export interface FiledFact {
 }
 
 export interface TurnToolsInput {
-  deps: Pick<AgentTurnDeps, "tools" | "callTool" | "loadSpeaker" | "findCharacters" | "findHazard" | "isTableMadeCharacter" | "setScene" | "fileFact">;
+  deps: Pick<AgentTurnDeps, "tools" | "callTool" | "loadSpeaker" | "findCharacters" | "findHazard" | "isTableMadeCharacter" | "loadScene" | "moveParty" | "fileFact">;
   campaignId: string;
   session: SessionRow;
+  /** Where the party stood when the turn began: the campaign's place (#1419), after any arrival a new sitting made. */
+  startedAt: string | null;
   stored: StoredTurn[];
   provider: string;
   model: string;
@@ -203,8 +206,6 @@ export interface TurnTools {
   spoke: Set<string>;
   /** Where the party is now, after any move this turn; null when it has no place. */
   place(): string | null;
-  /** The place the Narrator last moved the party to with `go_to` this turn; null when it made no move. */
-  movedTo(): string | null;
   /** The player's move claims a thing (`THING_RULING`): the first character called before it is settled is refused. */
   settleThingFirst(): void;
   /** The narrator wrote words of its own this turn: the claimed thing counts as settled. */
@@ -235,12 +236,13 @@ async function rolled(answering: ReturnType<CallTool>, expression: unknown): Pro
 export function makeTurnTools(input: TurnToolsInput): TurnTools {
   const { deps, campaignId, session } = input;
 
-  let place = session.scene_location_id;
+  let place = input.startedAt;
   let movedTo: string | null = null;
   const go = makeSceneTool({
     campaignId,
-    sessionId: session.id,
-    setScene: deps.setScene,
+    loadScene: deps.loadScene,
+    // The whole arrival is made now, with the move: it is the campaign's place, and the turn's save is no part of it.
+    arrive: (scene) => arriveParty(deps.moveParty, campaignId, scene.id, [...partyIds]),
     onMove: (moved, companions) => {
       place = moved.id;
       movedTo = moved.id;
@@ -271,10 +273,10 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     checkHappening: input.checkHappening,
   });
 
-  const partyIds = new Set([...(input.partyIds ?? []), ...(input.playedId === undefined ? [] : [input.playedId])]);
+  const partyIds = new Set([...(input.playedId === undefined ? [] : [input.playedId]), ...(input.partyIds ?? [])]);
   // The campaign and the sittings are the conversation's own; the model only chooses the words and what they are about.
   // The canon's clues lie where the party began the turn: once it has moved on they no longer lie where it stands.
-  const startedAt = session.scene_location_id;
+  const startedAt = input.startedAt;
   const hereNow = (): CanonHere => (place === startedAt ? input.canon.here : NO_CANON_HERE);
   // What an invention is held against is read once a turn, when the first one is recorded.
   let material: Promise<CanonCheckMaterial> | null = null;
@@ -736,7 +738,6 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     remembered,
     spoke,
     place: () => place,
-    movedTo: () => movedTo,
     settleThingFirst: () => { thingOpen = true; },
     narrated: () => { thingOpen = false; },
     callTool: (name, toolInput) => {

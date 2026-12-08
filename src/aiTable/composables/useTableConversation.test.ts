@@ -38,7 +38,6 @@ const session = (id: string, over: Record<string, unknown> = {}) => ({
   user_id: "u1",
   campaign_id: "c1",
   party_member_id: "m1",
-  scene_location_id: "l1",
   credits_spent: 3,
   ...over,
 });

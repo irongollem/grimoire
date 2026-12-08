@@ -4,7 +4,6 @@ import { endedByPause } from "./sittingLength";
 export interface ResumableSitting {
   id: string;
   party_member_id: string | null;
-  scene_location_id: string | null;
   left_at: string | null;
   /** When the table last moved in it; the pause since then can have ended it. */
   updated_at: string;
@@ -13,12 +12,12 @@ export interface ResumableSitting {
 /**
  * How the table is picked up again.
  * - `open`: the last sitting was never left, so it is simply reopened, as it stands.
- * - `again`: the last sitting was left; a new one begins as the same character where the party was.
+ * - `again`: the last sitting was left; a new one begins as the same character, where the campaign has the party.
  * - `first`: nothing to pick up, so the player chooses who to play.
  */
 export type Resume =
   | { kind: "open"; sessionId: string; characterId: string }
-  | { kind: "again"; characterId: string; placeId: string | null }
+  | { kind: "again"; characterId: string }
   | { kind: "first" };
 
 /**
@@ -34,5 +33,5 @@ export function resumeOf(sittings: readonly ResumableSitting[], partyIds: Readon
   // reopening it only sent the page to end it again, back here and round once more when that leave failed too.
   const ended = last.left_at !== null || endedByPause(Date.parse(last.updated_at), nowMs);
   if (!ended) return { kind: "open", sessionId: last.id, characterId: last.party_member_id };
-  return { kind: "again", characterId: last.party_member_id, placeId: last.scene_location_id };
+  return { kind: "again", characterId: last.party_member_id };
 }

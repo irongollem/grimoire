@@ -258,7 +258,6 @@ export type Database = {
           pressure_clock_made: boolean
           provider: string
           pursuit_encounter_id: string | null
-          scene_location_id: string | null
           stop_requested_at: string | null
           summary: string | null
           summary_through_seq: number
@@ -290,7 +289,6 @@ export type Database = {
           pressure_clock_made?: boolean
           provider: string
           pursuit_encounter_id?: string | null
-          scene_location_id?: string | null
           stop_requested_at?: string | null
           summary?: string | null
           summary_through_seq?: number
@@ -322,7 +320,6 @@ export type Database = {
           pressure_clock_made?: boolean
           provider?: string
           pursuit_encounter_id?: string | null
-          scene_location_id?: string | null
           stop_requested_at?: string | null
           summary?: string | null
           summary_through_seq?: number
@@ -379,13 +376,6 @@ export type Database = {
             columns: ["pursuit_encounter_id"]
             isOneToOne: false
             referencedRelation: "encounters"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agent_sessions_scene_location_id_fkey"
-            columns: ["scene_location_id"]
-            isOneToOne: false
-            referencedRelation: "locations"
             referencedColumns: ["id"]
           },
         ]

@@ -79,7 +79,7 @@
               <div class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate text-label-lg font-semibold text-foreground">{{ sittingWho(sitting.characterName, sitting.party_member_id) }}</span>
                 <span class="truncate text-caption text-muted-foreground">
-                  <template v-if="sitting.placeName">{{ sitting.placeName }} · </template>{{ dayOf(sitting.updated_at) }}
+                  {{ dayOf(sitting.updated_at) }}
                 </span>
               </div>
               <AppButton :to="`/play/table/${sitting.id}`" variant="outline" size="md" :label="sitting.left_at === null ? 'Continue' : 'Read'" @click="sitting.party_member_id && tableUi.enterTablePlay(sitting.party_member_id, sitting.id)" />
@@ -216,14 +216,15 @@ const againName = computed(() => {
   return now?.kind === "again" ? (characters.value.find((m) => m.id === now.characterId)?.name ?? null) : null;
 });
 const againPlace = computed(() => {
-  const now = resume.value;
-  return now?.kind === "again" && now.placeId !== null ? (places.value.find((p) => p.id === now.placeId)?.name ?? null) : null;
+  // Where the party stands is the campaign's, not a sitting's: a new sitting starts there.
+  const at = campaign.activeCampaign?.current_location_id ?? null;
+  return resume.value?.kind === "again" && at !== null ? (places.value.find((p) => p.id === at)?.name ?? null) : null;
 });
 function sitDownAgain(): void {
   const now = resume.value;
   if (now?.kind !== "again") return;
   tableUi.enterTablePlay(now.characterId);
-  void router.push({ path: "/play/table/new", query: { character: now.characterId, ...(now.placeId !== null ? { place: now.placeId } : {}) } });
+  void router.push({ path: "/play/table/new", query: { character: now.characterId } });
 }
 
 // Required: a character is who the story is about. "" is the combobox's empty value.

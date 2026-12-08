@@ -21,7 +21,6 @@ CREATE TABLE public.agent_sessions (
     credits_spent numeric(14,6) DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    scene_location_id uuid,
     campaign_session_id uuid,
     pressure_clock_id uuid,
     party_member_id uuid,
@@ -88,11 +87,6 @@ CREATE INDEX agent_sessions_pressure_clock_id_idx ON public.agent_sessions USING
 CREATE INDEX agent_sessions_pursuit_encounter_id_idx ON public.agent_sessions USING btree (pursuit_encounter_id) WHERE (pursuit_encounter_id IS NOT NULL);
 
 --
--- Name: agent_sessions_scene_location_id_idx; Type: INDEX; Schema: public; Owner: -
---
-CREATE INDEX agent_sessions_scene_location_id_idx ON public.agent_sessions USING btree (scene_location_id) WHERE (scene_location_id IS NOT NULL);
-
---
 -- Name: agent_sessions_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX agent_sessions_user_id_idx ON public.agent_sessions USING btree (user_id, updated_at DESC);
@@ -140,12 +134,6 @@ ALTER TABLE ONLY public.agent_sessions
     ADD CONSTRAINT agent_sessions_pursuit_encounter_id_fkey FOREIGN KEY (pursuit_encounter_id) REFERENCES public.encounters(id) ON DELETE SET NULL;
 
 --
--- Name: agent_sessions agent_sessions_scene_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-ALTER TABLE ONLY public.agent_sessions
-    ADD CONSTRAINT agent_sessions_scene_location_id_fkey FOREIGN KEY (scene_location_id) REFERENCES public.locations(id) ON DELETE SET NULL;
-
---
 -- Name: agent_sessions agent_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 ALTER TABLE ONLY public.agent_sessions
@@ -154,7 +142,7 @@ ALTER TABLE ONLY public.agent_sessions
 --
 -- Name: agent_sessions agent_sessions_refs_in_campaign; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER agent_sessions_refs_in_campaign BEFORE INSERT OR UPDATE OF scene_location_id, campaign_session_id, pressure_clock_id, party_member_id, fight_encounter_id, pursuit_encounter_id, campaign_id ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION public.agent_session_refs_in_campaign();
+CREATE TRIGGER agent_sessions_refs_in_campaign BEFORE INSERT OR UPDATE OF campaign_session_id, pressure_clock_id, party_member_id, fight_encounter_id, pursuit_encounter_id, campaign_id ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION public.agent_session_refs_in_campaign();
 
 --
 -- Name: agent_sessions agent_sessions_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -164,7 +152,7 @@ CREATE TRIGGER agent_sessions_updated_at BEFORE UPDATE ON public.agent_sessions 
 --
 -- Name: agent_sessions zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF scene_location_id, campaign_session_id, pressure_clock_id, party_member_id, fight_encounter_id, pursuit_encounter_id, note_id, campaign_id ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('scene_location_id', 'locations', 'owned', 'campaign_session_id', 'campaign_sessions', 'owned', 'pressure_clock_id', 'quest_clocks', 'unowned', 'party_member_id', 'party_members', 'owned', 'fight_encounter_id', 'encounters', 'owned', 'pursuit_encounter_id', 'encounters', 'owned', 'note_id', 'notes', 'owned');
+CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF campaign_session_id, pressure_clock_id, party_member_id, fight_encounter_id, pursuit_encounter_id, note_id, campaign_id ON public.agent_sessions FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('campaign_session_id', 'campaign_sessions', 'owned', 'pressure_clock_id', 'quest_clocks', 'unowned', 'party_member_id', 'party_members', 'owned', 'fight_encounter_id', 'encounters', 'owned', 'pursuit_encounter_id', 'encounters', 'owned', 'note_id', 'notes', 'owned');
 
 --
 -- Name: agent_sessions; Type: ROW SECURITY; Schema: public; Owner: -
@@ -230,11 +218,6 @@ COMMENT ON COLUMN public.agent_sessions.pressure_clock_made IS 'True when the AI
 -- Name: COLUMN agent_sessions.pursuit_encounter_id; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.agent_sessions.pursuit_encounter_id IS 'The encounter this conversation got away from whose creatures give chase; cleared when that fight is started again. Null when nobody follows.';
-
---
--- Name: COLUMN agent_sessions.scene_location_id; Type: COMMENT; Schema: public; Owner: -
---
-COMMENT ON COLUMN public.agent_sessions.scene_location_id IS 'Where the party is in this conversation. Set by the server when the narrator moves the scene; null until the story has a place.';
 
 --
 -- Name: COLUMN agent_sessions.stop_requested_at; Type: COMMENT; Schema: public; Owner: -

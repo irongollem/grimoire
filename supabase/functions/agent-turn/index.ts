@@ -90,7 +90,7 @@ function dateOrNull(row: Record<string, unknown>): string | null {
   }
 }
 
-const SESSION_COLUMNS = "id, user_id, kind, campaign_id, summary, summary_through_seq, scene_location_id, campaign_session_id, pressure_clock_id, party_member_id, opened_play_session, left_at, pending_roll, fight_encounter_id, pursuit_encounter_id, updated_at, turn_started_at, stop_requested_at";
+const SESSION_COLUMNS = "id, user_id, kind, campaign_id, summary, summary_through_seq, campaign_session_id, pressure_clock_id, party_member_id, opened_play_session, left_at, pending_roll, fight_encounter_id, pursuit_encounter_id, updated_at, turn_started_at, stop_requested_at";
 
 async function loadStoredSession(sessionId: string): Promise<SessionRow | null> {
   const { data, error } = await admin.from("agent_sessions").select(SESSION_COLUMNS).eq("id", sessionId).maybeSingle();
@@ -244,7 +244,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadCampaign(campaignId): Promise<CampaignRow | null> {
       const { data, error } = await admin
         .from("campaigns")
-        .select("id, user_id, name, ai_enabled, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar")
+        .select("id, user_id, name, ai_enabled, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar, current_location_id")
         .eq("id", campaignId)
         .maybeSingle();
       if (error) throw error;
@@ -256,6 +256,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         user_id: data.user_id,
         name: data.name,
         game_system: data.game_system,
+        current_location_id: (data.current_location_id as string | null) ?? null,
         table_violence: tableViolenceOf(data.table_violence),
         ai_enabled: await tableAiEnabled(admin, data),
         today: dateOrNull(data),
@@ -325,7 +326,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       return openedSession(data, running);
     },
 
-    async createSession({ userId, campaignId, provider, model, sceneLocationId, campaignSessionId, openedPlaySession, partyMemberId, narratorVoice }): Promise<SessionRow> {
+    async createSession({ userId, campaignId, provider, model, campaignSessionId, openedPlaySession, partyMemberId, narratorVoice }): Promise<SessionRow> {
       return sessionRow(await insertAgentSession(admin, {
         kind: "solo_table",
         userId,
@@ -334,7 +335,6 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         model,
         columns: SESSION_COLUMNS,
         extra: {
-          scene_location_id: sceneLocationId,
           campaign_session_id: campaignSessionId,
           opened_play_session: openedPlaySession,
           party_member_id: partyMemberId,
@@ -504,23 +504,6 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         .eq("id", sessionId)
         .eq("campaign_id", campaignId);
       if (error) throw error;
-    },
-
-    async setScene(sessionId, campaignId, locationId): Promise<SceneView | null> {
-      // Checked before anything is written: the model can name any id it has seen, and this client is the service
-      // role, which the shared same-campaign trigger lets through. The column's own trigger refuses it too.
-      const scene = await deps.loadScene(campaignId, locationId);
-      if (!scene) return null;
-      const { error } = await admin
-        .from("agent_sessions")
-        .update({ scene_location_id: locationId })
-        .eq("id", sessionId)
-        .eq("campaign_id", campaignId);
-      if (error) {
-        console.error("agent-turn: moving the party failed:", error);
-        return null;
-      }
-      return scene;
     },
 
     // Into the same ledger the DM and the Voice Coach write, so the NPC's page shows them and the character's next

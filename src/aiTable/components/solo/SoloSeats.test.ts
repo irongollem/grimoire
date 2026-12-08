@@ -69,7 +69,7 @@ describe("SoloSeats", () => {
 
   // Bug caught: every sitting starting from the default instead of how the last one was seated.
   it("starts from the seats of this account's newest sitting, and from the default for the rest", async () => {
-    fake.seed("agent_sessions", [{ id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, created_at: "2026-11-10T10:00:00Z", updated_at: "2026-11-10T10:00:00Z" }]);
+    fake.seed("agent_sessions", [{ id: "s1", user_id: "u1", campaign_id: "c1", party_member_id: "m1", credits_spent: 0, left_at: null, created_at: "2026-11-10T10:00:00Z", updated_at: "2026-11-10T10:00:00Z" }]);
     fake.seed("agent_session_seats", [{ session_id: "s1", party_member_id: "m2", user_id: "u1", presence: "absent" }]);
     await mountSeats("m1");
     await vi.waitFor(() => expect(useTableUiStore().seatsFor("c1")).toEqual({ m1: "speaking", m2: "absent", m3: "present" }));

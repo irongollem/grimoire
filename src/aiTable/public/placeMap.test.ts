@@ -16,38 +16,33 @@ function place(id: string, parent: string | null, mapped = false): PlaceForMap {
 const index = (...places: PlaceForMap[]) => new Map(places.map((p) => [p.id, p]));
 
 describe("siteOf", () => {
-  it("is the place itself when it has a map, even if its parent has one too", () => {
-    // Bug caught: always walking up to the outermost map, so a room-sized battle map shows the whole region instead.
-    expect(siteOf("room", index(place("room", "dungeon", true), place("dungeon", null, true)))).toBe("room");
+  const none = new Map<string, string>();
+
+  it("is the place itself when it has a map, even if the site that traces it has one too", () => {
+    // Bug caught: preferring the traced site over the place's own map, so a room-sized battle map shows the whole site.
+    expect(siteOf("room", index(place("room", "dungeon", true), place("dungeon", null, true)), new Map([["room", "dungeon"]]))).toBe("room");
   });
 
-  it("finds the site two levels up for a room with no map of its own", () => {
-    // Bug caught: only checking the place and its direct parent.
-    expect(siteOf("room", index(place("room", "wing"), place("wing", "dungeon"), place("dungeon", null, true)))).toBe("dungeon");
+  it("follows the site whose map traces the place as a room", () => {
+    // Bug caught: a room with no map of its own reading as unmapped while a site draws it.
+    expect(siteOf("room", index(place("room", null), place("dungeon", null, true)), new Map([["room", "dungeon"]]))).toBe("dungeon");
   });
 
-  it("is null when no place on the way up has a map", () => {
-    // Bug caught: returning the root (or the place) as a site that has nothing to draw.
-    expect(siteOf("room", index(place("room", "town"), place("town", null)))).toBeNull();
+  it("ignores a mapped ancestor that does not trace the place", () => {
+    // Bug caught: climbing parent_id to a city's map, so a tavern the map never drew counted as mapped (#1419).
+    expect(siteOf("tavern", index(place("tavern", "city"), place("city", null, true)), none)).toBeNull();
+  });
+
+  it("is null when the tracing site has no map layer or is not loaded", () => {
+    // Bug caught: returning a site that has nothing to draw, or one the caller never read.
+    expect(siteOf("room", index(place("room", null), place("dungeon", null)), new Map([["room", "dungeon"]]))).toBeNull();
+    expect(siteOf("room", index(place("room", null)), new Map([["room", "dungeon"]]))).toBeNull();
   });
 
   it("is null for no place, and for a place that is not loaded", () => {
     // Bug caught: a throw, or a stale site, while the story has no place or its row is still loading.
-    expect(siteOf(null, index())).toBeNull();
-    expect(siteOf("ghost", index(place("a", null, true)))).toBeNull();
-  });
-
-  it("does not hang on a parent loop", () => {
-    // Bug caught: an endless walk (or a wrong hit) when two places name each other as parent.
-    expect(siteOf("a", index(place("a", "b"), place("b", "a")))).toBeNull();
-  });
-
-  it("finds a map exactly six steps up and gives up at seven", () => {
-    // Bug caught: an off-by-one at the step limit, in either direction.
-    const chain = (mapAt: string) =>
-      index(...["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((id, i, all) => place(id, all[i + 1] ?? null, id === mapAt)));
-    expect(siteOf("p0", chain("p6"))).toBe("p6");
-    expect(siteOf("p0", chain("p7"))).toBeNull();
+    expect(siteOf(null, index(), none)).toBeNull();
+    expect(siteOf("ghost", index(place("a", null, true)), none)).toBeNull();
   });
 });
 

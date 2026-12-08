@@ -12,7 +12,7 @@ const SESSION = "00000000-0000-4000-8000-0000000000a1";
 function session(kind: string | undefined): SessionRow {
   return {
     id: SESSION, user_id: DM, campaign_id: CAMPAIGN, ...(kind === undefined ? {} : { kind }), summary: null, summary_through_seq: 0,
-    scene_location_id: null, campaign_session_id: null, pressure_clock_id: null, party_member_id: null, opened_play_session: false,
+    campaign_session_id: null, pressure_clock_id: null, party_member_id: null, opened_play_session: false,
     left_at: null, updated_at: new Date(Date.now() - 60_000).toISOString(), pending_roll: null, fight_encounter_id: null,
   };
 }

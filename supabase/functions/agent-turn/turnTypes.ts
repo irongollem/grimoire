@@ -110,6 +110,8 @@ export interface CampaignRow {
   name: string;
   game_system: string | null;
   ai_enabled: boolean | null;
+  /** Where the party stands: `campaigns.current_location_id`, the one place the whole app reads (#1419). Null until it is set. */
+  current_location_id: string | null;
   /** How hard the narrator tells violence and horror (the DM's setting); the sexual-content rules have no setting. */
   table_violence: TableViolence;
   /** The campaign's date as its calendar names it; null when no date is set. Per-turn state, never standing text. */
@@ -129,8 +131,6 @@ export interface SessionRow {
   kind?: string;
   summary: string | null;
   summary_through_seq: number;
-  /** Where the party is; null until the narrator first calls go_to. */
-  scene_location_id: string | null;
   /** The play session this conversation is a sitting of; what the table writes into the campaign is stamped with it. */
   campaign_session_id: string | null;
   /** The quest clock this conversation ticks by one every kept turn; null when the scene is under no pressure. */
@@ -176,7 +176,6 @@ export interface AgentTurnDeps {
     campaignId: string;
     provider: string;
     model: string;
-    sceneLocationId: string | null;
     campaignSessionId: string | null;
     /** Whether the conversation started that session itself (see `SessionRow.opened_play_session`). */
     openedPlaySession: boolean;
@@ -294,11 +293,6 @@ export interface AgentTurnDeps {
   loadCharacter(campaignId: string, characterId: string): Promise<PlayerCharacter | null>;
   /** A place of THIS campaign with the people in it, as the narrator may know them. Null when it is not in the campaign. */
   loadScene(campaignId: string, locationId: string): Promise<SceneView | null>;
-  /**
-   * Moves the party: stores the place on the conversation and answers with the new scene. Null when the place is not
-   * in this campaign or the move could not be stored. It writes at once, outside the turn's own save.
-   */
-  setScene(sessionId: string, campaignId: string, locationId: string): Promise<SceneView | null>;
   /** The fights prepared at the party's place and the one this conversation started, as it stands. */
   loadFights(campaignId: string, locationId: string | null, fightEncounterId: string | null, pursuitEncounterId?: string | null): Promise<FightsInView>;
   /** Says which fight is on the party's heels, or (null) that nobody follows. */
@@ -388,7 +382,7 @@ export interface AgentTurnDeps {
    */
   placeCharacters(campaignId: string, locationId: string, characterIds: string[]): Promise<void>;
   /**
-   * The party's arrival in a place the Narrator moved it to, in three writes the caller makes one by one, each as the
+   * The party's arrival in a place, in three writes the caller makes one by one (`arrival.ts`), each as the
    * caller (`partyMoveIo.ts`): the campaign's place (the arrival trigger marks the room explored), the room's squares
    * revealed on its map, and the party seated in the room on that map. Each throws when it could not be written.
    */

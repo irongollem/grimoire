@@ -70,7 +70,6 @@ const CELLAR = "00000000-0000-4000-8000-0000000000a5";
 const ELSEWHERE = "00000000-0000-4000-8000-0000000000a6";
 /** Every place the handler asked for, with the campaign it asked in. */
 const sceneLoads: Array<{ campaignId: string; locationId: string }> = [];
-const sceneMoves: Array<{ campaignId: string; locationId: string }> = [];
 /** The places of CAMPAIGN, as the database holds them. A place of another campaign is simply not here. */
 function cellarScene(over: Partial<SceneView> = {}): SceneView {
   return {
@@ -118,6 +117,8 @@ interface Harness {
   requests: ModelRequest[];
   modelCalls: () => number;
   sessions: Map<string, SessionRow>;
+  /** Where the party stands: the campaign's `current_location_id`, the one place the turn reads (#1419). */
+  place: string | null;
   turns: StoredTurn[];
   appends: Array<{ afterSeq: number; rows: TurnRow[]; credits: number }>;
   /** What characters chose to remember, as the handler filed it. */
@@ -330,6 +331,7 @@ function harness(script: Script = [step(600)]): Harness {
     requests,
     modelCalls: () => calls,
     sessions: new Map<string, SessionRow>(),
+    place: null,
     turns: [],
     appends: [],
     memories: [],
@@ -344,7 +346,7 @@ function harness(script: Script = [step(600)]): Harness {
     reserved: [],
     script,
     state: {
-      campaign: { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_enabled: true, table_violence: "standard", date: START_DATE },
+      campaign: { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_enabled: true, table_violence: "standard", current_location_id: null, date: START_DATE },
       isDm: true,
       provider: { provider: "openai", model: "m1", callModel },
       price: { inputPerMillion: 0, outputPerMillion: 10, cachedInputPerMillion: null },
@@ -477,7 +479,7 @@ function harness(script: Script = [step(600)]): Harness {
   };
   h.deps = {
     accountRefusal: async () => h.state.account,
-    loadCampaign: async () => h.state.campaign,
+    loadCampaign: async () => (h.state.campaign === null ? null : { ...h.state.campaign, current_location_id: h.place }),
     isDm: async () => h.state.isDm,
     now: () => NOW,
     // The sitting's own mark of a turn running, kept on the stored row as the database keeps it.
@@ -514,14 +516,13 @@ function harness(script: Script = [step(600)]): Harness {
       const row = h.sessions.get(id);
       return row ? { ...row } : null;
     },
-    createSession: async ({ userId, campaignId, sceneLocationId, campaignSessionId, openedPlaySession, partyMemberId }) => {
+    createSession: async ({ userId, campaignId, campaignSessionId, openedPlaySession, partyMemberId }) => {
       const row: SessionRow = {
         id: "00000000-0000-4000-8000-0000000000b9",
         user_id: userId,
         campaign_id: campaignId,
         summary: null,
         summary_through_seq: 0,
-        scene_location_id: sceneLocationId,
         campaign_session_id: campaignSessionId,
         pressure_clock_id: null,
         party_member_id: partyMemberId,
@@ -686,13 +687,6 @@ function harness(script: Script = [step(600)]): Harness {
       if (h.state.pendingRollFails) throw new Error("db down");
       h.pendingRolls.push({ sessionId, campaignId, pending });
     },
-    setScene: async (sessionId, campaignId, locationId) => {
-      sceneMoves.push({ campaignId, locationId });
-      const scene = campaignId === CAMPAIGN ? (h.state.places.get(locationId) ?? null) : null;
-      if (!scene || h.state.moveFails) return null;
-      h.sessions.get(sessionId)!.scene_location_id = locationId;
-      return scene;
-    },
     saveMemories: async (input) => {
       log.push("memories");
       if (h.state.memoriesThrow) throw new Error("db down");
@@ -743,6 +737,7 @@ function harness(script: Script = [step(600)]): Harness {
       setPlace: async (campaignId, placeId) => {
         h.arrivals.push({ write: "place", campaignId, placeId });
         if (h.state.failArrival.has("place")) throw new Error("db down");
+        h.place = placeId;
       },
       revealRoom: async (campaignId, placeId) => {
         h.arrivals.push({ write: "reveal", campaignId, placeId });
@@ -894,14 +889,15 @@ function harness(script: Script = [step(600)]): Harness {
 /** The moment every test plays at; a table's last activity is set against it. */
 const NOW = Date.parse("2026-11-18T20:00:00Z");
 
-function existingSession(h: Harness, over: Partial<SessionRow> = {}, accrued = 0): SessionRow {
+/** `at` is where the party stands, on the campaign (#1419): not a column of the conversation. */
+function existingSession(h: Harness, { at, ...over }: Partial<SessionRow> & { at?: string | null } = {}, accrued = 0): SessionRow {
+  if (at !== undefined) h.place = at;
   const row: SessionRow = {
     id: SESSION,
     user_id: DM,
     campaign_id: CAMPAIGN,
     summary: null,
     summary_through_seq: 0,
-    scene_location_id: null,
     campaign_session_id: null,
     pressure_clock_id: null,
     party_member_id: null,
@@ -1837,7 +1833,7 @@ describe("where the party is", () => {
   // Bug caught: the violence setting read from the campaign row but never handed to the narrator's instructions.
   it("gives the narrator the violence wording of the campaign's setting", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     h.state.campaign = { ...h.state.campaign!, table_violence: "grim" };
     await play(h, { body: GO });
     expect(h.requests[0].system).toContain(violenceLine("grim"));
@@ -1846,7 +1842,7 @@ describe("where the party is", () => {
 
   it("keeps the scene out of the instructions and puts it ahead of the player's words, or a moved party costs the whole prompt cache", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR, summary: "SUMMARY-MARK the party fled." });
+    existingSession(h, { at: CELLAR, summary: "SUMMARY-MARK the party fled." });
     await play(h, { body: GO });
     const system = h.requests[0].system;
     expect(system).toContain("Cup Town");
@@ -1870,7 +1866,7 @@ describe("where the party is", () => {
 
   it("runs the turn without a scene when the scene fails to load", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     h.state.sceneThrows = true;
     await play(h, { body: GO });
     expect(opening(h.requests[0])).toContain("The party has no place yet");
@@ -1888,9 +1884,11 @@ describe("where the party is", () => {
   it("moves the party in the conversation's campaign, whatever campaign the model names", async () => {
     const h = harness([goTo({ location_id: CELLAR, campaign_id: OTHER_CAMPAIGN }), step(10)]);
     existingSession(h);
-    sceneMoves.length = 0;
+    sceneLoads.length = 0;
     await play(h, { body: GO });
-    expect(sceneMoves).toEqual([{ campaignId: CAMPAIGN, locationId: CELLAR }]);
+    // Only the conversation's campaign is read and written, whatever campaign the model names.
+    expect(sceneLoads).toEqual([{ campaignId: CAMPAIGN, locationId: CELLAR }]);
+    expect(h.arrivals.map((a) => a.campaignId)).toEqual([CAMPAIGN, CAMPAIGN, CAMPAIGN]);
   });
 
   it("answers an error, sends no scene event and stores nothing for a place outside the campaign", async () => {
@@ -1900,7 +1898,8 @@ describe("where the party is", () => {
     const result = h.turns.flatMap((t) => t.blocks as AgentBlock[]).find((b) => b.type === "tool_result");
     expect(result).toMatchObject({ isError: true });
     expect(h.events.some((e) => e.type === "scene")).toBe(false);
-    expect(h.sessions.get(SESSION)!.scene_location_id).toBeNull();
+    expect(h.place).toBeNull();
+    expect(h.arrivals).toEqual([]);
   });
 
   it("answers an error for an id that is not a uuid, without touching the store", async () => {
@@ -1908,13 +1907,13 @@ describe("where the party is", () => {
     existingSession(h);
     await play(h, { body: GO });
     expect(h.turns.flatMap((t) => t.blocks as AgentBlock[]).find((b) => b.type === "tool_result")).toMatchObject({ isError: true });
-    expect(h.sessions.get(SESSION)!.scene_location_id).toBeNull();
+    expect(h.place).toBeNull();
   });
 
   it("answers an error when the move could not be stored", async () => {
     const h = harness([goTo({ location_id: CELLAR }), step(10)]);
     existingSession(h);
-    h.state.moveFails = true;
+    h.state.failArrival.add("place");
     await play(h, { body: GO });
     expect(h.events.some((e) => e.type === "scene")).toBe(false);
   });
@@ -1924,7 +1923,7 @@ describe("where the party is", () => {
     existingSession(h);
     h.state.places.set(CELLAR, cellarScene({ description: "TOP-SECRET-NOTE under the stairs." }));
     await play(h, { body: GO });
-    expect(h.sessions.get(SESSION)!.scene_location_id).toBe(CELLAR);
+    expect(h.place).toBe(CELLAR);
     expect(h.events.filter((e) => e.type === "scene")).toEqual([{ type: "scene", scene: { id: CELLAR, name: "Honey Cellar" } }]);
     expect(JSON.stringify(h.events)).not.toContain("TOP-SECRET-NOTE");
     expect(JSON.stringify(h.events)).not.toContain("Honeycomb");
@@ -1937,7 +1936,8 @@ describe("where the party is", () => {
     existingSession(h);
     h.state.saveThrows = true;
     await play(h, { body: GO });
-    expect(h.sessions.get(SESSION)!.scene_location_id).toBe(CELLAR);
+    // Bug caught: the move waiting for the turn's save, so a failed save left the campaign at the old place.
+    expect(h.place).toBe(CELLAR);
   });
 });
 
@@ -2115,7 +2115,16 @@ describe("a conversation that begins at a place", () => {
     const h = harness();
     expect(await play(h, { body: START })).toBeNull();
     expect(opening(h.requests[0])).toContain("SCENE-DESCRIPTION");
-    expect([...h.sessions.values()][0].scene_location_id).toBe(CELLAR);
+    expect(h.place).toBe(CELLAR);
+  });
+
+  it("reads the campaign's place when the conversation is told none, and writes nothing", async () => {
+    // Bug caught: a new sitting starting from nowhere (or a stale place) when the campaign already knows where the party is.
+    const h = harness();
+    h.place = CELLAR;
+    expect(await play(h, { body: { campaignId: CAMPAIGN, message: "I look around.", mode: "do" } })).toBeNull();
+    expect(opening(h.requests[0])).toContain("SCENE-DESCRIPTION");
+    expect(h.arrivals).toEqual([]);
   });
 
   it("refuses a place that is not in the campaign before anything is reserved or any model is called", async () => {
@@ -2132,7 +2141,7 @@ describe("a conversation that begins at a place", () => {
     existingSession(h);
     const refusal = await play(h, { body: { ...START, sessionId: SESSION } });
     expect(refusal?.status).toBe(400);
-    expect(h.sessions.get(SESSION)?.scene_location_id).toBeNull();
+    expect(h.place).toBeNull();
   });
 });
 
@@ -2298,7 +2307,7 @@ describe("the record", () => {
 
   it("keeps the record out of the instructions, or every fact filed costs the whole prompt cache", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR, summary: "SUMMARY-MARK the party fled." });
+    existingSession(h, { at: CELLAR, summary: "SUMMARY-MARK the party fled." });
     h.state.record = [{ id: factId(90), body: "RECORD-MARK the debt is forty gold.", hidden: false, when: null }];
     await play(h, { body: BODY });
     expect(h.requests[0].system).not.toContain("RECORD-MARK");
@@ -2308,7 +2317,7 @@ describe("the record", () => {
 
   it("asks for the record of the party's place and the people in it, in the conversation's campaign", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     await play(h, { body: BODY });
     expect(h.recordLoads).toEqual([{ campaignId: CAMPAIGN, locationId: CELLAR, characterIds: [HONEYCOMB] }]);
   });
@@ -2484,7 +2493,7 @@ describe("quests and time", () => {
 
   it("keeps the quests out of the instructions, between the scene and the record, or every clock tick costs the whole prompt cache", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR, summary: "SUMMARY-MARK" });
+    existingSession(h, { at: CELLAR, summary: "SUMMARY-MARK" });
     h.state.record = [{ id: factId(90), body: "RECORD-MARK the debt.", hidden: false, when: null }];
     h.state.quests = quests();
     await play(h, { body: BODY });
@@ -2498,7 +2507,7 @@ describe("quests and time", () => {
   it("sends byte-identical instructions on two turns whose scene, quests and record all differ", async () => {
     // Probed 17 Nov 2026 on gpt-6-luna: one changed sentence in the instructions reads nothing from the prompt cache.
     const a = harness();
-    existingSession(a, { scene_location_id: CELLAR });
+    existingSession(a, { at: CELLAR });
     a.state.quests = quests(1);
     a.state.record = [{ id: factId(90), body: "RECORD-MARK the debt.", hidden: false, when: null }];
     await play(a, { body: BODY });
@@ -2511,7 +2520,7 @@ describe("quests and time", () => {
 
   it("stores the player's message without the state, so the history never carries a stale scene or record", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     h.state.quests = quests();
     h.state.record = [{ id: factId(90), body: "RECORD-MARK the debt.", hidden: false, when: null }];
     await play(h, { body: BODY });
@@ -2522,7 +2531,7 @@ describe("quests and time", () => {
 
   it("still shows the state on the later rounds of the same turn, so a round after a tool call is not blind", async () => {
     const h = harness([callTools(route()), step(10)]);
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     h.state.quests = quests();
     await play(h, { body: BODY });
     expect(opening(h.requests[1])).toContain("SCENE-DESCRIPTION");
@@ -2726,8 +2735,8 @@ describe("quests and time", () => {
   // described an emptied crypt as full and did not know what day it was.
   it("puts the date, what is marked on the place and what the characters remember in the state, not the instructions", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR });
-    h.state.campaign = { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_enabled: true, table_violence: "standard", today: "7 Marpenoth, 1492 DR" };
+    existingSession(h, { at: CELLAR });
+    h.state.campaign = { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_enabled: true, table_violence: "standard", current_location_id: null, today: "7 Marpenoth, 1492 DR" };
     h.state.site = { places: [{ name: "Cellar", facts: ["cleared"] }], doors: [] };
     h.state.sceneMemories = [{ npcId: "n1", name: "Maren", body: "The party paid the ferry toll.", createdAt: "2026-11-01T10:00:00Z" }];
     await play(h, { body: BODY });
@@ -2741,7 +2750,7 @@ describe("quests and time", () => {
   // Bug caught: a failed site or memory read took the turn down with it instead of costing that section for a turn.
   it("runs the turn without the site and memory sections when either cannot be read", async () => {
     const h = harness();
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     h.state.siteThrows = true;
     h.state.sceneMemoriesThrow = true;
     await play(h, { body: BODY });
@@ -2791,7 +2800,7 @@ describe("a recorded character is played as themselves, where the party is", () 
       step(300, { blocks: [{ type: "text", text: "SAYS: Hello." }] }),
       step(200),
     ]);
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     await play(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "Hello.", mode: "say" } });
     expect(h.placed).toEqual([{ campaignId: CAMPAIGN, locationId: CELLAR, characterIds: [HONEYCOMB] }]);
   });
@@ -2807,7 +2816,7 @@ describe("a recorded character is played as themselves, where the party is", () 
     expect(nowhere.placed).toEqual([]);
 
     const lost = harness(speaking());
-    existingSession(lost, { scene_location_id: CELLAR });
+    existingSession(lost, { at: CELLAR });
     lost.state.conflict = true;
     await play(lost, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "Hello.", mode: "say" } });
     expect(lost.placed).toEqual([]);
@@ -2818,7 +2827,7 @@ describe("the party's arrival is written on the server (row 9)", () => {
   const go = (): ModelStep => step(100, { blocks: [{ type: "tool_call", id: "g1", name: "go_to", input: { location_id: CELLAR } }], stop: "tool_calls" });
   const FOLIO = "00000000-0000-4000-8000-0000000000d1";
   const companion: Companion = { id: FOLIO, name: "Folio", pronouns: null, species: null, className: null, subclass: null, level: null, hitPoints: null, about: null, aiSpeaks: false };
-  const kept = async (h: Harness, over: { scene_location_id?: string } = {}) => {
+  const kept = async (h: Harness, over: { at?: string } = {}) => {
     existingSession(h, { party_member_id: WREN, ...over });
     h.state.characters.set(WREN, { id: WREN, name: "Wren", pronouns: null, species: null, className: null, subclass: null, level: null, hitPoints: null });
     h.state.companions = [companion];
@@ -2836,12 +2845,13 @@ describe("the party's arrival is written on the server (row 9)", () => {
     ]);
   });
 
-  // Bug caught: a retry of a refused turn moves the party in the database although the turn never happened.
-  it("writes nothing when the turn was not kept", async () => {
+  // Bug caught: the arrival waiting for the kept turn, so a turn that was refused or failed left the party in the old place
+  // while the narrator had already told the player they stood in the new one (#1419).
+  it("is written even when the turn was not kept", async () => {
     const h = harness([go(), step(200)]);
     h.state.conflict = true;
     await kept(h);
-    expect(h.arrivals).toEqual([]);
+    expect(h.arrivals.map((a) => a.write)).toEqual(["place", "reveal", "seat"]);
   });
 
   // Bug caught: every kept turn rewrites the campaign's place and the party's squares.
@@ -2855,18 +2865,35 @@ describe("the party's arrival is written on the server (row 9)", () => {
   // scene the turn ends in rather than a move made this turn, so every kept turn in a place rewrites its place, fog and squares.
   it("writes nothing when the party stays where the sitting already had it", async () => {
     const h = harness([step(200)]);
-    await kept(h, { scene_location_id: CELLAR });
+    await kept(h, { at: CELLAR });
     expect(h.arrivals).toEqual([]);
   });
 
   // Bug caught: one failed write skipping the writes after it, or failing the turn.
-  it.each(["place", "reveal", "seat"] as const)("costs only the %s write when it cannot be made", async (failing) => {
+  it.each(["reveal", "seat"] as const)("costs only the %s write when it cannot be made, and the move stands", async (failing) => {
     const h = harness([go(), step(200)]);
     h.state.failArrival.add(failing);
     await kept(h);
+    expect(h.place).toBe(CELLAR);
     expect(h.arrivals.map((a) => a.write)).toEqual(["place", "reveal", "seat"]);
     expect(last(h)).toMatchObject({ type: "done" });
     expect(h.events.some((e) => e.type === "error")).toBe(false);
+  });
+});
+
+describe("go_to stops at a building, a room or a spot", () => {
+  const go = (): ModelStep => step(100, { blocks: [{ type: "tool_call", id: "g1", name: "go_to", input: { location_id: CELLAR } }], stop: "tool_calls" });
+
+  // Bug caught: the party "standing in" a city, where no scene, room or map can show them (#1419).
+  it("refuses a city as too wide to stand in, and moves nothing", async () => {
+    const h = harness([go(), step(200)]);
+    existingSession(h, { at: ELSEWHERE });
+    h.state.places.set(CELLAR, cellarScene({ kind: "city", places: [{ id: ELSEWHERE, name: "The Gate Inn" }] }));
+    await play(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "We go to the city.", mode: "do" } });
+    expect(h.turns.flatMap((t) => t.blocks as AgentBlock[]).find((b) => b.type === "tool_result")).toMatchObject({ isError: true });
+    expect(h.place).toBe(ELSEWHERE);
+    expect(h.arrivals).toEqual([]);
+    expect(h.events.some((e) => e.type === "scene")).toBe(false);
   });
 });
 
@@ -2960,7 +2987,7 @@ describe("narration sentences that only repeat the characters are held back", ()
   it("judges narration from the first word when a character with a record is in the scene, and drops what acts for them", async () => {
     const requests: JudgeRequest[] = [];
     const h = harness([writes("The cellar is cold. Honeycomb nods slowly.")]);
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     h.state.places.set(CELLAR, cellarScene());
     h.deps.judgeNarration = async (request) => {
       requests.push(request);
@@ -3522,7 +3549,7 @@ describe("a roll that is the player's", () => {
   const asked = (): PendingRoll => ({ label: "Wisdom (Perception)", kind: "check", ability: "wis", skill: "perception", dc: 17 });
   const askStep = (input: Record<string, unknown> = { kind: "check", skill: "perception", dc: 17 }): ModelStep =>
     step(10, { blocks: [{ type: "tool_call", id: "r1", name: "ask_roll", input }], stop: "tool_calls" });
-  const played = (script: Script = [step(100)], over: Partial<SessionRow> = {}): Harness => {
+  const played = (script: Script = [step(100)], over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
     h.state.characters.set(WREN, wren());
     existingSession(h, { party_member_id: WREN, ...over });
@@ -3775,10 +3802,10 @@ describe("what play reveals", () => {
       blocks: [{ type: "tool_call", id: "s1", name: "speak", input: { speaker_id: HONEYCOMB, happening: "A stranger asks about the cellar.", player_said: "Is the cellar safe?", present: [] } }],
       stop: "tool_calls",
     });
-  const played = (script: Script, over: Partial<SessionRow> = {}): Harness => {
+  const played = (script: Script, over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
     h.state.characters.set(WREN, wren());
-    existingSession(h, { party_member_id: WREN, scene_location_id: CELLAR, ...over });
+    existingSession(h, { party_member_id: WREN, at: CELLAR, ...over });
     return h;
   };
 
@@ -3797,13 +3824,13 @@ describe("what play reveals", () => {
 
   it("reveals nothing when nobody is played, since there is no character to show it to", async () => {
     const h = harness([step(10)]);
-    existingSession(h, { scene_location_id: CELLAR });
+    existingSession(h, { at: CELLAR });
     await play(h, { body: BODY });
     expect(h.reveals).toEqual([]);
   });
 
   it("reveals nothing for a party with no place when nobody spoke", async () => {
-    const h = played([step(10)], { scene_location_id: null });
+    const h = played([step(10)], { at: null });
     await play(h, { body: BODY });
     expect(h.reveals).toEqual([]);
   });
@@ -3827,7 +3854,7 @@ describe("where a campaign begins", () => {
     const h = harness();
     h.state.prologue = prologue();
     await play(h, { body: OPEN });
-    expect([...h.sessions.values()][0].scene_location_id).toBe(CELLAR);
+    expect(h.place).toBe(CELLAR);
     expect(h.begun).toEqual([{ campaignId: CAMPAIGN, questId: QUEST, beatId: BEAT }]);
     expect(h.log.indexOf("prologue")).toBeLessThan(h.log.indexOf("model"));
   });
@@ -3854,14 +3881,14 @@ describe("where a campaign begins", () => {
     const first = opened(h);
     expect(first.type === "text" && first.text).not.toContain("PROLOGUE-MARK");
     // The story still begins where the campaign says it does.
-    expect([...h.sessions.values()][0].scene_location_id).toBe(CELLAR);
+    expect(h.place).toBe(CELLAR);
   });
 
   it("goes by the place the page named over the prologue's", async () => {
     const h = harness();
     h.state.prologue = prologue({ locationId: null });
     await play(h, { body: { ...OPEN, startLocationId: CELLAR } });
-    expect([...h.sessions.values()][0].scene_location_id).toBe(CELLAR);
+    expect(h.place).toBe(CELLAR);
   });
 
   it("does not look for an opening on a conversation that is under way", async () => {
@@ -4137,10 +4164,10 @@ describe("the story turns into a fight", () => {
   const prepared: FightsInView = { prepared: [{ id: FIGHT, name: "The cellar rats", creatures: "3 Giant Rats" }], fight: null };
   const startStep = (): ModelStep =>
     step(10, { blocks: [{ type: "tool_call", id: "f1", name: "start_fight", input: { encounter_id: FIGHT } }], stop: "tool_calls" });
-  const played = (script: Script, over: Partial<SessionRow> = {}): Harness => {
+  const played = (script: Script, over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
     h.state.characters.set(WREN, wren());
-    existingSession(h, { party_member_id: WREN, scene_location_id: CELLAR, ...over });
+    existingSession(h, { party_member_id: WREN, at: CELLAR, ...over });
     return h;
   };
   const fightEvents = (h: Harness) => h.events.filter((e) => e.type === "fight");
@@ -4483,7 +4510,7 @@ describe("the story turns into a fight", () => {
     });
     const callOff = (how: string): ModelStep => step(10, { blocks: [{ type: "tool_call", id: "c1", name: "call_off_fight", input: { how } }], stop: "tool_calls" });
     const CORRECTION = { campaignId: CAMPAIGN, sessionId: SESSION, message: "The rats never noticed me; I slipped past into the storeroom.", mode: "correct" };
-    const fighting = (script: Script, phase: "running" | "waiting" = "running", over: Partial<SessionRow> = {}): Harness => {
+    const fighting = (script: Script, phase: "running" | "waiting" = "running", over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
       const h = played(script, { fight_encounter_id: FIGHT, ...over });
       h.state.fights = standing(phase);
       return h;
@@ -4617,7 +4644,7 @@ describe("the story turns into a fight", () => {
 
   it("offers no fight tool when nobody is played or the fights cannot be read", async () => {
     const nobody = harness();
-    existingSession(nobody, { scene_location_id: CELLAR });
+    existingSession(nobody, { at: CELLAR });
     nobody.state.fights = prepared;
     await play(nobody, { body: BODY });
     expect(nobody.requests[0].tools.map((t) => t.name)).not.toContain("start_fight");
@@ -4801,9 +4828,9 @@ describe("the canon at the table (#1226)", () => {
   };
   const file = (id: string, input: Record<string, unknown>): ModelStep =>
     step(10, { blocks: [{ type: "tool_call", id, name: "record", input }], stop: "tool_calls" });
-  const played = (script: Script = [step(10)], over: Partial<SessionRow> = {}): Harness => {
+  const played = (script: Script = [step(10)], over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
-    existingSession(h, { scene_location_id: CELLAR, ...over });
+    existingSession(h, { at: CELLAR, ...over });
     return h;
   };
   /** Everything the model is ever sent: instructions, state, history and every tool answer. */
@@ -4992,10 +5019,10 @@ describe("the Narrator rules on the played character's inventions (#1021 row 14)
   });
   const call = (id: string, input: Record<string, unknown>): ModelStep =>
     step(10, { blocks: [{ type: "tool_call", id, name: "rule_invention", input }], stop: "tool_calls" });
-  const table = (script: Script, over: Partial<SessionRow> = {}): Harness => {
+  const table = (script: Script, over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
     h.state.characters.set(WREN, wren());
-    existingSession(h, { party_member_id: WREN, scene_location_id: CELLAR, ...over });
+    existingSession(h, { party_member_id: WREN, at: CELLAR, ...over });
     h.state.inventions = [lantern()];
     return h;
   };
@@ -5022,7 +5049,7 @@ describe("the Narrator rules on the played character's inventions (#1021 row 14)
     expect(opening(none.requests[0])).not.toContain("Inventions waiting");
     expect(none.requests[0].tools.map((t) => t.name)).not.toContain("rule_invention");
     const nobody = harness([step(10)]);
-    existingSession(nobody, { scene_location_id: CELLAR });
+    existingSession(nobody, { at: CELLAR });
     nobody.state.inventions = [lantern()];
     await play(nobody, { body: BODY });
     expect(nobody.inventionReads).toEqual([]);
@@ -5117,10 +5144,10 @@ describe("the narrator draws a map for a place that has none", () => {
   const draw = (input: Record<string, unknown> = PLAN, id = "m1"): ModelStep =>
     step(10, { blocks: [{ type: "tool_call", id, name: "make_map", input }], stop: "tool_calls" });
   /** A table standing in a place with no map, which is the only place the tool is offered. */
-  const bare = (script: Script, over: Partial<SessionRow> = {}): Harness => {
+  const bare = (script: Script, over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
     h.state.places.set(CELLAR, cellarScene({ hasMap: false }));
-    existingSession(h, { scene_location_id: CELLAR, ...over });
+    existingSession(h, { at: CELLAR, ...over });
     return h;
   };
   const offered = (h: Harness) => h.requests[0].tools.map((t) => t.name).includes("make_map");
@@ -5133,9 +5160,20 @@ describe("the narrator draws a map for a place that has none", () => {
     await play(without, { body: BODY });
     expect(offered(without)).toBe(true);
     const withMap = harness([step(10)]);
-    existingSession(withMap, { scene_location_id: CELLAR });
+    existingSession(withMap, { at: CELLAR });
     await play(withMap, { body: BODY });
     expect(offered(withMap)).toBe(false);
+  });
+
+  // Bug caught (#1419): a map offered for a whole city, region or wilderness, which has no floor plan to draw.
+  it("is offered only for a site, a room or a place of no type, never a city", async () => {
+    for (const [kind, expected] of [["city", false], ["region", false], ["wilderness", false], ["district", false], ["tavern", true], ["room", true], ["other", true]] as const) {
+      const h = harness([step(10)]);
+      h.state.places.set(CELLAR, cellarScene({ hasMap: false, kind }));
+      existingSession(h, { at: CELLAR });
+      await play(h, { body: BODY });
+      expect([kind, offered(h)]).toEqual([kind, expected]);
+    }
   });
 
   // Bug caught: a map drawn in the middle of a round, where the board is what is fought on.
@@ -5218,7 +5256,7 @@ describe("the roll check", () => {
     id: WREN, name: "Wren Ashfield", pronouns: null, species: null, className: "Ranger", subclass: null, level: 3, hitPoints: null,
   });
   const PICK = { campaignId: CAMPAIGN, sessionId: SESSION, message: "SECRET-PLAYER-WORDS I pick the lock.", mode: "do" };
-  const played = (script: Script, over: Partial<SessionRow> = {}): Harness => {
+  const played = (script: Script, over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness(script);
     h.state.characters.set(WREN, wren());
     existingSession(h, { party_member_id: WREN, ...over });
@@ -5406,7 +5444,7 @@ describe("the roll check", () => {
       const h = played([
         step(10, { blocks: [{ type: "tool_call", id: "f1", name: "start_fight", input: { encounter_id: FIGHT } }], stop: "tool_calls" }),
         step(10),
-      ], { scene_location_id: CELLAR });
+      ], { at: CELLAR });
       h.state.fights = { prepared: [{ id: FIGHT, name: "The cellar rats", creatures: "3 Giant Rats" }], fight: null };
       h.deps.judgeNarration = rollJudge(0.9).judge;
       await play(h, { body: PICK, rollCheck: true });
@@ -5427,7 +5465,7 @@ describe("the name check", () => {
     id: WREN, name: "Wren Ashfield", pronouns: null, species: null, className: "Ranger", subclass: null, level: 3, hitPoints: null,
   });
   const MOVE = { campaignId: CAMPAIGN, sessionId: SESSION, message: "I wave.", mode: "do" };
-  const played = (over: Partial<SessionRow> = {}): Harness => {
+  const played = (over: Partial<SessionRow> & { at?: string | null } = {}): Harness => {
     const h = harness([step(10)]);
     h.state.characters.set(WREN, wren());
     existingSession(h, { party_member_id: WREN, ...over });
