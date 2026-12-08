@@ -580,11 +580,28 @@ describe("speakLine", () => {
     expect(h.spoken).toHaveLength(1);
   });
 
-  const narration = "The lamps gutter as the door swings shut.";
+  const narration = "The lamps gutter as the door swings shut behind you, and somewhere above, a floorboard settles with a long, slow creak.";
   const NARRATED = {
     campaignId: CAMPAIGN, sessionId: SESSION, speakerId: null, speakerName: NARRATOR_SPEAKER.name, text: narration, role: "narrator",
     key: lineKey(SECRET, SESSION, { role: "narrator", speaker: NARRATOR_SPEAKER, text: narration }),
   };
+
+  // Bug caught: the storyteller cue sent with a stretch of a few words, which ElevenLabs then says twice or three
+  // times (measured 8 Dec 2026, #1427). A short stretch goes bare; a long one keeps the cue.
+  it("tells a short narrated stretch without the storyteller cue", async () => {
+    const short = "The door creaks open.";
+    const h = harness();
+    const body = { ...NARRATED, text: short, key: lineKey(SECRET, SESSION, { role: "narrator", speaker: NARRATOR_SPEAKER, text: short }) };
+    expect((await speak(h, { body })).ok).toBe(true);
+    expect(h.spoken[0].text).toBe(short);
+    const fourteen = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen.";
+    const fifteen = `${fourteen.slice(0, -1)} fifteen.`;
+    for (const [text, cued] of [[fourteen, false], [fifteen, true]] as const) {
+      const at = harness();
+      await speak(at, { body: { ...NARRATED, text, key: lineKey(SECRET, SESSION, { role: "narrator", speaker: NARRATOR_SPEAKER, text }) } });
+      expect(at.spoken[0].text.startsWith("[an old storyteller")).toBe(cued);
+    }
+  });
 
   // Bug caught: narration cast like a nameless character (a different voice per sitting), or the table's choice
   // of voice ignored (every table narrated by the man, whatever its host chose).
