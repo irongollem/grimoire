@@ -214,6 +214,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     if (answer.shown) block.shown = answer.shown;
     // Stored for a later call to hand back to its character; deliberately not in the `tool_end` event above.
     if (answer.withheld && answer.withheld.length > 0) block.withheld = answer.withheld;
+    if (answer.heardBy && answer.heardBy.length > 0) block.heardBy = answer.heardBy;
     return { block, usage: answer.usage ?? [] };
   };
 

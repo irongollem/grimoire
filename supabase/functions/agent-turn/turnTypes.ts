@@ -376,11 +376,14 @@ export interface AgentTurnDeps {
    * party member or deity whose name holds it, or a story fact that mentions it. Answers with the candidates, as given.
    */
   knownNames(campaignId: string, candidates: string[]): Promise<string[]>;
+  /** The ids of every recorded character of this campaign whose place is this one: one read, uncapped (who hears a line, #1419). */
+  charactersAt(campaignId: string, placeId: string): Promise<string[]>;
   /**
-   * Puts characters where the party is. A character who just spoke to the party is evidently there, whatever
-   * their record said, and the next sitting must find them in the place it reads.
+   * Writes where characters are (`npcs.location_id`; null is nowhere), as the caller, at once: the `here` tool's
+   * write, and the place of the characters who come along with a move of the party (#1419). Who hears a line is read
+   * from it. Throws when it could not be written.
    */
-  placeCharacters(campaignId: string, locationId: string, characterIds: string[]): Promise<void>;
+  moveCharacters(campaignId: string, locationId: string | null, characterIds: string[]): Promise<void>;
   /**
    * The party's arrival in a place, in three writes the caller makes one by one (`arrival.ts`), each as the
    * caller (`partyMoveIo.ts`): the campaign's place (the arrival trigger marks the room explored), the room's squares

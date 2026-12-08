@@ -4,10 +4,24 @@ import { parseSpeakInput } from "./speakInput";
 import { A, B, C, spoke, spokeLines } from "./speechTestKit";
 import type { StoredTurn } from "./transcript";
 
+describe("a stored call from before the server worked out who hears", () => {
+  // Bug caught (#1419): reading the narrator's old `present` input as the room, so a line said before this change
+  // reached characters nobody can now say were there. A result with no heardBy is heard by nobody else.
+  it("is heard by nobody else, even when the stored call still carries the narrator's old list", () => {
+    const stored = spoke(1, { speaker_id: A, happening: "h", present: [B] }, "speak", "In the well.", A);
+    expect(heardBy(stored, { id: B, name: "B" })).toEqual([]);
+    expect(heardBy(stored, { id: A, name: "A" })).toHaveLength(1);
+  });
+  it("is heard by whoever its stored result names", () => {
+    const stored = spoke(1, { speaker_id: A, happening: "h" }, "speak", "In the well.", A, [B]);
+    expect(heardBy(stored, { id: B, name: "B" })).toHaveLength(1);
+  });
+});
+
 describe("heardBy", () => {
   const rows = [
-    ...spoke(1, { speaker_id: A, happening: "A is asked", present: [B] }, "speak", "A line", A),
-    ...spoke(3, { speaker_name: "Sweeper", what: "sweeps", present: ["Bob"] }, "act", "Sweeps the floor."),
+    ...spoke(1, { speaker_id: A, happening: "A is asked" }, "speak", "A line", A, [B]),
+    ...spoke(3, { speaker_name: "Sweeper", what: "sweeps" }, "act", "Sweeps the floor.", null, ["Bob"]),
   ];
   it("does not hand a bystander the speaker's private happening", () => {
     const h = heardBy(rows, { id: B, name: "B" });
@@ -55,7 +69,7 @@ describe("the player's own words", () => {
   const asked = "Where is the key?";
 
   it("reach a bystander who was present, or B would answer A's reply without knowing the question", () => {
-    const stored = spoke(1, { speaker_id: A, happening: "h", player_said: asked, present: [B] }, "speak", "In the well.", A);
+    const stored = spoke(1, { speaker_id: A, happening: "h", player_said: asked }, "speak", "In the well.", A, [B]);
     expect(heardBy(stored, { id: B, name: "Bram" }).map((h) => h.text)).toEqual([asked, "In the well."]);
   });
 
@@ -66,8 +80,8 @@ describe("the player's own words", () => {
 
   it("are heard once by someone who listened to two characters answer them", () => {
     const stored = [
-      ...spoke(1, { speaker_id: A, happening: "h", player_said: asked, present: [B] }, "speak", "In the well.", A),
-      ...spoke(3, { speaker_id: B, happening: "h", player_said: asked, present: [A] }, "speak", "She lies.", B),
+      ...spoke(1, { speaker_id: A, happening: "h", player_said: asked }, "speak", "In the well.", A, [B]),
+      ...spoke(3, { speaker_id: B, happening: "h", player_said: asked }, "speak", "She lies.", B, [A]),
     ];
     const texts = heardBy(stored, { id: B, name: "Bram" }).map((h) => h.text);
     expect(texts.filter((t) => t === asked)).toHaveLength(1);
@@ -84,19 +98,19 @@ describe("who hears what, by how loud it was said", () => {
   const texts = (stored: StoredTurn[], who: { id: string; name: string }) => heardBy(stored, who).map((h) => h.text);
 
   it("keeps a whisper from the rest of the room, who only see that one passed", () => {
-    const stored = spoke(1, { speaker_id: A, happening: "h", volume: "whisper", whispered_to: [B], present: [B, C] }, "speak", "The key is in the well.", A);
+    const stored = spoke(1, { speaker_id: A, happening: "h", volume: "whisper", whispered_to: [B] }, "speak", "The key is in the well.", A, [B, C]);
     expect(texts(stored, bram)).toEqual(["The key is in the well."]);
     expect(JSON.stringify(heardBy(stored, cole))).not.toContain("well");
     expect(heardBy(stored, cole)).toHaveLength(1);
   });
 
   it("does not carry ordinary speech to someone in another room", () => {
-    const stored = spoke(1, { speaker_id: A, happening: "h", present: [B], also_heard_by: [C] }, "speak", "In the well.", A);
+    const stored = spoke(1, { speaker_id: A, happening: "h", also_heard_by: [C] }, "speak", "In the well.", A, [B]);
     expect(texts(stored, cole)).toEqual([]);
   });
 
   it("carries a shout to the next room", () => {
-    const stored = spoke(1, { speaker_id: A, happening: "h", volume: "shout", present: [B], also_heard_by: [C] }, "speak", "Guards!", A);
+    const stored = spoke(1, { speaker_id: A, happening: "h", volume: "shout", also_heard_by: [C] }, "speak", "Guards!", A, [B]);
     expect(texts(stored, cole)).toEqual(["Guards!"]);
   });
 
@@ -107,13 +121,13 @@ describe("who hears what, by how loud it was said", () => {
   });
 
   it("keeps what the player whispered to one character from the others present", () => {
-    const stored = spoke(1, { speaker_id: A, happening: "h", player_said: "Meet me at dusk.", player_volume: "whisper", present: [B] }, "speak", "Very well.", A);
+    const stored = spoke(1, { speaker_id: A, happening: "h", player_said: "Meet me at dusk.", player_volume: "whisper" }, "speak", "Very well.", A, [B]);
     expect(JSON.stringify(heardBy(stored, bram))).not.toContain("dusk");
     expect(texts(stored, { id: A, name: "Mira" })).toContain("Meet me at dusk.");
   });
 
   it("shows a deed to the room only, even when the same call names someone elsewhere", () => {
-    const stored = spoke(1, { speaker_name: "Hound", what: "Hides the letter.", present: [B], also_heard_by: [C] }, "act", "Hides the letter.");
+    const stored = spoke(1, { speaker_name: "Hound", what: "Hides the letter.", also_heard_by: [C] }, "act", "Hides the letter.", null, [B]);
     expect(texts(stored, cole)).toEqual([]);
     expect(texts(stored, bram)).toEqual(["Hides the letter."]);
   });
@@ -121,18 +135,18 @@ describe("who hears what, by how loud it was said", () => {
   const both = [{ kind: "acted" as const, text: "Hurls the lantern." }, { kind: "spoken" as const, text: "Fire!" }];
 
   it("hands a listener the player's words, then the deed, then the words, in that order", () => {
-    const stored = spokeLines(1, { speaker_id: A, happening: "h", player_said: "Hold still.", present: [B] }, "speak", both, A);
+    const stored = spokeLines(1, { speaker_id: A, happening: "h", player_said: "Hold still." }, "speak", both, A, [B]);
     expect(texts(stored, bram)).toEqual(["Hold still.", "Hurls the lantern.", "Fire!"]);
   });
 
   it("keeps a deed from someone a shout reached, who still hears the words", () => {
-    const stored = spokeLines(1, { speaker_id: A, happening: "h", volume: "shout", present: [B], also_heard_by: [C] }, "speak", both, A);
+    const stored = spokeLines(1, { speaker_id: A, happening: "h", volume: "shout", also_heard_by: [C] }, "speak", both, A, [B]);
     expect(texts(stored, cole)).toEqual(["Fire!"]);
     expect(texts(stored, bram)).toEqual(["Hurls the lantern.", "Fire!"]);
   });
 
   it("lets the room see a deed but not make out whispered words from the same turn", () => {
-    const stored = spokeLines(1, { speaker_id: A, happening: "h", volume: "whisper", whispered_to: [B], present: [B, C] }, "speak", both, A);
+    const stored = spokeLines(1, { speaker_id: A, happening: "h", volume: "whisper", whispered_to: [B] }, "speak", both, A, [B, C]);
     expect(texts(stored, cole)).toEqual(["Hurls the lantern.", "Whispers something that cannot be made out."]);
     expect(texts(stored, bram)).toEqual(["Hurls the lantern.", "Fire!"]);
   });
@@ -148,7 +162,7 @@ describe("who hears what, by how loud it was said", () => {
   });
 
   it("reads an unknown stored volume as ordinary speech, never as a shout", () => {
-    const stored = spoke(1, { speaker_id: A, happening: "h", volume: "bellow", present: [B], also_heard_by: [C] }, "speak", "Hm.", A);
+    const stored = spoke(1, { speaker_id: A, happening: "h", volume: "bellow", also_heard_by: [C] }, "speak", "Hm.", A, [B]);
     expect(texts(stored, cole)).toEqual([]);
     expect(texts(stored, bram)).toEqual(["Hm."]);
   });
@@ -156,7 +170,7 @@ describe("who hears what, by how loud it was said", () => {
 
 
 describe("heardFrom with the player's character's name", () => {
-  const rows = spoke(1, { speaker_id: A, happening: "h", present: [B], player_said: "Is it safe?" }, "speak", "Hm.", A);
+  const rows = spoke(1, { speaker_id: A, happening: "h", player_said: "Is it safe?" }, "speak", "Hm.", A, [B]);
   it("lists the player's words under their name, so a character can address them", () => {
     expect(heardBy(rows, { id: B, name: "B" }, "Wren")[0]).toMatchObject({ speaker: "Wren", text: "Is it safe?" });
   });

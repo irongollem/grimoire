@@ -33,6 +33,48 @@ export function seatOnlookers(input: {
   return seated;
 }
 
+/**
+ * The people at a place whose own map has no traced room to stand in (8 Dec 2026): they take the free squares nearest
+ * the party (grid distance to the closest party square, then top to bottom, left to right), inside the map's frame.
+ * With no party token on the map the distance is the same everywhere, so they fill from the top-left. Same ordering
+ * promise as `seatOnlookers`: ids sorted, nothing stored.
+ */
+export function seatBeside(input: {
+  ids: readonly string[];
+  standing: Parameters<typeof seatOnlookers>[0]["standing"];
+  /** The map's size in battle cells. */
+  bounds: { across: number; down: number };
+  /** Squares the map marks solid (`map_live.solid`, as sight reads them): walls and pillars, never stood on. */
+  solid?: readonly string[];
+}): Record<string, ExploreCell> {
+  const held: ExploreCell[] = [];
+  for (const token of input.standing) {
+    if (!token.position) continue;
+    for (const key of footprintCells({ ...token, position: token.position })) {
+      const [x, y] = key.split(",").map(Number);
+      held.push({ x, y });
+    }
+  }
+  const taken = new Set<string>([...held.map((c) => `${c.x},${c.y}`), ...(input.solid ?? [])]);
+  const across = Math.max(0, Math.floor(input.bounds.across));
+  const down = Math.max(0, Math.floor(input.bounds.down));
+  const candidates: { x: number; y: number; d: number }[] = [];
+  for (let y = 0; y < down; y++) {
+    for (let x = 0; x < across; x++) {
+      if (taken.has(`${x},${y}`)) continue;
+      const d = held.length === 0 ? 0 : Math.min(...held.map((h) => Math.max(Math.abs(h.x - x), Math.abs(h.y - y))));
+      candidates.push({ x, y, d });
+    }
+  }
+  candidates.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+  const seated: Record<string, ExploreCell> = {};
+  [...input.ids].sort().forEach((id, i) => {
+    const at = candidates[i];
+    if (at) seated[id] = { x: at.x, y: at.y };
+  });
+  return seated;
+}
+
 /** An NPC as a token, drawn as the player may know them (a disguise stays a disguise). Never a party member, never fighting. */
 export function onlookerTokens(npcs: readonly SceneNpc[], positions: Readonly<Record<string, ExploreCell>>): RunCombatant[] {
   return npcs.flatMap((npc) => {

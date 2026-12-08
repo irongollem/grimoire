@@ -708,15 +708,19 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       return candidates.filter((c) => !plain(c) || known.has(c.toLowerCase()));
     },
 
+    // Who is in a room: one read of ids, with no cap (the scene shown to the narrator is cut at 20, a hearing is not).
+    async charactersAt(campaignId, placeId) {
+      const { data, error } = await admin.from("npcs").select("id").eq("campaign_id", campaignId).eq("location_id", placeId);
+      if (error) throw error;
+      return (data ?? []).map((r) => r.id as string);
+    },
+
     // Through the caller's own client, so the campaign's rules for an NPC's place apply to this write as to any other.
-    async placeCharacters(campaignId, locationId, characterIds) {
+    // Only a row that is not already there is written: a write that changes nothing would still ring every screen.
+    async moveCharacters(campaignId, locationId, characterIds) {
       if (characterIds.length === 0) return;
-      const { error } = await supabase
-        .from("npcs")
-        .update({ location_id: locationId })
-        .eq("campaign_id", campaignId)
-        .in("id", characterIds)
-        .or(`location_id.is.null,location_id.neq.${locationId}`);
+      const update = supabase.from("npcs").update({ location_id: locationId }).eq("campaign_id", campaignId).in("id", characterIds);
+      const { error } = await (locationId === null ? update.not("location_id", "is", null) : update.or(`location_id.is.null,location_id.neq.${locationId}`));
       if (error) throw error;
     },
 

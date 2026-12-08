@@ -18,6 +18,7 @@ import { cannotAttempt, changedText, FIGHT_CHANGE_TOOL, parseFightChange, type F
 import type { FightState } from "../_shared/agent/fight.ts";
 import { alreadyRecorded, existsText, INTRODUCE_TOOL, INTRODUCE_TOOL_NAME, INTRODUCTIONS_PER_TURN, introducedText, parseIntroduction, type Introduction } from "../_shared/agent/introduce.ts";
 import { GO_TO_TOOL, makeSceneTool } from "../_shared/agent/scene.ts";
+import { HERE_TOOL, HERE_TOOL_NAME, makeHereTool } from "../_shared/agent/here.ts";
 import { parsePassDays, parseTakeDaysBack, PASS_DAYS_TOOL, PASS_DAYS_TOOL_NAME, passedText, TAKE_DAYS_BACK_TOOL, TAKE_DAYS_BACK_TOOL_NAME, takenBackText } from "../_shared/agent/days.ts";
 import { MAKE_MAP_TOOL, parseMapPlan, type MapPlan } from "../_shared/agent/mapPlan.ts";
 import { planRuling, RULE_INVENTION_TOOL, RULE_INVENTION_TOOL_NAME, type InventionRuling, type PendingInvention } from "../_shared/agent/invention.ts";
@@ -43,6 +44,7 @@ import { ASK_ROLL_TOOL, askedText, parseAskRollInput, type PendingRoll } from ".
 import type { StoredTurn } from "../_shared/agent/transcript.ts";
 import type { AgentLine, AgentTool, CallModel, CallTool } from "../_shared/agent/types.ts";
 import { arriveParty } from "./arrival.ts";
+import { safely } from "./turnSupport.ts";
 import type { AgentTurnDeps, SessionRow } from "./turnTypes.ts";
 
 /** A fact filed during this turn. It is on record already, and is taken off again when the turn is not kept. */
@@ -53,7 +55,7 @@ export interface FiledFact {
 }
 
 export interface TurnToolsInput {
-  deps: Pick<AgentTurnDeps, "tools" | "callTool" | "loadSpeaker" | "findCharacters" | "findHazard" | "isTableMadeCharacter" | "loadScene" | "moveParty" | "fileFact">;
+  deps: Pick<AgentTurnDeps, "tools" | "callTool" | "loadSpeaker" | "findCharacters" | "findHazard" | "isTableMadeCharacter" | "loadScene" | "charactersAt" | "moveParty" | "moveCharacters" | "fileFact">;
   campaignId: string;
   session: SessionRow;
   /** Where the party stood when the turn began: the campaign's place (#1419), after any arrival a new sitting made. */
@@ -82,6 +84,10 @@ export interface TurnToolsInput {
   partyIds?: readonly string[];
   /** The names of the rest of the party who only act (`companionSpeaks` false): no line of speech is made up for them. */
   silentParty?: readonly string[];
+  /** The names of the rest of the party, every one at the table: they are in earshot wherever the party is (#1419). */
+  partyNames?: readonly string[];
+  /** A fight is running on the board: nobody comes or goes then, and `here` is not offered. */
+  fightRunning?: boolean;
   /** The names of the world's peoples, for the characters' own calls. */
   peoples: readonly string[];
   /**
@@ -202,7 +208,7 @@ export interface TurnTools {
   callTool: CallTool;
   /** What characters chose to remember this turn; filed only once the turn is saved. */
   remembered: Array<{ characterId: string } & Remembered>;
-  /** The recorded characters who spoke or acted this turn: they are where the party is. */
+  /** The recorded characters who spoke or acted this turn, and the ones who came along with a move: what play reveals to the played character. */
   spoke: Set<string>;
   /** Where the party is now, after any move this turn; null when it has no place. */
   place(): string | null;
@@ -242,11 +248,18 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     campaignId,
     loadScene: deps.loadScene,
     // The whole arrival is made now, with the move: it is the campaign's place, and the turn's save is no part of it.
-    arrive: (scene) => arriveParty(deps.moveParty, campaignId, scene.id, [...partyIds]),
+    // Whoever came along is placed in the new place at the same moment; a failure there costs that write, never the move.
+    arrive: async (scene, companions) => {
+      if (!(await arriveParty(deps.moveParty, campaignId, scene.id, [...partyIds]))) return false;
+      if (companions.length > 0) await safely(() => deps.moveCharacters(campaignId, scene.id, companions));
+      return true;
+    },
     onMove: (moved, companions) => {
       place = moved.id;
       movedTo = moved.id;
-      // Whoever came along is placed with the party when the turn is kept, like anyone who spoke to it.
+      // The people with no record who were in the last room stay in it.
+      speech.arrived();
+      room = null;
       for (const id of companions) spoke.add(id);
       input.onMove(moved);
     },
@@ -256,6 +269,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
   // model for now: a cheaper one for speech needs its own price row first.
   const remembered: TurnTools["remembered"] = [];
   const spoke = new Set<string>();
+  let room: Promise<string[]> | null = null;
   const speech = makeSpeechTools({
     stored: input.stored,
     // Never the played character: their words are the player's alone, whatever id a reply names.
@@ -264,6 +278,17 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     signal: input.signal,
     onRemember: (memory) => remembered.push(memory),
     findRecorded: (name) => deps.findCharacters(campaignId, name),
+    // Read once and kept until the room changes (`here` or `go_to`), so an exchange of several calls reads it once.
+    inTheRoom: () => {
+      if (place === null) return Promise.resolve(null);
+      if (room === null) {
+        const read = deps.charactersAt(campaignId, place).then((ids) => [...ids, ...(input.partyNames ?? [])]);
+        room = read;
+        // A failed read is not kept: the next call tries again.
+        read.catch(() => { if (room === read) room = null; });
+      }
+      return room;
+    },
     onSpoke: (id) => spoke.add(id),
     onExchange: (ended, cutShort) => input.onExchange?.(ended, cutShort),
     onSaid: (lines) => input.onSaid?.(lines),
@@ -274,6 +299,22 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
   });
 
   const partyIds = new Set([...(input.playedId === undefined ? [] : [input.playedId]), ...(input.partyIds ?? [])]);
+  // Who comes into the room and who goes out: a recorded character's place, written at once (`here.ts`).
+  const here = makeHereTool({
+    campaignId,
+    place: () => place,
+    loadScene: deps.loadScene,
+    findRecorded: (name) => deps.findCharacters(campaignId, name),
+    recordedById: async (id) => {
+      const found = await deps.loadSpeaker(campaignId, id);
+      return found === null ? null : { id: found.id, shownName: found.shownName };
+    },
+    party: {
+      ids: new Set([...partyIds].map((id) => id.toLowerCase())),
+      names: [...(input.playerName === undefined ? [] : [input.playerName]), ...(input.partyNames ?? [])],
+    },
+    moveCharacters: deps.moveCharacters,
+  });
   // The campaign and the sittings are the conversation's own; the model only chooses the words and what they are about.
   // The canon's clues lie where the party began the turn: once it has moved on they no longer lie where it stands.
   const startedAt = input.startedAt;
@@ -734,7 +775,7 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
   };
 
   return {
-    tools: [...deps.tools, ...speech.tools, go.tool, record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
+    tools: [...deps.tools, ...speech.tools, go.tool, ...(startedAt !== null && input.fightRunning !== true ? [HERE_TOOL] : []), record.tool, BRING_OUT_TOOL, CANON_LOOKUP_TOOL, ...(quests ? quests.tools : []), ...(input.askRoll ? [ASK_ROLL_TOOL] : []), ...(input.fight ? [START_FIGHT_TOOL] : []), ...(input.fightChange ? [FIGHT_CHANGE_TOOL] : []), ...(input.callOffFight && input.correcting === true ? [CALL_OFF_FIGHT_TOOL] : []), ...(input.onHazard === undefined ? [] : [HAZARD_TOOL]), ...(input.hitPoints ? [HIT_POINTS_TOOL] : []), ...(input.hitPoints && input.correcting === true ? [SET_RIGHT_TOOL] : []), ...(input.hands ? [HAND_OVER_TOOL, TAKE_TOOL, COINS_TOOL, BUY_TOOL] : []), ...(input.show ? [SHOW_TOOL] : []), ...(input.travel ? [TRAVEL_TOOL, ROLL_TABLE_TOOL] : []), ...(input.makeMap ? [MAKE_MAP_TOOL] : []), ...(input.onDaysPassed ? [PASS_DAYS_TOOL] : []), ...(input.downtime ? [DOWNTIME_TOOL] : []), ...(input.onDaysTakenBack && input.correcting === true ? [TAKE_DAYS_BACK_TOOL] : []), ...(input.quests !== null && input.fireHeld === true ? [FIRE_CONSEQUENCE_TOOL] : []), ...(input.rulings ? [RULE_INVENTION_TOOL] : []), KEEP_TALKING_TOOL, INTRODUCE_TOOL],
     remembered,
     spoke,
     place: () => place,
@@ -747,6 +788,11 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
         return Promise.resolve({ content: THING_FIRST_TEXT, isError: true });
       }
       if (name === GO_TO_TOOL.name) return moved(go.call(toolInput), place);
+      if (name === HERE_TOOL_NAME) {
+        if (startedAt === null || input.fightRunning === true) return Promise.resolve({ content: "Nobody comes or goes now.", isError: true });
+        // Dropped whether or not it succeeded: a write that failed halfway may still have moved someone.
+        return here.call(toolInput).finally(() => { room = null; });
+      }
       if (name === RECORD_TOOL_NAME) return record.call(toolInput);
       if (name === BRING_OUT_TOOL_NAME) return bringOut.call(toolInput);
       if (name === CANON_LOOKUP_TOOL_NAME) return canonLookup(toolInput);

@@ -6,7 +6,7 @@ import type { AgentWithheld } from "./types";
 
 // Alda speaks in turn 1; `withheld` is what the listeners wanted to say then and did not get to.
 const sitting = (withheld: AgentWithheld[], later: StoredTurn[] = []): StoredTurn[] => [
-  ...spoke(1, { speaker_id: A, happening: "h", present: [B, C] }, "speak", "Hello.", A).map((row, i) =>
+  ...spoke(1, { speaker_id: A, happening: "h" }, "speak", "Hello.", A, [B, C]).map((row, i) =>
     i === 1 ? { ...row, blocks: [{ ...(row.blocks as Record<string, unknown>[])[0], withheld }] } : row),
   ...later,
 ];

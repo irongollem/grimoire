@@ -142,6 +142,8 @@ export async function beginTurn(input: {
           playedId: character ? character.id : undefined,
           partyIds: companions.map((c) => c.id),
           silentParty: companions.filter((c) => !companionSpeaks(c)).map((c) => c.name),
+          partyNames: companions.map((c) => c.name),
+          fightRunning,
           peoples,
           canon: {
             here: canonHere,

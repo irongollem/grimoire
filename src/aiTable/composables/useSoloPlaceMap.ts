@@ -17,7 +17,7 @@ import { partyRoomInSite, siteReachability } from "@/lib/locations/siteRun";
 import { bindableSpaces, isInteriorType } from "@/lib/locations/tiers";
 import { compareSiblings } from "@/lib/locations/tree";
 import { useTracingSite } from "@/aiTable/composables/useTracingSite";
-import { onlookerTokens, seatOnlookers } from "@/aiTable/lib/onlookers";
+import { onlookerTokens, seatBeside, seatOnlookers } from "@/aiTable/lib/onlookers";
 import type { SceneNpc } from "@/aiTable/composables/useTableScene";
 import { goTarget, siteOf } from "@/aiTable/public/placeMap";
 import type { ExploreCell } from "@/rules/explore/explorePositions";
@@ -105,11 +105,17 @@ export function useSoloPlaceMap(input: {
 
   // The people at the place stand in the party's room on the squares the party leaves free. Not stored: worked out
   // afresh from who is here, in a stable order, so nothing about them can disagree with the DM's own screen.
+  // In a traced room they stand in it; anywhere else on a map of the party's own place (no room to stand in) they stand
+  // on the free squares beside the party, so a character at the place is always drawn.
   const onlookers = computed(() => {
-    const cells = currentRoomId.value === null ? undefined : roomCells.value?.get(currentRoomId.value);
     const npcs = input.here ? toValue(input.here) : [];
-    if (!cells || npcs.length === 0) return [];
-    return onlookerTokens(npcs, seatOnlookers({ ids: npcs.map((n) => n.id), roomCells: cells, standing: tokens.value }));
+    if (npcs.length === 0) return [];
+    const ids = npcs.map((n) => n.id);
+    const cells = currentRoomId.value === null ? undefined : roomCells.value?.get(currentRoomId.value);
+    if (cells) return onlookerTokens(npcs, seatOnlookers({ ids, roomCells: cells, standing: tokens.value }));
+    const own = surface.value && siteId.value !== null && siteId.value === toValue(input.placeId);
+    if (!own || !frame.value) return [];
+    return onlookerTokens(npcs, seatBeside({ ids, standing: tokens.value, bounds: frame.value, solid: surface.value?.live?.solid }));
   });
 
   /** The map handed a move: inside the current room (or open ground) the token goes there; another room is the story's to take. */

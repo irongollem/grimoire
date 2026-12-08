@@ -10,7 +10,7 @@ const HAPPENING_MAX = 600;
 const WHAT_MAX = 300;
 const PLAYER_SAID_MAX = 400;
 const NAME_MAX = 120;
-const PRESENT_MAX = 12;
+const LIST_MAX = 12;
 const VIA_MAX = 80;
 
 /** How loud something is said decides who hears it, as at a table. */
@@ -25,14 +25,6 @@ const SPEAKER_PROPERTIES = {
   speaker_name: {
     type: "string",
     description: "Who speaks, by name: a character with a record is found by the name the party knows them by (\"Floss\"), and someone with no record is named as they are seen (\"The sweeper\"). Use this or speaker_id, never both.",
-  },
-  present: {
-    type: "array",
-    maxItems: PRESENT_MAX,
-    items: { type: "string" },
-    description:
-      "Everyone else in the same room or within normal earshot: their speaker_id when they have a record, " +
-      "otherwise their name. Someone in another room is NOT present. A character left out never learns it happened.",
   },
 } as const;
 
@@ -71,13 +63,13 @@ export const SPEAK_TOOL: AgentTool = {
       },
       whispered_to: {
         type: "array",
-        maxItems: PRESENT_MAX,
+        maxItems: LIST_MAX,
         items: { type: "string" },
         description: "With volume whisper: the characters close enough to hear the words (speaker_id or name).",
       },
       also_heard_by: {
         type: "array",
-        maxItems: PRESENT_MAX,
+        maxItems: LIST_MAX,
         items: { type: "string" },
         description:
           "Characters who are NOT in the room and hear this anyway: a shout carrying to the next room, or a magical " +
@@ -100,7 +92,7 @@ export const SPEAK_TOOL: AgentTool = {
         maxLength: PLAYER_SAID_MAX,
         description:
           "What the player's character just said aloud, word for word, when they said something. Everyone in " +
-          "`present` hears it too, so leave it out when the words were not said in front of this character.",
+          "the room hears it too, so leave it out when the words were not said in front of this character.",
       },
     },
     required: ["happening"],
@@ -113,7 +105,7 @@ export const ACT_TOOL: AgentTool = {
     "Records something visibly done by someone with NO record (a beast, a monster, a crowd, a sweeper), so the screen " +
     "can show it apart from narration. A character with a record decides its own deeds: call speak for it, never this. " +
     "Only for someone who acts: what a thing does (a lock holds, a door opens, a lamp goes out) is your narration. " +
-    "Whoever is in `present` will remember it.",
+    "Whoever is in the room will remember it.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -149,12 +141,10 @@ export interface SpeakInput extends SpeakerRef {
   whisperedTo: string[];
   alsoHeardBy: string[];
   via: string | null;
-  present: string[];
 }
 
 export interface ActInput extends SpeakerRef {
   what: string;
-  present: string[];
 }
 
 function fail<T>(error: string): Parsed<T> {
@@ -192,11 +182,11 @@ function volumeOf(input: Record<string, unknown>, key: string): Parsed<Volume> {
   return found ? { ok: true, value: found } : fail(`${key} must be whisper, normal or shout.`);
 }
 
-function presentOf(input: Record<string, unknown>, key = "present"): Parsed<string[]> {
+function listOf(input: Record<string, unknown>, key: string): Parsed<string[]> {
   const v = input[key];
   if (v === undefined) return { ok: true, value: [] };
   if (!Array.isArray(v)) return fail(`${key} must be a list of speaker_ids or names.`);
-  if (v.length > PRESENT_MAX) return fail(`${key} lists too many characters: at most ${PRESENT_MAX}.`);
+  if (v.length > LIST_MAX) return fail(`${key} lists too many characters: at most ${LIST_MAX}.`);
   const out: string[] = [];
   for (const entry of v) {
     if (typeof entry !== "string") return fail(`${key} must hold only strings.`);
@@ -226,15 +216,13 @@ export function parseSpeakInput(input: Record<string, unknown>): Parsed<SpeakInp
   }
   const playerSaid = text(input, "player_said", PLAYER_SAID_MAX);
   if (!playerSaid.ok) return playerSaid;
-  const present = presentOf(input);
-  if (!present.ok) return present;
   const volume = volumeOf(input, "volume");
   if (!volume.ok) return volume;
   const playerVolume = volumeOf(input, "player_volume");
   if (!playerVolume.ok) return playerVolume;
-  const whisperedTo = presentOf(input, "whispered_to");
+  const whisperedTo = listOf(input, "whispered_to");
   if (!whisperedTo.ok) return whisperedTo;
-  const alsoHeardBy = presentOf(input, "also_heard_by");
+  const alsoHeardBy = listOf(input, "also_heard_by");
   if (!alsoHeardBy.ok) return alsoHeardBy;
   const via = text(input, "via", VIA_MAX);
   if (!via.ok) return via;
@@ -257,7 +245,6 @@ export function parseSpeakInput(input: Record<string, unknown>): Parsed<SpeakInp
       whisperedTo: whisperedTo.value,
       alsoHeardBy: alsoHeardBy.value,
       via: via.value || null,
-      present: present.value,
     },
   };
 }
@@ -267,7 +254,5 @@ export function parseActInput(input: Record<string, unknown>): Parsed<ActInput> 
   if (!who.ok) return who;
   const what = required(input, "what", WHAT_MAX);
   if (!what.ok) return what;
-  const present = presentOf(input);
-  if (!present.ok) return present;
-  return { ok: true, value: { ...who.value, what: what.value, present: present.value } };
+  return { ok: true, value: { ...who.value, what: what.value } };
 }

@@ -2,6 +2,7 @@
 // a character kept back because it did not get the floor. Worked out from the stored tool calls, never kept in a
 // table, so a character that was not there never learns the line happened. Pure.
 
+import { GO_TO_TOOL } from "./scene.ts";
 import { blocksOf, type StoredTurn } from "./transcript.ts";
 import { SPEECH_TOOL_NAMES, VOLUMES, type Volume } from "./speakInput.ts";
 import type { AgentLine, AgentWithheld } from "./types.ts";
@@ -24,7 +25,13 @@ export type Who = { id: string | null; name: string };
 export interface SpeechEvent {
   speakerId: string | null;
   speakerName: string | null;
-  present: string[];
+  /**
+   * Who was in earshot when the call ran, as the server worked it out (#1419) and stored with the call's result:
+   * recorded characters by id, people with no record by name. Never the narrator's own list.
+   */
+  inEarshot: string[];
+  /** How many times the party had arrived somewhere (`go_to`) before this call: what a record-less person's presence is counted within. */
+  visit: number;
   happening: string | null;
   /** The player's words that drew this event. */
   playerSaid: string | null;
@@ -61,7 +68,7 @@ function listed(who: Who, list: string[]): boolean {
  * not make out.
  */
 export function hears(who: Who, e: SpeechEvent, volume: Volume): "words" | "seen" | "nothing" {
-  const inRoom = listed(who, e.present);
+  const inRoom = listed(who, e.inEarshot);
   const elsewhere = listed(who, e.alsoHeardBy);
   if (elsewhere && (volume === "shout" || e.carried)) return "words";
   if (volume === "whisper") {
@@ -74,7 +81,7 @@ export function hears(who: Who, e: SpeechEvent, volume: Volume): "words" | "seen
 /** How `who` takes in one line of an event: a deed is seen by the room only, words follow the volume. */
 function takeIn(who: Who, e: SpeechEvent, line: AgentLine, mine: boolean): "words" | "seen" | "nothing" {
   if (mine) return "words";
-  if (line.kind === "acted") return listed(who, e.present) ? "words" : "nothing";
+  if (line.kind === "acted") return listed(who, e.inEarshot) ? "words" : "nothing";
   return hears(who, e, e.volume);
 }
 
@@ -127,19 +134,20 @@ function storedVolume(v: unknown): Volume {
 }
 
 /** An event for one character's answer to what was just said. The room hears it; nobody was asked by the player. */
-export function answerEvent(fields: Pick<SpeechEvent, "speakerId" | "present" | "lines"> & Partial<SpeechEvent>): SpeechEvent {
+export function answerEvent(fields: Pick<SpeechEvent, "speakerId" | "inEarshot" | "lines"> & Partial<SpeechEvent>): SpeechEvent {
   return {
-    speakerName: null, happening: null, playerSaid: null, playerVolume: "normal", volume: "normal",
+    speakerName: null, visit: 0, happening: null, playerSaid: null, playerVolume: "normal", volume: "normal",
     whisperedTo: [], alsoHeardBy: [], carried: false, withheld: [],
     ...fields,
   };
 }
 
-function eventOf(input: Record<string, unknown>, lines: AgentLine[], withheld: AgentWithheld[]): SpeechEvent {
+function eventOf(input: Record<string, unknown>, result: StoredResult, visit: number): SpeechEvent {
   return {
     speakerId: str(input.speaker_id),
     speakerName: str(input.speaker_name),
-    present: names(input.present),
+    inEarshot: result.heardBy,
+    visit,
     happening: str(input.happening),
     playerSaid: str(input.player_said),
     playerVolume: storedVolume(input.player_volume),
@@ -147,29 +155,68 @@ function eventOf(input: Record<string, unknown>, lines: AgentLine[], withheld: A
     whisperedTo: names(input.whispered_to),
     alsoHeardBy: names(input.also_heard_by),
     carried: str(input.via) !== null,
-    lines,
-    withheld,
+    lines: result.lines,
+    withheld: result.withheld,
   };
 }
 
-export function storedEvents(stored: StoredTurn[]): SpeechEvent[] {
+interface StoredResult {
+  lines: AgentLine[];
+  withheld: AgentWithheld[];
+  heardBy: string[];
+}
+
+/**
+ * What the stored rows hold: every speak or act call with its result, and how many times the party had arrived
+ * somewhere by the end. A result from before the server worked out who hears (#1419) carries no `heardBy`, and is
+ * read as heard by nobody else: closed, never guessed from what the narrator once listed.
+ */
+function readStored(stored: StoredTurn[]): { events: SpeechEvent[]; arrivals: number } {
   const events: SpeechEvent[] = [];
   const ordered = [...stored].sort((a, b) => a.seq - b.seq);
   // A call and its result sit in different rows, so every result is indexed first.
-  const results = new Map<string, { lines: AgentLine[]; withheld: AgentWithheld[] }>();
+  const results = new Map<string, StoredResult>();
   for (const row of ordered) {
     for (const b of blocksOf(row)) {
-      if (b.type === "tool_result" && !b.isError && b.lines) results.set(b.callId, { lines: b.lines, withheld: b.withheld ?? [] });
+      if (b.type === "tool_result" && !b.isError && b.lines) results.set(b.callId, { lines: b.lines, withheld: b.withheld ?? [], heardBy: b.heardBy ?? [] });
     }
   }
+  const moves = new Set<string>();
+  let arrivals = 0;
   for (const row of ordered) {
     for (const b of blocksOf(row)) {
-      if (b.type !== "tool_call" || !SPEECH_TOOL_NAMES.has(b.name)) continue;
-      const result = results.get(b.id);
-      if (result) events.push(eventOf(b.input, result.lines, result.withheld));
+      if (b.type === "tool_call" && b.name === GO_TO_TOOL.name) moves.add(b.id);
+      else if (b.type === "tool_result" && !b.isError && moves.has(b.callId)) arrivals += 1;
+      else if (b.type === "tool_call" && SPEECH_TOOL_NAMES.has(b.name)) {
+        const result = results.get(b.id);
+        if (result) events.push(eventOf(b.input, result, arrivals));
+      }
     }
   }
-  return events;
+  return { events, arrivals };
+}
+
+export function storedEvents(stored: StoredTurn[]): SpeechEvent[] {
+  return readStored(stored).events;
+}
+
+/** How many times the party had arrived somewhere (`go_to`) by the end of the stored rows. */
+export function storedArrivals(stored: StoredTurn[]): number {
+  return readStored(stored).arrivals;
+}
+
+/**
+ * The people with no record who have spoken or acted since the party last arrived: they are still here, so they
+ * hear what is said next. A `go_to` starts the count over, and a recorded character is never one of them (the
+ * place they are in is a fact of the record, not of this conversation).
+ */
+export function recordlessSince(events: SpeechEvent[], visit: number): string[] {
+  const seen = new Map<string, string>();
+  for (const e of events) {
+    if (e.visit !== visit || e.speakerId !== null || e.speakerName === null) continue;
+    seen.set(norm(e.speakerName), e.speakerName);
+  }
+  return [...seen.values()];
 }
 
 /**

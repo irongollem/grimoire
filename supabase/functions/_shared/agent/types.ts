@@ -52,7 +52,7 @@ export type AgentBlock =
   /** The model asks for a tool. `id` pairs it with its result; `input` is already parsed JSON. */
   | { type: "tool_call"; id: string; name: string; input: Record<string, unknown> }
   /** What a tool answered, as text the model reads. `isError` tells the model the call failed. */
-  | { type: "tool_result"; callId: string; content: string; isError: boolean; lines?: AgentLine[]; withheld?: AgentWithheld[]; dmRoll?: DmRoll; shown?: Shown }
+  | { type: "tool_result"; callId: string; content: string; isError: boolean; lines?: AgentLine[]; withheld?: AgentWithheld[]; heardBy?: string[]; dmRoll?: DmRoll; shown?: Shown }
   /**
    * Something a provider needs handed back unchanged and nobody else reads (a reasoning item, a thinking block).
    * An adapter writes it and only the same provider's adapter replays it; every other adapter drops it.
@@ -167,6 +167,12 @@ export interface ToolAnswer {
   lines?: AgentLine[];
   /** Kept on the stored result for later calls; the turn loop never sends it to the browser. */
   withheld?: AgentWithheld[];
+  /**
+   * Who was in earshot when a speak or act call ran, worked out by the server at that moment (#1419): recorded
+   * characters by id, people with no record by name. Kept on the stored result and read from there, never from the
+   * narrator's input; absent means nobody else heard it.
+   */
+  heardBy?: string[];
   /** An open roll the Dungeon Master made with this call: shown on the page and kept on the stored result. */
   dmRoll?: DmRoll;
   /** A handout or a picture this call put in front of the player (show.ts): drawn on the page and kept on the stored result. */

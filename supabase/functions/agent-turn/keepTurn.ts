@@ -121,11 +121,8 @@ async function carryOutKeptTurn(
   const { character, questState, fights, hands, stored } = ctx;
   const { due, tokens, rows } = kept;
 
-  // Whoever spoke to the party is where the party is. Written with the kept turn, like their memories.
+  // Where the party is. Who is in the room was written when the narrator said so (`here`), not now.
   const here = turnTools.place();
-  if (here !== null && turnTools.spoke.size > 0) {
-    await safely(() => deps.placeCharacters(campaign.id, here, [...turnTools.spoke]));
-  }
   // What play reveals: the played character has now seen this place and met whoever spoke in front of them.
   // Only for a played character, and only with the kept turn. A failure costs a reveal, never the turn.
   if (session.party_member_id !== null && (here !== null || turnTools.spoke.size > 0)) {

@@ -178,9 +178,10 @@ export interface SceneToolDeps {
   /**
    * The party arrives: the campaign's place is written at once (the one fact of where the party stands), then the
    * room is revealed and the party seated on its map. False when the campaign's place could not be written, and then
-   * nobody moved. A reveal or a seat that fails is the caller's to log; it never undoes the move.
+   * nobody moved. A reveal or a seat that fails is the caller's to log; it never undoes the move. `companions` are the
+   * characters who came along: they are placed in the new place with the move.
    */
-  arrive(scene: SceneView): Promise<boolean>;
+  arrive(scene: SceneView, companions: string[]): Promise<boolean>;
   /** The party arrived; `companions` are the characters who came along. */
   onMove(place: { id: string; name: string }, companions: string[]): void;
 }
@@ -227,7 +228,7 @@ export function makeSceneTool(deps: SceneToolDeps): { tool: AgentTool; call: (in
           isError: true,
         };
       }
-      if (!(await deps.arrive(scene))) return { content: "The party could not be moved there just now, so they did not move.", isError: true };
+      if (!(await deps.arrive(scene, parsed.companions))) return { content: "The party could not be moved there just now, so they did not move.", isError: true };
       deps.onMove({ id: scene.id, name: scene.name }, parsed.companions);
       return { content: sceneResult(trimScene(scene)), isError: false };
     },

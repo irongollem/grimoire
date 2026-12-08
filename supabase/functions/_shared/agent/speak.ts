@@ -10,7 +10,7 @@ import {
   characterTurn, heardLines, speakerSystem, type Remembered, type TurnAnswer,
 } from "./characterTurn.ts";
 import {
-  answerEvent, hears, heardFrom, PLAYER_SPEAKER, storedEvents, trimHeard, unsaidBy, type SpeechEvent, type Who,
+  answerEvent, hears, heardFrom, PLAYER_SPEAKER, recordlessSince, storedArrivals, storedEvents, trimHeard, unsaidBy, type SpeechEvent, type Who,
 } from "./hearing.ts";
 import { isPlayerName } from "./playerCharacter.ts";
 import { ACT_TOOL, parseActInput, parseSpeakInput, SPEAK_TOOL } from "./speakInput.ts";
@@ -66,7 +66,14 @@ export interface SpeechToolsDeps {
   signal?: AbortSignal;
   /** Characters of this campaign whose shown name might be this one. The match itself is `pickRecorded`. */
   findRecorded?(name: string): Promise<Array<{ id: string; shownName: string }>>;
-  /** A recorded character spoke or acted, so they are where the party is. */
+  /**
+   * Who is in the room with the party right now, read at the moment of each call so a `here` earlier in the same
+   * turn counts (#1419): the recorded characters whose place is the party's place, by id, and the companions at the
+   * table, by name. Null when the party has no place yet: nobody is refused then, and no recorded character hears.
+   * Absent: the same as null.
+   */
+  inTheRoom?(): Promise<string[] | null>;
+  /** A recorded character spoke or acted: for what is revealed to the played character once the turn is kept. */
   onSpoke?(characterId: string): void;
   /**
    * A character has just said or done something: its lines, the moment they exist. An exchange is several
@@ -118,6 +125,8 @@ export interface SpeechToolResult {
   lines?: AgentLine[];
   /** What listeners kept back. Stored with the result for a later call; never shown. */
   withheld?: AgentWithheld[];
+  /** Who was in earshot, as the server worked it out when the call ran (`hearing.ts`). Stored with the result. */
+  heardBy?: string[];
 }
 
 const failure = (content: string, usage?: AgentUsage[]): SpeechToolResult =>
@@ -162,6 +171,27 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
   // What this same turn produced so far: its rows are not stored yet, but a later call in the turn must hear them.
   const thisTurn: SpeechEvent[] = [];
   const allEvents = (): SpeechEvent[] => [...stored, ...thisTurn];
+  // How many times the party has arrived somewhere: a person with no record is in earshot only since the last time.
+  let visit = storedArrivals(deps.stored);
+
+  /**
+   * Who hears a call that runs now (#1419), as the server works it out and never as the narrator lists it: whoever
+   * is in the room (recorded characters by id, companions by name), and the people with no record who have spoken
+   * or acted since the party arrived here. The speaker is not among their own hearers.
+   */
+  function earshot(room: string[] | null, selfId: string | null, selfName: string): string[] {
+    const heard: string[] = [];
+    const seen = new Set<string>();
+    const add = (who: string): void => {
+      const key = who.trim().toLowerCase();
+      if (key === "" || seen.has(key) || key === selfName.trim().toLowerCase() || who === selfId) return;
+      seen.add(key);
+      heard.push(who);
+    };
+    for (const who of room ?? []) add(who);
+    for (const who of recordlessSince(allEvents(), visit)) add(who);
+    return heard;
+  }
 
   /** What this speaker has visibly done so far, oldest first: a posture they already hold is not told again (`deeds.ts`). */
   const deedsOf = (speaker: { id: string | null; name: string }): string[] =>
@@ -206,7 +236,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const n = raw.trim().toLowerCase();
     if (n === "player") return { kind: "player" };
     if (n === "everyone") return { kind: "everyone" };
-    const ids = [...new Set([...event.present, ...event.alsoHeardBy])].filter(
+    const ids = [...new Set([...event.inEarshot, ...event.alsoHeardBy])].filter(
       (id) => UUID_RE.test(id) && id !== selfId && hears({ id, name: "" }, event, event.volume) === "words",
     );
     const found = (await Promise.all(ids.map(recordOf))).filter((r): r is Speaker => r !== null);
@@ -248,10 +278,10 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const speaker = { id: record.id, name: record.shownName };
     // Heard by the one they answered and by everyone else who was listening. A whisper stays between those it reached.
     const first = parent.speakerId ?? parent.speakerName;
-    const others = [first, ...parent.present].filter((p): p is string => p !== null && p !== record.id);
+    const others = [first, ...parent.inEarshot].filter((p): p is string => p !== null && p !== record.id);
     const quiet = parent.volume === "whisper";
     const event = answerEvent({
-      speakerId: record.id, present: others, lines: [],
+      speakerId: record.id, inEarshot: others, visit, lines: [],
       ...(quiet ? { volume: "whisper" as const, whisperedTo: [...parent.whisperedTo, ...(first ? [first] : [])].filter((p) => p !== record.id) } : {}),
     });
     const target = await resolveTarget(turn.to, event, record.id);
@@ -276,7 +306,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
    * and lost the floor keeps it for a later call. A listener is asked once a turn.
    */
   async function reactions(event: SpeechEvent): Promise<{ winner: { record: Speaker; turn: TurnAnswer } | null; withheld: AgentWithheld[]; usage: AgentUsage[] }> {
-    const asked = event.present.filter((p) => UUID_RE.test(p) && !voices.has(p)).slice(0, MAX_REACTIONS);
+    const asked = event.inEarshot.filter((p) => UUID_RE.test(p) && !voices.has(p)).slice(0, MAX_REACTIONS);
     for (const id of asked) voices.add(id);
     const answers = await Promise.all(asked.map(async (id) => {
       const record = await recordOf(id);
@@ -291,7 +321,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     }));
     const usage = answers.flatMap((a) => (a ? [a.turn.usage] : []));
     const speaking = answers.filter((a): a is NonNullable<typeof a> => answered(a));
-    // Strictly greater, so a tie goes to whoever comes first in `present`.
+    // Strictly greater, so a tie goes to whoever comes first in the room's list.
     let winner: (typeof speaking)[number] | null = null;
     for (const a of speaking) {
       if (wantOf(a.turn) >= WANT_TO_SPEAK && (winner === null || wantOf(a.turn) > wantOf(winner.turn))) winner = a;
@@ -325,7 +355,13 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       if (recorded) id = recorded.id;
     }
     const input = { ...parsedInput, id, happening: await perceived };
-    if (input.id) voices.add(input.id);
+    // Who is in the room is read now, not from the turn's start: a `here` earlier in this turn has already moved people.
+    let room: string[] | null = null;
+    try {
+      room = deps.inTheRoom ? await deps.inTheRoom() : null;
+    } catch {
+      return failure("Who is in the room could not be read just now. Try the line again.");
+    }
 
     let who: Who;
     let shownName: string;
@@ -338,6 +374,12 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       if (!record) {
         return failure("No character with that speaker_id exists in this campaign. Say who speaks by speaker_name instead: a character with a record is found by their name.");
       }
+      // Someone who is not in the room cannot speak in it, unless their words reach the party through something.
+      // Refused before anything is claimed, so the refusal changes nothing and costs no once-only warning.
+      if (room !== null && input.via === null && !room.includes(record.id)) {
+        return failure(`${record.shownName} is not here. If they come in, call here with arrive first; if their words reach the party through something, name it in via.`);
+      }
+      voices.add(record.id);
       who = { id: record.id, name: record.shownName };
       shownName = record.shownName;
       profile = record.profile;
@@ -370,7 +412,8 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       const event: SpeechEvent = {
         speakerId: input.id,
         speakerName: input.name ?? (input.id ? null : shownName),
-        present: input.present,
+        inEarshot: earshot(room, who.id, shownName),
+        visit,
         happening: input.happening,
         playerSaid: input.playerSaid,
         playerVolume: input.playerVolume,
@@ -471,6 +514,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
         usage,
         lines: told,
         ...(withheld.length > 0 ? { withheld } : {}),
+        ...(event.inEarshot.length > 0 ? { heardBy: event.inEarshot } : {}),
       };
     } finally {
       if (input.id) {
@@ -492,12 +536,23 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     const recorded = await recordedBy(input.name as string);
     if (recorded) return failure(useTheRecord(recorded));
     const line: AgentLine = { kind: "acted", speaker: { id: null, name: input.name as string }, text: input.what };
-    thisTurn.push(answerEvent({ speakerId: null, speakerName: input.name, present: input.present, lines: [line] }));
-    return { content: "Shown.", isError: false, lines: [line] };
+    let room: string[] | null = null;
+    try {
+      room = deps.inTheRoom ? await deps.inTheRoom() : null;
+    } catch {
+      return failure("Who is in the room could not be read just now. Try again.");
+    }
+    const inEarshot = earshot(room, null, input.name as string);
+    thisTurn.push(answerEvent({ speakerId: null, speakerName: input.name, inEarshot, visit, lines: [line] }));
+    return { content: "Shown.", isError: false, lines: [line], ...(inEarshot.length > 0 ? { heardBy: inEarshot } : {}) };
   }
 
   return {
     tools: [SPEAK_TOOL, ACT_TOOL],
+    /** The party arrived somewhere: the people with no record who were here are left behind. */
+    arrived(): void {
+      visit += 1;
+    },
     async call(name: string, input: Record<string, unknown>): Promise<SpeechToolResult> {
       if (name === SPEAK_TOOL.name) return speak(input);
       if (name === ACT_TOOL.name) return act(input);
