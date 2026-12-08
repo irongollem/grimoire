@@ -69,6 +69,11 @@ ALTER TABLE ONLY public.document_imports
     ADD CONSTRAINT document_imports_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: document_imports document_imports_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER document_imports_release_files AFTER DELETE OR UPDATE ON public.document_imports FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: document_imports document_imports_restart_extends_expiry; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER document_imports_restart_extends_expiry BEFORE UPDATE ON public.document_imports FOR EACH ROW EXECUTE FUNCTION public.document_imports_restart_extends_expiry();

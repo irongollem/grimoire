@@ -1,13 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
   parseSignUploadRequest,
-  parseDeleteRequest,
   parseListRequest,
   authorizeUploads,
   authorizeDeletes,
   authorizeList,
   MAX_UPLOAD_OBJECTS,
-  MAX_DELETE_PATHS,
 } from "./api.ts";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -108,46 +106,11 @@ describe("mini-models stays service-managed through the client API", () => {
 
   it("refuses deletes for any caller — cleanup goes through forge-mini", () => {
     const request = { bucket: "mini-models", paths: [`${USER}/m/model.stl`] };
-    const parsed = parseDeleteRequest(request);
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) {
-      expect(authorizeDeletes(parsed.value, CALLER).allowed).toBe(false);
-      expect(authorizeDeletes(parsed.value, ADMIN).allowed).toBe(false);
-    }
+    expect(authorizeDeletes(request, CALLER).allowed).toBe(false);
+    expect(authorizeDeletes(request, ADMIN).allowed).toBe(false);
   });
 });
 
-describe("parseDeleteRequest", () => {
-  it("accepts and de-duplicates paths", () => {
-    const result = parseDeleteRequest({
-      bucket: R2_BUCKET,
-      paths: [`${USER}/a.stl`, `${USER}/a.stl`, `${USER}/b.stl`],
-    });
-    expect(result).toEqual({ ok: true, value: { bucket: R2_BUCKET, paths: [`${USER}/a.stl`, `${USER}/b.stl`] } });
-  });
-
-  it("refuses empty, oversized and non-string path lists", () => {
-    expect(parseDeleteRequest({ bucket: R2_BUCKET, paths: [] }).ok).toBe(false);
-    expect(parseDeleteRequest({ bucket: R2_BUCKET, paths: [1, 2] }).ok).toBe(false);
-    expect(parseDeleteRequest({ bucket: R2_BUCKET, paths: [""] }).ok).toBe(false);
-    const many = Array.from({ length: MAX_DELETE_PATHS + 1 }, (_, i) => `${USER}/${i}.stl`);
-    expect(parseDeleteRequest({ bucket: R2_BUCKET, paths: many }).ok).toBe(false);
-  });
-
-  it("takes exactly MAX_DELETE_PATHS paths", () => {
-    const full = Array.from({ length: MAX_DELETE_PATHS }, (_, i) => `${USER}/${i}.stl`);
-    expect(parseDeleteRequest({ bucket: R2_BUCKET, paths: full }).ok).toBe(true);
-  });
-
-  it("refuses a bucket that is not R2-backed", () => {
-    expect(parseDeleteRequest({ bucket: "bug-reports", paths: [`${USER}/a.png`] }).ok).toBe(false);
-  });
-
-  it("accepts the registry buckets that moved to R2", () => {
-    expect(parseDeleteRequest({ bucket: "sounds", paths: [`${USER}/a.ogg`] }).ok).toBe(true);
-    expect(parseDeleteRequest({ bucket: "npc-portraits", paths: [`${USER}/a.webp`] }).ok).toBe(true);
-  });
-});
 
 describe("authorizeUploads", () => {
   const request = (paths: string[]) => ({ bucket: R2_BUCKET, objects: paths.map((p) => object(p)) });

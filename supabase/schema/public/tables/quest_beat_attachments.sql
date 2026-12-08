@@ -67,6 +67,11 @@ ALTER TABLE ONLY public.quest_beat_attachments
     ADD CONSTRAINT quest_beat_attachments_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 --
+-- Name: quest_beat_attachments quest_beat_attachments_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_beat_attachments_release_files AFTER DELETE OR UPDATE ON public.quest_beat_attachments FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_beat_attachments quest_beat_attachments_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_beat_attachments_signal_delete AFTER DELETE ON public.quest_beat_attachments REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

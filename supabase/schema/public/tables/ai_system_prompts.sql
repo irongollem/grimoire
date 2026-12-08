@@ -26,6 +26,11 @@ ALTER TABLE ONLY public.ai_system_prompts
     ADD CONSTRAINT ai_system_prompts_pkey PRIMARY KEY (id);
 
 --
+-- Name: ai_system_prompts ai_system_prompts_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER ai_system_prompts_release_files AFTER DELETE OR UPDATE ON public.ai_system_prompts FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: ai_system_prompts ai_system_prompts_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER ai_system_prompts_updated_at BEFORE UPDATE ON public.ai_system_prompts FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

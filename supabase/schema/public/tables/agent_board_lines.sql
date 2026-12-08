@@ -46,6 +46,11 @@ ALTER TABLE ONLY public.agent_board_lines
     ADD CONSTRAINT agent_board_lines_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: agent_board_lines agent_board_lines_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER agent_board_lines_release_files AFTER DELETE OR UPDATE ON public.agent_board_lines FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: agent_board_lines agent_board_lines_within_limit; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER agent_board_lines_within_limit BEFORE INSERT ON public.agent_board_lines FOR EACH ROW EXECUTE FUNCTION public.agent_board_lines_within_limit();

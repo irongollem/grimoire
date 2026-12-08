@@ -6,42 +6,36 @@ select plan(17);
 -- The server half of releasing stored files (#1422, 20261208182045). A row that lets go of a file's URL queues the file;
 -- the nightly `storage-release` drain deletes it only when `storage_stems_in_use` finds it nowhere.
 --
--- Registry: every table with a `*_url` / `*_urls` column releases. Exempt tables go in `storage_release_exempt` with a
--- reason; there are none yet (encounter_state and agent_turns are exempt from the trigger, but have no `*_url` column, so
--- they never enter this check). The rich-text tables have no `*_url` column and are held to it by name.
+-- Registry: every table with a text, JSON or array column releases, since any of them can carry a file's URL. The
+-- exemptions mirror the migration's list and each has its reason there; `*_embeddings` are derived search rows.
 
-create temporary table storage_release_exempt (name text primary key, reason text not null) on commit drop;
+create temporary table storage_release_exempt (name text primary key) on commit drop;
+insert into storage_release_exempt (name) values
+  ('encounter_state'), ('agent_turns'), ('stored_objects'), ('image_provenance'), ('rate_limit_events');
 
-create temporary table storage_release_rich_text (name text primary key) on commit drop;
-insert into storage_release_rich_text (name) values
-  ('entity_notes'), ('notes'), ('player_journal_entries'), ('scriptorium_chapters');
-
--- 1. A new table with a picture column that never joins the registry leaks every file it lets go of.
+-- 1. A new table that can hold text and never joins the registry leaks every file it lets go of.
 select is_empty(
   $$
     select distinct c.table_name::text
       from information_schema.columns c
       join information_schema.tables t using (table_schema, table_name)
      where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
-       and c.column_name ~ '_urls?$'
+       and c.data_type in ('text', 'character varying', 'jsonb', 'json', 'ARRAY')
        and c.table_name not in (select name from storage_release_exempt)
+       and c.table_name not like '%\_embeddings'
     except
     select c.relname::text
-      from pg_trigger g join pg_class c on c.oid = g.tgrelid
-     where g.tgname = c.relname || '_release_files' and not g.tgisinternal
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and g.tgname = c.relname || '_release_files' and not g.tgisinternal
   $$,
-  'every public table with a *_url column has a release trigger or a written exemption'
+  'every public table with a text, JSON or array column has a release trigger or a written exemption'
 );
 
--- 2. Rich text that drops an image leaks it unless the table releases.
-select is_empty(
-  $$
-    select name from storage_release_rich_text
-    except
-    select c.relname::text from pg_trigger g join pg_class c on c.oid = g.tgrelid
-     where g.tgname = c.relname || '_release_files' and not g.tgisinternal
-  $$,
-  'the rich-text tables have release triggers'
+-- 2. The rich-text table that the first, list-based registry missed.
+select ok(
+  exists (select 1 from pg_trigger g join pg_class c on c.oid = g.tgrelid
+           where c.relname = 'item_entries' and g.tgname = 'item_entries_release_files'),
+  'item_entries (rich text, no picture column) releases'
 );
 
 -- Fixture: content_sources has a `*_url` column and three required fields.

@@ -21,6 +21,11 @@ ALTER TABLE ONLY public.class_choice_rest_resets
     ADD CONSTRAINT class_choice_rest_resets_pkey PRIMARY KEY (choice_key);
 
 --
+-- Name: class_choice_rest_resets class_choice_rest_resets_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER class_choice_rest_resets_release_files AFTER DELETE OR UPDATE ON public.class_choice_rest_resets FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: class_choice_rest_resets class_choice_rest_resets_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER class_choice_rest_resets_updated_at BEFORE UPDATE ON public.class_choice_rest_resets FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

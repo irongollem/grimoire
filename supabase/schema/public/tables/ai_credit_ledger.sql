@@ -74,6 +74,11 @@ CREATE TRIGGER ai_credit_ledger_guard_delete BEFORE DELETE ON public.ai_credit_l
 CREATE TRIGGER ai_credit_ledger_guard_update BEFORE UPDATE ON public.ai_credit_ledger FOR EACH ROW EXECUTE FUNCTION public.ai_credit_ledger_guard_update();
 
 --
+-- Name: ai_credit_ledger ai_credit_ledger_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER ai_credit_ledger_release_files AFTER DELETE OR UPDATE ON public.ai_credit_ledger FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: ai_credit_ledger; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.ai_credit_ledger ENABLE ROW LEVEL SECURITY;

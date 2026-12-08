@@ -56,6 +56,11 @@ ALTER TABLE ONLY public.library_tile_packs
     ADD CONSTRAINT library_tile_packs_content_source_key_fkey FOREIGN KEY (content_source_key) REFERENCES public.content_sources(key) ON DELETE SET NULL;
 
 --
+-- Name: library_tile_packs library_tile_packs_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_tile_packs_release_files AFTER DELETE OR UPDATE ON public.library_tile_packs FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: library_tile_packs library_tile_packs_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_tile_packs_updated_at BEFORE UPDATE ON public.library_tile_packs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

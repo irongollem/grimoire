@@ -46,6 +46,11 @@ ALTER TABLE ONLY public.quest_beat_edge_gates
     ADD CONSTRAINT quest_beat_edge_gates_objective_id_quest_id_fkey FOREIGN KEY (objective_id, quest_id) REFERENCES public.quest_objectives(id, quest_id) ON DELETE CASCADE;
 
 --
+-- Name: quest_beat_edge_gates quest_beat_edge_gates_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_beat_edge_gates_release_files AFTER DELETE OR UPDATE ON public.quest_beat_edge_gates FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_beat_edge_gates quest_beat_edge_gates_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_beat_edge_gates_signal_delete AFTER DELETE ON public.quest_beat_edge_gates REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

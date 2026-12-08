@@ -47,6 +47,11 @@ ALTER TABLE ONLY public.credit_gifts
     ADD CONSTRAINT credit_gifts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: credit_gifts credit_gifts_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER credit_gifts_release_files AFTER DELETE OR UPDATE ON public.credit_gifts FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: credit_gifts credit_gifts_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER credit_gifts_updated_at BEFORE UPDATE ON public.credit_gifts FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

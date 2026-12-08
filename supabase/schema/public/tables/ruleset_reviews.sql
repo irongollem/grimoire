@@ -57,6 +57,11 @@ ALTER TABLE ONLY public.ruleset_reviews
     ADD CONSTRAINT ruleset_reviews_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
 
 --
+-- Name: ruleset_reviews ruleset_reviews_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER ruleset_reviews_release_files AFTER DELETE OR UPDATE ON public.ruleset_reviews FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: ruleset_reviews ruleset_reviews_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER ruleset_reviews_signal_delete AFTER DELETE ON public.ruleset_reviews REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('party_members', 'party_member_id');

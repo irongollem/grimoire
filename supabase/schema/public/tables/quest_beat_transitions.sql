@@ -116,6 +116,11 @@ ALTER TABLE ONLY public.quest_beat_transitions
 CREATE TRIGGER quest_beat_transitions_arrival_visibility BEFORE INSERT ON public.quest_beat_transitions FOR EACH ROW EXECUTE FUNCTION private.quest_arrival_visibility();
 
 --
+-- Name: quest_beat_transitions quest_beat_transitions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_beat_transitions_release_files AFTER DELETE OR UPDATE ON public.quest_beat_transitions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_beat_transitions quest_beat_transitions_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_beat_transitions_signal_delete AFTER DELETE ON public.quest_beat_transitions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

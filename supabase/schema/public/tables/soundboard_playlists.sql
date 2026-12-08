@@ -76,6 +76,11 @@ CREATE TRIGGER soundboard_playlists_guard_content_author BEFORE UPDATE ON public
 CREATE TRIGGER soundboard_playlists_guard_demo_source BEFORE INSERT OR UPDATE ON public.soundboard_playlists FOR EACH ROW EXECUTE FUNCTION public.guard_demo_source();
 
 --
+-- Name: soundboard_playlists soundboard_playlists_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER soundboard_playlists_release_files AFTER DELETE OR UPDATE ON public.soundboard_playlists FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: soundboard_playlists soundboard_playlists_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER soundboard_playlists_signal_delete AFTER DELETE ON public.soundboard_playlists REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

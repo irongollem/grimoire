@@ -54,6 +54,11 @@ ALTER TABLE ONLY public.agent_session_seats
 CREATE TRIGGER agent_session_seats_belong BEFORE INSERT OR UPDATE ON public.agent_session_seats FOR EACH ROW EXECUTE FUNCTION public.agent_session_seats_belong();
 
 --
+-- Name: agent_session_seats agent_session_seats_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER agent_session_seats_release_files AFTER DELETE OR UPDATE ON public.agent_session_seats FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: agent_session_seats agent_session_seats_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER agent_session_seats_updated_at BEFORE UPDATE ON public.agent_session_seats FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

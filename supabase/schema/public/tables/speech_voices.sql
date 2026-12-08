@@ -74,6 +74,11 @@ CREATE TRIGGER speech_voices_greeting_follows_words BEFORE UPDATE OF preview_tex
 CREATE TRIGGER speech_voices_guard_bound BEFORE DELETE ON public.speech_voices FOR EACH ROW EXECUTE FUNCTION private.guard_bound_speech_voice();
 
 --
+-- Name: speech_voices speech_voices_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER speech_voices_release_files AFTER DELETE OR UPDATE ON public.speech_voices FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: speech_voices speech_voices_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER speech_voices_updated_at BEFORE UPDATE ON public.speech_voices FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

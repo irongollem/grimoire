@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { drain, filesOfStem, releaseOne, type ReleaseDeps, type DueRelease } from "./storage-release.ts";
+import { drain, filesOfStem, releaseNow, IN_USE_CHUNK, type ReleaseDeps, type DueRelease } from "./storage-release.ts";
 import { R2_BUCKET_IDS } from "./r2/config.ts";
 
 const BUCKET = R2_BUCKET_IDS[0];
@@ -27,6 +27,7 @@ function fake(opts: {
       return batch;
     },
     async stemsInUse(stems) {
+      state.calls.push("inUse");
       return stems.filter((s) => (opts.inUse ?? []).includes(s));
     },
     async settle(bucket, stems, before) {
@@ -145,16 +146,25 @@ describe("drain", () => {
   });
 });
 
-describe("releaseOne", () => {
-  it("answers in_use without deleting when a row still names the file", async () => {
+describe("releaseNow", () => {
+  it("keeps a file a row still names and deletes the rest", async () => {
     // Bug: the picker's delete would remove a picture another row shows.
-    const f = fake({ due: [], inUse: ["u/abc"], objects: ["u/abc.webp"] });
-    expect(await releaseOne(f.deps, BUCKET, "u/abc")).toBe("in_use");
-    expect(f.deletedR2).toEqual([]);
+    const f = fake({ due: [], inUse: ["u/abc"], objects: ["u/abc.webp", "u/def.webp", "u/def_w300.webp"] });
+    expect(await releaseNow(f.deps, BUCKET, ["u/abc", "u/def"])).toEqual({ deleted: 2, inUse: ["u/abc"] });
+    expect(f.deletedR2).toEqual(["u/def.webp", "u/def_w300.webp"]);
   });
 
-  it("deletes an unused file and reports the object count", async () => {
-    const f = fake({ due: [], objects: ["u/abc.webp", "u/abc_w300.webp"] });
-    expect(await releaseOne(f.deps, BUCKET, "u/abc")).toEqual({ deleted: 2 });
+  it("asks which files are in use once for the whole set", async () => {
+    // Bug: one lookup per file scans the whole database again for every chunk of a painting.
+    const f = fake({ due: [], objects: ["u/a.webp", "u/b.webp", "u/c.webp"] });
+    await releaseNow(f.deps, BUCKET, ["u/a", "u/b", "u/c", "u/a"]);
+    expect(f.calls.filter((c) => c === "inUse")).toHaveLength(1);
+  });
+
+  it("refuses a set larger than one lookup can take", async () => {
+    // Bug: an unbounded set turns one request into a lookup the database cannot finish.
+    const f = fake({ due: [] });
+    const many = Array.from({ length: IN_USE_CHUNK + 1 }, (_, i) => `u/${i}`);
+    await expect(releaseNow(f.deps, BUCKET, many)).rejects.toThrow(/at most/);
   });
 });

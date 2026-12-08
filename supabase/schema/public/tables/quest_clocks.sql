@@ -76,6 +76,11 @@ CREATE TRIGGER quest_clocks_move_a_force BEFORE INSERT OR UPDATE OF moves_force_
 CREATE TRIGGER quest_clocks_move_their_force AFTER UPDATE OF filled ON public.quest_clocks FOR EACH ROW EXECUTE FUNCTION private.quest_clock_moves_its_force();
 
 --
+-- Name: quest_clocks quest_clocks_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_clocks_release_files AFTER DELETE OR UPDATE ON public.quest_clocks FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_clocks quest_clocks_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_clocks_signal_delete AFTER DELETE ON public.quest_clocks REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

@@ -72,6 +72,11 @@ ALTER TABLE ONLY public.item_entries
 CREATE TRIGGER item_entries_guard_anchors BEFORE UPDATE ON public.item_entries FOR EACH ROW EXECUTE FUNCTION public.guard_item_entry_anchors();
 
 --
+-- Name: item_entries item_entries_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER item_entries_release_files AFTER DELETE OR UPDATE ON public.item_entries FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: item_entries item_entries_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER item_entries_signal_delete AFTER DELETE ON public.item_entries REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

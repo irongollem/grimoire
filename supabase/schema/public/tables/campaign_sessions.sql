@@ -63,6 +63,11 @@ CREATE TRIGGER campaign_sessions_file_caretakers AFTER INSERT OR UPDATE OF start
 CREATE TRIGGER campaign_sessions_guard_content_author BEFORE UPDATE ON public.campaign_sessions FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: campaign_sessions campaign_sessions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_sessions_release_files AFTER DELETE OR UPDATE ON public.campaign_sessions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_sessions campaign_sessions_settle_caretakers; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_sessions_settle_caretakers AFTER UPDATE OF ended_at ON public.campaign_sessions FOR EACH ROW WHEN (((old.ended_at IS NULL) AND (new.ended_at IS NOT NULL))) EXECUTE FUNCTION private.settle_caretaker_seats_on_change();

@@ -92,6 +92,11 @@ ALTER TABLE ONLY public.story_facts
 CREATE TRIGGER story_facts_keep_what_was_written BEFORE UPDATE ON public.story_facts FOR EACH ROW EXECUTE FUNCTION public.story_facts_keep_what_was_written();
 
 --
+-- Name: story_facts story_facts_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER story_facts_release_files AFTER DELETE OR UPDATE ON public.story_facts FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: story_facts story_facts_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER story_facts_signal_delete AFTER DELETE ON public.story_facts REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

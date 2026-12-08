@@ -91,26 +91,35 @@ $$;
 
 revoke execute on function private.queue_released_files() from public, anon, authenticated;
 
--- The registry: every table with a `*_url` / `*_urls` column, and the four that hold pictures only inside rich text.
--- `supabase/tests/storage_release_registry.test.sql` holds every `*_url` table to "has the trigger, or is exempt with a
--- reason". Exempt, and still counted as references by `storage_stems_in_use`: `encounter_state` (written on every
--- combat action, and only ever holds copies of portraits another row owns) and `agent_turns` (a transcript, same).
+-- The registry: every table with a text, JSON or array column releases, because any of them can carry a file's URL
+-- (a picture column, rich text, a jsonb snapshot). A list of "picture tables" was tried first and missed rich text at
+-- once (`item_entries.content`). The trigger only runs on update and delete, and returns before any regex for a row
+-- naming no URL, so the cost on tables that never hold files is a serialisation per write. Exempt, each for a reason,
+-- and still counted as references by `storage_stems_in_use`:
+--   encounter_state     written on every combat action; it only holds copies of pictures other rows own
+--   agent_turns         a transcript; copies too
+--   stored_objects      storage bookkeeping: the drain deletes these rows, which must not queue the files again
+--   image_provenance    storage bookkeeping, keyed by stem
+--   rate_limit_events   purged hourly by cron, never names a file
+--   *_embeddings        derived search rows, rebuilt in bulk; they copy text, they own nothing
+-- `supabase/tests/storage_release_registry.test.sql` holds every such table to "has the trigger, or is on this list".
+-- A new table gets the trigger in the migration that creates it:
+--   create trigger <table>_release_files after update or delete on public.<table>
+--     for each row execute procedure private.queue_released_files();
 do $$
 declare
   t text;
 begin
-  foreach t in array array[
-    'ai_generation_jobs', 'backgrounds', 'book_nooks', 'campaigns', 'canon_entries', 'character_memorials',
-    'class_spellcasting_policies', 'companions', 'content_sources', 'crafting_recipes', 'custom_classes',
-    'custom_subclasses', 'deities', 'dungeon_features', 'factions', 'hall_of_heroes', 'image_generation_jobs', 'items',
-    'library_art_overrides', 'library_backgrounds', 'library_dressing', 'library_dungeon_features', 'library_items',
-    'library_monsters', 'library_nook_parts', 'library_puzzles', 'library_species', 'library_spells', 'library_traps',
-    'locations', 'minis', 'monsters', 'notice_board_pins', 'npcs', 'open_book_releases', 'open_books', 'paint_brushes',
-    'pantheons', 'party_members', 'puzzle_rooms', 'sound_library', 'soundboard_broadcast', 'sounds', 'species', 'spells',
-    'system_classes', 'traps',
-    -- pictures inside rich text only
-    'entity_notes', 'notes', 'player_journal_entries', 'scriptorium_chapters'
-  ] loop
+  for t in
+    select distinct c.table_name
+      from information_schema.columns as c
+      join information_schema.tables as tb using (table_schema, table_name)
+     where c.table_schema = 'public'
+       and tb.table_type = 'BASE TABLE'
+       and c.data_type in ('text', 'character varying', 'jsonb', 'json', 'ARRAY')
+       and c.table_name not in ('encounter_state', 'agent_turns', 'stored_objects', 'image_provenance', 'rate_limit_events')
+       and c.table_name not like '%\_embeddings'
+  loop
     execute format(
       'create trigger %I after update or delete on public.%I for each row execute procedure private.queue_released_files()',
       t || '_release_files', t
@@ -243,3 +252,8 @@ select cron.schedule($cron$drain-storage-releases$cron$, $cron$25 3 * * *$cron$,
   end
   $drain$;
 $cron$);
+
+-- The two reference checks the client used before deleting are replaced by `storage_stems_in_use`, which the server
+-- asks; nothing calls them any more.
+drop function public.scriptorium_pictures_in_use(text[]);
+drop function public.open_book_images_in_use(text[]);

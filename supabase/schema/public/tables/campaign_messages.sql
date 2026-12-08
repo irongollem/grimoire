@@ -60,6 +60,11 @@ ALTER TABLE ONLY public.campaign_messages
     ADD CONSTRAINT campaign_messages_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: campaign_messages campaign_messages_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_messages_release_files AFTER DELETE OR UPDATE ON public.campaign_messages FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_messages campaign_messages_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_messages_signal_delete AFTER DELETE ON public.campaign_messages REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

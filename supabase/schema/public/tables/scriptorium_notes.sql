@@ -57,6 +57,11 @@ ALTER TABLE ONLY public.scriptorium_notes
     ADD CONSTRAINT scriptorium_notes_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: scriptorium_notes scriptorium_notes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER scriptorium_notes_release_files AFTER DELETE OR UPDATE ON public.scriptorium_notes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: scriptorium_notes scriptorium_notes_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER scriptorium_notes_updated_at BEFORE UPDATE ON public.scriptorium_notes FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

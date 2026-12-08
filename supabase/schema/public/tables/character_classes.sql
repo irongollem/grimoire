@@ -69,6 +69,11 @@ CREATE CONSTRAINT TRIGGER character_classes_level_cap AFTER INSERT OR UPDATE OF 
 CREATE TRIGGER character_classes_open_spell_window AFTER INSERT OR UPDATE OF levels ON public.character_classes FOR EACH ROW EXECUTE FUNCTION public.open_level_up_spell_window();
 
 --
+-- Name: character_classes character_classes_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER character_classes_release_files AFTER DELETE OR UPDATE ON public.character_classes FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: character_classes character_classes_review_content_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER character_classes_review_content_delete AFTER DELETE ON public.character_classes REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.review_content_of_changed_members();

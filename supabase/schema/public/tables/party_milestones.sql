@@ -67,6 +67,11 @@ ALTER TABLE ONLY public.party_milestones
     ADD CONSTRAINT party_milestones_source_event_fkey FOREIGN KEY (source_event_id) REFERENCES public.quest_consequence_events(id) ON DELETE SET NULL;
 
 --
+-- Name: party_milestones party_milestones_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_milestones_release_files AFTER DELETE OR UPDATE ON public.party_milestones FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: party_milestones party_milestones_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_milestones_signal_delete AFTER DELETE ON public.party_milestones REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

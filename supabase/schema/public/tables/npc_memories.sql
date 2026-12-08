@@ -102,6 +102,11 @@ ALTER TABLE ONLY public.npc_memories
 CREATE TRIGGER npc_memories_normalize BEFORE INSERT OR UPDATE ON public.npc_memories FOR EACH ROW EXECUTE FUNCTION private.normalize_npc_memory();
 
 --
+-- Name: npc_memories npc_memories_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER npc_memories_release_files AFTER DELETE OR UPDATE ON public.npc_memories FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: npc_memories npc_memories_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER npc_memories_signal_delete AFTER DELETE ON public.npc_memories REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

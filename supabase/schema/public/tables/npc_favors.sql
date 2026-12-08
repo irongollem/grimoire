@@ -80,6 +80,11 @@ ALTER TABLE ONLY public.npc_favors
     ADD CONSTRAINT npc_favors_source_event_fkey FOREIGN KEY (source_event_id) REFERENCES public.quest_consequence_events(id) ON DELETE SET NULL;
 
 --
+-- Name: npc_favors npc_favors_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER npc_favors_release_files AFTER DELETE OR UPDATE ON public.npc_favors FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: npc_favors npc_favors_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER npc_favors_signal_delete AFTER DELETE ON public.npc_favors REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

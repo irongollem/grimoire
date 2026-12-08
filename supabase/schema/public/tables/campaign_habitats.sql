@@ -57,6 +57,11 @@ CREATE TRIGGER campaign_habitats_guard_content_author BEFORE UPDATE ON public.ca
 CREATE CONSTRAINT TRIGGER campaign_habitats_other_within_hundred AFTER INSERT OR UPDATE OF other_percent ON public.campaign_habitats DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.campaign_habitat_life_within_hundred();
 
 --
+-- Name: campaign_habitats campaign_habitats_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_habitats_release_files AFTER DELETE OR UPDATE ON public.campaign_habitats FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_habitats campaign_habitats_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_habitats_signal_delete AFTER DELETE ON public.campaign_habitats REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

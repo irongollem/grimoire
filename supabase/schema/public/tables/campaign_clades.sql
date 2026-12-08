@@ -70,6 +70,11 @@ CREATE TRIGGER campaign_clades_guard_content_author BEFORE UPDATE ON public.camp
 CREATE TRIGGER campaign_clades_no_cycle BEFORE INSERT OR UPDATE OF parent_id ON public.campaign_clades FOR EACH ROW EXECUTE FUNCTION private.campaign_clades_no_cycle();
 
 --
+-- Name: campaign_clades campaign_clades_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_clades_release_files AFTER DELETE OR UPDATE ON public.campaign_clades FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_clades campaign_clades_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_clades_signal_delete AFTER DELETE ON public.campaign_clades REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

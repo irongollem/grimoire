@@ -1,8 +1,9 @@
 // Releases stored files once no database row uses them (#1422).
 //
 // Two callers. The nightly pg_cron job (via pg_net, no user JWT) authenticates with a shared bearer token and drains
-// the queue the release trigger fills. The art picker's delete (a signed-in user) names one file; it is refused with
-// 409 while any row still uses it. The deciding logic is in `_shared/storage-release.ts`; this file wires the real
+// the queue the release trigger fills. A signed-in user (the art picker's delete, an upload whose save failed, the
+// Illuminator's sweep) names up to IN_USE_CHUNK files of one bucket in its own folder; any a row still uses is kept and
+// named back in `in_use`. The deciding logic is in `_shared/storage-release.ts`; this file wires the real
 // R2, Storage and database calls and tells the two callers apart.
 
 import { serve } from "std/http/server.ts";
@@ -15,7 +16,7 @@ import { deleteObjects, listObjects } from "../_shared/r2/client.ts";
 import { authorizeDeletes } from "../_shared/r2/api.ts";
 import { releaseStoredObjects } from "../_shared/storage-accounting.ts";
 import { imageProvenanceStem } from "../_shared/provenance/key.ts";
-import { drain, releaseOne, type ReleaseDeps, type DueRelease } from "../_shared/storage-release.ts";
+import { drain, releaseNow, IN_USE_CHUNK, type ReleaseDeps, type DueRelease } from "../_shared/storage-release.ts";
 
 const GRACE_TEXT = "24 hours";
 const BATCH_SIZE = 200;
@@ -118,21 +119,25 @@ serve(withCors(async (req: Request) => {
 
     const body = await readJsonBody(req);
     if (!body) return jsonError(400, "invalid_body", "Invalid JSON body.");
-    const { bucket, path } = body;
-    if (typeof bucket !== "string" || typeof path !== "string" || !bucket || !path) {
-      return jsonError(400, "invalid_body", "bucket and path are required.");
+    const { bucket, paths } = body;
+    if (typeof bucket !== "string" || !bucket) return jsonError(400, "invalid_body", "bucket is required.");
+    if (!Array.isArray(paths) || paths.length === 0 || paths.length > IN_USE_CHUNK) {
+      return jsonError(400, "invalid_body", `paths must hold 1 to ${IN_USE_CHUNK} files.`);
+    }
+    if (!paths.every((p): p is string => typeof p === "string" && p.length > 0)) {
+      return jsonError(400, "invalid_body", "paths must be non-empty strings.");
     }
     if (!isR2Bucket(bucket)) return jsonError(403, "forbidden", `unknown bucket "${bucket}"`);
 
-    const authorized = authorizeDeletes({ bucket, paths: [path] }, {
+    const authorized = authorizeDeletes({ bucket, paths }, {
       userId: user.id,
       isAdmin: user.app_metadata?.role === "admin",
     });
     if (!authorized.allowed) return jsonError(403, "forbidden", authorized.reason);
 
-    const outcome = await releaseOne(depsFor(admin, r2), bucket, imageProvenanceStem(path));
-    if (outcome === "in_use") return json({ error: "in_use" }, 409);
-    return json({ deleted: outcome.deleted });
+    const { deleted, inUse } = await releaseNow(depsFor(admin, r2), bucket, paths.map(imageProvenanceStem));
+    const kept = new Set(inUse);
+    return json({ deleted, in_use: paths.filter((path) => kept.has(imageProvenanceStem(path))) });
   } catch (err) {
     report(err);
     return jsonError(500, "release_failed", "Releasing stored files failed.");

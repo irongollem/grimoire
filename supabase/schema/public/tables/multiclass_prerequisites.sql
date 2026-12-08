@@ -24,6 +24,11 @@ ALTER TABLE ONLY public.multiclass_prerequisites
     ADD CONSTRAINT multiclass_prerequisites_pkey PRIMARY KEY (class_name);
 
 --
+-- Name: multiclass_prerequisites multiclass_prerequisites_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER multiclass_prerequisites_release_files AFTER DELETE OR UPDATE ON public.multiclass_prerequisites FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: multiclass_prerequisites; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.multiclass_prerequisites ENABLE ROW LEVEL SECURITY;

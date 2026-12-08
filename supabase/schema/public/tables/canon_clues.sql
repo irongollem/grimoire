@@ -158,6 +158,11 @@ CREATE TRIGGER canon_clues_guard_content_author BEFORE UPDATE ON public.canon_cl
 CREATE TRIGGER canon_clues_mark_edited BEFORE UPDATE ON public.canon_clues FOR EACH ROW EXECUTE FUNCTION private.canon_clues_mark_edited();
 
 --
+-- Name: canon_clues canon_clues_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_clues_release_files AFTER DELETE OR UPDATE ON public.canon_clues FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_clues canon_clues_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_clues_signal_delete AFTER DELETE ON public.canon_clues REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

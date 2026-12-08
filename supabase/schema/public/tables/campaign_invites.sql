@@ -53,6 +53,11 @@ ALTER TABLE ONLY public.campaign_invites
     ADD CONSTRAINT campaign_invites_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: campaign_invites campaign_invites_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_invites_release_files AFTER DELETE OR UPDATE ON public.campaign_invites FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_invites campaign_invites_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_invites_signal_delete AFTER DELETE ON public.campaign_invites REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

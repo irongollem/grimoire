@@ -61,6 +61,11 @@ ALTER TABLE ONLY public.pinned_forms
     ADD CONSTRAINT pinned_forms_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
 
 --
+-- Name: pinned_forms pinned_forms_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER pinned_forms_release_files AFTER DELETE OR UPDATE ON public.pinned_forms FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: pinned_forms pinned_forms_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER pinned_forms_signal_delete AFTER DELETE ON public.pinned_forms REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

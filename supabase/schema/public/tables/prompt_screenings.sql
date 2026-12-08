@@ -48,6 +48,11 @@ ALTER TABLE ONLY public.prompt_screenings
     ADD CONSTRAINT prompt_screenings_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: prompt_screenings prompt_screenings_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER prompt_screenings_release_files AFTER DELETE OR UPDATE ON public.prompt_screenings FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: prompt_screenings prompt_screenings_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER prompt_screenings_updated_at BEFORE UPDATE ON public.prompt_screenings FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

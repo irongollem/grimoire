@@ -81,6 +81,11 @@ ALTER TABLE ONLY public.quest_runtime_state
 CREATE TRIGGER promote_quest_on_cursor_arrival AFTER INSERT OR UPDATE OF current_beat_id ON public.quest_runtime_state FOR EACH ROW EXECUTE FUNCTION private.promote_quest_on_cursor_arrival();
 
 --
+-- Name: quest_runtime_state quest_runtime_state_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_runtime_state_release_files AFTER DELETE OR UPDATE ON public.quest_runtime_state FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_runtime_state quest_runtime_state_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_runtime_state_signal_delete AFTER DELETE ON public.quest_runtime_state REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

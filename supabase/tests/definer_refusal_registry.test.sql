@@ -115,7 +115,6 @@ insert into definer_registry (name, kind, reason) values
   -- Open Book (#1085): owner only; proof in open_book.test.sql.
   ('preview_open_book', 'refuses', null),
   ('release_open_book', 'refuses', null),
-  ('open_book_images_in_use', 'self', 'answers only for releases of campaigns the caller runs'),
   ('get_player_visible_items', 'refuses', null),
   ('get_player_visible_locations', 'refuses', null),
   -- Book Nook (#1142): the nook a visible place shows; proof in book_nook.test.sql.
@@ -155,7 +154,6 @@ insert into definer_registry (name, kind, reason) values
   ('resolve_loot_roll', 'refuses', null),
   ('restore_character', 'refuses', null),
   ('restore_sorcery_points', 'refuses', null),
-  ('scriptorium_pictures_in_use', 'self', 'answers only about the caller''s own ill- files (anything else comes back in use); takes no uuid, so it cannot name another account'),
   ('set_character_down', 'refuses', null),
   ('set_character_spell_prepared', 'refuses', null),
   ('set_demo_offered', 'refuses', null),

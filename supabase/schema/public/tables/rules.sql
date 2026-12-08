@@ -66,6 +66,11 @@ ALTER TABLE ONLY public.rules
 CREATE TRIGGER rules_guard_content_author BEFORE UPDATE ON public.rules FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: rules rules_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER rules_release_files AFTER DELETE OR UPDATE ON public.rules FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: rules rules_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER rules_signal_delete AFTER DELETE ON public.rules REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

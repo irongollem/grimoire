@@ -27,6 +27,11 @@ ALTER TABLE ONLY public.credit_pack_config
     ADD CONSTRAINT credit_pack_config_pkey PRIMARY KEY (pack_id);
 
 --
+-- Name: credit_pack_config credit_pack_config_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER credit_pack_config_release_files AFTER DELETE OR UPDATE ON public.credit_pack_config FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: credit_pack_config credit_pack_config_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER credit_pack_config_updated_at BEFORE UPDATE ON public.credit_pack_config FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

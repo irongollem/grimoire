@@ -36,6 +36,11 @@ ALTER TABLE ONLY public.feature_interest
     ADD CONSTRAINT feature_interest_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: feature_interest feature_interest_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER feature_interest_release_files AFTER DELETE OR UPDATE ON public.feature_interest FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: feature_interest; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.feature_interest ENABLE ROW LEVEL SECURITY;

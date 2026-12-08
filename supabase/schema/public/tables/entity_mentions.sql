@@ -31,6 +31,11 @@ ALTER TABLE ONLY public.entity_mentions
     ADD CONSTRAINT entity_mentions_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
+-- Name: entity_mentions entity_mentions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER entity_mentions_release_files AFTER DELETE OR UPDATE ON public.entity_mentions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: entity_mentions entity_mentions_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER entity_mentions_signal_delete AFTER DELETE ON public.entity_mentions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

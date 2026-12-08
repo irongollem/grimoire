@@ -77,6 +77,11 @@ ALTER TABLE ONLY public.travel_ways
 CREATE TRIGGER travel_ways_guard_content_author BEFORE UPDATE ON public.travel_ways FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: travel_ways travel_ways_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER travel_ways_release_files AFTER DELETE OR UPDATE ON public.travel_ways FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: travel_ways travel_ways_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER travel_ways_signal_delete AFTER DELETE ON public.travel_ways REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

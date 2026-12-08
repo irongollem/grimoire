@@ -27,6 +27,11 @@ ALTER TABLE ONLY public.terms_notices
     ADD CONSTRAINT terms_notices_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: terms_notices terms_notices_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER terms_notices_release_files AFTER DELETE OR UPDATE ON public.terms_notices FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: terms_notices terms_notices_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER terms_notices_updated_at BEFORE UPDATE ON public.terms_notices FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

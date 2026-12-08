@@ -79,6 +79,11 @@ ALTER TABLE ONLY public.location_map_regions
 CREATE TRIGGER location_map_regions_guard_content_author BEFORE UPDATE ON public.location_map_regions FOR EACH ROW WHEN ((new.user_id IS DISTINCT FROM old.user_id)) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: location_map_regions location_map_regions_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER location_map_regions_release_files AFTER DELETE OR UPDATE ON public.location_map_regions FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: location_map_regions location_map_regions_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER location_map_regions_signal_delete AFTER DELETE ON public.location_map_regions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('locations', 'site_location_id');

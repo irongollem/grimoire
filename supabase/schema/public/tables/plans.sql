@@ -31,6 +31,11 @@ ALTER TABLE ONLY public.plans
 CREATE TRIGGER plans_marketing_rebuild AFTER UPDATE ON public.plans FOR EACH ROW WHEN (((old.stripe_monthly_unit_amount IS DISTINCT FROM new.stripe_monthly_unit_amount) OR (old.stripe_annual_unit_amount IS DISTINCT FROM new.stripe_annual_unit_amount) OR (old.stripe_currency IS DISTINCT FROM new.stripe_currency) OR (old.stripe_monthly_currency_options IS DISTINCT FROM new.stripe_monthly_currency_options) OR (old.stripe_annual_currency_options IS DISTINCT FROM new.stripe_annual_currency_options) OR (old.quotas IS DISTINCT FROM new.quotas) OR (old.monthly_credits IS DISTINCT FROM new.monthly_credits))) EXECUTE FUNCTION public.notify_marketing_rebuild();
 
 --
+-- Name: plans plans_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER plans_release_files AFTER DELETE OR UPDATE ON public.plans FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: plans; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;

@@ -18102,7 +18102,6 @@ export type Database = {
       }
       note_text_for_reading: { Args: { p_note_id: string }; Returns: string }
       open_backstory: { Args: { p_party_member_id: string }; Returns: string }
-      open_book_images_in_use: { Args: { p_urls: string[] }; Returns: string[] }
       open_quest_thread: {
         Args: {
           p_beat_id: string
@@ -18385,10 +18384,6 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
-      }
-      scriptorium_pictures_in_use: {
-        Args: { p_urls: string[] }
-        Returns: string[]
       }
       search_campaign_location_text: {
         Args: { p_campaign_id: string; p_query: string }

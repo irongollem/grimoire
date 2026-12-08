@@ -160,6 +160,11 @@ CREATE TRIGGER canon_lore_passages_record_reveals_insert AFTER INSERT ON public.
 CREATE TRIGGER canon_lore_passages_record_reveals_update AFTER UPDATE OF audience, audience_members, told_at ON public.canon_lore_passages FOR EACH ROW WHEN (((new.told_at IS NOT NULL) AND ((new.audience IS DISTINCT FROM old.audience) OR (new.audience_members IS DISTINCT FROM old.audience_members) OR (new.told_at IS DISTINCT FROM old.told_at)))) EXECUTE FUNCTION private.record_passage_reveals();
 
 --
+-- Name: canon_lore_passages canon_lore_passages_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_lore_passages_release_files AFTER DELETE OR UPDATE ON public.canon_lore_passages FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_lore_passages canon_lore_passages_server_clock; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_lore_passages_server_clock BEFORE UPDATE OF told_at ON public.canon_lore_passages FOR EACH ROW WHEN ((new.told_at IS DISTINCT FROM old.told_at)) EXECUTE FUNCTION private.keep_moment_server_side('told_at');

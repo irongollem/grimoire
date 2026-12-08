@@ -105,6 +105,11 @@ CREATE TRIGGER scriptorium_documents_guard_demo_source BEFORE INSERT OR UPDATE O
 CREATE TRIGGER scriptorium_documents_record_reveals AFTER INSERT OR UPDATE OF audience, audience_members ON public.scriptorium_documents FOR EACH ROW EXECUTE FUNCTION public.record_handout_reveals();
 
 --
+-- Name: scriptorium_documents scriptorium_documents_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER scriptorium_documents_release_files AFTER DELETE OR UPDATE ON public.scriptorium_documents FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: scriptorium_documents scriptorium_documents_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER scriptorium_documents_signal_delete AFTER DELETE ON public.scriptorium_documents REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.signal_handout_change();

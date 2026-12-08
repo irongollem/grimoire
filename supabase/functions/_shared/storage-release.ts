@@ -122,12 +122,19 @@ export async function drain(deps: ReleaseDeps, opts: DrainOptions): Promise<Drai
   return result;
 }
 
-/** The art picker's delete: refuse a file something still uses, otherwise remove it now. */
-export async function releaseOne(
+/**
+ * A signed-in caller's delete (the art picker, an upload whose save failed, the Illuminator's sweep): one lookup for
+ * the whole set, then every file nothing names is removed now. Returns the stems kept because a row still names them.
+ */
+export async function releaseNow(
   deps: ReleaseDeps,
   bucket: string,
-  stem: string,
-): Promise<"in_use" | { deleted: number }> {
-  if ((await deps.stemsInUse([stem])).includes(stem)) return "in_use";
-  return { deleted: await deleteStem(deps, bucket, stem) };
+  stems: readonly string[],
+): Promise<{ deleted: number; inUse: string[] }> {
+  const unique = [...new Set(stems)];
+  if (unique.length > IN_USE_CHUNK) throw new Error(`at most ${IN_USE_CHUNK} files per release`);
+  const inUse = new Set(await deps.stemsInUse(unique));
+  let deleted = 0;
+  for (const stem of unique) if (!inUse.has(stem)) deleted += await deleteStem(deps, bucket, stem);
+  return { deleted, inUse: [...inUse] };
 }

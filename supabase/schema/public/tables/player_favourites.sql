@@ -44,6 +44,11 @@ ALTER TABLE ONLY public.player_favourites
     ADD CONSTRAINT player_favourites_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: player_favourites player_favourites_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER player_favourites_release_files AFTER DELETE OR UPDATE ON public.player_favourites FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: player_favourites player_favourites_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER player_favourites_signal_delete AFTER DELETE ON public.player_favourites REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

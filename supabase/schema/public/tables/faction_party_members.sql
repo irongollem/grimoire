@@ -71,6 +71,11 @@ CREATE TRIGGER faction_party_members_guard_content_author BEFORE UPDATE ON publi
 CREATE TRIGGER faction_party_members_record_canon_reveals AFTER INSERT ON public.faction_party_members FOR EACH ROW EXECUTE FUNCTION private.record_faction_join_reveals();
 
 --
+-- Name: faction_party_members faction_party_members_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER faction_party_members_release_files AFTER DELETE OR UPDATE ON public.faction_party_members FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: faction_party_members faction_party_members_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER faction_party_members_signal_delete AFTER DELETE ON public.faction_party_members REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('party_members', 'party_member_id');

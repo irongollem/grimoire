@@ -45,6 +45,11 @@ ALTER TABLE ONLY public.dm_note_touches
     ADD CONSTRAINT dm_note_touches_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: dm_note_touches dm_note_touches_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER dm_note_touches_release_files AFTER DELETE OR UPDATE ON public.dm_note_touches FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: dm_note_touches dm_note_touches_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER dm_note_touches_signal_delete AFTER DELETE ON public.dm_note_touches REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

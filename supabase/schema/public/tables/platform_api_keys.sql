@@ -17,6 +17,11 @@ ALTER TABLE ONLY public.platform_api_keys
     ADD CONSTRAINT platform_api_keys_pkey PRIMARY KEY (provider);
 
 --
+-- Name: platform_api_keys platform_api_keys_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER platform_api_keys_release_files AFTER DELETE OR UPDATE ON public.platform_api_keys FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: platform_api_keys platform_api_keys_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER platform_api_keys_updated_at BEFORE UPDATE ON public.platform_api_keys FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

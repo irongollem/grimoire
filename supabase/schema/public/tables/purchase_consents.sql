@@ -34,6 +34,11 @@ ALTER TABLE ONLY public.purchase_consents
     ADD CONSTRAINT purchase_consents_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 --
+-- Name: purchase_consents purchase_consents_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER purchase_consents_release_files AFTER DELETE OR UPDATE ON public.purchase_consents FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: purchase_consents purchase_consents_stamp_anonymized; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER purchase_consents_stamp_anonymized BEFORE UPDATE ON public.purchase_consents FOR EACH ROW EXECUTE FUNCTION public.purchase_consents_stamp_anonymized();

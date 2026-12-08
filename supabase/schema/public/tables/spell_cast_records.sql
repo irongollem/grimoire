@@ -53,6 +53,11 @@ ALTER TABLE ONLY public.spell_cast_records
     ADD CONSTRAINT spell_cast_records_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
 
 --
+-- Name: spell_cast_records spell_cast_records_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER spell_cast_records_release_files AFTER DELETE OR UPDATE ON public.spell_cast_records FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: spell_cast_records spell_cast_records_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER spell_cast_records_updated_at BEFORE UPDATE ON public.spell_cast_records FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

@@ -52,6 +52,11 @@ CREATE TRIGGER admin_audit_log_guard_delete BEFORE DELETE ON public.admin_audit_
 CREATE TRIGGER admin_audit_log_guard_update BEFORE UPDATE ON public.admin_audit_log FOR EACH ROW EXECUTE FUNCTION public.admin_audit_log_guard_write();
 
 --
+-- Name: admin_audit_log admin_audit_log_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER admin_audit_log_release_files AFTER DELETE OR UPDATE ON public.admin_audit_log FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: admin_audit_log; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.admin_audit_log ENABLE ROW LEVEL SECURITY;

@@ -94,6 +94,11 @@ CREATE TRIGGER campaign_members_mark_held_chair BEFORE INSERT OR UPDATE ON publi
 CREATE TRIGGER campaign_members_note_caretaker_return AFTER UPDATE OF party_member_id ON public.campaign_members FOR EACH ROW WHEN (((new.party_member_id IS NOT NULL) AND (new.party_member_id IS DISTINCT FROM old.party_member_id))) EXECUTE FUNCTION private.note_caretaker_return();
 
 --
+-- Name: campaign_members campaign_members_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER campaign_members_release_files AFTER DELETE OR UPDATE ON public.campaign_members FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: campaign_members campaign_members_reset_ai_play; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER campaign_members_reset_ai_play AFTER INSERT OR UPDATE OF party_member_id ON public.campaign_members FOR EACH ROW WHEN ((new.party_member_id IS NOT NULL)) EXECUTE FUNCTION private.reset_ai_play_on_seat();

@@ -47,6 +47,11 @@ ALTER TABLE ONLY public.child_accounts
     ADD CONSTRAINT child_accounts_parent_user_id_fkey FOREIGN KEY (parent_user_id) REFERENCES auth.users(id) ON DELETE RESTRICT;
 
 --
+-- Name: child_accounts child_accounts_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER child_accounts_release_files AFTER DELETE OR UPDATE ON public.child_accounts FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: child_accounts child_accounts_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER child_accounts_updated_at BEFORE UPDATE ON public.child_accounts FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

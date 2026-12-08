@@ -87,6 +87,11 @@ ALTER TABLE ONLY public.store_items
 CREATE TRIGGER store_items_guard_content_author BEFORE UPDATE ON public.store_items FOR EACH ROW WHEN ((new.user_id IS DISTINCT FROM old.user_id)) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: store_items store_items_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER store_items_release_files AFTER DELETE OR UPDATE ON public.store_items FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: store_items store_items_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER store_items_signal_delete AFTER DELETE ON public.store_items REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('locations', 'location_id');

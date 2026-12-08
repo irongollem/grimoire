@@ -28,6 +28,11 @@ ALTER TABLE ONLY public.ai_model_pricing
     ADD CONSTRAINT ai_model_pricing_pkey PRIMARY KEY (model);
 
 --
+-- Name: ai_model_pricing ai_model_pricing_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER ai_model_pricing_release_files AFTER DELETE OR UPDATE ON public.ai_model_pricing FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: ai_model_pricing ai_model_pricing_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER ai_model_pricing_updated_at BEFORE UPDATE ON public.ai_model_pricing FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

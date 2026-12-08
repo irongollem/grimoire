@@ -26,6 +26,11 @@ ALTER TABLE ONLY public.metamagic_options
     ADD CONSTRAINT metamagic_options_pkey PRIMARY KEY (ruleset, name);
 
 --
+-- Name: metamagic_options metamagic_options_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER metamagic_options_release_files AFTER DELETE OR UPDATE ON public.metamagic_options FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: metamagic_options metamagic_options_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER metamagic_options_updated_at BEFORE UPDATE ON public.metamagic_options FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

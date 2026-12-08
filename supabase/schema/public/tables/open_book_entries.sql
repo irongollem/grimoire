@@ -27,6 +27,11 @@ ALTER TABLE ONLY public.open_book_entries
     ADD CONSTRAINT open_book_entries_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
+-- Name: open_book_entries open_book_entries_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER open_book_entries_release_files AFTER DELETE OR UPDATE ON public.open_book_entries FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: open_book_entries open_book_entries_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER open_book_entries_signal_delete AFTER DELETE ON public.open_book_entries REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

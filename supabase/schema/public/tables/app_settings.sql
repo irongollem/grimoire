@@ -17,6 +17,11 @@ ALTER TABLE ONLY public.app_settings
     ADD CONSTRAINT app_settings_pkey PRIMARY KEY (key);
 
 --
+-- Name: app_settings app_settings_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER app_settings_release_files AFTER DELETE OR UPDATE ON public.app_settings FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: app_settings app_settings_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER app_settings_updated_at BEFORE UPDATE ON public.app_settings FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

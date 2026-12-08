@@ -122,6 +122,11 @@ CREATE TRIGGER quest_beats_first_seen_announcement AFTER UPDATE OF visibility, a
 CREATE TRIGGER quest_beats_record_reveals AFTER INSERT OR UPDATE OF visibility, audience, audience_members ON public.quest_beats FOR EACH ROW EXECUTE FUNCTION private.record_quest_beat_reveals();
 
 --
+-- Name: quest_beats quest_beats_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER quest_beats_release_files AFTER DELETE OR UPDATE ON public.quest_beats FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: quest_beats quest_beats_settle_entry; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER quest_beats_settle_entry AFTER INSERT OR DELETE OR UPDATE OF kind ON public.quest_beats FOR EACH ROW EXECUTE FUNCTION private.settle_quest_entry_beat();

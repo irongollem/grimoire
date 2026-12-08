@@ -61,6 +61,11 @@ CREATE TRIGGER dungeon_maps_bump_rev BEFORE UPDATE OF layers, metadata, darkness
 CREATE TRIGGER dungeon_maps_guard_content_author BEFORE UPDATE ON public.dungeon_maps FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
 
 --
+-- Name: dungeon_maps dungeon_maps_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER dungeon_maps_release_files AFTER DELETE OR UPDATE ON public.dungeon_maps FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: dungeon_maps dungeon_maps_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER dungeon_maps_signal_delete AFTER DELETE ON public.dungeon_maps REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

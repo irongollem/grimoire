@@ -32,6 +32,11 @@ ALTER TABLE ONLY public.user_enabled_sources
     ADD CONSTRAINT user_enabled_sources_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: user_enabled_sources user_enabled_sources_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER user_enabled_sources_release_files AFTER DELETE OR UPDATE ON public.user_enabled_sources FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: user_enabled_sources user_enabled_sources_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER user_enabled_sources_updated_at BEFORE UPDATE ON public.user_enabled_sources FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

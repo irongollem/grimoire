@@ -291,6 +291,11 @@ CREATE TRIGGER world_links_record_canon_reveals_insert AFTER INSERT ON public.wo
 CREATE TRIGGER world_links_record_canon_reveals_update AFTER UPDATE ON public.world_links REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION private.record_canon_known_reveals();
 
 --
+-- Name: world_links world_links_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER world_links_release_files AFTER DELETE OR UPDATE ON public.world_links FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: world_links world_links_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER world_links_signal_delete AFTER DELETE ON public.world_links REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

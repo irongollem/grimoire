@@ -101,6 +101,11 @@ CREATE TRIGGER canon_force_steps_guard_content_author BEFORE UPDATE ON public.ca
 CREATE TRIGGER canon_force_steps_mark_edited BEFORE UPDATE ON public.canon_force_steps FOR EACH ROW EXECUTE FUNCTION private.canon_force_steps_mark_edited();
 
 --
+-- Name: canon_force_steps canon_force_steps_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER canon_force_steps_release_files AFTER DELETE OR UPDATE ON public.canon_force_steps FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: canon_force_steps canon_force_steps_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER canon_force_steps_signal_delete AFTER DELETE ON public.canon_force_steps REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();

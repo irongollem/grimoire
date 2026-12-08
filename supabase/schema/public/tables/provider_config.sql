@@ -39,6 +39,11 @@ ALTER TABLE ONLY public.provider_config
 CREATE UNIQUE INDEX provider_config_single_embedding_vendor ON public.provider_config USING btree ((true)) WHERE embedding_enabled;
 
 --
+-- Name: provider_config provider_config_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER provider_config_release_files AFTER DELETE OR UPDATE ON public.provider_config FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: provider_config provider_config_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER provider_config_updated_at BEFORE UPDATE ON public.provider_config FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

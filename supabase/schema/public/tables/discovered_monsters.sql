@@ -73,6 +73,11 @@ ALTER TABLE ONLY public.discovered_monsters
 CREATE TRIGGER discovered_monsters_record_reveals AFTER INSERT OR UPDATE OF audience, audience_members ON public.discovered_monsters FOR EACH ROW EXECUTE FUNCTION private.record_discovery_reveals();
 
 --
+-- Name: discovered_monsters discovered_monsters_release_files; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER discovered_monsters_release_files AFTER DELETE OR UPDATE ON public.discovered_monsters FOR EACH ROW EXECUTE FUNCTION private.queue_released_files();
+
+--
 -- Name: discovered_monsters discovered_monsters_signal_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER discovered_monsters_signal_delete AFTER DELETE ON public.discovered_monsters REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
