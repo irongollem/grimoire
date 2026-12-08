@@ -15,15 +15,12 @@
 
 import { withErrorReporting } from "../_shared/observability/report.ts";
 import { createClient } from "@supabase/supabase-js";
-import { callTool, isMcpContentResult, listTools } from "../_shared/mcp/tools.ts";
 import type { ToolContext } from "../_shared/mcp/tools.ts";
+import { dispatchRpcBody, rpcError } from "../_shared/mcp/rpc.ts";
 import { isChildAccount } from "../_shared/accountGate.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-
-const SERVER_INFO = { name: "grimoire", version: "0.1.0" };
-const DEFAULT_PROTOCOL = "2025-06-18";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,14 +31,6 @@ const corsHeaders = {
 };
 
 const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
-
-// ── JSON-RPC helpers ──────────────────────────────────────────────────────────
-function rpcResult(id: unknown, result: unknown) {
-  return { jsonrpc: "2.0", id: id ?? null, result };
-}
-function rpcError(id: unknown, code: number, message: string) {
-  return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
-}
 
 // ── OAuth discovery ───────────────────────────────────────────────────────────
 // The canonical resource identifier is the PUBLIC function URL. We must NOT derive
@@ -70,54 +59,6 @@ function unauthorized(detail: string): Response {
       "WWW-Authenticate": `Bearer realm="grimoire", resource_metadata="${PRM_URL}"`,
     },
   });
-}
-
-// ── MCP method dispatch ───────────────────────────────────────────────────────
-async function handleRpc(message: Record<string, unknown>, ctx: ToolContext): Promise<unknown | null> {
-  const { id, method, params } = message as { id?: unknown; method?: string; params?: Record<string, unknown> };
-
-  switch (method) {
-    case "initialize":
-      return rpcResult(id, {
-        protocolVersion: (params?.protocolVersion as string) ?? DEFAULT_PROTOCOL,
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: SERVER_INFO,
-      });
-
-    // Notifications carry no id and expect no response.
-    case "notifications/initialized":
-    case "notifications/cancelled":
-      return null;
-
-    case "ping":
-      return rpcResult(id, {});
-
-    case "tools/list":
-      return rpcResult(id, { tools: listTools() });
-
-    case "tools/call": {
-      const name = params?.name as string;
-      const args = (params?.arguments as Record<string, unknown>) ?? {};
-      try {
-        const data = await callTool(ctx, name, args);
-        // Most tools return plain data → one text block. `get_image` returns
-        // pre-built MCP content (an image block + the URL) — pass it through.
-        const content = isMcpContentResult(data)
-          ? data._mcpContent
-          : [{ type: "text", text: JSON.stringify(data, null, 2) }];
-        return rpcResult(id, { content });
-      } catch (e) {
-        // Tool-level failures are reported in-band per MCP (isError), not as RPC errors.
-        return rpcResult(id, {
-          content: [{ type: "text", text: e instanceof Error ? e.message : "Tool failed." }],
-          isError: true,
-        });
-      }
-    }
-
-    default:
-      return rpcError(id, -32601, `Method not found: ${method}`);
-  }
 }
 
 // ── HTTP entry ────────────────────────────────────────────────────────────────
@@ -165,9 +106,10 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     return new Response(JSON.stringify({ error: "account_check_failed" }), { status: 500, headers: jsonHeaders });
   }
 
-  // The only service-role client in this server, made when a tool asks for it
-  // and used for exactly one write: the `roll` tool's `server_rolled` stamp,
-  // which a caller's RLS client can never write (migration 20261119121044).
+  // The only service-role client in this server, made on first use. It does two
+  // things a caller's RLS client cannot: count each tool call against the
+  // account's call limit (`check_rate_limit` is granted to service_role only),
+  // and write the `roll` tool's `server_rolled` stamp (migration 20261119121044).
   // Identity and membership are still derived from the caller's JWT above.
   let service: ReturnType<typeof createClient> | undefined;
   const serviceClient = () => {
@@ -179,7 +121,7 @@ Deno.serve(withErrorReporting(async (req: Request) => {
 
   const ctx: ToolContext = { supabase, userId: user.id, email: user.email, serviceClient };
 
-  // ── Parse + dispatch JSON-RPC (single message; batching removed in 2025 spec) ─
+  // ── Parse + dispatch JSON-RPC ───────────────────────────────────────────────
   let body: unknown;
   try {
     body = await req.json();
@@ -187,20 +129,6 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     return new Response(JSON.stringify(rpcError(null, -32700, "Parse error")), { status: 400, headers: jsonHeaders });
   }
 
-  if (Array.isArray(body)) {
-    const responses = (await Promise.all(body.map((m) => handleRpc(m as Record<string, unknown>, ctx)))).filter(
-      (r) => r !== null,
-    );
-    return new Response(responses.length ? JSON.stringify(responses) : null, {
-      status: responses.length ? 200 : 202,
-      headers: jsonHeaders,
-    });
-  }
-
-  const response = await handleRpc(body as Record<string, unknown>, ctx);
-  // Notifications → 202 with no body.
-  return new Response(response === null ? null : JSON.stringify(response), {
-    status: response === null ? 202 : 200,
-    headers: jsonHeaders,
-  });
+  const { status, payload } = await dispatchRpcBody(body, ctx);
+  return new Response(payload === null ? null : JSON.stringify(payload), { status, headers: jsonHeaders });
 }));

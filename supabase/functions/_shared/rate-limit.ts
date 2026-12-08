@@ -103,6 +103,16 @@ export const RATE_LIMITS = {
    * to keyword search.
    */
   campaign_search: { action: "campaign_search", limit: 600, windowSeconds: 3_600 },
+  /**
+   * The MCP server's tools (8 Dec 2026, `_shared/mcp/rateLimit.ts` maps each
+   * tool to one). A person working through their own AI makes a few calls a
+   * minute; these bound a script holding a token, which on Pro otherwise had
+   * no ceiling at all. Media is its own, tighter bucket because one
+   * `get_audio` can send 12 MB of storage bytes back.
+   */
+  mcp_read:  { action: "mcp_read",  limit: 120, windowSeconds: 60 },
+  mcp_write: { action: "mcp_write", limit: 30,  windowSeconds: 60 },
+  mcp_media: { action: "mcp_media", limit: 20,  windowSeconds: 60 },
 } as const;
 
 export type RateLimitKey = keyof typeof RATE_LIMITS;
