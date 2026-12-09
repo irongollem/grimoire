@@ -89,7 +89,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { useChildAccount } from "@/composables/account/useChildAccount";
 import type { SessionCadence, SessionProposal } from "@/types/scheduling.types";
-import { buildSessionFeed, type IcsSeries, type IcsSessionEvent } from "@edge-shared/ics.ts";
+import { buildSessionFeed, renamedEveningEvent, type IcsSeries, type IcsSessionEvent } from "@edge-shared/ics.ts";
 import { downloadBlob } from "@/lib/downloadBlob";
 
 /** The campaign's calendar feed: its subscription URL, and the same events as a one-off download. */
@@ -151,7 +151,7 @@ function toIcsEvent(p: SessionProposal): IcsSessionEvent {
   };
 }
 
-// The regular evenings as one repeating event, less every evening a moved or
+// The regular evenings as one repeating event, less every evening a moved, renamed or
 // cancelled row replaced; the subscribed feed builds the same.
 function cadenceSeries(): IcsSeries | null {
   if (!cadence) return null;
@@ -166,14 +166,19 @@ function cadenceSeries(): IcsSeries | null {
 }
 
 function exportIcal() {
+  const series = cadenceSeries();
   const events = proposals
     .filter((p) => p.status !== "cancelled" && p.proposed_date >= today.value)
     .sort((a, b) => a.proposed_date.localeCompare(b.proposed_date))
-    .map(toIcsEvent);
+    .flatMap((p): IcsSessionEvent[] => {
+      if (p.status !== "regular") return [toIcsEvent(p)];
+      const renamed = series ? renamedEveningEvent(p, series) : null;
+      return renamed ? [renamed] : [];
+    });
   const body = buildSessionFeed({
     campaignName: campaignData.value?.name ?? "Grimoire",
     events,
-    series: cadenceSeries(),
+    series,
     now: new Date(),
     respondUrl: `${window.location.origin}/play/settings`,
   });
