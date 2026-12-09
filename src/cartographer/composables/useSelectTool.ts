@@ -10,7 +10,7 @@
 // `holdUndo` is set, and the release files a single step covering all three.
 
 import { computed, ref, shallowRef, watch, type Ref } from "vue";
-import { dressingCorners, dressingFootprint, hitTestDressing, type CellPoint, type DressingCatalog } from "@/cartographer/public/lib/dressing";
+import { dressingCorners, dressingFootprint, hitTestDressing, type CellPoint, type DressingCatalog } from "@/cartographer/lib/dressing";
 import * as paintOps from "@/cartographer/lib/paintOps";
 import { lightsInRect, normalizedRect, objectAtPoint, objectsInRect, propsInRect, type CellRect } from "@/cartographer/lib/selectionPick";
 import { nearestLight } from "@/cartographer/lib/wallPick";

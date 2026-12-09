@@ -3,8 +3,8 @@
 // copy under a moving one) or not at all. No vue, no DOM.
 
 import { isFlatCategory, type PackCategory, type SwayMotion } from "@/cartographer/public/lib/packSchema";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import type { DressingProp } from "@/cartographer/public/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import type { DressingProp } from "@/cartographer/lib/dressing";
 import type { ObjectCell } from "@/types/dungeonMap.types";
 
 /** A swaying thing: how it moves, and the art the live layer draws it from. */

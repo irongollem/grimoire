@@ -6,22 +6,25 @@ It is not the live encounter runner. The battle map a fight is played on is `src
 
 ## Folders
 
-- `views/` holds the route views (the map list, the start page, the editor, Bring a map, the tile pack manager); the router imports these directly.
-- `components/` holds the editor's screen: the bar, the tool rail and its options slips, the drawer, the canvas and its panels.
-- `composables/` holds the editor's state and data access: the canvas editor, painting, the plan's undo stack, the structure read models, the published sites.
-- `lib/` holds the pure logic: drawing and rendering the map, paint operations, the wall graph's editing (`wallEdit/`), tiles, motion and light.
-- `stores/ui.ts` holds the editor's UI state (Pinia id unchanged), with its tests beside it.
+- `views/` holds the route views (the map list, the start page, the editor, Bring a map, the tile pack manager, and the Atlas's full-screen Edit map, `PlaceMapEditorView`); the router imports these directly.
+- `components/` holds the editors' screens: the workbench, the bar, the tool rail and its options slips, the drawer and its panels (the Zoning list among them), the publish and AI-style dialogs, the site map editor the Atlas opens, and the admin's tile-pack screens (`tilePacks/`).
+- `composables/` holds their state and data access: the canvas editor, painting, the plan's undo stack and palette, structure read models, publishing and export, the drawing's autosave, Bring a map, the tile packs.
+- `lib/` holds the pure logic: drawing, baking and rendering a map, paint operations, the wall graph and its editing (`wallEdit/`), ground and dressing, tiles, motion, the publish plan and the rooms the walls find, the zoning brush, and export to another VTT.
+- `stores/ui.ts` holds the editor's UI state (Pinia id unchanged); `test/` holds the brush fixtures the slice's tests share.
 - `public/` holds the only files other code may import (below).
 
 ## Public surface
 
-- `lib/`: the map model the rest of the app reads.
-  - `packSchema`, `structure`, `structure.types`, `cellSignature`, `area`, `edges`, `edgeHover`, `wallGraph`, `brushWalls`, `groundRaster`, `groundRegions`, `keymap`: the Atlas's site plan, zoning, doors and region brush (`src/lib/locations/`, `src/composables/locations/`), and the `src/test/` brush helpers.
-  - `lights`, `lightMask`, `drawFrame`, `doorLeaf`: the battle map's light, darkness and doors (`src/lib/battlemap/`, `BattleMapLiveLayer`).
-  - `bake`, `dressing`, `drawLights`, `mapOcclusion`, `packLoader`, `stylePresets`, `styledPlay`, `tools`: the site map editor and map export (`SiteMapEditor`, `src/lib/mapImport/`).
-  - `authoringPlan`, `generationBudget`, `generationLiveness`, `packCoverage`, `validatePack`, `userPack.types`: tile-pack authoring, read by the admin's library tile-pack screens, by `supabase/functions/tile-pack-generator/` and `_shared/agent/mapPlan.ts` (by relative path, so their own imports stay relative and edge-safe), and by `scripts/cartographer-pack*` and `scripts/publish-tile-pack.ts`.
-- `composables/`: `useDungeonMaps` (maps, read by the Atlas, Dungeon Craft and Bring a map), `useMapPublish`, `useMapExport` (the site map editor), `useTilePacks`, `useLibraryTilePacks` (the admin's tile-pack screens).
-- `components/`: `MapWorkbench`, `CartographerPublishModal`, `CartographerAiStyleModal` (the Atlas's site map editor), `MapGridLineUp`, `PictureGridFields` (the Atlas's grid line-up).
+Kept small on purpose (#1327): the Atlas mounts the editor through its route view and reads the map model, never the editor's parts. Until the Atlas's site-map editing moved in, this list was forty modules long and the two features imported each other.
+
+- `lib/`, the map model:
+  - `packSchema`, `structure`, `structure.types`, `cellSignature`, `edges`, `edgeHover`, `keymap`: the site's plan as the Atlas, its doors and its readiness check read it (`src/lib/locations/`), and the map rows' types (`src/types/`).
+  - `lights`, `lightMask`, `drawFrame`, `doorLeaf`: the battle map's light, darkness and doors (`src/lib/battlemap/`, `BattleMapLiveLayer`), which stays its own folder.
+  - `authoringPlan`, `generationBudget`, `generationLiveness`, `packCoverage`, `validatePack`: tile-pack authoring as the server runs it (`supabase/functions/tile-pack-generator/`, `_shared/agent/mapPlan.ts` reads `cellSignature`), by relative path, so their own imports stay relative and edge-safe.
+- `composables/`: `useDungeonMaps` (Dungeon Craft's map tab, the site structure read), `useOpenSiteDrawing` (the Atlas's empty map, "Draw one").
+- `components/`: `LibraryTilePackPanel` (the admin's content tab), `MapGridLineUp` and `PictureGridFields` (the Atlas's grid line-up for a picture map).
+
+Not in the slice: the Atlas's site model (`useSiteDoors`, `useLocationMapRegions`, `doors`, `polygon`, `planCanvas`, `siteReadiness` in `src/*/locations/`, read by quests, the run view and the AI table too), the picture and file helpers in `src/lib/mapImport/`, and the battle map in `src/lib/battlemap/`. The editor reads these one way. The site model and the map model still read each other (`doors` reads `edges`, `structure` reads `doors`; `polygon`, `planSvg` and `siteReadiness` read `cellSignature`): they describe one plan from two folders.
 
 ## Rules
 

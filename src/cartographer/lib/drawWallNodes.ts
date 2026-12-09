@@ -2,7 +2,7 @@
 // node (the hovered and the dragged one apart), and where a dragged node would land. Overlay only, never part of a bake.
 // Plain values in, so it must not import "vue".
 
-import type { Ctx2D } from "@/cartographer/public/lib/dressing";
+import type { Ctx2D } from "@/cartographer/lib/dressing";
 import type { SnapTarget } from "@/cartographer/lib/wallEdit/snap";
 
 export interface WallNodeMarks {

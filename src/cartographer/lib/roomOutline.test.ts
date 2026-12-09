@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CellKey, DungeonMapLayers, EdgeSegType, PackRef, WallEdge } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
-import { brushDisc, brushDiscs } from "@/test/brushDisc";
+import { brushDisc, brushDiscs } from "@/cartographer/test/brushDisc";
 import { canonicaliseEdge, type Side } from "../public/lib/edges";
 import { findFaces, simplifyLoop, wallFaceAt, wallFaces } from "./roomOutline";
 import { deriveSpaces } from "../public/lib/structure";
 import { putWall } from "./testWalls";
-import { wallAt } from "../public/lib/wallGraph";
-import { applyBrushStroke, paintGroundCells } from "../public/lib/groundRegions";
+import { wallAt } from "./wallGraph";
+import { applyBrushStroke, paintGroundCells } from "./groundRegions";
 
 const PACK: PackRef = { pack_id: "p", pack_version: 1, variant: 0 };
 

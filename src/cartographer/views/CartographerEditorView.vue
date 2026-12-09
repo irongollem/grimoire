@@ -99,23 +99,23 @@ import { IconChevronLeft } from "@/lib/icons";
 
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
-import CartographerAiStyleModal from "@/cartographer/public/components/CartographerAiStyleModal.vue";
-import CartographerPublishModal from "@/cartographer/public/components/CartographerPublishModal.vue";
-import MapWorkbench from "@/cartographer/public/components/MapWorkbench.vue";
-import { useMapPublish } from "@/cartographer/public/composables/useMapPublish";
-import { useMapExport } from "@/cartographer/public/composables/useMapExport";
+import CartographerAiStyleModal from "@/cartographer/components/CartographerAiStyleModal.vue";
+import CartographerPublishModal from "@/cartographer/components/CartographerPublishModal.vue";
+import MapWorkbench from "@/cartographer/components/MapWorkbench.vue";
+import { useMapPublish } from "@/cartographer/composables/useMapPublish";
+import { useMapExport } from "@/cartographer/composables/useMapExport";
 
 import { useDungeonMap, useDeleteDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
-import { useDrawingAutosave } from "@/composables/locations/useDrawingAutosave";
-import { useSeededMap } from "@/composables/locations/useSeededMap";
+import { useDrawingAutosave } from "@/cartographer/composables/useDrawingAutosave";
+import { useSeededMap } from "@/cartographer/composables/useSeededMap";
 import { useConfirm } from "@/composables/useConfirm";
 import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
 import { useAllLocations } from "@/composables/locations/useLocations";
-import { bakeMapAsPng } from "@/cartographer/public/lib/bake";
-import { CARTOGRAPHER_STYLE_PRESETS } from "@/cartographer/public/lib/stylePresets";
-import type { MapMenuAction } from "@/cartographer/public/lib/tools";
+import { bakeMapAsPng } from "@/cartographer/lib/bake";
+import { CARTOGRAPHER_STYLE_PRESETS } from "@/cartographer/lib/stylePresets";
+import type { MapMenuAction } from "@/cartographer/lib/tools";
 import { downloadBlob } from "@/lib/downloadBlob";
-import { exportDrawingAsVtt } from "@/lib/mapImport/exportDrawing";
+import { exportDrawingAsVtt } from "@/cartographer/lib/exportDrawing";
 import { useToast } from "@/composables/useToast";
 
 const route = useRoute();

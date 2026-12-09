@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
   maps: [] as unknown[],
   locations: [] as unknown[],
 }));
-vi.mock("@/cartographer/public/composables/useLibraryTilePacks", () => ({
+vi.mock("@/cartographer/composables/useLibraryTilePacks", () => ({
   useLibraryTilePacks: () => ({ publishedPacks: computed(() => state.packs) }),
 }));
 vi.mock("@/cartographer/public/composables/useDungeonMaps", () => ({

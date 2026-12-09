@@ -3,7 +3,7 @@
 // must not import "vue".
 
 import { FEET_PER_CELL, type TileLight } from "@/cartographer/public/lib/packSchema";
-import type { Ctx2D } from "@/cartographer/public/lib/dressing";
+import type { Ctx2D } from "@/cartographer/lib/dressing";
 import type { DungeonMapLayers } from "@/types/dungeonMap.types";
 import { isWallEnd, MIN_POINTS_TO_CLOSE, type CellPoint } from "@/cartographer/lib/wallPick";
 import { lineOfWall } from "@/cartographer/lib/wallGeometry";

@@ -16,16 +16,16 @@
 // for why — and both return the fitting geometry a save uses to write
 // `grid_calibration` for the styled result.
 
-import { bakeMap, bakeMapForAI, computeBakedDimensions, fitStyleInputCanvas } from "../public/lib/bake";
-import type { AspectPadGeometry, StyleImageProvider } from "../public/lib/bake";
+import { bakeMap, bakeMapForAI, computeBakedDimensions, fitStyleInputCanvas } from "./bake";
+import type { AspectPadGeometry, StyleImageProvider } from "./bake";
 import { BASE_TILE_SIZE } from "../public/lib/packSchema";
 import type { PackCategory } from "../public/lib/packSchema";
-import type { TilePackRuntime } from "../public/lib/packLoader";
+import type { TilePackRuntime } from "./packLoader";
 import { placeCalibrated } from "@/lib/locations/mapStack";
 import type { MapImageLayer } from "@/lib/locations/mapStack";
 import { DEFAULT_GRID_OPACITY, type GridCalibration } from "@/types/location.types";
 import type { CellKey, DungeonMap } from "@/types/dungeonMap.types";
-import type { DressingCatalog } from "../public/lib/dressing";
+import type { DressingCatalog } from "./dressing";
 
 /**
  * No margin around the plan in the styler's input. The image model fills its

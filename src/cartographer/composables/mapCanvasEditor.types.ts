@@ -3,13 +3,13 @@
 
 import type { ComputedRef, Ref } from "vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
-import type { PlaceItem, Tool } from "@/cartographer/public/lib/tools";
+import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
 import type { EditorLayer } from "@/cartographer/public/lib/keymap";
 import type { CellKey, DungeonMapLayers, CellMetadata, DarknessLevel, BrushRegionMode, GroundRegion, GroundWallMode } from "@/types/dungeonMap.types";
 import type { PackCategory, TileLight } from "@/cartographer/public/lib/packSchema";
 import type { WallKind } from "@/cartographer/lib/wallKinds";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
 import type { MapRenderReferenceImage } from "@/cartographer/lib/renderMap";
 import type { WorkbenchPicture } from "@/cartographer/composables/useWorkbenchPicture";
 import type { usePlanPalette } from "@/cartographer/composables/usePlanPalette";

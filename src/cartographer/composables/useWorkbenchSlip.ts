@@ -6,9 +6,9 @@ import { useAllLibraryDressing } from "@/cartographer/composables/useLibraryDres
 import { PLAN_TOOLS, TRACE_TOOL_OPTIONS, ZONING_KIND_LABELS, type usePlanPalette } from "@/cartographer/composables/usePlanPalette";
 import { INVERTIBLE_TOOLS, RAIL_FAMILIES, TOOL_FAMILIES } from "@/cartographer/composables/workbenchTools";
 import { placeItemLabel } from "@/cartographer/lib/placeItem";
-import type { PlaceItem, Tool } from "@/cartographer/public/lib/tools";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { DungeonMapLayers } from "@/types/dungeonMap.types";
 
 export function useWorkbenchSlip(inputs: {

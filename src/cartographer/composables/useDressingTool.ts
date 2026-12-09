@@ -19,9 +19,9 @@
 // clean as it was before the press.
 
 import { ref, watch, type Ref } from "vue";
-import type { Tool } from "@/cartographer/public/lib/tools";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
-import { hitTestDressing } from "@/cartographer/public/lib/dressing";
+import type { Tool } from "@/cartographer/lib/tools";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
+import { hitTestDressing } from "@/cartographer/lib/dressing";
 import * as paintOps from "@/cartographer/lib/paintOps";
 import type { DressingPlacement, DungeonMapLayers } from "@/types/dungeonMap.types";
 

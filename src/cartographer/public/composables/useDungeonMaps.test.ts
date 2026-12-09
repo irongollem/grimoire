@@ -4,7 +4,7 @@ import { defineComponent, h } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 import { emptyLayers, type DungeonMap, type DungeonMapLayers } from "@/types/dungeonMap.types";
-import { projectGround } from "@/cartographer/public/lib/groundRegions";
+import { projectGround } from "@/cartographer/lib/groundRegions";
 
 const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
@@ -13,7 +13,7 @@ const { fake } = await vi.hoisted(async () => {
 const session = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null }));
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => session.user }));
 
-import { applyDiscs, emptyLegacy } from "@/test/legacyArea";
+import { applyDiscs, emptyLegacy } from "@/cartographer/test/legacyArea";
 import { useCampaignStore } from "@/stores/campaign";
 import { flushPromises } from "@vue/test-utils";
 import { useCreateDungeonMap, useDeleteDungeonMap, useDungeonMap, useDungeonMaps, useUpdateDungeonMap } from "./useDungeonMaps";

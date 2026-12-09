@@ -53,8 +53,8 @@ import BattleMapLiveLayer from "@/components/encounters/BattleMapLiveLayer.vue";
 import BattleMapVeil from "@/components/encounters/BattleMapVeil.vue";
 import { buildMapLive } from "@/cartographer/lib/mapLive";
 import { paintedExtent } from "@/cartographer/lib/renderMap";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { DarknessLevel, DungeonMapLayers } from "@/types/dungeonMap.types";
 import type { MapLive } from "@/types/mapLive.types";
 

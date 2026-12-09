@@ -3,7 +3,7 @@
 // inverses for Alt-click and the kind cycle. No DOM, no reactivity: the caller applies the result through one undo step.
 
 import type { EdgeSegType, WallEdge } from "@/types/dungeonMap.types";
-import { isLatticeKey } from "@/cartographer/public/lib/wallGraph";
+import { isLatticeKey } from "@/cartographer/lib/wallGraph";
 import type { CellPoint } from "@/cartographer/lib/wallPick";
 
 type Walls = Record<string, WallEdge>;
@@ -80,7 +80,7 @@ export function cutDoorIntoWall(
 
 /** A door with no wall under it (#1196): a hidden door wall on its own line, which blocks and opens like any door but
  *  draws nothing, since the picture already shows the opening. `pack_id: ""` is the established "no tile set" for a
- *  hidden wall (`lib/mapImport/uvttImport.ts`). */
+ *  hidden wall (`cartographer/lib/uvttImport.ts`). */
 export function addFreeDoor(
   walls: Readonly<Walls>,
   from: CellPoint,

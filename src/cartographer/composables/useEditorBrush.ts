@@ -3,9 +3,9 @@
 
 import { shallowRef, toRaw, type ComputedRef, type Ref } from "vue";
 import type { BrushRegionMode, DungeonMapLayers, GroundRegion, GroundWallMode } from "@/types/dungeonMap.types";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import type { Disc } from "@/cartographer/public/lib/area";
-import { applyBrushStroke } from "@/cartographer/public/lib/groundRegions";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import type { Disc } from "@/cartographer/lib/area";
+import { applyBrushStroke } from "@/cartographer/lib/groundRegions";
 
 export function useEditorBrush(inputs: {
   layers: Ref<DungeonMapLayers>;

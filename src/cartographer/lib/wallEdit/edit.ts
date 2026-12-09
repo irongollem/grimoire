@@ -6,7 +6,7 @@ import type { WallEdge } from "@/types/dungeonMap.types";
 import { buildGraph, nearestOnPath, nodePos, type Run, type WallGraph, type WallMap } from "./graph";
 import { cleanPt, lerp, meet, nodeIdOf, projectOnSegment, samePt, WELD, type Pt } from "./geometry";
 import { cachedWallGeometry, smoothNodeIds } from "@/cartographer/lib/wallGeometry";
-import { isLatticeKey } from "@/cartographer/public/lib/wallGraph";
+import { isLatticeKey } from "@/cartographer/lib/wallGraph";
 
 export type EditRefusal =
   | "unknown-node" //     no such node in the walls

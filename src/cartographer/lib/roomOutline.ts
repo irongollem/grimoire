@@ -18,7 +18,7 @@ import type { CellKey, DungeonMapLayers, WallEdge } from "@/types/dungeonMap.typ
 import { cellKey } from "@/types/dungeonMap.types";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import { canonicaliseEdge, type Side } from "../public/lib/edges";
-import { isLatticeKey, wallSegment } from "../public/lib/wallGraph";
+import { isLatticeKey, wallSegment } from "./wallGraph";
 import { cachedWallGeometry } from "./wallGeometry";
 import { groundLoops } from "./groundLoops";
 import { buildGraph } from "./wallEdit/graph";

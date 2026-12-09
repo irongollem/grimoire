@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { useAngledWallTool } from "./useAngledWallTool";
 import { emptyLayers, type DungeonMapLayers } from "@/types/dungeonMap.types";
 import type { WallKind } from "@/cartographer/lib/wallKinds";
-import { collectOcclusion } from "@/cartographer/public/lib/mapOcclusion";
+import { collectOcclusion } from "@/cartographer/lib/mapOcclusion";
 
 function setup(kind: WallKind = "wall", visible = true) {
   const layers = ref<DungeonMapLayers>(emptyLayers());

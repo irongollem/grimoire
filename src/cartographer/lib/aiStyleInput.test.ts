@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
   bakeMap: vi.fn(),
 }));
 
-vi.mock("../public/lib/bake", async () => {
-  const actual = await vi.importActual<typeof import("../public/lib/bake")>("../public/lib/bake");
+vi.mock("./bake", async () => {
+  const actual = await vi.importActual<typeof import("./bake")>("./bake");
   return {
     ...actual,
     bakeMapForAI: mocks.bakeMapForAI,

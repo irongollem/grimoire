@@ -7,7 +7,7 @@
 
 import { ref, type Ref } from "vue";
 import type { PaintedWallKind } from "@/cartographer/lib/paintOps";
-import { runToWalls, outlineToWalls } from "@/cartographer/public/lib/brushWalls";
+import { runToWalls, outlineToWalls } from "@/cartographer/lib/brushWalls";
 import { snapRunPoint, RUN_SNAP_REACH, type CellPoint } from "@/cartographer/lib/wallPick";
 import type { WallKind } from "@/cartographer/lib/wallKinds";
 import type { DungeonMapLayers } from "@/types/dungeonMap.types";

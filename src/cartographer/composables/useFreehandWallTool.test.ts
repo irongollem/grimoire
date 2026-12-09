@@ -4,12 +4,12 @@ import { useFreehandWallTool } from "./useFreehandWallTool";
 import { emptyLayers, type DungeonMapLayers, type WallEdge } from "@/types/dungeonMap.types";
 import type { WallKind } from "@/cartographer/lib/wallKinds";
 import type { CellPoint } from "@/cartographer/lib/wallPick";
-import { outlineToWalls, runToWalls } from "@/cartographer/public/lib/brushWalls";
+import { outlineToWalls, runToWalls } from "@/cartographer/lib/brushWalls";
 
 // Spies that keep the real fit: which of the two a stroke is handed to is the only difference a ring too small to be
 // smooth shows (its nodes are all corners either way).
-vi.mock("@/cartographer/public/lib/brushWalls", async (importActual) => {
-  const actual = await importActual<typeof import("@/cartographer/public/lib/brushWalls")>();
+vi.mock("@/cartographer/lib/brushWalls", async (importActual) => {
+  const actual = await importActual<typeof import("@/cartographer/lib/brushWalls")>();
   return { ...actual, outlineToWalls: vi.fn(actual.outlineToWalls), runToWalls: vi.fn(actual.runToWalls) };
 });
 

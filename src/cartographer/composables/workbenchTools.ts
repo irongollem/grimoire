@@ -8,7 +8,7 @@ import {
   IconAngledWall, IconPencilLine, IconLight, type AppIcon,
 } from "@/lib/icons";
 import type { RailFamily } from "@/cartographer/components/CartographerToolRail.vue";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 import { PLAN_TOOLS, type PlanTool } from "@/cartographer/composables/usePlanPalette";
 import type { TemplateShape } from "@/cartographer/composables/mapCanvasEditor.types";
 

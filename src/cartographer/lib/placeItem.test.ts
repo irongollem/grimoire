@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeItemLabel, pushRecent, samePlaceItem } from "./placeItem";
-import type { PlaceItem } from "../public/lib/tools";
+import type { PlaceItem } from "./tools";
 
 const chestAny: PlaceItem = { kind: "object", category: "objectChest", variant: "any" };
 const chest1: PlaceItem = { kind: "object", category: "objectChest", variant: 1 };

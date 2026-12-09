@@ -3,10 +3,10 @@
 // module can import them without importing the renderer that calls it.
 
 import type { PackCategory } from "@/cartographer/public/lib/packSchema";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { CellKey, DungeonMapLayers } from "@/types/dungeonMap.types";
 import type { LightMaskCache } from "@/cartographer/public/lib/lightMask";
-import type { Ctx2D, DressingCatalog } from "@/cartographer/public/lib/dressing";
+import type { Ctx2D, DressingCatalog } from "@/cartographer/lib/dressing";
 
 export interface ShadowLayer {
   canvas: CanvasImageSource;

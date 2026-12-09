@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 import { useDressingTool, type DressingPointer } from "./useDressingTool";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
+import type { Tool } from "@/cartographer/lib/tools";
 import { emptyLayers, type DungeonMapLayers } from "@/types/dungeonMap.types";
 
 const CATALOG: DressingCatalog = new Map([

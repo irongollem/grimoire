@@ -34,13 +34,13 @@
 // catalogue. Which one is open is the workbench's state; this draws it. Split out of MapWorkbench.vue (#1135).
 import CartographerDrawer from "@/cartographer/components/CartographerDrawer.vue";
 import CartographerPlaceCatalog from "@/cartographer/components/CartographerPlaceCatalog.vue";
-import ZoningList from "@/components/locations/site/ZoningList.vue";
+import ZoningList from "@/cartographer/components/ZoningList.vue";
 import SiteWaysOutPanel from "@/components/locations/site/SiteWaysOutPanel.vue";
-import type { PlaceItem } from "@/cartographer/public/lib/tools";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { PlaceItem } from "@/cartographer/lib/tools";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { usePlanPalette } from "@/cartographer/composables/usePlanPalette";
 import type { BindableSpace } from "@/types/locationMapRegion.types";
-import type { ZoningEntry } from "@/lib/locations/foundRooms";
+import type { ZoningEntry } from "@/cartographer/lib/foundRooms";
 import type { LocationType } from "@/types/location.types";
 
 defineProps<{

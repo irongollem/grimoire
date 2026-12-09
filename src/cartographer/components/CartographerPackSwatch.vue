@@ -7,7 +7,7 @@
 // as well as what it is called. Drawn from the pack runtime the map already loaded;
 // a tile whose art has not arrived stays the empty swatch.
 import { onMounted, ref, watch } from "vue";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 
 const { runtime, size = "sm" } = defineProps<{ runtime: TilePackRuntime | null; size?: "sm" | "lg" }>();
 const canvasEl = ref<HTMLCanvasElement | null>(null);

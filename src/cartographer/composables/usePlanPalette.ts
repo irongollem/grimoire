@@ -56,11 +56,11 @@ import { useSiteDoors, type SiteDoorWithSpaces } from "@/composables/locations/u
 import { useTemplateShape } from "@/composables/locations/useRegionPen";
 import { usePlanUndoStack } from "@/cartographer/composables/usePlanUndoStack";
 import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
-import { findAgain, materializeFound, zoningList, type ZoningEntry } from "@/lib/locations/foundRooms";
-import { foundRegionOf, foundSpaceKey } from "@/lib/locations/zoningRows";
+import { findAgain, materializeFound, zoningList, type ZoningEntry } from "@/cartographer/lib/foundRooms";
+import { foundRegionOf, foundSpaceKey } from "@/cartographer/lib/zoningRows";
 import { emptyZoneInsert } from "@/lib/locations/zones";
 import { cellsInsideRing } from "@/lib/locations/polygon";
-import { regionLoops, strokeZoneShape } from "@/lib/locations/zoneBrush";
+import { regionLoops, strokeZoneShape } from "@/cartographer/lib/zoneBrush";
 import type { TraceTool } from "@/lib/locations/polygon";
 import { wallFaces } from "@/cartographer/lib/roomOutline";
 import { addFreeDoor, cutDoorIntoWall, doorWallTypeOf, removeDoorWall, setDoorWallType } from "@/cartographer/lib/doorCut";

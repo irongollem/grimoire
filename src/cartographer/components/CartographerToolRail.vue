@@ -118,7 +118,7 @@ import KeyCap from "@/components/common/controls/KeyCap.vue";
 import CartographerPackSwatch from "@/cartographer/components/CartographerPackSwatch.vue";
 import CartographerPopover from "@/cartographer/components/CartographerPopover.vue";
 import CartographerTileSetList, { type TileSetChoice } from "@/cartographer/components/CartographerTileSetList.vue";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 
 export interface RailTool {
   id: string;

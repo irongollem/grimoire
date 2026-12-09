@@ -2,7 +2,7 @@ import { createApp, defineComponent, h, nextTick, ref } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LibraryDressing } from "@/types/dressing.types";
+import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
 import type { FakeRow } from "@/test/supabaseFake";
 
 const { fake } = await vi.hoisted(async () => {

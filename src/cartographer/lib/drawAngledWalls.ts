@@ -5,10 +5,10 @@
 // a pair of posts with a leaf rectangle between. Split from drawMap.ts, which calls `paintAngledWalls`.
 
 import { WALL_BAND_RATIO } from "@/cartographer/public/lib/packSchema";
-import type { Ctx2D } from "@/cartographer/public/lib/dressing";
+import type { Ctx2D } from "@/cartographer/lib/dressing";
 import type { Frame, Target } from "@/cartographer/public/lib/drawFrame";
 import type { WallEdge } from "@/types/dungeonMap.types";
-import { angledWalls, isDrawn, isLatticeKey } from "@/cartographer/public/lib/wallGraph";
+import { angledWalls, isDrawn, isLatticeKey } from "@/cartographer/lib/wallGraph";
 import { cachedWallGeometry, type WallLine } from "@/cartographer/lib/wallGeometry";
 import { paintRibbonPath, ribbonStrip, wallTone, type DevicePoint } from "@/cartographer/lib/wallRibbon";
 

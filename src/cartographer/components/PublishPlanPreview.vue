@@ -52,7 +52,7 @@
  */
 import { computed } from "vue";
 import { cellsRects, outlinePath, planViewBox, waySegment } from "@/lib/locations/planSvg";
-import type { PublishPlan } from "@/lib/locations/publish";
+import type { PublishPlan } from "@/cartographer/lib/publish";
 import type { CellKey } from "@/types/dungeonMap.types";
 
 const COLORS = {

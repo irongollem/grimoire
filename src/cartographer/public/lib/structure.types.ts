@@ -10,7 +10,7 @@
 //                                   segment and every solid block, door edges
 //                                   between two spaces, stairs, annotations,
 //                                   cell links)
-//   src/lib/locations/publish.ts    reconciles it against what the Atlas
+//   src/cartographer/lib/publish.ts    reconciles it against what the Atlas
 //                                   already holds and produces a plan the
 //                                   review modal shows and the write path
 //                                   applies

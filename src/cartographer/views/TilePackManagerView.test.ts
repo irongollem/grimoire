@@ -29,7 +29,7 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 12 }) }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: mocks.requireCredits }) }));
 const mutation = () => ({ mutateAsync: vi.fn(), isPending: ref(false) });
-vi.mock("@/cartographer/public/composables/useTilePacks", () => ({
+vi.mock("@/cartographer/composables/useTilePacks", () => ({
   useTilePacks: () => ({
     campaignPacks: packs,
     runs: { data: ref([]) },

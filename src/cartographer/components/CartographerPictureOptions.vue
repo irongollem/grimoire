@@ -38,7 +38,7 @@
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CartographerOptionsSlip from "@/cartographer/components/CartographerOptionsSlip.vue";
 import PictureGridFields from "@/cartographer/public/components/PictureGridFields.vue";
-import MapPictureControls from "@/components/locations/map/MapPictureControls.vue";
+import MapPictureControls from "@/cartographer/components/MapPictureControls.vue";
 import type { ImageSize } from "@/lib/mapImport/pictureGrid";
 import type { GridCalibration } from "@/types/location.types";
 

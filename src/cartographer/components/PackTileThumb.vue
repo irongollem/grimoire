@@ -14,7 +14,7 @@
 // pack runtime's own tile source, so what the DM sees is the art the map will stamp. A tile
 // whose art is not painted yet is the runtime's stand-in, drawn dimmed so it reads as one.
 import { onMounted, ref, watch } from "vue";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { PackCategory } from "@/cartographer/public/lib/packSchema";
 
 const { runtime, category, variant, side } = defineProps<{

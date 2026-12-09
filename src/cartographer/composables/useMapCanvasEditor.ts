@@ -25,7 +25,7 @@ import { cellKey, type CellKey, type CellMetadata, type DungeonMapLayers, type B
 import type { WallEdge } from "@/types/dungeonMap.types";
 import { BASE_TILE_SIZE, categoryLabel } from "@/cartographer/public/lib/packSchema";
 import { CommandStack } from "@/cartographer/lib/commandStack";
-import { groundCellBounds } from "@/cartographer/public/lib/groundRegions";
+import { groundCellBounds } from "@/cartographer/lib/groundRegions";
 import type { CellBounds } from "@/cartographer/lib/viewport";
 import { useGroundRegionEdit } from "./useGroundRegionEdit";
 import { useSelectTool } from "./useSelectTool";

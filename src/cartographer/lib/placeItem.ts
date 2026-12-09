@@ -2,7 +2,7 @@
 // naming one, and the short "recent" list the catalogue keeps. Pure, so the drawer, the
 // options slip and the workbench agree on all three.
 
-import type { PlaceItem } from "@/cartographer/public/lib/tools";
+import type { PlaceItem } from "@/cartographer/lib/tools";
 import { stampLabel, variantLabel } from "@/cartographer/lib/stampCategories";
 import type { TilePackManifest } from "@/cartographer/public/lib/packSchema";
 

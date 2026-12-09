@@ -101,7 +101,7 @@ import NpcStarterPacksPanel from "@/components/admin/NpcStarterPacksPanel.vue";
 import MonsterEmbeddingBackfill from "@/components/admin/MonsterEmbeddingBackfill.vue";
 import LibraryFocalQueuePanel from "@/components/admin/LibraryFocalQueuePanel.vue";
 import VariantSweepPanel from "@/components/admin/VariantSweepPanel.vue";
-import LibraryTilePackPanel from "@/components/admin/LibraryTilePackPanel.vue";
+import LibraryTilePackPanel from "@/cartographer/public/components/LibraryTilePackPanel.vue";
 import OfficialClassContentPanel from "@/components/admin/OfficialClassContentPanel.vue";
 import { useAdminPlaceholderFocalPoints } from "@/composables/admin/useAdminPlaceholderFocalPoints";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";

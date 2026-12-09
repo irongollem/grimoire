@@ -28,8 +28,8 @@
 // options slip so the two never disagree about how an item looks.
 import { computed } from "vue";
 import PackTileThumb from "@/cartographer/components/PackTileThumb.vue";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import type { PlaceItem } from "@/cartographer/public/lib/tools";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import type { PlaceItem } from "@/cartographer/lib/tools";
 
 const { item, runtime, imageUrl, footprint } = defineProps<{
   item: PlaceItem;

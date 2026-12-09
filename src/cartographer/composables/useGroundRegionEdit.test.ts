@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ref } from "vue";
 import { emptyLayers, type DungeonMapLayers } from "@/types/dungeonMap.types";
-import { paintGroundCells } from "@/cartographer/public/lib/groundRegions";
+import { paintGroundCells } from "@/cartographer/lib/groundRegions";
 import { useGroundRegionEdit } from "./useGroundRegionEdit";
 
 const SAND = { pack_id: "sand", pack_version: 1, variant: 0 };

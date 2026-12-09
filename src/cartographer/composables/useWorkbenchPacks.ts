@@ -2,9 +2,9 @@
 // the pack the map is on, and loading every runtime. Split out of MapWorkbench.vue (#1135).
 
 import { computed, onMounted, ref, watch } from "vue";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import { loadUserPack, useTilePacks } from "@/cartographer/public/composables/useTilePacks";
-import { loadLibraryPack, useLibraryTilePacks } from "@/cartographer/public/composables/useLibraryTilePacks";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import { loadUserPack, useTilePacks } from "@/cartographer/composables/useTilePacks";
+import { loadLibraryPack, useLibraryTilePacks } from "@/cartographer/composables/useLibraryTilePacks";
 import { useCampaignStore } from "@/stores/campaign";
 
 export function useWorkbenchPacks() {

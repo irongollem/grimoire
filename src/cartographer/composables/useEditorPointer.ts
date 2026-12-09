@@ -4,7 +4,7 @@
 
 import { ref, type Ref } from "vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 import type { EditorLayer } from "@/cartographer/public/lib/keymap";
 import { cellKey, type CellKey, type CellMetadata, type DungeonMapLayers } from "@/types/dungeonMap.types";
 import * as paintOps from "@/cartographer/lib/paintOps";
@@ -23,7 +23,7 @@ import type { useCanvasNavigation } from "@/cartographer/composables/useCanvasNa
 import type { usePlanCanvasTools } from "@/cartographer/composables/usePlanCanvasTools";
 import type { useGroundRegionEdit } from "./useGroundRegionEdit";
 import type { useSelectTool } from "./useSelectTool";
-import { wallAt } from "@/cartographer/public/lib/wallGraph";
+import { wallAt } from "@/cartographer/lib/wallGraph";
 import type { EditorBrush } from "./useEditorBrush";
 import type { EditorGeometry } from "./useEditorGeometry";
 import type { EditorPainting } from "./useEditorPainting";

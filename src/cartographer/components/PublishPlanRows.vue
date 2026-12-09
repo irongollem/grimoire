@@ -85,7 +85,7 @@ import { IconStar, IconWarning } from "@/lib/icons";
 import { DOOR_KIND_LABELS, isGridEdgeKey } from "@/types/locationDoor.types";
 import { LOCATION_PLACEMENT_KIND_LABELS, placementKind, type LocationPlacement } from "@/types/locationPlacement.types";
 import type { LocationPlacementWithEntity } from "@/composables/locations/useLocationPlacements";
-import { createdRefKey, type PublishPlan } from "@/lib/locations/publish";
+import { createdRefKey, type PublishPlan } from "@/cartographer/lib/publish";
 import type { CellKey } from "@/types/dungeonMap.types";
 
 type Tone = "new" | "changed" | "gone" | "unchanged";
@@ -294,7 +294,7 @@ const waySummary = computed(() => {
 function placementLabel(placement: LocationPlacement): string {
   // `useMapPublish` always sources placements via `useSitePlacements`, whose
   // rows are joined to each target's display name — narrower here only
-  // because `PublishInputs` (lib/locations/publish.ts) types them generically.
+  // because `PublishInputs` (cartographer/lib/publish.ts) types them generically.
   const kind = placementKind(placement);
   const withEntity = placement as LocationPlacementWithEntity;
   const name = kind === "trap" ? withEntity.trap?.name : kind === "dungeon_feature" ? withEntity.dungeon_feature?.name : undefined;

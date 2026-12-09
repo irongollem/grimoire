@@ -352,8 +352,8 @@ import { MAX_LIGHT_FEET, type PackCategory, type TileLight, type TilePackManifes
 import { decalLabel, stampLabel } from "@/cartographer/lib/stampCategories";
 import BrushSizeControl from "@/cartographer/components/BrushSizeControl.vue";
 import { WALL_KINDS, type WallKind } from "@/cartographer/lib/wallKinds";
-import type { PlaceItem, Tool } from "@/cartographer/public/lib/tools";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { RailTool } from "@/cartographer/components/CartographerToolRail.vue";
 import CartographerWallRunSlip from "@/cartographer/components/CartographerWallRunSlip.vue";
 import CartographerGroundControls from "@/cartographer/components/CartographerGroundControls.vue";

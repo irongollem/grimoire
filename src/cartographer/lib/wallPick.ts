@@ -2,7 +2,7 @@
 // click is nearest to. Pure, no DOM.
 
 import type { PlacedLight, WallEdge } from "@/types/dungeonMap.types";
-import { isLatticeKey } from "@/cartographer/public/lib/wallGraph";
+import { isLatticeKey } from "@/cartographer/lib/wallGraph";
 import { cachedWallGeometry } from "@/cartographer/lib/wallGeometry";
 import { SNAP_TOLERANCE } from "@/cartographer/lib/wallEdit/snap";
 

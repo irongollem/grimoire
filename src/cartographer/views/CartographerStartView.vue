@@ -140,7 +140,7 @@ import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useDungeonMaps, useCreateDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
-import { useLibraryTilePacks } from "@/cartographer/public/composables/useLibraryTilePacks";
+import { useLibraryTilePacks } from "@/cartographer/composables/useLibraryTilePacks";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useToast } from "@/composables/useToast";
 import { pasteKeyLabel, usePasteFiles } from "@/composables/usePasteFiles";

@@ -5,7 +5,7 @@
 // original inline handler did on every branch that acted, and never on a
 // branch that fell through.
 
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 import { resolveZoomKey, type ZoomTarget } from "@/lib/canvasControls/zoomKeys";
 
 /** The editor's three tabs under their code names: Base image, Drawing, Zoning. */

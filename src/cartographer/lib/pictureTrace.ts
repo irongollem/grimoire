@@ -8,9 +8,9 @@
 //
 // No model is called. The result is ordinary rings in cell units, fitted to few nodes like a brushed wall, never a mask.
 
-import { AREA_RES } from "../public/lib/area";
-import { fitLoop } from "../public/lib/brushWalls";
-import { traceField, type Grid } from "../public/lib/groundRaster";
+import { AREA_RES } from "./area";
+import { fitLoop } from "./brushWalls";
+import { traceField, type Grid } from "./groundRaster";
 import { ringArea } from "@/lib/locations/polygon";
 
 type P = [number, number];

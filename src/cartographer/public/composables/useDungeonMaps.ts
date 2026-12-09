@@ -7,7 +7,7 @@ import {
   type DungeonMapUpdate,
 } from "@/types/dungeonMap.types";
 import { hasBrushedArea, readLayers } from "@/cartographer/lib/areaToWalls";
-import type { LayersWithArea } from "@/cartographer/public/lib/area";
+import type { LayersWithArea } from "@/cartographer/lib/area";
 import { allowedCampaignScoped } from "@/lib/campaignContentGating";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Ref } from "vue";

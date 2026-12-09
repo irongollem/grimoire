@@ -4,7 +4,7 @@
 import { BASE_TILE_SIZE, type PackCategory } from "@/cartographer/public/lib/packSchema";
 import type { TilePackManifest } from "@/cartographer/public/lib/packSchema";
 import type { ValidationResult } from "@/cartographer/public/lib/validatePack";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 
 // ── Fake canvas context ─────────────────────────────────────────────────────
 // happy-dom's canvas.getContext("2d") returns null, and even a real one would

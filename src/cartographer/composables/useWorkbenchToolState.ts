@@ -3,7 +3,7 @@
 
 import { ref } from "vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
-import type { PlaceItem, Tool } from "@/cartographer/public/lib/tools";
+import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
 import { pushRecent } from "@/cartographer/lib/placeItem";
 import { STAMP_CATEGORIES } from "@/cartographer/lib/stampCategories";
 import type { WallKind } from "@/cartographer/lib/wallKinds";

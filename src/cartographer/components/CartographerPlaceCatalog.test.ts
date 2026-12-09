@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import CartographerPlaceCatalog from "./CartographerPlaceCatalog.vue";
-import type { LibraryDressing } from "@/types/dressing.types";
+import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
 
 const { enabledRows, allRows, available, slugs, enableMutate, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),

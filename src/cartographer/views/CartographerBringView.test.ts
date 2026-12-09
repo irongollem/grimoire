@@ -20,13 +20,13 @@ vi.mock("vue-router", async (importOriginal) => ({
 }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: m.error, fromError: String }) }));
 vi.mock("@/lib/mapImport/motionDetect", () => ({ detectMotion: (f: File) => m.detect(f) }));
-vi.mock("@/composables/locations/useBringMap", () => ({ useBringMap: () => ({ addMap: m.addMap }) }));
+vi.mock("@/cartographer/composables/useBringMap", () => ({ useBringMap: () => ({ addMap: m.addMap }) }));
 
 const state = vi.hoisted(() => ({
   packs: [] as { pack_id: string; pack_version: number }[],
   locations: [] as { id: string; name: string; source_map_id: string | null; location_type?: string; is_battle_map?: boolean }[],
 }));
-vi.mock("@/cartographer/public/composables/useLibraryTilePacks", () => ({
+vi.mock("@/cartographer/composables/useLibraryTilePacks", () => ({
   useLibraryTilePacks: () => ({ publishedPacks: computed(() => state.packs) }),
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
