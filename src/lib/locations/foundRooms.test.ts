@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DerivedSpace } from "@/cartographer/structure.types";
+import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 import { findAgain, materializeFound, zoningList } from "./foundRooms";

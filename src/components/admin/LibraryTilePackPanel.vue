@@ -89,10 +89,10 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import { IconAdd } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import { fieldVariants } from "@/components/common/controls/fieldVariants";
-import { describeLibraryPackError, useLibraryTilePacks } from "@/composables/cartographer/useLibraryTilePacks";
-import { useTilePacks } from "@/composables/cartographer/useTilePacks";
+import { describeLibraryPackError, useLibraryTilePacks } from "@/cartographer/public/composables/useLibraryTilePacks";
+import { useTilePacks } from "@/cartographer/public/composables/useTilePacks";
 import LibraryTilePackRow from "./LibraryTilePackRow.vue";
-import type { TilePackGenerationJob, TilePackGenerationRun } from "@/cartographer/userPack.types";
+import type { TilePackGenerationJob, TilePackGenerationRun } from "@/cartographer/public/lib/userPack.types";
 
 type RunWithJobs = TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] };
 

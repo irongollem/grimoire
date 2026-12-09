@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import type { GridCalibration, Location } from "@/types/location.types";
-import type { StyledPlay } from "@/cartographer/styledPlay";
-import { DUNGEON_MAPS_QUERY_KEY, dungeonMapInsertPayload } from "@/composables/cartographer/useDungeonMaps";
+import type { StyledPlay } from "@/cartographer/public/lib/styledPlay";
+import { DUNGEON_MAPS_QUERY_KEY, dungeonMapInsertPayload } from "@/cartographer/public/composables/useDungeonMaps";
 import { LOCATIONS_QUERY_KEY } from "@/composables/locations/useLocations";
 
 // Its own module, not part of useLocations.ts: that file is read on every boot (the dashboard and the player

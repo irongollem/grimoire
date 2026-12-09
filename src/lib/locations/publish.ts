@@ -19,7 +19,7 @@
 // the Rooms panel), and a placement whose cell now falls outside every
 // derived space becomes `lost-room` (stays room-level, cell key kept).
 
-import { compareWaysByPosition } from "@/cartographer/structure";
+import { compareWaysByPosition } from "@/cartographer/public/lib/structure";
 import { indexSpacesByCell, resolveSegmentEndpoints } from "@/lib/locations/doors";
 import { placementTargetId } from "@/lib/dungeon-features/library";
 import type { CellKey, CellMetadata } from "@/types/dungeonMap.types";
@@ -34,7 +34,7 @@ import type {
   DerivedStair,
   DerivedStructure,
   DerivedWay,
-} from "@/cartographer/structure.types";
+} from "@/cartographer/public/lib/structure.types";
 
 /** The two kinds a map cell can create a placement for. */
 type PlacementTargetKind = Extract<LocationPlacementKind, "trap" | "dungeon_feature">;

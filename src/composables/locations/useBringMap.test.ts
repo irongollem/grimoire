@@ -13,7 +13,7 @@ vi.mock("@/lib/mapImport/storePicture", () => ({ storePicture: (...a: unknown[])
 vi.mock("@/lib/mapImport/localMedia", () => ({ deleteLocalMap: (...a: unknown[]) => m.deleteLocal(...a) }));
 vi.mock("@/composables/useImageUpload", () => ({ useImageUpload: () => ({ upload: vi.fn(), remove: vi.fn() }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "camp1" }) }));
-vi.mock("@/composables/cartographer/useDungeonMaps", () => ({ useCreateDungeonMap: () => ({ mutateAsync: m.createMap }) }));
+vi.mock("@/cartographer/public/composables/useDungeonMaps", () => ({ useCreateDungeonMap: () => ({ mutateAsync: m.createMap }) }));
 vi.mock("@/composables/locations/useLocations", () => ({
   useCreateLocation: () => ({ mutateAsync: m.createLocation }),
   useUpdateLocation: () => ({ mutateAsync: m.updateLocation }),

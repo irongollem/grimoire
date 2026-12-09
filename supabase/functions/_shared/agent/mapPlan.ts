@@ -2,7 +2,7 @@
 // what stands where) and this module turns it into a Cartographer drawing, so the walls are exact. The picture is
 // painted from these segments later and is never the source of the walls. Pure and DOM-free: the story that writes
 // it to the database and paints it lives elsewhere.
-import { cellSignature, canonicalCells } from "../../../../src/cartographer/cellSignature.ts";
+import { cellSignature, canonicalCells } from "../../../../src/cartographer/public/lib/cellSignature.ts";
 import { latticeKey, latticeSegment } from "../../../../src/lib/battlemap/walls.ts";
 import { cellKey, emptyLayers, type CellKey, type DarknessLevel, type DungeonMapLayers, type PackRef, type WallEdge } from "../../../../src/types/dungeonMap.types.ts";
 import { MAP_LIVE_VERSION, type MapLive } from "../../../../src/types/mapLive.types.ts";

@@ -18,7 +18,7 @@
  *   Round Chapel         disc, centre (32.5, 12.5), radius 4.5: a smooth wall run made by the round brush, a placed light
  */
 
-import { applyBrushStroke } from "@/cartographer/groundRegions";
+import { applyBrushStroke } from "@/cartographer/public/lib/groundRegions";
 import type { WallEdge } from "@/types/dungeonMap.types";
 import {
   cellKey,

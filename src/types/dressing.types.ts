@@ -1,7 +1,7 @@
 // Dressing: the shared library of top-down props a DM places on a Cartographer
 // map (epic #1062). Rows live in `library_dressing`.
 
-import type { SwayMotion, TileLight } from "@/cartographer/packSchema";
+import type { SwayMotion, TileLight } from "@/cartographer/public/lib/packSchema";
 import type { Tables } from "./database.generated.ts";
 
 export type DressingGroup =

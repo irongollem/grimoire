@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { planPublish, matchSpace, jaccard, isCreatedRef, createdRefKey, roomNameKey } from "./publish";
 import type { PublishInputs } from "./publish";
-import { cellSignature } from "@/cartographer/cellSignature";
+import { cellSignature } from "@/cartographer/public/lib/cellSignature";
 import type {
   DerivedLink,
   DerivedSpace,
   DerivedStair,
   DerivedStructure,
   DerivedWay,
-} from "@/cartographer/structure.types";
+} from "@/cartographer/public/lib/structure.types";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 import type { LocationDoor } from "@/types/locationDoor.types";
 import { isGridEdgeKey } from "@/types/locationDoor.types";

@@ -7,7 +7,7 @@ import {
   parseTileSlot,
   validateLibraryPackPatch,
 } from "./libraryActions";
-import { enumerateSchemaSlots, slotId } from "../../../src/cartographer/authoringPlan";
+import { enumerateSchemaSlots, slotId } from "../../../src/cartographer/public/lib/authoringPlan";
 
 describe("initialGenerationStatus", () => {
   it("opens in proof_pending when the plan includes all three proof slots", () => {

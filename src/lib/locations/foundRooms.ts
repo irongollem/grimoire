@@ -11,7 +11,7 @@
 // an unbound row is lent a stand-in space id for the match; the name rung cannot see it, which is right, since
 // an unbound row has no name but its label.
 
-import type { DerivedSpace } from "@/cartographer/structure.types";
+import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
 import { matchSpace } from "@/lib/locations/publish";
 import type { GridPoint, LocationMapRegion, LocationMapRegionInsert, LocationMapRegionUpdate } from "@/types/locationMapRegion.types";
 

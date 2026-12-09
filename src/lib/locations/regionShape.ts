@@ -1,5 +1,5 @@
 // The shape a region is drawn in. A room found from the walls carries the outline of the lines that bound it
-// (`vertices`, see `cartographer/roomOutline.ts`), so everything that draws a region fills and strokes that ring and
+// (`vertices`, see `cartographer/lib/roomOutline.ts`), so everything that draws a region fills and strokes that ring and
 // keeps the squares for what counts squares (fog by room, footprints, explore seating). A region with no ring, or one
 // whose squares are being edited right now (`cellsOverride`), is drawn as its squares, as before.
 

@@ -3,10 +3,10 @@
  * shape `DungeonMapLayers`, the way the editor stores them.
  */
 
-import { cellBoundary, putGroundRegion } from "@/cartographer/groundRegions";
-import { latticeWall } from "@/cartographer/wallGraph";
-import type { CanonicalSide } from "@/cartographer/edges";
-import type { ObjectCategory } from "@/cartographer/packSchema";
+import { cellBoundary, putGroundRegion } from "@/cartographer/public/lib/groundRegions";
+import { latticeWall } from "@/cartographer/public/lib/wallGraph";
+import type { CanonicalSide } from "@/cartographer/public/lib/edges";
+import type { ObjectCategory } from "@/cartographer/public/lib/packSchema";
 import type { EdgeSegType } from "@/types/dungeonMap.types";
 import {
   cellKey,

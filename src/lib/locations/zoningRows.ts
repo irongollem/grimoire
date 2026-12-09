@@ -2,7 +2,7 @@
 // real row, or a room the walls found that has no row yet); this turns a line into words and gives the unwritten
 // ones an identity the canvas can click.
 
-import type { DerivedSpace } from "@/cartographer/structure.types";
+import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
 import type { ZoningEntry } from "@/lib/locations/foundRooms";
 import { zoneSummary } from "@/lib/locations/zones";
 import { ZONE_KIND_LABELS, type LocationMapRegion } from "@/types/locationMapRegion.types";

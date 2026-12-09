@@ -51,7 +51,7 @@ vi.mock("@/composables/campaign/useCampaigns", () => ({
     return { data: mocks.otherCampaign };
   },
 }));
-vi.mock("@/composables/cartographer/useDungeonMaps", () => ({
+vi.mock("@/cartographer/public/composables/useDungeonMaps", () => ({
   useDeleteDungeonMap: () => ({ mutateAsync: mocks.deleteMap }),
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
@@ -99,7 +99,7 @@ vi.mock("@/composables/locations/usePlacePicture", () => ({
 }));
 vi.mock("@/lib/mapImport/exportDrawing", () => ({ exportDrawingAsVtt: mocks.exportVtt }));
 vi.mock("@/composables/locations/useOpenSiteDrawing", () => ({ useOpenSiteDrawing: () => ({ openDrawing: vi.fn() }) }));
-vi.mock("@/composables/cartographer/useMapPublish", () => ({
+vi.mock("@/cartographer/public/composables/useMapPublish", () => ({
   useMapPublish: () => ({
     get open() { return mocks.publishOpen; },
     targetSiteId: ref(""),
@@ -109,7 +109,7 @@ vi.mock("@/composables/cartographer/useMapPublish", () => ({
     publish: vi.fn(),
   }),
 }));
-vi.mock("@/composables/cartographer/useMapExport", () => ({
+vi.mock("@/cartographer/public/composables/useMapExport", () => ({
   useMapExport: () => ({
     baking: ref(false),
     showStylePicker: mocks.showStylePicker,

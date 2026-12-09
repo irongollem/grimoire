@@ -3,7 +3,7 @@
  * manifest. Kept apart so the mapping from file path to slot is tested without a network.
  */
 import type { MotionOverlay } from "../../src/types/mapLive.types.ts";
-import { BASE_TILE_SIZE, MAX_LIGHT_FEET, OBJECT_CATEGORIES, TILE_PACK_SCHEMA, categoryDef, isFlatCategory, type AssetSlot, type PackCategory, type SwayMotion, type TileLight, type TilePackManifest } from "../../src/cartographer/packSchema.ts";
+import { BASE_TILE_SIZE, MAX_LIGHT_FEET, OBJECT_CATEGORIES, TILE_PACK_SCHEMA, categoryDef, isFlatCategory, type AssetSlot, type PackCategory, type SwayMotion, type TileLight, type TilePackManifest } from "../../src/cartographer/public/lib/packSchema.ts";
 
 /**
  * The optional `pack.json` beside a pack's tiles: the manifest fields no tile can carry (schema 4). It is the ONLY source of

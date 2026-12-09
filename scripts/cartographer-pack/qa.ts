@@ -1,9 +1,9 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
-import { BASE_TILE_SIZE, type AssetSlot, type PackCategory, type TilePackManifest } from "../../src/cartographer/packSchema.ts";
-import { slotMechanics } from "../../src/cartographer/authoringPlan.ts";
-import { validatePack, type ValidationResult } from "../../src/cartographer/validatePack.ts";
+import { BASE_TILE_SIZE, type AssetSlot, type PackCategory, type TilePackManifest } from "../../src/cartographer/public/lib/packSchema.ts";
+import { slotMechanics } from "../../src/cartographer/public/lib/authoringPlan.ts";
+import { validatePack, type ValidationResult } from "../../src/cartographer/public/lib/validatePack.ts";
 
 export interface AssetCheck {
   category: PackCategory;

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
-import type { StyledPlay } from "@/cartographer/styledPlay";
+import type { StyledPlay } from "@/cartographer/public/lib/styledPlay";
 import { emptyLayers } from "@/types/dungeonMap.types";
 import { MAP_LIVE_VERSION } from "@/types/mapLive.types";
 

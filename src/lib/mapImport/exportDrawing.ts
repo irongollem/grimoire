@@ -1,7 +1,7 @@
-import { bakeMapAsPng, computeBakedDimensions } from "@/cartographer/bake";
-import type { DressingCatalog } from "@/cartographer/dressing";
-import type { TilePackRuntime } from "@/cartographer/packLoader";
-import type { PackCategory } from "@/cartographer/packSchema";
+import { bakeMapAsPng, computeBakedDimensions } from "@/cartographer/public/lib/bake";
+import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { PackCategory } from "@/cartographer/public/lib/packSchema";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { drawingToUvttInput } from "@/lib/mapImport/exportVtt";
 import { writeUniversalVtt } from "@/lib/mapImport/universalVtt";

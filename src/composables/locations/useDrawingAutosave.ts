@@ -26,9 +26,9 @@
 //    `onBeforeUnmount`/`onBeforeRouteLeave` to call.
 
 import { ref, shallowRef, type ComputedRef } from "vue";
-import { useCreateDungeonMap, useUpdateDungeonMap } from "@/composables/cartographer/useDungeonMaps";
+import { useCreateDungeonMap, useUpdateDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
 import { useToast } from "@/composables/useToast";
-import type MapWorkbench from "@/components/cartographer/MapWorkbench.vue";
+import type MapWorkbench from "@/cartographer/public/components/MapWorkbench.vue";
 import type { DungeonMap } from "@/types/dungeonMap.types";
 
 /** Long enough that a DM's ordinary pause between strokes doesn't fire a

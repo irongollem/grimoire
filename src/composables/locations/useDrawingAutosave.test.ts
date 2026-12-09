@@ -4,7 +4,7 @@ import { useDrawingAutosave } from "./useDrawingAutosave";
 
 const createMutate = vi.fn();
 const updateMutate = vi.fn();
-vi.mock("@/composables/cartographer/useDungeonMaps", () => ({
+vi.mock("@/cartographer/public/composables/useDungeonMaps", () => ({
   useCreateDungeonMap: () => ({ mutateAsync: createMutate }),
   useUpdateDungeonMap: () => ({ mutateAsync: updateMutate }),
 }));

@@ -135,9 +135,9 @@ import { cn } from "@/lib/utils";
 import { fieldVariants } from "@/components/common/controls/fieldVariants";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/composables/useToast";
-import { describeLibraryPackError, useLibraryTilePacks } from "@/composables/cartographer/useLibraryTilePacks";
-import { coverageCounts, undrawnSlotIds } from "@/cartographer/packCoverage";
-import type { LibraryTilePack } from "@/cartographer/userPack.types";
+import { describeLibraryPackError, useLibraryTilePacks } from "@/cartographer/public/composables/useLibraryTilePacks";
+import { coverageCounts, undrawnSlotIds } from "@/cartographer/public/lib/packCoverage";
+import type { LibraryTilePack } from "@/cartographer/public/lib/userPack.types";
 
 const props = defineProps<{ pack: LibraryTilePack }>();
 

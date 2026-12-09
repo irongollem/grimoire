@@ -81,7 +81,7 @@ export function isGridEdgeKey(key: string): key is SourceEdgeKey {
 }
 
 /** `"x,y:N"` / `"x,y:W"` — the grid edge a door sits on, NW ownership as in
- *  `src/cartographer/edges.ts`. The type name predates #884 and still says
+ *  `src/cartographer/public/lib/edges.ts`. The type name predates #884 and still says
  *  "source" (it was, at the time, always a Cartographer publish); the
  *  *column* it types is `edge_key` now, and means "where", not "from where". */
 export type SourceEdgeKey = `${number},${number}:${"N" | "W"}`;

@@ -1,4 +1,4 @@
-import type { EditorLayer } from "@/cartographer/keymap";
+import type { EditorLayer } from "@/cartographer/public/lib/keymap";
 
 /**
  * Where a place opens: the Atlas, with that place selected.

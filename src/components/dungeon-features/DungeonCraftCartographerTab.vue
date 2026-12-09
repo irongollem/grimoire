@@ -35,7 +35,7 @@
 
 <script setup lang="ts">
 import { RouterLink, useRouter } from "vue-router";
-import { useDungeonMaps } from "@/composables/cartographer/useDungeonMaps";
+import { useDungeonMaps } from "@/cartographer/public/composables/useDungeonMaps";
 import { paintedCellCount, type DungeonMap } from "@/types/dungeonMap.types";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";

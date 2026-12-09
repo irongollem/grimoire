@@ -2,13 +2,13 @@
  * A Drawing as a Universal VTT file for another tool (#1125, frame 07 "Export for another VTT"). The picture is
  * the bake; the walls, doors and lights are what the app itself uses for sight and light, in the bake's grid units.
  */
-import type { DressingCatalog } from "@/cartographer/dressing";
-import { gatherLightSources } from "@/cartographer/drawLights";
-import { collectOcclusion } from "@/cartographer/mapOcclusion";
-import { FEET_PER_CELL } from "@/cartographer/packSchema";
+import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
+import { gatherLightSources } from "@/cartographer/public/lib/drawLights";
+import { collectOcclusion } from "@/cartographer/public/lib/mapOcclusion";
+import { FEET_PER_CELL } from "@/cartographer/public/lib/packSchema";
 import type { DungeonMapLayers } from "@/types/dungeonMap.types";
 import type { UvttDoor, UvttLight, UvttSegment, UvttWriteInput } from "@/lib/mapImport/universalVtt";
-import type { TilePackRuntime } from "@/cartographer/packLoader";
+import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
 
 export interface DrawingExportInput {
   layers: DungeonMapLayers;
