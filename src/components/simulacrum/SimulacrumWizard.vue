@@ -17,7 +17,7 @@
 
       <div v-if="sourceEntity" class="flex items-center gap-2.5">
         <div class="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
-          <img v-if="sourcePortraitUrl" :src="sourcePortraitUrl" alt="" class="h-full w-full object-cover" />
+          <img v-if="shownArt(sourcePortraitUrl)" :src="shownArt(sourcePortraitUrl)!" alt="" class="h-full w-full object-cover" />
         </div>
         <span class="text-body text-muted-foreground">{{ sourceEntity.name }}</span>
       </div>
@@ -68,6 +68,7 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useCampaignStore } from "@/stores/campaign";
 import WizardStepIndicator from "@/components/common/wizard/WizardStepIndicator.vue";
 import type { WizardStep } from "@/components/common/wizard/WizardStepIndicator.vue";
@@ -122,6 +123,7 @@ const { data: sourceEntity } = useQuery({
   enabled: () => !!sourceId,
 });
 
+const { shownArt } = useHideAiArt();
 const sourcePortraitUrl = computed(() => sourceEntity.value?.portrait_url ?? null);
 
 // ── Resume an existing mini ─────────────────────────────────────────────────

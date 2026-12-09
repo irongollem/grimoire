@@ -19,8 +19,8 @@
 
     <div class="px-3 py-2.5 flex flex-col gap-2.5">
       <img
-        v-if="meta.chest_image_url && !lowArt"
-        :src="meta.chest_image_url"
+        v-if="shownArt(meta.chest_image_url) && !lowArt"
+        :src="shownArt(meta.chest_image_url) ?? undefined"
         alt="Chest"
         class="w-full rounded object-cover max-h-40"
       />
@@ -103,6 +103,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useLowArt } from '@/composables/useLowArt';
+import { useHideAiArt } from '@/composables/ai/useHideAiArt';
 import { IconCoins, IconPackage, IconPackageOpen } from '@/lib/icons';
 import CoinAmount from '@/components/currency/CoinAmount.vue';
 import FocalImage from '@/components/common/media/FocalImage.vue';
@@ -123,6 +124,7 @@ const {
 }>();
 
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 const emit = defineEmits<{
   'claim-loot-chest': [payload: { messageId: string; atomId: string }];
 }>();

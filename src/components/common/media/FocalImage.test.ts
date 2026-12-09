@@ -13,6 +13,17 @@ vi.mock("@/lib/placeholderFocalPoints", () => ({
 }));
 
 import { getPlaceholderFocalPoint } from "@/lib/placeholderFocalPoints";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
+
+// The provenance registry read, replaced for the Hide AI art cases; the URL-to-key parser stays real.
+const provenance = vi.hoisted(() => ({ aiStems: new Set<string>(), releases: [] as (() => void)[], hold: false }));
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { bucket: string; stem: string }) => {
+    if (provenance.hold) await new Promise<void>((resolve) => provenance.releases.push(resolve));
+    return provenance.aiStems.has(`${key.bucket}/${key.stem}`) ? { model: "gpt-image-2" } : null;
+  }),
+}));
 
 const mockedGetFp = vi.mocked(getPlaceholderFocalPoint);
 
@@ -334,5 +345,79 @@ describe("FocalImage low art", () => {
     setLowArt(false);
     await flushPromises();
     expect(wrapper.find("img").exists()).toBe(true);
+  });
+});
+
+describe("FocalImage hide AI art (#1178)", () => {
+  const ai = "https://cdn.example/npc-portraits/u1/generated.webp";
+  const drawn = "https://cdn.example/npc-portraits/u1/drawn.webp";
+  const placeholder = "/assets/placeholders/npc.webp";
+  const { setHideAiArt } = useHideAiArt();
+  const mountWith = (props: Record<string, unknown>) =>
+    mount(FocalImage, {
+      props: { format: "portrait", print: true, ...props },
+      global: { stubs: { AiImageBadge: { props: ["src"], template: '<i class="ai-chip" />' }, ImageLightbox: true } },
+    });
+  const painted = (wrapper: ReturnType<typeof mountWith>) => wrapper.findAll("img").map((img) => img.attributes("src"));
+
+  beforeEach(() => {
+    forgetAiArtAnswers();
+    provenance.aiStems = new Set(["npc-portraits/u1/generated"]);
+    provenance.hold = false;
+  });
+  afterEach(() => setHideAiArt(false));
+
+  // Bug: the art paints for a frame (or the placeholder flashes over a picture that is fine)
+  // while the record is still loading.
+  it("paints nothing, not even the placeholder, while the answer is out", async () => {
+    provenance.hold = true;
+    setHideAiArt(true);
+    const wrapper = mountWith({ src: ai, placeholder });
+    await flushPromises();
+    expect(painted(wrapper)).toEqual([]);
+    // Earlier tests' images are still mounted and ask too once the switch is on: release them all.
+    for (const release of provenance.releases.splice(0)) release();
+    await flushPromises();
+    expect(painted(wrapper)).toEqual([placeholder]);
+  });
+
+  // Bug: an AI picture still paints, or its chip still shows, once its record is in.
+  it("draws an AI picture as if it had none: the placeholder, and no chip", async () => {
+    setHideAiArt(true);
+    const wrapper = mountWith({ src: ai, placeholder, aiBadge: "right" });
+    await flushPromises();
+    expect(painted(wrapper)).toEqual([placeholder]);
+    expect(wrapper.find(".ai-chip").exists()).toBe(false);
+  });
+
+  // Bug: the gate hides every stored picture, not only the AI-made ones.
+  it("paints a picture with no AI record", async () => {
+    setHideAiArt(true);
+    const wrapper = mountWith({ src: drawn, placeholder });
+    await flushPromises();
+    expect(painted(wrapper)).toEqual([drawn]);
+  });
+
+  // Bug: a hidden AI picture still opens full size in the lightbox.
+  it("does not open a hidden picture's lightbox", async () => {
+    let preloaded = 0;
+    vi.stubGlobal("Image", class { src = ""; decode() { preloaded++; return Promise.resolve(); } });
+    setHideAiArt(true);
+    const wrapper = mountWith({ src: ai, lightbox: true });
+    await flushPromises();
+    await wrapper.get("div").trigger("click");
+    await flushPromises();
+    expect(preloaded).toBe(0);
+    vi.unstubAllGlobals();
+  });
+
+  // Bug: turning the switch off leaves the picture blank until a reload.
+  it("paints the AI picture again when the switch is turned off", async () => {
+    setHideAiArt(true);
+    const wrapper = mountWith({ src: ai });
+    await flushPromises();
+    setHideAiArt(false);
+    await flushPromises();
+    expect(painted(wrapper)).toEqual([ai]);
   });
 });

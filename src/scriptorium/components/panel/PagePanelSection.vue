@@ -21,7 +21,7 @@
       <ul v-else class="flex flex-col gap-1">
         <li v-for="entry in entries" :key="entry.key">
           <AppButton variant="ghost" size="sm" block class="justify-start" :aria-label="entry.label" @click="emit('select', entry)">
-            <img v-if="entry.src" :src="entry.src" alt="" class="size-8 shrink-0 rounded-sm border border-border bg-muted object-cover" />
+            <img v-if="shownArt(entry.src)" :src="entry.src ?? undefined" alt="" class="size-8 shrink-0 rounded-sm border border-border bg-muted object-cover" />
             <span v-else class="size-8 shrink-0 rounded-sm border border-dashed border-border" aria-hidden="true" />
             <span class="text-body">{{ entry.label }}</span>
           </AppButton>
@@ -54,6 +54,10 @@ import type { PageDescription } from "@/scriptorium/lib/panel/pageInfo";
 import type { PageEntry } from "@/scriptorium/lib/panel/onThisPage";
 import type { FurnitureKind } from "@/scriptorium/types";
 import { IconAddImage } from "@/lib/icons";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
+
+// Hide AI art (#1178): the thumbnail of an AI picture is the empty dashed square, like a page entry with none.
+const { shownArt } = useHideAiArt();
 
 const { painting = false } = defineProps<{
   description: PageDescription;

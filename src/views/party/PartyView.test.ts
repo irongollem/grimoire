@@ -1,8 +1,14 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { computed, ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PartyView from "./PartyView.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
+
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { stem: string }) => (key.stem.endsWith("/ai") ? { model: "m", provider: "p" } : null)),
+}));
 
 const state = vi.hoisted(() => ({ url: null as string | null }));
 
@@ -67,5 +73,26 @@ describe("PartyView group portrait", () => {
   it("draws the picture when low art is off", () => {
     state.url = "/group.webp";
     expect(mountView().find("img").attributes("src")).toBe("/group.webp");
+  });
+
+  // Bug (#1178): an AI group portrait still painted for a viewer who hides AI art, or its frame left behind.
+  it("collapses an AI group portrait when AI art is hidden, and keeps one that is not", async () => {
+    forgetAiArtAnswers();
+    useHideAiArt().setHideAiArt(true);
+    try {
+      state.url = "https://cdn.test/npc-portraits/u/ai.webp";
+      const hidden = mountView();
+      await flushPromises();
+      expect(hidden.find("img").exists()).toBe(false);
+      expect(hidden.text()).not.toContain("No group portrait yet");
+      expect(hidden.text()).toContain("Upload");
+
+      state.url = "https://cdn.test/npc-portraits/u/drawn.webp";
+      const shown = mountView();
+      await flushPromises();
+      expect(shown.find("img").attributes("src")).toBe(state.url);
+    } finally {
+      useHideAiArt().setHideAiArt(false);
+    }
   });
 });

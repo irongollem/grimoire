@@ -39,6 +39,7 @@ Each doc covers **both DM and player perspectives**, lists exact file paths, com
 | [document-import.md](document-import.md)                 | Document Import: PDF / page-photo / pasted-text upload, AI extraction (scenes paraphrased in full, or kept as written with the own-writing tick), seven-step review wizard, per-page credit cost — DM-only, no player surface            |
 | [demo-campaign.md](demo-campaign.md)                     | Demo campaign: a published template any DM copies into their own account, quota-free; reset/remove, admin publish, the catalogue-driven copy and its template rules |
 | [young-players.md](young-players.md)                     | Parent-managed accounts for players under 16: the parent link, login-name sign-in, the three paths to a child account, every restriction layer, parent controls, graduation at 16, the Terms gate |
+| [hide-ai-art.md](hide-ai-art.md)                         | Hide AI art (#1178): the viewer switch that stops AI-made pictures painting anywhere; `useHideAiArt`'s fail-closed gate, `useHideAiPictures` for editors and pages, what each picture-made surface falls back to, what exports keep |
 | [low-art.md](low-art.md)                                 | Low art (#1179): the viewer switch that sets catalogue cards, rows and sheets for text; the FocalImage `record` gate, the ledger, the art-free card, what low art never touches |
 
 Adding or changing an AI generator? Read

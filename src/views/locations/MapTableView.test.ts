@@ -33,7 +33,22 @@ vi.mock("@/composables/encounters/useEncounterRoom", async () => {
 
 vi.mock("@/composables/locations/useLocations", () => ({ useLocation: () => ({ data: ref({ id: "s1", book_nook_id: h.nook.value, map_url: h.mapUrl.value }) }) }));
 vi.mock("@/composables/bookNook/useTableShows", () => ({ useTableShows: () => ({ tableShows: h.shows }) }));
+// The place's nook as the nook query answers it; `null` for a place whose nook has no pictures to check.
+const held = vi.hoisted(() => ({ layerSrc: null as string | null }));
+vi.mock("@/composables/bookNook/useBookNooks", () => ({
+  useBookNook: () => ({
+    data: ref({ id: "n1", still_url: null, scene: { stack: held.layerSrc ? [{ kind: "layer", id: "a", src: held.layerSrc }] : [] } }),
+  }),
+}));
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { stem: string }) =>
+    key.stem === "u/ai" ? { model: "gpt-image-2", provider: "openai", edited: false } : null,
+  ),
+}));
 
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
+import { flushPromises } from "@vue/test-utils";
 import { useAppUiStore } from "@/stores/ui/app";
 import MapTableView from "./MapTableView.vue";
 
@@ -58,6 +73,9 @@ describe("MapTableView", () => {
     h.shows.value = "map";
     h.settled.value = true;
     h.mapUrl.value = null;
+    held.layerSrc = null;
+    forgetAiArtAnswers();
+    useHideAiArt().setHideAiArt(false);
   });
 
   describe("the living picture (#1142)", () => {
@@ -72,6 +90,17 @@ describe("MapTableView", () => {
       h.thisMap.value = null;
       h.nook.value = "n1";
       expect(shown(mountView())).toEqual({ picture: true, map: false, fight: false });
+    });
+
+    // #1178. Bug: a nook with an AI layer still takes over the Table, or the Table goes black with no picture to show.
+    it("shows the plain map, not the picture, when the nook holds an AI picture and the viewer hides them", async () => {
+      useHideAiArt().setHideAiArt(true);
+      held.layerSrc = "https://cdn.test/npc-portraits/u/ai.webp";
+      h.nook.value = "n1";
+      h.shows.value = "picture";
+      const w = mountView();
+      await flushPromises();
+      expect(shown(w)).toEqual({ picture: false, map: true, fight: false });
     });
 
     // Bug: the switch has no effect when the place has a map.

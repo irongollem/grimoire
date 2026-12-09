@@ -71,7 +71,9 @@
         @dragleave.self="dragOver = false"
         @drop.prevent="onDrop"
       >
-        <img :src="imageUrl" alt="" :class="aspect === 'auto' ? 'w-full h-auto block' : 'w-full h-full object-cover'" />
+        <!-- Hide AI art (#1178): a hidden picture is an empty frame here; Change and Remove still work and the stored URL is untouched. -->
+        <img v-if="shownArt(imageUrl)" :src="shownArt(imageUrl) ?? undefined" alt="" :class="aspect === 'auto' ? 'w-full h-auto block' : 'w-full h-full object-cover'" />
+        <div v-else class="bg-muted" :class="aspect === 'auto' ? 'min-h-24' : 'size-full'" />
         <label
           v-if="!isUploading"
           :for="inputId"
@@ -82,7 +84,7 @@
         <div v-else class="absolute inset-0 bg-black/50 flex items-center justify-center">
           <span class="text-caption text-white italic">Uploading…</span>
         </div>
-        <AiImageBadge :src="imageUrl" />
+        <AiImageBadge v-if="shownArt(imageUrl)" :src="imageUrl" />
       </div>
       <button
         type="button"
@@ -112,12 +114,14 @@ import { releaseStoredUrls, type BucketId } from "@/lib/storage";
 import { ref, computed, useId, onBeforeUnmount } from "vue";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { IconAddImage } from '@/lib/icons';
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { isImageFile, pasteKeyLabel, usePasteFiles } from "@/composables/usePasteFiles";
 import AiImageBadge from "../ai/AiImageBadge.vue";
 import FocalPointPicker from "./FocalPointPicker.vue";
 
 const imageUrl = defineModel<string | null>({ required: true });
+const { shownArt } = useHideAiArt();
 const focalPoint = defineModel<{ x: number; y: number } | null>("focalPoint", { default: null });
 const {
   bucket,

@@ -22,11 +22,11 @@
 
       <!-- Holy symbol image -->
       <div
-        v-if="deity.symbol_image_url"
+        v-if="shownArt(deity.symbol_image_url)"
         class="relative aspect-square rounded-lg border border-border overflow-hidden bg-muted p-2"
       >
         <img
-          :src="deity.symbol_image_url"
+          :src="shownArt(deity.symbol_image_url) ?? undefined"
           :alt="deity.name + ' holy symbol'"
           class="w-full h-full object-contain"
         />
@@ -186,6 +186,7 @@ import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import BookmarkTab from "@/components/common/entity/BookmarkTab.vue";
 import SheetFactLine from "@/components/common/entity/SheetFactLine.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { alignmentAbbreviation } from "@/types/deity.types";
 
 const props = defineProps<{
@@ -193,6 +194,7 @@ const props = defineProps<{
 }>();
 
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 const alignmentTab = computed(() => alignmentAbbreviation(props.deity.alignment));
 const pantheonName = computed(() => props.deity.pantheon?.name ?? null);
 

@@ -12,9 +12,9 @@
 
     <!-- The still is the card; the nook is mounted only while the pointer or focus is on it, so a page of nooks costs nothing until looked at. -->
     <div class="relative aspect-video shrink-0 overflow-hidden bg-muted">
-      <BookNookPlayer v-if="active" :scene="nook.scene" :still="nook.still_url" screen="wide" />
+      <BookNookPlayer v-if="active && shown" :scene="nook.scene" :still="nook.still_url" screen="wide" />
       <img
-        v-else-if="nook.still_url"
+        v-else-if="shown && nook.still_url"
         :src="nook.still_url"
         :alt="nook.title"
         loading="lazy"
@@ -49,6 +49,7 @@ import BookNookPlayer from "@/components/bookNook/BookNookPlayer.vue";
 import ShowNookAtPlaceDialog from "@/components/bookNook/ShowNookAtPlaceDialog.vue";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import type { OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
+import { useShownNook } from "@/composables/bookNook/useShownNook";
 import { useDeleteBookNook } from "@/composables/bookNook/useBookNooks";
 import { useShowNookAtPlace } from "@/composables/bookNook/useShowNookAtPlace";
 import { useToast } from "@/composables/useToast";
@@ -74,6 +75,8 @@ const { mutateAsync: showAt } = useShowNookAtPlace();
 const toast = useToast();
 
 const active = ref(false);
+// Hide AI art (#1178): a nook with an AI picture in it shows the empty card, as a nook with no still does.
+const shown = useShownNook(() => nook);
 const { confirm } = useConfirm();
 const { mutateAsync: deleteNook } = useDeleteBookNook();
 

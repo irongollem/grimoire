@@ -3,8 +3,9 @@
     <div class="pointer-events-none absolute inset-0" :style="{ transform: shiftTransform(picture.shift) }">
       <div class="absolute top-0 h-full overflow-hidden" :style="styles.window">
         <img
+          v-if="shownArt(picture.url)"
           v-show="!failed"
-          :src="picture.url"
+          :src="shownArt(picture.url)!"
           :alt="alt"
           draggable="false"
           decoding="async"
@@ -26,6 +27,7 @@
  * cell's drift correction.
  */
 import { computed, ref, watch } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { pictureStyles, shiftTransform, type DollPicture } from "@/lib/paperDoll/dollStack";
 
 const { picture, alt } = defineProps<{
@@ -34,6 +36,7 @@ const { picture, alt } = defineProps<{
   alt: string;
 }>();
 
+const { shownArt } = useHideAiArt();
 const styles = computed(() => pictureStyles(picture));
 
 // A sheet that fails to load (the template art not yet published, a CDN miss)

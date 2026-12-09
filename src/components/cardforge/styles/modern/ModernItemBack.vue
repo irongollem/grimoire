@@ -36,6 +36,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { Item } from "@/types/item.types";
 import { extractTiptapText } from "@/lib/utils";
 import ModernShell from "./ModernShell.vue";
@@ -45,7 +46,10 @@ import { useItemCardData } from "@/composables/cardforge/useItemCardData";
 
 const { data } = defineProps<{ data: Item; tarot?: boolean }>();
 
-const { portrait, metaRows, damageTypes } = useItemCardData(() => data);
+const { portrait: storedPortrait, metaRows, damageTypes } = useItemCardData(() => data);
+// Hide AI art (#1178): on screen a hidden picture leaves the card as one with no art. (An export made while the switch is on loses it too.)
+const { shownArt } = useHideAiArt();
+const portrait = computed(() => shownArt(storedPortrait.value));
 const artFade = computed(() => ({
   backgroundImage: "url('" + (portrait.value ?? "") + "')",
 }));

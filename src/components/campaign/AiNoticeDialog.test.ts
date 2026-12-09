@@ -3,6 +3,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AiNoticeDialog from "./AiNoticeDialog.vue";
 import { AI_USE_NOTICE_VERSION } from "@/lib/legal";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 
 const acknowledge = vi.fn();
 vi.mock("@/composables/ai/useAiAcknowledgements", () => ({
@@ -34,6 +35,8 @@ function button(wrapper: ReturnType<typeof render>, label: string) {
 }
 
 beforeEach(() => {
+  useHideAiArt().setHideAiArt(false);
+  localStorage.removeItem("grimoire_hide_ai_art");
   acknowledge.mockReset();
   acknowledge.mockResolvedValue(undefined);
 });
@@ -65,5 +68,23 @@ describe("AiNoticeDialog plain notice", () => {
     await flushPromises();
     expect(acknowledge).not.toHaveBeenCalled();
     expect(wrapper.emitted("cancel")).toHaveLength(1);
+  });
+});
+
+describe("AiNoticeDialog chooser: Hide AI art (#1178)", () => {
+  const toggle = (wrapper: ReturnType<typeof render>) => wrapper.find('[aria-label="Hide AI art"]');
+
+  // Bug: the chooser opens with AI pictures already hidden for a viewer who never asked for it.
+  it("offers the switch off by default", () => {
+    const wrapper = render("choose");
+    expect(toggle(wrapper).attributes("aria-checked")).toBe("false");
+  });
+
+  // Bug: the toggle is shown but changes nothing, or only a copy of the setting.
+  it("turns the viewer's own switch on, whichever way they answer for the campaign", async () => {
+    const wrapper = render("choose");
+    await toggle(wrapper).trigger("click");
+    await button(wrapper, "Keep AI off").trigger("click");
+    expect(useHideAiArt().hideAiArt.value).toBe(true);
   });
 });

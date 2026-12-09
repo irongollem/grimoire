@@ -1,4 +1,5 @@
 import { computed, onMounted, ref, watch, type Ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { BASE_TILE_SIZE, FEET_PER_CELL } from "@/cartographer/packSchema";
 import type { MapRenderReferenceImage } from "@/cartographer/renderMap";
 import type { EditorLayer } from "@/cartographer/keymap";
@@ -86,8 +87,10 @@ export interface WorkbenchPicture {
  */
 export function useReferencePicture(picture: Ref<WorkbenchPicture | null | undefined>, activeLayer: Ref<EditorLayer>) {
   const referenceImageEl = ref<HTMLImageElement | null>(null);
+  // Hide AI art (#1178): an AI-made Picture is never loaded, so the drawing renders over the bare grid.
+  const { shownArt } = useHideAiArt();
   watch(
-    () => picture.value?.url ?? null,
+    () => shownArt(picture.value?.url),
     (url) => {
       referenceImageEl.value = null;
       if (!url) return;

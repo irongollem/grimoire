@@ -6,14 +6,14 @@
       <!-- Stylized result, or the source portrait before the first roll -->
       <div class="aspect-square w-full max-w-xs mx-auto overflow-hidden rounded-lg border border-border bg-muted">
         <img
-          v-if="stylizedUrl"
-          :src="stylizedUrl"
+          v-if="shownArt(stylizedUrl)"
+          :src="shownArt(stylizedUrl)!"
           alt="Stylized render"
           class="h-full w-full object-cover"
         />
         <img
-          v-else-if="sourcePortraitUrl"
-          :src="sourcePortraitUrl"
+          v-else-if="shownArt(sourcePortraitUrl)"
+          :src="shownArt(sourcePortraitUrl)!"
           alt="Source portrait"
           class="h-full w-full object-cover"
         />
@@ -77,6 +77,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
 import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 import { useCampaignStore } from "@/stores/campaign";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
 import { useMiniForge } from "@/ai/useMiniForge";
@@ -99,6 +100,7 @@ const emit = defineEmits<{
 }>();
 
 const campaign = useCampaignStore();
+const { shownArt } = useHideAiArt();
 const { costOf } = useAiCredits();
 const { requireCredits } = useOutOfCredits();
 const { stylize, waitForStylize, isStylizing } = useMiniForge();

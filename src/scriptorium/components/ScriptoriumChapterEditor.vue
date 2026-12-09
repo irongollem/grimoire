@@ -159,6 +159,7 @@ import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
 import { useAutosave, type AutosaveStatus } from "@/composables/useAutosave";
 import { useSaveChapter } from "@/scriptorium/composables/useScriptoriumChapters";
 import { usePictureEditing } from "@/scriptorium/composables/usePictureEditing";
+import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
 import { usePaintQuotaRefresh } from "@/scriptorium/composables/usePaintQuotaRefresh";
 import { countWords } from "@/scriptorium/lib/chapterTitle";
 import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
@@ -246,6 +247,8 @@ const sheetScale = ref(1);
 const sheetHeight = ref(0);
 const scrollRef = ref<HTMLElement | null>(null);
 const sheetRef = ref<HTMLElement | null>(null);
+// Hide AI art (#1178): an AI picture collapses on the page being written, never in the document.
+useHideAiPictures(() => sheetRef.value, { wrapper: ".sc-img-wrap" });
 // --sc-sheet-scale is read by later waves (a drag measured on screen needs it).
 const sheetStyle = computed(() => ({
   ...pageGeometryCssVars(geometry.value),

@@ -7,19 +7,26 @@
 // key, or reverting to Array.find — doesn't silently reintroduce the
 // "drag one token, redraw all N" thrash.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { mount } from "@vue/test-utils";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 
 const beastArt = vi.hoisted(() => ({ byId: new Map<string, { image_url: string | null }>() }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: { value: beastArt.byId } }),
 }));
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { bucket: string; stem: string }) =>
+    key.stem === "u/ai" ? { model: "gpt-image-2", provider: "openai", edited: false } : null,
+  ),
+}));
 vi.mock("@/lib/tokenRenderer", () => ({
   drawToken: vi.fn(() => Promise.resolve()),
 }));
 
 import { drawToken } from "@/lib/tokenRenderer";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 import BattleMapTokenLayer from "./BattleMapTokenLayer.vue";
 import type { RunCombatant, FactionDef } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
@@ -547,5 +554,36 @@ describe("BattleMapTokenLayer and the Hide action", () => {
     const wrapper = mount(BattleMapTokenLayer, { props: { ...baseProps(), combatants: [hiding("lurker", { conditions: [{ name: "Hidden" }] })] } });
     await nextTick();
     expect(wrapper.get(".token-hidden-mark").attributes("title")).toBe("Hidden");
+  });
+});
+
+describe("BattleMapTokenLayer and Hide AI art (#1178)", () => {
+  const AI = "https://cdn.test/npc-portraits/u/ai.webp";
+  const HUMAN = "https://cdn.test/npc-portraits/u/drawn.webp";
+  const { setHideAiArt } = useHideAiArt();
+  beforeEach(() => forgetAiArtAnswers());
+  afterEach(() => setHideAiArt(false));
+
+  function lastImageUrl(): string | null {
+    const last = drawTokenMock.mock.calls.at(-1);
+    return last ? (last[1] as unknown as { imageUrl: string | null }).imageUrl : null;
+  }
+
+  // Bug caught: an AI portrait drawn on the token, or drawn for a frame before its answer lands.
+  it("draws the no-picture token for an AI portrait and keeps a human one", async () => {
+    setHideAiArt(true);
+    const props = baseProps();
+    mount(BattleMapTokenLayer, { props: { ...props, combatants: [{ ...props.combatants[0], portrait_url: AI }] } });
+    await nextTick();
+    await flushPromises();
+    await nextTick();
+    expect(drawTokenMock.mock.calls.every((c) => (c[1] as unknown as { imageUrl: string | null }).imageUrl === null)).toBe(true);
+    drawTokenMock.mockClear();
+    mount(BattleMapTokenLayer, { props: { ...props, combatants: [{ ...props.combatants[1], portrait_url: HUMAN }] } });
+    await nextTick();
+    await flushPromises();
+    await nextTick();
+    await nextTick();
+    expect(lastImageUrl()).toBe(HUMAN);
   });
 });

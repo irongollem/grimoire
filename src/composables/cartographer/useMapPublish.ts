@@ -352,13 +352,16 @@ export function useMapPublish(opts: {
           : null;
       const user = getCurrentUser();
       if (!user) throw new Error("Not authenticated");
+      // Named before the uploads start, so all three go up at once rather than after a hash each.
+      const standName = await contentAddressedName(standBlob);
+      const standLiveName = standLiveBlob ? await contentAddressedName(standLiveBlob) : null;
       const uploads = await Promise.allSettled([
         uploadToBucket({ bucket: "locationImages", blob: groundBlob, userId: user.id, contentType: "image/webp" }),
         uploadToBucket({
           bucket: "locationImages",
           blob: standBlob,
           userId: user.id,
-          path: `${user.id}/${await contentAddressedName(standBlob)}-stand.webp`,
+          path: `${user.id}/${standName}-stand.webp`,
           contentAddressed: true,
           contentType: "image/webp",
         }),
@@ -367,7 +370,7 @@ export function useMapPublish(opts: {
               bucket: "locationImages",
               blob: standLiveBlob,
               userId: user.id,
-              path: `${user.id}/${await contentAddressedName(standLiveBlob)}-stand-live.webp`,
+              path: `${user.id}/${standLiveName}-stand-live.webp`,
               contentAddressed: true,
               contentType: "image/webp",
             })

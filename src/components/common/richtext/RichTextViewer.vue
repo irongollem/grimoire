@@ -31,6 +31,7 @@ import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { parseStoredContent, renderStoredDoc } from "@/lib/tiptap/viewerRender";
 import { secretIdsIn } from "@/lib/tiptap/secretIds";
 import { useLensAudience, useSecretDisclosures } from "@/lib/tiptap/secretDisclosures";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { usePendingImageDocResolver } from "@/composables/usePendingImageResolver";
 
 // Rendered straight from the stored JSON, with no Tiptap editor. This
@@ -55,9 +56,11 @@ const disclosedLabels = useSecretDisclosures(() => holdsSecrets.value);
 // A lens pair (#1115) shows both halves to the DM and only the Bright half to
 // anyone else, by role: DefaultLayout provides the labels to every role.
 const audience = useLensAudience();
+const { shownArt } = useHideAiArt();
 const RenderedDoc = () =>
   renderStoredDoc(doc.value, {
     audience: audience.value,
+    shownArt,
     ...(disclosedLabels && holdsSecrets.value ? { secretLabels: disclosedLabels.value } : {}),
   });
 

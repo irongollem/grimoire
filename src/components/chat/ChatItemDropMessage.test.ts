@@ -1,6 +1,15 @@
 import { useLowArt } from "@/composables/useLowArt";
-import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AiProvenance } from "@edge-shared/provenance/types.ts";
+// Only the registry read is replaced: the URL-to-key parser stays real.
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { bucket: string; stem: string }) =>
+    key.stem === "u/ai" ? ({ model: "gpt-image-2", provider: "openai", edited: false } as unknown as AiProvenance) : null),
+}));
+
 import ChatItemDropMessage from "./ChatItemDropMessage.vue";
 import type { ItemDropClaim, ItemDropMetadata } from "@/types/chat.types";
 
@@ -119,5 +128,28 @@ describe("ChatItemDropMessage details of an unidentified drop", () => {
   it("offers details of an identified drop, and of one that says nothing about it", () => {
     expect(button(mountCard(thrown(true)), "Show Details")).toBeDefined();
     expect(button(mountCard(thrown(undefined)), "Show Details")).toBeDefined();
+  });
+});
+
+describe("ChatItemDropMessage hide AI art (#1178)", () => {
+  const AI = "https://cdn.test/npc-portraits/u/ai.webp";
+  const DRAWN = "https://cdn.test/npc-portraits/u/drawn.webp";
+  beforeEach(() => forgetAiArtAnswers());
+  afterEach(() => useHideAiArt().setHideAiArt(false));
+
+  it("paints no picture for an AI-made one, the same as a drop with none, and still paints a drawn one", async () => {
+    useHideAiArt().setHideAiArt(true);
+    const ai = mountCard(meta({ image_url: AI }));
+    const drawn = mountCard(meta({ image_url: DRAWN }));
+    // Still asking: fail closed, nothing is painted yet.
+    expect(ai.find("img").exists()).toBe(false);
+    expect(drawn.find("img").exists()).toBe(false);
+    await flushPromises();
+    expect(ai.find("img").exists()).toBe(false);
+    expect(drawn.find("img").attributes("src")).toBe(DRAWN);
+  });
+
+  it("paints an AI-made picture while the switch is off", () => {
+    expect(mountCard(meta({ image_url: AI })).find("img").attributes("src")).toBe(AI);
   });
 });

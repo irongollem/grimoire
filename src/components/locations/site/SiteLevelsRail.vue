@@ -15,12 +15,12 @@
       @click="$emit('select', level.id)"
     >
       <div class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
-        <img v-if="level.thumbnailUrl" :src="level.thumbnailUrl" alt="" class="h-full w-full object-cover" />
+        <img v-if="shownArt(level.thumbnailUrl)" :src="shownArt(level.thumbnailUrl)!" alt="" class="h-full w-full object-cover" />
         <!-- A Drawing's walls, doors and props are its standing half, a second
              bake of the same size: drawn over the ground in the same box. -->
         <img
-          v-if="level.thumbnailUrl && level.thumbnailStandUrl"
-          :src="level.thumbnailStandUrl"
+          v-if="shownArt(level.thumbnailUrl) && shownArt(level.thumbnailStandUrl)"
+          :src="shownArt(level.thumbnailStandUrl)!"
           alt=""
           class="absolute inset-0 h-full w-full object-cover"
         />
@@ -50,6 +50,7 @@
  * component has no business holding.
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { IconAdd, IconGrid } from "@/lib/icons";
 
 export interface SiteLevelSummary {
@@ -69,6 +70,9 @@ export interface SiteLevelSummary {
   clearedCount: number;
   exploredCount: number;
 }
+
+// Hide AI art (#1178): an AI-made level picture leaves its thumbnail empty; the glyph below stands in.
+const { shownArt } = useHideAiArt();
 
 const { levels } = defineProps<{
   /** Already in display order (`compareSiblings`). */

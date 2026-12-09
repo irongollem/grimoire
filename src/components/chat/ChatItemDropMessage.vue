@@ -16,8 +16,8 @@
     <div class="px-3 py-2.5">
       <!-- Optional art object image -->
       <img
-        v-if="meta.image_url && !lowArt"
-        :src="meta.image_url"
+        v-if="shownArt(meta.image_url) && !lowArt"
+        :src="shownArt(meta.image_url) ?? undefined"
         alt=""
         class="w-full rounded mb-2 object-cover max-h-40"
       />
@@ -194,6 +194,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useLowArt } from '@/composables/useLowArt';
+import { useHideAiArt } from '@/composables/ai/useHideAiArt';
 import { IconChevronDown, IconLoot } from '@/lib/icons';
 import ChatItemDropDetails from '@/components/chat/ChatItemDropDetails.vue';
 import ChatLootRollPanel from '@/components/chat/ChatLootRollPanel.vue';
@@ -226,6 +227,7 @@ const {
 }>();
 
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 
 /** The catalogue entry behind the drop, on its base when it has one: a vault uuid or a shared library id. */
 const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library_item_id: meta.library_item_id ?? null, base_library_item_id: meta.base_library_item_id ?? null }));

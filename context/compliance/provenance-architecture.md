@@ -168,6 +168,8 @@ its registry row; it hides the label on that viewer's screen only. (Library
 art recorded by the one-off library backfill below has a registry row but
 no mark in its bytes, since it was made before marking began.) With it off, `AiImageBadge` also skips the registry lookup.
 
+**Each viewer can also hide AI-made pictures altogether** (Hide AI art, #1178, `useHideAiArt`, off by default; same section). It reads the same registry by URL, so it hides exactly what the badge would label, and like the label switch it changes nothing in storage. See `context/features/hide-ai-art.md`.
+
 **Canonical library art** was made by Dungeon Grimoire with OpenAI's image
 models, mostly before marking began, so its bytes carry no packet.
 A one-off backfill (its flag has since been removed from

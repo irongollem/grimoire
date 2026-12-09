@@ -99,6 +99,7 @@ import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
 import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
 import { activeThemeId, darkTwinStyle } from "@/lib/themeRuntime";
 import { spreadCount, spreadPages } from "@/scriptorium/lib/spreads";
+import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
 import type { BookChapterInput, BookLayoutResult, BookLayoutSettings } from "@/scriptorium/lib/bookLayout/types";
 import type {
   PageFurnitureItem,
@@ -160,6 +161,8 @@ const spread = ref(0);
 const containerRef = ref<HTMLElement | null>(null);
 const hostRef = ref<HTMLElement | null>(null);
 const hostEl = computed(() => hostRef.value);
+// Hide AI art (#1178): only where the book is looked at. The off-screen host measures the print layout and keeps every picture.
+useHideAiPictures(() => (reading ? hostRef.value : null), { wrapper: ".sc-img-wrap" });
 
 const pageBox = computed(() => EDITOR_PAGE_DIMENSIONS_PX[settings.pageSize]);
 

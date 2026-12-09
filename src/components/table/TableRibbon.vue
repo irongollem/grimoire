@@ -8,7 +8,7 @@
       :data-testid="c.instance_id === activeInstanceId ? 'table-ribbon-current' : 'table-ribbon-entry'"
     >
       <span class="face" :style="{ borderColor: ringOf(c) }">
-        <img v-if="c.portrait_url" :src="c.portrait_url" alt="" class="h-full w-full object-cover" />
+        <img v-if="shownArt(c.portrait_url)" :src="shownArt(c.portrait_url)!" alt="" class="h-full w-full object-cover" />
         <template v-else>{{ c.name.slice(0, 1).toUpperCase() }}</template>
       </span>
       <span class="name">{{ c.name }}</span>
@@ -17,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { DEFAULT_FACTIONS, type FactionColor, type RunCombatant } from "@/types/encounter.types";
 
 /** The initiative order across the top of the Table screen (#1125 frame 13): portraits ringed in their faction's colour. */
@@ -25,6 +26,8 @@ const { order, factions, activeInstanceId = null } = defineProps<{
   factions: readonly FactionColor[];
   activeInstanceId?: string | null;
 }>();
+
+const { shownArt } = useHideAiArt();
 
 function ringOf(c: RunCombatant): string {
   const list = factions.length ? factions : DEFAULT_FACTIONS;

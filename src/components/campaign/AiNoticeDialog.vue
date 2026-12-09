@@ -29,6 +29,17 @@
         Review this campaign's AI settings
         <IconExternalLink class="h-3 w-3" />
       </RouterLink>
+      <!-- Hide AI art (#1178) where AI is first raised: a viewer who does not want to look at AI pictures says so
+           here, whichever way they answer for the campaign. The same per-device switch as the Pictures setting,
+           so it starts off and shows what this viewer already chose. -->
+      <SettingsToggleRow
+        v-if="mode === 'choose'"
+        class="mt-1 border-t border-border pt-3"
+        label="Hide AI art"
+        description="Hide AI-made pictures. They are hidden on your screen only."
+        :model-value="hideAiArt"
+        @update:model-value="setHideAiArt($event)"
+      />
       <p
         v-if="saveError"
         role="alert"
@@ -58,6 +69,8 @@ import { IconInfo, IconExternalLink } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
+import SettingsToggleRow from "@/components/common/settings/SettingsToggleRow.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useAiAcknowledgements, type AiAcknowledgementKind } from "@/composables/ai/useAiAcknowledgements";
 import { AI_USE_NOTICE_VERSION, AI_LIKENESS_NOTICE_VERSION, AI_PRO_REOFFER_NOTICE_VERSION } from "@/lib/legal";
 
@@ -93,6 +106,7 @@ const emit = defineEmits<{
 }>();
 
 const { acknowledge } = useAiAcknowledgements();
+const { hideAiArt, setHideAiArt } = useHideAiArt();
 const isSaving = ref(false);
 const saveError = ref("");
 let saveAttempt = 0;

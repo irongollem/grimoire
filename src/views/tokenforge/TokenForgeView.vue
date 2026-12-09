@@ -180,6 +180,7 @@ import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { drawToken, renderMysteryBack, type TokenEntity, type TokenFigure } from "@/lib/tokenRenderer";
 import { useDollArt } from "@/composables/party/useDollArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { dollTokenFigure } from "@/lib/paperDoll/dollTokenFigure";
 import { resolveTokenArt } from "@/lib/battlemap/tokenArt";
 import CoinFace from "@/components/mint/CoinFace.vue";
@@ -600,6 +601,17 @@ const renderEntity = computed<TokenEntity | null>(() => {
   return { ...entity, imageFit: "cover" };
 });
 
+/** What the on-screen preview draws (#1178): the same entity with any AI-made or still-unchecked picture
+ *  taken off, so it draws the token of a creature without art. Export and print draw `renderEntity`
+ *  itself; the switch hides pictures on this viewer's screen only. */
+const { shownArt } = useHideAiArt();
+const previewEntity = computed<TokenEntity | null>(() => {
+  const entity = renderEntity.value;
+  if (!entity) return null;
+  const figure = entity.figure && shownArt(entity.figure.url) ? entity.figure : undefined;
+  return { ...entity, imageUrl: shownArt(entity.imageUrl), figure };
+});
+
 // ── Settings ──────────────────────────────────────────────────────────────────
 
 const settings = ref({
@@ -623,7 +635,7 @@ function currentRenderOpts() {
 
 async function renderToken() {
   const canvas = tokenCanvas.value;
-  const entity = renderEntity.value;
+  const entity = previewEntity.value;
   if (!canvas || !entity) return;
   activeRender?.abort();
   const controller = new AbortController();
@@ -632,7 +644,7 @@ async function renderToken() {
 }
 
 watch(
-  [renderEntity, settings],
+  [previewEntity, settings],
   async () => { await nextTick(); await renderToken(); },
   { deep: true, immediate: true },
 );
@@ -640,13 +652,11 @@ watch(
 // ── Export ────────────────────────────────────────────────────────────────────
 
 async function getExportCanvas(): Promise<HTMLCanvasElement | null> {
-  const canvas = tokenCanvas.value;
   const entity = renderEntity.value;
-  if (!canvas || !entity) return null;
+  if (!entity) return null;
 
+  // Always a fresh canvas from the whole entity: the preview canvas may have a hidden picture taken off it.
   const exportSize = settings.value.exportSize;
-  if (exportSize === CANVAS_SIZE) return canvas;
-
   const tmp = document.createElement("canvas");
   tmp.width  = exportSize;
   tmp.height = exportSize;

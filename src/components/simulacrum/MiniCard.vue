@@ -8,8 +8,8 @@
       @click="previewOpen = true"
     >
       <img
-        v-if="thumbSrc"
-        :src="thumbSrc"
+        v-if="shownArt(thumbSrc)"
+        :src="shownArt(thumbSrc)!"
         :alt="mini.label ?? 'Mini'"
         class="h-full w-full object-cover"
       />
@@ -48,6 +48,7 @@ import { ref } from "vue";
 import VitruvianIcon from "@/components/common/media/VitruvianIcon.vue";
 import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
 import MiniControls from "@/components/simulacrum/MiniControls.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useMiniFiles } from "@/composables/simulacrum/useMiniFiles";
 import { MINI_FORMAT_LABELS, MINI_STATUS_LABELS } from "@/types/mini.types";
 import type { Mini } from "@/types/mini.types";
@@ -60,5 +61,6 @@ const FORMAT_BADGE_CLASSES: Record<Mini["format"], string> = {
 };
 
 const previewOpen = ref(false);
+const { shownArt } = useHideAiArt();
 const { thumbSrc, canPreview } = useMiniFiles(() => mini);
 </script>

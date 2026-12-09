@@ -38,7 +38,7 @@
                   :disabled="!!working || cutouts.busy.value"
                   @click="onStock(part)"
                 >
-                  <img :src="part.image_url ?? ''" alt="" draggable="false" class="size-full object-contain" />
+                  <img v-if="shownArt(part.image_url)" :src="shownArt(part.image_url)!" alt="" draggable="false" class="size-full object-contain" />
                 </AppButton>
               </div>
             </div>
@@ -123,6 +123,7 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import { useNookPartCost, useNookPartGeneration } from "@/ai/useNookPartGeneration";
 import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useAddCutout } from "@/composables/bookNook/useAddCutout";
 import { useLibraryNookParts } from "@/composables/bookNook/useLibraryNookParts";
 import { useToast } from "@/composables/useToast";
@@ -176,6 +177,7 @@ const aiEnabled = computed(() => campaign.isAiEnabled);
 const { requireCredits } = useOutOfCredits();
 const { picture } = useNookPartCost();
 const generation = useNookPartGeneration();
+const { shownArt } = useHideAiArt();
 const parts = useLibraryNookParts();
 const cutouts = useAddCutout({
   nookId: () => nookId,

@@ -22,7 +22,7 @@
       reasonable placement to start from rather than nothing at all.
     -->
     <video
-      v-if="showsUnderlyingPicture && playsVideo"
+      v-if="showsPicture && playsVideo"
       :src="media.url.value ?? undefined"
       class="pointer-events-none rounded-lg absolute"
       :style="underlyingPictureStyle"
@@ -34,7 +34,7 @@
       @loadedmetadata="onPictureMeta"
     />
     <img
-      v-else-if="showsUnderlyingPicture"
+      v-else-if="showsPicture"
       :src="pictureSrc"
       class="pointer-events-none rounded-lg absolute"
       :style="underlyingPictureStyle"
@@ -85,8 +85,8 @@
       map it is not cut between the two.)
     -->
     <img
-      v-if="stack.primary?.kind === 'drawing' && stack.standing"
-      :src="stack.standing.url"
+      v-if="stack.primary?.kind === 'drawing' && stack.standing && shownStanding"
+      :src="shownStanding ?? undefined"
       class="pointer-events-none rounded-lg absolute inset-0 h-full w-full"
       :style="primaryStyle"
       draggable="false"
@@ -129,6 +129,7 @@
 import { computed, ref, useId, watch } from "vue";
 import type { CSSProperties } from "vue";
 import { MAP_IMAGE_COMPACT_SIZING, MAP_IMAGE_SIZING } from "@/lib/locations/mapZoom";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useLocalMapMedia } from "@/composables/locations/useLocalMapMedia";
 import { prefersReducedMotion } from "@/lib/motion";
 import { placePicture } from "@/lib/locations/mapStack";
@@ -174,6 +175,15 @@ const primarySrc = computed(() => (primaryIsPicture.value && playsAnimated.value
 
 const showsUnderlyingPicture = computed(() => stack.primary?.kind === "drawing" && !!stack.picture);
 
+// Hide AI art (#1178). The primary layer's natural box IS the frame, so a hidden primary keeps its box (the image
+// still loads to measure it, like the hidden loaders elsewhere) and only stops painting: `visibility: hidden`, the
+// way the layer bar already hides it. The Picture under a Drawing and the standing half have no box to keep and
+// are left out. The overlay (pins, grid) draws over an empty frame, like a map with no picture.
+const { shownArt } = useHideAiArt();
+const showsPicture = computed(() => showsUnderlyingPicture.value && shownArt(stack.picture?.url) !== null);
+const shownStanding = computed(() => shownArt(stack.standing?.url));
+const primaryArtShown = computed(() => shownArt(stack.primary?.url) !== null);
+
 const primaryNatural = ref<{ w: number; h: number } | null>(null);
 const pictureNatural = ref<{ w: number; h: number } | null>(null);
 
@@ -207,7 +217,7 @@ const underlyingPictureStyle = computed<CSSProperties>(() => {
 });
 
 const primaryStyle = computed<CSSProperties>(() => {
-  const shown = stack.primary?.kind === "picture" ? visible.picture : visible.drawing;
+  const shown = (stack.primary?.kind === "picture" ? visible.picture : visible.drawing) && primaryArtShown.value;
   return { visibility: shown ? undefined : "hidden" };
 });
 

@@ -1,7 +1,7 @@
 <template>
   <div class="relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-black" data-testid="table-plain-map">
     <div v-if="layer" class="relative" :style="frameStyle" data-testid="plain-map-frame">
-      <img :src="layer.url" class="absolute inset-0 h-full w-full" alt="Map" draggable="false" @load="onLoad" />
+      <img v-if="shownUrl" :src="shownUrl" class="absolute inset-0 h-full w-full" alt="Map" draggable="false" @load="onLoad" />
       <div
         v-for="pin in pins"
         :key="pin.child_location_id"
@@ -27,6 +27,7 @@
 import { computed, ref } from "vue";
 import PlaceArrivalTitle from "@/components/table/PlaceArrivalTitle.vue";
 import { useLocation } from "@/composables/locations/useLocations";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { buildMapStack } from "@/lib/locations/mapStack";
 
 const props = defineProps<{ placeId: string }>();
@@ -34,6 +35,9 @@ const props = defineProps<{ placeId: string }>();
 const placeId = computed(() => props.placeId);
 const { data: place } = useLocation(placeId);
 const layer = computed(() => buildMapStack(place.value).primary);
+// Hide AI art (#1178): an AI-made picture is left off and the pins sit on the bare table, like a place with no picture.
+const { shownArt } = useHideAiArt();
+const shownUrl = computed(() => shownArt(layer.value?.url));
 const pins = computed(() => (place.value?.map_pins ?? []).filter((p) => p.visible_to_players));
 
 const ratio = ref<number | null>(null);

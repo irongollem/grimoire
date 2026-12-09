@@ -26,8 +26,8 @@
           @click="fileInput?.click()"
         >
           <img
-            v-if="form.symbol_image_url"
-            :src="form.symbol_image_url"
+            v-if="shownArt(form.symbol_image_url)"
+            :src="shownArt(form.symbol_image_url) ?? undefined"
             alt="Holy symbol"
             class="w-full h-full object-contain p-2"
           />
@@ -197,6 +197,7 @@ import { IconSun } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { useToast } from "@/composables/useToast";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { useCreateDeity, useUpdateDeity, useDeleteDeity, useAllPantheons } from "@/composables/deities/useDeities";
 import { CLERIC_DOMAINS, DEITY_ALIGNMENTS, type Deity } from "@/types/deity.types";
@@ -366,6 +367,8 @@ async function handleDelete() {
 }
 
 const { upload: uploadSymbol } = useImageUpload("pantheon-emblems");
+// Hide AI art (#1178): an AI symbol previews as no symbol; the stored URL, Change and Remove are untouched.
+const { shownArt } = useHideAiArt();
 
 async function onFileSelected(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0];

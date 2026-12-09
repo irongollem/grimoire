@@ -13,6 +13,7 @@
 import { computed } from "vue";
 import BookNookPlayer from "@/components/bookNook/BookNookPlayer.vue";
 import PlaceArrivalTitle from "@/components/table/PlaceArrivalTitle.vue";
+import { useShownNook } from "@/composables/bookNook/useShownNook";
 import { useBookNook } from "@/composables/bookNook/useBookNooks";
 import { useLocation } from "@/composables/locations/useLocations";
 
@@ -20,5 +21,6 @@ const props = defineProps<{ placeId: string }>();
 
 const placeId = computed(() => props.placeId);
 const { data: place } = useLocation(placeId);
-const { data: nook } = useBookNook(computed(() => place.value?.book_nook_id ?? null));
+const { data: held } = useBookNook(computed(() => place.value?.book_nook_id ?? null));
+const nook = useShownNook(held);
 </script>

@@ -46,6 +46,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { Npc } from "@/types/npc.types";
 import ModernShell from "./ModernShell.vue";
 import FitText, { type FitEntry } from "../../FitText.vue";
@@ -55,7 +56,7 @@ import { useNpcCardData } from "@/composables/cardforge/useNpcCardData";
 
 const { data, tarot } = defineProps<{ data: Npc; tarot?: boolean }>();
 
-const { portrait, abilities, statRows, entries, flavor } = useNpcCardData(
+const { portrait: storedPortrait, abilities, statRows, entries, flavor } = useNpcCardData(
   () => data,
   () => tarot,
 );
@@ -63,6 +64,9 @@ const { portrait, abilities, statRows, entries, flavor } = useNpcCardData(
 const entryList = computed<FitEntry[]>(() =>
   entries.value.map((e) => ({ name: e.name, text: e.description, key: e.name })),
 );
+// Hide AI art (#1178): on screen a hidden picture leaves the card as one with no art. (An export made while the switch is on loses it too.)
+const { shownArt } = useHideAiArt();
+const portrait = computed(() => shownArt(storedPortrait.value));
 const artFade = computed(() => ({
   backgroundImage: "url('" + (portrait.value ?? "") + "')",
 }));

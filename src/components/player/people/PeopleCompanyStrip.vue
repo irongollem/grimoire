@@ -18,10 +18,10 @@
       class="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-2 md:mx-0 md:grid md:overflow-visible md:p-0"
       :class="spread ? 'md:grid-cols-[repeat(auto-fit,minmax(5.5rem,10rem))] md:gap-4' : 'md:grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]'"
     >
-      <li v-if="groupPortraitUrl && !lowArt" class="shrink-0 snap-start md:col-span-2">
+      <li v-if="shownGroupPortrait && !lowArt" class="shrink-0 snap-start md:col-span-2">
         <button type="button" class="group flex w-32 flex-col gap-1 text-left md:w-full" @click="emit('openGroup')">
           <span class="relative block h-19 overflow-hidden rounded-sm border border-border bg-muted" :class="plateHeight">
-            <FocalImage :src="groupPortraitUrl" alt="Party group portrait" format="landscape" record />
+            <FocalImage :src="shownGroupPortrait" alt="Party group portrait" format="landscape" record />
           </span>
           <span class="truncate text-caption font-semibold text-foreground">The party</span>
         </button>
@@ -67,6 +67,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { IconAdd } from "@/lib/icons";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useHpMax } from "@/composables/party/useHpMax";
 import HearthSection from "@/components/player/hearth/HearthSection.vue";
 import type { PartyEntry } from "@/components/player/people/peopleParty";
@@ -93,6 +94,9 @@ const { entries, groupPortraitUrl = null, viewerMemberId, showHp, spread = false
 }>();
 
 const { lowArt } = useLowArt();
+// Hide AI art (#1178): an AI group portrait collapses its whole plate rather than leaving an empty frame.
+const { shownArt } = useHideAiArt();
+const shownGroupPortrait = computed(() => shownArt(groupPortraitUrl));
 const { hpFor } = useHpMax();
 const plateHeight = computed(() => (spread ? "md:h-36" : "md:h-28"));
 

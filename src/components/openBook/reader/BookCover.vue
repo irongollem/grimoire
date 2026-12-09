@@ -7,6 +7,7 @@
  * open the book at their chapter; each ribbon the visitor has set hangs from the bottom.
  */
 import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import type { OpenBookSnapshot } from "@/types/openBook.types";
 import { leatherGrain, leatherStyle } from "@/lib/openBook/leather";
@@ -23,7 +24,10 @@ const { book, tabs, ribbonCount } = defineProps<{
   ribbonCount: number;
 }>();
 
-const art = computed(() => (book.cover_art !== "tooled" && !book.cover_image_url ? "tooled" : book.cover_art));
+// Hide AI art (#1178): an AI cover picture is a picture the book does not have, so the tooled cover stands in.
+const { shownArt } = useHideAiArt();
+const coverImage = computed(() => shownArt(book.cover_image_url));
+const art = computed(() => (book.cover_art !== "tooled" && !coverImage.value ? "tooled" : book.cover_art));
 const style = computed(() => leatherStyle(book.leather));
 const grain = computed(() => leatherGrain(book.leather));
 const HANG_COLOURS = ["#8a1e22", "#b8862a", "#2e5a4f"];
@@ -39,8 +43,8 @@ const HANG_COLOURS = ["#8a1e22", "#b8862a", "#2e5a4f"];
     </div>
     <div class="ob-edge" aria-hidden="true" />
 
-    <template v-if="art === 'full' && book.cover_image_url">
-      <div class="ob-cover-art"><img :src="book.cover_image_url" alt="" /></div>
+    <template v-if="art === 'full' && coverImage">
+      <div class="ob-cover-art"><img :src="coverImage ?? undefined" alt="" /></div>
       <div class="ob-cover-label-pos">
         <div class="ob-label ob-leather" :data-grain="grain" :style="style">
           <span class="ob-gilt vol" style="display: block; font-family: var(--ob-sans); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.3em">VOLUME I</span>
@@ -60,8 +64,8 @@ const HANG_COLOURS = ["#8a1e22", "#b8862a", "#2e5a4f"];
       <div class="ob-cover-text">
         <span v-if="art === 'tooled'" class="ob-gilt vol">VOLUME I</span>
         <h1 class="ob-cover-title ob-gilt">{{ book.title }}</h1>
-        <div v-if="art === 'plate' && book.cover_image_url" class="ob-plate-frame">
-          <div><img :src="book.cover_image_url" alt="" /></div>
+        <div v-if="art === 'plate' && coverImage" class="ob-plate-frame">
+          <div><img :src="coverImage ?? undefined" alt="" /></div>
         </div>
         <svg v-else viewBox="0 0 100 100" width="132" height="132" aria-hidden="true" style="color: #c9962e; filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.5))">
           <g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="50" cy="50" r="40" /><circle cx="50" cy="50" r="34" /><circle cx="50" cy="50" r="6" /></g>

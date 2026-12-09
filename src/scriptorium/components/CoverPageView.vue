@@ -7,7 +7,7 @@
     as="div"
     data-type="coverPage"
     :data-variant="variant"
-    :class="coverClass(variant, attrs)"
+    :class="coverClass(variant, shownAttrs)"
     :data-block-id="props.node.attrs.blockId"
     contenteditable="false"
   />
@@ -15,6 +15,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef, watch } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { DOMSerializer, type DOMOutputSpec } from "@tiptap/pm/model";
 import { nodeViewProps, NodeViewWrapper } from "@tiptap/vue-3";
 import {
@@ -31,12 +32,15 @@ const props = defineProps({ ...nodeViewProps });
 
 const wrapper = useTemplateRef<{ $el: HTMLElement }>("wrapper");
 const attrs = computed(() => props.node.attrs as CoverPageAttrs);
+// Hide AI art (#1178): the cover of a viewer who hides AI art is a cover with no picture. The node keeps its picture.
+const { shownArt } = useHideAiArt();
+const shownAttrs = computed<CoverPageAttrs>(() => ({ ...attrs.value, backgroundImage: shownArt(attrs.value.backgroundImage) ?? "" }));
 const variant = computed<CoverPageVariant>(() => attrs.value.variant ?? "front");
 
 // What makes the cover a different drawing. A word typed does not: its field already shows it, and
 // drawing the cover again under the caret would throw the caret away.
 const drawingKey = computed(() => {
-  const a = attrs.value;
+  const a = shownAttrs.value;
   // Read only there is no caret to keep, so every word is part of the drawing.
   if (!props.editor.isEditable) return JSON.stringify(a);
   return JSON.stringify([a.variant, a.backgroundImage, a.titlePlace, coverShade(a), coverTitleStyle(a)]);
@@ -99,7 +103,7 @@ function draw() {
   if (!el) return;
   // Read only (the phone reader, a handout) the cover is just the printed one: no fields to type in.
   const editing = props.editor.isEditable;
-  const spec = ["div", {}, ...buildCoverInner(variant.value, attrs.value, editing)] as DOMOutputSpec;
+  const spec = ["div", {}, ...buildCoverInner(variant.value, shownAttrs.value, editing)] as DOMOutputSpec;
   const root = DOMSerializer.renderSpec(document, spec).dom as HTMLElement;
   root.querySelectorAll<HTMLElement>("[data-field]").forEach(wire);
   el.replaceChildren(...Array.from(root.childNodes));

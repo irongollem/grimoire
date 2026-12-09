@@ -330,6 +330,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import TabBar from "@/components/common/controls/TabBar.vue";
 import AtlasScaleRail from "@/components/locations/atlas/AtlasScaleRail.vue";
 import AtlasSiteMapMode from "@/components/locations/atlas/AtlasSiteMapMode.vue";
@@ -460,7 +461,9 @@ const mapStack = computed(() => buildMapStack(location));
 const siteImageLayers = computed(() => ({ picture: !!mapStack.value.picture, drawing: !!mapStack.value.drawing }));
 /** The Overview's thumbnail: the drawing or the picture. A blank grid has no
  *  image to show, so it gets no thumbnail. */
-const mapThumb = computed(() => mapStack.value.primary?.url ?? null);
+// Hide AI art (#1178): an AI-made map picture leaves the thumbnail out; the section still links to the map tab.
+const { shownArt } = useHideAiArt();
+const mapThumb = computed(() => shownArt(mapStack.value.primary?.url));
 
 const route = useRoute();
 const router = useRouter();

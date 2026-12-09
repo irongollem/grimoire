@@ -49,6 +49,7 @@ export { planVariantSweep, sweepTargets, targetLabel, type SweepTarget, type Mis
 export {
   imageProvenanceKey,
   loadImageProvenance,
+  type ImageProvenanceKey,
 } from "./imageProvenance";
 
 export { onStorageFull } from "./storageFull";

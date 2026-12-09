@@ -33,7 +33,7 @@
       <p v-if="failed" class="p-6 text-body text-muted-foreground" role="alert">{{ failedText }}</p>
       <p v-else-if="!size" class="p-6 text-body text-muted-foreground">Loading the picture…</p>
       <div v-show="size && !failed" class="absolute left-0 top-0 origin-top-left" :style="stageStyle">
-        <img :src="src" alt="" draggable="false" class="block h-full w-full" />
+        <img v-if="shownArt(src)" :src="shownArt(src) ?? undefined" alt="" draggable="false" class="block h-full w-full" />
         <canvas ref="canvasEl" :width="size?.width ?? 1" :height="size?.height ?? 1" class="absolute inset-0 h-full w-full opacity-50" />
       </div>
       <div
@@ -54,6 +54,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import { BRUSH_MAX, BRUSH_MIN, useLiftCanvas } from "@/composables/bookNook/useLiftCanvas";
 import { IconBrush, IconEraser, IconUndo, IconZoomIn, IconZoomOut } from "@/lib/icons";
 import type { Size } from "@/lib/bookNook/liftGeometry";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { loadPicture } from "@/lib/loadPicture";
 import type { Rect } from "@/lib/bookNook/scene";
 
@@ -91,6 +92,7 @@ const TOOLS = [
   { value: "erase", label: "Eraser", icon: IconEraser },
 ] as const;
 
+const { shownArt } = useHideAiArt();
 const size = ref<Size | null>(null);
 const failed = ref(false);
 const viewportEl = ref<HTMLElement | null>(null);

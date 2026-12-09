@@ -8,12 +8,12 @@
       format === 'square' && 'overflow-hidden',
       isZoomed(zoom) && 'relative overflow-hidden',
       aiBadge && !isPositioned && 'relative',
-      lightbox && src && !hidden && (lightboxPending ? 'cursor-progress' : 'cursor-zoom-in'),
+      lightbox && shownSrc && !hidden && (lightboxPending ? 'cursor-progress' : 'cursor-zoom-in'),
     ]"
     @click="handleImageClick"
   >
     <img
-      v-if="!hidden && src"
+      v-if="!hidden && shownSrc"
       ref="imgRef"
       :src="displaySrc"
       :alt="alt ?? ''"
@@ -29,7 +29,7 @@
          object-position — so a placeholder pinned to `h-full object-cover`
          ignored its admin focal point entirely and showed its default crop. -->
     <img
-      v-else-if="!hidden && placeholder"
+      v-else-if="!hidden && !waitingOnAiCheck && placeholder"
       ref="placeholderImgRef"
       :src="placeholder"
       :alt="alt ?? ''"
@@ -38,7 +38,7 @@
       loading="lazy"
       @load="onPlaceholderLoad"
     />
-    <AiImageBadge v-if="!hidden && aiBadge && src" :src="src" :corner="aiBadge" :class="aiBadgeClass" />
+    <AiImageBadge v-if="!hidden && aiBadge && shownSrc" :src="shownSrc" :corner="aiBadge" :class="aiBadgeClass" />
   </div>
   <ImageLightbox
     v-if="lightbox"
@@ -59,6 +59,7 @@ import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 import type { ModalOrigin } from "@/lib/modalOrigin";
 import { focalZoomFrame, isZoomed, type FocalZoomFrame } from "@/components/common/media/focalZoom";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { initPlaceholderFocalPoints, getPlaceholderFocalPoint } from "@/lib/placeholderFocalPoints";
 
 export type ImageFormat = "portrait" | "landscape" | "token" | "square";
@@ -122,10 +123,21 @@ const { zoom = 1, zoomAnchorY = 0.5, aiBadgeClass, ...props } = defineProps<{
 }>();
 
 const { lowArt } = useLowArt();
-// #1178 (Hide AI art) adds its AI-provenance condition to this same computed. When hidden the
-// root stays (callers' layout classes still apply) but holds no <img>, no chip (its provenance
-// lookup is a request) and runs no focal analysis, so nothing is fetched for this picture.
+// Low art (#1179): a record's picture is not drawn. The root stays (callers' layout classes still
+// apply) but holds no <img>, no chip (its provenance lookup is a request) and runs no focal
+// analysis, so nothing is fetched for this picture.
 const hidden = computed(() => props.record === true && lowArt.value);
+
+// Hide AI art (#1178): an AI-made picture is drawn exactly as if `src` were empty, so it falls
+// back to the placeholder or nothing, and its chip goes with it. While the answer is out the
+// root stays empty, neither picture nor placeholder: painting the art first is the flash this
+// viewer asked not to see, and painting the placeholder first would flash it over every picture
+// that turns out not to be AI. Every read of the picture below goes through `shownSrc`.
+const { artState } = useHideAiArt();
+// A picture low art already hides is not asked about: that would be a request for nothing.
+const aiCheck = computed(() => (hidden.value ? "show" : artState(props.src)));
+const waitingOnAiCheck = computed(() => aiCheck.value === "wait");
+const shownSrc = computed(() => (aiCheck.value === "show" ? props.src : null));
 
 // The chip needs a positioned root. A caller that already positions the root itself
 // (`absolute inset-0` as the mobile hero does) keeps its own; adding `relative` beside
@@ -205,8 +217,8 @@ function preload(url: string): Promise<void> {
  * animation has something to carry.
  */
 async function handleImageClick() {
-  if (hidden.value || !props.lightbox || !props.src || lightboxPending.value) return;
-  const url = props.src;
+  if (hidden.value || !props.lightbox || !shownSrc.value || lightboxPending.value) return;
+  const url = shownSrc.value;
 
   lightboxPending.value = true;
   await preload(url);
@@ -221,9 +233,9 @@ async function handleImageClick() {
     ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
     : null;
 
-  // `props.src` rather than the captured `url`: if the source swapped during
+  // `shownSrc` rather than the captured `url`: if the source swapped during
   // the wait, opening the old one would show a picture that is no longer here.
-  if (props.src !== url) return;
+  if (shownSrc.value !== url) return;
   lightboxSrc.value = url;
 }
 
@@ -243,12 +255,13 @@ const renderVariantWidth = computed<VariantWidth>(
 );
 
 const displaySrc = computed(() => {
-  if (!props.src) return undefined;
+  const src = shownSrc.value;
+  if (!src) return undefined;
   // blob:/data: URLs can't be converted to variant paths — serve as-is.
-  if (props.print || variantFailed.value || !props.src.startsWith("http")) return props.src;
+  if (props.print || variantFailed.value || !src.startsWith("http")) return src;
   // Already a variant URL in DB — use it directly, skip double-suffixing.
-  if (VARIANT_URL_RE.test(props.src)) return props.src;
-  return toVariantUrl(props.src, renderVariantWidth.value);
+  if (VARIANT_URL_RE.test(src)) return src;
+  return toVariantUrl(src, renderVariantWidth.value);
 });
 
 const rootRef = ref<HTMLElement | null>(null);
@@ -399,7 +412,7 @@ function onError() {
   // return props.src, so Vue re-renders cleanly without any further 4xx.
   variantFailed.value = true;
   // Backfill the missing variants in the background so future loads use them.
-  if (props.src) void backfillVariants(props.src);
+  if (shownSrc.value) void backfillVariants(shownSrc.value);
 }
 
 // ── Cache helpers ──────────────────────────────────────────────────────────────
@@ -579,13 +592,13 @@ const intersectionObserver: IntersectionObserver | null = nearViewport.value
     );
 
 watch(
-  [() => props.src, () => props.placeholder, () => props.focalPoint, nearViewport, hidden],
-  ([url, ph, fp, visible, isHidden]) => {
+  [shownSrc, () => props.placeholder, () => props.focalPoint, nearViewport, hidden, waitingOnAiCheck],
+  ([url, ph, fp, visible, isHidden, waiting]) => {
     rawFocalPoint.value = null;
     objectPosition.value = FORMAT_DEFAULTS[props.format];
     zoomFrame.value = null;
     variantFailed.value = false;
-    if (!visible || isHidden) return;
+    if (!visible || isHidden || waiting) return;
     if (url) {
       void resolve(url, fp);
     } else if (ph) {

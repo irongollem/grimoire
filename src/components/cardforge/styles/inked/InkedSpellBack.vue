@@ -38,6 +38,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { Spell } from "@/types/spell.types";
 import { extractTiptapText } from "@/lib/utils";
 import InkedShell from "./InkedShell.vue";
@@ -47,7 +48,10 @@ import { useSpellCardData } from "@/composables/cardforge/useSpellCardData";
 
 const { data } = defineProps<{ data: Spell; tarot?: boolean }>();
 
-const { portrait, metaRows, damageTypes } = useSpellCardData(() => data);
+const { portrait: storedPortrait, metaRows, damageTypes } = useSpellCardData(() => data);
+// Hide AI art (#1178): on screen a hidden picture leaves the card as one with no art. (An export made while the switch is on loses it too.)
+const { shownArt } = useHideAiArt();
+const portrait = computed(() => shownArt(storedPortrait.value));
 const artFade = computed(() => ({
   backgroundImage: "url('" + (portrait.value ?? "") + "')",
 }));

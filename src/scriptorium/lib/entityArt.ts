@@ -88,3 +88,16 @@ export function applyArtChoice(root: ParentNode, choice: EntityArtChoice): void 
     });
   });
 }
+
+/**
+ * Hide AI art (#1178): removes every picture under `root` that the viewer's gate
+ * refuses (`shownArt` returns null for an AI-made one, and while its answer is
+ * out). Run on what an entry shows on screen, never on what detach keeps or
+ * what prints: the document keeps the picture, this screen does not draw it.
+ */
+export function dropHiddenArt(root: ParentNode, shownArt: (url: string) => string | null): void {
+  root.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src");
+    if (src && shownArt(src) === null) img.remove();
+  });
+}

@@ -1,14 +1,14 @@
 <template>
   <Teleport to="body">
     <div
-      v-if="src"
+      v-if="shown"
       ref="backdropRef"
       class="fixed inset-0 z-200 flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
       @click="emit('close')"
     >
       <img
         ref="imgRef"
-        :src="src"
+        :src="shown"
         :alt="alt ?? ''"
         class="max-w-full max-h-full object-contain rounded shadow-2xl cursor-default"
         @click.stop
@@ -35,7 +35,8 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { IconClose } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { CARD_OVERLAY_SCRIM } from "@/components/common/controls/appButtonVariants";
@@ -61,6 +62,10 @@ const props = defineProps<{
   origin?: ModalOrigin | null;
 }>();
 const emit = defineEmits<{ close: [] }>();
+
+// Hide AI art (#1178): the full-size viewer opens for no picture the viewer asked not to see.
+const { shownArt } = useHideAiArt();
+const shown = computed(() => shownArt(props.src));
 
 const backdropRef = ref<HTMLElement | null>(null);
 const imgRef = ref<HTMLImageElement | null>(null);
@@ -130,7 +135,7 @@ function playEnter() {
 // animation is also kicked once the element exists. `entered` makes whichever
 // arrives second a no-op.
 watch(
-  () => props.src,
+  shown,
   async (v) => {
     entered.value = false;
     if (!v) return;
@@ -144,7 +149,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 watch(
-  () => props.src,
+  shown,
   (v) => {
     if (v) window.addEventListener("keydown", onKey);
     else window.removeEventListener("keydown", onKey);

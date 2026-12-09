@@ -1,8 +1,8 @@
 <template>
   <div ref="host" class="relative size-full overflow-hidden bg-black" role="img" :aria-label="scene.title">
     <img
-      v-if="still"
-      :src="still"
+      v-if="shownStill"
+      :src="shownStill"
       :alt="scene.title"
       class="absolute inset-0 size-full object-cover"
       data-testid="nook-still"
@@ -21,6 +21,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
+import { scenePictures } from "@/composables/bookNook/useShownNook";
 import { useVisibleLoop } from "@/composables/useVisibleLoop";
 import { windowFor } from "@/lib/bookNook/framing";
 import { drawScene, loadImages, type Images } from "@/lib/bookNook/render";
@@ -56,6 +58,12 @@ const BREATHE_EASE = 0.5;
 /** Tilts smaller than this count as none. */
 const SETTLED = 0.01;
 
+// Hide AI art (#1178): a scene with an AI picture in it is not drawn at all (the places that choose a nook already
+// leave such a nook out; this keeps the studio and the cards from drawing it), and the still is gated on its own.
+const { artState, shownArt } = useHideAiArt();
+const shownStill = computed(() => shownArt(still));
+const withheld = computed(() => scenePictures(scene).map((src) => artState(src)).some((s) => s !== "show"));
+
 const host = ref<HTMLElement | null>(null);
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const size = ref({ width: 0, height: 0 });
@@ -81,9 +89,13 @@ let breathe = 1;
 let lastSeconds = 0;
 let token = 0;
 watch(
-  () => [drawn.value, screen] as const,
-  async ([next, shape]) => {
+  () => [drawn.value, screen, withheld.value] as const,
+  async ([next, shape, hidden]) => {
     const mine = ++token;
+    if (hidden) {
+      images.value = null;
+      return;
+    }
     failed.value = false;
     overBudget.value = false;
     samples.length = 0;

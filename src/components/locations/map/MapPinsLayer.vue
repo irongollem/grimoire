@@ -42,8 +42,8 @@
         :style="tokenStyle(pin)"
       >
         <img
-          v-if="pin.child_image_url && !brokenImages.has(pin.child_image_url)"
-          :src="pin.child_image_url"
+          v-if="shownArt(pin.child_image_url) && !brokenImages.has(pin.child_image_url!)"
+          :src="shownArt(pin.child_image_url)!"
           class="w-full h-full object-cover pointer-events-none"
           draggable="false"
           @error="onPinImageError(pin.child_image_url)"
@@ -126,6 +126,7 @@
 import { ref, computed, onUnmounted, watch } from "vue";
 import { IconClose, IconHide, IconNavigate, IconReveal, IconScan } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { LOCATION_TYPE_COLORS } from "@/types/location.types";
 import type { MapPin as MapPinType, LocationType } from "@/types/location.types";
 
@@ -199,6 +200,8 @@ const emit = defineEmits<{
 // Pin token images can point at a since-deleted/replaced storage URL (the
 // denormalised child_image_url snapshot goes stale). Track URLs that 404 so we
 // fall back to the child's initial letter instead of a broken-image icon.
+// Hide AI art (#1178): a pin's place picture that is AI-made falls back to the initial.
+const { shownArt } = useHideAiArt();
 const brokenImages = ref<Set<string>>(new Set());
 function onPinImageError(url: string | null) {
   if (url) brokenImages.value = new Set(brokenImages.value).add(url);

@@ -4,6 +4,9 @@
  * box. Every picture is shown whole: a plate never crops, and one that opens an entry is sized to its page by
  * the stylesheet. Pins and other overlays come in through the default slot.
  */
+import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
+
 type PlateShape = "portrait" | "square" | "whole";
 
 const {
@@ -17,13 +20,17 @@ const {
   shape?: PlateShape;
   caption?: string | null;
 }>();
+
+// Hide AI art (#1178): an AI picture leaves no plate behind, like a missing one.
+const { shownArt } = useHideAiArt();
+const shown = computed(() => shownArt(src));
 </script>
 
 <template>
-  <figure v-if="src" :class="['book-plate', `book-plate-${shape}`, shape === 'portrait' && 'book-plate-narrow']">
+  <figure v-if="shown" :class="['book-plate', `book-plate-${shape}`, shape === 'portrait' && 'book-plate-narrow']">
     <div class="book-plate-frame">
       <div class="book-plate-inner">
-        <img :src="src" :alt="alt" loading="lazy" />
+        <img :src="shown ?? undefined" :alt="alt" loading="lazy" />
         <slot />
       </div>
     </div>

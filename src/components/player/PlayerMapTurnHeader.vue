@@ -4,7 +4,7 @@
       <IconChevronLeft class="h-5 w-5" />
     </RouterLink>
     <span class="portrait" :class="{ 'portrait-ring': mine }">
-      <img v-if="portraitUrl" :src="portraitUrl" alt="" class="portrait-img" />
+      <img v-if="shownArt(portraitUrl)" :src="shownArt(portraitUrl)!" alt="" class="portrait-img" />
     </span>
     <div class="words">
       <p class="title" data-testid="map-turn-title">{{ title }}</p>
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronLeft } from "@/lib/icons";
 
@@ -43,6 +44,7 @@ defineProps<{
   hp: { current: number; max: number } | null;
   following: boolean;
 }>();
+const { shownArt } = useHideAiArt();
 const emit = defineEmits<{ "toggle-follow": [] }>();
 </script>
 

@@ -705,6 +705,20 @@ describe("viewerRender — security", () => {
     }
   });
 
+  // Bug (#1178): a note's AI picture still painting for a viewer who hides AI art, or a hidden one leaving its frame.
+  it("collapses an image the viewer's gate refuses and keeps the rest", () => {
+    const shownArt = (url: string | null | undefined) => (url?.includes("/ai.") ? null : (url ?? null));
+    const content = doc(
+      p(t("before")),
+      { type: "image", attrs: { src: "https://cdn.test/npc-portraits/u/ai.webp" } },
+      { type: "image", attrs: { src: "https://cdn.test/npc-portraits/u/drawn.webp" } },
+    );
+    const wrapper = mount(defineComponent({ render: () => renderStoredDoc(content, { shownArt }) }));
+    const srcs = Array.from((wrapper.element as Element).querySelectorAll("img")).map((i) => i.getAttribute("src"));
+    wrapper.unmount();
+    expect(srcs).toEqual(["https://cdn.test/npc-portraits/u/drawn.webp"]);
+  });
+
   it("escapes text instead of parsing it as markup", () => {
     const html = renderedHtml(doc(p(t('<img src=x onerror="alert(1)"><script>alert(1)</script>'))));
     expect(html).not.toContain("<img");

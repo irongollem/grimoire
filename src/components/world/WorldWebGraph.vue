@@ -80,8 +80,8 @@
             >
               <circle :r="PIP_RADIUS" class="fill-card stroke-border" stroke-width="1" />
               <image
-                v-if="pip.emblemUrl"
-                :href="pip.emblemUrl"
+                v-if="shownArt(pip.emblemUrl)"
+                :href="shownArt(pip.emblemUrl) ?? undefined"
                 :x="-PIP_RADIUS"
                 :y="-PIP_RADIUS"
                 :width="PIP_RADIUS * 2"
@@ -143,6 +143,7 @@ import { useWorldWebGraph } from "@/composables/world/useWorldWebGraph";
 import { FAMILY_TOKEN } from "@/lib/worldWeb/palette";
 import { useWorldWebCamera } from "@/composables/world/useWorldWebCamera";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useIsTouch } from "@/composables/useBreakpoint";
 import { prefersReducedMotion } from "@/lib/motion";
 import { membershipCaption, pipOffsets, type FactionPip, type NodeFactionBadges } from "@/lib/worldWeb/badges";
@@ -161,6 +162,8 @@ const { graph, badges, group = null, selectedKey = null, connectFrom = null, foc
   /** A PC's portrait crop, by node key. */
   focalPoints?: Record<string, { x: number; y: number }>;
 }>();
+
+const { shownArt } = useHideAiArt();
 
 const emit = defineEmits<{
   node: [key: string];

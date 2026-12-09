@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-3" data-testid="house-lineage">
     <header class="flex items-center gap-4">
       <span v-if="!lowArt" class="grid size-16 shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground" aria-hidden="true">
-        <img v-if="faction.emblem_url" :src="faction.emblem_url" alt="" class="size-full object-cover" />
+        <img v-if="shownArt(faction.emblem_url)" :src="shownArt(faction.emblem_url) ?? undefined" alt="" class="size-full object-cover" />
         <IconShield v-else class="size-7" />
       </span>
       <!-- The page header above already carries the house's name. -->
@@ -93,6 +93,7 @@ import { useLocationNames } from "@/composables/locations/useLocations";
 import { useDmKinGraph } from "@/composables/kinship/useKinGraph";
 import { useToast } from "@/composables/useToast";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { IconClose, IconShield } from "@/lib/icons";
 import { childrenOf } from "@/lib/kinship/graph";
 import { houseLineage } from "@/lib/kinship/house";
@@ -104,6 +105,7 @@ import type { PersonKey } from "@/types/kinship.types";
 const { faction } = defineProps<{ faction: Faction }>();
 
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 const route = useRoute();
 const router = useRouter();
 const ui = useFamilyUiStore();

@@ -6,11 +6,14 @@
     <template v-if="phase === 'idle'">
       <div class="aspect-square w-full max-w-xs mx-auto overflow-hidden rounded-lg border border-border bg-muted">
         <img
-          v-if="mini.stylized_image_url"
-          :src="mini.stylized_image_url"
+          v-if="shownArt(mini.stylized_image_url)"
+          :src="shownArt(mini.stylized_image_url)!"
           alt="Stylized render"
           class="h-full w-full object-cover"
         />
+        <div v-else-if="mini.stylized_image_url" class="flex h-full w-full items-center justify-center text-caption text-muted-foreground italic">
+          Picture hidden (Hide AI art).
+        </div>
         <div v-else class="flex h-full w-full items-center justify-center text-caption text-muted-foreground italic">
           Stylized render missing. Go back and re-roll.
         </div>
@@ -138,6 +141,7 @@ import { IconWarning } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
 import MiniModelViewer from "@/components/simulacrum/MiniModelViewer.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
 import { useMiniForge } from "@/ai/useMiniForge";
@@ -158,6 +162,7 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
+const { shownArt } = useHideAiArt();
 const { costOf } = useAiCredits();
 const { requireCredits } = useOutOfCredits();
 const { sculpt, resculpt, setBase, waitForSculpt, isRebasing } = useMiniForge();

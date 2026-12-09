@@ -1,8 +1,8 @@
 <template>
   <section v-if="location.book_nook_id || location.image_url" class="mb-4 space-y-2" aria-label="Picture" data-testid="place-picture">
-    <div v-if="location.book_nook_id || !lowArt" class="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
+    <div v-if="(location.book_nook_id && !nookWithheld) || (!lowArt && shownImage)" class="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
       <BookNookPlayer v-if="nook" :scene="nook.scene" :still="nook.still_url ?? location.image_url" screen="wide" />
-      <img v-else-if="location.image_url && !lowArt" :src="location.image_url" :alt="location.name" class="size-full object-cover" />
+      <img v-else-if="shownImage && !lowArt" :src="shownImage" :alt="location.name" class="size-full object-cover" />
 
       <template v-if="nook">
         <span
@@ -56,6 +56,8 @@ import BookNookPlayer from "@/components/bookNook/BookNookPlayer.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { CARD_OVERLAY_SCRIM } from "@/components/common/controls/appButtonVariants";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
+import { useShownNook } from "@/composables/bookNook/useShownNook";
 import { useStartNook } from "@/composables/bookNook/useStartNook";
 import { useNookForPlace } from "@/composables/bookNook/useShowNookAtPlace";
 import { IconEdit, IconMonitor, IconNavBookNook } from "@/lib/icons";
@@ -64,8 +66,14 @@ import type { Location } from "@/types/location.types";
 const { location } = defineProps<{ location: Location }>();
 
 const { data } = useNookForPlace(computed(() => location));
-const nook = computed(() => (location.book_nook_id ? (data.value ?? null) : null));
+const nook = useShownNook(() => (location.book_nook_id ? (data.value ?? null) : null));
+// The nook is there but holds an AI picture the viewer hides: the box shows what a place without a nook shows
+// (its still, if that is not hidden too), and offers no second nook over the one the place has.
+const nookWithheld = computed(() => !!location.book_nook_id && !!data.value && !nook.value);
 const { lowArt } = useLowArt();
+// Hide AI art (#1178): the place's picture is left out when it is AI-made (a nook's own scene is the nook's).
+const { shownArt } = useHideAiArt();
+const shownImage = computed(() => shownArt(location.image_url));
 const { starting, startFromPicture } = useStartNook();
 
 function openTableScreen() {

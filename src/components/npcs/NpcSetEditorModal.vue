@@ -93,6 +93,7 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import type { NpcListRow, NpcSet } from "@/types/npc.types";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 
 const props = defineProps<{ set: NpcSet | null }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
@@ -166,12 +167,13 @@ function toggle(id: string) {
 
 // Low art (#1179): the thumbnail is not drawn or fetched; the name carries the row.
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 
 function displayName(npc: NpcListRow): string {
   return getNpcDisplayName(npc) ?? "???";
 }
 function portrait(npc: NpcListRow): string {
-  return getNpcDisplayPortrait(npc) || PLACEHOLDER;
+  return shownArt(getNpcDisplayPortrait(npc)) || PLACEHOLDER;
 }
 function subtitle(npc: NpcListRow): string | undefined {
   const parts = [npc.race, npc.occupation].filter(Boolean) as string[];

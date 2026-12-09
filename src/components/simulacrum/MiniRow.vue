@@ -7,7 +7,7 @@
       :aria-label="`Preview ${mini.label ?? 'mini'}`"
       @click="previewOpen = true"
     >
-      <img v-if="thumbSrc" :src="thumbSrc" :alt="mini.label ?? 'Mini'" class="h-full w-full object-cover" />
+      <img v-if="shownArt(thumbSrc)" :src="shownArt(thumbSrc)!" :alt="mini.label ?? 'Mini'" class="h-full w-full object-cover" />
       <VitruvianIcon v-else class="text-xl opacity-30" />
     </button>
 
@@ -33,6 +33,7 @@
 import { ref } from "vue";
 import VitruvianIcon from "@/components/common/media/VitruvianIcon.vue";
 import MiniControls from "@/components/simulacrum/MiniControls.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useMiniFiles } from "@/composables/simulacrum/useMiniFiles";
 import { MINI_FORMAT_LABELS, MINI_STATUS_LABELS } from "@/types/mini.types";
 import type { Mini } from "@/types/mini.types";
@@ -40,5 +41,6 @@ import type { Mini } from "@/types/mini.types";
 const { mini } = defineProps<{ mini: Mini }>();
 
 const previewOpen = ref(false);
+const { shownArt } = useHideAiArt();
 const { thumbSrc, canPreview } = useMiniFiles(() => mini);
 </script>

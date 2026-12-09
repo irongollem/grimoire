@@ -17,7 +17,7 @@
       @click="emit('select')"
     >
       <span class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted/50 text-muted-foreground">
-        <img v-if="thumb" :src="thumb" alt="" draggable="false" class="size-full object-contain" />
+        <img v-if="shownArt(thumb)" :src="shownArt(thumb)!" alt="" draggable="false" class="size-full object-contain" />
         <component :is="icon" v-else class="size-4" aria-hidden="true" />
       </span>
       <span class="min-w-0 flex-1">
@@ -41,6 +41,7 @@
 <script setup lang="ts">
 import type { Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { IconHide, IconReveal } from "@/lib/icons";
 
 /**
@@ -56,6 +57,8 @@ const { name, word, thumb = null, icon, selected = false, hidden = false, dragga
   hidden?: boolean;
   draggable?: boolean;
 }>();
+
+const { shownArt } = useHideAiArt();
 
 const emit = defineEmits<{
   select: [];

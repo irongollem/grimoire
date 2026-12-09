@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import { safeSessionStorage } from "@/lib/safeLocalStorage";
+import { flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import { useTableUiStore } from "@/aiTable/public/table";
 
@@ -17,9 +18,17 @@ vi.mock("@/composables/bookNook/usePlayerBookNook", () => ({
   },
 }));
 
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { stem: string }) =>
+    key.stem === "u/ai" ? { model: "gpt-image-2", provider: "openai", edited: false } : null,
+  ),
+}));
+
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { usePlaceNook } from "./usePlaceNook";
 
-const playerNook = { id: "n1", title: "player's" };
+const playerNook = { id: "n1", title: "player's", still_url: null, scene: { stack: [] } };
 const value = (r: unknown) => (r as { value: unknown }).value;
 
 beforeEach(() => {
@@ -66,5 +75,50 @@ describe("usePlaceNook", () => {
 
   it("no place yields null", () => {
     expect(usePlaceNook(ref(null)).nook.value).toBeNull();
+  });
+});
+
+describe("usePlaceNook and Hide AI art (#1178)", () => {
+  const AI = "https://cdn.test/npc-portraits/u/ai.webp";
+  const HUMAN = "https://cdn.test/npc-portraits/u/drawn.webp";
+  const layer = (id: string, src: string) => ({ kind: "layer", id, src });
+  const nookWith = (srcs: string[], still: string | null = null) => ({
+    id: "n1",
+    still_url: still,
+    scene: { stack: srcs.map((s, i) => layer(`l${i}`, s)) },
+  });
+  const { setHideAiArt } = useHideAiArt();
+  beforeEach(() => forgetAiArtAnswers());
+  afterEach(() => setHideAiArt(false));
+
+  // Bug caught: a nook whose one layer is AI still plays, with the AI picture in it.
+  it("shows no nook when any one of its layers is AI-made, and the whole nook once all are not", async () => {
+    setHideAiArt(true);
+    reads.player = nookWith([HUMAN, AI]);
+    const { nook } = usePlaceNook(ref({ id: "l1", book_nook_id: "n1" }));
+    expect(nook.value).toBeNull(); // answers not in yet: fail closed
+    await flushPromises();
+    expect(nook.value).toBeNull();
+    reads.player = nookWith([HUMAN]);
+    const clean = usePlaceNook(ref({ id: "l1", book_nook_id: "n1" }));
+    await flushPromises();
+    expect(clean.nook.value).toBe(reads.player);
+  });
+
+  // Bug caught: the nook's own still is left out of the check, so an AI first frame still plays.
+  it("shows no nook when only its still is AI-made", async () => {
+    setHideAiArt(true);
+    reads.player = nookWith([HUMAN], AI);
+    const { nook } = usePlaceNook(ref({ id: "l1", book_nook_id: "n1" }));
+    await flushPromises();
+    expect(nook.value).toBeNull();
+  });
+
+  // Bug caught: a viewer with the switch off loses nooks.
+  it("keeps an AI nook with the switch off", async () => {
+    reads.player = nookWith([AI]);
+    const { nook } = usePlaceNook(ref({ id: "l1", book_nook_id: "n1" }));
+    await flushPromises();
+    expect(nook.value).toBe(reads.player);
   });
 });

@@ -7,12 +7,14 @@
  */
 import { h, type VNodeChild } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { renderStoredDoc } from "@/lib/tiptap/viewerRender";
 import type { BookModel } from "@/lib/openBook/bookModel";
 
 const { content, model } = defineProps<{ content: unknown; model: BookModel }>();
 
 const route = useRoute();
+const { shownArt } = useHideAiArt();
 
 const PLACEHOLDERS: Record<string, string> = {
   player: "someone",
@@ -44,6 +46,7 @@ function mention(attrs: { id: string; entityType: string }): VNodeChild {
 
 function render() {
   return renderStoredDoc(content, {
+    shownArt,
     chips: {
       entityMention: mention,
       calendarEventRef: ({ label }) => label,

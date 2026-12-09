@@ -50,13 +50,13 @@
          shade (luminosity blend) and the pad keeps its colour, so the hue still
          says what it is. Quieter at rest, so a lit pad still stands out. -->
     <span
-      v-if="cell.art !== null"
+      v-if="shownArt(cell.art) !== null"
       class="pointer-events-none absolute inset-0 isolate"
       :class="[ART_BG[hue], lit ? 'opacity-40' : 'opacity-25']"
       aria-hidden="true"
       data-pad-art
     >
-      <img :src="cell.art" alt="" class="h-full w-full object-cover mix-blend-luminosity" loading="lazy" draggable="false" />
+      <img :src="shownArt(cell.art) ?? undefined" alt="" class="h-full w-full object-cover mix-blend-luminosity" loading="lazy" draggable="false" />
     </span>
 
     <!-- Volume tool: the level rises from the bottom, so the fill is the answer. -->
@@ -137,6 +137,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { cn } from "@/lib/utils";
 import {
   IconAdd,
@@ -193,6 +194,8 @@ const {
   /** Build mode: a pad is being dragged over this slot. */
   dropOver?: boolean;
 }>();
+
+const { shownArt } = useHideAiArt();
 
 const emit = defineEmits<{
   press: [payload: { velocity?: number }];

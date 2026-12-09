@@ -1,12 +1,19 @@
 // The stack picks which standing image to show (#1073): the one without the swaying props only while the top live
 // layer animates AND has said every sprite is loaded; otherwise the full one, so no prop is ever missing.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import { defineComponent, nextTick } from "vue";
+import { flushPromises } from "@vue/test-utils";
 import type { Viewer } from "@/lib/battlemap/vision";
 import type { MapLive } from "@/types/mapLive.types";
 import type { BattleMapLayers } from "@/lib/battlemap/roomBridge";
+
+// Hide AI art (#1178): only the registry read is replaced; the URL-to-key parser is the real one.
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { bucket: string; stem: string }) => (key.stem === "u/ai" ? { model: "m", provider: "p", edited: false } : null)),
+}));
 
 const motion = vi.hoisted(() => ({ reduced: false }));
 vi.mock("@/lib/motion", () => ({ prefersReducedMotion: () => motion.reduced }));
@@ -22,6 +29,7 @@ vi.mock("@/lib/mapImport/localMedia", () => ({
 }));
 
 import BattleMapStack from "./BattleMapStack.vue";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 import BattleMapVeil from "./BattleMapVeil.vue";
 
 const LiveLayerStub = defineComponent({
@@ -240,5 +248,41 @@ describe("BattleMapStack picture and motion", () => {
     const video = w.get("video");
     expect(video.attributes("style")).toContain("width: 200px");
     expect(w.findAll("svg image").map((i) => i.attributes("href"))).toEqual(["ground.webp", "stand.webp"]);
+  });
+});
+
+// #1178 decision 4: with the switch on, the surface draws without the AI-made picture, as a map with no picture.
+describe("BattleMapStack hides AI-made pictures", () => {
+  const AI = "https://cdn.test/npc-portraits/u/ai.webp";
+  const HUMAN = "https://cdn.test/npc-portraits/u/drawn.webp";
+  const { setHideAiArt } = useHideAiArt();
+  beforeEach(() => {
+    forgetAiArtAnswers();
+    motion.reduced = false;
+  });
+  afterEach(() => setHideAiArt(false));
+
+  const hrefs = (w: ReturnType<typeof mountStack>) => w.findAll("image").map((i) => i.attributes("href"));
+
+  // Bug: the ground or standing picture paints although the viewer switched AI art off (or paints while the answer is out).
+  it("paints neither the AI ground nor the AI standing half, but keeps the rest of the stack, and a human picture shows", async () => {
+    setHideAiArt(true);
+    const w = mountStack({ imageUrl: AI, live: { ...live([]), darkness: "dark" }, viewers: [] });
+    await flushPromises();
+    expect(hrefs(w)).not.toContain(AI);
+    expect(w.findComponent(BattleMapVeil).exists()).toBe(true);
+    expect(w.findComponent(BattleMapVeil).props("groundUrl")).toBeNull();
+    const human = mountStack({ imageUrl: HUMAN });
+    await flushPromises();
+    expect(hrefs(human)).toContain(HUMAN);
+  });
+
+  // Bug: the Picture under a Drawing is drawn from its own url and slips past a gate that only covers the ground.
+  it("leaves the AI Picture under a Drawing out", async () => {
+    setHideAiArt(true);
+    const calibration = { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0 } as never;
+    const w = mountStack({ picture: { url: AI, calibration, drawingCalibration: calibration } });
+    await flushPromises();
+    expect(hrefs(w)).not.toContain(AI);
   });
 });

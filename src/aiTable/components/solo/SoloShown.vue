@@ -11,7 +11,7 @@
 
   <!-- A place handed over: it is among the player's places now, with its map and its nook when the story gave them. -->
   <div v-else-if="shown.kind === 'place'" class="my-3 flex items-center gap-3 border border-border bg-card px-4 py-3" data-testid="solo-shown-place">
-    <img v-if="shown.url" :src="shown.url" :alt="shown.title" loading="lazy" class="size-14 shrink-0 border border-border bg-card object-cover p-0.5" />
+    <img v-if="shownUrl" :src="shownUrl" :alt="shown.title" loading="lazy" class="size-14 shrink-0 border border-border bg-card object-cover p-0.5" />
     <component :is="IconMap" v-else class="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
     <div class="flex min-w-0 flex-1 flex-col">
       <span class="text-caption uppercase tracking-wide text-muted-foreground">A place{{ placeHints }}</span>
@@ -21,7 +21,7 @@
   </div>
 
   <!-- A picture held up: the campaign's own art of who or what the party is looking at. -->
-  <figure v-else class="my-3 flex flex-col items-start gap-1.5" data-testid="solo-shown-picture">
+  <figure v-else-if="shownUrl" class="my-3 flex flex-col items-start gap-1.5" data-testid="solo-shown-picture">
     <button
       ref="thumb"
       type="button"
@@ -29,15 +29,16 @@
       :aria-label="`Look closer at ${shown.title}`"
       @click="open"
     >
-      <img :src="shown.url" :alt="shown.title" loading="lazy" class="block max-h-72 w-auto max-w-full border border-border bg-card object-contain p-1" />
+      <img :src="shownUrl" :alt="shown.title" loading="lazy" class="block max-h-72 w-auto max-w-full border border-border bg-card object-contain p-1" />
     </button>
     <figcaption class="text-caption text-muted-foreground">{{ shown.title }}</figcaption>
-    <ImageLightbox v-if="opened" :src="shown.url" :alt="shown.title" :origin="origin" @close="opened = false" />
+    <ImageLightbox v-if="opened" :src="shownUrl" :alt="shown.title" :origin="origin" @close="opened = false" />
   </figure>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ImageLightbox from "@/components/common/overlays/ImageLightbox.vue";
 import { IconMap, IconScrollText } from "@/lib/icons";
@@ -48,6 +49,10 @@ import type { Shown } from "@edge-shared/agent/show.ts";
  * picture's button is a bare frame around the image, with no control chrome of its own.
  */
 const props = defineProps<{ shown: Shown }>();
+
+// Hide AI art (#1178): a place with an AI picture shows its icon, and a picture held up that is AI-made is not drawn.
+const { shownArt } = useHideAiArt();
+const shownUrl = computed(() => (props.shown.kind === "handout" ? null : shownArt(props.shown.url)));
 
 /** "with a map", "with a nook" after the eyebrow: what the place brings along, said small. */
 const placeHints = computed(() => {

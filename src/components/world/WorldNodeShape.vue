@@ -24,7 +24,7 @@
       />
       <!-- At rest an NPC stays a plain circle (hundreds of them); the focus view asks for the portrait. -->
       <foreignObject
-        v-if="image && (kind === 'party_member' || portrait)"
+        v-if="shownImage && (kind === 'party_member' || portrait)"
         :x="-size"
         :y="-size"
         :width="size * 2"
@@ -32,7 +32,7 @@
         class="pointer-events-none"
       >
         <div class="h-full w-full overflow-hidden rounded-full">
-          <FocalImage :src="image" :focal-point="focalPoint" format="token" :alt="name" />
+          <FocalImage :src="shownImage" :focal-point="focalPoint" format="token" :alt="name" />
         </div>
       </foreignObject>
     </template>
@@ -40,11 +40,11 @@
     <!-- Faction: a shield, carrying the emblem. -->
     <template v-else-if="kind === 'faction'">
       <path :d="shieldPath" style="fill: var(--card)" stroke="var(--foreground)" stroke-width="2" stroke-linejoin="round" />
-      <template v-if="image">
+      <template v-if="shownImage">
         <foreignObject :x="-size" :y="-size * 0.9" :width="size * 2" :height="size * 2" class="pointer-events-none">
           <!-- The emblem fills the shield: the outline is cut out of the picture, not a square set inside it. -->
           <div class="h-full w-full" :style="{ clipPath: `path('${shieldClip}')` }">
-            <FocalImage :src="image" :focal-point="focalPoint" format="token" :alt="name" />
+            <FocalImage :src="shownImage" :focal-point="focalPoint" format="token" :alt="name" />
           </div>
         </foreignObject>
         <path :d="shieldPath" fill="none" stroke="var(--foreground)" stroke-width="2" stroke-linejoin="round" />
@@ -62,7 +62,7 @@
     <template v-else-if="kind === 'deity'">
       <circle :r="size" style="fill: var(--card)" stroke="var(--link-faith)" stroke-width="2.5" />
       <foreignObject
-        v-if="image"
+        v-if="shownImage"
         :x="-size * 0.68"
         :y="-size * 0.68"
         :width="size * 1.36"
@@ -70,11 +70,11 @@
         class="pointer-events-none"
       >
         <div class="h-full w-full overflow-hidden rounded-full">
-          <FocalImage :src="image" :focal-point="focalPoint" format="token" :alt="name" />
+          <FocalImage :src="shownImage" :focal-point="focalPoint" format="token" :alt="name" />
         </div>
       </foreignObject>
       <circle :r="size * 0.68" fill="none" stroke="var(--link-faith)" stroke-width="1.25" />
-      <text v-if="!image" text-anchor="middle" dominant-baseline="central" :font-size="size * 0.8" class="fill-muted-foreground font-semibold pointer-events-none">{{ initial }}</text>
+      <text v-if="!shownImage" text-anchor="middle" dominant-baseline="central" :font-size="size * 0.8" class="fill-muted-foreground font-semibold pointer-events-none">{{ initial }}</text>
     </template>
 
     <!-- Item: a diamond, smaller than the rest. -->
@@ -93,6 +93,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { WebKind } from "@/lib/worldWeb/kinds";
 
 const { kind, name, size = 18, scale = 1, fill, image = null, focalPoint, selected = false, faded = false, portrait = false } = defineProps<{
@@ -110,6 +111,10 @@ const { kind, name, size = 18, scale = 1, fill, image = null, focalPoint, select
   /** Draw an NPC's portrait too (the focus view); at rest in the whole web an NPC is a plain circle. */
   portrait?: boolean;
 }>();
+
+// A picture hidden by Hide AI art (#1178) takes the same initial as a node with no picture.
+const { shownArt } = useHideAiArt();
+const shownImage = computed(() => shownArt(image));
 
 const initial = computed(() => name.trim().charAt(0).toUpperCase() || "?");
 

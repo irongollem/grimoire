@@ -97,8 +97,8 @@
         </template>
         <div class="px-4 py-4 space-y-4">
           <img
-            v-if="item.entry.image_url && !lowArt"
-            :src="item.entry.image_url"
+            v-if="shownArt(item.entry.image_url) && !lowArt"
+            :src="shownArt(item.entry.image_url) ?? undefined"
             alt=""
             loading="lazy"
             class="max-h-48 w-full rounded-md object-contain"
@@ -199,6 +199,7 @@ import { entryDate, worldDateLabel } from "@/lib/canon/canonLore";
 import { useMarkRead } from "@/composables/player/useReadItems";
 import { useIsUnread, useMyUnread } from "@/composables/player/useMyUnread";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 
 const { world: worldRef, isLoading, error } = usePlayerCanon();
 const { rows: foundRows } = usePlayerFoundClues();
@@ -258,6 +259,7 @@ function worldDay(note: Note): string {
 }
 
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 const { data: unread } = useMyUnread();
 const isLoreNew = useIsUnread("canon_lore");
 /** A truth or secret told to this player is New until the player has been on this tab with it showing (#1279 item 27). */

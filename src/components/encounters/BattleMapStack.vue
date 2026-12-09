@@ -29,8 +29,8 @@
 
   <!-- Ground: the Picture (under a Drawing), then the floor, shadows and rock of the Drawing (or the whole picture when it has no standing half). -->
   <svg class="map-svg" :viewBox="`0 0 ${hostW} ${hostH}`" preserveAspectRatio="none">
-    <image v-if="pictureBox && !playing" :href="pictureBox.url" :x="pictureBox.x" :y="pictureBox.y" :width="pictureBox.w" :height="pictureBox.h" />
-    <image v-if="!groundIsMoving" :href="imageUrl" :x="panX" :y="panY" :width="imageW" :height="imageH" />
+    <image v-if="pictureBox && shownPictureUrl && !playing" :href="shownPictureUrl" :x="pictureBox.x" :y="pictureBox.y" :width="pictureBox.w" :height="pictureBox.h" />
+    <image v-if="!groundIsMoving && shownImageUrl" :href="shownImageUrl" :x="panX" :y="panY" :width="imageW" :height="imageH" />
   </svg>
 
   <BattleMapLiveLayer
@@ -88,7 +88,7 @@
     :origin-y="originY"
     :live="live"
     :door-states="doorStates"
-    :stand-url="standLiveUrl"
+    :stand-url="shownStandLiveUrl"
     @ready="readyLive = live"
   />
 
@@ -108,8 +108,8 @@
     :door-states="doorStates"
     :viewers="viewers"
     :zones="zones"
-    :ground-url="imageUrl"
-    :stand-url="standUrl"
+    :ground-url="shownImageUrl"
+    :stand-url="shownPlainStandUrl"
   />
 
   <!-- Only a DM's surface has a moving map (a player's projection never carries one), so this is a DM-only chip. -->
@@ -150,6 +150,7 @@
 // same swap: the layer draws one still frame instead of a loop, which a door the DM opens still needs (#1073).
 import { computed, ref, shallowRef, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useLocalMapMedia } from "@/composables/locations/useLocalMapMedia";
 import { prefersReducedMotion } from "@/lib/motion";
 import { placeCalibrated, type PlacedRect } from "@/lib/locations/mapStack";
@@ -187,7 +188,15 @@ const { layers, panX, panY, imageW, imageH, viewers = null, zones = NO_ZONES, do
   doorStates?: readonly MapLiveDoorState[];
 }>();
 
+// Hide AI art (#1178): a map picture made by AI is not painted for a viewer who switched it off, and the surface
+// then draws the plan, grid, tokens and fog over nothing, like a map with no picture. The raw urls stay for the
+// logic below (which image is the moving one, which standing half is wanted); only what is painted is gated.
+const { shownArt } = useHideAiArt();
 const imageUrl = computed(() => layers.imageUrl);
+const shownImageUrl = computed(() => shownArt(layers.imageUrl));
+const shownPictureUrl = computed(() => shownArt(layers.picture?.url));
+const shownStandLiveUrl = computed(() => shownArt(layers.standLiveUrl));
+const shownPlainStandUrl = computed(() => shownArt(layers.standUrl));
 const standUrl = computed(() => layers.standUrl);
 const standLiveUrl = computed(() => layers.standLiveUrl);
 const live = computed(() => layers.live);
@@ -229,7 +238,7 @@ const media = useLocalMapMedia(
   () => (motion.value ? { fileName: motion.value.fileName, bytes: motion.value.bytes } : null),
 );
 // Reduced motion shows the still, which is `map_url` and already drawn as the ground or the Picture.
-const playing = computed(() => !!motion.value && media.url.value !== null && !prefersReducedMotion());
+const playing = computed(() => !!motion.value && media.url.value !== null && !prefersReducedMotion() && shownArt(motion.value.still) !== null);
 // The moving layer is the Picture: under the Drawing in its placed rect, or the ground itself when it is all there is.
 const motionBox = computed(() => {
   const m = motion.value;
@@ -265,8 +274,8 @@ const topDraws = computed(
 // equals the raw object the prop carries, and the stack would never swap.
 const readyLive = shallowRef<MapLive | null>(null);
 // The ground picture's box, so the ground layer keeps a light's flicker to its painted part.
-const groundBox = computed(() => ({ url: imageUrl.value, x: panX, y: panY, w: imageW, h: imageH }));
-const shownStandUrl = computed(() => (topDraws.value && readyLive.value === live.value ? standLiveUrl.value : standUrl.value));
+const groundBox = computed(() => (shownImageUrl.value ? { url: shownImageUrl.value, x: panX, y: panY, w: imageW, h: imageH } : null));
+const shownStandUrl = computed(() => shownArt(topDraws.value && readyLive.value === live.value ? standLiveUrl.value : standUrl.value));
 </script>
 
 <style scoped>

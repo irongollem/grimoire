@@ -11,8 +11,8 @@
       <AppButton type="submit" variant="subtle" size="sm" label="Add the picture" class="self-start" />
     </form>
 
-    <ul v-if="recent.length > 0" class="grid grid-cols-3 gap-2" aria-label="Pictures to drag onto the page">
-      <li v-for="src in recent" :key="src">
+    <ul v-if="shownRecent.length > 0" class="grid grid-cols-3 gap-2" aria-label="Pictures to drag onto the page">
+      <li v-for="src in shownRecent" :key="src">
         <AppButton
           variant="ghost"
           size="body"
@@ -40,7 +40,8 @@
  * photos are one browser) and the pictures just chosen, which can be dragged
  * onto the page where you want them. A picture becomes a picture in the text.
  */
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { Editor } from "@tiptap/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -55,6 +56,9 @@ const { editor } = defineProps<{ editor: Editor | undefined }>();
 
 const RECENT_LIMIT = 6;
 const recent = ref<string[]>([]);
+// Hide AI art (#1178): a picture the viewer hides is not offered to drag, as if it had not been picked.
+const { shownArt } = useHideAiArt();
+const shownRecent = computed(() => recent.value.filter((src) => shownArt(src) !== null));
 const picking = ref(false);
 const addressOpen = ref(false);
 const address = ref("");

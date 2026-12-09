@@ -12,14 +12,15 @@
       ref="img"
       :src="mapUrl"
       class="block w-full h-auto pointer-events-none"
+      :class="{ invisible: !shownMapUrl }"
       draggable="false"
       @load="onImageLoad"
     />
     <!-- A Drawing's standing half (walls, doors, props): a second bake of the
          same size, so it lies over the ground in exactly its box. -->
     <img
-      v-if="mapUrl && standUrl"
-      :src="standUrl"
+      v-if="shownMapUrl && shownStandUrl"
+      :src="shownStandUrl"
       class="absolute inset-0 w-full h-full pointer-events-none"
       draggable="false"
       alt=""
@@ -78,6 +79,7 @@
  * fractions (0..1) of the image, the same frame as `MapPin`.
  */
 import { computed, ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { ImagePoint, ImageSize } from "@/lib/locations/mapScale";
 
 const a = defineModel<ImagePoint>("a", { required: true });
@@ -88,6 +90,12 @@ const { mapUrl, standUrl = null } = defineProps<{
   /** Drawn over `mapUrl` in the same box: a Drawing's standing half. */
   standUrl?: string | null;
 }>();
+
+// Hide AI art (#1178): an AI-made picture is not painted. The img stays, invisible, because its load is what gives the
+// handles their frame; the grid and handles then sit over an empty box.
+const { shownArt } = useHideAiArt();
+const shownMapUrl = computed(() => shownArt(mapUrl));
+const shownStandUrl = computed(() => shownArt(standUrl));
 
 const emit = defineEmits<{
   /** The image has loaded and its natural size is known: the moment a caller

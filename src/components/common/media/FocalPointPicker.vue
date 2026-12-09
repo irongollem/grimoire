@@ -21,17 +21,21 @@
     -->
     <div class="relative w-fit max-w-full cursor-crosshair select-none" @click="onPick">
       <img
+        v-if="shown"
         ref="imageRef"
-        :src="src"
+        :src="shown"
         alt=""
         class="block h-auto max-w-full rounded pointer-events-none"
         :class="imageClass"
         draggable="false"
       />
 
+      <!-- Hide AI art (#1178): the picture is not drawn, and with nothing to aim at a click sets no point. -->
+      <div v-else class="h-40 w-30 max-w-full rounded bg-muted" />
+
       <!-- Crosshair dot at current focal point -->
       <div
-        v-if="focalPoint"
+        v-if="shown && focalPoint"
         class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
         :style="{ left: focalPoint.x + '%', top: focalPoint.y + '%' }"
       >
@@ -45,7 +49,7 @@
 
       <!-- Placeholder hint when not yet set -->
       <div
-        v-else
+        v-else-if="shown"
         class="absolute inset-0 flex items-center justify-center rounded bg-black/20"
       >
         <span class="text-caption text-white/70 italic"
@@ -64,17 +68,18 @@
       >
         ✕ Clear (use smartcrop)
       </button>
-      <AiImageBadge inline :src="src" class="ml-auto" />
+      <AiImageBadge v-if="shown" inline :src="src" class="ml-auto" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 
 const focalPoint = defineModel<{ x: number; y: number } | null>({ required: true });
-const { imageClass, clearable = true } = defineProps<{
+const { src, imageClass, clearable = true } = defineProps<{
   src: string;
   /** Size limits for the image, e.g. a max height in a modal. It always keeps its own aspect ratio. */
   imageClass?: string;
@@ -83,8 +88,11 @@ const { imageClass, clearable = true } = defineProps<{
 }>();
 
 const imageRef = ref<HTMLImageElement | null>(null);
+const { shownArt } = useHideAiArt();
+const shown = computed(() => shownArt(src));
 
 function onPick(e: MouseEvent) {
+  if (!shown.value) return;
   // The wrapper hugs the image, but measure the image itself so a rounding
   // difference in the wrapper can never shift the point.
   const rect = (imageRef.value ?? (e.currentTarget as HTMLElement)).getBoundingClientRect();

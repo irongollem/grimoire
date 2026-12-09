@@ -71,7 +71,7 @@
           class="block size-full overflow-hidden rounded-sm bg-white/5"
           :class="card.selected ? 'ring-2 ring-primary' : 'ring-1 ring-white/30'"
         >
-          <img :src="card.src" alt="" draggable="false" class="size-full object-contain" />
+          <img v-if="shownArt(card.src)" :src="shownArt(card.src)!" alt="" draggable="false" class="size-full object-contain" />
         </span>
         <span
           v-if="card.selected"
@@ -112,12 +112,15 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useElementSize } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { breathingOf, depthBand, effectLabel, layerName, PICTURE_ID, targetKey, type StudioOp, type Target } from "@/lib/bookNook/edit";
 import { standingGroup } from "@/lib/bookNook/depthGroups";
 import { clampDepth, DEPTH } from "@/lib/bookNook/presets";
 import { layersOf, type Layer, type Scene } from "@/lib/bookNook/scene";
 import { fitStage, screenOf, type StudioScreen } from "@/lib/bookNook/stageGeometry";
 import { IconReveal } from "@/lib/icons";
+
+const { shownArt } = useHideAiArt();
 
 /**
  * The side view (frame 04): a toy theatre seen from the side. Depth is one place on a line per thing, near the

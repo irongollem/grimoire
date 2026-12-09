@@ -115,7 +115,7 @@
                 class="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-primary/50"
               >
                 <div class="flex aspect-video items-center justify-center bg-muted/40">
-                  <img v-if="m.thumb" :src="m.thumb" alt="" loading="lazy" class="size-full object-cover" />
+                  <img v-if="shownArt(m.thumb)" :src="shownArt(m.thumb)!" alt="" loading="lazy" class="size-full object-cover" />
                   <IconNavCartographer v-else class="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
                 </div>
                 <div class="flex flex-col px-3 py-2">
@@ -138,6 +138,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useDungeonMaps, useCreateDungeonMap } from "@/composables/cartographer/useDungeonMaps";
 import { useLibraryTilePacks } from "@/composables/cartographer/useLibraryTilePacks";
 import { useAllLocations } from "@/composables/locations/useLocations";
@@ -156,6 +157,8 @@ const FORMATS = ["PNG · JPG · WebP", "GIF", "WebM · MP4", "Universal VTT"] as
 const RECENT_COUNT = 4;
 
 const router = useRouter();
+// Hide AI art (#1178): a recent map's AI-made thumbnail falls back to the cartographer glyph.
+const { shownArt } = useHideAiArt();
 const toast = useToast();
 const campaign = useCampaignStore();
 const mapImport = useMapImportStore();

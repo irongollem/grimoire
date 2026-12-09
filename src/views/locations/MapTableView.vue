@@ -27,6 +27,8 @@ import MapTablePresented from "@/components/table/MapTablePresented.vue";
 import MapTableFight from "@/components/table/MapTableFight.vue";
 import { useEncounterRoom, useLocationBattleSurface } from "@/composables/encounters/useEncounterRoom";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
+import { useBookNook } from "@/composables/bookNook/useBookNooks";
+import { useShownNook } from "@/composables/bookNook/useShownNook";
 import { useTableShows } from "@/composables/bookNook/useTableShows";
 import { useLocation } from "@/composables/locations/useLocations";
 import { hasAnyMapLayer } from "@/lib/locations/mapStack";
@@ -53,7 +55,13 @@ const fightId = computed(() => {
 const { data: place } = useLocation(placeId);
 const { tableShows } = useTableShows();
 const hasMap = computed(() => !!thisSurface.value || hasAnyMapLayer(place.value));
-const showPicture = computed(() => !!place.value?.book_nook_id && (!hasMap.value || tableShows.value === "picture"));
+// A nook this viewer hides (Hide AI art, #1178) is no nook: the Table shows what a place without one shows.
+const { data: heldNook } = useBookNook(computed(() => place.value?.book_nook_id ?? null));
+const shownNook = useShownNook(heldNook);
+const nookWithheld = computed(() => !!heldNook.value && !shownNook.value);
+const showPicture = computed(
+  () => !!place.value?.book_nook_id && !nookWithheld.value && (!hasMap.value || tableShows.value === "picture"),
+);
 const crossfade = !prefersReducedMotion();
 
 // Chromeless, like the Scriptorium: no sidebar or top bar on a screen the table looks at.

@@ -5,14 +5,14 @@
       What was painted, so the DM sees the face without leaving the page they asked from; marked as AI like every picture.
       Drawn at its own shape: a portrait is taller than wide, and a square crop cuts the face off.
     -->
-    <div v-if="picture" class="relative w-full max-w-60 self-start">
+    <div v-if="shownPicture" class="relative w-full max-w-60 self-start">
       <img
-        :src="picture"
+        :src="shownPicture"
         :alt="`${item.name}, as painted`"
         class="h-auto w-full border border-border"
         data-testid="ask-result-picture"
       />
-      <AiImageBadge :src="picture" />
+      <AiImageBadge :src="shownPicture" />
     </div>
     <ul class="flex flex-col gap-1.5">
       <li v-for="(part, i) in item.parts" :key="`${part.label}:${i}`" class="flex flex-col gap-1">
@@ -60,6 +60,7 @@ import { IconCheck, IconClose } from "@/lib/icons";
 import type { AskItem, ResultPart } from "@/composables/ask/useAskConversation";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useAskUiStore } from "@/stores/ui/ask";
 
@@ -69,6 +70,7 @@ const emit = defineEmits<{ retry: [index: number]; leave: [index: number] }>();
 const router = useRouter();
 const isMobile = useIsMobile();
 const ask = useAskUiStore();
+const { shownArt } = useHideAiArt();
 
 /**
  * On a phone the Familiar is a sheet over the page, so going to a result closes it: left open, the page changed out of
@@ -91,6 +93,9 @@ const picture = computed(() => {
   const repainted = [...item.parts].reverse().find((part) => part.ok && part.picture);
   return repainted?.picture ?? item.picture ?? null;
 });
+
+/** Hide AI art (#1178): a hidden or still-checked picture leaves the card with no picture, as for a result without one. */
+const shownPicture = computed(() => shownArt(picture.value));
 
 const openLabel = computed(() => (item.review ? "Review suggestions" : `Open ${item.noun}`));
 

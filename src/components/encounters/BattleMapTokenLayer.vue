@@ -35,6 +35,7 @@ import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { cellToPixel, snapPixelToCell } from "@/lib/battlemap/tokenSnap";
 import { DEFAULT_FACTIONS, type RunCombatant, type FactionColor } from "@/types/encounter.types";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { Monster } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
 
@@ -212,6 +213,7 @@ function isDraggable(instanceId: string): boolean {
 
 // The factions the played characters stand in: whoever shares one is on their side.
 const partyFactions = computed(() => new Set(combatants.filter((c) => c.type === "player").map((c) => c.faction_id)));
+const { shownArt } = useHideAiArt();
 const formPortraitOf = useFormPortraits(() => combatants.map((c) => c.wildshape));
 
 function hiddenMarkOf(c: RunCombatant): string | null {
@@ -243,10 +245,13 @@ const renderedTokens = computed<RenderedToken[]>(() => {
     }
     const anchor = cellToPixel({ cellX, cellY, cellPx, originX, originY });
     const dragMatch = override && override.instanceId === c.instance_id ? override : null;
-    const imageUrl = resolveTokenImage(
-      c,
-      c.wildshape ? formPortraitOf(c, c.wildshape).src : null,
-      portraitOverrides?.get(c.instance_id),
+    // Hide AI art (#1178): a hidden portrait draws the token a creature without a picture gets.
+    const imageUrl = shownArt(
+      resolveTokenImage(
+        c,
+        c.wildshape ? formPortraitOf(c, c.wildshape).src : null,
+        portraitOverrides?.get(c.instance_id),
+      ),
     );
     result.push({
       combatant: c,

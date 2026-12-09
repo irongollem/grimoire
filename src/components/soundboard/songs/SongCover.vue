@@ -3,8 +3,8 @@
   <!-- No position class of its own: the parent places it (absolute in a pad, relative in the bar). -->
   <span class="block overflow-hidden" :style="{ backgroundColor: colour }">
     <img
-      v-if="song.coverUrl && !artFailed"
-      :src="song.coverUrl"
+      v-if="cover && !artFailed"
+      :src="cover"
       alt=""
       loading="lazy"
       decoding="async"
@@ -24,11 +24,15 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { SONG_PICTURES } from "@/lib/icons";
 import { SONG_COLOURS, type Song } from "@/lib/songs/songShelf";
 
 const { song } = defineProps<{ song: Song }>();
 
+const { shownArt } = useHideAiArt();
+/** The cover to paint: a hidden (AI-made) or still-checked cover shows the song's picture, as a song with no cover does. */
+const cover = computed(() => shownArt(song.coverUrl));
 const artFailed = ref(false);
 watch(() => song.coverUrl, () => (artFailed.value = false));
 

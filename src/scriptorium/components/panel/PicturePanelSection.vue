@@ -2,7 +2,7 @@
   <div data-testid="panel-picture">
     <PanelSection>
       <div class="flex items-center gap-3">
-        <img v-if="src" :src="src" alt="" class="size-14 shrink-0 rounded-sm border border-border bg-muted object-cover" />
+        <img v-if="shownArt(src)" :src="src ?? undefined" alt="" class="size-14 shrink-0 rounded-sm border border-border bg-muted object-cover" />
         <div class="min-w-0">
           <h2 class="text-eyebrow uppercase text-primary">{{ item?.props.painting === 1 ? "Painting" : "Picture" }}</h2>
           <p class="text-body text-foreground" data-testid="panel-picture-where">{{ where }}</p>
@@ -121,6 +121,7 @@
  * draws and reports: moving a picture between its two homes is the editor's.
  */
 import { computed, ref } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
@@ -142,6 +143,9 @@ import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkb
 import { IconAddImage, IconBrush, IconCrop, IconDelete, IconGenerate, IconLibrary } from "@/lib/icons";
 
 export type PictureLayer = "under" | "over" | "text";
+
+// Hide AI art (#1178): the thumbnail of an AI picture is left out; the panel and its badge stay.
+const { shownArt } = useHideAiArt();
 
 const { layer, nodeAttrs = null, item = null, anchor = null, canDescribe = false } = defineProps<{
   src: string | null;

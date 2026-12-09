@@ -1,5 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { bucket: string; stem: string }) => (key.stem === "u/ai" ? { model: "m", provider: "p", edited: false } : null)),
+}));
 const reduced = vi.hoisted(() => ({ on: false }));
 vi.mock("@/lib/motion", () => ({ prefersReducedMotion: () => reduced.on }));
 const device = vi.hoisted(() => ({ files: new Map<string, File>() }));
@@ -9,6 +13,7 @@ vi.mock("@/lib/mapImport/localMedia", () => ({
 }));
 
 import MapStackImage from "./MapStackImage.vue";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { MapStack } from "@/lib/locations/mapStack";
 
 function stackOf(over: Partial<MapStack>): MapStack {
@@ -232,5 +237,34 @@ describe("MapStackImage moving Picture (#1125 decision 6)", () => {
     const wrapper = mount(MapStackImage, { props: { stack: stackOf({ picture, primary: picture, hasAnyLayer: true }) } });
     await flushPromises();
     expect(wrapper.find("video").exists()).toBe(false);
+  });
+});
+
+// #1178: the primary layer's natural box is the frame, so a hidden AI picture keeps its box but is not painted.
+describe("MapStackImage hides AI-made pictures", () => {
+  const AI = "https://cdn.test/npc-portraits/u/ai.webp";
+  const { setHideAiArt } = useHideAiArt();
+  beforeEach(() => forgetAiArtAnswers());
+  afterEach(() => setHideAiArt(false));
+
+  // Bug: the AI primary picture paints (or the frame collapses so the pins overlay has no box).
+  it("keeps an AI primary in the layout but not painted, and leaves its standing half out", async () => {
+    setHideAiArt(true);
+    const drawing = { kind: "drawing" as const, url: AI, calibration: null };
+    const w = mount(MapStackImage, { props: { stack: stackOf({ drawing, primary: drawing, standing: { url: AI }, hasAnyLayer: true }) } });
+    await flushPromises();
+    const imgs = w.findAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.attributes("style")).toContain("visibility: hidden");
+  });
+
+  // Bug: the Picture under a Drawing is not covered by the primary's gate.
+  it("leaves an AI Picture under a Drawing out", async () => {
+    setHideAiArt(true);
+    const drawing = { kind: "drawing" as const, url: "/drawing.webp", calibration: null };
+    const picture = { kind: "picture" as const, url: AI, calibration: null };
+    const w = mount(MapStackImage, { props: { stack: stackOf({ drawing, picture, primary: drawing, hasAnyLayer: true }) } });
+    await flushPromises();
+    expect(w.findAll("img").map((i) => i.attributes("src"))).not.toContain(AI);
   });
 });

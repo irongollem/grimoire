@@ -10,14 +10,14 @@
       <div v-else class="grid grid-cols-4 gap-1.5">
         <AppButton
           v-for="img in images"
-          v-show="img.image_url"
+          v-show="shownArt(img.image_url)"
           :key="img.id"
           variant="ghost"
           :tooltip="img.prompt"
           class="relative w-14 h-14 p-0 rounded overflow-hidden border border-border hover:border-primary transition-colors group"
           @click="img.image_url && select(img.image_url)"
         >
-          <img :src="img.image_url ?? ''" :alt="img.prompt" class="w-full h-full object-cover" />
+          <img :src="shownArt(img.image_url) ?? ''" :alt="img.prompt" class="w-full h-full object-cover" />
           <div class="absolute inset-0 bg-primary/20 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity" />
         </AppButton>
       </div>
@@ -30,6 +30,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import { useChroniclerImages } from "@/composables/notes/useChroniclerImages";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 
 defineProps<{ visible: boolean }>();
 
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>();
 
 const { data: images } = useChroniclerImages();
+const { shownArt } = useHideAiArt();
 
 function select(url: string) {
   emit("select", url);

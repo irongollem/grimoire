@@ -41,9 +41,9 @@
         class="h-9 w-9 rounded-full shrink-0 overflow-hidden border border-border flex items-center justify-center text-label-lg font-bold"
         :style="{ background: `linear-gradient(135deg, ${e.bgGradient[0]}, ${e.bgGradient[1]})` }"
       >
-        <FocalImage v-if="e.imageUrl" :src="e.imageUrl" format="token" />
+        <FocalImage v-if="shownArt(e.imageUrl)" :src="e.imageUrl" format="token" />
         <!-- No picture but a cutout (#917): show the whole figure, as the token will. -->
-        <img v-else-if="cutoutUrlById?.get(e.id)" :src="cutoutUrlById.get(e.id)" alt="" class="h-full w-full object-contain" />
+        <img v-else-if="shownArt(cutoutUrlById?.get(e.id))" :src="shownArt(cutoutUrlById?.get(e.id))!" alt="" class="h-full w-full object-contain" />
         <span v-else class="text-white/60">{{ e.name.charAt(0).toUpperCase() }}</span>
       </div>
       <div class="flex-1 min-w-0">
@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconUpload } from "@/lib/icons";
 import FocalImage from "@/components/common/media/FocalImage.vue";
@@ -84,6 +85,8 @@ const {
    *  shows its art here rather than "No art". */
   cutoutUrlById?: ReadonlyMap<string, string>;
 }>();
+
+const { shownArt } = useHideAiArt();
 
 const emit = defineEmits<{
   select: [entity: TokenEntity];

@@ -63,7 +63,8 @@ import {
   applyEmbedNodeOptions,
   type EmbedNodeOptions,
 } from "@/scriptorium/lib/entityEmbeds";
-import type { EntityArtChoice } from "@/scriptorium/lib/entityArt";
+import { dropHiddenArt, type EntityArtChoice } from "@/scriptorium/lib/entityArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { SCRIPTORIUM_AUDIENCE_KEY, type ScriptoriumAudience } from "@/scriptorium/lib/audience";
 import { SCRIPTORIUM_THEME_KEY } from "@/scriptorium/lib/scriptoriumTheme";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
@@ -185,13 +186,16 @@ const processedHtml = computed(() =>
 // What the entry shows is the processed body with the fit the printer gave it, so it takes the room it takes
 // on its page. Detach keeps the processed body alone: a fit is a property of one page, not of the content.
 const printed = inject(PRINTED_BOOK_KEY, null);
+// Hide AI art (#1178): an AI picture in the entry is not drawn on this screen. Applied here and not in
+// `processedHtml`, which detach keeps as the document's own content.
+const { shownArt } = useHideAiArt();
 const shownHtml = computed(() => {
   const id: unknown = props.node.attrs.blockId;
   const fit = typeof id === "string" ? printed?.entryFits.value.get(id) : undefined;
-  if (!fit) return processedHtml.value;
   const container = document.createElement("div");
   container.innerHTML = processedHtml.value;
-  applyEntryFit(container, fit);
+  dropHiddenArt(container, shownArt);
+  if (fit) applyEntryFit(container, fit);
   return container.innerHTML;
 });
 

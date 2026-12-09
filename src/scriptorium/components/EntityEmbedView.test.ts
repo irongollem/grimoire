@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import EntityEmbedView from "./EntityEmbedView.vue";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { EMBED_DETACH_EVENT, EMBED_OPEN_EVENT } from "@/scriptorium/lib/panel/embedSignals";
+import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 import ScriptoriumDocumentView from "./ScriptoriumDocumentView.vue";
 import { PRINTED_BOOK_KEY, createPrintedBook } from "@/scriptorium/composables/usePrintedBook";
 import type { JSONContent } from "@tiptap/core";
@@ -23,6 +24,10 @@ vi.mock("@/components/monsters/MonsterDetailModal.vue", async () => {
 vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRouter: () => ({ push: mocks.push }),
+}));
+vi.mock("@/lib/storage", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/storage")>()),
+  loadImageProvenance: vi.fn(async (key: { stem: string }) => (key.stem.endsWith("/ai") ? { model: "m", provider: "p" } : null)),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/scriptorium/composables/useEntityEmbedData", () => ({ useEntityEmbedData: mocks.dmData }));
@@ -249,5 +254,34 @@ describe("EntityEmbedView drawn as it prints (#1176)", () => {
     const wrapper = mountFitted(false);
     expect(wrapper.find(".sc-statblock-entry").classes()).toContain("sc-statblock-entry--column");
     expect(wrapper.find<HTMLElement>("img").element.style.maxHeight).toBe("");
+  });
+});
+
+describe("EntityEmbedView with Hide AI art on", () => {
+  const AI = "https://cdn.test/npc-portraits/u/ai.webp";
+  const DRAWN = "https://cdn.test/npc-portraits/u/drawn.webp";
+  // Bug (#1178): an entity's AI portrait still painted inside a handout for a viewer who hides AI art.
+  it("collapses an AI picture in the entry and keeps the one that is not", async () => {
+    forgetAiArtAnswers();
+    useHideAiArt().setHideAiArt(true);
+    try {
+      mocks.dmData.mockReturnValue({
+        lookup: ref({ "monster:e1": `<h1>Owlbear</h1><img src="${AI}"><img src="${DRAWN}">` }),
+        isLoading: ref(false),
+      });
+      const wrapper = mount(EntityEmbedView, {
+        props: {
+          node: { attrs: { entityType: "monster", entityId: "e1" }, nodeSize: 1 },
+          editor: { isEditable: true, isDestroyed: true },
+          updateAttributes: vi.fn(),
+          getPos: () => 1,
+        } as never,
+        global: { stubs: { NodeViewWrapper: { template: "<div><slot /></div>" } } },
+      });
+      await flushPromises();
+      expect(wrapper.findAll("img").map((i) => i.attributes("src"))).toEqual([DRAWN]);
+    } finally {
+      useHideAiArt().setHideAiArt(false);
+    }
   });
 });

@@ -387,8 +387,8 @@
                     <div v-if="selectedDeity.portrait_url && !lowArt" class="rounded-lg overflow-hidden bg-muted">
                       <FocalImage :src="selectedDeity.portrait_url" :alt="selectedDeity.name" format="landscape" :focal-point="selectedDeity.portrait_focal_point ?? null" lightbox ai-badge="right" />
                     </div>
-                    <div v-if="selectedDeity.symbol_image_url && !lowArt" class="flex justify-center">
-                      <img :src="selectedDeity.symbol_image_url" :alt="selectedDeity.name + ' symbol'" class="h-16 w-16 object-contain" />
+                    <div v-if="shownArt(selectedDeity.symbol_image_url) && !lowArt" class="flex justify-center">
+                      <img :src="shownArt(selectedDeity.symbol_image_url) ?? undefined" :alt="selectedDeity.name + ' symbol'" class="h-16 w-16 object-contain" />
                     </div>
                     <div v-if="selectedDeity.domains?.length">
                       <p class="text-eyebrow font-semibold text-muted-foreground mb-1.5">DOMAINS</p>
@@ -437,6 +437,7 @@ import type { Species } from "@/types/species.types";
 import { speciesSizeFromSubrace, subraceStatPills, walkSpeedFromSubrace } from "@/rules/speciesStats";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -463,6 +464,7 @@ const CODEX_SECTIONS = [
 ] as const satisfies readonly SegmentedOption<string>[];
 type CodexSection = (typeof CODEX_SECTIONS)[number]["value"];
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 const codexSection = ref<CodexSection>("species");
 
 // ── Species ──

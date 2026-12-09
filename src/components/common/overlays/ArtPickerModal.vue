@@ -68,6 +68,7 @@
               @click="pick(img.url)"
             >
               <img
+                v-if="shownArt(img.url)"
                 :src="img.thumbUrl"
                 :alt="img.name"
                 class="w-full h-full object-cover"
@@ -100,6 +101,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { CARD_OVERLAY_ACTION } from "@/components/common/controls/appButtonVariants";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import {
@@ -162,6 +164,7 @@ const loadError = ref<string | null>(null);
 const deleting = ref<Set<string>>(new Set());
 const { confirm } = useConfirm();
 const toast = useToast();
+const { shownArt } = useHideAiArt();
 
 watch(
   () => props.show,

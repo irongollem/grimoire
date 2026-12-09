@@ -47,7 +47,7 @@ describe("AtlasPlacePicture", () => {
   });
 
   it("plays the nook under a label, links to the studio and opens the Table screen", async () => {
-    m.nook = { id: "n1", scene: {}, still_url: null };
+    m.nook = { id: "n1", scene: { stack: [] }, still_url: null };
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const v = mountPicture(place({ id: "p1", book_nook_id: "n1", image_url: "https://cdn.example.invalid/a.webp" }));
     expect(v.find("[data-testid=player]").exists()).toBe(true);

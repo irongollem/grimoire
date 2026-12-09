@@ -32,6 +32,7 @@
  */
 import { computed } from "vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { getNpcDisplayName, getNpcDisplayPortrait } from "@/lib/npcDisplay";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import type { NpcListRow } from "@/types/npc.types";
@@ -43,6 +44,7 @@ const { members, max = 6 } = defineProps<{
 }>();
 
 const { lowArt } = useLowArt();
+const { shownArt } = useHideAiArt();
 const PLACEHOLDER = placeholderUrl("npc");
 
 const previewMembers = computed(() => members.slice(0, max));
@@ -52,7 +54,7 @@ function displayName(npc: NpcListRow): string {
   return getNpcDisplayName(npc) ?? "???";
 }
 function portrait(npc: NpcListRow): string {
-  return getNpcDisplayPortrait(npc) || PLACEHOLDER;
+  return shownArt(getNpcDisplayPortrait(npc)) || PLACEHOLDER;
 }
 function onImgError(e: Event) {
   (e.target as HTMLImageElement).src = PLACEHOLDER;

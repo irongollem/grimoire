@@ -49,7 +49,8 @@
             preserveAspectRatio="none"
           >
             <image
-              :href="surface?.imageUrl ?? undefined"
+              v-if="shownImageUrl"
+              :href="shownImageUrl"
               :x="panX"
               :y="panY"
               :width="imageNaturalW * scale"
@@ -107,6 +108,7 @@
 
 <script setup lang="ts">
 import { computed, watch } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useLocationBattleSurface } from "@/composables/encounters/useEncounterRoom";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { sizeToFootprint } from "@/lib/battlemap/tokenFootprint";
@@ -141,6 +143,9 @@ const emit = defineEmits<{
 // map_url — is what combat actually draws (epic #868, frame 13).
 const locationIdRef = computed(() => props.locationId ?? "");
 const { location, surface } = useLocationBattleSurface(locationIdRef);
+// Hide AI art (#1178): the plan and grid stay, the picture under them goes. The hidden loader below still measures it.
+const { shownArt } = useHideAiArt();
+const shownImageUrl = computed(() => shownArt(surface.value?.imageUrl));
 
 // Any place with a calibrated grid can be played (#1125 decision 14): a resolved surface is enough.
 const isReady = computed(() => !!surface.value);

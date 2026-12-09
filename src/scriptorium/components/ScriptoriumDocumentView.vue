@@ -59,6 +59,7 @@ import { placedArtInFlow, type PlacedArt } from "@/scriptorium/lib/placedArtInFl
 import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
 import { parseDressing } from "@/scriptorium/dressing/dressing";
 import { usePageDressing } from "@/scriptorium/dressing/usePageDressing";
+import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
 
 // Renamed from the prop's own name to avoid shadowing the global `document`.
 const { document: doc, content, layout = "page", audience = "dm", art } = defineProps<{
@@ -110,6 +111,7 @@ const themeClass = computed(() => [...bookSurfaceClasses({ theme: doc.theme, pap
 // The page dressing is drawn only where this view is the paper (the quest runner's handout tool). Inside the phone
 // reader the reader's surface is the page and draws it, so two layers never stack.
 const contentRef = ref<{ $el: HTMLElement } | null>(null);
+useHideAiPictures(() => contentRef.value?.$el, { wrapper: ".sc-img-wrap" });
 const dressing = computed(() => (layout === "reader" ? null : parseDressing(doc.page_dressing)));
 const { dressed } = usePageDressing(() => contentRef.value?.$el, { dressing: () => dressing.value, handout: () => doc.kind === "handout" });
 

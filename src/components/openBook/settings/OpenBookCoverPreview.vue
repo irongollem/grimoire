@@ -5,8 +5,8 @@
       :style="leatherBackground(leather)"
     >
       <img
-        v-if="coverArt !== 'tooled' && coverImageUrl"
-        :src="coverImageUrl"
+        v-if="coverArt !== 'tooled' && shownCover"
+        :src="shownCover"
         alt=""
         class="absolute object-cover"
         :class="coverArt === 'plate' ? 'bottom-4 left-6 right-4 top-20' : 'inset-0 h-full w-full'"
@@ -23,13 +23,19 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import type { OpenBookCoverArt, OpenBookLeather } from "@/types/openBook.types";
 import { leatherBackground } from "@/lib/openBook/leather";
 
-defineProps<{
+const { coverImageUrl } = defineProps<{
   title: string;
   coverArt: OpenBookCoverArt;
   coverImageUrl: string | null;
   leather: OpenBookLeather;
 }>();
+
+// Hide AI art (#1178): an AI cover picture is left out of the preview, as if the book had none.
+const { shownArt } = useHideAiArt();
+const shownCover = computed(() => shownArt(coverImageUrl));
 </script>

@@ -11,23 +11,29 @@
       :hint="hint"
       @box-done="boxMode = false"
     >
-      <img :src="url" alt="" draggable="false" class="absolute inset-0 size-full object-contain" />
+      <img v-if="shownUrl" :src="shownUrl" alt="" draggable="false" class="absolute inset-0 size-full object-contain" />
     </MapGridLineUp>
-    <img v-else :src="url" alt="The picture under this map" draggable="false" class="size-full object-contain" />
+    <img v-else-if="shownUrl" :src="shownUrl" alt="The picture under this map" draggable="false" class="size-full object-contain" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import MapGridLineUp from "@/components/cartographer/MapGridLineUp.vue";
 import type { ImageSize } from "@/lib/mapImport/pictureGrid";
 import type { GridCalibration } from "@/types/location.types";
 
-defineProps<{
+const props = defineProps<{
   url: string;
   /** The picture's decoded size; absent until it has loaded. */
   natural: ImageSize | null;
   hint: string;
 }>();
+
+// Hide AI art (#1178): an AI-made Picture is not painted; the line-up grid still shows over the empty stage.
+const { shownArt } = useHideAiArt();
+const shownUrl = computed(() => shownArt(props.url));
 
 /** The grid being lined up; null when the DM is not lining one up, so the picture shows bare. */
 const draft = defineModel<GridCalibration | null>("draft", { required: true });

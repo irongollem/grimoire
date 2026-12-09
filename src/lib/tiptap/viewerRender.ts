@@ -367,6 +367,15 @@ export interface ViewerChipOverrides {
 let activeChips: ViewerChipOverrides | undefined;
 
 /**
+ * Hide AI art (#1178): the viewer's gate for a stored picture, passed in because
+ * `lib` cannot reach the composable that holds the switch. Returns the URL to
+ * paint, or null for a picture this viewer must not see, and an image node with
+ * a null answer collapses to nothing.
+ */
+export type ShownArt = (url: string | null | undefined) => string | null;
+let activeShownArt: ShownArt | undefined;
+
+/**
  * Who the render in progress is for. A lens pair (#1115) shows both readings to
  * the DM; a player gets only the Bright half's content, unwrapped, so a Bright
  * table never learns a Deep reading exists. Unlike `secretBlock` the server does
@@ -460,6 +469,7 @@ function renderNode(node: JsonNode): VNodeChild | null {
       return h("hr");
     case "image": {
       const src = text(a.src);
+      if (src !== undefined && activeShownArt && activeShownArt(src) === null) return null;
       return h("img", {
         src: src !== undefined && isSafeImageSrc(src) ? src : undefined,
         alt: text(a.alt),
@@ -567,17 +577,20 @@ export function renderStoredDoc(
     secretLabels?: ReadonlyMap<string, string>;
     chips?: ViewerChipOverrides;
     audience?: ViewerAudience;
+    shownArt?: ShownArt;
   } = {},
 ): VNode {
   activeSecretLabels = options.secretLabels;
   activeChips = options.chips;
   activeAudience = options.audience ?? "player";
+  activeShownArt = options.shownArt;
   try {
     return renderStoredDocInner(content);
   } finally {
     activeSecretLabels = undefined;
     activeChips = undefined;
     activeAudience = "player";
+    activeShownArt = undefined;
   }
 }
 

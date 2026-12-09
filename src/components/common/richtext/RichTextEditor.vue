@@ -327,6 +327,7 @@
 
     <!-- Content area -->
     <div
+      ref="contentAreaRef"
       :class="['p-3 lg:flex-1 lg:overflow-auto lg:min-h-0 cursor-text', isSticky && 'rte-content-area--sticky']"
       @click="onContentAreaClick"
     >
@@ -383,6 +384,7 @@ import { getCurrentUser } from "@/lib/supabase";
 import { toWebP } from "@/lib/mediaConvert";
 import { uploadToBucket, contentAddressedName } from "@/lib/storage";
 import { useEditor, EditorContent } from "@tiptap/vue-3";
+import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
 import { Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -649,6 +651,11 @@ function parseContent(value: string | null | undefined): object | string | undef
  * which falls back to the end of the document until they have.
  */
 const cursorPlaced = ref(false);
+
+// Hide AI art (#1178): an AI picture in the document is not painted while editing either. The
+// sweep marks this wrapper, outside ProseMirror's DOM, and hides by stylesheet; the document keeps it.
+const contentAreaRef = ref<HTMLElement | null>(null);
+useHideAiPictures(() => contentAreaRef.value);
 
 const editor = useEditor({
   content: parseContent(modelValue),

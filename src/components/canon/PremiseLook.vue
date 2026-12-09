@@ -11,7 +11,7 @@
     <div class="flex flex-col gap-2" data-testid="look-pictures">
       <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
         <li v-for="(url, i) in images" :key="url" class="relative size-20 overflow-hidden border border-border bg-muted" data-testid="look-picture">
-          <img :src="url" :alt="`Look picture ${i + 1}`" class="size-full object-cover" loading="lazy" />
+          <img v-if="shownArt(url)" :src="shownArt(url) ?? undefined" :alt="`Look picture ${i + 1}`" class="size-full object-cover" loading="lazy" />
           <AppButton
             class="absolute right-0.5 top-0.5"
             variant="subtle"
@@ -78,6 +78,7 @@ import { useGenerationGate } from "@/composables/ai/useGenerationGate";
 import { useCampaignProviders } from "@/composables/ai/useCampaignProviders";
 import { useConfirm } from "@/composables/useConfirm";
 import { isImageFile, pasteKeyLabel, usePasteFiles } from "@/composables/usePasteFiles";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useCampaignStore } from "@/stores/campaign";
 import { isAnyAiGenerating } from "@/ai/aiGeneratorRegistry";
 import { useQueryClient } from "@tanstack/vue-query";
@@ -92,6 +93,7 @@ const { confirm } = useConfirm();
 const campaignStore = useCampaignStore();
 const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 const dragging = ref(false);
+const { shownArt } = useHideAiArt();
 
 const { images, busy, add, remove } = useLookReferences(
   () => entry?.reference_images ?? [],

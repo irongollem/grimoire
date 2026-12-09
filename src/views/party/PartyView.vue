@@ -95,20 +95,20 @@
         <p class="text-caption text-destructive">{{ error }}</p>
       </div>
 
-      <div v-if="groupPortraitUrl && lowArt" class="p-4 flex justify-center">
-        <PortraitOnRequest :src="groupPortraitUrl" alt="Party group portrait" label="Group portrait" />
+      <div v-if="shownGroupPortrait && lowArt" class="p-4 flex justify-center">
+        <PortraitOnRequest :src="shownGroupPortrait" alt="Party group portrait" label="Group portrait" />
       </div>
-      <div v-else-if="groupPortraitUrl" class="p-4 flex justify-center">
+      <div v-else-if="shownGroupPortrait" class="p-4 flex justify-center">
         <div class="relative w-full max-w-3xl">
           <img
-            :src="groupPortraitUrl"
+            :src="shownGroupPortrait"
             alt="Party group portrait"
             class="w-full rounded-md object-cover"
           />
-          <AiImageBadge :src="groupPortraitUrl" />
+          <AiImageBadge :src="shownGroupPortrait" />
         </div>
       </div>
-      <div v-else-if="!generating && !lowArt" class="px-4 py-6 text-center">
+      <div v-else-if="!groupPortraitUrl && !generating && !lowArt" class="px-4 py-6 text-center">
         <p class="text-body text-muted-foreground italic">No group portrait yet.</p>
       </div>
       <div v-else-if="generating" class="px-4 py-6 text-center">
@@ -124,6 +124,7 @@ import { IconBeast, IconGenerate, IconLevel, IconNavFallen, IconUpload } from '@
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
@@ -160,6 +161,9 @@ const {
   uploadGroupPortrait,
   groupPortraitCost,
 } = useGroupPortrait();
+// Hide AI art (#1178): an AI group portrait collapses the block; Upload and Generate stay.
+const { shownArt } = useHideAiArt();
+const shownGroupPortrait = computed(() => shownArt(groupPortraitUrl.value));
 const hasPartyMembers = computed(() => (partyMembers.value?.length ?? 0) > 0);
 
 function onFileSelected(e: Event) {

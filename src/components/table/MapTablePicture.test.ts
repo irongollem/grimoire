@@ -15,7 +15,7 @@ vi.mock("@/composables/locations/useLocations", async () => {
   };
 });
 vi.mock("@/composables/bookNook/useBookNooks", () => ({
-  useBookNook: () => ({ data: ref({ scene: { title: "Hearth" }, still_url: null }) }),
+  useBookNook: () => ({ data: ref({ scene: { title: "Hearth", stack: [] }, still_url: null }) }),
 }));
 
 import MapTablePicture from "./MapTablePicture.vue";

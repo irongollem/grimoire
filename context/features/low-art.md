@@ -8,7 +8,7 @@ The design is the canvas *Low Art* (claude.ai artifact `GXaub9rsfwNyGzGc1SxeXn`,
 
 - `useLowArt()` (`src/composables/useLowArt.ts`, a root composable) returns `lowArt` and `setLowArt`. It is kept per device in `localStorage` (`grimoire_low_art`), like the AI-label switch, and is off by default.
 - `LOW_ART_OVERRIDE` (an injection key in the same module) forces it on or off for one subtree without touching the viewer's stored choice. `/dev/components` uses it so its Low art section shows the art-free forms. Do not flip the stored switch from a page: a tab closed while it was flipped leaves it flipped.
-- It is set in the **Pictures** section (`src/components/account/PicturesSetting.vue`, formerly `AiLabelsSetting`). That section sits on the account page and on the player settings page, beside *Show AI labels*. *Hide AI art* (#1178) joins it there.
+- It is set in the **Pictures** section (`src/components/account/PicturesSetting.vue`, formerly `AiLabelsSetting`). That section sits on the account page and on the player settings page, beside *Show AI labels* and *Hide AI art* (#1178, [hide-ai-art.md](hide-ai-art.md)).
 - **Low art opens on rows.** `useListLayout` returns `rows` for a list the viewer has never set while low art is on, but only for the lists in `LOW_ART_LISTS`, which must equal the lists that pass `ledger` (minis, the Cartographer, the Scriptorium and the rest keep their own default). A stored choice always wins.
 
 ## What counts
@@ -38,11 +38,11 @@ These are hidden on DM pages and in the player portal alike.
 
 **The gate is opt-in on purpose.** A surface that is its picture never sets `record`, so a missed opt-in leaves a picture showing rather than blanking a map. A raw `<img>` of a record's picture is gated on `useLowArt()` directly.
 
-A record's FocalImage always carries `record`, even where a `v-if` on low art already removes it: the prop is what marks the picture as a record's, and #1178 reads the same gate. The `v-if` is added only when the frame around the picture must go too.
+A record's FocalImage always carries `record`, even where a `v-if` on low art already removes it: the prop is what marks the picture as a record's. The `v-if` is added only when the frame around the picture must go too.
 
 Wherever a picture sat in a fixed tile, low art must not leave an empty box. The site uses its existing initials or icon fallback, or drops the tile so the name leads.
 
-#1178 (Hide AI art) adds its AI-provenance condition to the same computed in FocalImage. It does not get a second mechanism.
+Hide AI art (#1178) gates FocalImage too, but on every picture rather than only those marked `record`, and a picture low art already hides is never looked up for it. See [hide-ai-art.md](hide-ai-art.md).
 
 ## The layouts
 

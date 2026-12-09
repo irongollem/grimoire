@@ -12,7 +12,7 @@
         :hint="`${Number(draft.cells_per_image_width.toFixed(1))} squares across. Drag the grid to line it up; arrow keys nudge it a pixel.`"
         @box-done="boxMode = false"
       >
-        <img :src="mapUrl" alt="" draggable="false" class="absolute inset-0 size-full object-contain" />
+        <img v-if="shownMapUrl" :src="shownMapUrl" alt="" draggable="false" class="absolute inset-0 size-full object-contain" />
       </MapGridLineUp>
     </div>
 
@@ -41,10 +41,11 @@
  * write, `usePlacePicture().setCalibration`, so it behaves as it does in the
  * site workbench. Done saves and closes, Cancel only closes.
  */
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import MapGridLineUp from "@/components/cartographer/MapGridLineUp.vue";
 import PictureGridFields from "@/components/cartographer/PictureGridFields.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { usePlacePicture } from "@/composables/locations/usePlacePicture";
 import { IconGrid } from "@/lib/icons";
 import { DEFAULT_SQUARES_ACROSS, calibrationFor, type ImageSize } from "@/lib/mapImport/pictureGrid";
@@ -55,6 +56,10 @@ const { location, mapUrl } = defineProps<{
   /** The picture being lined up: the place's `map_url`, which the caller has already checked is there. */
   mapUrl: string;
 }>();
+
+// Hide AI art (#1178): the grid and fields still work over an empty frame; the AI-made picture is not painted.
+const { shownArt } = useHideAiArt();
+const shownMapUrl = computed(() => shownArt(mapUrl));
 
 const emit = defineEmits<{ close: [] }>();
 

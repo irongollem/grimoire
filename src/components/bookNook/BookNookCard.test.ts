@@ -26,7 +26,7 @@ const Menu = defineComponent({
   },
 });
 
-const nook = { id: "n1", title: "The Gilded Stag", scene: {}, still_url: "https://cdn.example.invalid/s.webp" } as unknown as BookNook;
+const nook = { id: "n1", title: "The Gilded Stag", scene: { stack: [] }, still_url: "https://cdn.example.invalid/s.webp" } as unknown as BookNook;
 
 function mountCard(placeName: string | null = null, placeId: string | null = null) {
   return mount(BookNookCard, {
