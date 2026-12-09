@@ -3,7 +3,7 @@
     title="Shops needing stock"
     tone="caution"
     :count="rows.length > 0 ? rows.length : null"
-    to="/atlas"
+    to="/locations"
     action-label="Atlas →"
     :loading="isLoading"
     :empty="!isLoading && rows.length === 0"

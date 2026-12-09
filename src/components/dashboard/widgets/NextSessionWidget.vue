@@ -1,7 +1,7 @@
 <template>
   <DashboardWidget
     title="Next session"
-    to="/settings?tab=scheduling"
+    to="/campaign/settings?tab=scheduling"
     action-label="Scheduling →"
     :loading="isLoading"
     :empty="!next"
