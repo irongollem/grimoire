@@ -8,7 +8,7 @@ import ScriptoriumBookSettings from "./ScriptoriumBookSettings.vue";
 import ScriptoriumExportDialog from "./ScriptoriumExportDialog.vue";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
-import type { ScriptoriumDocument } from "@/scriptorium/types";
+import type { ScriptoriumDocument } from "@/scriptorium/public/types";
 
 const mocks = await vi.hoisted(async () => {
   const { ref: vueRef } = await import("vue");
@@ -45,11 +45,11 @@ vi.mock("@/stores/campaign", async () => {
   const { ref } = await import("vue");
   return { useCampaignStore: defineStore("campaign-test", () => ({ activeCampaignId: ref<string | null>(null) })) };
 });
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useUpdateScriptoriumDocument: () => ({ mutateAsync: vi.fn() }),
   useDeleteScriptoriumDocument: () => ({ mutateAsync: mocks.deleteDoc }),
 }));
-vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptoriumChapters", () => ({
   useBookChapterList: () => ({ data: computed(() => mocks.list.value), isLoading: ref(false) }),
   useCreateChapter: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
   useScriptoriumChapter: (id: { value: string }) => ({

@@ -19,7 +19,7 @@ import type { Editor } from "@tiptap/core";
 import { renderPreviewBlob } from "@/scriptorium/illuminator/lib/renderPreview";
 import { hashSettings, hasSteps, parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import { staleFurnitureArt, staleImageNodes, type StalePicture } from "@/scriptorium/composables/usePictureBakes";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 export type PreviewRender = (original: string, settings: IlluminateSettings) => Promise<Blob>;
 

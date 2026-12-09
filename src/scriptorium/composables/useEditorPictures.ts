@@ -22,7 +22,7 @@ import { furniturePropsFromImage, imageAttrsFromFurniture } from "@/scriptorium/
 import { followParagraph, stayOnPage } from "@/scriptorium/lib/panel/anchorChange";
 import { clearTreatmentPatch, mergeTreatmentPatch, withoutTreatment, type TreatmentPatch } from "@/scriptorium/lib/panel/pictureTreatment";
 import { removeNodeAt, updateNodeAttrs } from "@/scriptorium/lib/panel/nodeAttrs";
-import type { FurnitureAnchor, PageFurnitureItem } from "@/scriptorium/types";
+import type { FurnitureAnchor, PageFurnitureItem } from "@/scriptorium/public/types";
 
 export type PictureTarget = { source: "node"; pos: number } | { source: "furniture"; id: string };
 

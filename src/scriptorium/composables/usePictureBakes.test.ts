@@ -4,7 +4,7 @@ import { Editor } from "@tiptap/core";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
 import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
 import { hashSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: vi.fn() }));
 

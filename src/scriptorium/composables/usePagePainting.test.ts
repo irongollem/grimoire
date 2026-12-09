@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { effectScope, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 const canCreate = ref(true);
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate }) }));

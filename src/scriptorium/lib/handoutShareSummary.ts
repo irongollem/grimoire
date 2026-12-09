@@ -4,7 +4,7 @@ import type {
   HandoutRevealed,
   HandoutWithheld,
   HandoutWithheldReason,
-} from "@/scriptorium/types";
+} from "@/scriptorium/public/types";
 
 /**
  * Plain-words wording for the handout share confirmation (#970). The dry run of

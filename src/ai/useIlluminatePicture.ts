@@ -9,8 +9,8 @@ import { startAiQuotes, stopAiQuotes } from "@/ai/aiGenerationState";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useLikenessGate } from "@/composables/ai/useLikenessGate";
 import { useProviderConfig } from "@/composables/ai/useProviderConfig";
-import { extendLayout, type AiSize, type ExtendLayout, type PageEdge } from "@/scriptorium/illuminator/lib/aiPicture";
-import { prepareExtend, preparePicture, restoreOriginal } from "@/scriptorium/illuminator/lib/aiPictureCanvas";
+import { extendLayout, type AiSize, type ExtendLayout, type PageEdge } from "@/scriptorium/public/lib/aiPicture";
+import { prepareExtend, preparePicture, restoreOriginal } from "@/scriptorium/public/lib/aiPictureCanvas";
 import { loadPicture } from "@/lib/loadPicture";
 import { blobToBase64 } from "@/lib/blobToBase64";
 

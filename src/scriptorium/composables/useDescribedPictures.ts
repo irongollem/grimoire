@@ -8,7 +8,7 @@
  */
 import { waitForImageJob } from "@/ai/useImageJob";
 import { useToast } from "@/composables/useToast";
-import { describeShapes, shapeById, type DescribeShape } from "@/scriptorium/lib/describeShapes";
+import { describeShapes, shapeById, type DescribeShape } from "@/scriptorium/public/lib/describeShapes";
 import { treatmentPatch } from "@/scriptorium/lib/panel/pictureTreatment";
 import type { PendingPicture, PictureActions, PictureKey, PictureTarget } from "@/scriptorium/composables/useEditorPictures";
 

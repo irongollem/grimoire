@@ -22,8 +22,8 @@ vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({
   useToggleMonsterDiscovery: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => ({ data: ref([]) }) }));
-vi.mock("@/scriptorium/composables/useHandoutShare", () => ({ useHandoutSharing: () => ({ share: vi.fn() }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: ref(mocks.documents) }) }));
+vi.mock("@/scriptorium/public/composables/useHandoutShare", () => ({ useHandoutSharing: () => ({ share: vi.fn() }) }));
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: ref(mocks.documents) }) }));
 
 import { useShareCandidates, type ShareKind } from "@/composables/sessions/useShareCandidates";
 

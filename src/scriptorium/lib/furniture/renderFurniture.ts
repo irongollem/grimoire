@@ -12,7 +12,7 @@
  * function only renders the decorations themselves.
  */
 
-import type { PageFurnitureItem, FurnitureAnchor } from "@/scriptorium/types";
+import type { PageFurnitureItem, FurnitureAnchor } from "@/scriptorium/public/types";
 import { watercolorAsset, watercolorSrc } from "@/data/watercolorAssets";
 import { followsBlock, placeAtAnchor, topPct } from "@/scriptorium/lib/furniture/anchorOffset";
 import { fillsPage } from "@/scriptorium/lib/furniture/model";

@@ -4,7 +4,7 @@ import { useNpcs } from "@/composables/npcs/useNpcs";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { useBeatOptions } from "@/composables/quests/useBeatOptions";
 import { useCanonClues, type ClueKind } from "@/composables/canon/useCanonClues";
-import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptorium";
+import { useScriptoriumDocuments } from "@/scriptorium/public/composables/useScriptorium";
 import type { CanonClue } from "@/types/canon.types";
 
 export interface ClueWhere {

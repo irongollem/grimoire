@@ -8,8 +8,8 @@
  * numbering, so they're injected after layout by injectPagedFooters().
  */
 
-import type { ScriptoriumPageSize } from "@/scriptorium/types";
-import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/lib/editorConstants";
+import type { ScriptoriumPageSize } from "@/scriptorium/public/types";
+import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/public/lib/editorConstants";
 import { PAGE_MARGINS_PX, PRINT_SLACK_PX } from "@/scriptorium/lib/pageGeometry";
 import { artUrl } from "@/lib/assets/artUrl";
 

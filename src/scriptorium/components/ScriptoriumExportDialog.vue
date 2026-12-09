@@ -179,7 +179,7 @@ import {
   type PrintCheckMismatch,
   type PrintCheckState,
 } from "@/scriptorium/composables/useScriptoriumPdf";
-import type { ScriptoriumKind } from "@/scriptorium/types";
+import type { ScriptoriumKind } from "@/scriptorium/public/types";
 
 const {
   kind,

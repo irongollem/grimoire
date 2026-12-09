@@ -1,6 +1,6 @@
 import type { PagedStylesheet } from "pagedjs";
-import type { ScriptoriumFooterTitle, ScriptoriumPageSize, ScriptoriumTheme } from "@/scriptorium/types";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { ScriptoriumFooterTitle, ScriptoriumPageSize, ScriptoriumTheme } from "@/scriptorium/public/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import type { RenderFurnitureOptions } from "../furniture/renderFurniture";
 
 /** One chapter of the book: the unit that is laid out, and laid out again, on its own. */

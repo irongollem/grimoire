@@ -3,14 +3,14 @@ import { effectScope, nextTick } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { changedSettings, themeForKind, toSettingsDraft, useBookSettings } from "./useBookSettings";
 import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
-import type { PageFurnitureItem, ScriptoriumDocument } from "@/scriptorium/types";
+import type { PageFurnitureItem, ScriptoriumDocument } from "@/scriptorium/public/types";
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), remove: vi.fn(), invalidateQuota: vi.fn() }));
 vi.mock("@/composables/billing/useQuota", () => ({ useInvalidateQuota: () => mocks.invalidateQuota }));
 // A file leaves storage only through the sweep; a save only marks it.
 vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: mocks.remove }));
 vi.mock("@/lib/supabase", () => ({ supabase: {}, getCurrentUser: () => ({ id: "u1" }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useUpdateScriptoriumDocument: () => ({ mutateAsync: mocks.update }),
 }));
 

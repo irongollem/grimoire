@@ -10,6 +10,18 @@
  * a type-only import can neither form a cycle nor trip a layer rule. That matches
  * what the bundler sees. (.vue files are compiled through @vue/compiler-sfc.)
  */
+const { readdirSync, existsSync } = require("node:fs");
+const { join } = require("node:path");
+
+/**
+ * The vertical slices (#1327): every top-level folder of src/ that has a public/ folder. A folder joins by
+ * growing one, so the boundary rules below never name a slice. src/sliceBoundary.test.ts finds them the same way.
+ */
+const SLICES = readdirSync(join(__dirname, "src"), { withFileTypes: true })
+  .filter((e) => e.isDirectory() && existsSync(join(__dirname, "src", e.name, "public")))
+  .map((e) => e.name)
+  .join("|");
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -47,9 +59,9 @@ module.exports = {
       // view (entityEmbed -> EntityEmbedView, coverPage -> CoverPageView,
       // tocBlock -> ContentsView) or its popup (slashMenu -> SlashMenuList), as a
       // node-view extension does; it still may not reach composables, stores or views.
-      from: { path: "^src/scriptorium/(lib|illuminator/lib|tiptap)/" },
+      from: { path: "^src/scriptorium/(public/)?(lib|illuminator/lib|tiptap)/" },
       to: {
-        path: "^src/(scriptorium/(composables|components|views|illuminator/components|stores)/|composables/|stores/)",
+        path: "^src/(scriptorium/(public/)?(composables|components|views|illuminator/components|stores)/|composables/|stores/)",
         pathNot: "^src/scriptorium/components/(EntityEmbedView|CoverPageView|ContentsView|kit/SlashMenuList)\\.vue$",
       },
     },
@@ -58,7 +70,7 @@ module.exports = {
       severity: "error",
       comment: "The Scriptorium's UI store sits below composables, as every store does.",
       from: { path: "^src/scriptorium/stores/" },
-      to: { path: "^src/(scriptorium/composables/|composables/)" },
+      to: { path: "^src/(scriptorium/(public/)?composables/|composables/)" },
     },
     {
       name: "stores-no-composables",
@@ -85,22 +97,28 @@ module.exports = {
       },
     },
     {
-      name: "ai-table-slice-boundary",
+      name: "slice-boundary",
       severity: "error",
       comment:
-        "src/aiTable/ is a vertical slice (#1327): the rest of the app reaches it only through src/aiTable/public/, so its views, components, composables and lib can change without a hunt for importers. Test files follow the same rule (depcruise skips them; src/aiTable/README.md says so).",
+        "A vertical slice (#1327, any src/<slice>/ with a public/ folder) is reached from outside only through its public/, so its views, components, composables and lib can change without a hunt for importers. Test files follow the same rule (depcruise skips them; src/sliceBoundary.test.ts holds them).",
       // The router is the one outsider allowed further in, and only into views/
       // (next rule): dependency-cruiser cannot except a single from/to pair.
-      from: { pathNot: "^(src/aiTable/|src/router/routes\\.ts$)" },
-      to: { path: "^src/aiTable/", pathNot: "^src/aiTable/public/" },
+      from: { pathNot: `^(src/(${SLICES})/|src/router/routes\\.ts$)` },
+      to: { path: `^src/(${SLICES})/`, pathNot: `^src/(${SLICES})/public/` },
     },
     {
-      name: "ai-table-slice-boundary-router",
+      name: "slice-boundary-between-slices",
       severity: "error",
-      comment:
-        "The router lazy-loads the AI table's views and nothing else of the slice (#1327); see ai-table-slice-boundary.",
+      comment: "One slice reads another only through that slice's public/ (#1327); see slice-boundary.",
+      from: { path: `^src/(${SLICES})/` },
+      to: { path: `^src/(${SLICES})/`, pathNot: ["^src/$1/", `^src/(${SLICES})/public/`] },
+    },
+    {
+      name: "slice-boundary-router",
+      severity: "error",
+      comment: "The router lazy-loads a slice's views and nothing else of it (#1327); see slice-boundary.",
       from: { path: "^src/router/routes\\.ts$" },
-      to: { path: "^src/aiTable/", pathNot: "^src/aiTable/(views|public)/" },
+      to: { path: `^src/(${SLICES})/`, pathNot: `^src/(${SLICES})/(views|public)/` },
     },
   ],
   options: {

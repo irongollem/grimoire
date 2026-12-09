@@ -12,7 +12,7 @@ vi.mock("@/composables/campaign/usePresentation", async () => {
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpc: () => ({ data: h.npc }) }));
 vi.mock("@/composables/locations/useLocations", () => ({ useLocation: () => ({ data: ref(undefined) }) }));
 vi.mock("@/composables/noticeBoards/useNoticeBoards", () => ({ useNoticeBoard: () => ({ data: h.board }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useScriptoriumDocument: () => ({ data: ref(undefined) }) }));
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useScriptoriumDocument: () => ({ data: ref(undefined) }) }));
 
 import { useCampaignStore } from "@/stores/campaign";
 import type { Campaign } from "@/types/campaign.types";

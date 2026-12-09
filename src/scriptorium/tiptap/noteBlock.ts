@@ -20,7 +20,7 @@ declare module "@tiptap/core" {
  * Classic theme: parchment-olive background with a top/bottom double rule.
  *
  * Styled entirely through CSS custom properties — see the shared theme files
- * under `src/scriptorium/styles/` (single source of truth for both themes).
+ * under `src/scriptorium/public/styles/` (single source of truth for both themes).
  */
 export const NoteBlock = Node.create({
   name: "noteBlock",

@@ -6,7 +6,7 @@ import type { Editor } from "@tiptap/core";
 import EditorFurnitureLayer from "./EditorFurnitureLayer.vue";
 import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
 import type { PageBox } from "@/scriptorium/tiptap/pageFlow";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { BOOK_DRESSING_KEY, pageKey, type BookDressing, type DressedPage } from "@/scriptorium/dressing/bookDressing";
 import type { Dressing } from "@/scriptorium/dressing/dressing";
 

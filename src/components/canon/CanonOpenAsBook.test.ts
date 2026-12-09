@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CanonOpenAsBook from "./CanonOpenAsBook.vue";
 
 const mocks = vi.hoisted(() => ({ start: vi.fn(), push: vi.fn(), error: vi.fn(), docs: [] as unknown[] }));
-vi.mock("@/scriptorium/composables/useStartScriptoriumDocument", () => ({
+vi.mock("@/scriptorium/public/composables/useStartScriptoriumDocument", () => ({
   useStartScriptoriumDocument: () => ({ startBookFromCampaign: mocks.start, isStarting: ref(false) }),
 }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useScriptoriumDocuments: () => ({ data: ref(mocks.docs), refetch: vi.fn() }),
 }));
 vi.mock("@/stores/campaign", () => ({

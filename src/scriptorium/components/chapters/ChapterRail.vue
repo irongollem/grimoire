@@ -73,11 +73,11 @@ import {
   useCreateChapter,
   useDeleteChapter,
   useReorderChapters,
-} from "@/scriptorium/composables/useScriptoriumChapters";
+} from "@/scriptorium/public/composables/useScriptoriumChapters";
 import { useConfirm } from "@/composables/useConfirm";
 import { IconAdd } from "@/lib/icons";
 import { dropSlot, moveBy, moveToSlot, neighbourAfterDelete, pagesLine } from "@/scriptorium/lib/chapters/railOrder";
-import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary } from "@/scriptorium/public/types";
 import ChapterRailRow from "./ChapterRailRow.vue";
 
 const { documentId, chapters, currentId, pageRanges, beforeLeave, numbering = null } = defineProps<{

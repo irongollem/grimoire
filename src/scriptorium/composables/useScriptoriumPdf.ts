@@ -42,20 +42,20 @@ import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
 import { buildPagedPreviewCss } from "@/scriptorium/lib/pagedPreviewCss";
 import { createBookLayout } from "@/scriptorium/lib/bookLayout/createBookLayout";
 import type { BookChapterInput } from "@/scriptorium/lib/bookLayout/types";
-import { compactPrintImages, fitCroppedArt, fitCroppedPictures } from "@/scriptorium/lib/printImages";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import { compactPrintImages, fitCroppedArt, fitCroppedPictures } from "@/scriptorium/public/lib/printImages";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import type {
   ScriptoriumFooterStyle,
   ScriptoriumFooterTitle,
   ScriptoriumPageSize,
   ScriptoriumPaperTone,
   ScriptoriumTheme,
-} from "@/scriptorium/types";
-import scriptoriumFontsCss from "@/scriptorium/styles/fonts.css?inline";
-import { bookSurfaceClasses, bookSurfaceStyle, scriptoriumThemeCss } from "@/scriptorium/lib/looks";
+} from "@/scriptorium/public/types";
+import scriptoriumFontsCss from "@/scriptorium/public/styles/fonts.css?inline";
+import { bookSurfaceClasses, bookSurfaceStyle, scriptoriumThemeCss } from "@/scriptorium/public/lib/looks";
 import { buildPdfDocumentHtml, serializeStyle } from "@/scriptorium/lib/printDocument";
-import { inlineSameOriginAssets } from "@/scriptorium/lib/inlineSameOriginAssets";
-import { attachBundleToPdf } from "@/scriptorium/lib/campaignBundlePdf";
+import { inlineSameOriginAssets } from "@/scriptorium/public/lib/inlineSameOriginAssets";
+import { attachBundleToPdf } from "@/scriptorium/public/lib/campaignBundlePdf";
 import type { GrimoireBundle } from "@/composables/campaign/useWorldBundle";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { checkPrintedPages } from "@/scriptorium/lib/printCheck";

@@ -94,7 +94,7 @@ One shared `renderFurniture.ts` runs after Paged.js layout (`afterRendered` hook
 Today the theme exists 3×: `scriptorium-editor.css` (editor), `ScriptoriumPreviewPane.vue` scoped styles (preview), `RENDER_CSS` string literal (PDF). Replace with one directory of plain CSS files (no Tailwind directives/`@apply` — must be inlinable anywhere):
 
 ```text
-src/scriptorium/styles/
+src/scriptorium/public/styles/
   theme-base.css        # all .sc-* structural rules, written against CSS vars
   theme-onednd2024.css  # variable values only
   theme-phb2014.css     # variable values only

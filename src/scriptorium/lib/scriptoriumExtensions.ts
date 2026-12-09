@@ -28,7 +28,7 @@ import { SkipCounting } from "@/scriptorium/tiptap/skipCounting";
 import { ResetCounting } from "@/scriptorium/tiptap/resetCounting";
 import { WideBlock } from "@/scriptorium/tiptap/wideBlock";
 import { NoteBlock } from "@/scriptorium/tiptap/noteBlock";
-import { DescriptiveBlock } from "@/scriptorium/tiptap/descriptiveBlock";
+import { DescriptiveBlock } from "@/scriptorium/public/tiptap/descriptiveBlock";
 import { QuoteBlock } from "@/scriptorium/tiptap/quoteBlock";
 import { Attribution } from "@/scriptorium/tiptap/attribution";
 import { TocBlock } from "@/scriptorium/tiptap/tocBlock";

@@ -13,7 +13,7 @@ import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCalendarStore } from "@/stores/calendar";
 import { canonEmbedHtml, type CanonEmbedInput } from "@/scriptorium/lib/canonEmbedHtml";
 import { premiseLabel } from "@/scriptorium/lib/canonBook";
-import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import type { EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 import type { CanonClue, CanonEntry, CanonForceStep, CanonLorePassage } from "@/types/canon.types";
 
 async function readIn<T>(

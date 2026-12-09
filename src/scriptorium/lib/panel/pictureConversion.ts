@@ -4,7 +4,7 @@
  * Pure: the editor-touching half (where in the text, which page) is
  * `useEditorPictures`. Here are only the values that cross.
  */
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { asBlend } from "@/scriptorium/lib/furniture/blend";
 import { pickTreatment } from "@/scriptorium/lib/panel/pictureTreatment";
 

@@ -3,11 +3,11 @@ import { effectScope, ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { JSONContent } from "@tiptap/core";
 import { useBookChapterHtml } from "./useBookChapterHtml";
-import type { ScriptoriumKind } from "@/scriptorium/types";
-import { entityRefKey } from "@/scriptorium/lib/entityEmbeds";
+import type { ScriptoriumKind } from "@/scriptorium/public/types";
+import { entityRefKey } from "@/scriptorium/public/lib/entityEmbeds";
 
 const state = vi.hoisted(() => ({ chapters: [] as unknown[], lookup: {} as Record<string, string>, snapshot: null as unknown, dmRefs: [] as unknown[] }));
-vi.mock("@/scriptorium/composables/useScriptoriumChapters", async () => {
+vi.mock("@/scriptorium/public/composables/useScriptoriumChapters", async () => {
   const { computed } = await import("vue");
   return { useBookChaptersFull: () => ({ data: computed(() => state.chapters) }) };
 });

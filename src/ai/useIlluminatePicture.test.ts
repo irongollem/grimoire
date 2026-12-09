@@ -17,7 +17,7 @@ vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf:
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
 vi.mock("@/composables/ai/useLikenessGate", () => ({ useLikenessGate: () => ({ ensureLikenessAck: mocks.ack }) }));
 vi.mock("@/lib/loadPicture", () => ({ loadPicture: async () => ({ naturalWidth: 1000, naturalHeight: 1000 }) }));
-vi.mock("@/scriptorium/illuminator/lib/aiPictureCanvas", () => ({
+vi.mock("@/scriptorium/public/lib/aiPictureCanvas", () => ({
   preparePicture: mocks.prepare,
   prepareExtend: mocks.prepareExtend,
   restoreOriginal: mocks.restore,

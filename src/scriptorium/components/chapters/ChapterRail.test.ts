@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary } from "@/scriptorium/public/types";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   reorder: vi.fn(),
 }));
 
-vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptoriumChapters", () => ({
   useCreateChapter: () => ({ mutateAsync: mocks.create, isPending: ref(false) }),
   useDeleteChapter: () => ({ mutateAsync: mocks.del }),
   useReorderChapters: () => ({ mutateAsync: mocks.reorder }),

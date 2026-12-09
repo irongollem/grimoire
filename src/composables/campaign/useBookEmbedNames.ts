@@ -10,7 +10,7 @@ import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { isUuid } from "@/lib/library/contentIdentity";
-import { entityRefKey, type EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import { entityRefKey, type EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 
 /** Embed type → [campaign table, column, shared-library table or null]. */
 const NAME_SOURCES: Partial<Record<EntityRef["type"], { table: string; column: string; libraryTable: string | null }>> = {

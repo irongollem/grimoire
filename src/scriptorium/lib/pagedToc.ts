@@ -19,7 +19,7 @@
  * exported PDF gets a fully numbered TOC too.
  */
 
-import type { ScriptoriumPageSize } from "@/scriptorium/types";
+import type { ScriptoriumPageSize } from "@/scriptorium/public/types";
 import { flagsFromPage, computePageLabels } from "./pageNumbering";
 import { escapeHtml } from "@/lib/escapeHtml";
 

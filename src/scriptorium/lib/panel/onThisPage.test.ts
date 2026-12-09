@@ -4,7 +4,7 @@ import { Editor } from "@tiptap/core";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
 import { onThisPage } from "./onThisPage";
 import type { PageBox } from "@/scriptorium/tiptap/pageFlow";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 let editor: Editor | null = null;
 afterEach(() => {

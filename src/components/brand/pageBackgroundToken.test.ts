@@ -33,7 +33,7 @@ const ALLOWED: Record<string, string> = {
   "src/components/common/list/ListPageLayout.vue": "sticky page header of a list page",
   "src/components/common/list/PageHeader.vue": "page header chrome",
   "src/components/common/feedback/RouteSkeleton.vue": "stands in for the page while a route loads",
-  "src/scriptorium/components/ScriptoriumReader.vue": "the reader fills the whole page pane",
+  "src/scriptorium/public/components/ScriptoriumReader.vue": "the reader fills the whole page pane",
   "src/scriptorium/components/ScriptoriumBookEditor.vue": "the book editor replaces the app shell (editorFocus): it is the page",
   "src/views/locations/PlaceMapEditorView.vue": "Edit map replaces the app shell (editorFocus, #1125): its loading and missing states are the page",
   "src/views/bookNook/BookNookStudioView.vue": "the Book Nook studio replaces the app shell (editorFocus, #1142): it and its loading and missing states are the page",

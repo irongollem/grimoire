@@ -21,8 +21,8 @@
 import { generateJSON, type JSONContent } from "@tiptap/core";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
 import { createFurnitureItem, parsePageFurniture } from "@/scriptorium/lib/furniture/model";
-import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/lib/editorConstants";
-import type { PageFurnitureItem, FurnitureAnchor } from "@/scriptorium/types";
+import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/public/lib/editorConstants";
+import type { PageFurnitureItem, FurnitureAnchor } from "@/scriptorium/public/types";
 
 /** A valid, empty Tiptap document. */
 export function emptyDoc(): JSONContent {

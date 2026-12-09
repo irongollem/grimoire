@@ -1,6 +1,6 @@
 import type { BundleEntityKey } from "@/composables/campaign/useWorldBundle";
 import type { EntityEmbedType } from "@/lib/tiptap/nodeViewTypes";
-import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import type { EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 
 /** Which World Bundle category holds each kind of entity a book can link. */
 /** Canon is not World Bundle data (the bundle is rows a player may be handed), so a canon link adds nothing. */

@@ -15,7 +15,7 @@ import { onBeforeUnmount, watch, type Ref } from "vue";
 import { canPinToCorner, fillsPage, freeCoordinates, snapCorner, withoutFill } from "@/scriptorium/lib/furniture/model";
 import { clampTop, followsBlock, offsetFromDrawnTop } from "@/scriptorium/lib/furniture/anchorOffset";
 import { CHAPTER_ID_ATTR, CHAPTER_PAGE_ATTR } from "@/scriptorium/lib/furniture/renderFurniture";
-import type { FurnitureAnchor, FurnitureCorner, PageFurnitureItem } from "@/scriptorium/types";
+import type { FurnitureAnchor, FurnitureCorner, PageFurnitureItem } from "@/scriptorium/public/types";
 
 export interface FurnitureEditingOptions {
   container: Ref<HTMLElement | null>;

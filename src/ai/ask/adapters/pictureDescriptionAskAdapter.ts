@@ -16,7 +16,7 @@ import { useAskSceneRender } from "@/ai/ask/askSceneRender";
 import { AI_PROMPT_LIMIT_SHORT } from "@/ai/utils";
 import { useCampaignStore } from "@/stores/campaign";
 import { useSceneIllustrationQuote } from "@/composables/ai/quotes/sceneIllustrationQuote";
-import { currentDescribeSurface } from "@/scriptorium/composables/useDescribeSurface";
+import { currentDescribeSurface } from "@/scriptorium/public/composables/useDescribeSurface";
 
 export function usePictureDescriptionAskAdapter(): AskAdapter {
   const campaign = useCampaignStore();

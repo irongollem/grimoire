@@ -52,7 +52,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
 import type { PageDescription } from "@/scriptorium/lib/panel/pageInfo";
 import type { PageEntry } from "@/scriptorium/lib/panel/onThisPage";
-import type { FurnitureKind } from "@/scriptorium/types";
+import type { FurnitureKind } from "@/scriptorium/public/types";
 import { IconAddImage } from "@/lib/icons";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 

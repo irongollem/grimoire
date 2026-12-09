@@ -30,7 +30,7 @@ vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate:
 vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => true }) }));
 vi.mock("@/ai/aiGeneratorRegistry", () => ({ isAnyAiGenerating: { get value() { return state.busy; } } }));
 vi.mock("@/ai/useScriptoriumDraft", () => ({ useScriptoriumDraft: () => ({ generate: mocks.generate, error: ref(null) }) }));
-vi.mock("@/scriptorium/composables/useGenerateScriptoriumDraft", () => ({ useSaveScriptoriumDraft: () => ({ saveDraft: mocks.saveDraft }) }));
+vi.mock("@/scriptorium/public/composables/useGenerateScriptoriumDraft", () => ({ useSaveScriptoriumDraft: () => ({ saveDraft: mocks.saveDraft }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: ref([{ id: ODO, name: "Odo" }]) }) }));
 vi.mock("@/composables/factions/useFactions", () => ({ useAllFactions: () => ({ data: ref([{ id: HAND, name: "The Gilded Hand" }]) }) }));
 vi.mock("@/composables/locations/useLocations", () => ({ useAllLocations: () => ({ data: ref([]) }) }));

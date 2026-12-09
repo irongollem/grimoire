@@ -6,8 +6,8 @@ import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNotic
 import { faceOfLocation, faceOfNpc, type PresentedFace } from "@/lib/moments/presentedCard";
 import type { PresentationRef } from "@/lib/moments/presented";
 import type { Resolution } from "@/lib/moments/presentedHold";
-import { usePlayerHandout } from "@/scriptorium/composables/usePlayerHandouts";
-import type { PlayerHandout } from "@/scriptorium/types";
+import { usePlayerHandout } from "@/scriptorium/public/composables/usePlayerHandouts";
+import type { PlayerHandout } from "@/scriptorium/public/types";
 import type { PlayerNoticeBoard } from "@/types/noticeBoard.types";
 
 /** What a player's screen holds of a presentation once it has been read through their own projection. */

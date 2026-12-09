@@ -120,7 +120,7 @@ vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: ref(new Map()) }),
 }));
 
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useCreateScriptoriumBook: () => ({ mutateAsync: vi.fn() }),
 }));
 

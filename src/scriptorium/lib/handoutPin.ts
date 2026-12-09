@@ -4,8 +4,8 @@
  * gives the whole party the handout (the take rule is in the database).
  */
 import { findFreeSpot } from "@/lib/noticeBoard/geometry";
-import { scriptoriumLook, noticePinStyleForPaper } from "@/scriptorium/lib/looks";
-import type { ScriptoriumPaper, ScriptoriumTheme } from "@/scriptorium/types";
+import { scriptoriumLook, noticePinStyleForPaper } from "@/scriptorium/public/lib/looks";
+import type { ScriptoriumPaper, ScriptoriumTheme } from "@/scriptorium/public/types";
 import type {
   NoticeBoard,
   NoticeBoardPin,

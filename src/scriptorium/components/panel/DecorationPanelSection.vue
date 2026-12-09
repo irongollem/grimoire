@@ -72,7 +72,7 @@ import PlacementFields from "@/scriptorium/components/panel/PlacementFields.vue"
 import { WATERCOLOR_COUNT } from "@/data/watercolorAssets";
 import { numProp, strProp } from "@/scriptorium/lib/panel/propReaders";
 import type { AnchorState } from "@/scriptorium/composables/useEditorPictures";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { IconDelete } from "@/lib/icons";
 
 const { item } = defineProps<{ item: PageFurnitureItem; anchor: AnchorState }>();

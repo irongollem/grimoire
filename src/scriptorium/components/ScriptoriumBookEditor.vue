@@ -222,7 +222,7 @@ import InspectNotesDrawer from "@/scriptorium/components/inspect/InspectNotesDra
 import InspectNotesLayer from "@/scriptorium/components/inspect/InspectNotesLayer.vue";
 import CanonHere from "@/components/canon/CanonHere.vue";
 import HandoutAudienceLine from "@/scriptorium/components/HandoutAudienceLine.vue";
-import HandoutShareControl from "@/scriptorium/components/HandoutShareControl.vue";
+import HandoutShareControl from "@/scriptorium/public/components/HandoutShareControl.vue";
 import HandoutShareDialog from "@/scriptorium/components/HandoutShareDialog.vue";
 import ScriptoriumBookHeader from "@/scriptorium/components/ScriptoriumBookHeader.vue";
 import ScriptoriumBookSettings from "@/scriptorium/components/ScriptoriumBookSettings.vue";
@@ -235,12 +235,12 @@ import type { GrimoireBundle } from "@/composables/campaign/useWorldBundle";
 import { useBookChapterHtml, type LiveChapter } from "@/scriptorium/composables/useBookChapterHtml";
 import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
 import { useBookSettings } from "@/scriptorium/composables/useBookSettings";
-import { useUpdateScriptoriumDocument, useDeleteScriptoriumDocument } from "@/scriptorium/composables/useScriptorium";
+import { useUpdateScriptoriumDocument, useDeleteScriptoriumDocument } from "@/scriptorium/public/composables/useScriptorium";
 import {
   useBookChapterList,
   useCreateChapter,
   useScriptoriumChapter,
-} from "@/scriptorium/composables/useScriptoriumChapters";
+} from "@/scriptorium/public/composables/useScriptoriumChapters";
 import { useScriptoriumPdf } from "@/scriptorium/composables/useScriptoriumPdf";
 import { markForSweep, sweepInBackground } from "@/scriptorium/composables/illuminatorSweep";
 import { furnitureMadeUrls } from "@/scriptorium/lib/furniture/artUrls";
@@ -252,7 +252,7 @@ import type { AutosaveStatus } from "@/composables/useAutosave";
 import { IconAdd } from "@/lib/icons";
 import { bundlePreselection } from "@/scriptorium/lib/bundlePreselection";
 import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
-import { scriptoriumLook } from "@/scriptorium/lib/looks";
+import { scriptoriumLook } from "@/scriptorium/public/lib/looks";
 import { paperLine, type PanelPageContext } from "@/scriptorium/lib/panel/pageInfo";
 import { PRINTED_BOOK_KEY, createPrintedBook } from "@/scriptorium/composables/usePrintedBook";
 import { BOOK_DRESSING_KEY, bookDressing } from "@/scriptorium/dressing/bookDressing";
@@ -265,7 +265,7 @@ import { useCalendarStore } from "@/stores/calendar";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
 import type { JSONContent } from "@tiptap/core";
-import type { FurnitureAnchor, FurnitureKind, ScriptoriumDocument } from "@/scriptorium/types";
+import type { FurnitureAnchor, FurnitureKind, ScriptoriumDocument } from "@/scriptorium/public/types";
 
 const { doc } = defineProps<{ doc: ScriptoriumDocument }>();
 

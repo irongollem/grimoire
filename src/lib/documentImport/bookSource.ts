@@ -13,7 +13,7 @@
  *   the world.
  */
 import type { JSONContent } from "@tiptap/core";
-import { collectEntityRefs, entityRefKey, type EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import { collectEntityRefs, entityRefKey, type EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 import { tiptapToMarkdown } from "@/lib/tiptap/tiptapToMarkdown";
 import { pagesForText, validateTextImport, type UploadValidationResult } from "./limits";
 

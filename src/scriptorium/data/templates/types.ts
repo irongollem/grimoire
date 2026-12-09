@@ -13,7 +13,7 @@ import type {
   ScriptoriumDocType,
   ScriptoriumTheme,
   ScriptoriumPageSize,
-} from "@/scriptorium/types";
+} from "@/scriptorium/public/types";
 
 export interface ScriptoriumTemplateSettings {
   theme: ScriptoriumTheme;

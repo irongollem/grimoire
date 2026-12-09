@@ -31,7 +31,7 @@ import { useNpcs } from "@/composables/npcs/useNpcs";
 import { useAllFactions } from "@/composables/factions/useFactions";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useScriptoriumDraftQuote } from "@/composables/ai/quotes/scriptoriumDraftQuote";
-import { useSaveScriptoriumDraft, type KindedDraft } from "@/scriptorium/composables/useGenerateScriptoriumDraft";
+import { useSaveScriptoriumDraft, type KindedDraft } from "@/scriptorium/public/composables/useGenerateScriptoriumDraft";
 
 const KINDS: readonly DraftKind[] = ["handout", "faction_dossier", "session_recap"];
 const HANDOUT_SUBJECTS = ["npc", "location", "faction"] as const;

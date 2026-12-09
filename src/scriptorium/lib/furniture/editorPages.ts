@@ -8,7 +8,7 @@
  * the text, what its drawn box is as a percentage of its page. All px here is
  * the unscaled 96 dpi page model, never screen pixels.
  */
-import type { FurnitureAnchor, PageFurnitureItem } from "@/scriptorium/types";
+import type { FurnitureAnchor, PageFurnitureItem } from "@/scriptorium/public/types";
 import { topPct } from "@/scriptorium/lib/furniture/anchorOffset";
 import { pageAt, type PageBox } from "@/scriptorium/tiptap/pageFlow";
 

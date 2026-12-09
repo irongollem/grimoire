@@ -7,7 +7,7 @@ import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtens
 import { ScriptoriumImage } from "@/scriptorium/tiptap/scriptoriumImage";
 import { PageFlow, type PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
 import { useEditorPictures } from "./useEditorPictures";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 // The drawn height of a block is layout, which happy-dom has none of: a block 35% down its page.
 vi.mock("@/scriptorium/lib/furniture/editorAnchors", async (importOriginal) => ({

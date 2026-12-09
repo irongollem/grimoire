@@ -138,8 +138,8 @@ import { themeForKind, type BookSettingsDraft } from "@/scriptorium/composables/
 import PaperPicker from "@/scriptorium/papers/PaperPicker.vue";
 import DressingSettings from "@/scriptorium/dressing/DressingSettings.vue";
 import type { AutosaveStatus as AutosaveState } from "@/composables/useAutosave";
-import { BOOK_LOOKS, FOOTER_STYLE_CHOICES, PAPERS, scriptoriumLook } from "@/scriptorium/lib/looks";
-import type { ScriptoriumFooterTitle, ScriptoriumKind, ScriptoriumPageSize } from "@/scriptorium/types";
+import { BOOK_LOOKS, FOOTER_STYLE_CHOICES, PAPERS, scriptoriumLook } from "@/scriptorium/public/lib/looks";
+import type { ScriptoriumFooterTitle, ScriptoriumKind, ScriptoriumPageSize } from "@/scriptorium/public/types";
 
 const { open, draft, chapterCount, campaignOptions, status, error = "", deleting = false } = defineProps<{
   open: boolean;

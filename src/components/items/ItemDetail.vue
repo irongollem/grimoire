@@ -385,9 +385,9 @@ import { useCreateItem, useUpdateItem, useDeleteItem } from "@/composables/items
 import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
 import { useCampaignStore } from "@/stores/campaign";
 import { storeToRefs } from "pinia";
-import { useCreateScriptoriumBook } from "@/scriptorium/composables/useScriptorium";
-import { bookInsertFromImport, formatItemForScriptorium } from "@/scriptorium/lib/scriptoriumImport";
-import { buildEntityEmbedDocumentJson } from "@/scriptorium/lib/entityEmbeds";
+import { useCreateScriptoriumBook } from "@/scriptorium/public/composables/useScriptorium";
+import { bookInsertFromImport, formatItemForScriptorium } from "@/scriptorium/public/lib/scriptoriumImport";
+import { buildEntityEmbedDocumentJson } from "@/scriptorium/public/lib/entityEmbeds";
 import WeightInput from "@/components/common/controls/WeightInput.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";

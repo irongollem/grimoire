@@ -8,8 +8,8 @@ import { useRouter } from "vue-router";
 import { IconOpenBook } from "@/lib/icons";
 import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
-import { useStartScriptoriumDocument } from "@/scriptorium/composables/useStartScriptoriumDocument";
-import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptorium";
+import { useStartScriptoriumDocument } from "@/scriptorium/public/composables/useStartScriptoriumDocument";
+import { useScriptoriumDocuments } from "@/scriptorium/public/composables/useScriptorium";
 
 /**
  * The Canon drawn as the DM's book in the Scriptorium. The book this campaign drew before says so itself

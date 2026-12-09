@@ -6,7 +6,7 @@
 import { sheetPresets, blankSheetRecipe, type SheetSize } from "@/scriptorium/lib/panel/newSheet";
 import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import { STOCK_PAPERS, type PaperId } from "@/scriptorium/papers/papers";
-import type { ScriptoriumTheme } from "@/scriptorium/types";
+import type { ScriptoriumTheme } from "@/scriptorium/public/types";
 
 /**
  * The page colour each look prints on when the book has no paper of its own (`--sc-page-bg` in

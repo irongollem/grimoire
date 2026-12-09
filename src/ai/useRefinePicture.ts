@@ -11,7 +11,7 @@ import { useLikenessGate } from "@/composables/ai/useLikenessGate";
 import { useProviderConfig } from "@/composables/ai/useProviderConfig";
 import { IMAGE_GEN_KINDS, useImageGenerationLog, type ImageGenKind } from "@/composables/ai/useImageGenerationLog";
 import { useImageUpload } from "@/composables/useImageUpload";
-import type { AiSize } from "@/scriptorium/illuminator/lib/aiPicture";
+import type { AiSize } from "@/scriptorium/public/lib/aiPicture";
 import { loadPicture } from "@/lib/loadPicture";
 import { blobToBase64 } from "@/lib/blobToBase64";
 

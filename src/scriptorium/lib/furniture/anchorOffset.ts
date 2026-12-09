@@ -10,7 +10,7 @@
  * Pure: the preview/print pass and the editor layer both measure the block and
  * the page, and everything else is decided here, so they cannot drift.
  */
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { fillsPage } from "@/scriptorium/lib/furniture/model";
 
 /** Only a free picture or splatter follows a block; a cornered item is pinned to the page, a watermark and a credit place themselves. */

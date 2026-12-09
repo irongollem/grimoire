@@ -59,11 +59,11 @@ import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import PaperSwatch from "@/scriptorium/components/PaperSwatch.vue";
 import { useQuota } from "@/composables/billing/useQuota";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
-import { useStartScriptoriumDocument } from "@/scriptorium/composables/useStartScriptoriumDocument";
+import { useStartScriptoriumDocument } from "@/scriptorium/public/composables/useStartScriptoriumDocument";
 import { IconAdd } from "@/lib/icons";
 import { isQuotaExceeded } from "@/lib/quotaError";
-import { PAPERS, scriptoriumLook } from "@/scriptorium/lib/looks";
-import type { ScriptoriumPaper } from "@/scriptorium/types";
+import { PAPERS, scriptoriumLook } from "@/scriptorium/public/lib/looks";
+import type { ScriptoriumPaper } from "@/scriptorium/public/types";
 
 const router = useRouter();
 const { startHandout, isStarting } = useStartScriptoriumDocument();

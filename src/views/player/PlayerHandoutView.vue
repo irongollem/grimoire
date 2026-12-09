@@ -45,11 +45,11 @@ import { IconScrollText } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
-import HandoutAiLabels from "@/scriptorium/components/HandoutAiLabels.vue";
-import ScriptoriumReader from "@/scriptorium/components/ScriptoriumReader.vue";
-import { usePlayerHandout } from "@/scriptorium/composables/usePlayerHandouts";
-import { chapterPictureUrls } from "@/scriptorium/lib/chapterPictureUrls";
-import type { PlayerHandout } from "@/scriptorium/types";
+import HandoutAiLabels from "@/scriptorium/public/components/HandoutAiLabels.vue";
+import ScriptoriumReader from "@/scriptorium/public/components/ScriptoriumReader.vue";
+import { usePlayerHandout } from "@/scriptorium/public/composables/usePlayerHandouts";
+import { chapterPictureUrls } from "@/scriptorium/public/lib/chapterPictureUrls";
+import type { PlayerHandout } from "@/scriptorium/public/types";
 import { useMarkRead } from "@/composables/player/useReadItems";
 
 const route = useRoute();

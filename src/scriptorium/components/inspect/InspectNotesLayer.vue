@@ -68,7 +68,7 @@ import { noteTargetForClick, numberNotes, placeNotes } from "@/scriptorium/lib/i
 import { clearInspectPlacements, inspectNotesState } from "@/scriptorium/lib/inspect/notesState";
 import { probePages, topBlockOf, type ProbedPage } from "@/scriptorium/lib/inspect/probePages";
 import type { BookLayoutResult } from "@/scriptorium/lib/bookLayout/types";
-import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary } from "@/scriptorium/public/types";
 import InspectNotePin from "./InspectNotePin.vue";
 import InspectNotePopover from "./InspectNotePopover.vue";
 

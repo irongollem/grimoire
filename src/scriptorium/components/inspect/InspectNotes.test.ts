@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import type { BookLayoutResult } from "@/scriptorium/lib/bookLayout/types";
-import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/public/types";
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), del: vi.fn() }));
 const notesData = vi.hoisted(() => ({ value: [] as unknown[] }));

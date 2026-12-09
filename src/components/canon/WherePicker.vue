@@ -25,7 +25,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import WorldEntityPicker from "@/components/common/entity/WorldEntityPicker.vue";
-import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptorium";
+import { useScriptoriumDocuments } from "@/scriptorium/public/composables/useScriptorium";
 import { useBeatOptions } from "@/composables/quests/useBeatOptions";
 import type { ClueKind } from "@/composables/canon/useCanonClues";
 

@@ -5,7 +5,7 @@ import NewHandoutPicker from "./NewHandoutPicker.vue";
 
 const mocks = vi.hoisted(() => ({ startHandout: vi.fn(), push: vi.fn(), canCreate: { value: true } }));
 vi.mock("vue-router", async (importOriginal) => ({ ...(await importOriginal<typeof import("vue-router")>()), useRouter: () => ({ push: mocks.push }) }));
-vi.mock("@/scriptorium/composables/useStartScriptoriumDocument", () => ({
+vi.mock("@/scriptorium/public/composables/useStartScriptoriumDocument", () => ({
   useStartScriptoriumDocument: () => ({ startHandout: mocks.startHandout, isStarting: ref(false) }),
 }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: mocks.canCreate }) }));

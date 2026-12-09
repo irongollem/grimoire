@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ScriptoriumChapterEditor from "./ScriptoriumChapterEditor.vue";
-import type { ScriptoriumChapter } from "@/scriptorium/types";
+import type { ScriptoriumChapter } from "@/scriptorium/public/types";
 
 enableAutoUnmount(afterEach);
 
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 
-vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptoriumChapters", () => ({
   useSaveChapter: () => ({ mutateAsync: mocks.save }),
 }));
 vi.mock("@/composables/billing/useQuota", () => ({ useInvalidateQuota: () => mocks.invalidateQuota }));

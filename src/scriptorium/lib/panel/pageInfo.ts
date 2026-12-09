@@ -5,7 +5,7 @@
  * the wording is tested without a laid-out book.
  */
 import { paperById } from "@/scriptorium/papers/papers";
-import type { ScriptoriumPageSize, ScriptoriumPaperTone } from "@/scriptorium/types";
+import type { ScriptoriumPageSize, ScriptoriumPaperTone } from "@/scriptorium/public/types";
 
 /** What the shell knows about the open chapter and the book's layout. */
 export interface PanelPageContext {

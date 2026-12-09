@@ -99,8 +99,8 @@ import { useSubscription } from "@/composables/billing/useSubscription";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCreateDocumentImport } from "@/composables/campaign/useDocumentImport";
 import { useBookEmbedNames } from "@/composables/campaign/useBookEmbedNames";
-import { useBookChaptersFull } from "@/scriptorium/composables/useScriptoriumChapters";
-import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptorium";
+import { useBookChaptersFull } from "@/scriptorium/public/composables/useScriptoriumChapters";
+import { useScriptoriumDocuments } from "@/scriptorium/public/composables/useScriptorium";
 import { bookImportName, bookSelectionSize, embedRefsOf, importableBooks, type BookChapterSource } from "@/lib/documentImport/bookSource";
 
 const toast = useToast();

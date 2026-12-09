@@ -4,7 +4,7 @@
  * right-hand one. The book's footer text is the "custom" choice for the right.
  */
 import type { InjectionKey } from "vue";
-import type { ScriptoriumFooterStyle, ScriptoriumFooterTitle } from "@/scriptorium/types";
+import type { ScriptoriumFooterStyle, ScriptoriumFooterTitle } from "@/scriptorium/public/types";
 
 export interface FooterTitleSource {
   mode: ScriptoriumFooterTitle;

@@ -300,9 +300,9 @@ import {
 } from "@/composables/monsters/useMonsters";
 import { useUpsertLibraryArtOverride } from "@/composables/library/useLibraryArtOverrides";
 import { useArtTabs, type ArtTab } from "@/composables/useArtTabs";
-import { useCreateScriptoriumBook } from "@/scriptorium/composables/useScriptorium";
-import { bookInsertFromImport, formatMonsterForScriptorium } from "@/scriptorium/lib/scriptoriumImport";
-import { buildEntityEmbedDocumentJson } from "@/scriptorium/lib/entityEmbeds";
+import { useCreateScriptoriumBook } from "@/scriptorium/public/composables/useScriptorium";
+import { bookInsertFromImport, formatMonsterForScriptorium } from "@/scriptorium/public/lib/scriptoriumImport";
+import { buildEntityEmbedDocumentJson } from "@/scriptorium/public/lib/entityEmbeds";
 import { MONSTER_SIZES as SIZES, MONSTER_TYPES } from "@/types/monster.types";
 import type {
   Monster,

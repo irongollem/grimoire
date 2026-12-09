@@ -3,14 +3,14 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import ScriptoriumPanel from "./ScriptoriumPanel.vue";
-import { currentDescribeSurface } from "@/scriptorium/composables/useDescribeSurface";
+import { currentDescribeSurface } from "@/scriptorium/public/composables/useDescribeSurface";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
 import { FOOTER_SETTINGS_KEY } from "@/scriptorium/lib/footerTitle";
 import { PageFlow, type PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
 import type { PictureActions } from "@/scriptorium/composables/useEditorPictures";
 import type { PanelSelection } from "@/scriptorium/composables/useScriptoriumSelection";
 import type { PanelPageContext } from "@/scriptorium/lib/panel/pageInfo";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 const mocks = vi.hoisted(() => ({ signal: vi.fn() }));
 vi.mock("@/scriptorium/lib/panel/embedSignals", async (importOriginal) => ({

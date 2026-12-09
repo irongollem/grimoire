@@ -18,7 +18,7 @@
  */
 import { inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { Editor } from "@tiptap/core";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import type { PageKind } from "@/scriptorium/dressing/dressing";
 import { BOOK_DRESSING_KEY, pageKey } from "@/scriptorium/dressing/bookDressing";
 import { buildDressingLayer } from "@/scriptorium/dressing/dressingLayer";

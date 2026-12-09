@@ -5,8 +5,8 @@ import { useDiscoveredKeys, useToggleMonsterDiscovery } from "@/composables/enco
 import { useUpdateLocation } from "@/composables/locations/useLocations";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { useNpcs, useUpdateNpc } from "@/composables/npcs/useNpcs";
-import { useHandoutSharing } from "@/scriptorium/composables/useHandoutShare";
-import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptorium";
+import { useHandoutSharing } from "@/scriptorium/public/composables/useHandoutShare";
+import { useScriptoriumDocuments } from "@/scriptorium/public/composables/useScriptorium";
 import type { FileSharedInput } from "@/composables/sessions/useSessionLearned";
 import { npcShareUpdate } from "@/composables/npcs/useNpcReveal";
 import { useActiveParty } from "@/composables/party/useActiveParty";

@@ -10,9 +10,9 @@ import type {
   ScriptoriumPageSize,
   ScriptoriumPaperTone,
   ScriptoriumTheme,
-} from "@/scriptorium/types";
-import themeBaseCss from "@/scriptorium/styles/theme-base.css?inline";
-import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
+} from "@/scriptorium/public/types";
+import themeBaseCss from "@/scriptorium/public/styles/theme-base.css?inline";
+import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/public/lib/looks";
 import { escapeHtml } from "@/lib/escapeHtml";
 
 const PAGE_SIZE_KEYWORD: Record<ScriptoriumPageSize, string> = {

@@ -100,7 +100,7 @@
 import { ref } from "vue";
 import { SCRIPTORIUM_TEMPLATES, type ScriptoriumTemplate } from "@/scriptorium/data/templates";
 import { importedMarkdownTemplate } from "@/scriptorium/data/templates/importedMarkdown";
-import { docTypeColor, docTypeLabel } from "@/scriptorium/lib/editorConstants";
+import { docTypeColor, docTypeLabel } from "@/scriptorium/public/lib/editorConstants";
 import TemplateGalleryActionCard from "./TemplateGalleryActionCard.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -109,7 +109,7 @@ import { storeToRefs } from "pinia";
 import { useCampaignStore } from "@/stores/campaign";
 import type { BookAudience } from "@/scriptorium/lib/canonBook";
 import { useQuota } from "@/composables/billing/useQuota";
-import { useStartScriptoriumDocument } from "@/scriptorium/composables/useStartScriptoriumDocument";
+import { useStartScriptoriumDocument } from "@/scriptorium/public/composables/useStartScriptoriumDocument";
 import { isQuotaExceeded } from "@/lib/quotaError";
 
 const templates = SCRIPTORIUM_TEMPLATES;

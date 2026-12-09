@@ -26,7 +26,7 @@ declare module "@tiptap/core" {
  * Accepts `paragraph` and `attribution` children.
  *
  * Styled through CSS custom properties — see the shared theme files under
- * `src/scriptorium/styles/`.
+ * `src/scriptorium/public/styles/`.
  */
 export const QuoteBlock = Node.create({
   name: "quoteBlock",

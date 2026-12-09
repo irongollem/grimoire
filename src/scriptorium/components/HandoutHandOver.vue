@@ -102,8 +102,8 @@ import {
   shareErrorMessage,
   useHandoutSharing,
   type ShareableHandout,
-} from "@/scriptorium/composables/useHandoutShare";
-import { previewHandoutShare } from "@/scriptorium/composables/useScriptorium";
+} from "@/scriptorium/public/composables/useHandoutShare";
+import { previewHandoutShare } from "@/scriptorium/public/composables/useScriptorium";
 import { IconShare } from "@/lib/icons";
 import { audienceMemberIds } from "@/lib/reveal";
 import {

@@ -4,7 +4,7 @@ import { useNpc } from "@/composables/npcs/useNpcs";
 import { useNoticeBoard } from "@/composables/noticeBoards/useNoticeBoards";
 import { usePresented } from "@/composables/campaign/usePresentation";
 import { tableCardFor, type TableCard } from "@/lib/moments/presentedTable";
-import { useScriptoriumDocument } from "@/scriptorium/composables/useScriptorium";
+import { useScriptoriumDocument } from "@/scriptorium/public/composables/useScriptorium";
 import { useCampaignStore } from "@/stores/campaign";
 
 /**

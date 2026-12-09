@@ -4,7 +4,7 @@ import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
 import { upgradeLegacyInfusions } from "@/lib/campaign/legacyInfusions";
 import { upgradeItemArmor, upgradeItemCharges, upgradeItemRation, upgradeItemWornSlot } from "@/lib/campaign/legacyItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
-import { CHAPTER_EXPORT_STRIP, remapBooksForImport } from "@/scriptorium/lib/bookTransfer";
+import { CHAPTER_EXPORT_STRIP, remapBooksForImport } from "@/scriptorium/public/lib/bookTransfer";
 import { ref } from "vue";
 import type { Ref } from "vue";
 import { computed } from "vue";
@@ -1356,7 +1356,7 @@ export function useImportWorldBundle() {
   async function parsePdfFile(file: File) {
     parseError.value = null;
     try {
-      const { extractBundleFromPdf } = await import("@/scriptorium/lib/campaignBundlePdf");
+      const { extractBundleFromPdf } = await import("@/scriptorium/public/lib/campaignBundlePdf");
       const extracted = await extractBundleFromPdf(new Uint8Array(await file.arrayBuffer()));
       if (!extracted) {
         parseError.value = "This PDF doesn't contain Grimoire campaign data.";

@@ -8,11 +8,11 @@ const partyData = ref<{ id: string; name: string; player_name: string | null }[]
 
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: partyData }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
-vi.mock("@/scriptorium/composables/useHandoutShare", () => ({
+vi.mock("@/scriptorium/public/composables/useHandoutShare", () => ({
   shareErrorMessage: (e: unknown) => String(e),
   useHandoutSharing: () => ({ share: vi.fn(), takeBack: vi.fn(), isSharing: ref(false) }),
 }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   previewHandoutShare: vi.fn(async () => ({ revealed: [], withheld: [], added: [], removed: [] })),
 }));
 

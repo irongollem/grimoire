@@ -84,7 +84,7 @@ import {
   useCreateNoticeBoardPin,
   useNoticeBoards,
 } from "@/composables/noticeBoards/useNoticeBoards";
-import { shareErrorMessage, type ShareableHandout } from "@/scriptorium/composables/useHandoutShare";
+import { shareErrorMessage, type ShareableHandout } from "@/scriptorium/public/composables/useHandoutShare";
 import { useToast } from "@/composables/useToast";
 import { IconPin } from "@/lib/icons";
 import { toPinFace } from "@/lib/noticeBoard/faces";

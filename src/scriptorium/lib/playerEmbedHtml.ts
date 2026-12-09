@@ -15,7 +15,7 @@
  */
 import { escapeHtml } from "@/lib/escapeHtml";
 import { entityArtFiguresHtml } from "@/scriptorium/lib/entityArt";
-import { formatEntityEmbedBodyHtml, richTextOrPlain } from "@/scriptorium/lib/scriptoriumImport";
+import { formatEntityEmbedBodyHtml, richTextOrPlain } from "@/scriptorium/public/lib/scriptoriumImport";
 import { LOCATION_TYPE_LABELS, type Location } from "@/types/location.types";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
 import type { PlayerNpc } from "@/types/npc.types";
@@ -27,7 +27,7 @@ import type { Species } from "@/types/species.types";
 import type { CustomSubclass } from "@/levelup/customTypes";
 import type { ClassFeature } from "@/types/feature.types";
 import type { Spell } from "@/types/spell.types";
-import type { ScriptoriumTheme } from "@/scriptorium/types";
+import type { ScriptoriumTheme } from "@/scriptorium/public/types";
 import { canonEmbedHtml } from "@/scriptorium/lib/canonEmbedHtml";
 import type { PlayerWorld } from "@/composables/canon/usePlayerCanon";
 

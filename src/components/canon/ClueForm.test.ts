@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 
 vi.mock("@/composables/quests/useBeatOptions", () => ({ useBeatOptions: () => ({ data: ref([]) }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useScriptoriumDocuments: () => ({ data: ref([{ id: "d1", title: "A torn letter", kind: "handout" }, { id: "d2", title: "The Sothery Primer", kind: "book" }]) }),
 }));
 

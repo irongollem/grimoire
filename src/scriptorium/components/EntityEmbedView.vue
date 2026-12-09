@@ -62,7 +62,7 @@ import {
   missingEntityMarkerHtml,
   applyEmbedNodeOptions,
   type EmbedNodeOptions,
-} from "@/scriptorium/lib/entityEmbeds";
+} from "@/scriptorium/public/lib/entityEmbeds";
 import { dropHiddenArt, type EntityArtChoice } from "@/scriptorium/lib/entityArt";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { SCRIPTORIUM_AUDIENCE_KEY, type ScriptoriumAudience } from "@/scriptorium/lib/audience";
@@ -74,7 +74,7 @@ import { detachedEntryBreakAt } from "@/scriptorium/tiptap/detachedEntry";
 import { IconExternalLink, IconScissors } from "@/lib/icons";
 import { EMBED_DETACH_EVENT, EMBED_OPEN_EVENT } from "@/scriptorium/lib/panel/embedSignals";
 import type { EntityEmbedType, EntityEmbedSize } from "@/lib/tiptap/nodeViewTypes";
-import type { ScriptoriumTheme } from "@/scriptorium/types";
+import type { ScriptoriumTheme } from "@/scriptorium/public/types";
 
 const props = defineProps({ ...nodeViewProps });
 const { confirm } = useConfirm();

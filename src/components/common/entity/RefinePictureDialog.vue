@@ -64,7 +64,7 @@ import type { BucketId } from "@/lib/storage";
 import { currentLoadingQuote } from "@/ai/aiGenerationState";
 import { MAX_INSTRUCTION_LENGTH, useRefinePicture, useRefinePictureCost } from "@/ai/useRefinePicture";
 import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
-import { nearestAiSize } from "@/scriptorium/illuminator/lib/aiPicture";
+import { nearestAiSize } from "@/scriptorium/public/lib/aiPicture";
 
 /**
  * Refine a picture (#278): the DM says what to change, optionally paints where, and the picture comes back with

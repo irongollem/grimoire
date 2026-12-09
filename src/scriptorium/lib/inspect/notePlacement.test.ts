@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/public/types";
 import { noteTargetForClick, noteWhere, numberNotes, orderNotes, placeNotes, type PageProbe } from "./notePlacement";
 
 const note = (id: string, chapter_id: string, block_id: string | null, over: Partial<ScriptoriumNote> = {}): ScriptoriumNote => ({
