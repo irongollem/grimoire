@@ -17,7 +17,7 @@ import { getSchema } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
 import { DOMSerializer, Node as ProseMirrorNode, type Schema } from "@tiptap/pm/model";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
-import type { ScriptoriumKind } from "@/scriptorium/types";
+import type { ScriptoriumKind } from "@/scriptorium/public/types";
 
 const EMPTY_DOC_FILL: JSONContent = { type: "paragraph" };
 /** Containers that must keep a child: an emptied one gets a blank paragraph, as the server does. */

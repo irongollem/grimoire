@@ -11,15 +11,15 @@
  */
 import { computed, ref, watch, type Ref } from "vue";
 import type { JSONContent } from "@tiptap/core";
-import { useBookChaptersFull } from "@/scriptorium/composables/useScriptoriumChapters";
+import { useBookChaptersFull } from "@/scriptorium/public/composables/useScriptoriumChapters";
 import { useEntityEmbedData } from "@/scriptorium/composables/useEntityEmbedData";
 import { chapterLayoutHtml } from "@/scriptorium/lib/layoutContent";
 import { useOpenBookPreview } from "@/composables/openBook/useOpenBookReleases";
 import { plainWorldDate, snapshotEmbedLookup, type WorldDateLabel } from "@/scriptorium/lib/snapshotEmbeds";
-import { collectEntityRefs, ENTITY_EMBED_MARKER, entityRefKey, resolveEntityEmbeds } from "@/scriptorium/lib/entityEmbeds";
-import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import { collectEntityRefs, ENTITY_EMBED_MARKER, entityRefKey, resolveEntityEmbeds } from "@/scriptorium/public/lib/entityEmbeds";
+import type { EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 import type { BookChapterInput } from "@/scriptorium/lib/bookLayout/types";
-import type { ScriptoriumBookAudience, ScriptoriumKind, ScriptoriumTheme } from "@/scriptorium/types";
+import type { ScriptoriumBookAudience, ScriptoriumKind, ScriptoriumTheme } from "@/scriptorium/public/types";
 
 export interface LiveChapter {
   id: string;

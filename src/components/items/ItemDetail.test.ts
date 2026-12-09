@@ -20,7 +20,7 @@ vi.mock("@/composables/spells/useSpellIndex", () => ({ useSpellIndex: () => ({ d
 vi.mock("@/composables/spells/useSpellsByIds", () => ({ useSpellsByIds: () => ({ data: ref(new Map()) }) }));
 vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));
 vi.mock("@/composables/currency/useCurrency", () => ({ useCurrency: () => ({ currency: ref({ denominations: [], default_key: "gp" }) }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useCreateScriptoriumBook: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useCreateScriptoriumBook: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "campaign-1" }) }));
 vi.mock("pinia", async (orig) => ({ ...(await orig<typeof import("pinia")>()), storeToRefs: () => ({ activeCampaignId: ref("campaign-1") }) }));
 

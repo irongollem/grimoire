@@ -25,7 +25,7 @@ const docs = [
 ];
 
 const mocks = vi.hoisted(() => ({ docs: { value: [] as unknown[] } }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useScriptoriumDocuments: () => ({ data: ref(mocks.docs.value), isLoading: ref(false) }),
   useDeleteScriptoriumDocument: () => ({ mutateAsync: vi.fn() }),
 }));

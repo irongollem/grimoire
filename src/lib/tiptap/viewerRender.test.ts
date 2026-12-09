@@ -35,7 +35,7 @@ import { Columns } from "./Columns";
 import { AiGenerated } from "./AiGenerated";
 import { SecretBlock } from "./secretBlock";
 import { lensPairExtensions } from "./lensPair";
-import { DescriptiveBlock } from "@/scriptorium/tiptap/descriptiveBlock";
+import { DescriptiveBlock } from "@/scriptorium/public/tiptap/descriptiveBlock";
 import { CalendarEventRef } from "./CalendarEventRef";
 import { createEntityMentionExtension } from "./EntityMention";
 import { IllustrationSuggestion } from "./IllustrationSuggestion";

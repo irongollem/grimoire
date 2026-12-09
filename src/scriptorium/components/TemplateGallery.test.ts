@@ -5,7 +5,7 @@ import TemplateGallery from "./TemplateGallery.vue";
 import { SCRIPTORIUM_TEMPLATES } from "@/scriptorium/data/templates";
 
 const mocks = vi.hoisted(() => ({ startBook: vi.fn(), startBookFromCampaign: vi.fn(), canCreate: { value: true }, campaignId: "camp-1" as string | null }));
-vi.mock("@/scriptorium/composables/useStartScriptoriumDocument", () => ({
+vi.mock("@/scriptorium/public/composables/useStartScriptoriumDocument", () => ({
   useStartScriptoriumDocument: () => ({ startBook: mocks.startBook, startBookFromCampaign: mocks.startBookFromCampaign, isStarting: ref(false) }),
 }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: mocks.campaignId }) }));

@@ -15,8 +15,8 @@ import { draftValueEqual } from "@/composables/useRecordDraft";
 import { getCurrentUser } from "@/lib/supabase";
 import { removedFurnitureUrls } from "@/scriptorium/lib/furniture/artUrls";
 import { usePaintQuotaRefresh } from "@/scriptorium/composables/usePaintQuotaRefresh";
-import { useUpdateScriptoriumDocument } from "@/scriptorium/composables/useScriptorium";
-import { scriptoriumLook } from "@/scriptorium/lib/looks";
+import { useUpdateScriptoriumDocument } from "@/scriptorium/public/composables/useScriptorium";
+import { scriptoriumLook } from "@/scriptorium/public/lib/looks";
 import { parseDressing, type Dressing } from "@/scriptorium/dressing/dressing";
 import type {
   PageFurnitureItem,
@@ -28,7 +28,7 @@ import type {
   ScriptoriumPageSize,
   ScriptoriumPaperTone,
   ScriptoriumTheme,
-} from "@/scriptorium/types";
+} from "@/scriptorium/public/types";
 
 export interface BookSettingsDraft {
   title: string;

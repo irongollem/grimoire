@@ -6,7 +6,7 @@ import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtens
 import { PageFlow } from "@/scriptorium/tiptap/pageFlow";
 import { useEditorPictures } from "./useEditorPictures";
 import { useDescribedPictures } from "./useDescribedPictures";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 const toastError = vi.fn();
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: toastError }) }));

@@ -97,10 +97,10 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import PanelField from "@/scriptorium/components/panel/PanelField.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
-import { FOOTER_STYLE_CHOICES } from "@/scriptorium/lib/looks";
+import { FOOTER_STYLE_CHOICES } from "@/scriptorium/public/lib/looks";
 import type { FooterChoices } from "@/scriptorium/lib/footerTitle";
 import type { PageMarkers } from "@/scriptorium/lib/pageMarkers";
-import type { ScriptoriumFooterTitle } from "@/scriptorium/types";
+import type { ScriptoriumFooterTitle } from "@/scriptorium/public/types";
 
 defineProps<{
   /** The page's number in the book, as the DM reads it. */

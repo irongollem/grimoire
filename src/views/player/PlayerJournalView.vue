@@ -282,7 +282,7 @@ import PlayerJournalNoticeBoardsTab from "./PlayerJournalNoticeBoardsTab.vue";
 import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
 import { listedNotes } from "@/lib/notes/noteSessions";
 import { usePlayerCanon } from "@/composables/canon/usePlayerCanon";
-import { usePlayerHandouts } from "@/scriptorium/composables/usePlayerHandouts";
+import { usePlayerHandouts } from "@/scriptorium/public/composables/usePlayerHandouts";
 import PlayerJournalQuestLogTab from "./PlayerJournalQuestLogTab.vue";
 import PlayerJournalPuzzlesTab from "./PlayerJournalPuzzlesTab.vue";
 import PlayerJournalTomeTab from "./PlayerJournalTomeTab.vue";

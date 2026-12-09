@@ -58,7 +58,7 @@ import { fieldVariants } from "@/components/common/controls/fieldVariants";
 import { cn } from "@/lib/utils";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { IconDelete, IconEdit } from "@/lib/icons";
-import type { ScriptoriumNote } from "@/scriptorium/types";
+import type { ScriptoriumNote } from "@/scriptorium/public/types";
 
 const { note = null, anchor, busy = false, error = null } = defineProps<{
   /** The note shown; null while a new one is being written. */

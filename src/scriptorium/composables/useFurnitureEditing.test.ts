@@ -2,7 +2,7 @@ import { defineComponent, h, nextTick, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { Mock } from "vitest";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { useFurnitureEditing } from "./useFurnitureEditing";
 
 function item(overrides: Partial<PageFurnitureItem> = {}): PageFurnitureItem {

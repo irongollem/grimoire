@@ -20,11 +20,11 @@
  * nothing (the DM took it back since) leaves the page on screen, because what was shown stays until it is closed.
  */
 import { computed, ref, shallowRef, watch } from "vue";
-import HandoutAiLabels from "@/scriptorium/components/HandoutAiLabels.vue";
-import ScriptoriumReader from "@/scriptorium/components/ScriptoriumReader.vue";
-import { usePlayerHandout } from "@/scriptorium/composables/usePlayerHandouts";
-import { chapterPictureUrls } from "@/scriptorium/lib/chapterPictureUrls";
-import type { PlayerHandout } from "@/scriptorium/types";
+import HandoutAiLabels from "@/scriptorium/public/components/HandoutAiLabels.vue";
+import ScriptoriumReader from "@/scriptorium/public/components/ScriptoriumReader.vue";
+import { usePlayerHandout } from "@/scriptorium/public/composables/usePlayerHandouts";
+import { chapterPictureUrls } from "@/scriptorium/public/lib/chapterPictureUrls";
+import type { PlayerHandout } from "@/scriptorium/public/types";
 
 const { handout } = defineProps<{ handout: PlayerHandout }>();
 

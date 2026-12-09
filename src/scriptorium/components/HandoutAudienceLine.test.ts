@@ -13,7 +13,7 @@ vi.mock("@/composables/party/useParty", () => ({
     ]),
   }),
 }));
-vi.mock("@/scriptorium/composables/useHandoutShare", () => ({
+vi.mock("@/scriptorium/public/composables/useHandoutShare", () => ({
   usePendingHandoutReveals: () => ({ hiddenNames: mocks.hidden }),
 }));
 

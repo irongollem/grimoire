@@ -3,7 +3,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
-import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import type { EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 
 const mocks = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, error: null as Error | null }));
 vi.mock("@/lib/supabase", () => ({

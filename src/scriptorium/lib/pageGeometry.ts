@@ -7,8 +7,8 @@
  * model of EDITOR_PAGE_DIMENSIONS_PX, not UI sizing.
  */
 
-import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/lib/editorConstants";
-import type { ScriptoriumPageSize } from "@/scriptorium/types";
+import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/public/lib/editorConstants";
+import type { ScriptoriumPageSize } from "@/scriptorium/public/types";
 
 /** The `@page` margins, in px. Every page size uses the same ones. */
 export const PAGE_MARGINS_PX = { top: 56, right: 68, bottom: 53, left: 68 } as const;

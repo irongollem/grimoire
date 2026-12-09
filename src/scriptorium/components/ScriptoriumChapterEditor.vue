@@ -7,7 +7,7 @@
 
     <div class="flex min-h-0 flex-1">
       <!-- The themed galley: the sc-theme and look classes pull the book's own
-           styling (src/scriptorium/styles/) onto the page being written. -->
+           styling (src/scriptorium/public/styles/) onto the page being written. -->
       <div ref="scrollRef" class="relative min-h-0 min-w-0 flex-1 overflow-auto px-4 py-6">
         <!-- The sheet is the real page, drawn at a display scale by a transform,
              never CSS `zoom` (it lays text out again at the scaled size and a
@@ -157,12 +157,12 @@ import IlluminatorWorkbench from "@/scriptorium/illuminator/components/Illuminat
 import EditorFurnitureLayer from "@/scriptorium/components/EditorFurnitureLayer.vue";
 import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
 import { useAutosave, type AutosaveStatus } from "@/composables/useAutosave";
-import { useSaveChapter } from "@/scriptorium/composables/useScriptoriumChapters";
+import { useSaveChapter } from "@/scriptorium/public/composables/useScriptoriumChapters";
 import { usePictureEditing } from "@/scriptorium/composables/usePictureEditing";
 import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
 import { usePaintQuotaRefresh } from "@/scriptorium/composables/usePaintQuotaRefresh";
 import { countWords } from "@/scriptorium/lib/chapterTitle";
-import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
+import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/public/lib/looks";
 import { pageGeometry, pageGeometryCssVars } from "@/scriptorium/lib/pageGeometry";
 import { storeToRefs } from "pinia";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
@@ -181,7 +181,7 @@ import type {
   ScriptoriumPageSize,
   ScriptoriumPaperTone,
   ScriptoriumTheme,
-} from "@/scriptorium/types";
+} from "@/scriptorium/public/types";
 
 const {
   chapter,

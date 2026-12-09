@@ -9,9 +9,9 @@
  */
 import { escapeHtml } from "@/lib/escapeHtml";
 import { LOCATION_TYPE_LABELS, type LocationType } from "@/types/location.types";
-import { entityRefKey, type EntityEmbedLookup, type EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import { entityRefKey, type EntityEmbedLookup, type EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 import { entityArtFiguresHtml } from "@/scriptorium/lib/entityArt";
-import { richTextOrPlain } from "@/scriptorium/lib/scriptoriumImport";
+import { richTextOrPlain } from "@/scriptorium/public/lib/scriptoriumImport";
 import { canonEmbedHtml } from "@/scriptorium/lib/canonEmbedHtml";
 import { playerNpcHtml } from "@/scriptorium/lib/playerEmbedHtml";
 import { LORE_KINDS, type LoreKind } from "@/types/canon.types";

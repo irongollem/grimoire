@@ -62,7 +62,7 @@ import { IconChevronLeft, IconChevronRight } from "@/lib/icons";
 import { useBookNotes } from "@/scriptorium/composables/useScriptoriumNotes";
 import { spreadCount, spreadOfPage, spreadPages } from "@/scriptorium/lib/spreads";
 import type { BookLayoutResult } from "@/scriptorium/lib/bookLayout/types";
-import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary } from "@/scriptorium/public/types";
 
 const { documentId, title, chapters, result, spread, notesOpen } = defineProps<{
   documentId: string;

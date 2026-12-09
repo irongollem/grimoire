@@ -2,7 +2,7 @@
  * Where Inspect notes sit in the laid-out book (#1115), without touching the DOM:
  * the layer measures its pages into `PageProbe`s and these functions decide.
  */
-import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/public/types";
 
 export interface PageProbe {
   /** Position among all the host's pages, blanks included (the layout's `globalIndex`). */

@@ -54,7 +54,7 @@ import PanelField from "@/scriptorium/components/panel/PanelField.vue";
 import PanelRange from "@/scriptorium/components/panel/PanelRange.vue";
 import { FURNITURE_CORNERS, canPinToCorner, fillsPage, withoutFill } from "@/scriptorium/lib/furniture/model";
 import type { AnchorState } from "@/scriptorium/composables/useEditorPictures";
-import type { FurnitureCorner, PageFurnitureItem } from "@/scriptorium/types";
+import type { FurnitureCorner, PageFurnitureItem } from "@/scriptorium/public/types";
 
 const { item, anchor } = defineProps<{ item: PageFurnitureItem; anchor: AnchorState }>();
 const emit = defineEmits<{

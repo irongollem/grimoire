@@ -14,7 +14,7 @@
  *   - The wide monster variant additionally wraps in `<div data-type="wide-block">`.
  *
  * CSS for these templates lives in the shared theme files under
- * `src/scriptorium/styles/` — the single source of truth consumed by the
+ * `src/scriptorium/public/styles/` — the single source of truth consumed by the
  * editor galley, the Paged.js preview, and the print/PDF export.
  *
  * Registered in `blockRegistry.ts` under the "Templates" group.

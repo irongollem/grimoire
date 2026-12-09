@@ -5,10 +5,10 @@ import EntityEmbedView from "./EntityEmbedView.vue";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { EMBED_DETACH_EVENT, EMBED_OPEN_EVENT } from "@/scriptorium/lib/panel/embedSignals";
 import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
-import ScriptoriumDocumentView from "./ScriptoriumDocumentView.vue";
+import ScriptoriumDocumentView from "../public/components/ScriptoriumDocumentView.vue";
 import { PRINTED_BOOK_KEY, createPrintedBook } from "@/scriptorium/composables/usePrintedBook";
 import type { JSONContent } from "@tiptap/core";
-import type { ReadableBook } from "@/scriptorium/types";
+import type { ReadableBook } from "@/scriptorium/public/types";
 
 function flushEditor(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));

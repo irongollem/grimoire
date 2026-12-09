@@ -24,7 +24,7 @@ vi.mock("vue-router", async (importOriginal) => ({
   useRouter: () => ({ push: mockPush }),
 }));
 const mockPush = vi.fn();
-vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptoriumChapters", () => ({
   useBookChapterList: () => ({ data: ref([{ id: "c1", title: "One" }]) }),
   useScriptoriumChapter: () => ({ data: ref(undefined), isLoading: ref(false) }),
 }));
@@ -32,14 +32,14 @@ vi.mock("@/scriptorium/composables/useScriptoriumChapters", () => ({
 const mockDocData = ref<Record<string, unknown> | undefined>(undefined);
 const mockIsLoading = ref(false);
 let askedForId: { value: string } | undefined;
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useScriptoriumDocument: (id: { value: string }) => {
     askedForId = id;
     return { data: mockDocData, isLoading: mockIsLoading };
   },
 }));
 
-vi.mock("@/scriptorium/components/ScriptoriumReader.vue", () => ({
+vi.mock("@/scriptorium/public/components/ScriptoriumReader.vue", () => ({
   default: { name: "ScriptoriumReader", props: ["book", "chapters", "chapter"], template: '<div data-testid="reader">reader</div>' },
 }));
 vi.mock("@/scriptorium/components/ScriptoriumBookEditor.vue", () => ({

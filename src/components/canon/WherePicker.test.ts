@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 
 vi.mock("@/composables/quests/useBeatOptions", () => ({ useBeatOptions: () => ({ data: ref([]) }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: ref([]) }) }));
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: ref([]) }) }));
 
 import WherePicker from "./WherePicker.vue";
 

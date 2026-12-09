@@ -3,7 +3,7 @@ import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import HandoutShareDialog from "./HandoutShareDialog.vue";
-import type { HandoutShareResult } from "@/scriptorium/types";
+import type { HandoutShareResult } from "@/scriptorium/public/types";
 
 const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
@@ -22,10 +22,10 @@ vi.mock("@/composables/party/useParty", () => ({
   }),
 }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ success: mocks.toastSuccess, error: vi.fn() }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   previewHandoutShare: (...args: unknown[]) => mocks.preview(...args),
 }));
-vi.mock("@/scriptorium/composables/useHandoutShare", () => ({
+vi.mock("@/scriptorium/public/composables/useHandoutShare", () => ({
   shareErrorMessage: (e: unknown) => (e instanceof Error ? e.message : "failed"),
   useHandoutSharing: () => ({
     share: (...args: unknown[]) => mocks.share(...args),

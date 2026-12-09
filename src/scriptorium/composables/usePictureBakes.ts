@@ -23,7 +23,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
 import { bakeAndUpload, type BakeResult } from "@/scriptorium/illuminator/lib/bakeUpload";
 import { hashSettings, hasSteps, parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 export type BakeFn = (original: string, settings: IlluminateSettings, userId: string) => Promise<BakeResult>;
 

@@ -46,7 +46,7 @@ import { useBookNotes } from "@/scriptorium/composables/useScriptoriumNotes";
 import type { BookLayoutResult } from "@/scriptorium/lib/bookLayout/types";
 import { noteWhere, numberNotes } from "@/scriptorium/lib/inspect/notePlacement";
 import { inspectNotesState } from "@/scriptorium/lib/inspect/notesState";
-import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary, ScriptoriumNote } from "@/scriptorium/public/types";
 
 const { documentId, chapters, result } = defineProps<{
   documentId: string;

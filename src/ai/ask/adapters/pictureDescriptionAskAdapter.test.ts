@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, type EffectScope } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
-import { describeShapes } from "@/scriptorium/lib/describeShapes";
+import { describeShapes } from "@/scriptorium/public/lib/describeShapes";
 
 const mocks = vi.hoisted(() => ({ start: vi.fn() }));
 const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, activeCampaignId: "camp-1" as string | null }));
@@ -19,7 +19,7 @@ vi.mock("@/ai/ask/askSceneRender", () => ({
 }));
 
 const { usePictureDescriptionAskAdapter } = await import("./pictureDescriptionAskAdapter");
-const { provideDescribeSurface } = await import("@/scriptorium/composables/useDescribeSurface");
+const { provideDescribeSurface } = await import("@/scriptorium/public/composables/useDescribeSurface");
 
 const proposal = (over: Partial<AskProposal> = {}): AskProposal => ({ proposalId: "p1", generator: "picture_description", concept: "A ruined keep", inputs: {}, ...over });
 

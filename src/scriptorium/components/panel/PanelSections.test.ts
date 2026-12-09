@@ -10,7 +10,7 @@ import EmbedPanelSection from "./EmbedPanelSection.vue";
 import PicturePanelSection from "./PicturePanelSection.vue";
 import PlacementFields from "./PlacementFields.vue";
 import PictureEditSection from "./PictureEditSection.vue";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 const stubs = { ArtPickerModal: true, ImageUpload: true, EmbedRevealControl: true, AiImageBadge: true };
 const anchor = { page: 2, hasParagraph: true, canFree: true };

@@ -5,7 +5,7 @@
  * callers used to chain them by hand; one function keeps the preview and the
  * exported PDF paginating identically.
  */
-import type { ScriptoriumPageSize } from "@/scriptorium/types";
+import type { ScriptoriumPageSize } from "@/scriptorium/public/types";
 import { classifyLongBoxes } from "./pagedBoxes";
 import { groupWrappedImages } from "./pagedFloats";
 import { promoteTableHeaders } from "./pagedTables";

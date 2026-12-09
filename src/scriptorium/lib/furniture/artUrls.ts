@@ -8,7 +8,7 @@
  * picture the author keeps elsewhere, and leaving the page must not delete it.
  */
 import { heldUrls, madeUrls } from "@/scriptorium/illuminator/lib/ownedPictures";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 /** Every picture the art items refer to, originals included. */
 export function furniturePictureUrls(items: readonly PageFurnitureItem[]): string[] {

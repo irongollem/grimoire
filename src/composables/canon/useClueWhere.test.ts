@@ -12,7 +12,7 @@ const documents = ref<{ id: string; title: string }[] | undefined>(undefined);
 const clues = ref<{ item_id: string | null }[] | undefined>(undefined);
 const items = ref(new Map<string, { name: string }>());
 const itemsLoading = ref(false);
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: documents }) }));
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: documents }) }));
 vi.mock("@/composables/canon/useCanonClues", () => ({ useCanonClues: () => ({ data: clues }) }));
 vi.mock("@/composables/items/useItemsByIds", () => ({ useItemsByIds: () => ({ data: items, isLoading: itemsLoading }) }));
 

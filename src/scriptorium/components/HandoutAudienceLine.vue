@@ -25,7 +25,7 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import HandoutShareDialog from "@/scriptorium/components/HandoutShareDialog.vue";
 import { useParty } from "@/composables/party/useParty";
-import { usePendingHandoutReveals, type ShareableHandout } from "@/scriptorium/composables/useHandoutShare";
+import { usePendingHandoutReveals, type ShareableHandout } from "@/scriptorium/public/composables/useHandoutShare";
 import { describeHandoutHolders, describeHiddenFromHolders } from "@/scriptorium/lib/handoutShareSummary";
 
 const { handout } = defineProps<{ handout: ShareableHandout }>();

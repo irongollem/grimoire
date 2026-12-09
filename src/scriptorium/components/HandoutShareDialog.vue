@@ -37,7 +37,7 @@ import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import HandoutHandOver from "@/scriptorium/components/HandoutHandOver.vue";
 import HandoutPinUp from "@/scriptorium/components/HandoutPinUp.vue";
-import type { ShareableHandout } from "@/scriptorium/composables/useHandoutShare";
+import type { ShareableHandout } from "@/scriptorium/public/composables/useHandoutShare";
 import { IconShare } from "@/lib/icons";
 
 const { open, handout, initialRecipients = null } = defineProps<{

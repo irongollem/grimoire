@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { EDITOR_PAGE_DIMENSIONS_PX } from "./editorConstants";
+import { EDITOR_PAGE_DIMENSIONS_PX } from "../public/lib/editorConstants";
 import { buildPagedPreviewCss, PAGE_CONTENT_SELECTOR } from "./pagedPreviewCss";
 import { PRINT_SLACK_PX } from "./pageGeometry";
 
@@ -136,7 +136,7 @@ describe("buildPagedPreviewCss", () => {
 });
 
 describe("the page's darker edges", () => {
-  const style = (name: string) => readFileSync(`src/scriptorium/styles/${name}`, "utf8");
+  const style = (name: string) => readFileSync(`src/scriptorium/public/styles/${name}`, "utf8");
 
   // Bug: the 12-stop gradient was pasted into four files (eight copies) and one edit drifted them apart.
   it("are written once, in theme-base.css, and every other page look reads them", () => {

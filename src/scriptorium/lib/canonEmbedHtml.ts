@@ -11,7 +11,7 @@
  * styles (`sc-codex-entry`) rather than inventing a second look.
  */
 import { escapeHtml } from "@/lib/escapeHtml";
-import { richTextOrPlain } from "@/scriptorium/lib/scriptoriumImport";
+import { richTextOrPlain } from "@/scriptorium/public/lib/scriptoriumImport";
 import { LORE_KIND_LABEL } from "@/lib/canon/canonLore";
 import type { LoreKind } from "@/types/canon.types";
 

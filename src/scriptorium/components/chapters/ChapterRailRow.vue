@@ -58,7 +58,7 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconDrag } from "@/lib/icons";
 import { cn } from "@/lib/utils";
-import type { ScriptoriumChapterSummary } from "@/scriptorium/types";
+import type { ScriptoriumChapterSummary } from "@/scriptorium/public/types";
 import ChapterRowMenu from "./ChapterRowMenu.vue";
 
 const { chapter, pages, current, first, last, canDelete, canReorder, dragging, dropBefore, dropAfter } = defineProps<{

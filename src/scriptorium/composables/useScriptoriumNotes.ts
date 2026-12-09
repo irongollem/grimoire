@@ -1,7 +1,7 @@
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
-import type { ScriptoriumNote } from "@/scriptorium/types";
+import type { ScriptoriumNote } from "@/scriptorium/public/types";
 
 /** The caller's own notes: read scoped to the user AND the book in the query, not left to RLS. */
 function me(): string {

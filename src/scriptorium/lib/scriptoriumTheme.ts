@@ -15,7 +15,7 @@
  * provided one (a bare/standalone mount).
  */
 import type { InjectionKey, Ref } from "vue";
-import type { ScriptoriumTheme } from "@/scriptorium/types";
+import type { ScriptoriumTheme } from "@/scriptorium/public/types";
 
 export const SCRIPTORIUM_THEME_KEY: InjectionKey<Readonly<Ref<ScriptoriumTheme>>> =
   Symbol("scriptoriumTheme");

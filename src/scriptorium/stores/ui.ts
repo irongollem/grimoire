@@ -3,8 +3,8 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useStorage } from "@vueuse/core";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import type { ScriptoriumDocType, ScriptoriumKind } from "@/scriptorium/types";
-import type { DocumentScope } from "@/scriptorium/lib/documentScope";
+import type { ScriptoriumDocType, ScriptoriumKind } from "@/scriptorium/public/types";
+import type { DocumentScope } from "@/scriptorium/public/lib/documentScope";
 import { parseZoomChoice, serializeZoomChoice, type ZoomChoice } from "@/scriptorium/lib/zoom";
 
 export const useScriptoriumUiStore = defineStore("ui:scriptorium", () => {

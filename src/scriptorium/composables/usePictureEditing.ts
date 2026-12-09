@@ -23,7 +23,7 @@ import type { PictureActions, PictureTarget } from "@/scriptorium/composables/us
 import type { PanelSelection } from "@/scriptorium/composables/useScriptoriumSelection";
 import { bookPageNumber } from "@/scriptorium/lib/panel/pageInfo";
 import { flattenPatch, treatmentPatch, type TreatmentPatch } from "@/scriptorium/lib/panel/pictureTreatment";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 export interface OpenWorkbench {
   target: PictureTarget;

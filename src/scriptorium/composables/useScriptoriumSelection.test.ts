@@ -6,7 +6,7 @@ import type { JSONContent } from "@tiptap/core";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
 import { PageFlow, type PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
 import { deriveSelection, selectionKey, useScriptoriumSelection, type SelectionInputs } from "./useScriptoriumSelection";
-import type { FurnitureKind } from "@/scriptorium/types";
+import type { FurnitureKind } from "@/scriptorium/public/types";
 
 const none: SelectionInputs = { node: null, coverPos: null, blockPos: null, furniture: null, footer: null, page: 3 };
 

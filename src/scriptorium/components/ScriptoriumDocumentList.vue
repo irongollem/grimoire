@@ -150,7 +150,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import {
   useScriptoriumDocuments,
   useDeleteScriptoriumDocument,
-} from "@/scriptorium/composables/useScriptorium";
+} from "@/scriptorium/public/composables/useScriptorium";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAllDmCampaigns } from "@/composables/campaign/useCampaigns";
@@ -166,11 +166,11 @@ import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import { useQuota } from "@/composables/billing/useQuota";
 import { useAbove } from "@/composables/useBreakpoint";
-import type { ScriptoriumDocType, ScriptoriumDocumentSummary, ScriptoriumKind } from "@/scriptorium/types";
-import { DOC_TYPE_OPTIONS } from "@/scriptorium/lib/editorConstants";
-import { documentMeta, KIND_LABELS } from "@/scriptorium/lib/documentCardMeta";
+import type { ScriptoriumDocType, ScriptoriumDocumentSummary, ScriptoriumKind } from "@/scriptorium/public/types";
+import { DOC_TYPE_OPTIONS } from "@/scriptorium/public/lib/editorConstants";
+import { documentMeta, KIND_LABELS } from "@/scriptorium/public/lib/documentCardMeta";
 import { useParty } from "@/composables/party/useParty";
-import { documentScopeOf, isDocumentUsableIn } from "@/scriptorium/lib/documentScope";
+import { documentScopeOf, isDocumentUsableIn } from "@/scriptorium/public/lib/documentScope";
 
 // Mirrors the `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` this grid used to carry.
 const columns = useBreakpointColumns({ base: 1, sm: 2, lg: 3, xl: 4 });

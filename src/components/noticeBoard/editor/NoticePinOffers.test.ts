@@ -15,7 +15,7 @@ vi.mock("@/composables/quests/useQuests", () => ({
     ]),
   }),
 }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useScriptoriumDocuments: () => ({
     data: ref([
       { id: "d1", title: "Grell's confession", campaign_id: "camp-1" },

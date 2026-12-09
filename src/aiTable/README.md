@@ -22,4 +22,4 @@ Voice playback (`useTableVoice`, `useTableNarratorVoice`, `lib/voices/voiceCost`
 
 ## Rules
 
-A module outside `src/aiTable/` may not import from it except `src/aiTable/public/`; `src/router/routes.ts` may also import `src/aiTable/views/`. `npm run arch:graph` enforces it (`ai-table-slice-boundary`, `ai-table-slice-boundary-router`). dependency-cruiser skips `*.test.ts`, so `sliceBoundary.test.ts` holds tests (imports and `vi.mock` paths) to the same rule. The Map Table (`src/components/table/`, `src/lib/table/`, `useTableChannel`) is a different feature and stays outside.
+A module outside `src/aiTable/` may not import from it except `src/aiTable/public/`; `src/router/routes.ts` may also import `src/aiTable/views/`. `npm run arch:graph` enforces it for every slice (`slice-boundary`, `slice-boundary-between-slices`, `slice-boundary-router`). dependency-cruiser skips `*.test.ts`, so `src/sliceBoundary.test.ts` holds tests (imports and `vi.mock` paths) to the same rule. The Map Table (`src/components/table/`, `src/lib/table/`, `useTableChannel`) is a different feature and stays outside.

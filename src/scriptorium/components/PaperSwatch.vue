@@ -13,8 +13,8 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import type { ScriptoriumPaper } from "@/scriptorium/types";
-import { scriptoriumLook } from "@/scriptorium/lib/looks";
+import type { ScriptoriumPaper } from "@/scriptorium/public/types";
+import { scriptoriumLook } from "@/scriptorium/public/lib/looks";
 
 /**
  * One paper of the "What is it written on?" picker (#1115). Presentational:

@@ -11,7 +11,7 @@ import type {
   FurnitureKind,
   FurnitureAnchor,
   FurnitureCorner,
-} from "@/scriptorium/types";
+} from "@/scriptorium/public/types";
 
 /** Sensible position + props defaults per decoration kind. */
 const KIND_DEFAULTS: Record<

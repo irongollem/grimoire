@@ -27,7 +27,7 @@ import { Previewer } from "pagedjs";
 import type { PagedStylesheet } from "pagedjs";
 import { registerPagedEntryFit } from "../pagedEntryFit";
 import { registerPagedTableFit } from "../pagedTableFit";
-import { removePagedStyles, pagedStyleElements } from "../pagedStyles";
+import { removePagedStyles, pagedStyleElements } from "../../public/lib/pagedStyles";
 import { preparePagedBody } from "../pagedPrepare";
 import { fillPagedTocPages, headingsOfHtml } from "../pagedToc";
 import type { BookHeading } from "../pagedToc";

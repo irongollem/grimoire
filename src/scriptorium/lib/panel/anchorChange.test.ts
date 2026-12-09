@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { followParagraph, stayOnPage } from "./anchorChange";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 function art(over: Partial<PageFurnitureItem>): PageFurnitureItem {
   return { id: "f1", kind: "art", anchor: { type: "page", chapterId: "c1", page: 2 }, x: 20, y: 60, width: 30, z: "over", props: { src: "a" }, ...over };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFurnitureItem } from "./model";
 import { furnitureMadeUrls, furniturePictureUrls, removedFurnitureUrls } from "./artUrls";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 const asset = (bucket: string, path: string) => `https://x.supabase.co/storage/v1/object/public/${bucket}/${path}`;
 // Files the Illuminator made for u1, and pictures it did not.

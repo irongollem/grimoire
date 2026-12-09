@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { PAPER_IDS, STOCK_GRAIN_PATHS, STOCK_PAPERS, paperById } from "./papers";
 
 const PUBLIC = join(import.meta.dirname, "../../../public");
-const STYLES = join(import.meta.dirname, "../styles");
+const STYLES = join(import.meta.dirname, "../public/styles");
 
 describe("stock papers", () => {
   it("every paper surface exists on disk and in the art manifest", () => {

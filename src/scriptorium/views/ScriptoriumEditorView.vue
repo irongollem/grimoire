@@ -76,15 +76,15 @@
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useBelow } from "@/composables/useBreakpoint";
-import { useScriptoriumDocument } from "@/scriptorium/composables/useScriptorium";
-import { useBookChapterList, useScriptoriumChapter } from "@/scriptorium/composables/useScriptoriumChapters";
+import { useScriptoriumDocument } from "@/scriptorium/public/composables/useScriptorium";
+import { useBookChapterList, useScriptoriumChapter } from "@/scriptorium/public/composables/useScriptoriumChapters";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import HandoutShareControl from "@/scriptorium/components/HandoutShareControl.vue";
+import HandoutShareControl from "@/scriptorium/public/components/HandoutShareControl.vue";
 import ScriptoriumBookEditor from "@/scriptorium/components/ScriptoriumBookEditor.vue";
-import ScriptoriumReader from "@/scriptorium/components/ScriptoriumReader.vue";
+import ScriptoriumReader from "@/scriptorium/public/components/ScriptoriumReader.vue";
 import TemplateGallery from "@/scriptorium/components/TemplateGallery.vue";
 import { IconMonitor, IconWarning } from "@/lib/icons";
 

@@ -48,7 +48,7 @@ import {
   playerSpellHtml,
 } from "@/scriptorium/lib/playerEmbedHtml";
 import type { EntityEmbedType } from "@/lib/tiptap/nodeViewTypes";
-import type { ScriptoriumTheme } from "@/scriptorium/types";
+import type { ScriptoriumTheme } from "@/scriptorium/public/types";
 
 export interface PlayerEntityEmbed {
   html: ComputedRef<string | null>;

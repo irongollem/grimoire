@@ -93,10 +93,10 @@ import { useHotkeys } from "@/composables/useHotkeys";
 import { buildPagedPreviewCss } from "@/scriptorium/lib/pagedPreviewCss";
 import { renderFurniture } from "@/scriptorium/lib/furniture/renderFurniture";
 import { activeDressing, type Dressing } from "@/scriptorium/dressing/dressing";
-import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/lib/editorConstants";
+import { EDITOR_PAGE_DIMENSIONS_PX } from "@/scriptorium/public/lib/editorConstants";
 import { measureChapterFlow } from "@/scriptorium/lib/pageFlow/measureFlow";
 import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
-import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/lib/looks";
+import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/public/lib/looks";
 import { activeThemeId, darkTwinStyle } from "@/lib/themeRuntime";
 import { spreadCount, spreadPages } from "@/scriptorium/lib/spreads";
 import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
@@ -106,7 +106,7 @@ import type {
   ScriptoriumChapterSummary,
   ScriptoriumFooterStyle,
   ScriptoriumPaperTone,
-} from "@/scriptorium/types";
+} from "@/scriptorium/public/types";
 
 /** Read as spreads is lamplit (frame 04): the campaign theme's dark twin, whatever the viewer's light/dark setting. */
 const inspectChrome = computed(() => darkTwinStyle(activeThemeId.value));
@@ -306,7 +306,7 @@ defineExpose({ host: hostRef, spread });
 /*
  * Layout-only styles. All theming (page look, typography, callouts, tables,
  * footers, ink-friendly, two-column) lives in the shared theme files at
- * src/scriptorium/styles/, consumed by this preview, the editor galley and the
+ * src/scriptorium/public/styles/, consumed by this preview, the editor galley and the
  * PDF export. Do not re-add theme rules here.
  */
 /*

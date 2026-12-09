@@ -8,8 +8,8 @@
  */
 
 import { buildBookModel } from "@/lib/openBook/bookModel";
-import { inlineSameOriginAssets } from "@/scriptorium/lib/inlineSameOriginAssets";
-import scriptoriumFontsCss from "@/scriptorium/styles/fonts.css?inline";
+import { inlineSameOriginAssets } from "@/scriptorium/public/lib/inlineSameOriginAssets";
+import scriptoriumFontsCss from "@/scriptorium/public/styles/fonts.css?inline";
 import type { OpenBookSnapshot } from "@/types/openBook.types";
 import { prepareSectionHtml } from "./bookLinks";
 import { buildPagedCss } from "./bookCss";

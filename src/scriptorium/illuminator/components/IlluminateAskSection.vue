@@ -71,7 +71,7 @@ import { useToast } from "@/composables/useToast";
 import { IconGenerate, IconUndo } from "@/lib/icons";
 import type { ScriptoriumArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
 import { useCampaignStore } from "@/stores/campaign";
-import { extendLayout, nearestAiSize, sendDimensions, type AiSize, type PageEdge } from "@/scriptorium/illuminator/lib/aiPicture";
+import { extendLayout, nearestAiSize, sendDimensions, type AiSize, type PageEdge } from "@/scriptorium/public/lib/aiPicture";
 
 const { baseUrl, natural, documentId, campaignId, userId, look, hasAiResult } = defineProps<{
   /** The picture the next action works from: the AI result if there is one, else the original. */

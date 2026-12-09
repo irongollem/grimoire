@@ -130,19 +130,19 @@ import { EMBED_DETACH_EVENT, EMBED_OPEN_EVENT, signalEmbed } from "@/scriptorium
 import { setAcross, wideAround } from "@/scriptorium/lib/panel/blockSpan";
 import { updateNodeAttrs } from "@/scriptorium/lib/panel/nodeAttrs";
 import { isTwoColumnPage } from "@/scriptorium/lib/kit/twoColumn";
-import { scriptoriumLook } from "@/scriptorium/lib/looks";
+import { scriptoriumLook } from "@/scriptorium/public/lib/looks";
 import { SCRIPTORIUM_THEME_KEY } from "@/scriptorium/lib/scriptoriumTheme";
 import { onThisPage, type PageEntry } from "@/scriptorium/lib/panel/onThisPage";
 import { bookPageNumber, describePage, type PanelPageContext } from "@/scriptorium/lib/panel/pageInfo";
 import type { PageBox, PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
-import type { FurnitureKind, PageFurnitureItem } from "@/scriptorium/types";
+import type { FurnitureKind, PageFurnitureItem } from "@/scriptorium/public/types";
 import { hashSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
 import { IconClose } from "@/lib/icons";
 import { tableRowsOf, withTableRows } from "@/scriptorium/lib/tableRows";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
-import { provideDescribeSurface } from "@/scriptorium/composables/useDescribeSurface";
-import { describeShapes } from "@/scriptorium/lib/describeShapes";
+import { provideDescribeSurface } from "@/scriptorium/public/composables/useDescribeSurface";
+import { describeShapes } from "@/scriptorium/public/lib/describeShapes";
 import { useCampaignStore } from "@/stores/campaign";
 
 const props = defineProps<{

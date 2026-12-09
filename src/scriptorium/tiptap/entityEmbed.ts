@@ -14,7 +14,7 @@ import type { EntityEmbedSize, EntityEmbedType } from "@/lib/tiptap/nodeViewType
  * into the document, so editing the NPC afterwards never touched the book.
  * This node stores only `entityType` + `entityId`; the galley, the paginated
  * preview and the PDF export all resolve it against CURRENT data through
- * `useEntityEmbedData` / `resolveEntityEmbeds` (src/scriptorium/lib/entityEmbeds.ts).
+ * `useEntityEmbedData` / `resolveEntityEmbeds` (src/scriptorium/public/lib/entityEmbeds.ts).
  *
  * `renderHTML` emits a placeholder div with no entity data inside it — just
  * the two data attributes a resolver needs to look the entity up. That keeps

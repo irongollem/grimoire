@@ -58,7 +58,7 @@ import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import type { AutosaveStatus as AutosaveState } from "@/composables/useAutosave";
 import { pdfExportProgressLabel, type PdfExportProgress } from "@/scriptorium/composables/useScriptoriumPdf";
 import { IconChevronLeft, IconExport, IconPrint, IconSettings, IconShare } from "@/lib/icons";
-import type { ScriptoriumKind } from "@/scriptorium/types";
+import type { ScriptoriumKind } from "@/scriptorium/public/types";
 
 const { title, kind, status, error = "", canShare = true, shareHint = "", isExporting = false, progress = null } = defineProps<{
   title: string;

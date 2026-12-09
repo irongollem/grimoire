@@ -6,7 +6,7 @@
  * paragraph. Switching between them must convert, never carry the number over,
  * or the picture jumps by the paragraph's own distance from the page top.
  */
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { offsetFromDrawnTop } from "@/scriptorium/lib/furniture/anchorOffset";
 
 /**

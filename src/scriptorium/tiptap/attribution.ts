@@ -20,7 +20,7 @@ declare module "@tiptap/core" {
  * by the element's ::before pseudo-element so it never appears when empty.
  *
  * Styled through CSS custom properties — see the shared theme files under
- * `src/scriptorium/styles/`.
+ * `src/scriptorium/public/styles/`.
  */
 export const Attribution = Node.create({
   name: "attribution",

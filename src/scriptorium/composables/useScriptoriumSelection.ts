@@ -13,7 +13,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { pageAt, type PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
 import { KEEPABLE_BLOCKS } from "@/scriptorium/tiptap/blockKeep";
-import type { FurnitureKind } from "@/scriptorium/types";
+import type { FurnitureKind } from "@/scriptorium/public/types";
 
 export type PanelSelection =
   | { kind: "page"; page: number | null }

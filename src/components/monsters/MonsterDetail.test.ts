@@ -106,7 +106,7 @@ vi.mock("@/composables/library/useLibraryArtOverrides", () => ({
   useUpsertLibraryArtOverride: () => ({ mutateAsync: vi.fn() }),
 }));
 
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useCreateScriptoriumBook: () => ({ mutateAsync: vi.fn() }),
 }));
 

@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useFetchNpc: () => mocks.fetchNpc }));
 vi.mock("@/composables/locations/useLocations", () => ({ useFetchLocation: () => mocks.fetchLocation }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useCreateScriptoriumBook: () => ({ mutateAsync: mocks.createScriptoriumDocument }) }));
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useCreateScriptoriumBook: () => ({ mutateAsync: mocks.createScriptoriumDocument }) }));
 vi.mock("@/composables/quests/useQuests", () => ({
   useQuestObjectives: () => ({ data: ref([]) }),
   useDeleteQuest: () => ({ mutateAsync: mocks.deleteQuest }),

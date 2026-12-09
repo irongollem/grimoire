@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia } from "pinia";
 import { ref } from "vue";
-import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
+import type { EntityRef } from "@/scriptorium/public/lib/entityEmbeds";
 
 // ── A minimal chainable Supabase mock covering exactly the calls this
 // composable makes: .from(table).select(...).eq(col, val)[.order(...)].single()/.maybeSingle(). ──

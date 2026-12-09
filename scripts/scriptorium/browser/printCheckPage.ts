@@ -9,22 +9,22 @@ import { createBookLayout } from "@/scriptorium/lib/bookLayout/createBookLayout"
 import { buildPdfDocumentHtml, serializeStyle } from "@/scriptorium/lib/printDocument";
 import { expectedPagesFromDom } from "@/scriptorium/lib/printCheckDom";
 import type { LaidOutFixture } from "../laidOutFixture";
-import { scriptoriumThemeClass, scriptoriumThemeCss } from "@/scriptorium/lib/looks";
-import scriptoriumFontsCss from "@/scriptorium/styles/fonts.css?inline";
+import { scriptoriumThemeClass, scriptoriumThemeCss } from "@/scriptorium/public/lib/looks";
+import scriptoriumFontsCss from "@/scriptorium/public/styles/fonts.css?inline";
 import { FIXTURE_CHAPTERS } from "./printCheckFixture";
 
 // The book's own stylesheets, as the app's main.css loads them: the page is laid
 // out under them, so the layout measures what the printer will print. (Tailwind
 // is left out on purpose; the book states its own baseline, theme-base.css.)
-import "@/scriptorium/styles/theme-base.css";
-import "@/scriptorium/styles/theme-grimoire.css";
-import "@/scriptorium/styles/theme-onednd2024.css";
-import "@/scriptorium/styles/theme-phb2014.css";
-import "@/scriptorium/styles/theme-letter.css";
-import "@/scriptorium/styles/theme-notice.css";
-import "@/scriptorium/styles/theme-journal.css";
-import "@/scriptorium/styles/theme-plain.css";
-import "@/scriptorium/styles/scriptorium-page-flow.css";
+import "@/scriptorium/public/styles/theme-base.css";
+import "@/scriptorium/public/styles/theme-grimoire.css";
+import "@/scriptorium/public/styles/theme-onednd2024.css";
+import "@/scriptorium/public/styles/theme-phb2014.css";
+import "@/scriptorium/public/styles/theme-letter.css";
+import "@/scriptorium/public/styles/theme-notice.css";
+import "@/scriptorium/public/styles/theme-journal.css";
+import "@/scriptorium/public/styles/theme-plain.css";
+import "@/scriptorium/public/styles/scriptorium-page-flow.css";
 
 async function layoutFixture(): Promise<LaidOutFixture> {
   const theme = "onednd2024" as const;

@@ -6,8 +6,8 @@
  */
 
 import { Previewer } from "pagedjs";
-import { pagedStyleElements, removePagedStyles } from "@/scriptorium/lib/pagedStyles";
-import { compactPrintImages } from "@/scriptorium/lib/printImages";
+import { pagedStyleElements, removePagedStyles } from "@/scriptorium/public/lib/pagedStyles";
+import { compactPrintImages } from "@/scriptorium/public/lib/printImages";
 import { applyFolios } from "./folios";
 import { DOCUMENT_CSS } from "./bookCss";
 

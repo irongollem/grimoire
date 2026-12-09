@@ -6,7 +6,7 @@ import { artBlend } from "@/scriptorium/lib/furniture/blend";
 import { MAX_BAKE_EDGE } from "@/scriptorium/illuminator/lib/renderBake";
 import { LOOK_PAGE_COLOURS, PAGE_PAINTING_PLACEMENT, pagePaintingPaper, pagePaintingProps, pagePaintingRecipe, pagePaintingSize } from "./pagePainting";
 import { sheetPresets } from "./newSheet";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 describe("pagePaintingPaper", () => {
   // Fails on: the book's own paper being ignored, so a painting is made on a different grain than the page under it.
@@ -65,7 +65,7 @@ describe("LOOK_PAGE_COLOURS", () => {
   // Fails on: a look's page colour changed in its stylesheet but not in this copy (Node cannot read a CSS custom
   // property), so a page painting on that look would pick its paper from a colour the page no longer has.
   it("matches each look's own --sc-page-bg", () => {
-    const styles = join(import.meta.dirname, "../../styles");
+    const styles = join(import.meta.dirname, "../../public/styles");
     for (const [theme, colour] of Object.entries(LOOK_PAGE_COLOURS)) {
       const css = readFileSync(join(styles, `theme-${theme}.css`), "utf8");
       const first = /--sc-page-bg:\s*(#[0-9a-fA-F]{3,6})\s*;/.exec(css);

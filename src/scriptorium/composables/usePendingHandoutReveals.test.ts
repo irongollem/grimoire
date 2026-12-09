@@ -1,6 +1,6 @@
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { usePendingHandoutReveals, type ShareableHandout } from "./useHandoutShare";
+import { usePendingHandoutReveals, type ShareableHandout } from "../public/composables/useHandoutShare";
 
 const mocks = vi.hoisted(() => ({ preview: vi.fn(), options: { value: null as null | { queryFn: () => unknown; enabled: () => boolean } } }));
 vi.mock("@tanstack/vue-query", () => ({
@@ -10,7 +10,7 @@ vi.mock("@tanstack/vue-query", () => ({
   },
 }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([{ id: "p1" }, { id: "p2" }]) }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({
+vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   previewHandoutShare: (...args: unknown[]) => mocks.preview(...args),
   useShareHandout: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
 }));

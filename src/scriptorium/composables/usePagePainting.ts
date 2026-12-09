@@ -13,7 +13,7 @@ import { PAGE_PAINTING_PLACEMENT, pagePaintingPaper, pagePaintingProps, pagePain
 import { uploadTransparentSheet } from "@/scriptorium/lib/panel/newSheetUpload";
 import type { PictureActions } from "@/scriptorium/composables/useEditorPictures";
 import type { PaperId } from "@/scriptorium/papers/papers";
-import type { PageFurnitureItem, ScriptoriumTheme } from "@/scriptorium/types";
+import type { PageFurnitureItem, ScriptoriumTheme } from "@/scriptorium/public/types";
 import { useAuthStore } from "@/stores/auth";
 
 interface Options {

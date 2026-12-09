@@ -6,7 +6,7 @@
  * selects it. Pure over the document, the page boxes and the furniture.
  */
 import type { Node as PMNode } from "@tiptap/pm/model";
-import type { PageFurnitureItem } from "@/scriptorium/types";
+import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { pageAt, type PageBox } from "@/scriptorium/tiptap/pageFlow";
 import { pageForAnchor } from "@/scriptorium/lib/furniture/editorPages";
 
