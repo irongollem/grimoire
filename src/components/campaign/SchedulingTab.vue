@@ -338,8 +338,12 @@ const proposed = computed(() =>
     .filter((p) => p.status === "proposed" && p.proposed_date >= today.value)
     .sort((a, b) => a.proposed_date.localeCompare(b.proposed_date)),
 );
+// Only cancellations still worth undoing: an evening already past cannot be
+// restored, so it leaves the list (the row stays, as the feed's EXDATE and the record).
 const cancelled = computed(() =>
-  (proposals.value ?? []).filter((p) => p.status === "cancelled"),
+  (proposals.value ?? []).filter(
+    (p) => p.status === "cancelled" && (p.proposed_date >= today.value || (p.replaces_date ?? "") >= today.value),
+  ),
 );
 
 function availabilityCount(proposalId: string): number {

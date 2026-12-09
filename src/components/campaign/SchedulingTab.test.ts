@@ -239,6 +239,17 @@ describe("SchedulingTab cancelled list", () => {
     expect(m.updateProposal).toHaveBeenCalledWith({ id: "named", update: expect.objectContaining({ status: "regular", proposed_date: "2026-11-19" }) });
   });
 
+  it("drops a cancellation whose evening is past, and keeps one moved off a future evening", () => {
+    // Today is Mon 16 Nov 2026 (the mocked useLocalToday).
+    state.proposals = [
+      proposal({ id: "past", title: "Gone by", status: "cancelled", proposed_date: "2026-11-12", replaces_date: "2026-11-12" }),
+      proposal({ id: "moved", title: "Moved back", status: "cancelled", proposed_date: "2026-11-14", replaces_date: "2026-11-19" }),
+    ];
+    const text = mountTab().text();
+    expect(text).not.toContain("Gone by");
+    expect(text).toContain("Moved back");
+  });
+
   it("a plain cancelled session offers Delete, not Restore", () => {
     state.proposals = [proposal({ status: "cancelled" })];
     const w = mountTab();
