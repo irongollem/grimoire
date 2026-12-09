@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 /**
@@ -17,19 +17,22 @@ const ROUTER = "src/router/routes.ts";
 const SELF = "src/sliceBoundary.test.ts";
 
 const SLICES = readdirSync(join(REPO_ROOT, "src"), { withFileTypes: true })
-  .filter((e) => e.isDirectory() && existsSync(join(REPO_ROOT, "src", e.name, "public")))
+  .filter((e) => {
+    const pub = join(REPO_ROOT, "src", e.name, "public");
+    return e.isDirectory() && existsSync(pub) && statSync(pub).isDirectory();
+  })
   .map((e) => e.name);
 
-/** Every quoted module path into a slice, by the `@/` alias or a relative path, in an import, a dynamic import or a mock. */
+/** Every quoted module path into a slice, by the `@/` alias, a root-relative `/src/` path or a relative path, in an import, a dynamic import, a mock or a CSS `@import`. */
 function pathsInto(slice: string): RegExp {
-  return new RegExp(String.raw`["'\x60](?:@\/|(?:\.{1,2}\/)+(?:src\/)?)${slice}\/([^"'\x60]*)["'\x60]`, "g");
+  return new RegExp(String.raw`["'\x60](?:@\/|\/src\/|(?:\.{1,2}\/)+(?:src\/)?)${slice}\/([^"'\x60]*)["'\x60]`, "g");
 }
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const full = join(dir, e.name);
     if (e.isDirectory()) return e.name === "node_modules" ? [] : files(full);
-    return [".ts", ".vue", ".mjs"].includes(extname(e.name)) ? [full] : [];
+    return [".ts", ".vue", ".mjs", ".css"].includes(extname(e.name)) ? [full] : [];
   });
 }
 
@@ -60,6 +63,10 @@ describe("the vertical slice boundary (#1327)", () => {
     expect(sliceBreaches("src/x.ts", `import { useTableUiStore } from "@/aiTable/public/table";`, "aiTable")).toEqual([]);
     expect(sliceBreaches(ROUTER, `() => import("@/scriptorium/views/ScriptoriumView.vue")`, "scriptorium")).toEqual([]);
     expect(sliceBreaches("src/x.ts", `() => import("@/scriptorium/views/ScriptoriumView.vue")`, "scriptorium")).toHaveLength(1);
+    // Vite resolves a root-relative path and a stylesheet's @import too.
+    expect(sliceBreaches("src/x.test.ts", `vi.mock("/src/scriptorium/lib/audience");`, "scriptorium")).toHaveLength(1);
+    expect(sliceBreaches("src/assets/main.css", `@import "../scriptorium/styles/x.css";`, "scriptorium")).toHaveLength(1);
+    expect(sliceBreaches("src/assets/main.css", `@import "../scriptorium/public/styles/x.css";`, "scriptorium")).toEqual([]);
     // One slice into another's internals is a breach too; into its own is not.
     expect(sliceBreaches("src/scriptorium/lib/a.ts", `import { x } from "@/aiTable/lib/rolls";`, "aiTable")).toHaveLength(1);
     expect(sliceBreaches("src/scriptorium/lib/a.ts", `import { x } from "@/scriptorium/lib/b";`, "scriptorium")).toEqual([]);

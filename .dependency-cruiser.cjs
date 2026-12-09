@@ -10,7 +10,7 @@
  * a type-only import can neither form a cycle nor trip a layer rule. That matches
  * what the bundler sees. (.vue files are compiled through @vue/compiler-sfc.)
  */
-const { readdirSync, existsSync } = require("node:fs");
+const { readdirSync, existsSync, statSync } = require("node:fs");
 const { join } = require("node:path");
 
 /**
@@ -18,7 +18,10 @@ const { join } = require("node:path");
  * growing one, so the boundary rules below never name a slice. src/sliceBoundary.test.ts finds them the same way.
  */
 const SLICES = readdirSync(join(__dirname, "src"), { withFileTypes: true })
-  .filter((e) => e.isDirectory() && existsSync(join(__dirname, "src", e.name, "public")))
+  .filter((e) => {
+    const pub = join(__dirname, "src", e.name, "public");
+    return e.isDirectory() && existsSync(pub) && statSync(pub).isDirectory();
+  })
   .map((e) => e.name)
   .join("|");
 
