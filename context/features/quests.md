@@ -1242,7 +1242,12 @@ drawer on its right. There are no tabs. The drawer reads what is selected:
 - **A route selected: the route** (`QuestRouteColumn`).
 
 **The drawer is a drawer.** Each state is one column, and a **tab on the
-drawer's left edge** is the only way to open it wide. Wide keeps the same column
+drawer's left edge** is the only way to open it wide. Folded, the tab names what
+is behind it, written spine-wise ("Payoffs, loot and prep" on a beat, "Payoffs,
+clocks and sub-quests" on the quest, from `wideHint` in `lib/quests/drawer.ts`;
+the phone sheet's button and the md-to-lg button say the same), because a bare
+chevron hid the payoffs so well that even the maintainer forgot they were there
+(10 Dec 2026). Wide keeps the same column
 in the same place and unfolds the rest of the beat (`QuestBeatWide`) or the
 quest (`QuestWide`) to its left, over the flow, in two columns sized to the
 screen. It folds back from the tab, from a click on the flow strip left showing,
