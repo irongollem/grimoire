@@ -167,6 +167,7 @@ import { provideNoteSurface } from "@/composables/notes/useNoteSurface";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import type { AskRecordRef } from "@edge-shared/agent/askContract";
 import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { noteHomeRoute } from "@/lib/notes/noteSessions";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
 import { useNoteCalendarSync } from "@/composables/notes/useNoteCalendarSync";
 import { useDeleteCalendarEvent } from "@/composables/calendar/useCalendarEvents";
@@ -502,7 +503,7 @@ async function save() {
           { entity_type: "note", entity_id: props.note.id },
         );
       allowLeave();
-      router.push("/notes");
+      router.push(noteHomeRoute(draft.sessionId));
     } else {
       const created = await create(buildPayload(draft));
       await syncSessionCalendarEvent(calendarSyncInput(created.id));
@@ -513,7 +514,8 @@ async function save() {
           { entity_type: "note", entity_id: created.id },
         );
       allowLeave();
-      router.replace(`/notes/${created.id}`);
+      // A session note is read on its session's page; a loose one opens in view mode.
+      router.replace(draft.sessionId === null ? `/notes/${created.id}` : noteHomeRoute(draft.sessionId));
     }
   } catch (e: unknown) {
     if (isQuotaExceeded(e)) { showPaywall.value = true; return; }
@@ -534,7 +536,7 @@ async function remove() {
       await deleteCalEvent(props.note.linked_calendar_event_id);
     await del(props.note.id);
     allowLeave();
-    router.push("/notes");
+    router.push(noteHomeRoute(props.note.session_id));
   } catch {
     // failure is surfaced to the user by the mutation's onError toast
   } finally {

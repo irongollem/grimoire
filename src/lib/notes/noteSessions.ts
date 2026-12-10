@@ -88,11 +88,19 @@ export function sessionPickerOptions(
 }
 
 /**
- * The notes the DM's Notes list shows. A note linked to a session is that session's chronicle entry and is read in
- * the Canon page's Chronicle (and on the Sessions page), not among the DM's own notes.
+ * The notes the DM's Notes list shows. A note linked to a session is that session's chronicle entry and is read on
+ * its session's page, not among the DM's own notes.
  */
 export function listedNotes<T extends Pick<Note, "session_id">>(notes: readonly T[]): T[] {
   return notes.filter((n) => n.session_id === null);
+}
+
+/**
+ * The list a note lives in, where saving or deleting it lands: its session's page for a session note (the Notes list
+ * leaves those out, see `listedNotes`), else the Notes list.
+ */
+export function noteHomeRoute(sessionId: string | null): string {
+  return sessionId === null ? "/notes" : `/sessions/${sessionId}`;
 }
 
 /**
