@@ -1299,9 +1299,12 @@ surface inside it: it would inherit the canvas's `overflow:hidden` (#776).
 at the foot. A quest shares a beat's data model, so the quest's own rules show
 as **Payoffs**, the way a beat's do.
 
-- **Where it stands**: a status line over the title, the lane then "Shown to players"
-  or "Hidden from players" (derived from the beats: shown when any beat is rumored or
-  revealed).
+- **Where it stands**: a status line over the title, the quest's status as a select
+  (`quests.status`, saved at once, the one place in the drawer that writes it) then
+  "Shown to players" or "Hidden from players" (derived from the beats: shown when any beat
+  is rumored or revealed). A quest the party let go is failed here whatever its objectives
+  say; until 10 Dec 2026 the status was the wide part's "Board lane", which a DM looking for
+  how to fail a quest never found.
 - **Players read**: `quests.summary`, one plain-text line the players read about
   the quest.
 - **Notes** (`quests.dm_content`, rich text, DM only): what belongs to no single
@@ -1312,7 +1315,7 @@ as **Payoffs**, the way a beat's do.
   resolved.", **Mark completed**, **Mark failed**, **Keep running**; #1011).
 
 The wide part (`QuestWide`) holds the rest, one autosaved editor per field and no
-explanatory prose: the Details (board lane, giver, location, **Part of**, **Worth** in an Experience campaign, tags),
+explanatory prose: the Details (giver, location, **Part of**, **Worth** in an Experience campaign, tags),
 clocks, the quest's own **Payoffs** (`QuestRulesPanel`) and threads once the
 quest holds one. The toolbar's end (`QuestMoreMenu`, now two icon buttons): **Send to
 Scriptorium** and **Delete quest**, which navigates to `/quests`.

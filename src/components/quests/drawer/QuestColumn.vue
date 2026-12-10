@@ -5,7 +5,14 @@
        foot: a quest with many objectives squeezed the notes out of view. -->
   <QuestColumnFrame label="The quest">
     <template #header>
-      <p class="text-caption text-muted-foreground">{{ standing }}</p>
+      <!-- The quest's status leads the line, as a control: a quest the party let go is failed or completed here,
+           whatever its objectives say. It used to be the wide part's "Board lane", out of sight (10 Dec 2026). -->
+      <p class="flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
+        <AppSelect v-model="questStatus" size="caption" aria-label="Quest status" :disabled="statusSaving">
+          <option v-for="value in QUEST_STATUSES" :key="value" :value="value">{{ QUEST_STATUS_LABELS[value] }}</option>
+        </AppSelect>
+        <span>· {{ standing }}</span>
+      </p>
       <h2 class="text-heading-sm font-bold text-foreground">The quest</h2>
       <label class="flex flex-col gap-0.5">
         <span class="flex items-center gap-2 text-caption text-muted-foreground">
@@ -51,6 +58,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import AppSelect from "@/components/common/controls/AppSelect.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
@@ -59,11 +67,12 @@ import { useParty } from "@/composables/party/useParty";
 import { useQuestBeats } from "@/composables/quests/useQuestFlow";
 import { useUpdateQuest } from "@/composables/quests/useQuests";
 import { useAutosave } from "@/composables/useAutosave";
+import { useToast } from "@/composables/useToast";
 import { hasBeatText } from "@/lib/quests/beatText";
 import { audienceLabel } from "@/lib/reveal";
 import { questAudienceOf } from "@/lib/quests/visibility";
 import { QUEST_SUMMARY_MAX } from "@/lib/quests/summary";
-import { QUEST_STATUS_LABELS, type Quest } from "@/types/quest.types";
+import { QUEST_STATUSES, QUEST_STATUS_LABELS, type Quest, type QuestStatus } from "@/types/quest.types";
 import QuestColumnFrame from "./QuestColumnFrame.vue";
 import QuestObjectivesFoot from "./QuestObjectivesFoot.vue";
 
@@ -73,15 +82,37 @@ const emit = defineEmits<{ "select-beat": [beatId: string] }>();
 const { mutateAsync: updateQuest } = useUpdateQuest();
 const { mentionItems: entityMentionItems } = useEntityMentionItems();
 
-// "Active · Shown to the whole party": the quest's lane, then whether any beat shows. A quest has no
-// audience of its own; it is visible when one of its beats is rumored or revealed.
+// "Shown to the whole party", after the status: whether any beat shows. A quest has no audience of its own; it is
+// visible when one of its beats is rumored or revealed.
 const { data: beats } = useQuestBeats(computed(() => quest.id));
 const { data: party } = useParty();
 const standing = computed(() => {
   const audience = questAudienceOf(beats.value ?? []);
   const members = (party.value ?? []).map((member) => ({ id: member.id, name: member.name }));
   const who = audience.kind === "hidden" ? "Hidden from players" : audience.kind === "party" ? "Shown to the whole party" : `Shown to ${audienceLabel("members", audience.memberIds, members)}`;
-  return `${QUEST_STATUS_LABELS[quest.status]} · ${who}`;
+  return who;
+});
+
+// The status is one discrete choice, so it saves at once rather than through an autosave debounce. It shows the
+// choice while the write is in flight, then follows the row; a refused write snaps back to it.
+const toast = useToast();
+const pickedStatus = ref<QuestStatus | null>(null);
+const statusSaving = ref(false);
+const questStatus = computed<QuestStatus>({
+  get: () => pickedStatus.value ?? quest.status,
+  set: async (next) => {
+    if (next === quest.status) return;
+    pickedStatus.value = next;
+    statusSaving.value = true;
+    try {
+      await updateQuest({ id: quest.id, update: { status: next } });
+    } catch (e: unknown) {
+      toast.error(toast.fromError(e));
+    } finally {
+      pickedStatus.value = null;
+      statusSaving.value = false;
+    }
+  },
 });
 
 // Each field autosaves on its own and writes only its own column, so typing in
