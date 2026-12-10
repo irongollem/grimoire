@@ -244,7 +244,7 @@ describe("deriveQuestBoardSummaries", () => {
   it("combines live, readiness, history, and loot without card-level fetching", () => {
     const summaries = deriveQuestBoardSummaries(payload({
       beats: [boardBeat("beat-a", "quest-a", { title: "Arrival" }), boardBeat("beat-b", "quest-a", { title: "Vault" })],
-      edges: [{ source_beat_id: "beat-a", target_beat_id: "beat-b" }],
+      edges: [{ source_beat_id: "beat-a", target_beat_id: "beat-b", route_kind: "choice" }],
       attachments: [{ beat_id: "beat-b", quest_id: "quest-a", attachment_type: "handout", is_required: true, target_exists: false }],
       loot: [{ quest_id: "quest-a", delivery_state: "held" }],
       runtime: [cursor("quest-a", "main", "beat-a")],
@@ -262,7 +262,7 @@ describe("deriveQuestBoardSummaries", () => {
   it("calls a beat that is ready and not yet reached upcoming, not a gap", () => {
     const summaries = deriveQuestBoardSummaries(payload({
       beats: [boardBeat("beat-a", "quest-a"), boardBeat("beat-b", "quest-a")],
-      edges: [{ source_beat_id: "beat-a", target_beat_id: "beat-b" }],
+      edges: [{ source_beat_id: "beat-a", target_beat_id: "beat-b", route_kind: "choice" }],
     }));
     expect(summaries["quest-a"]!.beatSegments).toEqual(["upcoming", "upcoming"]);
   });
@@ -346,7 +346,7 @@ describe("deriveQuestBoardSummaries", () => {
   it("counts every prep gap a beat carries, guidance and attachments alike", () => {
     const summaries = deriveQuestBoardSummaries(payload({
       beats: [boardBeat("beat-a", "quest-a"), boardBeat("beat-b", "quest-a", { has_guidance: false })],
-      edges: [{ source_beat_id: "beat-a", target_beat_id: "beat-b" }],
+      edges: [{ source_beat_id: "beat-a", target_beat_id: "beat-b", route_kind: "choice" }],
       attachments: [{ beat_id: "beat-b", quest_id: "quest-a", attachment_type: "handout", is_required: true, target_exists: false }],
     }));
     expect(summaries["quest-a"]!.prepGapCount).toBe(2);
@@ -369,7 +369,7 @@ describe("deriveQuestBoardSummaries", () => {
         boardBeat("rumor", "quest-a", { visibility: "rumored" }),
         boardBeat("reveal", "quest-a", { visibility: "revealed", has_reveal_text: true }),
       ],
-      edges: [{ source_beat_id: "rumor", target_beat_id: "reveal" }],
+      edges: [{ source_beat_id: "rumor", target_beat_id: "reveal", route_kind: "choice" }],
     }));
     expect(summaries["quest-a"]!.prepGapCount).toBe(1);
   });

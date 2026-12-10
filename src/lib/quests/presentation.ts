@@ -316,7 +316,7 @@ export function deriveQuestBeatPrepGaps(
 
 export interface QuestBeatPresentationInput {
   beats: QuestBeatPresentable[];
-  edges: QuestEdgeEnds[];
+  edges: (QuestEdgeEnds & Pick<QuestBeatEdge, "route_kind">)[];
   attachments: QuestBeatPrepAttachment[];
   /** One cursor per thread the party has open — several chains, and several
    *  threads within one chain, run at once. */
@@ -407,6 +407,13 @@ export function deriveQuestBeatPresentations(input: QuestBeatPresentationInput) 
   const reachableAhead = new Set<string>();
   for (const beatId of currentBeatIds) {
     for (const id of forwardReachableBeatIds(beatId, input.edges)) reachableAhead.add(id);
+  }
+  // An "and also" route opens a thread of its own and leaves its source's cursor alone, so a party that has left
+  // the source by a choice can still pick that line up: its beat, and what lies after it, is ahead, not cut off.
+  for (const edge of input.edges) {
+    if (edge.route_kind !== "parallel" || !visited.has(edge.source_beat_id)) continue;
+    reachableAhead.add(edge.target_beat_id);
+    for (const id of forwardReachableBeatIds(edge.target_beat_id, input.edges)) reachableAhead.add(id);
   }
   const result: Record<string, QuestBeatPresentation> = {};
 

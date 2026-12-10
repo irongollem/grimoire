@@ -20,6 +20,8 @@ vi.mock("@/composables/quests/useQuestFlow", () => ({
   ]) }),
 }));
 vi.mock("@/composables/quests/useQuests", () => ({ useQuestObjectives: () => ({ data: ref([]) }) }));
+const threads = vi.hoisted(() => ({ rows: [] as Array<{ id: string; opened_by_edge_id: string | null }> }));
+vi.mock("@/composables/quests/useQuestThreads", () => ({ useQuestThreads: () => ({ data: { value: threads.rows } }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError, fromError: String }) }));
 
 const edge = (id: string, target: string) => ({ id, quest_id: "q", campaign_id: "camp", source_beat_id: "a", target_beat_id: target, route_kind: "choice" }) as QuestBeatEdge;
@@ -33,7 +35,7 @@ function mountTake(props: Record<string, unknown> = {}) {
 const box = (wrapper: ReturnType<typeof mountTake>, text: string) => wrapper.findAll("label").find((l) => l.text().includes(text))!.find("input");
 const take = (wrapper: ReturnType<typeof mountTake>) => wrapper.findAll("button").find((b) => b.text() === "Take this route" || b.text() === "Mark as taken")!;
 
-beforeEach(() => { vi.clearAllMocks(); mocks.mark.mockResolvedValue({}); mocks.dispatch.mockResolvedValue([]); mocks.answer.mockResolvedValue({ cancelled: false }); });
+beforeEach(() => { threads.rows = []; vi.clearAllMocks(); mocks.mark.mockResolvedValue({}); mocks.dispatch.mockResolvedValue([]); mocks.answer.mockResolvedValue({ cancelled: false }); });
 
 describe("QuestTakeRoute", () => {
   it("defaults Party here on and every loot tick off, offering only held loot on the target (fails if a default flips or dispatched/other-beat loot is offered)", () => {
@@ -51,6 +53,27 @@ describe("QuestTakeRoute", () => {
     expect(mocks.mark).toHaveBeenCalledWith({
       kind: "route", campaignId: "camp", questId: "q", threadId: "t1", sessionId: "s1",
       edgeId: "e1", via: ["a"], placeParty: true, dispatchLootIds: ["l1"], movePartyTo: "loc-9",
+    });
+  });
+
+  describe("an and-also route off a beat the party has left", () => {
+    const also = { ...edge("p1", "c"), route_kind: "parallel" } as QuestBeatEdge;
+    const movedOn: ThreadStanding = { partyBeatId: "b", reachedBeatIds: new Set(["a", "b"]), entryBeatId: "a" };
+
+    // Fails if the route is refused as past (the DM could never open that line) or sent with a way, which the server
+    // refuses because a way must end at the route's source.
+    it("can be taken, and opens its thread with no way to fill in", async () => {
+      const wrapper = mountTake({ edge: also, edges: [edge("e1", "b"), also], standing: movedOn });
+      expect(wrapper.text()).toContain("Open a thread");
+      await take(wrapper).trigger("click");
+      expect(mocks.mark).toHaveBeenCalledWith(expect.objectContaining({ kind: "route", edgeId: "p1", via: undefined }));
+    });
+
+    // Fails if a route that already opened its thread can open a second one.
+    it("is taken once it has opened its thread", () => {
+      threads.rows = [{ id: "t2", opened_by_edge_id: "p1" }];
+      const wrapper = mountTake({ edge: also, edges: [edge("e1", "b"), also], standing: movedOn });
+      expect(wrapper.get("[data-past-reason]").text()).toBe("Already taken: it opened a thread");
     });
   });
 

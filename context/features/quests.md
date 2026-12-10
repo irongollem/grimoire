@@ -72,7 +72,15 @@ than one cursor through that same ledger at once.
   cursor exactly where it was — the layer appears without abandoning the tree.
   Gates apply to both kinds alike. The invariant the composer enforces: **a
   parallel route may never be the only way out of a beat** — a beat needs a
-  choice route before it can afford to spend one on a parallel.
+  choice route before it can afford to spend one on a parallel. **A parallel
+  route stays open after the party has left its source** (11 Dec 2026): it
+  never moved that cursor, so leaving by a choice does not close it. Its beat
+  and what follows read as ahead, not cut off (`deriveQuestBeatPresentations`,
+  and the board through `get_quest_board`'s `route_kind`), and **Take** opens its
+  thread with no way to fill in (`routeTakeState` kind `open`). It is taken once
+  a thread names it in `opened_by_edge_id`, because the arrival belongs to the
+  new thread and the taking thread's own standing cannot see it. One that leaves
+  a beat the party never reached is cut off like any other route.
 - **A beat's `converge_mode` says how it receives several threads.** `any`
   (the default, and every beat's behaviour before this epic) lets every
   arriving thread proceed on its own. `all` parks each arriving thread
