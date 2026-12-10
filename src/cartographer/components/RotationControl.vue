@@ -36,7 +36,7 @@
 <script setup lang="ts">
 // The rotate row of the Place tool, for an object and a prop alike: -1 degree,
 // quarter turn left, readout, quarter turn right, +1 degree. The same four
-// steps the Q / E / [ / ] keys take (src/cartographer/public/lib/keymap.ts).
+// steps the Q / E / [ / ] keys take (src/cartographer/lib/keymap.ts).
 import AppButton from "@/components/common/controls/AppButton.vue";
 
 const { modelValue } = defineProps<{ modelValue: number }>();

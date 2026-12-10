@@ -1,13 +1,13 @@
 // Editable material shapes are the source; floor/terrain squares are their gameplay projection. A shoreline belongs
 // only to this graph. Physical walls live in layers.walls and are changed only by an explicit attachment edit.
 import { cellKey, parseCellKey, type CellKey, type DungeonMapLayers, type GroundRegion, type GroundWallMode, type PackRef, type WallEdge } from "@/types/dungeonMap.types";
-import { pointInRing } from "@/lib/locations/polygon";
+import { pointInRing } from "@/lib/map/polygon";
 import { buildGraph } from "./wallEdit/graph";
 import { detectRooms } from "./wallEdit/rooms";
 import { cachedWallGeometry, wallIdOfPiece, wallsAsPieces } from "./wallGeometry";
 import { dist, lerp, projectOnSegment, samePt } from "./wallEdit/geometry";
 import { boundaryEdges } from "./floodFill";
-import { canonicaliseEdge } from "../public/lib/edges";
+import { canonicaliseEdge } from "../../lib/map/edges";
 import { findFaces } from "./roomOutline";
 import { groundLoops } from "./groundLoops";
 import { edgeSegOf, latticeWall, isLatticeKey } from "./wallGraph";

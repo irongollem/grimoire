@@ -54,6 +54,14 @@ module.exports = {
       to: { path: "^src/stores/" },
     },
     {
+      name: "map-kernel-pure",
+      severity: "error",
+      comment:
+        "src/lib/map is the grid kernel (#1327): cells, edges, outlines and gestures that the Atlas, the Cartographer and the battle map all stand on. It reads only itself and src/types, so none of those features can pull the others in through it.",
+      from: { path: "^src/lib/map/" },
+      to: { path: "^src/", pathNot: ["^src/lib/map/", "^src/types/"] },
+    },
+    {
       name: "scriptorium-lib-no-upper-layers",
       severity: "error",
       comment:

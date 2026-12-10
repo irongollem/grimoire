@@ -12,7 +12,7 @@ import { groundStrokeLoops } from "@/cartographer/lib/groundRaster";
 import type { Disc } from "@/cartographer/lib/area";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint } from "@/types/locationMapRegion.types";
-import { pointInRing, ringArea } from "@/lib/locations/polygon";
+import { pointInRing, ringArea } from "@/lib/map/polygon";
 
 /** A smaller enclosed area than one square holds no square, so it is no zone. */
 const MIN_AREA = 1;

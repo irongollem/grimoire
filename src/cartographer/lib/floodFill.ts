@@ -7,7 +7,7 @@
 
 import type { CellKey } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
-import type { CellEdge } from "../public/lib/edges";
+import type { CellEdge } from "../../lib/map/edges";
 
 export interface FloodFillOptions {
   /** Safety cap to prevent runaway fills on unbounded predicates. */

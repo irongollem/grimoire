@@ -12,6 +12,8 @@
 // Writers always canonicalise before storing; readers look up either the
 // cell's own N/W key or the appropriate neighbour's (`wallAt` in wallGraph.ts).
 
+import type { DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
+
 export type Side = "N" | "E" | "S" | "W";
 export type CanonicalSide = "N" | "W";
 
@@ -76,4 +78,27 @@ export function classifyJoint(wH: boolean, eH: boolean, nV: boolean, sV: boolean
     if (nV && wH) return "L_NW";
   }
   return null; // 0, 1, or 2 collinear walls — no joint
+}
+
+/**
+ * The line a grid edge covers, in the plan's cell space. The order is not
+ * cosmetic: `resolveSegmentEndpoints` reads the "from side" off the direction
+ * (the side the left-hand normal `(-dy, dx)` points to), so it must be the
+ * NW-owner side for both shapes. N edge of (x,y): left to right, owner below
+ * (the cell (x,y) itself). W edge of (x,y): bottom to top, so the normal
+ * points east, again at the owner cell (x,y). Drawn the other way round the
+ * W edge would hand ownership to the west cell and flip every door's from/to.
+ */
+export function gridEdgeSegment(key: SourceEdgeKey): DoorSegment {
+  const [coords, side] = key.split(":");
+  const [x, y] = coords.split(",").map(Number);
+  return side === "N"
+    ? [
+        [x, y],
+        [x + 1, y],
+      ]
+    : [
+        [x, y + 1],
+        [x, y],
+      ];
 }

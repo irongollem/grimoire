@@ -15,8 +15,8 @@ import type { CellKey, CellMetadata, DungeonMap, DungeonMapLayers } from "@/type
 import { cellKey, parseCellKey } from "@/types/dungeonMap.types";
 import { isGridEdgeKey } from "@/types/locationDoor.types";
 import type { DoorSegment } from "@/types/locationDoor.types";
-import { gridEdgeSegment } from "@/lib/locations/doors";
-import { canonicalCells, cellSignature } from "./cellSignature";
+import { gridEdgeSegment } from "@/lib/map/edges";
+import { canonicalCells, cellSignature } from "../../../lib/map/cellSignature";
 import { findFaces } from "../../lib/roomOutline";
 import type { DerivedLink, DerivedSpace, DerivedStair, DerivedStructure, DerivedWay } from "./structure.types";
 

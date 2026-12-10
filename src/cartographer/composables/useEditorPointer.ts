@@ -5,11 +5,11 @@
 import { ref, type Ref } from "vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
 import type { Tool } from "@/cartographer/lib/tools";
-import type { EditorLayer } from "@/cartographer/public/lib/keymap";
+import type { EditorLayer } from "@/cartographer/lib/keymap";
 import { cellKey, type CellKey, type CellMetadata, type DungeonMapLayers } from "@/types/dungeonMap.types";
 import * as paintOps from "@/cartographer/lib/paintOps";
-import type { CellEdge } from "@/cartographer/public/lib/edges";
-import { detectHoveredEdge } from "@/cartographer/public/lib/edgeHover";
+import type { CellEdge } from "@/lib/map/edges";
+import { detectHoveredEdge } from "@/lib/map/edgeHover";
 import { cellsForTemplate } from "@/lib/map/gestures/template";
 import { cellsInRect } from "@/lib/map/gestures/rectangle";
 import { cellsInLine } from "@/lib/map/gestures/line";

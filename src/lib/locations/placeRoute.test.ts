@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { editorLayerOf, exploreRoute, mapEditorRoute, placeRoute, startLayer } from "./placeRoute";
+import { exploreRoute, mapEditorRoute, placeRoute, startLayer } from "./placeRoute";
 
 describe("placeRoute", () => {
   it("opens the place selected in the Atlas", () => {
@@ -64,13 +64,5 @@ describe("startLayer", () => {
     expect(startLayer(undefined)).toBe("drawing");
     expect(startLayer(["zoning", "base"])).toBe("drawing");
     expect(startLayer("nonsense")).toBe("drawing");
-  });
-});
-
-describe("editorLayerOf", () => {
-  it("names the workbench's tab for an address layer", () => {
-    expect(editorLayerOf("base")).toBe("picture");
-    expect(editorLayerOf("drawing")).toBe("drawing");
-    expect(editorLayerOf("zoning")).toBe("plan");
   });
 });

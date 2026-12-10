@@ -3,7 +3,7 @@
 // keeps the squares for what counts squares (fog by room, footprints, explore seating). A region with no ring, or one
 // whose squares are being edited right now (`cellsOverride`), is drawn as its squares, as before.
 
-import { pointInRing, ringBounds } from "@/lib/locations/polygon";
+import { pointInRing, ringBounds } from "@/lib/map/polygon";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint, LocationMapRegion } from "@/types/locationMapRegion.types";
 

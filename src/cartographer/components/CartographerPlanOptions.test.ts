@@ -8,7 +8,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import CartographerPlanOptions from "./CartographerPlanOptions.vue";
 import type { PlanTool } from "@/cartographer/composables/usePlanPalette";
-import type { TemplateShape, TraceTool } from "@/lib/locations/polygon";
+import type { TemplateShape, TraceTool } from "@/lib/map/polygon";
 import type { ZoningKind } from "@/cartographer/composables/usePlanPalette";
 
 function makeProps(planTool: PlanTool = "zone") {

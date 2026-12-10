@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellSignature } from "../../../../src/cartographer/public/lib/cellSignature.ts";
+import { cellSignature } from "../../../../src/lib/map/cellSignature.ts";
 import { MAKE_MAP_TOOL, buildMap, parseMapPlan, type MapPlan } from "./mapPlan.ts";
 
 // Coordinates: cell (x,y) has its top edge "x,y:N" and left edge "x,y:W" (src/lib/battlemap/walls.ts, epic #1125).

@@ -5,7 +5,7 @@
 import { watch, type ComputedRef, type Ref } from "vue";
 import { renderMap, type MapRenderScene } from "@/cartographer/lib/renderMap";
 import type { WallNodeMarks } from "@/cartographer/lib/drawWallNodes";
-import type { CellEdge } from "@/cartographer/public/lib/edges";
+import type { CellEdge } from "@/lib/map/edges";
 import type { CellKey, DungeonMapLayers } from "@/types/dungeonMap.types";
 import { BASE_TILE_SIZE } from "@/cartographer/public/lib/packSchema";
 import {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CellKey, DungeonMapLayers, EdgeSegType, PackRef, WallEdge } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
 import { brushDisc, brushDiscs } from "@/cartographer/test/brushDisc";
-import { canonicaliseEdge, type Side } from "../public/lib/edges";
+import { canonicaliseEdge, type Side } from "../../lib/map/edges";
 import { findFaces, simplifyLoop, wallFaceAt, wallFaces } from "./roomOutline";
 import { deriveSpaces } from "../public/lib/structure";
 import { putWall } from "./testWalls";

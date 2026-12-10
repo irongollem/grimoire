@@ -12,7 +12,7 @@
 // `viewBox`, the same reason `dungeonMap.types.ts` keeps `CellKey` in cell
 // space rather than image space.
 
-import { canonicalCells } from "@/cartographer/public/lib/cellSignature";
+import { canonicalCells } from "@/lib/map/cellSignature";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { DoorSegment } from "@/types/locationDoor.types";
 

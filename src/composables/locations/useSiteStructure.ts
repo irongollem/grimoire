@@ -23,7 +23,8 @@ import { useSiteDoors } from "@/composables/locations/useSiteDoors";
 import { useDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
 import { useSitePrepared } from "@/composables/locations/useSitePrepared";
 import { bindableSpaces } from "@/lib/locations/tiers";
-import { publishStaleness, siteReadiness, structureFromSite } from "@/lib/locations/siteReadiness";
+import { siteReadiness } from "@/lib/locations/siteReadiness";
+import { publishStaleness, structureFromSite } from "@/cartographer/public/lib/publishStaleness";
 import type { LocationSummary } from "@/types/location.types";
 
 export function useSiteStructure(location: Ref<LocationSummary | null | undefined>) {

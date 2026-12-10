@@ -18,7 +18,7 @@ import { emptyLayers, type CellKey, type DungeonMapLayers, type WallEdge } from 
 import type { SiteDoorWithSpaces } from "@/composables/locations/useSiteDoors";
 import type { DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
 import { useToast } from "@/composables/useToast";
-import { canonicaliseEdge } from "@/cartographer/public/lib/edges";
+import { canonicaliseEdge } from "@/lib/map/edges";
 import { putWall } from "@/cartographer/lib/testWalls";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 

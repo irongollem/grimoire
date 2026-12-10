@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clampBrushRadius, resolveKeyAction, type KeyEventLike, type KeyContext } from "./keymap";
+import { clampBrushRadius, editorLayerOf, resolveKeyAction, type KeyEventLike, type KeyContext } from "./keymap";
 
 const ev = (over: Partial<KeyEventLike>): KeyEventLike => ({
   key: "a", code: "KeyA", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
@@ -324,5 +324,13 @@ describe("Zoning keys through resolveKeyAction", () => {
     expect(resolveKeyAction(ev({ key: "z", ctrlKey: true }), on("plan"))).toEqual({ kind: "undo" });
     expect(resolveKeyAction(ev({ key: "d", altKey: true }), on("plan"))).toBeNull();
     expect(resolveKeyAction(ev({ key: "D", shiftKey: true }), on("plan"))).toBeNull();
+  });
+});
+
+describe("editorLayerOf", () => {
+  it("names the workbench's tab for an address layer", () => {
+    expect(editorLayerOf("base")).toBe("picture");
+    expect(editorLayerOf("drawing")).toBe("drawing");
+    expect(editorLayerOf("zoning")).toBe("plan");
   });
 });

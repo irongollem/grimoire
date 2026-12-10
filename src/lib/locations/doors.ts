@@ -13,8 +13,8 @@ import { isGridEdgeKey } from "@/types/locationDoor.types";
 import type { DoorKind, DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
 import { IconArch, IconDoor, IconPortal, IconShaft, IconStairs } from "@/lib/icons";
 import type { AppIcon } from "@/lib/icons";
-import { canonicaliseEdge } from "@/cartographer/public/lib/edges";
-import { detectHoveredEdge } from "@/cartographer/public/lib/edgeHover";
+import { canonicaliseEdge, gridEdgeSegment } from "@/lib/map/edges";
+import { detectHoveredEdge } from "@/lib/map/edgeHover";
 import { cellAtImageFraction, cellRectInImageFractions } from "@/lib/locations/gridCalibration";
 import { cellKey, parseCellKey, type CellKey } from "@/types/dungeonMap.types";
 import type { GridCalibration } from "@/types/location.types";
@@ -216,29 +216,6 @@ export function indexSpacesByCell(regions: readonly LocationMapRegion[]): Map<Ce
   return index;
 }
 
-/**
- * The line a grid edge covers, in the plan's cell space. The order is not
- * cosmetic: `resolveSegmentEndpoints` reads the "from side" off the direction
- * (the side the left-hand normal `(-dy, dx)` points to), so it must be the
- * NW-owner side for both shapes. N edge of (x,y): left to right, owner below
- * (the cell (x,y) itself). W edge of (x,y): bottom to top, so the normal
- * points east, again at the owner cell (x,y). Drawn the other way round the
- * W edge would hand ownership to the west cell and flip every door's from/to.
- */
-export function gridEdgeSegment(key: SourceEdgeKey): DoorSegment {
-  const [coords, side] = key.split(":");
-  const [x, y] = coords.split(",").map(Number);
-  return side === "N"
-    ? [
-        [x, y],
-        [x + 1, y],
-      ]
-    : [
-        [x, y + 1],
-        [x, y],
-      ];
-}
-
 /** The line a door covers: its stored segment for a wall-uuid key, the
  *  implied one for a grid edge, null for an unplaced door. A uuid key with no
  *  segment cannot exist (a CHECK holds them together) and also gives null,
@@ -403,7 +380,7 @@ function keepAuthoredDirection(derived: EdgeEndpoints | null, currentFrom: strin
 // "Forced on the edge of a room" — hovering the plan snaps to the nearest
 // cell edge, the same outer-25%-of-a-cell band the Cartographer's own wall
 // and door tools use (`useMapCanvasEditor.ts`'s `EDGE_HOVER_THRESHOLD`,
-// `detectHoveredEdge` in `cartographer/public/lib/edgeHover.ts`) — reused rather than
+// `detectHoveredEdge` in `lib/map/edgeHover.ts`) — reused rather than
 // reinvented so the two editors agree on how close is close enough.
 
 /** Fraction of a cell's own size within which a point snaps to that cell's

@@ -4,7 +4,7 @@
 // vertices. A run is therefore a walk between two vertices along one axis.
 // Pure geometry; the editor decides what to do with the edges.
 
-import { canonicaliseEdge, type CellEdge } from "../public/lib/edges";
+import { canonicaliseEdge, type CellEdge } from "../../lib/map/edges";
 
 export type Vertex = readonly [number, number];
 

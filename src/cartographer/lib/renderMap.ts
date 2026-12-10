@@ -18,7 +18,7 @@ import { occluders } from "@/lib/battlemap/occlusion";
 import { collectOcclusion } from "@/cartographer/lib/mapOcclusion";
 import { paintEditorMarks, type EditorMarks } from "@/cartographer/lib/drawEditorMarks";
 import { cellKey, type CellKey, type DarknessLevel, type DungeonMapLayers, type CellMetadata, type DressingPlacement } from "@/types/dungeonMap.types";
-import type { CellEdge } from "@/cartographer/public/lib/edges";
+import type { CellEdge } from "@/lib/map/edges";
 import type { Tool } from "@/cartographer/lib/tools";
 import {
   dressingCellBounds,

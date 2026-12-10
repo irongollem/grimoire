@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TOOLS, TOOL_FAMILIES } from "./workbenchTools";
-import { resolveKeyAction } from "@/cartographer/public/lib/keymap";
+import { resolveKeyAction } from "@/cartographer/lib/keymap";
 
 describe("Freehand wall tool entry (#1197)", () => {
   it("P selects the Freehand tool (G is the grid toggle, which the keymap answers before any tool letter)", () => {

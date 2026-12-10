@@ -7,9 +7,16 @@
 
 import type { Tool } from "@/cartographer/lib/tools";
 import { resolveZoomKey, type ZoomTarget } from "@/lib/canvasControls/zoomKeys";
+import type { MapEditorLayer } from "@/lib/locations/placeRoute";
 
 /** The editor's three tabs under their code names: Base image, Drawing, Zoning. */
 export type EditorLayer = "picture" | "drawing" | "plan";
+
+/** The workbench's own name for an address layer (it keeps its code names: picture, drawing, plan). */
+export function editorLayerOf(layer: MapEditorLayer): EditorLayer {
+  if (layer === "base") return "picture";
+  return layer === "zoning" ? "plan" : "drawing";
+}
 
 /** 1, 2 and 3 pick the tabs in the order the bar draws them. */
 const LAYER_KEYS: Record<string, EditorLayer> = { "1": "picture", "2": "drawing", "3": "plan" };

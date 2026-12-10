@@ -15,7 +15,7 @@ import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { pickVariant } from "@/cartographer/lib/tileVariants";
 import * as paintOps from "@/cartographer/lib/paintOps";
 import type { PaintedWallKind, PaintContext } from "@/cartographer/lib/paintOps";
-import { canonicaliseEdge, type CellEdge } from "@/cartographer/public/lib/edges";
+import { canonicaliseEdge, type CellEdge } from "@/lib/map/edges";
 import { floodFill, boundaryEdges } from "@/cartographer/lib/floodFill";
 import { cellsForTemplate } from "@/lib/map/gestures/template";
 import { paintGroundCells } from "@/cartographer/lib/groundRegions";

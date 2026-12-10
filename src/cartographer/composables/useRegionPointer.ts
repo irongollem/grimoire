@@ -34,7 +34,7 @@ import {
   moveRingVertex,
   type TemplateDragState,
 } from "@/lib/map/gestures/pen";
-import { nearestEdge, nearestVertex, snapPoint, templateCells, templateRing, type TraceTool } from "@/lib/locations/polygon";
+import { nearestEdge, nearestVertex, snapPoint, templateCells, templateRing, type TraceTool } from "@/lib/map/polygon";
 import { lassoRing, regionLoops, strokeZoneShape, type ZoneShape } from "@/cartographer/lib/zoneBrush";
 import type { Disc } from "@/cartographer/lib/area";
 import type { CellKey } from "@/types/dungeonMap.types";

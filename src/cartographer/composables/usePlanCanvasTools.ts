@@ -39,13 +39,14 @@ import { useRegionPointer, type UseRegionPointerOptions } from "@/cartographer/c
 import { useToast } from "@/composables/useToast";
 import { doorSiteSegment, eraseFromRegions, type DoorSite, type UsePlanPaletteReturn } from "@/cartographer/composables/usePlanPalette";
 import type { SiteDoorWithSpaces } from "@/composables/locations/useSiteDoors";
-import { canonicaliseEdge } from "@/cartographer/public/lib/edges";
-import { detectHoveredEdge } from "@/cartographer/public/lib/edgeHover";
+import { canonicaliseEdge } from "@/lib/map/edges";
+import { detectHoveredEdge } from "@/lib/map/edgeHover";
 import { floodFill } from "@/cartographer/lib/floodFill";
 import { wallFaceAt, type FoundFace } from "@/cartographer/lib/roomOutline";
 import { distanceToSegment, nearestWallFoot, wallStretch, WALL_PICK_RADIUS, type CellPoint } from "@/cartographer/lib/wallPick";
-import { DOOR_EDGE_SNAP_THRESHOLD, doorSegment, gridEdgeSegment, indexSpacesByCell, resolveSegmentEndpoints } from "@/lib/locations/doors";
-import { templateRing as buildTemplateRing } from "@/lib/locations/polygon";
+import { DOOR_EDGE_SNAP_THRESHOLD, doorSegment, indexSpacesByCell, resolveSegmentEndpoints } from "@/lib/locations/doors";
+import { gridEdgeSegment } from "@/lib/map/edges";
+import { templateRing as buildTemplateRing } from "@/lib/map/polygon";
 import { cellKey, type CellKey, type DungeonMapLayers } from "@/types/dungeonMap.types";
 import { isGridEdgeKey, type DoorSegment, type SourceEdgeKey } from "@/types/locationDoor.types";
 import type { GridPoint, LocationMapRegion } from "@/types/locationMapRegion.types";

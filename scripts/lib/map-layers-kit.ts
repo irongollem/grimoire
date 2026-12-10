@@ -5,7 +5,7 @@
 
 import { cellBoundary, putGroundRegion } from "@/cartographer/lib/groundRegions";
 import { latticeWall } from "@/cartographer/lib/wallGraph";
-import type { CanonicalSide } from "@/cartographer/public/lib/edges";
+import type { CanonicalSide } from "@/lib/map/edges";
 import type { ObjectCategory } from "@/cartographer/public/lib/packSchema";
 import type { EdgeSegType } from "@/types/dungeonMap.types";
 import {

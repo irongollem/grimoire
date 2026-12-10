@@ -11,7 +11,7 @@
 import { AREA_RES } from "./area";
 import { fitLoop } from "./brushWalls";
 import { traceField, type Grid } from "./groundRaster";
-import { ringArea } from "@/lib/locations/polygon";
+import { ringArea } from "@/lib/map/polygon";
 
 type P = [number, number];
 

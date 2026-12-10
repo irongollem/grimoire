@@ -16,7 +16,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { mount } from "@vue/test-utils";
 import { useRegionPointer, type UseRegionPointerOptions } from "./useRegionPointer";
-import { cellsInsideRing, type TraceTool } from "@/lib/locations/polygon";
+import { cellsInsideRing, type TraceTool } from "@/lib/map/polygon";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint, LocationMapRegion } from "@/types/locationMapRegion.types";
 

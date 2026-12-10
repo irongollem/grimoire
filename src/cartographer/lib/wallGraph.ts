@@ -5,7 +5,7 @@
 
 import type { DungeonMapLayers, EdgeSeg, WallEdge } from "@/types/dungeonMap.types";
 import { latticeKey, latticeSegment, type Point, type WallSegment } from "@/lib/battlemap/walls";
-import { canonicaliseEdge, type CanonicalSide, type Side } from "@/cartographer/public/lib/edges";
+import { canonicaliseEdge, type CanonicalSide, type Side } from "@/lib/map/edges";
 
 /** A lattice wall's key names its edge (`"x,y:N"`); an angled wall's is a uuid, which has no colon. */
 export function isLatticeKey(key: string): boolean {

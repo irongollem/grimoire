@@ -21,7 +21,7 @@
 
 import { watch, type Ref } from "vue";
 import type { Tool } from "@/cartographer/lib/tools";
-import { canonicaliseEdge, type CellEdge } from "@/cartographer/public/lib/edges";
+import { canonicaliseEdge, type CellEdge } from "@/lib/map/edges";
 import { nearestVertex, runAnchor, wallRun, type Vertex } from "@/cartographer/lib/wallRun";
 import { snapCellToAngle, snapToAngle, squareCorner } from "@/lib/map/gestures/constrain";
 import { cellsInLine } from "@/lib/map/gestures/line";

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import { cellKey } from "@/types/dungeonMap.types";
 import { cellsForTemplate, cellsInCircle } from "@/lib/map/gestures/template";
-import { canonicalCells } from "@/cartographer/public/lib/cellSignature";
+import { canonicalCells } from "@/lib/map/cellSignature";
 import {
   snapPoint,
   isClosed,

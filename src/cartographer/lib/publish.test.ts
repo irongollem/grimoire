@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { planPublish, matchSpace, jaccard, isCreatedRef, createdRefKey, roomNameKey } from "./publish";
 import type { PublishInputs } from "./publish";
-import { cellSignature } from "@/cartographer/public/lib/cellSignature";
+import { cellSignature } from "@/lib/map/cellSignature";
 import type {
   DerivedLink,
   DerivedSpace,
@@ -12,7 +12,7 @@ import type {
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 import type { LocationDoor } from "@/types/locationDoor.types";
 import { isGridEdgeKey } from "@/types/locationDoor.types";
-import { gridEdgeSegment } from "@/lib/locations/doors";
+import { gridEdgeSegment } from "@/lib/map/edges";
 import type { LocationPlacement } from "@/types/locationPlacement.types";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { LocationType } from "@/types/location.types";

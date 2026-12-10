@@ -12,7 +12,7 @@
 // (`cartographer/public/lib/structure.ts` producing, `cartographer/lib/publish.ts`
 // consuming) share one definition rather than each restating it.
 
-import type { CellKey } from "../../../types/dungeonMap.types.ts";
+import type { CellKey } from "../../types/dungeonMap.types.ts";
 
 /** Sort a cell set numerically (by y, then x) and drop duplicates, so the
  *  signature — and every `cells` array the publish writes — is canonical. */

@@ -15,7 +15,7 @@ import { cellKey, parseCellKey, type CellKey, type DungeonMapLayers, type EdgeSe
 import { eraseGroundCells, paintGroundCells } from "./groundRegions";
 import { nextDressingZ } from "@/cartographer/lib/dressing";
 import type { StampCategory } from "@/cartographer/lib/stampCategories";
-import { canonicaliseEdge, type CanonicalEdge, type CellEdge } from "@/cartographer/public/lib/edges";
+import { canonicaliseEdge, type CanonicalEdge, type CellEdge } from "@/lib/map/edges";
 import { latticeKey } from "@/lib/battlemap/walls";
 import { isLatticeKey, latticeWall, wallSegment } from "@/cartographer/lib/wallGraph";
 import { wallsAsPieces } from "@/cartographer/lib/wallGeometry";

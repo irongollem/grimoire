@@ -2,7 +2,7 @@ import { computed, onMounted, ref, watch, type Ref } from "vue";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { BASE_TILE_SIZE, FEET_PER_CELL } from "@/cartographer/public/lib/packSchema";
 import type { MapRenderReferenceImage } from "@/cartographer/lib/renderMap";
-import type { EditorLayer } from "@/cartographer/public/lib/keymap";
+import type { EditorLayer } from "@/cartographer/lib/keymap";
 import { fitViewport, type CellBounds } from "@/cartographer/lib/viewport";
 import { DEFAULT_SQUARES_ACROSS, calibrationFor, gridSizeText, squaresDown, type ImageSize } from "@/lib/mapImport/pictureGrid";
 import type { GridCalibration } from "@/types/location.types";

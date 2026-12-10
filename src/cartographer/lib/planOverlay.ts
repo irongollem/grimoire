@@ -25,7 +25,7 @@ import {
   regionFillColor,
   type SpacePaletteOptions,
 } from "@/lib/locations/planCanvas";
-import { drawnRing, enclosingRing, tracePath } from "@/lib/locations/regionShape";
+import { drawnRing, enclosingRing, tracePath } from "@/lib/map/regionShape";
 import { ZONE_KIND_FILL } from "@/lib/locations/zones";
 import { ZONE_KIND_LABELS, type GridPoint, type LocationMapRegion } from "@/types/locationMapRegion.types";
 import type { DoorKind, DoorSegment } from "@/types/locationDoor.types";
