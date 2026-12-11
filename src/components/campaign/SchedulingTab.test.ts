@@ -9,6 +9,7 @@ import type { SessionAbsence, SessionCadence, SessionProposal } from "@/types/sc
 
 const m = vi.hoisted(() => ({
   createProposal: vi.fn(),
+  updateProposal: vi.fn(),
   deleteProposal: vi.fn(),
   saveCadence: vi.fn(),
   deleteCadence: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock("@/composables/calendar/useScheduling", async () => {
     useSessionCadence: () => ({ data: r(state.cadence) }),
     useSessionAbsences: () => ({ data: r(state.absences) }),
     useCreateProposal: mut(m.createProposal),
-    useUpdateProposal: mut(vi.fn()),
+    useUpdateProposal: mut(m.updateProposal),
     useDeleteProposal: mut(m.deleteProposal),
     useSaveCadence: mut(m.saveCadence),
     useDeleteCadence: mut(m.deleteCadence),
@@ -172,12 +173,81 @@ describe("SchedulingTab regular evenings", () => {
   });
 });
 
+describe("SchedulingTab renaming one regular evening (9 Dec 2026)", () => {
+  async function rename(w: ReturnType<typeof mountTab>, title: string) {
+    await w.findAllComponents(RegularEveningRow)[0].find('button[aria-label="Rename this evening"]').trigger("click");
+    await w.find('input[aria-label="Evening title"]').setValue(title);
+    await w.find("form").trigger("submit");
+    await flushPromises();
+  }
+
+  it("names that evening alone, quietly, with a 'regular' row on its own date", async () => {
+    const w = mountTab();
+    await rename(w, "The Heist");
+    expect(m.createProposal).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "The Heist", status: "regular", proposed_date: "2026-11-19", replaces_date: "2026-11-19" }),
+    );
+    // A rename is not a planning change: no email, no announcement.
+    expect(m.notify).not.toHaveBeenCalled();
+    expect(m.announce).not.toHaveBeenCalled();
+  });
+
+  it("shows the new name on its evening and the rhythm's on the next", () => {
+    state.proposals = [proposal({ id: "r", title: "The Heist", status: "regular", proposed_date: "2026-11-19", replaces_date: "2026-11-19" })];
+    const rows = mountTab().findAllComponents(RegularEveningRow);
+    expect(rows[0].text()).toContain("The Heist");
+    expect(rows[1].text()).toContain("Game night");
+  });
+
+  it("moving a renamed evening moves its row rather than adding a second one for the same evening", async () => {
+    // session_proposals_one_deviation_per_evening refuses a second row for 19 Nov.
+    state.proposals = [proposal({ id: "r", title: "The Heist", status: "regular", proposed_date: "2026-11-19", replaces_date: "2026-11-19" })];
+    m.updateProposal.mockResolvedValue({ id: "r", title: "The Heist", proposed_date: "2026-11-20", proposed_time: "20:00" });
+    const w = mountTab();
+    w.findAllComponents(RegularEveningRow)[0].vm.$emit("move", new Date("2026-11-20T20:00"));
+    await flushPromises();
+    expect(m.createProposal).not.toHaveBeenCalled();
+    expect(m.updateProposal).toHaveBeenCalledWith({ id: "r", update: { status: "proposed", proposed_date: "2026-11-20", proposed_time: "20:00" } });
+    expect(m.notify).toHaveBeenCalledWith("r");
+  });
+
+  it("cancelling a renamed evening cancels its row rather than adding a second one", async () => {
+    state.proposals = [proposal({ id: "r", title: "The Heist", status: "regular", proposed_date: "2026-11-19", replaces_date: "2026-11-19" })];
+    m.confirm.mockResolvedValue(true);
+    const w = mountTab();
+    w.findAllComponents(RegularEveningRow)[0].vm.$emit("cancel");
+    await flushPromises();
+    expect(m.createProposal).not.toHaveBeenCalled();
+    expect(m.updateProposal).toHaveBeenCalledWith({ id: "r", update: { status: "cancelled" } });
+  });
+});
+
 describe("SchedulingTab cancelled list", () => {
   it("Restore deletes the deviation row so the regular evening returns", async () => {
-    state.proposals = [proposal({ id: "gone", status: "cancelled", proposed_date: "2026-11-19", replaces_date: "2026-11-19" })];
+    state.proposals = [proposal({ id: "gone", title: "Game night", status: "cancelled", proposed_date: "2026-11-19", replaces_date: "2026-11-19" })];
     const w = mountTab();
     await button(w, "Restore").trigger("click");
     expect(m.deleteProposal).toHaveBeenCalledWith("gone");
+  });
+
+  it("Restore keeps an evening's own name, as its rename", async () => {
+    state.proposals = [proposal({ id: "named", title: "The Heist", status: "cancelled", proposed_date: "2026-11-19", replaces_date: "2026-11-19" })];
+    const w = mountTab();
+    await button(w, "Restore").trigger("click");
+    await flushPromises();
+    expect(m.deleteProposal).not.toHaveBeenCalled();
+    expect(m.updateProposal).toHaveBeenCalledWith({ id: "named", update: expect.objectContaining({ status: "regular", proposed_date: "2026-11-19" }) });
+  });
+
+  it("drops a cancellation whose evening is past, and keeps one moved off a future evening", () => {
+    // Today is Mon 16 Nov 2026 (the mocked useLocalToday).
+    state.proposals = [
+      proposal({ id: "past", title: "Gone by", status: "cancelled", proposed_date: "2026-11-12", replaces_date: "2026-11-12" }),
+      proposal({ id: "moved", title: "Moved back", status: "cancelled", proposed_date: "2026-11-14", replaces_date: "2026-11-19" }),
+    ];
+    const text = mountTab().text();
+    expect(text).not.toContain("Gone by");
+    expect(text).toContain("Moved back");
   });
 
   it("a plain cancelled session offers Delete, not Restore", () => {

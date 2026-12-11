@@ -63,4 +63,9 @@ describe("QuestPasteImportPanel own writing", () => {
     await extract(false);
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ ownWriting: false }));
   });
+
+  it("marks the import as meant for a quest", async () => {
+    await extract(false);
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ forQuest: true }));
+  });
 });

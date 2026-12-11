@@ -23,6 +23,7 @@ CREATE TABLE public.document_imports (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     source_text text,
     own_writing boolean DEFAULT false NOT NULL,
+    for_quest boolean DEFAULT false NOT NULL,
     CONSTRAINT document_imports_archive_not_ai_check CHECK (((source_kind <> 'archive'::text) OR (ai_provenance IS NULL))),
     CONSTRAINT document_imports_page_count_ceiling_check CHECK (
 CASE
@@ -107,6 +108,11 @@ CREATE POLICY document_imports_select ON public.document_imports FOR SELECT USIN
 -- Name: document_imports document_imports_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY document_imports_update ON public.document_imports FOR UPDATE USING ((( SELECT auth.uid() AS uid) = user_id)) WITH CHECK (((( SELECT auth.uid() AS uid) = user_id) AND private.is_campaign_dm(campaign_id) AND (private.paths_under_caller_prefix(source_paths) OR ((source_kind = ANY (ARRAY['text'::text, 'archive'::text])) AND (cardinality(source_paths) = 0)))));
+
+--
+-- Name: COLUMN document_imports.for_quest; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.document_imports.for_quest IS 'Staged from the create-quest flow: the extraction returns the page as one quest (import-extract buildInstruction).';
 
 --
 -- Name: COLUMN document_imports.own_writing; Type: COMMENT; Schema: public; Owner: -

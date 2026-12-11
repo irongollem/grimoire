@@ -61,10 +61,10 @@ describe("QuestSheet", () => {
     expect(wrapper.text()).toContain("quest column");
   });
 
-  // Fails if the phone has no way to the wide part, or shows it over the sheet.
-  it("Open wide swaps the sheet for a page with the column and the wide part, and Back to the flow returns", async () => {
+  // Fails if the phone has no way to the wide part, shows it over the sheet, or stops naming what is in it.
+  it("the payoffs button swaps the sheet for a page with the column and the wide part, and Back to the flow returns", async () => {
     const { wrapper } = await mountDrawer("beat");
-    await wrapper.findAll("button").find((b) => b.text() === "Open wide")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "Payoffs, loot and prep")!.trigger("click");
     expect(wrapper.find('[aria-label="Quest sheet"]').exists()).toBe(false);
     expect(wrapper.text()).toContain("beat column");
     expect(wrapper.text()).toContain("beat wide");
@@ -74,7 +74,7 @@ describe("QuestSheet", () => {
 
   it("a route has no wide part to open on the phone", async () => {
     const { wrapper } = await mountDrawer("route");
-    expect(wrapper.findAll("button").some((b) => b.text() === "Open wide")).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().startsWith("Payoffs"))).toBe(false);
   });
 
   it("does not render from md up", async () => {

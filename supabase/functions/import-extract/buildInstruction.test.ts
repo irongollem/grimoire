@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildInstruction, OWN_WRITING_GUIDANCE } from "./buildInstruction.ts";
+import { buildInstruction, FOR_QUEST_GUIDANCE, OWN_WRITING_GUIDANCE } from "./buildInstruction.ts";
 import { EXTRACTION_SCHEMA } from "./extractionSchema.ts";
 
-const base = { sourceKind: "text", sourceText: "SRC", pageCount: 0, textGuidance: "GUIDE" };
+const base = { sourceKind: "text", sourceText: "SRC", pageCount: 0, textGuidance: "GUIDE", forQuest: false };
 
 describe("buildInstruction", () => {
   it("adds the word-for-word paragraph only for the DM's own writing, before the source", () => {
@@ -10,6 +10,13 @@ describe("buildInstruction", () => {
     expect(own).toContain(OWN_WRITING_GUIDANCE);
     expect(own.indexOf(OWN_WRITING_GUIDANCE)).toBeLessThan(own.indexOf("SRC"));
     expect(buildInstruction({ ...base, ownWriting: false })).not.toContain(OWN_WRITING_GUIDANCE);
+  });
+
+  it("asks for the page as one quest only when the DM pasted it into the quest flow, before the source", () => {
+    const quest = buildInstruction({ ...base, ownWriting: false, forQuest: true });
+    expect(quest).toContain(FOR_QUEST_GUIDANCE);
+    expect(quest.indexOf(FOR_QUEST_GUIDANCE)).toBeLessThan(quest.indexOf("SRC"));
+    expect(buildInstruction({ ...base, ownWriting: false })).not.toContain(FOR_QUEST_GUIDANCE);
   });
 
   it("adds it for a PDF too", () => {

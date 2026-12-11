@@ -1,4 +1,4 @@
-import type { SessionCadence, SessionProposal } from "@/types/scheduling.types";
+import type { SessionCadence, SessionProposal, SessionProposalUpdate } from "@/types/scheduling.types";
 import { eveningsBetween } from "@edge-shared/cadence.ts";
 
 /**
@@ -11,6 +11,9 @@ import { eveningsBetween } from "@edge-shared/cadence.ts";
  * An evening is either a REGULAR one, computed from the campaign's cadence
  * (#1213) and never stored, or a `session_proposals` row: a one-off, or a
  * deviation that moved or cancelled a regular evening (`replaces_date`).
+ * A deviation with status 'regular' renamed its evening and nothing else: the
+ * evening stays regular (its time, length, absences, Move and Cancel) and only
+ * its title comes from the row.
  */
 
 export type EveningStatus = "regular" | "proposed" | "confirmed";
@@ -26,22 +29,34 @@ export interface ScheduledEvening {
   notes: string | null;
   status: EveningStatus;
   minAttendance: number;
-  /** The row behind it; null for a regular evening. */
+  /** The row behind it; null for a regular evening, which is answered by absences, not RSVPs. */
   proposal: SessionProposal | null;
+  /** The 'regular' row that renamed this regular evening; null when it carries the rhythm's title. */
+  renamedBy: SessionProposal | null;
 }
 
-export function regularEvening(cadence: SessionCadence, date: string): ScheduledEvening {
+export function regularEvening(
+  cadence: SessionCadence,
+  date: string,
+  renamedBy: SessionProposal | null = null,
+): ScheduledEvening {
   return {
     key: `regular:${date}`,
     date,
     time: cadence.start_time,
     durationMinutes: cadence.duration_minutes,
-    title: cadence.title,
-    notes: null,
+    title: renamedBy?.title ?? cadence.title,
+    notes: renamedBy?.notes ?? null,
     status: "regular",
     minAttendance: 1,
     proposal: null,
+    renamedBy,
   };
+}
+
+/** The regular evenings a deviation took away (moved or cancelled); a renamed one is still there. */
+export function replacedDates(proposals: readonly SessionProposal[]): Set<string> {
+  return new Set(proposals.flatMap((p) => (p.replaces_date && p.status !== "regular" ? [p.replaces_date] : [])));
 }
 
 function proposalEvening(p: SessionProposal): ScheduledEvening {
@@ -55,6 +70,7 @@ function proposalEvening(p: SessionProposal): ScheduledEvening {
     status: p.status === "confirmed" ? "confirmed" : "proposed",
     minAttendance: p.min_attendance,
     proposal: p,
+    renamedBy: null,
   };
 }
 
@@ -73,17 +89,54 @@ export function scheduledEvenings(
   to: string | null,
   limit = Number.POSITIVE_INFINITY,
 ): ScheduledEvening[] {
-  const replaced = new Set(proposals.flatMap((p) => (p.replaces_date ? [p.replaces_date] : [])));
+  const replaced = replacedDates(proposals);
+  const renamed = new Map(proposals.flatMap((p) => (p.status === "regular" ? [[p.proposed_date, p] as const] : [])));
   // Ask for enough regular evenings that the replaced ones cannot starve the limit.
   const regular = cadence
     ? eveningsBetween(cadence, from, to, limit === Number.POSITIVE_INFINITY ? limit : limit + replaced.size)
         .filter((d) => !replaced.has(d))
-        .map((d) => regularEvening(cadence, d))
+        .map((d) => regularEvening(cadence, d, renamed.get(d) ?? null))
     : [];
+  // A 'regular' row only ever names an evening of the rhythm; one the rhythm
+  // has since dropped names nothing and shows nowhere.
   const rows = proposals
-    .filter((p) => p.status !== "cancelled" && p.proposed_date >= from && (to === null || p.proposed_date <= to))
+    .filter((p) => p.status !== "cancelled" && p.status !== "regular" && p.proposed_date >= from && (to === null || p.proposed_date <= to))
     .map(proposalEvening);
   return [...regular, ...rows].sort(byWhen).slice(0, limit);
+}
+
+/**
+ * What renaming a regular evening writes. The rhythm's own title (or none)
+ * needs no row, so it removes the rename; a stored copy of the rhythm's title
+ * would pin it against the DM's next change of the rhythm.
+ */
+export type RenameWrite =
+  | { kind: "none" }
+  | { kind: "create"; title: string }
+  | { kind: "update"; id: string; title: string }
+  | { kind: "delete"; id: string };
+
+export function renameWrite(evening: ScheduledEvening, title: string, cadence: SessionCadence): RenameWrite {
+  const next = title.trim();
+  const own = evening.renamedBy;
+  if (next === "" || next === cadence.title) return own ? { kind: "delete", id: own.id } : { kind: "none" };
+  if (!own) return { kind: "create", title: next };
+  return next === own.title ? { kind: "none" } : { kind: "update", id: own.id, title: next };
+}
+
+/**
+ * Bringing a moved or cancelled regular evening back. Its row goes, unless it
+ * carries a name of its own: then it stays, as the evening's rename, on the
+ * evening it replaced. Null means delete the row.
+ */
+export function restoreUpdate(p: SessionProposal, cadence: SessionCadence | null | undefined): SessionProposalUpdate | null {
+  if (!cadence || !p.replaces_date || p.title === cadence.title) return null;
+  return {
+    status: "regular",
+    proposed_date: p.replaces_date,
+    proposed_time: cadence.start_time,
+    duration_minutes: cadence.duration_minutes,
+  };
 }
 
 /** The next evening on or after `today`, regular or proposed, or null. */

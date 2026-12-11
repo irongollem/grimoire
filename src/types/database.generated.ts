@@ -5241,6 +5241,7 @@ export type Database = {
           error: string | null
           expires_at: string
           extracted: Json
+          for_quest: boolean
           id: string
           imported_counts: Json
           own_writing: boolean
@@ -5261,6 +5262,7 @@ export type Database = {
           error?: string | null
           expires_at?: string
           extracted?: Json
+          for_quest?: boolean
           id?: string
           imported_counts?: Json
           own_writing?: boolean
@@ -5281,6 +5283,7 @@ export type Database = {
           error?: string | null
           expires_at?: string
           extracted?: Json
+          for_quest?: boolean
           id?: string
           imported_counts?: Json
           own_writing?: boolean

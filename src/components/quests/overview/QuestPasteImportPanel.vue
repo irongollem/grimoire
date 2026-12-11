@@ -392,6 +392,7 @@ async function startPasteImport(): Promise<void> {
       pageCount: pageCount.value,
       rightsAttested: rightsAttested.value,
       ownWriting: ownWriting.value,
+      forQuest: true,
     });
     rememberRow(created.id);
     pasteEditorRef.value?.reset();

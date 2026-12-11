@@ -49,10 +49,11 @@ export interface DrainResult {
 }
 
 /**
- * The stem lookup reads every text column once, and a call through the API is cut off at 8 seconds (the
- * `authenticator` role's statement_timeout). Since `20261208233055` it matches paths by equality, so its cost barely
+ * The stem lookup reads every text column once. Since `20261208233055` it matches paths by equality, so its cost barely
  * depends on how many stems it is asked about (52 took 2.1 s on production, 9 Dec 2026); this cap bounds the request,
- * not the scan. The first version matched a pattern of every stem and timed out past about 50.
+ * not the scan. The first version matched a pattern of every stem and timed out past about 50. Reading the tables
+ * cold still took 8.4 s, past the 8 s every API call inherits, so the function carries its own 60 s timeout
+ * (`20261210064246`).
  */
 export const IN_USE_CHUNK = 200;
 

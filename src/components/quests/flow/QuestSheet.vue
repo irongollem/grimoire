@@ -31,7 +31,7 @@
       </div>
       <template v-else>
         <div v-if="canOpenWide" class="flex shrink-0 justify-end px-4 pb-2">
-          <AppButton :icon="IconMaximize" label="Open wide" size="xs" variant="subtle" @click="emit('open-wide')" />
+          <AppButton :icon="IconMaximize" :label="wideHint(mode === 'beat' ? 'beat' : 'quest')" size="xs" variant="subtle" @click="emit('open-wide')" />
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto pb-4">
           <slot name="column" />
@@ -49,6 +49,7 @@ import { useQuestObjectives } from "@/composables/quests/useQuests";
 import { questLink } from "@/lib/quests/navigation";
 import { canAnimate, whenSettled } from "@/lib/motion";
 import { IconMaximize, IconPlay } from "@/lib/icons";
+import { wideHint } from "@/lib/quests/drawer";
 import AppButton from "@/components/common/controls/AppButton.vue";
 
 const { questId, mode, canOpenWide = false } = defineProps<{ questId: string; mode: "quest" | "beat" | "route"; canOpenWide?: boolean }>();

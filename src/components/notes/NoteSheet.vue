@@ -71,6 +71,7 @@ import NoteReading from "./NoteReading.vue";
 import NoteTellSitting from "./NoteTellSitting.vue";
 import { IconDelete, IconEdit, IconPin } from '@/lib/icons';
 import { useRoute, useRouter } from "vue-router";
+import { noteHomeRoute } from "@/lib/notes/noteSessions";
 import { useConfirm } from "@/composables/useConfirm";
 import { useDeleteNote, useUpdateNote } from "@/composables/notes/useNotes";
 import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
@@ -111,7 +112,7 @@ async function handleDelete() {
     confirmLabel: "Delete",
   });
   if (!ok) return;
-  router.push("/notes");
+  router.push(noteHomeRoute(props.note.session_id));
   await deleteMut.mutateAsync(props.note.id);
 }
 </script>

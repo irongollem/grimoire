@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chronicleNotes, listedNotes, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
+import { chronicleNotes, listedNotes, noteHomeRoute, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 
@@ -102,6 +102,16 @@ describe("listedNotes", () => {
   it("leaves a session's note out of the DM's notes list and keeps the loose ones", () => {
     // Fails if the chronicle shows up in /notes, or if a loose note disappears from it.
     expect(listedNotes([{ id: "a", session_id: "s1" }, { id: "b", session_id: null }]).map((n) => n.id)).toEqual(["b"]);
+  });
+});
+
+describe("noteHomeRoute", () => {
+  it("lands a session note on its session, because the Notes list leaves it out", () => {
+    // Fails if saving a session note drops the DM on /notes, where that note is not listed.
+    expect(noteHomeRoute("s1")).toBe("/sessions/s1");
+  });
+  it("lands a loose note on the Notes list", () => {
+    expect(noteHomeRoute(null)).toBe("/notes");
   });
 });
 

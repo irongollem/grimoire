@@ -47,12 +47,22 @@ describe("QuestDrawer", () => {
   it("the tab opens the wide part and folds it back", async () => {
     const w = await mountDrawer("beat");
     expect(w.find('[data-test="wide"]').exists()).toBe(false);
-    expect(tab(w).attributes("aria-label")).toBe("Open wide");
+    expect(tab(w).attributes("aria-label")).toBe("Payoffs, loot and prep");
     await tab(w).trigger("click");
     expect(w.find('[data-test="wide"]').exists()).toBe(true);
     expect(tab(w).attributes("aria-label")).toBe("Fold back");
     await tab(w).trigger("click");
     expect(w.find('[data-test="wide"]').exists()).toBe(false);
+  });
+
+  // Fails if the folded tab goes back to a bare chevron or a word that does not say what is behind it (the maintainer
+  // forgot the payoffs were there, 10 Dec 2026), or names a beat's contents on the quest.
+  it("the folded tab names what the wide part holds", async () => {
+    const beat = await mountDrawer("beat");
+    expect(tab(beat).text()).toBe("Payoffs, loot and prep");
+    beat.unmount();
+    const quest = await mountDrawer("quest");
+    expect(tab(quest).text()).toBe("Payoffs, clocks and sub-quests");
   });
 
   // Fails if the wide part is put before the column, or shown at rest (the column is the drawer's left-most part).

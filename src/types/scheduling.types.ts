@@ -1,6 +1,7 @@
 import type { Tables, TablesInsert } from "./database.generated.ts";
 
-export type SessionStatus = 'proposed' | 'confirmed' | 'cancelled';
+/** 'regular': the row only renames its own regular evening (`replaces_date` = `proposed_date`). */
+export type SessionStatus = 'proposed' | 'confirmed' | 'cancelled' | 'regular';
 
 /**
  * A `session_proposals` row. `proposed_date` is an ISO date (YYYY-MM-DD), `proposed_time` HH:mm or null.

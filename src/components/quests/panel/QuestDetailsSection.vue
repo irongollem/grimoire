@@ -10,13 +10,6 @@
 
     <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
       <label class="contents">
-        <span class="text-caption font-semibold text-muted-foreground">Board lane</span>
-        <AppSelect v-model="draft.status" size="sm" block>
-          <option v-for="value in QUEST_STATUSES" :key="value" :value="value">{{ QUEST_STATUS_LABELS[value] }}</option>
-        </AppSelect>
-      </label>
-
-      <label class="contents">
         <span class="text-caption font-semibold text-muted-foreground">Giver</span>
         <EntityCombobox v-model="draft.giverNpcId" :options="npcs ?? []" :selected-label="giver?.name ?? null" placeholder="Search NPCs…" @open="npcListWanted = true" />
       </label>
@@ -71,13 +64,13 @@ import { draftValueEqual, useRecordDraft } from "@/composables/useRecordDraft";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { xpRewardOf } from "@/lib/quests/xpReward";
-import { QUEST_STATUSES, QUEST_STATUS_LABELS, type Quest, type QuestStatus } from "@/types/quest.types";
+import type { Quest } from "@/types/quest.types";
 
 // The opening beat is set on a beat, sharing is the Players section's own write,
-// and the players' line lives in the quest column, so none is a field here. The page header only shows the title.
+// and the players' line and the status live in the quest column, so none is a field here. The page header only shows
+// the title.
 interface DetailsDraft {
   title: string;
-  status: QuestStatus;
   giverNpcId: string;
   locationId: string;
   parentQuestId: string;
@@ -104,7 +97,6 @@ const xpLevelling = useIsRuleEnabled("xp_levelling");
 function questToDraft(quest: Quest): DetailsDraft {
   return {
     title: quest.title,
-    status: quest.status,
     giverNpcId: quest.giver_npc_id ?? "",
     locationId: quest.location_id ?? "",
     parentQuestId: quest.parent_quest_id ?? "",
@@ -131,7 +123,6 @@ const { data: primaryLocation } = useLocation(() => draft.locationId || null);
 
 const CONFLICT_LABELS: Record<keyof DetailsDraft, string> = {
   title: "Title",
-  status: "Board lane",
   giverNpcId: "Quest giver",
   locationId: "Primary location",
   parentQuestId: "Part of quest",
@@ -146,7 +137,6 @@ function detailsRow(d: DetailsDraft) {
   return {
     // A quest is never saved untitled: an emptied field keeps the last saved title.
     title: d.title.trim() || shown.value.title,
-    status: d.status,
     giver_npc_id: d.giverNpcId || null,
     location_id: d.locationId || null,
     parent_quest_id: d.parentQuestId || null,
@@ -166,8 +156,8 @@ const { status, saveError, saveNow, reset } = useAutosave({
   initial: () => questToDraft(shown.value),
   equal: draftValueEqual,
   async save(snapshot) {
-    // Only the columns the DM changed here: the run cockpit also writes `status`,
-    // and a details save must not put a stale lane back (#946).
+    // Only the columns the DM changed here: a whole-row write would put back what
+    // another screen changed meanwhile (#946).
     const update = changes(detailsRow);
     if (Object.keys(update).length === 0) return;
     await updateQuest({ id: draftQuestId, update });

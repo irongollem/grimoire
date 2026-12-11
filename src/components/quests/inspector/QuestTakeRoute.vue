@@ -31,6 +31,7 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { useDispatchLoot, useLootPlacements, useMarkQuestMove, useQuestConsequences } from "@/composables/quests/useQuestFlow";
 import { useLootBatchChoice } from "@/composables/quests/useLootBatchChoice";
 import { useQuestObjectives } from "@/composables/quests/useQuests";
+import { useQuestThreads } from "@/composables/quests/useQuestThreads";
 import { useToast } from "@/composables/useToast";
 import { describeWay, previewRoute, routeTakeState, type ThreadStanding } from "@/lib/quests/moves";
 import type { QuestBeatStaging } from "@/lib/quests/presentation";
@@ -58,6 +59,9 @@ const { answerFor } = useLootBatchChoice();
 const { data: consequences } = useQuestConsequences(computed(() => edge.quest_id));
 const { data: objectives } = useQuestObjectives(computed(() => edge.quest_id));
 const { data: loot } = useLootPlacements({ questId: computed(() => edge.quest_id) });
+// An "and also" route's arrival belongs to the thread it opened, so only the threads say whether it was taken.
+const { data: threads } = useQuestThreads(computed(() => edge.quest_id));
+const opened = computed(() => (threads.value ?? []).some((thread) => thread.opened_by_edge_id === edge.id));
 
 const placeParty = ref(true);
 const pickedWay = ref<number | null>(null);
@@ -73,24 +77,25 @@ const preview = computed(() => previewRoute({
 
 const titleOf = (beatId: string) => beats.find((beat) => beat.id === beatId)?.title || "Untitled beat";
 const state = computed(() => (standing
-  ? routeTakeState({ edge, edges, standing })
+  ? routeTakeState({ edge, edges, standing, opened: opened.value })
   : { kind: "past" as const, reason: "The quest has no thread to mark this on" }));
 const wayLines = computed(() => (state.value.kind === "ahead" && standing
   ? state.value.ways.map((way) => describeWay(way, standing, null, titleOf))
   : []));
 // With one way it is named in the preview; with several none is chosen for the DM.
 const chosenWay = computed<string[] | null>(() => {
-  if (state.value.kind === "past") return null;
+  if (state.value.kind === "past" || state.value.kind === "open") return null;
   if (state.value.ways.length === 1) return state.value.ways[0] ?? null;
   return pickedWay.value === null ? null : state.value.ways[pickedWay.value] ?? null;
 });
 const onTheWay = computed(() => (state.value.kind === "ahead" && state.value.ways.length === 1 && standing
   ? describeWay(state.value.ways[0]!, standing, null, titleOf)
   : ""));
-const canTake = computed(() => threadId !== null && chosenWay.value !== null);
+// An "and also" route behind the party has no way to fill in: the server just opens its thread.
+const canTake = computed(() => threadId !== null && (state.value.kind === "open" || chosenWay.value !== null));
 
 async function take() {
-  const via = chosenWay.value;
+  const via = state.value.kind === "open" ? undefined : chosenWay.value;
   if (threadId === null || via === null) return;
   try {
     const goingOut = heldLoot.value.filter((item) => lootIds.value.includes(item.id));

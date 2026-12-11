@@ -38,7 +38,7 @@
           </div>
           <p v-if="genError" class="text-caption text-destructive">{{ genError }}</p>
         </div>
-        <RichTextEditor v-model="draft" size="sm" placeholder="What's in this room…" />
+        <RichTextEditor :key="editorRevision" v-model="draft" size="sm" placeholder="What's in this room…" />
         <div class="flex justify-end gap-2">
           <AppButton variant="ghost" size="inline" label="Cancel" @click="cancelFill" />
           <AppButton variant="link" size="inline" label="Save" :loading="isSaving" @click="saveFill(room)" />
@@ -210,6 +210,9 @@ async function onRowClick(room: Location): Promise<void> {
 // ── Fill ──────────────────────────────────────────────────────────────────
 const fillingId = ref<string | null>(null);
 const draft = ref<string | null>(null);
+// The editor reads its value once, at mount, and only emits outward after that, so a roll that replaces the draft
+// bumps this and the editor remounts showing it.
+const editorRevision = ref(0);
 const { mutate: updateLocation, isPending: isSaving } = useUpdateLocation();
 
 function startFill(room: Location): void {
@@ -276,6 +279,7 @@ async function rollFill(room: Location): Promise<void> {
   const result = await fill({ room, constraints, steer: steer.value });
   if (!result) return;
   draft.value = result.description;
+  editorRevision.value++;
   aiDraft.value = result.description;
   aiProvenance.value = result.ai_provenance;
 }
