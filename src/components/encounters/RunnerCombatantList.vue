@@ -122,7 +122,7 @@ function markFor(c: RunCombatant) {
 
 .combatant-header {
   display: grid;
-  grid-template-columns: 2.5rem 4.75rem 1fr 10rem 3rem 1fr;
+  grid-template-columns: 2.5rem 4.75rem 1fr 11.5rem 3rem 1fr;
   gap: 0.5rem;
   @apply pr-3 py-1.5 text-label text-muted-foreground border-b border-border bg-muted/30 items-center;
 }
@@ -136,7 +136,7 @@ function markFor(c: RunCombatant) {
 /* Matches the rows' narrow layout (RunnerCombatantRow): no conditions column. */
 @container runner-list (max-width: 44rem) {
   .combatant-header {
-    grid-template-columns: 2.5rem 4.75rem minmax(0, 1fr) 10rem 3rem;
+    grid-template-columns: 2.5rem 4.75rem minmax(0, 1fr) 11.5rem 3rem;
   }
   .combatant-header span:nth-child(6) {
     display: none;
