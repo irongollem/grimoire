@@ -31,7 +31,8 @@ begin
     ),
     'edges', (
       select coalesce(jsonb_agg(jsonb_build_object(
-        'source_beat_id', e.source_beat_id, 'target_beat_id', e.target_beat_id
+        'source_beat_id', e.source_beat_id, 'target_beat_id', e.target_beat_id,
+        'route_kind', e.route_kind
       )), '[]'::jsonb)
       from public.quest_beat_edges e
       where e.campaign_id = p_campaign_id

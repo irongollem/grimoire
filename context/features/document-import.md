@@ -64,7 +64,7 @@ Any campaign book comes apart into the campaign's sections through this one impo
   heading line (names read by `useBookEmbedNames`), so the extraction names what the campaign already has and the review
   links to it by default; a secret block keeps its text; a cover and a contents block are dropped. The page cap
   (`TEXT_CHARS_PER_PAGE`) applies to the selection and is said in `DocumentImportSizeNote`, shared with the paste step.
-  The import is named "Book: <title>" and defaults to "my own writing".
+  The import is named "Book: `<title>`" and defaults to "my own writing".
 - The step is mounted by `DocumentImportTab`, which the Canon page's `/canon/import` hosts.
 
 ---
@@ -1023,7 +1023,14 @@ second door: `/quests/new`'s "Paste a page" mode
 
 **Same extraction, not a second contract.** The paste box, the `document_imports`
 row, the extraction call, the mappers, `buildImportPlan`, `writeQuestSpine`,
-the link resolvers — none of it forked. What changed is the review: instead of
+the link resolvers — none of it forked. One instruction differs: this door
+stages its row with `for_quest = true`, and `import-extract` then adds
+`FOR_QUEST_GUIDANCE` (`buildInstruction.ts`), telling the model the DM has said
+the page is a quest and to return it as exactly one. Without it the model
+sorted the page on its own judgement, and a chapter that reads like a keyed
+site (Jarlmoot: a ring of thrones, rooms J1 to J5, a brazier puzzle, a fight on
+the way out) came back as locations and loot with "This page doesn't look like
+it contains a quest" (11 Dec 2026). What changed beyond that is the review: instead of
 a step per `IMPORT_ENTITY_KINDS` entry, the DM sees the extracted quest as the
 headline (its own title/premise editor — a quest always defaults to `create`,
 see `defaultDecision` above, so it never goes through the accordion — a beat

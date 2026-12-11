@@ -469,9 +469,11 @@ All note creation and editing happens here. Key integrations:
 
 **Post-mutation navigation:**
 
-- Create → `router.replace("/notes/:id")` (lands on view mode)
-- Save → `router.push("/notes")`
-- Delete → `router.push("/notes")`
+Every one lands where the note is listed, `noteHomeRoute(session_id)` (`src/lib/notes/noteSessions.ts`): a note linked to a session is that session's chronicle entry, which the Notes list leaves out (`listedNotes`), so it lands on `/sessions/:id`; a loose note lands on `/notes`. Until 10 Dec 2026 every save went to `/notes`, where a session note is not shown.
+
+- Create → a loose note `router.replace("/notes/:id")` (lands on view mode); a session note `router.replace("/sessions/:id")`
+- Save → `router.push(noteHomeRoute(...))`
+- Delete → `router.push(noteHomeRoute(...))`
 
 ### Player-Facing Notes View — `src/views/player/PlayerNotesView.vue`
 

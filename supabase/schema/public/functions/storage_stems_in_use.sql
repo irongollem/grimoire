@@ -7,6 +7,7 @@
 CREATE FUNCTION public.storage_stems_in_use(p_stems text[]) RETURNS SETOF text
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
+    SET statement_timeout TO '60s'
     AS $_$
 declare
   r record;

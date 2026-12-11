@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 -- The server half of releasing stored files (#1422, 20261208221812). A row that lets go of a file's URL queues the file;
 -- the nightly `storage-release` drain deletes it only when `storage_stems_in_use` finds it nowhere.
@@ -125,6 +125,13 @@ select results_eq(
   $$ select * from public.storage_stems_in_use(array['u6/odd name']) $$,
   $$ values ('u6/odd name'::text) $$,
   'a stem with unsafe characters is reported in use'
+);
+
+-- 10b. Cold, the scan outlasts the 8 s every API call inherits, and the nightly drain is always cold
+-- (20261210064246). The setting is lost on any `create or replace` that does not repeat it.
+select ok(
+  (select 'statement_timeout=60s' = any(proconfig) from pg_proc where oid = 'public.storage_stems_in_use(text[])'::regprocedure),
+  'storage_stems_in_use carries its own 60 s statement timeout'
 );
 
 -- 11. The grace period: a file let go of a moment ago (an undo, a draft about to be saved) is not yet due.

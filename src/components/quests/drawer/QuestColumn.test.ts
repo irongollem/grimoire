@@ -6,12 +6,14 @@ import type { Quest } from "@/types/quest.types";
 
 const mocks = vi.hoisted(() => ({
   updateQuest: vi.fn(),
+  toastError: vi.fn(),
   beats: [] as Array<{ id: string; visibility: string; audience: string; audience_members: string[] }>,
 }));
 
 vi.mock("@/composables/quests/useQuests", () => ({ useUpdateQuest: () => ({ mutateAsync: mocks.updateQuest }) }));
 vi.mock("@/composables/quests/useQuestFlow", () => ({ useQuestBeats: () => ({ data: ref(mocks.beats) }) }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([{ id: "m1", name: "Brannigan" }, { id: "m2", name: "Edda" }, { id: "m3", name: "Corin" }]) }) }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError, fromError: (e: unknown) => String(e) } }));
 vi.mock("@/composables/notes/useEntityMentionItems", () => ({ useEntityMentionItems: () => ({ mentionItems: ref([]) }) }));
 
 const doc = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -37,10 +39,17 @@ describe("QuestColumn", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mocks.updateQuest.mockReset();
+    mocks.toastError.mockReset();
     mocks.beats = [];
     mocks.updateQuest.mockResolvedValue(undefined);
   });
   afterEach(() => vi.useRealTimers());
+
+  function expectStanding(wrapper: ReturnType<typeof mountColumn>, status: string, who: string) {
+    const select = wrapper.find<HTMLSelectElement>('select[aria-label="Quest status"]');
+    expect(select.element.selectedOptions[0]?.text).toBe(status);
+    expect(wrapper.text()).toContain(`· ${who}`);
+  }
 
   async function settle() {
     await vi.advanceTimersByTimeAsync(2100);
@@ -52,17 +61,35 @@ describe("QuestColumn", () => {
   // over a members-only one), and otherwise only the union of the shown beats' members.
   it("says where the quest stands and who the shown beats reach", () => {
     mocks.beats = [];
-    expect(mountColumn().text()).toContain("Active · Hidden from players");
+    expectStanding(mountColumn(), "Active", "Hidden from players");
     mocks.beats = [{ id: "b1", visibility: "hidden", audience: "party", audience_members: [] }, { id: "b2", visibility: "hidden", audience: "members", audience_members: ["m1"] }];
-    expect(mountColumn().text()).toContain("Active · Hidden from players");
+    expectStanding(mountColumn(), "Active", "Hidden from players");
     mocks.beats = [{ id: "b1", visibility: "hidden", audience: "party", audience_members: [] }, { id: "b2", visibility: "rumored", audience: "party", audience_members: [] }];
-    expect(mountColumn().text()).toContain("Active · Shown to the whole party");
+    expectStanding(mountColumn(), "Active", "Shown to the whole party");
     mocks.beats = [{ id: "b1", visibility: "revealed", audience: "members", audience_members: ["m1"] }, { id: "b2", visibility: "rumored", audience: "party", audience_members: [] }];
-    expect(mountColumn({ status: "completed" }).text()).toContain("Completed · Shown to the whole party");
+    expectStanding(mountColumn({ status: "completed" }), "Completed", "Shown to the whole party");
     mocks.beats = [{ id: "b1", visibility: "revealed", audience: "members", audience_members: ["m1"] }, { id: "b2", visibility: "hidden", audience: "members", audience_members: ["m2"] }];
-    expect(mountColumn().text()).toContain("Active · Shown to Brannigan");
+    expectStanding(mountColumn(), "Active", "Shown to Brannigan");
     mocks.beats = [{ id: "b1", visibility: "revealed", audience: "members", audience_members: ["m1"] }, { id: "b2", visibility: "revealed", audience: "members", audience_members: ["m2"] }];
-    expect(mountColumn().text()).toContain("Active · Shown to Brannigan and Edda");
+    expectStanding(mountColumn(), "Active", "Shown to Brannigan and Edda");
+  });
+
+  // Fails if the DM cannot end a quest the party let go: the status is chosen in the column and written alone, at once.
+  it("fails a quest from the column, writing only its status", async () => {
+    const wrapper = mountColumn();
+    await wrapper.get('select[aria-label="Quest status"]').setValue("failed");
+    await flushPromises();
+    expect(mocks.updateQuest).toHaveBeenCalledExactlyOnceWith({ id: "quest-1", update: { status: "failed" } });
+  });
+
+  // Fails if a refused write leaves the select showing a status the quest does not have.
+  it("snaps back to the saved status when the write is refused", async () => {
+    mocks.updateQuest.mockRejectedValueOnce(new Error("refused"));
+    const wrapper = mountColumn();
+    await wrapper.get('select[aria-label="Quest status"]').setValue("completed");
+    await flushPromises();
+    expect(mocks.toastError).toHaveBeenCalledOnce();
+    expect(wrapper.get<HTMLSelectElement>('select[aria-label="Quest status"]').element.value).toBe("active");
   });
 
   // Fails if the line players read writes other columns, or does not trim / null an empty line.

@@ -31,6 +31,8 @@ vi.mock("@/composables/quests/useQuestFlow", () => ({
 vi.mock("@/composables/quests/useLootBatchChoice", () => ({ useLootBatchChoice: () => ({ answerFor: async () => ({ cancelled: false }) }) }));
 vi.mock("@/composables/quests/useQuests", () => ({ useQuestObjectives: () => ({ data: ref([{ id: "o1", description: "Find the ledger", status: "pending" }, { id: "o2", description: "Keep trust", status: "pending" }]) }) }));
 vi.mock("@/composables/locations/useLocations", () => ({ useAllLocations: () => ({ data: ref([]) }) }));
+// The Take box reads the threads to know whether an "and also" route already opened one.
+vi.mock("@/composables/quests/useQuestThreads", () => ({ useQuestThreads: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: m.confirm }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
 

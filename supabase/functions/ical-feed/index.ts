@@ -25,7 +25,8 @@
 // A CADENCE (#1213) is one recurring event (RRULE) rather than an event per
 // evening, so it reaches as far ahead as a player scrolls. Every deviation
 // (`session_proposals.replaces_date`) is an EXDATE on the evening it replaced:
-// a cancelled evening drops out, a moved one is its own row's event below.
+// a cancelled evening drops out, a moved one is its own row's event below,
+// and a renamed one ('regular' status) is its own event at the rhythm's time.
 //
 // Still never published: notes on cancelled or past sessions, per-player
 // availability, or anything else a campaign member has not already been shown.
@@ -34,7 +35,7 @@
 // emailed invitation instead (see session-rsvp).
 import { withErrorReporting } from "../_shared/observability/report.ts";
 import { createClient } from "@supabase/supabase-js";
-import { buildSessionFeed, type IcsSeries, type IcsSessionEvent } from "../_shared/ics.ts";
+import { buildSessionFeed, renamedEveningEvent, type IcsSeries, type IcsSessionEvent } from "../_shared/ics.ts";
 import type { CadenceRule } from "../_shared/cadence.ts";
 import { isChildAccount } from "../_shared/accountGate.ts";
 
@@ -47,7 +48,7 @@ interface SessionRow {
   proposed_date: string;
   proposed_time: string | null;
   duration_minutes: number;
-  status: "proposed" | "confirmed";
+  status: "proposed" | "confirmed" | "regular";
   updated_at: string;
 }
 
@@ -110,14 +111,14 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     return new Response("Not Found", { status: 404 });
   }
 
-  // Confirmed and proposed, future only (today inclusive). Cancelled is
+  // Confirmed, proposed and renamed regular evenings, future only (today inclusive). Cancelled is
   // excluded by the filter, not by an afterthought — see the header note.
   const todayIso = new Date().toISOString().slice(0, 10);
   const { data: sessions, error: sessErr } = await supabase
     .from("session_proposals")
     .select("id, title, notes, proposed_date, proposed_time, duration_minutes, status, updated_at")
     .eq("campaign_id", campaign.id)
-    .in("status", ["confirmed", "proposed"])
+    .in("status", ["confirmed", "proposed", "regular"])
     .gte("proposed_date", todayIso)
     .order("proposed_date", { ascending: true });
 
@@ -170,16 +171,6 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     return new Response(null, { status: 304, headers: { ETag: etag, "Last-Modified": lastModified } });
   }
 
-  const events: IcsSessionEvent[] = rows.map((s) => ({
-    id: s.id,
-    title: s.title,
-    notes: s.notes,
-    date: s.proposed_date,
-    time: s.proposed_time,
-    durationMinutes: s.duration_minutes,
-    status: s.status,
-  }));
-
   const series: IcsSeries | null = cadence
     ? {
       id: cadence.id,
@@ -190,6 +181,22 @@ Deno.serve(withErrorReporting(async (req: Request) => {
       exdates,
     }
     : null;
+
+  const events: IcsSessionEvent[] = rows.flatMap((s): IcsSessionEvent[] => {
+    if (s.status === "regular") {
+      const renamed = series ? renamedEveningEvent(s, series) : null;
+      return renamed ? [renamed] : [];
+    }
+    return [{
+      id: s.id,
+      title: s.title,
+      notes: s.notes,
+      date: s.proposed_date,
+      time: s.proposed_time,
+      durationMinutes: s.duration_minutes,
+      status: s.status,
+    }];
+  });
 
   const body = buildSessionFeed({
     campaignName: campaign.name,

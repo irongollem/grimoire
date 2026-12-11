@@ -131,6 +131,8 @@ export function threadStandings(input: {
 export type RouteTakeState =
   | { kind: "here"; ways: string[][] }
   | { kind: "ahead"; ways: string[][] }
+  /** An "and also" route off a beat the party has already left: taking it opens its thread and fills nothing in. */
+  | { kind: "open" }
   | { kind: "past"; reason: string };
 
 /**
@@ -139,14 +141,23 @@ export type RouteTakeState =
  * filled in, by the way the DM names when there are several), or nothing when
  * it is behind or cut off. Never offered backwards.
  */
-export function routeTakeState(input: { edge: RouteEnds; edges: readonly RouteEnds[]; standing: ThreadStanding }): RouteTakeState {
-  const { edge, edges, standing } = input;
+export function routeTakeState(input: {
+  edge: RouteEnds & Pick<QuestBeatEdge, "route_kind">;
+  edges: readonly RouteEnds[];
+  standing: ThreadStanding;
+  /** A thread was opened by this route. Its arrival is that thread's, so the standing alone cannot tell. */
+  opened: boolean;
+}): RouteTakeState {
+  const { edge, edges, standing, opened } = input;
+  if (edge.route_kind === "parallel" && opened) return { kind: "past", reason: "Already taken: it opened a thread" };
   if (standing.reachedBeatIds.has(edge.target_beat_id)) return { kind: "past", reason: "Already taken" };
   const start = standing.partyBeatId;
   if (start === null) return { kind: "past", reason: "Give the quest an entry beat first" };
   if (start === edge.source_beat_id) return { kind: "here", ways: [[start]] };
   const ways = waysBetween(edges, start, edge.source_beat_id);
   if (ways.length) return { kind: "ahead", ways };
+  // "And also" leaves its source's cursor alone, so leaving the source by a choice does not close it.
+  if (edge.route_kind === "parallel" && standing.reachedBeatIds.has(edge.source_beat_id)) return { kind: "open" };
   return standing.reachedBeatIds.has(edge.source_beat_id)
     ? { kind: "past", reason: "The party is past this route; use Undo to go back" }
     : { kind: "past", reason: "Cut off by an earlier choice" };

@@ -662,6 +662,7 @@ export type DocumentImportBase = Omit<
 };
 // Column notes: `source_paths` are storage paths under `{userId}/` in `import-documents`, in page order;
 // `own_writing` means the DM wrote this themselves, so the import keeps their words rather than rewriting them;
+// `for_quest` means it was pasted into the create-quest flow, so the extraction returns the page as one quest;
 // `imported_counts` (on each variant below) maps kind to how many rows that step imported.
 
 /** An import an AI pass reads (`pdf`, `images`, `text`): `extracted` is the model's output. */

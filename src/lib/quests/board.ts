@@ -192,7 +192,7 @@ export interface QuestBoardEnding {
  *  inputs, reduced on the server so one request carries them all. */
 export interface QuestBoardPayload {
   beats: QuestBoardBeat[];
-  edges: Pick<QuestBeatEdge, "source_beat_id" | "target_beat_id">[];
+  edges: Pick<QuestBeatEdge, "source_beat_id" | "target_beat_id" | "route_kind">[];
   attachments: QuestBoardAttachment[];
   runtime: Pick<QuestRuntimeState, "quest_id" | "thread_id" | "current_beat_id" | "status">[];
   threads: Pick<QuestThread, "id" | "quest_id" | "label" | "status" | "created_at">[];

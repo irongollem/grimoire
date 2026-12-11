@@ -46,22 +46,23 @@
           @keydown.right.prevent="width = clampDrawerWidth(width - 1)"
         />
         <!-- The tab hangs off the drawer's left edge and moves with it. The only way to
-             open wide at lg and up; between md and lg a plain button does the same. -->
+             open wide at lg and up; between md and lg a plain button does the same. Folded, it
+             names what is behind it, spine-wise, so the wide part cannot be forgotten. -->
         <button
           v-if="canOpenWide"
           type="button"
-          class="quest-drawer-tab absolute top-5 right-full z-30 hidden cursor-pointer flex-col items-center justify-center gap-2 text-foreground lg:flex"
+          class="quest-drawer-tab absolute top-5 right-full z-30 hidden cursor-pointer flex-col items-center gap-2 py-3 text-foreground lg:flex"
           :aria-expanded="open"
-          :aria-label="open ? 'Fold back' : 'Open wide'"
+          :aria-label="toggleLabel"
           @click="open = !open"
         >
-          <span class="h-6 w-2 bg-[radial-gradient(circle,var(--muted-foreground)_1.1px,transparent_1.4px)] bg-size-[4.5px_4.5px]" aria-hidden="true" />
-          <component :is="open ? IconChevronRight : IconChevronLeft" class="size-4" aria-hidden="true" />
+          <component :is="open ? IconChevronRight : IconChevronLeft" class="size-4 shrink-0" aria-hidden="true" />
+          <span class="quest-drawer-tab-text text-label font-semibold" aria-hidden="true">{{ toggleLabel }}</span>
         </button>
         <AppButton
           v-if="canOpenWide"
           :icon="open ? IconChevronRight : IconChevronLeft"
-          :label="open ? 'Fold back' : 'Open wide'"
+          :label="toggleLabel"
           size="xs"
           variant="subtle"
           class="m-3 mb-0 self-end lg:hidden"
@@ -92,7 +93,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { onClickOutside, useElementBounding } from "@vueuse/core";
 import { useQuestsUiStore } from "@/stores/ui/quests";
-import { clampDrawerWidth, DRAWER_MAX_REM, DRAWER_MIN_REM } from "@/lib/quests/drawer";
+import { clampDrawerWidth, DRAWER_MAX_REM, DRAWER_MIN_REM, wideHint } from "@/lib/quests/drawer";
 import { questLinkHref } from "@/lib/quests/navigation";
 import { canAnimate, whenSettled } from "@/lib/motion";
 import { IconChevronLeft, IconChevronRight } from "@/lib/icons";
@@ -126,6 +127,7 @@ const belowMd = useBelow("md");
 
 const canOpenWide = computed(() => mode !== "route");
 const wideShown = computed(() => open.value && canOpenWide.value);
+const toggleLabel = computed(() => (open.value ? "Fold back" : wideHint(mode === "beat" ? "beat" : "quest")));
 
 const width = useQuestsUiStore().drawerWidthFor(questId);
 
@@ -206,13 +208,21 @@ watch(wideShown, async (shown, _was, onCleanup) => {
 /* The design's tab (frame 10): a card-coloured flap on the drawer's left edge.
    No AppButton variant has this shape, and it is a one-off, so it is drawn here. */
 .quest-drawer-tab {
-  width: 1.75rem;
-  height: 5.5rem;
-  padding: 0;
+  width: 2rem;
+  padding-inline: 0;
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-right: 0;
   border-radius: 0.45rem 0 0 0.45rem;
+}
+.quest-drawer-tab:hover {
+  background: var(--color-muted);
+}
+/* Read bottom to top, like a book's spine on a shelf. */
+.quest-drawer-tab-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
 }
 .quest-drawer-tab:focus-visible {
   outline: 2px solid var(--color-primary);

@@ -3,8 +3,8 @@ title: Regular evenings and absences
 section: Running the Table
 section_order: 1
 order: 9
-summary: Set a weekly or monthly rhythm once, move or cancel a single evening, let players say they can't make it, and put the schedule in everyone's calendar app.
-keywords: schedule, scheduling, regular evening, rhythm, cadence, weekly, monthly, every other week, recurring, repeat, move session, cancel session, reschedule, propose date, availability, rsvp, can't make it, absent, absence, calendar, ical, ics, subscribe, feed, next session
+summary: Set a weekly or monthly rhythm once, rename, move or cancel a single evening, let players say they can't make it, and put the schedule in everyone's calendar app.
+keywords: schedule, scheduling, rename session, session name, regular evening, rhythm, cadence, weekly, monthly, every other week, recurring, repeat, move session, cancel session, reschedule, propose date, availability, rsvp, can't make it, absent, absence, calendar, ical, ics, subscribe, feed, next session
 ---
 
 If your table plays on a rhythm ("every other Thursday", "the first Saturday of the month"), you do not have to propose each date and wait for answers. Set the rhythm once. Grimoire then only asks the table when an evening *changes*.
@@ -29,6 +29,12 @@ If you change the rhythm later, the new one starts from today, so evenings you h
 
 Regular evenings are not emailed and send no reminder. They simply appear as planned. Email is kept for planning changes, and the repeating event in each player's own calendar does the reminding.
 
+## Renaming one evening
+
+Every regular evening carries the rhythm's title. To give one evening a name of its own, such as "The Heist", press the pencil beside it under **Upcoming Sessions**, type the name and press **Save name**. The other evenings keep the rhythm's title.
+
+The evening stays a regular one: same time, still marked **Regular**, and players still tell you if they can't make it. Nobody is emailed; the new name shows in the app and in everyone's calendar. To go back to the rhythm's title, open the pencil again, empty the name and save.
+
 ## Moving or cancelling one evening
 
 Regular evenings are listed under **Upcoming Sessions**, each marked **Regular**. Two buttons deal with a single evening:
@@ -36,7 +42,9 @@ Regular evenings are listed under **Upcoming Sessions**, each marked **Regular**
 - **Move** opens a date and time picker headed "Move ... to:". Press **Move evening**. Grimoire sends your players the ordinary proposal email with its yes and no answer, and an announcement in the app. The moved evening reads "Moved from ..." and is a suggestion until you press **Confirm** on it, like any proposed date.
 - **Cancel evening** removes that one evening. Players get an announcement and the evening leaves their calendar. Nothing is asked of them.
 
-Cancelled evenings are listed under **Cancelled**. Press **Restore** to bring the regular evening back. Removing a move with the bin does the same: the regular evening is back.
+A renamed evening keeps its name when you move or cancel it.
+
+Cancelled evenings are listed under **Cancelled**. Press **Restore** to bring the regular evening back. Removing a move with the bin does the same: the regular evening is back, under its own name if it had one.
 
 To add an extra evening outside the rhythm, use **Add Proposed Date** and **Add Date**, as for any one-off session.
 

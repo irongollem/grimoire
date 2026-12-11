@@ -219,6 +219,8 @@ export interface CreateDocumentImportInput {
   /** The DM wrote the source themselves: the extraction keeps their prose word
    *  for word instead of putting scenes in other words. Omit for false. */
   ownWriting?: boolean;
+  /** Staged from the create-quest flow: the extraction returns the page as one quest. Omit for false. */
+  forQuest?: boolean;
   /** The pasted source markdown, required when `sourceKind === "text"` and
    *  ignored otherwise. */
   sourceText?: string;
@@ -276,6 +278,7 @@ export function useCreateDocumentImport() {
             page_count: input.pageCount,
             rights_attested_at: new Date().toISOString(),
             own_writing: input.ownWriting === true,
+            for_quest: input.forQuest === true,
             user_id: user.id,
           })
           .select()

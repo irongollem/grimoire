@@ -6,6 +6,8 @@ import {
   daysUntil,
   myRsvp,
   pickNextSession,
+  renameWrite,
+  restoreUpdate,
   rsvpTally,
   scheduledEvenings,
   sessionTimeRange,
@@ -128,5 +130,52 @@ describe("rsvp", () => {
     expect(myRsvp(rows, "b", "u2")).toBe(true);
     expect(myRsvp(rows, "a", "u3")).toBeNull();
     expect(myRsvp(rows, "a", undefined)).toBeNull();
+  });
+});
+
+describe("a renamed regular evening (status 'regular', 9 Dec 2026)", () => {
+  const renamed = { ...p("r", "2026-11-26", "regular", "2026-11-26"), title: "The Heist" };
+
+  it("stays a regular evening, answered by absences, under its own name", () => {
+    const evenings = scheduledEvenings(thursdays, [renamed], "2026-11-16", null, 3);
+    // Proposal stays null: the Hearth reads a null proposal as "absences, not RSVPs".
+    expect(evenings[1]).toMatchObject({ date: "2026-11-26", status: "regular", title: "The Heist", proposal: null, renamedBy: renamed });
+    // The rename touches its own evening only; the rest keep the rhythm's title.
+    expect(evenings.map((e) => e.title)).toEqual(["Session", "The Heist", "Session"]);
+  });
+
+  it("shows nowhere once the rhythm has dropped its evening", () => {
+    const orphan = { ...p("o", "2026-11-27", "regular", "2026-11-27"), title: "Lost" };
+    expect(scheduledEvenings(thursdays, [orphan], "2026-11-16", "2026-11-30").map((e) => e.title)).toEqual(["Session", "Session"]);
+  });
+
+  const plain = scheduledEvenings(thursdays, [], "2026-11-26", "2026-11-26")[0];
+  const named = scheduledEvenings(thursdays, [renamed], "2026-11-26", "2026-11-26")[0];
+
+  it.each([
+    ["a new name on a plain evening creates the row", plain, "  The Heist ", { kind: "create", title: "The Heist" }],
+    ["an empty name on a plain evening writes nothing", plain, "  ", { kind: "none" }],
+    ["the rhythm's own title on a plain evening writes nothing", plain, "Session", { kind: "none" }],
+    ["a new name on a renamed evening updates its row", named, "The Getaway", { kind: "update", id: "r", title: "The Getaway" }],
+    ["the same name again writes nothing", named, "The Heist", { kind: "none" }],
+    ["clearing a renamed evening deletes its row", named, "", { kind: "delete", id: "r" }],
+    // app convention: a stored copy of the rhythm's title would pin it against the next change of the rhythm.
+    ["the rhythm's title on a renamed evening deletes its row", named, "Session", { kind: "delete", id: "r" }],
+  ])("%s", (_name, evening, title, expected) => {
+    expect(renameWrite(evening, title, thursdays)).toEqual(expected);
+  });
+
+  it("restoring a moved evening that kept the rhythm's title deletes the row", () => {
+    expect(restoreUpdate({ ...p("m", "2026-11-28", "cancelled", "2026-11-26"), title: "Session" }, thursdays)).toBeNull();
+  });
+
+  it("restoring a moved evening with a name of its own keeps it as that evening's rename", () => {
+    const moved = { ...p("m", "2026-11-28", "cancelled", "2026-11-26"), title: "The Heist" };
+    expect(restoreUpdate(moved, thursdays)).toEqual({
+      status: "regular",
+      proposed_date: "2026-11-26",
+      proposed_time: "19:30:00",
+      duration_minutes: 240,
+    });
   });
 });

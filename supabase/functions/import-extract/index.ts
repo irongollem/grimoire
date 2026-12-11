@@ -451,6 +451,7 @@ interface ImportRow {
   display_name: string | null;
   status: string;
   own_writing: boolean;
+  for_quest: boolean;
 }
 
 interface ImportCampaign extends BaseCampaign {
@@ -482,7 +483,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // name someone else's staging row.
   const { data: importData, error: importError } = await admin
     .from("document_imports")
-    .select("id, campaign_id, source_kind, source_paths, source_text, page_count, display_name, status, own_writing")
+    .select("id, campaign_id, source_kind, source_paths, source_text, page_count, display_name, status, own_writing, for_quest")
     .eq("id", documentImportId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -621,6 +622,7 @@ serve(serveUser(async ({ user, req, report }) => {
     sourceText: sourceText ?? null,
     pageCount: actualPageCount,
     ownWriting: importRow.own_writing,
+    forQuest: importRow.for_quest,
     textGuidance: TEXT_SOURCE_GUIDANCE,
   });
   const system = promptRow.content + DOCUMENT_INJECTION_GUARD;
