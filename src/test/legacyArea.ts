@@ -1,7 +1,7 @@
 // Test-only: builds a map the way the retired round brush stored it (`layers.area`, a coverage mask per cell), so the
 // converter and the outline trace can be tested against real old data. Nothing in the app writes this any more.
 
-import { AREA_RES, decodeMask, type AreaCell, type Disc } from "@/cartographer/area";
+import { AREA_RES, decodeMask, type AreaCell, type Disc } from "@/cartographer/public/lib/area";
 import { cellKey, emptyLayers, type CellKey, type DungeonMapLayers, type FloorCell, type PackRef } from "@/types/dungeonMap.types";
 
 export type Legacy = DungeonMapLayers & { area: Record<CellKey, AreaCell> };

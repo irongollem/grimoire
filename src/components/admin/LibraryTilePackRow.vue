@@ -101,12 +101,12 @@
 import { ref, computed, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconGlobe, IconArchive, IconDelete, IconChevronUp, IconChevronDown, IconGenerate, IconEdit } from "@/lib/icons";
-import { describeLibraryPackError, useLibraryTilePacks } from "@/composables/cartographer/useLibraryTilePacks";
+import { describeLibraryPackError, useLibraryTilePacks } from "@/cartographer/public/composables/useLibraryTilePacks";
 import { useConfirm } from "@/composables/useConfirm";
-import { coverageCounts } from "@/cartographer/packCoverage";
+import { coverageCounts } from "@/cartographer/public/lib/packCoverage";
 import LibraryTilePackEditor from "./LibraryTilePackEditor.vue";
 import LibraryTilePackRunProgress from "./LibraryTilePackRunProgress.vue";
-import type { LibraryTilePack, TilePackGenerationJob, TilePackGenerationRun } from "@/cartographer/userPack.types";
+import type { LibraryTilePack, TilePackGenerationJob, TilePackGenerationRun } from "@/cartographer/public/lib/userPack.types";
 
 type RunWithJobs = TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] };
 

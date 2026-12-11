@@ -110,12 +110,12 @@ import {
   describeLibraryPackError,
   libraryTileUrl,
   useLibraryTilePacks,
-} from "@/composables/cartographer/useLibraryTilePacks";
-import { useTilePacks } from "@/composables/cartographer/useTilePacks";
-import { packCoverage, type SlotCoverage } from "@/cartographer/packCoverage";
-import { categoryLabel } from "@/cartographer/packSchema";
-import { rotationFor } from "@/cartographer/authoringPlan";
-import type { LibraryTilePack } from "@/cartographer/userPack.types";
+} from "@/cartographer/public/composables/useLibraryTilePacks";
+import { useTilePacks } from "@/cartographer/public/composables/useTilePacks";
+import { packCoverage, type SlotCoverage } from "@/cartographer/public/lib/packCoverage";
+import { categoryLabel } from "@/cartographer/public/lib/packSchema";
+import { rotationFor } from "@/cartographer/public/lib/authoringPlan";
+import type { LibraryTilePack } from "@/cartographer/public/lib/userPack.types";
 
 const props = defineProps<{ pack: LibraryTilePack }>();
 

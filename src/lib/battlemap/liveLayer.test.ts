@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { isReactive, reactive } from "vue";
 import { boostMask, currentMapLive, flameNoise, groupsIn, hasMotion, lightBoost, lightRadiusScale, lightsIn, overlayFrame, spritesIn, swayAngle } from "./liveLayer";
-import { FLICKER_REACH, PULSE_REACH } from "@/cartographer/lights";
+import { FLICKER_REACH, PULSE_REACH } from "@/cartographer/public/lib/lights";
 import type { MapLive, MapLiveLight, MapLiveSprite, MotionOverlay } from "@/types/mapLive.types";
 
 const base: MotionOverlay = { url: "u", cells: 4, drift: [0.5, -0.25], alpha: 0.6 };

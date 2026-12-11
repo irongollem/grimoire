@@ -1,4 +1,4 @@
-import { useCreateDungeonMap } from "@/composables/cartographer/useDungeonMaps";
+import { useCreateDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
 import { useCreateLocation, useUpdateLocation } from "@/composables/locations/useLocations";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { storePicture } from "@/lib/mapImport/storePicture";

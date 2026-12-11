@@ -100,6 +100,21 @@ module.exports = {
       },
     },
     {
+      name: "slice-lib-no-upper-layers",
+      severity: "error",
+      comment:
+        "Inside a slice (#1327), lib/ (and public/lib/) is pure logic below the slice's composables, components, views and store, and below the app's composables and stores, as src/lib is.",
+      from: { path: `^src/(${SLICES})/(public/)?lib/` },
+      to: { path: ["^src/$1/(public/)?(composables|components|views|stores)/", "^src/(composables|stores)/"] },
+    },
+    {
+      name: "slice-stores-no-composables",
+      severity: "error",
+      comment: "A slice's UI store sits below composables, as every store does (#1327).",
+      from: { path: `^src/(${SLICES})/stores/` },
+      to: { path: ["^src/$1/(public/)?composables/", "^src/composables/"] },
+    },
+    {
       name: "slice-boundary",
       severity: "error",
       comment:

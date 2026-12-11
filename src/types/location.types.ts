@@ -323,7 +323,7 @@ export type GridCalibration = {
    * sits at (`origin_x_pct`, `origin_y_pct`).
    *
    * Exists because a baked map image is not a 1:1 crop of the authored map:
-   * `src/cartographer/bake.ts` pads the painted bounding box by
+   * `src/cartographer/public/lib/bake.ts` pads the painted bounding box by
    * `DEFAULT_BAKE_PADDING_CELLS` (3) cells on every side, so image cell (0,0)
    * is that *padded* corner, not the map's own (0,0) — it is map cell
    * `(minX - padding, minY - padding)`. Without this offset, anything that

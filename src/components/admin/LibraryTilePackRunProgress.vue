@@ -135,13 +135,13 @@ import BannerLoader from "@/components/brand/BannerLoader.vue";
 import { computed, ref, type Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconCheck, IconWarning, IconClose, IconRefresh, IconCircle } from "@/lib/icons";
-import { useTilePacks } from "@/composables/cartographer/useTilePacks";
-import { libraryPackObjectPath } from "@/composables/cartographer/useLibraryTilePacks";
+import { useTilePacks } from "@/cartographer/public/composables/useTilePacks";
+import { libraryPackObjectPath } from "@/cartographer/public/composables/useLibraryTilePacks";
 import { getPublicUrl } from "@/lib/storage";
-import { slotRelativePath } from "@/cartographer/authoringPlan";
-import { attemptsRemaining } from "@/cartographer/generationBudget";
-import { isStalled, retryReason } from "@/cartographer/generationLiveness";
-import type { LibraryTilePack, TilePackGenerationJob, TilePackGenerationRun } from "@/cartographer/userPack.types";
+import { slotRelativePath } from "@/cartographer/public/lib/authoringPlan";
+import { attemptsRemaining } from "@/cartographer/public/lib/generationBudget";
+import { isStalled, retryReason } from "@/cartographer/public/lib/generationLiveness";
+import type { LibraryTilePack, TilePackGenerationJob, TilePackGenerationRun } from "@/cartographer/public/lib/userPack.types";
 
 type RunWithJobs = TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] };
 

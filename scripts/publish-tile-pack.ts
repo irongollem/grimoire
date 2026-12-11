@@ -35,8 +35,8 @@ import { IMMUTABLE_CACHE_CONTROL, r2ConfigFrom, r2ObjectKey } from "../supabase/
 import { markGeneratedImage } from "../supabase/functions/_shared/provenance/mark.ts";
 import type { AiProvenance } from "../supabase/functions/_shared/provenance/types.ts";
 import { webpDimensions } from "../supabase/functions/_shared/tilePackGeneration.ts";
-import { hasCompleteArt } from "../src/cartographer/packCoverage.ts";
-import { BASE_TILE_SIZE, type TilePackManifest } from "../src/cartographer/packSchema.ts";
+import { hasCompleteArt } from "../src/cartographer/public/lib/packCoverage.ts";
+import { BASE_TILE_SIZE, type TilePackManifest } from "../src/cartographer/public/lib/packSchema.ts";
 import { isLoopback } from "./lib/dev-stack.ts";
 import { createServiceClient, requireEnv } from "./lib/seed-helpers.ts";
 import { SIDECAR_FILE, buildManifest, parsePackSidecar, type TileFile } from "./lib/tile-pack-publish.ts";

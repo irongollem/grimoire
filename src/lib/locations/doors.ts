@@ -13,8 +13,8 @@ import { isGridEdgeKey } from "@/types/locationDoor.types";
 import type { DoorKind, DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
 import { IconArch, IconDoor, IconPortal, IconShaft, IconStairs } from "@/lib/icons";
 import type { AppIcon } from "@/lib/icons";
-import { canonicaliseEdge } from "@/cartographer/edges";
-import { detectHoveredEdge } from "@/cartographer/edgeHover";
+import { canonicaliseEdge } from "@/cartographer/public/lib/edges";
+import { detectHoveredEdge } from "@/cartographer/public/lib/edgeHover";
 import { cellAtImageFraction, cellRectInImageFractions } from "@/lib/locations/gridCalibration";
 import { cellKey, parseCellKey, type CellKey } from "@/types/dungeonMap.types";
 import type { GridCalibration } from "@/types/location.types";
@@ -260,7 +260,7 @@ export interface EdgeEndpoints {
  * cases, the same four `resolveDoorEndpoints`' tests cover:
  *
  * - Both sides traced → the edge's *owner* cell (`canonicaliseEdge`'s NW
- *   convention — the same cell `deriveWays` in `cartographer/structure.ts`
+ *   convention — the same cell `deriveWays` in `cartographer/public/lib/structure.ts`
  *   calls `fromKey`) is `from`, the neighbour is `to`. Deterministic and
  *   stable across a re-derivation, so an existing door's direction (which
  *   matters for `is_one_way`) never flips just because both sides happen to
@@ -403,7 +403,7 @@ function keepAuthoredDirection(derived: EdgeEndpoints | null, currentFrom: strin
 // "Forced on the edge of a room" — hovering the plan snaps to the nearest
 // cell edge, the same outer-25%-of-a-cell band the Cartographer's own wall
 // and door tools use (`useMapCanvasEditor.ts`'s `EDGE_HOVER_THRESHOLD`,
-// `detectHoveredEdge` in `cartographer/edgeHover.ts`) — reused rather than
+// `detectHoveredEdge` in `cartographer/public/lib/edgeHover.ts`) — reused rather than
 // reinvented so the two editors agree on how close is close enough.
 
 /** Fraction of a cell's own size within which a point snaps to that cell's

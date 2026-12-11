@@ -4,7 +4,7 @@ This is the bundled starter pack for [Cartographer](../../../../context/features
 
 ## Status: Asset generation pending
 
-The manifest declares the full M1+M2 slot list, but the actual WebP files are not yet committed. The pack loader (`src/cartographer/packLoader.ts`) falls back to **procedural placeholder tiles** for any slot whose `.webp` fails to load, so Cartographer works end-to-end before assets land.
+The manifest declares the full M1+M2 slot list, but the actual WebP files are not yet committed. The pack loader (`src/cartographer/public/lib/packLoader.ts`) falls back to **procedural placeholder tiles** for any slot whose `.webp` fails to load, so Cartographer works end-to-end before assets land.
 
 Once the AI generation pipeline produces real assets, drop them into the matching folders below — no code change needed.
 
@@ -96,4 +96,4 @@ Sparse coverage, transparent where there is no debris. Dark grey palette.
 
 ## Validation
 
-The validator (`src/cartographer/validatePack.ts`) checks this pack on load. Open the editor and check the status bar / console for any reported missing slots.
+The validator (`src/cartographer/public/lib/validatePack.ts`) checks this pack on load. Open the editor and check the status bar / console for any reported missing slots.

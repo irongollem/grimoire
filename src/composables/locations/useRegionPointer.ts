@@ -36,7 +36,7 @@ import {
 } from "@/lib/map/gestures/pen";
 import { nearestEdge, nearestVertex, snapPoint, templateCells, templateRing, type TraceTool } from "@/lib/locations/polygon";
 import { lassoRing, regionLoops, strokeZoneShape, type ZoneShape } from "@/lib/locations/zoneBrush";
-import type { Disc } from "@/cartographer/area";
+import type { Disc } from "@/cartographer/public/lib/area";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint, LocationMapRegion } from "@/types/locationMapRegion.types";
 

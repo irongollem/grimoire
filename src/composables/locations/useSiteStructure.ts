@@ -20,7 +20,7 @@ import type { Ref } from "vue";
 import { useLocations } from "@/composables/locations/useLocations";
 import { useLocationMapRegions } from "@/composables/locations/useLocationMapRegions";
 import { useSiteDoors } from "@/composables/locations/useSiteDoors";
-import { useDungeonMap } from "@/composables/cartographer/useDungeonMaps";
+import { useDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
 import { useSitePrepared } from "@/composables/locations/useSitePrepared";
 import { bindableSpaces } from "@/lib/locations/tiers";
 import { publishStaleness, siteReadiness, structureFromSite } from "@/lib/locations/siteReadiness";

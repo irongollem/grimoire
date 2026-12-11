@@ -1,7 +1,7 @@
 // What a Zoning line says (#1125 frames 18-19). Expected words come from the frames' captions:
 // "found", "found · renamed", "bound", "terrain · difficult"; an unnamed room reads "Room N".
 import { describe, expect, it } from "vitest";
-import type { DerivedSpace } from "@/cartographer/structure.types";
+import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
 import type { ZoningEntry } from "@/lib/locations/foundRooms";
 import { entryId, foundRegionOf, foundSpaceKey, roomTitle, zoningState } from "@/lib/locations/zoningRows";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";

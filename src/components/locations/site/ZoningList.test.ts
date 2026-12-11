@@ -2,7 +2,7 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ZoningList from "./ZoningList.vue";
-import type { DerivedSpace } from "@/cartographer/structure.types";
+import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
 import type { ZoningEntry } from "@/lib/locations/foundRooms";
 import type { BindableSpace, LocationMapRegion } from "@/types/locationMapRegion.types";
 import type { QuestConsequence } from "@/types/quest.types";

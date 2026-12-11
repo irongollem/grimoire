@@ -1,9 +1,9 @@
 import { serve } from "std/http/server.ts";
 import { createClient, type User } from "@supabase/supabase-js";
-import { createDraftManifest, createGenerationPlan, enumerateSchemaSlots, rotationFor, slotId, slotRelativePath, type GenerationAttempt, type GenerationJob, type GenerationPlan, type ImageGenerationQuality, type PackArtBible } from "../../../src/cartographer/authoringPlan.ts";
-import { validatePack } from "../../../src/cartographer/validatePack.ts";
-import { coverageCounts, hasCompleteArt, undrawnSlotIds } from "../../../src/cartographer/packCoverage.ts";
-import { TILE_PACK_SCHEMA, type TilePackManifest } from "../../../src/cartographer/packSchema.ts";
+import { createDraftManifest, createGenerationPlan, enumerateSchemaSlots, rotationFor, slotId, slotRelativePath, type GenerationAttempt, type GenerationJob, type GenerationPlan, type ImageGenerationQuality, type PackArtBible } from "../../../src/cartographer/public/lib/authoringPlan.ts";
+import { validatePack } from "../../../src/cartographer/public/lib/validatePack.ts";
+import { coverageCounts, hasCompleteArt, undrawnSlotIds } from "../../../src/cartographer/public/lib/packCoverage.ts";
+import { TILE_PACK_SCHEMA, type TilePackManifest } from "../../../src/cartographer/public/lib/packSchema.ts";
 import { isUserPro } from "../_shared/plan.ts";
 import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
 import { generateImage } from "../_shared/imageGen.ts";
@@ -20,8 +20,8 @@ import { loadAiCampaign, type BaseCampaign } from "../_shared/pipeline/aiCampaig
 import { withCreditHold } from "../_shared/pipeline/creditHold.ts";
 import { generationRefusal } from "../_shared/accountGate.ts";
 import { tilePackModel, tilePackSlug, webpDimensions } from "../_shared/tilePackGeneration.ts";
-import { attemptCharge, attemptsRemaining, canAttempt } from "../../../src/cartographer/generationBudget.ts";
-import { isStalled, stalledBefore } from "../../../src/cartographer/generationLiveness.ts";
+import { attemptCharge, attemptsRemaining, canAttempt } from "../../../src/cartographer/public/lib/generationBudget.ts";
+import { isStalled, stalledBefore } from "../../../src/cartographer/public/lib/generationLiveness.ts";
 import { chunk, listAllFilePaths, type StorageEntry } from "../_shared/storage-purge.ts";
 import { fetchProviderConfigs } from "../_shared/provider-config.ts";
 import { base64FromBytes as encodeBase64 } from "../_shared/base64.ts";

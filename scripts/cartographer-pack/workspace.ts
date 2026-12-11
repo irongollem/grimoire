@@ -8,7 +8,7 @@ import {
   WALL_BAND_RATIO,
   type PackCategory,
   type TilePackManifest,
-} from "../../src/cartographer/packSchema.ts";
+} from "../../src/cartographer/public/lib/packSchema.ts";
 import {
   createDraftManifest,
   createGenerationPlan,
@@ -21,7 +21,7 @@ import {
   type GenerationJob,
   type GenerationPlan,
   type PackArtBible,
-} from "../../src/cartographer/authoringPlan.ts";
+} from "../../src/cartographer/public/lib/authoringPlan.ts";
 
 export const MANIFEST_FILE = "manifest.draft.json";
 export const PLAN_FILE = "generation-plan.json";
@@ -87,7 +87,7 @@ function stairRotation(side: string | undefined): number {
   }
 }
 
-/** Mirror of `squashesOntoBand` in src/cartographer/normalizeGeneratedTile.ts,
+/** Mirror of `squashesOntoBand` in src/cartographer/lib/normalizeGeneratedTile.ts,
  *  which cannot be imported here (it pulls the `@/` alias and browser APIs). */
 function squashesOntoBand(category: PackCategory, footprint: GenerationJob["mechanics"]["footprint"]): boolean {
   if (category === "doorLeaf" || category === "curbH" || category === "curbV") return false;

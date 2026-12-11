@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { projectGround } from "@/cartographer/groundRegions";
-import { deriveStructure } from "@/cartographer/structure";
-import { collectOcclusion } from "@/cartographer/mapOcclusion";
-import { latticeWalls, angledWalls } from "@/cartographer/wallGraph";
+import { projectGround } from "@/cartographer/public/lib/groundRegions";
+import { deriveStructure } from "@/cartographer/public/lib/structure";
+import { collectOcclusion } from "@/cartographer/public/lib/mapOcclusion";
+import { latticeWalls, angledWalls } from "@/cartographer/public/lib/wallGraph";
 import type { DungeonMap } from "@/types/dungeonMap.types";
 import {
   buildShowcaseLayers,

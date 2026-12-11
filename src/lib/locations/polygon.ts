@@ -26,7 +26,7 @@ import type { GridPoint } from "@/types/locationMapRegion.types";
 import type { CellKey } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
 import { cellsForTemplate } from "@/lib/map/gestures/template";
-import { canonicalCells } from "@/cartographer/cellSignature";
+import { canonicalCells } from "@/cartographer/public/lib/cellSignature";
 
 export type TraceTool = "paint" | "pen" | "template" | "lasso";
 export type TemplateShape = "circle" | "octagon" | "hex";

@@ -7,9 +7,9 @@
 // A region holds ONE ring (no holes, no second loop). A shape that is one piece
 // is stored as that ring; a shape in several pieces is stored as its squares.
 
-import { fitLoop } from "@/cartographer/brushWalls";
-import { groundStrokeLoops } from "@/cartographer/groundRaster";
-import type { Disc } from "@/cartographer/area";
+import { fitLoop } from "@/cartographer/public/lib/brushWalls";
+import { groundStrokeLoops } from "@/cartographer/public/lib/groundRaster";
+import type { Disc } from "@/cartographer/public/lib/area";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import { pointInRing, ringArea } from "@/lib/locations/polygon";

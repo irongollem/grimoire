@@ -44,6 +44,11 @@ const DOM_TEST_FILES = [
   "src/aiTable/public/**/*.{test,spec}.ts",
   "src/scriptorium/public/components/**/*.{test,spec}.ts",
   "src/scriptorium/public/composables/**/*.{test,spec}.ts",
+  "src/cartographer/components/**/*.{test,spec}.ts",
+  "src/cartographer/views/**/*.{test,spec}.ts",
+  "src/cartographer/composables/**/*.{test,spec}.ts",
+  "src/cartographer/public/components/**/*.{test,spec}.ts",
+  "src/cartographer/public/composables/**/*.{test,spec}.ts",
 ];
 
 export default defineConfig({

@@ -19,7 +19,7 @@ const { updateMapStub, createMapStub, updateLocationStub } = vi.hoisted(() => ({
   updateLocationStub: { mutateAsync: vi.fn(async () => ({})) },
 }));
 
-vi.mock("@/composables/cartographer/useDungeonMaps", () => ({
+vi.mock("@/cartographer/public/composables/useDungeonMaps", () => ({
   useCreateDungeonMap: () => createMapStub,
   useUpdateDungeonMap: () => updateMapStub,
 }));

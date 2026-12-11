@@ -4,7 +4,7 @@
  * a point in the file's grid units is a point in the Drawing as it stands. The same facts are also written as the
  * live snapshot, so the battle map has sight and light the moment the map is added, without a bake.
  */
-import { FEET_PER_CELL, MAX_LIGHT_FEET, type TileLight } from "@/cartographer/packSchema";
+import { FEET_PER_CELL, MAX_LIGHT_FEET, type TileLight } from "@/cartographer/public/lib/packSchema";
 import { emptyLayers, type DarknessLevel, type DungeonMapLayers, type PackRef, type WallEdge } from "@/types/dungeonMap.types";
 import { MAP_LIVE_VERSION, type MapLive } from "@/types/mapLive.types";
 import type { GridCalibration } from "@/types/location.types";

@@ -575,7 +575,7 @@ export function useUpdateLocationDrawing() {
  * `grid_calibration` that goes with it. A DM upload/scan passes no
  * calibration (they line the grid up by hand afterward, in `MapGridLineUp`); the standalone
  * Cartographer page's AI styler (epic #884) does, derived from its own
- * fitted input geometry (`src/cartographer/aiStyleInput.ts`'s
+ * fitted input geometry (`src/cartographer/lib/aiStyleInput.ts`'s
  * `styledPictureCalibration`) since the arbitrary location it saves to may
  * have no `source_map_id` relationship to reconcile. Omitting `calibration`
  * leaves the column untouched (a bare `{ map_url }` update) — every other

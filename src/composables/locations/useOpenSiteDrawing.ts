@@ -13,7 +13,7 @@
 // rather than deferred to the first paint stroke — "Start drawing" is a
 // deliberate click, not an incidental one) — named after the site, same as
 // before, so it never sits as "Untitled Map" for the DM to rename.
-import { useCreateDungeonMap } from "@/composables/cartographer/useDungeonMaps";
+import { useCreateDungeonMap } from "@/cartographer/public/composables/useDungeonMaps";
 import { useUpdateLocation } from "@/composables/locations/useLocations";
 import type { Location } from "@/types/location.types";
 
