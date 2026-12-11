@@ -372,6 +372,8 @@ The deeper RPC history and the DM-side site-handoff surface
 
 Route: `/play/inventory` (`PlayerInventoryView.vue`, a header around `CharacterInventory`, `src/components/inventory/CharacterInventory.vue`, which draws the pack). The same component is the DM's Inventory tab on `/party/:id` (`?tab=inventory`, without the party stash, which the Party page shows); `/play/inventory` no longer takes `?memberId=`. The counting (slices, weight, burden bands) is pure code in `src/lib/inventory/pack.ts`; coins and carry capacity are in `useCharacterPurse`. Links to inventory inside the sheet (Loadout, AC breakdown) follow the `INVENTORY_LINK` injection, which the DM page points at its tab.
 
+**Search** (11 Dec 2026): a box above the lists finds a thing in this one pack by name or notes (`matchesText`, the same match as the Party page's Packs search). `visiblePackRows` in `src/lib/inventory/packSearch.ts` decides what stays: each match, every container it sits in (so it shows under its heading), and everything inside a container that matches by name. A section with no match hides; the doll, the purse and every weight keep counting the whole pack. The drag handles hide while searching, because a reorder of only the rows on screen would renumber them over the hidden ones. The query is `characterPackSearch` in `usePartyUiStore`, one for the player's page and the DM's tab alike, with a Clear button.
+
 A full equipment and item management system. Full detail documented separately in `project_player_inventory.md`. Summary:
 
 **Paper doll (equipped items):**

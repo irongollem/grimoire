@@ -76,16 +76,43 @@
       @update-capacity-draft="(v) => { capacityDraft = v }"
     />
 
+    <!-- ═══ SEARCH ═══ -->
+    <div class="flex items-center gap-2">
+      <div class="min-w-0 max-w-80 flex-1">
+        <AppInput
+          v-model="packUi.characterPackSearch"
+          type="search"
+          size="body-xs"
+          :placeholder="`Find in ${packOwner}…`"
+          :aria-label="`Find in ${packOwner}`"
+          autocomplete="off"
+        />
+      </div>
+      <AppButton
+        v-if="packUi.characterPackHasActiveFilters"
+        variant="link"
+        size="inline-xs"
+        label="Clear"
+        @click="packUi.resetCharacterPackFilters()"
+      />
+    </div>
+    <p v-if="nothingMatches" class="text-body text-muted-foreground italic">
+      Nothing in {{ packOwner }} matches “{{ packUi.characterPackSearch.trim() }}”.
+    </p>
+
     <!-- ═══ INVENTORY GRID (containers + stored + stash) ═══ -->
+    <!-- While searching the drag handles go: a reorder of only the rows on screen would renumber them over the hidden ones. -->
+    <div class="space-y-6" :class="{ '[&_.drag-handle]:invisible': searchVisible }">
     <PlayerInventoryGrid
-      :backpack-items="backpackItems"
+      :backpack-items="shown(backpackItems)"
       :backpack-weight="backpackWeight"
-      :belt-items="beltItems"
+      :belt-items="shown(beltItems)"
       :belt-weight="beltWeight"
-      :custom-containers="customContainers"
-      :stored-items="mergedStoredItems"
-      :party-stash="partyStash"
+      :custom-containers="shown(customContainers)"
+      :stored-items="shown(mergedStoredItems)"
+      :party-stash="shown(partyStash)"
       :show-stash="showStash"
+      :searching="searchVisible !== null"
       :party-members="partyMembers ?? []"
       :give-recipients="activeParty ?? []"
       :all-containers="allContainers"
@@ -95,7 +122,7 @@
       :show-container-picker="showContainerPicker"
       :container-picker-search="containerPickerSearch"
       :container-candidates="containerCandidates"
-      :items-in-container="itemsInContainer"
+      :items-in-container="(cid: string) => shown(itemsInContainer(cid))"
       :container-weight="containerWeight"
       :weight-per-unit="invWeightPerUnit"
       @toggle-container-picker="showContainerPicker = !showContainerPicker; containerPickerSearch = ''"
@@ -114,6 +141,7 @@
       @sell-item="openDetailWithSell"
       @reorder="handleReorder"
     />
+    </div>
 
     <p v-if="!showStash" class="text-body text-muted-foreground">
       Party stash · {{ partyStash.length }} {{ partyStash.length === 1 ? "thing" : "things" }}
@@ -192,6 +220,10 @@ import { useGiveInventoryItem } from "@/composables/items/useGiveInventory";
 import { useCharacterPurse } from "@/composables/items/useCharacterPurse";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { uniqueCatalogueMatch } from "@/lib/items/itemCatalogueNames";
+import { visiblePackRows } from "@/lib/inventory/packSearch";
+import { usePartyUiStore } from "@/stores/ui/party";
+import AppInput from "@/components/common/controls/AppInput.vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import { extradimensionalCheck, itemWeightMap, packSlices, packWeights, stashRows } from "@/lib/inventory/pack";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/encumbranceEffects";
@@ -259,6 +291,25 @@ const attunedItems = computed(() => slices.value.attuned);
 const customContainers = computed(() => slices.value.containers);
 const allContainers = customContainers;
 const itemsInContainer = (cid: string) => slices.value.itemsIn(cid);
+
+// ── Search ─────────────────────────────────────────────────────────────────────
+// Narrows only what the lists show: the weights, the doll and the purse keep counting the whole pack.
+const packUi = usePartyUiStore();
+const searchVisible = computed(() => visiblePackRows(inventory.value ?? [], packUi.characterPackSearch));
+function shown(list: PartyInventoryItem[]): PartyInventoryItem[] {
+  const visible = searchVisible.value;
+  return visible ? list.filter((r) => visible.has(r.id)) : list;
+}
+// The player reads "your pack"; the DM on a character's tab reads whose it is.
+const packOwner = computed(() =>
+  auth.isDM && !tableUi.playingAs && member.value ? `${member.value.name}'s pack` : "your pack",
+);
+const nothingMatches = computed(() => {
+  const visible = searchVisible.value;
+  if (!visible) return false;
+  const lists = [slices.value.backpack, slices.value.belt, slices.value.containers, slices.value.stored, showStash ? partyStash.value : []];
+  return !lists.some((list) => list.some((r) => visible.has(r.id)));
+});
 
 const weightMap = computed(() => itemWeightMap(allItems.value));
 const invWeight = (inv: PartyInventoryItem) => inventoryItemWeight(inv, weightMap.value);

@@ -1,4 +1,4 @@
-// Party page filters: the Packs section's search and chips.
+// Party page filters (the Packs section's search and chips), and the search over one character's own pack.
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useStorage } from "@vueuse/core";
@@ -19,6 +19,14 @@ export const usePartyUiStore = defineStore("ui:party", () => {
     packsAttuned.value = false;
     packsMagic.value = false;
     packsCursed.value = false;
+  }
+
+  // One character's Inventory page (the player's /play inventory, and the DM's Inventory tab on the character):
+  // a search over that pack. One query for both, since a person only ever has one of them open.
+  const characterPackSearch = ref("");
+  const characterPackHasActiveFilters = computed(() => characterPackSearch.value.trim() !== "");
+  function resetCharacterPackFilters() {
+    characterPackSearch.value = "";
   }
 
   // What the DM chose to keep from a character (#1292 6e), per campaign and character, on this device only: the
@@ -61,5 +69,5 @@ export const usePartyUiStore = defineStore("ui:party", () => {
     if (changed) newcomerKept.value = next;
   }
 
-  return { newcomerKept, keptGapKeys, keepGaps, pruneKeptGaps, packsSearch, packsAttuned, packsMagic, packsCursed, packsHasActiveFilters, resetPacksFilters };
+  return { newcomerKept, keptGapKeys, keepGaps, pruneKeptGaps, packsSearch, packsAttuned, packsMagic, packsCursed, packsHasActiveFilters, resetPacksFilters, characterPackSearch, characterPackHasActiveFilters, resetCharacterPackFilters };
 });

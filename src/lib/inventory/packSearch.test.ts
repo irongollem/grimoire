@@ -8,6 +8,7 @@ import {
   matchesText,
   rowMatches,
   runPackSearch,
+  visiblePackRows,
   wherePhrase,
   type PackFilters,
   type PackSearchContext,
@@ -217,5 +218,42 @@ describe("runPackSearch", () => {
 
   it("does nothing with no filter", () => {
     expect(runPackSearch(rows, members, none, ctx).active).toBe(false);
+  });
+});
+
+describe("visiblePackRows", () => {
+  const sack = row({ name: "Sack", is_container: true });
+  const pouch = row({ name: "Pouch", is_container: true, location: "container", container_id: sack.id });
+  const gem = row({ name: "Ruby", location: "container", container_id: pouch.id });
+  const rope = row({ name: "Rope", location: "container", container_id: sack.id });
+  const torch = row({ name: "Torch", location: "belt" });
+  const pack = [sack, pouch, gem, rope, torch];
+
+  it("hides nothing without a query, blanks included", () => {
+    expect(visiblePackRows(pack, "  ")).toBeNull();
+  });
+
+  it("keeps a deep match under every container it sits in, and hides its neighbours", () => {
+    expect(visiblePackRows(pack, "ruby")).toEqual(new Set([gem.id, pouch.id, sack.id]));
+  });
+
+  it("opens a container that matches by name, down through the containers inside it", () => {
+    expect(visiblePackRows(pack, "sack")).toEqual(new Set([sack.id, pouch.id, gem.id, rope.id]));
+  });
+
+  it("keeps a matching container inside another without opening its parent's other rows", () => {
+    expect(visiblePackRows(pack, "pouch")).toEqual(new Set([sack.id, pouch.id, gem.id]));
+  });
+
+  it("finds a row by its notes", () => {
+    const noted = row({ name: "Letter", notes: "from the baron" });
+    expect(visiblePackRows([noted, torch], "baron")).toEqual(new Set([noted.id]));
+  });
+
+  it("does not loop on two containers that name each other", () => {
+    const a = row({ name: "Box A", is_container: true, location: "container" });
+    const b = row({ name: "Box B", is_container: true, location: "container", container_id: a.id });
+    a.container_id = b.id;
+    expect(visiblePackRows([a, b], "box a")).toEqual(new Set([a.id, b.id]));
   });
 });
