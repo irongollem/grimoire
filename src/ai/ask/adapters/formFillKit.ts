@@ -54,8 +54,9 @@ export function resultLines(result: unknown): string[] {
 
 /**
  * Ends a paid run. The form that opened the card, if still open, takes the values (and nothing is saved or opened: the
- * DM reviews the form and saves it as always). If it was closed while the run was going, the credits are spent and no
- * other form may take the result, so the card lists the values for the DM to copy.
+ * DM reviews the form and saves it as always). If it was closed while the run was going, the result waits for that
+ * record's form and fills it when the DM opens it again (`deliver`). Only a form of a record not yet made has nowhere
+ * to wait, and there the card lists the values for the DM to copy; no other form may take the result.
  */
 export function landInForm<R>(args: {
   generatorId: string;
@@ -68,16 +69,15 @@ export function landInForm<R>(args: {
   result: R;
   credits: number;
 }): AskRunResult {
-  const filler = fillerOf<R>(args.generatorId, args.proposal);
   const record = { type: "other" as const, id: "", name: args.name };
-  if (filler !== null) {
-    filler.apply(args.result);
+  const delivery = useAskFormFillStore().deliver(args.generatorId, formInstanceOf(args.proposal), args.result);
+  if (delivery === "filled") {
     return { record, route: null, parts: [{ label: `${args.label} filled in`, ok: true, credits: args.credits }] };
   }
-  const written: AskRunPart = {
-    label: `${args.label} written, but the ${args.form} it was for is closed, so nothing was filled in. Copy what you need below`,
-    ok: true,
-    credits: args.credits,
-  };
-  return { record, route: null, parts: [written, ...resultLines(args.result).map((label): AskRunPart => ({ label, ok: true, credits: 0 }))] };
+  const label =
+    delivery === "held"
+      ? `${args.label} written. The ${args.form} for ${args.proposal.target?.name ?? "it"} is closed, so it fills in the next time you open it; save it there`
+      : `${args.label} written, but the ${args.form} it was for is closed, so nothing was filled in. Copy what you need below`;
+  const written: AskRunPart = { label, ok: true, credits: args.credits };
+  return { record, route: null, parts: [written, ...resultLines(args.result).map((line): AskRunPart => ({ label: line, ok: true, credits: 0 }))] };
 }

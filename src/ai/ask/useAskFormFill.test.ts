@@ -63,6 +63,30 @@ describe("useAskFormFill", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  // Bug caught: a result kept for a record never reached that record's editor when it opened again.
+  it("fills a reopened form with the result kept for its record, after setup", async () => {
+    const store = useAskFormFillStore();
+    const gone = store.register("npc_sheet", { context: () => undefined, apply: vi.fn() }, "npc-1");
+    store.unregister(gone);
+    expect(store.deliver("npc_sheet", gone, "sheet")).toBe("held");
+    const apply = vi.fn();
+    effectScope().run(() => useAskFormFill("npc_sheet", { context: () => undefined, apply }, () => true, () => "npc-1"));
+    expect(apply).not.toHaveBeenCalled();
+    await nextTick();
+    expect(apply).toHaveBeenCalledExactlyOnceWith("sheet");
+  });
+
+  // Bug caught: a phone's editor mounted before its NPC loaded stayed registered as a new record, so a result for it
+  // was shown as text instead of waiting.
+  it("registers again under the record's id once the record loads", async () => {
+    const id = ref<string | null>(null);
+    effectScope().run(() => useAskFormFill("npc_sheet", { context: () => undefined, apply: vi.fn() }, () => true, () => id.value));
+    id.value = "npc-1";
+    await nextTick();
+    const forms = Object.values(useAskFormFillStore().forms);
+    expect(forms.map((f) => f.record)).toEqual(["npc-1"]);
+  });
+
   // Bug caught: a form that closed handed out a target that another instance's token could never match.
   it("hands out no target once the form is closed", () => {
     const scope = effectScope();

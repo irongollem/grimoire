@@ -493,7 +493,7 @@ function onCutoutUrlUpdate(url: string | null) {
 const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 // Generate is a card in the Familiar that fills this form (#1270): nothing is saved, the DM reviews the sheet.
 const { open: openGenerator } = useOpenGenerator();
-const { bind: bindSheet } = useAskFormFill<MonsterAiGenerated>("monster_sheet", { context: () => undefined, apply: onAiGenerated });
+const { bind: bindSheet } = useAskFormFill<MonsterAiGenerated>("monster_sheet", { context: () => undefined, apply: onAiGenerated }, () => true, () => props.monster?.id ?? null);
 
 /** Opens the card bound to THIS form: its result fills this stat block, never another monster's. */
 function generateSheet() {

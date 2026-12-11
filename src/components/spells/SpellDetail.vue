@@ -717,7 +717,7 @@ async function confirmDelete() {
 const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 // Generate is a card in the Familiar that fills this form (#1270): nothing is saved, the DM reviews the sheet.
 const { open: openGenerator } = useOpenGenerator();
-const { bind: bindSheet } = useAskFormFill<SpellAiGenerated>("spell_sheet", { context: () => undefined, apply: onAiGenerated });
+const { bind: bindSheet } = useAskFormFill<SpellAiGenerated>("spell_sheet", { context: () => undefined, apply: onAiGenerated }, () => true, () => props.spell?.id ?? null);
 
 /** Opens the card bound to THIS form: its result fills this spell, never another's. */
 function generateSheet() {
