@@ -5,6 +5,7 @@
 #
 #   post-to-discord.sh --check            is a webhook configured, and where does it post?
 #   post-to-discord.sh msg1.md [msg2.md]  post each file as one message, in order
+#   post-to-discord.sh --edit <id> msg.md  replace the text of a message this webhook posted
 #
 # The URL is read here and never printed: whoever holds it can post to the
 # channel, and this repo is public. Discord's replies carry it too (as `token`
@@ -18,6 +19,11 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 ENV_FILE="$ROOT/.env.local"
 VAR="DISCORD_WHATS_NEW_WEBHOOK"
 LIMIT=2000
+# Names that belong to Wizards of the Coast's product identity: book titles,
+# their namesakes and settings. Dungeon Grimoire uses open content only, so a
+# post that names one says something about the app it must not (the 9 Dec 2026
+# post called optional class features "Tasha's"). Case-insensitive.
+PROPRIETARY='tasha|xanathar|volo|mordenkainen|fizban|bigby|player.?s handbook|dungeon master.?s guide|monster manual|forgotten realms|eberron|ravenloft|spelljammer|greyhawk|dragonlance|beholder|mind ?flayer|illithid|githyanki|githzerai|displacer beast|yuan-ti|umber hulk|d&d beyond'
 
 url=""
 if [ -f "$ENV_FILE" ]; then
@@ -55,8 +61,18 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
+edit_id=""
+if [ "${1:-}" = "--edit" ]; then
+  if [ "$#" -ne 3 ] || ! [[ "$2" =~ ^[0-9]+$ ]]; then
+    echo "Usage: post-to-discord.sh --edit <message id> <message.md>" >&2
+    exit 1
+  fi
+  edit_id="$2"
+  shift 2
+fi
+
 if [ "$#" -eq 0 ]; then
-  echo "Usage: post-to-discord.sh --check | <message.md> [<message.md> ...]" >&2
+  echo "Usage: post-to-discord.sh --check | --edit <message id> <message.md> | <message.md> [<message.md> ...]" >&2
   exit 1
 fi
 
@@ -72,7 +88,23 @@ for file in "$@"; do
     echo "$file is $chars characters, over Discord's $LIMIT: nothing posted." >&2
     exit 1
   fi
+  if hits="$(command grep -n -o -i -E "$PROPRIETARY" "$file")"; then
+    echo "$file names Wizards of the Coast product identity: nothing posted." >&2
+    printf '%s\n' "$hits" >&2
+    exit 1
+  fi
 done
+
+if [ -n "$edit_id" ]; then
+  payload="$(jq -Rs '{content: sub("\\s+$"; ""), allowed_mentions: {parse: []}, flags: 4}' <"$1")"
+  request -X PATCH -H 'Content-Type: application/json' --data-binary "$payload" "${url}/messages/${edit_id}"
+  if [ "$status" != "200" ]; then
+    echo "Editing message $edit_id failed: HTTP $status $(printf '%s' "$body" | jq -r '.message? // empty' 2>/dev/null)" >&2
+    exit 1
+  fi
+  printf '%s' "$body" | jq -r '"Edited message \(.id) in channel \(.channel_id)."'
+  exit 0
+fi
 
 sent=0
 for file in "$@"; do

@@ -120,6 +120,7 @@ Say who it is for when it is not everyone: `(players)` for the player portal und
 **Style:**
 
 - No em-dashes. They read as machine-written; use a colon, a comma or a full stop.
+- No Wizards of the Coast product names: no book titles or their namesakes (Tasha, Xanathar, the Player's Handbook), no settings, no monsters they own. Describe the rule instead ("optional class features"). The post script refuses text that names one.
 - No hype words, no exclamation marks beyond one in the intro if it has earned it, no emoji in bullets. A section heading may carry one.
 - Two sections, matching the two reasons a line is here: **New**, then **Fixed and improved**. Inside a section, biggest first. Drop a section that is empty.
 - Fixed and improved is for things people actually ran into. No catch-all line for the small ones ("several layout fixes"); if they did not clear the bar on their own, they do not get in as a group.
@@ -181,6 +182,8 @@ What the exit code means:
 - **0**: every message is up. Go to Step 6, and remind the user to press **Publish** on the message: the channel is an announcement channel, so servers that follow it only receive a post once someone publishes it, and a webhook cannot do that (crossposting needs a bot token).
 - **2**: no webhook is configured on this machine. Nothing is wrong: tell the user to paste the blocks themselves, ask them to confirm once they have, and only then go to Step 6.
 - **1**: refused or failed, and the output says which and how many messages got out first. Do not retry blindly: a retry after a partial post puts the first message up twice. Report it and let the user decide.
+
+To correct a message already in the channel, edit it rather than posting again, once the user has approved the corrected text: `.claude/skills/whats-new/post-to-discord.sh --edit <message id> <file>`. The id is the one the post printed.
 
 ## Step 6 — Record where it ended
 
