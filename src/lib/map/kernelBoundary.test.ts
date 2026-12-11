@@ -37,11 +37,11 @@ function breaches(file: string, text: string): string[] {
 }
 
 describe("the grid kernel imports only itself and src/types (#1327)", () => {
-  it("tells a type import into the slice from one into the types", () => {
+  it("tells a type import out of the kernel from one into the types", () => {
     // Bug caught: a scan that matches nothing (passing vacuously) or that refuses the kernel's own imports.
     const file = join(KERNEL, "x.ts");
-    expect(breaches(file, `import type { EditorLayer } from "@/cartographer/lib/keymap";`)).toEqual(["@/cartographer/lib/keymap"]);
-    expect(breaches(file, `import type { Tool } from "../../cartographer/lib/tools";`)).toEqual(["../../cartographer/lib/tools"]);
+    expect(breaches(file, `import type { DoorRow } from "@/lib/locations/doors";`)).toEqual(["@/lib/locations/doors"]);
+    expect(breaches(file, `import type { Tool } from "../../composables/useTool";`)).toEqual(["../../composables/useTool"]);
     expect(
       breaches(file, `import type { CellKey } from "../../types/dungeonMap.types.ts";\nimport { canonicalCells } from "./cellSignature";\nimport { describe } from "vitest";`),
     ).toEqual([]);
