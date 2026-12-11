@@ -5,8 +5,13 @@
   >
     <template #actions>
       <!-- SRD/shared items are strictly read-only in the vault; cloning mints
-           an owned, editable copy that shadows the shared row afterwards. -->
+           an owned, editable copy that shadows the shared row afterwards.
+           Read-only is about editing, not handing out: every action in the
+           Hand out menu takes a library id (`itemRefColumns`, the drop's
+           `library_item_id`, the base picker of #1359), so a DM hands out an
+           iron ingot without cloning it first. -->
       <template v-if="!isNewItem && isShared">
+        <ItemSendMenu v-if="item" :item="item" />
         <PageHeaderAction
           variant="primary"
           :label="isCloning ? 'Cloning…' : 'Clone to customize'"
