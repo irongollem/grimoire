@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lassoRing, regionLoops, strokeZoneShape } from "./zoneBrush";
-import { ringArea } from "../../lib/locations/polygon";
+import { ringArea } from "../../lib/map/polygon";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 

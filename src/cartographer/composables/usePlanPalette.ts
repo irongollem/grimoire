@@ -59,13 +59,13 @@ import type { DerivedSpace } from "@/cartographer/public/lib/structure.types";
 import { findAgain, materializeFound, zoningList, type ZoningEntry } from "@/cartographer/lib/foundRooms";
 import { foundRegionOf, foundSpaceKey } from "@/cartographer/lib/zoningRows";
 import { emptyZoneInsert } from "@/lib/locations/zones";
-import { cellsInsideRing } from "@/lib/locations/polygon";
+import { cellsInsideRing } from "@/lib/map/polygon";
 import { regionLoops, strokeZoneShape } from "@/cartographer/lib/zoneBrush";
-import type { TraceTool } from "@/lib/locations/polygon";
+import type { TraceTool } from "@/lib/map/polygon";
 import { wallFaces } from "@/cartographer/lib/roomOutline";
 import { addFreeDoor, cutDoorIntoWall, doorWallTypeOf, removeDoorWall, setDoorWallType } from "@/cartographer/lib/doorCut";
 import type { CellPoint } from "@/cartographer/lib/wallPick";
-import { gridEdgeSegment } from "@/lib/locations/doors";
+import { gridEdgeSegment } from "@/lib/map/edges";
 import type { CellKey, DungeonMapLayers } from "@/types/dungeonMap.types";
 import { isGridEdgeKey, type DoorKind, type DoorSegment, type SourceEdgeKey } from "@/types/locationDoor.types";
 import {

@@ -418,7 +418,7 @@ import {
 } from "@/cartographer/composables/workbenchTools";
 import { useDressingCatalog } from "@/cartographer/composables/useLibraryDressing";
 import type { MapMenuAction, PlaceItem, Tool } from "@/cartographer/lib/tools";
-import type { EditorLayer } from "@/cartographer/public/lib/keymap";
+import type { EditorLayer } from "@/cartographer/lib/keymap";
 import { mapHasMotion } from "@/cartographer/lib/motion";
 import { BASE_TILE_SIZE } from "@/cartographer/public/lib/packSchema";
 import {

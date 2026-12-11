@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 import AppButton from "@/components/common/controls/AppButton.vue";
-import type { EditorLayer } from "@/cartographer/public/lib/keymap";
+import type { EditorLayer } from "@/cartographer/lib/keymap";
 
 defineProps<{ modelValue: EditorLayer }>();
 

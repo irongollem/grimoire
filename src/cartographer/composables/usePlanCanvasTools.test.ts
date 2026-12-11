@@ -10,7 +10,7 @@ import { computed, ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { usePlanCanvasTools } from "./usePlanCanvasTools";
 import { emptyLayers, type CellKey } from "@/types/dungeonMap.types";
-import { canonicaliseEdge } from "@/cartographer/public/lib/edges";
+import { canonicaliseEdge } from "@/lib/map/edges";
 import { putWall } from "@/cartographer/lib/testWalls";
 import { useToast } from "@/composables/useToast";
 import type { DoorSite } from "./usePlanPalette";

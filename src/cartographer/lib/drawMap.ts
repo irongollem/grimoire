@@ -21,7 +21,7 @@ import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { cellKey, type EdgeSeg, type ObjectCell } from "@/types/dungeonMap.types";
 import { dressingSway, objectSway } from "@/cartographer/lib/sway";
 import { doorLeafArt, edgeTileOrigin, paintDoorLeaf } from "@/cartographer/public/lib/doorLeaf";
-import { classifyJoint } from "@/cartographer/public/lib/edges";
+import { classifyJoint } from "@/lib/map/edges";
 import { paintAngledWalls } from "@/cartographer/lib/drawAngledWalls";
 import { edgeSegOf, isDrawn, ownedWall } from "@/cartographer/lib/wallGraph";
 import { paintGroundRegions } from "./clipFloor";

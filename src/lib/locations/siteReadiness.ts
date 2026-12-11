@@ -4,23 +4,11 @@
 // a site is missing before a session, not during one — the site analogue of
 // the Quest Board's gap chips. Everything here is pure derivation over data
 // `useSiteStructure` already gathers; nothing here writes anything.
-//
-// This module also holds `structureFromSite` and `publishStaleness`, which
-// back the Drawing's publish-staleness read (#884, S5): reconstructing a
-// `DerivedStructure` from the Atlas's OWN regions/doors so it can be diffed
-// against the live Cartographer drawing with the same `structureDelta` the
-// publish review uses.
 
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 import type { LocationType } from "@/types/location.types";
 import { spaceNoun } from "@/lib/locations/tiers";
 import { pluralizeCount } from "@/lib/utils";
-import type { DungeonMap } from "@/types/dungeonMap.types";
-import { deriveStructure, structureDelta } from "@/cartographer/public/lib/structure";
-import type { DerivedStructure, DerivedWay } from "@/cartographer/public/lib/structure.types";
-import { cellSignature } from "@/cartographer/public/lib/cellSignature";
-import { doorSegment } from "@/lib/locations/doors";
-import type { DoorSegment } from "@/types/locationDoor.types";
 import { frameCalibration, hasAnyMapLayer, type MapStackSource } from "@/lib/locations/mapStack";
 
 // ── Readiness ─────────────────────────────────────────────────────────────
@@ -120,60 +108,4 @@ export function siteReadiness(input: SiteReadinessInput): SiteReadiness {
   }
 
   return { mapped, calibrated, traced, bound, waysOut, unboundSpaces, untracedSpaces, oneSidedWays, caption };
-}
-
-// ── Publish staleness (frame 03) ─────────────────────────────────────────────
-
-/**
- * Rebuilds a minimal `DerivedStructure` from what the Atlas itself already
- * holds — its traced `space` regions and its doors' `edge_key`s — so
- * it can stand as the "before" side of `structureDelta` against a fresh
- * `deriveStructure(map)`. Only the fields `structureDelta` actually reads
- * (`signature`/`cells` on a space, `edgeKey` on a way) need to be genuine;
- * `fromKey`/`toKey` are never compared by that function, so a placeholder is
- * honest rather than a guess.
- */
-export function structureFromSite(
-  regions: readonly LocationMapRegion[],
-  doors: readonly { edge_key: string | null; segment: DoorSegment | null }[],
-): DerivedStructure {
-  const spaceRegions = regions.filter((r) => r.region_role === "space" && r.cells.length > 0);
-  const spaces = spaceRegions.map((r) => ({
-    key: `s:${r.id}`,
-    cells: r.cells,
-    signature: r.cell_signature ?? cellSignature(r.cells),
-    // The delta compares cells and signatures only; a row without an outline has nothing to say here.
-    outline: r.vertices === null ? [] : r.vertices,
-    name: r.label,
-    nameSource: null,
-  }));
-  const ways: DerivedWay[] = doors.flatMap((d): DerivedWay[] => {
-    const segment = doorSegment(d);
-    // A door with no line (never placed, or a uuid key with no segment) is not part of the drawn structure.
-    if (d.edge_key === null || segment === null) return [];
-    return [{ edgeKey: d.edge_key, segment, kind: "door", fromKey: "", toKey: "" }];
-  });
-  return { spaces, ways, stairs: [], links: [] };
-}
-
-export interface PublishStaleness {
-  /** How many revs behind the live drawing the last publish is. */
-  behind: number;
-  delta: ReturnType<typeof structureDelta>;
-}
-
-/**
- * Null when there is nothing to compare (no source map, or the last publish
- * already carries the map's current rev) — the fresh state the Drawing layer
- * renders instead of the stale variant.
- */
-export function publishStaleness(
-  location: { map_published_rev: number | null },
-  map: Pick<DungeonMap, "rev" | "layers" | "metadata"> | null | undefined,
-  before: DerivedStructure,
-): PublishStaleness | null {
-  if (!map || location.map_published_rev === null) return null;
-  const behind = map.rev - location.map_published_rev;
-  if (behind <= 0) return null;
-  return { behind, delta: structureDelta(before, deriveStructure(map)) };
 }

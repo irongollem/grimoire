@@ -1,6 +1,6 @@
 import { battleCellToRegionCell, regionCellToBattleCell } from "@/lib/battlemap/roomBridge";
-import { pointInRing } from "@/lib/locations/polygon";
-import { usableRing } from "@/lib/locations/regionShape";
+import { pointInRing } from "@/lib/map/polygon";
+import { usableRing } from "@/lib/map/regionShape";
 import { cellKey, parseCellKey } from "@/types/dungeonMap.types";
 import type { GridCalibration } from "@/types/location.types";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";

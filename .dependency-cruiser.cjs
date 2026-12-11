@@ -54,6 +54,14 @@ module.exports = {
       to: { path: "^src/stores/" },
     },
     {
+      name: "map-kernel-pure",
+      severity: "error",
+      comment:
+        "src/lib/map is the grid kernel (#1327): cells, edges, outlines and gestures that the Atlas, the Cartographer and the battle map all stand on. It imports only itself and src/types, so none of those features can pull the others in through it. This rule sees runtime imports only (tsPreCompilationDeps is off); src/lib/map/kernelBoundary.test.ts holds type imports to the same line.",
+      from: { path: "^src/lib/map/" },
+      to: { path: "^src/", pathNot: ["^src/lib/map/", "^src/types/"] },
+    },
+    {
       name: "scriptorium-lib-no-upper-layers",
       severity: "error",
       comment:

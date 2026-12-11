@@ -1,5 +1,3 @@
-import type { EditorLayer } from "@/cartographer/public/lib/keymap";
-
 /**
  * Where a place opens: the Atlas, with that place selected.
  *
@@ -42,12 +40,6 @@ export function mapEditorRoute(id: string, layer?: MapEditorLayer): string {
 }
 
 const LAYERS: readonly MapEditorLayer[] = ["drawing", "zoning", "base"];
-
-/** The workbench's own name for an address layer (it keeps its code names: picture, drawing, plan). */
-export function editorLayerOf(layer: MapEditorLayer): EditorLayer {
-  if (layer === "base") return "picture";
-  return layer === "zoning" ? "plan" : "drawing";
-}
 
 /** The layer the editor opens on: `?layer=` when it names one, otherwise the Drawing. A stray value
  *  (the retired `pins`, a typo) falls back rather than opening an editor with nothing under it. */

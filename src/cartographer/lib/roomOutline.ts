@@ -17,7 +17,7 @@
 import type { CellKey, DungeonMapLayers, WallEdge } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
 import type { GridPoint } from "@/types/locationMapRegion.types";
-import { canonicaliseEdge, type Side } from "../public/lib/edges";
+import { canonicaliseEdge, type Side } from "../../lib/map/edges";
 import { isLatticeKey, wallSegment } from "./wallGraph";
 import { cachedWallGeometry } from "./wallGeometry";
 import { groundLoops } from "./groundLoops";
@@ -25,7 +25,7 @@ import { buildGraph } from "./wallEdit/graph";
 import { detectRooms, floorCellsOf } from "./wallEdit/rooms";
 import { clean, meet, projectOnSegment, samePt, WELD, type Pt } from "./wallEdit/geometry";
 import { latticeKey } from "@/lib/battlemap/walls";
-import { pointInRing } from "@/lib/locations/polygon";
+import { pointInRing } from "@/lib/map/polygon";
 
 export interface FoundFace {
   /** Open floor squares whose middle lies in the outline (and in no smaller room inside it). */

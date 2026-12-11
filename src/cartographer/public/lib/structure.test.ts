@@ -9,8 +9,8 @@ import {
   spaceContaining,
   structureDelta,
 } from "./structure";
-import { canonicalCells, cellSignature } from "./cellSignature";
-import { canonicaliseEdge, type Side } from "./edges";
+import { canonicalCells, cellSignature } from "../../../lib/map/cellSignature";
+import { canonicaliseEdge, type Side } from "../../../lib/map/edges";
 import { cellKey } from "@/types/dungeonMap.types";
 import type { CellKey, CellMetadata, DungeonMapLayers, EdgeSegType, PackRef } from "@/types/dungeonMap.types";
 import type { DerivedSpace, DerivedStructure, DerivedWay } from "./structure.types";

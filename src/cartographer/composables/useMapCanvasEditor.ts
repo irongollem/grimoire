@@ -19,8 +19,8 @@
 // and owns the keyboard, undo and the returned surface.
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { resolveKeyAction } from "@/cartographer/public/lib/keymap";
-import { clampBrushRadius } from "@/cartographer/public/lib/keymap";
+import { resolveKeyAction } from "@/cartographer/lib/keymap";
+import { clampBrushRadius } from "@/cartographer/lib/keymap";
 import { cellKey, type CellKey, type CellMetadata, type DungeonMapLayers, type BrushRegionMode, type GroundRegion, type GroundWallMode } from "@/types/dungeonMap.types";
 import type { WallEdge } from "@/types/dungeonMap.types";
 import { BASE_TILE_SIZE, categoryLabel } from "@/cartographer/public/lib/packSchema";
@@ -45,7 +45,7 @@ import { useEditorBrush } from "./useEditorBrush";
 import { useEditorPointer } from "./useEditorPointer";
 import { useEditorTouch } from "./useEditorTouch";
 import { useEditorRender } from "./useEditorRender";
-import type { CellEdge } from "@/cartographer/public/lib/edges";
+import type { CellEdge } from "@/lib/map/edges";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import type { MapCanvasEditorOptions } from "./mapCanvasEditor.types";
 

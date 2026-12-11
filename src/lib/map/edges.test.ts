@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canonicaliseEdge, otherEnd, classifyJoint } from "./edges";
+import { canonicaliseEdge, otherEnd, classifyJoint, gridEdgeSegment } from "./edges";
 
 describe("canonicaliseEdge — NW ownership rule", () => {
   it("a north edge stays on the same cell as wallN", () => {
@@ -64,5 +64,23 @@ describe("classifyJoint — wallJoint truth table", () => {
 
   it("classifies all four walls present as CROSS", () => {
     expect(classifyJoint(true, true, true, true)).toBe("CROSS");
+  });
+});
+
+describe("gridEdgeSegment", () => {
+  it("runs an N edge left to right along the cell's top", () => {
+    expect(gridEdgeSegment("2,3:N")).toEqual([
+      [2, 3],
+      [3, 3],
+    ]);
+  });
+
+  // Bottom to top, not top to bottom: the from side is the left-hand normal
+  // of the direction, and (0,-1) puts it on the east, the owner cell (2,3).
+  it("runs a W edge bottom to top so the owner cell is on its normal side", () => {
+    expect(gridEdgeSegment("2,3:W")).toEqual([
+      [2, 4],
+      [2, 3],
+    ]);
   });
 });

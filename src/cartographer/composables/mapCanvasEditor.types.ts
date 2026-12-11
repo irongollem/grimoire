@@ -4,7 +4,7 @@
 import type { ComputedRef, Ref } from "vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
 import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
-import type { EditorLayer } from "@/cartographer/public/lib/keymap";
+import type { EditorLayer } from "@/cartographer/lib/keymap";
 import type { CellKey, DungeonMapLayers, CellMetadata, DarknessLevel, BrushRegionMode, GroundRegion, GroundWallMode } from "@/types/dungeonMap.types";
 import type { PackCategory, TileLight } from "@/cartographer/public/lib/packSchema";
 import type { WallKind } from "@/cartographer/lib/wallKinds";

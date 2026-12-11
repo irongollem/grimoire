@@ -32,7 +32,7 @@ import {
   updateTemplateDrag,
   type TemplateDragState,
 } from "@/lib/map/gestures/pen";
-import type { TemplateShape } from "@/lib/locations/polygon";
+import type { TemplateShape } from "@/lib/map/polygon";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import type { GridCalibration } from "@/types/location.types";
 import { cellFractionSize } from "@/lib/locations/gridCalibration";

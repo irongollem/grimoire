@@ -103,7 +103,7 @@ import {
   type ZoningKind,
 } from "@/cartographer/composables/usePlanPalette";
 import BrushSizeControl from "@/cartographer/components/BrushSizeControl.vue";
-import type { TemplateShape, TraceTool } from "@/lib/locations/polygon";
+import type { TemplateShape, TraceTool } from "@/lib/map/polygon";
 
 const { planTool } = defineProps<{
   /** The tool's name, with how it traces ("Zone · Pen"). */
