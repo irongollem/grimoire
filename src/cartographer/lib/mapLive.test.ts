@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { putWall } from "./testWalls";
-import { convertCellGround, paintGroundCells } from "../public/lib/groundRegions";
+import { convertCellGround, paintGroundCells } from "./groundRegions";
 import { groundLoops } from "./groundLoops";
 import type { MapLiveSource } from "./mapLive";
 import { buildMapLive } from "./mapLive";
 import { cellKey, emptyLayers, type DungeonMap } from "@/types/dungeonMap.types";
 import type { MotionOverlay } from "@/types/mapLive.types";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import type { DressingCatalog, DressingProp } from "../public/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import type { DressingCatalog, DressingProp } from "./dressing";
 import { makeRuntime } from "./testCanvas";
 import { phaseAt } from "./sway";
 import { AMBIENT, illuminationGrid } from "@/lib/battlemap/illumination";

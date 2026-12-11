@@ -2,9 +2,9 @@
 // is one library image, not part of any tile pack, so it is loaded and cached
 // by url on its own. No vue.
 
-import { loadImage } from "../public/lib/packLoader";
-import type { LibraryDressing } from "@/types/dressing.types";
-import type { DressingCatalog, DressingProp } from "../public/lib/dressing";
+import { loadImage } from "./packLoader";
+import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
+import type { DressingCatalog, DressingProp } from "./dressing";
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 

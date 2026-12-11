@@ -4,17 +4,17 @@
 // own image-cell space (cell (0,0) = the image's top-left cell, the space the fog mask and tokens use). Doors carry
 // their leaf art and hinge too, so the battle map can draw each at the state the DM sets in play.
 
-import { groundContains, orderedGround } from "../public/lib/groundRegions";
+import { groundContains, orderedGround } from "./groundRegions";
 import { groundLoops } from "./groundLoops";
 import type { CellKey, DungeonMap } from "@/types/dungeonMap.types";
 import { MAP_LIVE_VERSION, type MapLive, type MapLiveDoor, type MapLiveDoorLeaf, type MapLiveWall, type MapLiveGroup, type MapLiveSprite, type MotionOverlay } from "@/types/mapLive.types";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import { dressingCentre, dressingDrawOrder, type DressingCatalog } from "@/cartographer/public/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import { dressingCentre, dressingDrawOrder, type DressingCatalog } from "@/cartographer/lib/dressing";
 import { dressingSway, objectSway, phaseAt } from "@/cartographer/lib/sway";
-import { gatherLightSources } from "@/cartographer/public/lib/drawLights";
+import { gatherLightSources } from "@/cartographer/lib/drawLights";
 import { doorLeafArt } from "@/cartographer/public/lib/doorLeaf";
-import { collectOcclusion, latticeOcclusionSegment, toImageCell } from "@/cartographer/public/lib/mapOcclusion";
-import { edgeSegOf, isLatticeKey } from "@/cartographer/public/lib/wallGraph";
+import { collectOcclusion, latticeOcclusionSegment, toImageCell } from "@/cartographer/lib/mapOcclusion";
+import { edgeSegOf, isLatticeKey } from "@/cartographer/lib/wallGraph";
 import { cellKey } from "@/types/dungeonMap.types";
 import type { WallSegment } from "@/lib/battlemap/walls";
 

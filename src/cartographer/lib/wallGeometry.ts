@@ -9,7 +9,7 @@
 // room). Each piece keeps its wall's id plus a sub-index, so a door or any per-wall state still resolves.
 
 import type { WallEdge } from "@/types/dungeonMap.types";
-import { isLatticeKey } from "@/cartographer/public/lib/wallGraph";
+import { isLatticeKey } from "@/cartographer/lib/wallGraph";
 import { dist, nodeIdOf, type Pt } from "@/cartographer/lib/wallEdit/geometry";
 
 export type WallMap = Record<string, WallEdge>;

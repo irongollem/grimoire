@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DressingCatalog, DressingProp } from "@/cartographer/public/lib/dressing";
+import type { DressingCatalog, DressingProp } from "@/cartographer/lib/dressing";
 import { lightsInRect, normalizedRect, propsInRect } from "./selectionPick";
 
 const table: DressingProp = { id: "table", name: "Table", footprint_w: 2, footprint_h: 1, image: null, flat: false, light: null, url: null, sway: null };

@@ -12,12 +12,12 @@
 // `if (changed) dirty.value = true;` at the call site.
 
 import { cellKey, parseCellKey, type CellKey, type DungeonMapLayers, type EdgeSegType, type ObjectCell, type WallEdge } from "@/types/dungeonMap.types";
-import { eraseGroundCells, paintGroundCells } from "../public/lib/groundRegions";
-import { nextDressingZ } from "@/cartographer/public/lib/dressing";
+import { eraseGroundCells, paintGroundCells } from "./groundRegions";
+import { nextDressingZ } from "@/cartographer/lib/dressing";
 import type { StampCategory } from "@/cartographer/lib/stampCategories";
 import { canonicaliseEdge, type CanonicalEdge, type CellEdge } from "@/cartographer/public/lib/edges";
 import { latticeKey } from "@/lib/battlemap/walls";
-import { isLatticeKey, latticeWall, wallSegment } from "@/cartographer/public/lib/wallGraph";
+import { isLatticeKey, latticeWall, wallSegment } from "@/cartographer/lib/wallGraph";
 import { wallsAsPieces } from "@/cartographer/lib/wallGeometry";
 import { floodFill } from "@/cartographer/lib/floodFill";
 import { segmentsIntersect, type Point } from "@/lib/battlemap/walls";

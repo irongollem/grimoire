@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, it, expect } from "vitest";
 import PublishPlanPreview from "./PublishPlanPreview.vue";
-import type { PublishPlan } from "@/lib/locations/publish";
+import type { PublishPlan } from "@/cartographer/lib/publish";
 import type { DerivedWay } from "@/cartographer/public/lib/structure.types";
 
 function planWith(ways: PublishPlan["ways"]): PublishPlan {

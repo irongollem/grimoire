@@ -35,7 +35,7 @@ import { computed, ref } from "vue";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CartographerPackSwatch from "@/cartographer/components/CartographerPackSwatch.vue";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 
 export interface TileSetChoice {
   pack_id: string;

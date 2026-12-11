@@ -2,10 +2,10 @@
 // (`objectSway`, `dressingSway`, `gatherLightSources`, a pack's `motion` overlays), so the button never offers
 // motion the snapshot would not animate. No vue, no DOM.
 
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
 import { dressingSway, objectSway } from "@/cartographer/lib/sway";
-import { gatherLightSources } from "@/cartographer/public/lib/drawLights";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import { gatherLightSources } from "@/cartographer/lib/drawLights";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { DungeonMapLayers } from "@/types/dungeonMap.types";
 
 /** How often the motion snapshot is rebuilt while a drag is still under way (`createSnapshotScheduler`). */

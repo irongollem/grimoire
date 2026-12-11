@@ -7,8 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { buildDressingCatalog, loadDressingImage } from "@/cartographer/lib/dressingImages";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
-import type { LibraryDressing } from "@/types/dressing.types";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
+import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
 
 const LIBRARY_KEY = "library-dressing";
 const LIBRARY_STALE_MS = 60 * 60 * 1000;

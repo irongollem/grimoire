@@ -3,11 +3,11 @@
 // square whose middle is covered becomes plain floor in its pack. Stretches against plain floor were never walls
 // (`areaWallSegments`), so they stay unwalled. Idempotent: a map with no area entries comes back as the same object.
 
-import { convertCellGround, projectGround } from "../public/lib/groundRegions";
-import { areaOutline, decodeMask, AREA_RES, type LayersWithArea, type OutlineLoop } from "../public/lib/area";
+import { convertCellGround, projectGround } from "./groundRegions";
+import { areaOutline, decodeMask, AREA_RES, type LayersWithArea, type OutlineLoop } from "./area";
 import { cachedWallGeometry } from "./wallGeometry";
-import { isLatticeKey, wallSegment } from "../public/lib/wallGraph";
-import { fitRun, outlineToWalls, runToWalls, type WallMaking } from "../public/lib/brushWalls";
+import { isLatticeKey, wallSegment } from "./wallGraph";
+import { fitRun, outlineToWalls, runToWalls, type WallMaking } from "./brushWalls";
 import { projectOnSegment } from "./wallEdit/geometry";
 import { cellKey, parseCellKey, withLayerDefaults, type DungeonMapLayers, type PackRef, type WallEdge } from "@/types/dungeonMap.types";
 

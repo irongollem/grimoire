@@ -49,7 +49,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import { IconClipboard, IconDelete, IconDownload, IconImage, IconWand, type AppIcon } from "@/lib/icons";
-import type { MapMenuAction } from "@/cartographer/public/lib/tools";
+import type { MapMenuAction } from "@/cartographer/lib/tools";
 import type { DarknessLevel } from "@/types/dungeonMap.types";
 
 const { menuActions } = defineProps<{

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyLayers, type DungeonMapLayers } from "@/types/dungeonMap.types";
 import { drawMapContent } from "./drawMap";
-import { applyGroundStroke, paintGroundCells } from "../public/lib/groundRegions";
+import { applyGroundStroke, paintGroundCells } from "./groundRegions";
 import { makeCtx, makeRuntime, sourceOf } from "./testCanvas";
 
 const SAND = { pack_id: "sand", pack_version: 1, variant: 0 };

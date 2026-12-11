@@ -183,7 +183,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import { useSubscription } from "@/composables/billing/useSubscription";
-import { useTilePacks } from "@/cartographer/public/composables/useTilePacks";
+import { useTilePacks } from "@/cartographer/composables/useTilePacks";
 import { attemptCharge, attemptsRemaining } from "@/cartographer/public/lib/generationBudget";
 import { retryReason } from "@/cartographer/public/lib/generationLiveness";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
@@ -191,7 +191,7 @@ import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useConfirm } from "@/composables/useConfirm";
-import type { GenerationRunStatus, TilePackGenerationJob, TilePackGenerationRun, UserTilePack } from "@/cartographer/public/lib/userPack.types";
+import type { GenerationRunStatus, TilePackGenerationJob, TilePackGenerationRun, UserTilePack } from "@/cartographer/lib/userPack.types";
 
 type RunWithJobs = TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] };
 

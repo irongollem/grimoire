@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ loadImage: vi.fn() }));
-vi.mock("../public/lib/packLoader", () => ({ loadImage: mocks.loadImage }));
+vi.mock("./packLoader", () => ({ loadImage: mocks.loadImage }));
 
 import { buildDressingCatalog, clearDressingImageCache, loadDressingImage } from "./dressingImages";
-import type { LibraryDressing } from "@/types/dressing.types";
+import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
 
 function row(id: string, w = 1, h = 1, image_url: string | null = null): LibraryDressing {
   return { id, name: id, group_key: "furniture", tags: [], footprint_w: w, footprint_h: h, image_url, source: "grimoire-dressing", flat: false, light: null, sway: null };

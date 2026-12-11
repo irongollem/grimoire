@@ -4,7 +4,7 @@ import { reactive } from "vue";
 import CartographerMotionLayer from "./CartographerMotionLayer.vue";
 import { MOTION_REBUILD_INTERVAL_MS } from "@/cartographer/lib/motion";
 import * as mapLive from "@/cartographer/lib/mapLive";
-import { paintGroundCells } from "@/cartographer/public/lib/groundRegions";
+import { paintGroundCells } from "@/cartographer/lib/groundRegions";
 import { cellKey, emptyLayers } from "@/types/dungeonMap.types";
 import { makeRuntime } from "@/cartographer/lib/testCanvas";
 

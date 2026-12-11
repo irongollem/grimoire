@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { convertAreaLayer, hasBrushedArea, readLayers } from "./areaToWalls";
-import { applyDiscs, emptyLegacy } from "@/test/legacyArea";
+import { applyDiscs, emptyLegacy } from "@/cartographer/test/legacyArea";
 import { deriveSpaces } from "../public/lib/structure";
-import { projectGround } from "../public/lib/groundRegions";
+import { projectGround } from "./groundRegions";
 import { emptyLayers, cellKey, type PackRef } from "@/types/dungeonMap.types";
 
 const REF: PackRef = { pack_id: "p", pack_version: 1, variant: 3 };

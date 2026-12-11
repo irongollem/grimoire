@@ -20,7 +20,7 @@
 // keep it, as Photoshop keeps the brush's last point across an undo.
 
 import { watch, type Ref } from "vue";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 import { canonicaliseEdge, type CellEdge } from "@/cartographer/public/lib/edges";
 import { nearestVertex, runAnchor, wallRun, type Vertex } from "@/cartographer/lib/wallRun";
 import { snapCellToAngle, snapToAngle, squareCorner } from "@/lib/map/gestures/constrain";

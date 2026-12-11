@@ -3,8 +3,8 @@
 // every angled wall (`drawAngledWalls.ts`), which sits in the `raised` shadow silhouette, so a curved wall throws the shadow a straight one does.
 
 import { WALL_BAND_RATIO } from "@/cartographer/public/lib/packSchema";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
-import type { Ctx2D } from "@/cartographer/public/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
+import type { Ctx2D } from "@/cartographer/lib/dressing";
 
 /** Wall tone when the pack declares no palette: the stone default the joint fallback uses. */
 export const FALLBACK_TONE: readonly [number, number, number] = [40, 36, 32];

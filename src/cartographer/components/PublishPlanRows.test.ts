@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, it, expect } from "vitest";
 import PublishPlanRows from "./PublishPlanRows.vue";
-import type { PublishPlan } from "@/lib/locations/publish";
+import type { PublishPlan } from "@/cartographer/lib/publish";
 import type { DerivedWay } from "@/cartographer/public/lib/structure.types";
 
 const UUID = "5b0e2f0e-8f7d-4d57-9a53-1d6f3a8f2c11";

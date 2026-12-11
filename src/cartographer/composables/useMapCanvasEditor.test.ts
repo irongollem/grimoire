@@ -14,7 +14,7 @@
 // run against that stub. See src/lib/locations/planCanvas.test.ts for the
 // sibling "record what a fake 2D context was asked to draw" approach; this
 // file doesn't need that because renderMap itself is swapped out.
-import { paintGroundCells } from "@/cartographer/public/lib/groundRegions";
+import { paintGroundCells } from "@/cartographer/lib/groundRegions";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { computed, defineComponent, h, nextTick, ref, type ComputedRef, type Ref } from "vue";
 import { enableAutoUnmount, mount } from "@vue/test-utils";
@@ -25,19 +25,19 @@ import {
   type CellMetadata,
   type DungeonMapLayers,
 } from "@/types/dungeonMap.types";
-import type { PlaceItem, Tool } from "@/cartographer/public/lib/tools";
+import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
 import type { PackCategory } from "@/cartographer/public/lib/packSchema";
 import type { WallKind } from "@/cartographer/lib/wallKinds";
 import type { TileLight } from "@/cartographer/public/lib/packSchema";
 import { BASE_TILE_SIZE } from "@/cartographer/public/lib/packSchema";
-import type { DressingCatalog } from "@/cartographer/public/lib/dressing";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { DressingCatalog } from "@/cartographer/lib/dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { renderMap, type MapRenderReferenceImage } from "@/cartographer/lib/renderMap";
 import { pickVariant } from "@/cartographer/lib/tileVariants";
 import { putWall } from "@/cartographer/lib/testWalls";
 import { deriveSpaces } from "@/cartographer/public/lib/structure";
-import { applyBrushStroke } from "@/cartographer/public/lib/groundRegions";
-import { brushDisc } from "@/test/brushDisc";
+import { applyBrushStroke } from "@/cartographer/lib/groundRegions";
+import { brushDisc } from "@/cartographer/test/brushDisc";
 import type { usePlanPalette } from "@/cartographer/composables/usePlanPalette";
 
 vi.mock("@/cartographer/lib/renderMap", async (importOriginal) => {
@@ -46,8 +46,8 @@ vi.mock("@/cartographer/lib/renderMap", async (importOriginal) => {
 });
 
 const mockedRenderMap = vi.mocked(renderMap);
-vi.mock("@/cartographer/public/lib/groundRegions", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/cartographer/public/lib/groundRegions")>();
+vi.mock("@/cartographer/lib/groundRegions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/cartographer/lib/groundRegions")>();
   return { ...actual, applyBrushStroke: vi.fn(actual.applyBrushStroke) };
 });
 

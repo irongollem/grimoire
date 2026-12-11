@@ -1113,7 +1113,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: "/locations/:id/map",
     name: "place-map-editor",
-    component: () => import("@/views/locations/PlaceMapEditorView.vue"),
+    component: () => import("@/cartographer/views/PlaceMapEditorView.vue"),
     meta: { requiresAuth: true, title: "Edit Map", fullscreenMobile: true },
   },
 

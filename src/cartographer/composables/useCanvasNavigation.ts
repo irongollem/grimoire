@@ -12,7 +12,7 @@
 // size where adding to it is reasonable.
 
 import type { Ref } from "vue";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 import { BASE_TILE_SIZE } from "@/cartographer/public/lib/packSchema";
 import { useCanvasHand } from "@/composables/useCanvasHand";
 import { resolveWheel, type WheelEventLike } from "@/lib/canvasControls/wheel";

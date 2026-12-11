@@ -77,7 +77,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import CartographerMapMenu from "@/cartographer/components/CartographerMapMenu.vue";
 import CartographerPopover from "@/cartographer/components/CartographerPopover.vue";
 import { IconCheck, IconChevronDown, IconRedo, IconUndo } from "@/lib/icons";
-import type { MapMenuAction } from "@/cartographer/public/lib/tools";
+import type { MapMenuAction } from "@/cartographer/lib/tools";
 import type { DarknessLevel } from "@/types/dungeonMap.types";
 
 const { saveState } = defineProps<{

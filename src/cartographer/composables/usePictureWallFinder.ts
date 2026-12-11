@@ -4,8 +4,8 @@
 // result: nothing reaches the map until `apply`.
 
 import { onScopeDispose, getCurrentScope, reactive, ref, watch, computed, type Ref } from "vue";
-import { AREA_RES } from "@/cartographer/public/lib/area";
-import { outlineToWalls } from "@/cartographer/public/lib/brushWalls";
+import { AREA_RES } from "@/cartographer/lib/area";
+import { outlineToWalls } from "@/cartographer/lib/brushWalls";
 import { DEFAULT_TRACE_OPTIONS, proposeWallRings, type TraceOptions, type TracePixels } from "@/cartographer/lib/pictureTrace";
 import { projectOnSegment } from "@/cartographer/lib/wallEdit/geometry";
 import { pictureCellPlacement, type WorkbenchPicture } from "@/cartographer/composables/useWorkbenchPicture";

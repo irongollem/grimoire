@@ -3,7 +3,7 @@
  * Google's Gemini API image-generation docs, 26 Sep 2026) and the
  * nearest-match chooser for them. Shared between the edge function
  * (`imageGen.ts`'s `sizeToAspect`, and `style-map/index.ts`'s server-side
- * validation) and the client (`src/cartographer/public/lib/bake.ts`, fitting the AI
+ * validation) and the client (`src/cartographer/lib/bake.ts`, fitting the AI
  * styler's input to whatever bucket the request will actually land on) via
  * the `@edge-shared` alias — one source of truth rather than two copies
  * that can drift, the same pattern `provenance/mark.ts` already uses across

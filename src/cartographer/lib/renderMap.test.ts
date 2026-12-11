@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { putWall } from "./testWalls";
-import { convertCellGround } from "../public/lib/groundRegions";
+import { convertCellGround } from "./groundRegions";
 import * as lightMaskModule from "../public/lib/lightMask";
 import { renderMap, type MapRenderScene } from "./renderMap";
 import { emptyLayers, cellKey, type DungeonMapLayers } from "@/types/dungeonMap.types";
-import type { DressingCatalog } from "../public/lib/dressing";
+import type { DressingCatalog } from "./dressing";
 import { makeCtx, makeLayerFactory, makeRuntime, sourceOf, type Recorder } from "./testCanvas";
 
 // Counts real mask computations (the wrapped function still runs).

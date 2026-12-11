@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { lightMask, MASK_SAMPLES_PER_CELL } from "./lightMask";
-import { decodeMask } from "./area";
+import { decodeMask } from "../../lib/area";
 import { occluders } from "@/lib/battlemap/occlusion";
 import type { OccluderInput } from "@/lib/battlemap/occlusion";
 import { latticeSegment } from "@/lib/battlemap/walls";

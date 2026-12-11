@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { putWall } from "./testWalls";
-import { applyGroundStroke, convertCellGround, orderedGround } from "../public/lib/groundRegions";
+import { applyGroundStroke, convertCellGround, orderedGround } from "./groundRegions";
 import { groundLoops } from "./groundLoops";
 import { drawMapContent, renderShadowLayer, variantAt } from "./drawMap";
 import type { DrawMapInput } from "../public/lib/drawFrame";
 import { emptyLayers, cellKey, type DungeonMapLayers } from "@/types/dungeonMap.types";
-import type { DressingCatalog, DressingProp } from "../public/lib/dressing";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { DressingCatalog, DressingProp } from "./dressing";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { makeCtx, makeLayerFactory, makeRuntime, sourceOf, type Recorder } from "./testCanvas";
 
 const PACK = "p";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Ctx2D } from "@/cartographer/public/lib/dressing";
+import type { Ctx2D } from "@/cartographer/lib/dressing";
 import { paintWallNodes, type WallNodeMarks } from "./drawWallNodes";
 
 interface Call {

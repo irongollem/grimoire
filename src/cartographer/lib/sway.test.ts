@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { dressingSway, objectSway, phaseAt } from "./sway";
-import type { DressingProp } from "../public/lib/dressing";
+import type { DressingProp } from "./dressing";
 import type { ObjectCell } from "@/types/dungeonMap.types";
 import { makeRuntime } from "./testCanvas";
 

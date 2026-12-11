@@ -2,7 +2,7 @@
 // shape is selected; virtual edges never enter sight, room discovery, or publish as walls.
 import { computed, ref, watch, type Ref } from "vue";
 import { type DungeonMapLayers, type GroundWallMode } from "@/types/dungeonMap.types";
-import { groundRegionAt, putGroundRegion, removeGroundRegion, setGroundWalls } from "@/cartographer/public/lib/groundRegions";
+import { groundRegionAt, putGroundRegion, removeGroundRegion, setGroundWalls } from "@/cartographer/lib/groundRegions";
 import { groundLoops } from "@/cartographer/lib/groundLoops";
 import { applyWallCommit, useWallNodeEdit, type WallNodeMods, type WallNodePack } from "./useWallNodeEdit";
 import { buildGraph, runAt } from "@/cartographer/lib/wallEdit/graph";

@@ -35,7 +35,7 @@
 // falls through to its own pan-trigger check when it didn't.
 
 import { computed, ref, shallowRef, watch, type Ref } from "vue";
-import { useRegionPointer, type UseRegionPointerOptions } from "@/composables/locations/useRegionPointer";
+import { useRegionPointer, type UseRegionPointerOptions } from "@/cartographer/composables/useRegionPointer";
 import { useToast } from "@/composables/useToast";
 import { doorSiteSegment, eraseFromRegions, type DoorSite, type UsePlanPaletteReturn } from "@/cartographer/composables/usePlanPalette";
 import type { SiteDoorWithSpaces } from "@/composables/locations/useSiteDoors";

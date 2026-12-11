@@ -110,7 +110,7 @@ export async function fetchImageDimensions(url: string, fetcher: typeof fetch = 
  * multiples of 16, aspect ratio between 1:3 and 3:1, neither edge over
  * 3840px, and total pixels between 655,360 and 8,294,400 (4K px). The
  * client is expected to have already fit its render to this window
- * (`src/cartographer/public/lib/bake.ts`'s `fitStyleInputCanvas`); this is the
+ * (`src/cartographer/lib/bake.ts`'s `fitStyleInputCanvas`); this is the
  * server-side re-check that rejects a request whose actual uploaded image
  * doesn't satisfy these rules, rather than forwarding it to a paid provider
  * call that would itself reject or mishandle it.
@@ -130,7 +130,7 @@ export function isValidStyleImageSize(width: number, height: number): boolean {
 /**
  * The AI map styler's pixel budget: every styling is rendered at this many
  * pixels, at the map's own aspect (`chooseStyleImageSize` in
- * `src/cartographer/public/lib/bake.ts` spends it, rounding each edge down to 16).
+ * `src/cartographer/lib/bake.ts` spends it, rounding each edge down to 16).
  */
 export const STYLE_PIXEL_BUDGET = 2560 * 1440;
 

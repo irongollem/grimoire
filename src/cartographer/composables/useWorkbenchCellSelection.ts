@@ -9,7 +9,7 @@ import { useTrapIndex, useTrapResolver } from "@/composables/dungeon-features/us
 import { useDungeonFeatureIndex, useDungeonFeatureResolver } from "@/composables/dungeon-features/useDungeonFeatures";
 import { cellKey, type CellKey, type CellMetadata, type DungeonMapLayers, type EdgeSegType } from "@/types/dungeonMap.types";
 import { resolveCellGlyphs } from "@/cartographer/lib/glyphs";
-import { wallAt } from "@/cartographer/public/lib/wallGraph";
+import { wallAt } from "@/cartographer/lib/wallGraph";
 
 export function useWorkbenchCellSelection(inputs: {
   layers: Ref<DungeonMapLayers>;

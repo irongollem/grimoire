@@ -2,9 +2,9 @@
 // each leaf at the state the DM set during a fight (#1073). One painter, so a leaf drawn live lands on exactly the
 // pixels the bake would have used. No vue, no DOM beyond the canvas context it is handed.
 
-import type { Ctx2D } from "@/cartographer/public/lib/dressing";
+import type { Ctx2D } from "@/cartographer/lib/dressing";
 import { DEFAULT_DOOR_LEAF } from "@/cartographer/public/lib/packSchema";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { EdgeSeg } from "@/types/dungeonMap.types";
 import type { MapLiveDoorLeaf } from "@/types/mapLive.types";
 

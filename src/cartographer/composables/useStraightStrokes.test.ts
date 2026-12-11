@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
 import { constrainShapeEnd, isCellPainter, useStraightStrokes } from "./useStraightStrokes";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 
 function make(tool: Tool = "brush") {
   const activeTool = ref<Tool>(tool);

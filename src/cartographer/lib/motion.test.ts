@@ -1,8 +1,8 @@
-import { applyGroundStroke, paintGroundCells } from "../public/lib/groundRegions";
+import { applyGroundStroke, paintGroundCells } from "./groundRegions";
 import { describe, expect, it } from "vitest";
 import { mapHasMotion } from "./motion";
 import { cellKey, emptyLayers } from "@/types/dungeonMap.types";
-import type { DressingCatalog, DressingProp } from "../public/lib/dressing";
+import type { DressingCatalog, DressingProp } from "./dressing";
 import type { MotionOverlay } from "@/types/mapLive.types";
 import { makeRuntime } from "./testCanvas";
 

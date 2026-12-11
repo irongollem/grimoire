@@ -2,9 +2,9 @@
 // A water shoreline has no wall or automatic cell curb. Its vector is revealed only by the editor selection overlay.
 import type { Frame, Target } from "../public/lib/drawFrame";
 import type { PackCategory } from "../public/lib/packSchema";
-import type { TilePackRuntime } from "../public/lib/packLoader";
+import type { TilePackRuntime } from "./packLoader";
 export type VariantAt = (runtime: TilePackRuntime, category: PackCategory, x: number, y: number, stored: number) => number;
-import { groundBounds, orderedGround } from "../public/lib/groundRegions";
+import { groundBounds, orderedGround } from "./groundRegions";
 import { groundLoops } from "./groundLoops";
 
 export function paintGroundRegions(frame: Frame, target: Target, variantAt: VariantAt): void {

@@ -8,25 +8,25 @@
 
 import type { PackCategory } from "@/cartographer/public/lib/packSchema";
 import { drawMapContent, offscreenMakeCanvas, renderShadowLayer } from "@/cartographer/lib/drawMap";
-import { gatherLightSources, newLightMaskCache, renderLightLayer } from "@/cartographer/public/lib/drawLights";
+import { gatherLightSources, newLightMaskCache, renderLightLayer } from "@/cartographer/lib/drawLights";
 import type { DrawMapInput, MakeCanvas, ShadowLayer } from "@/cartographer/public/lib/drawFrame";
 import type { LightMaskCache } from "@/cartographer/public/lib/lightMask";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { paintLitVeil } from "@/lib/battlemap/darkness";
 import { AMBIENT, illuminationGrid } from "@/lib/battlemap/illumination";
 import { occluders } from "@/lib/battlemap/occlusion";
-import { collectOcclusion } from "@/cartographer/public/lib/mapOcclusion";
+import { collectOcclusion } from "@/cartographer/lib/mapOcclusion";
 import { paintEditorMarks, type EditorMarks } from "@/cartographer/lib/drawEditorMarks";
 import { cellKey, type CellKey, type DarknessLevel, type DungeonMapLayers, type CellMetadata, type DressingPlacement } from "@/types/dungeonMap.types";
 import type { CellEdge } from "@/cartographer/public/lib/edges";
-import type { Tool } from "@/cartographer/public/lib/tools";
+import type { Tool } from "@/cartographer/lib/tools";
 import {
   dressingCellBounds,
   drawDressing,
   dressingFootprint,
   strokeDressingOutline,
   type DressingCatalog,
-} from "@/cartographer/public/lib/dressing";
+} from "@/cartographer/lib/dressing";
 
 export interface MapRenderScene {
   ctx: CanvasRenderingContext2D;

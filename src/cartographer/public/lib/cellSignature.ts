@@ -9,7 +9,7 @@
 // derivations of the same cells agree, and that one moved cell disagrees.
 //
 // Written in its own module so both halves of the publish
-// (`cartographer/public/lib/structure.ts` producing, `lib/locations/publish.ts`
+// (`cartographer/public/lib/structure.ts` producing, `cartographer/lib/publish.ts`
 // consuming) share one definition rather than each restating it.
 
 import type { CellKey } from "../../../types/dungeonMap.types.ts";

@@ -17,22 +17,22 @@
 // Like renderMap this takes plain values only, so it must not import "vue".
 
 import { DEFAULT_DOOR_LEAF, WALL_BAND_RATIO, isFlatCategory, type PackCategory } from "@/cartographer/public/lib/packSchema";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { cellKey, type EdgeSeg, type ObjectCell } from "@/types/dungeonMap.types";
 import { dressingSway, objectSway } from "@/cartographer/lib/sway";
 import { doorLeafArt, edgeTileOrigin, paintDoorLeaf } from "@/cartographer/public/lib/doorLeaf";
 import { classifyJoint } from "@/cartographer/public/lib/edges";
 import { paintAngledWalls } from "@/cartographer/lib/drawAngledWalls";
-import { edgeSegOf, isDrawn, ownedWall } from "@/cartographer/public/lib/wallGraph";
+import { edgeSegOf, isDrawn, ownedWall } from "@/cartographer/lib/wallGraph";
 import { paintGroundRegions } from "./clipFloor";
-import { paintLights, renderLightLayer } from "@/cartographer/public/lib/drawLights";
+import { paintLights, renderLightLayer } from "@/cartographer/lib/drawLights";
 import { frameOf, type DrawMapInput, type Frame, type MakeCanvas, type ShadowLayer, type Target } from "@/cartographer/public/lib/drawFrame";
 import {
   drawDressing,
   dressingCellBounds,
   dressingDrawOrder,
   type Ctx2D,
-} from "@/cartographer/public/lib/dressing";
+} from "@/cartographer/lib/dressing";
 
 /**
  * Render-time shadows (#1065 decision 3). The light is top-left, so a shadow

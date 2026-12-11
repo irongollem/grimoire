@@ -2,7 +2,7 @@
 // where it stands, not by every cell of its footprint, so a long table is not caught by a box that clips its end.
 // Pure: plain values in, ids out.
 
-import { dressingCentre, dressingFootprint, type DressingCatalog, type DressingLayer } from "@/cartographer/public/lib/dressing";
+import { dressingCentre, dressingFootprint, type DressingCatalog, type DressingLayer } from "@/cartographer/lib/dressing";
 import { cellKey, parseCellKey, type CellKey, type ObjectCell, type PlacedLight } from "@/types/dungeonMap.types";
 
 export interface CellRect {

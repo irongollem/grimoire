@@ -5,7 +5,7 @@ import { computed, type ComputedRef, type Ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useCartographerUiStore } from "@/cartographer/stores/ui";
 import type { EditorLayer } from "@/cartographer/public/lib/keymap";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 
 export function useWorkbenchTileSets(inputs: {
   mapId: () => string | undefined;

@@ -26,7 +26,7 @@ const nav = vi.hoisted(() => ({
   query: {} as Record<string, string>,
   exportVtt: vi.fn(),
 }));
-vi.mock("@/lib/mapImport/exportDrawing", () => ({ exportDrawingAsVtt: (...a: unknown[]) => nav.exportVtt(...a) }));
+vi.mock("@/cartographer/lib/exportDrawing", () => ({ exportDrawingAsVtt: (...a: unknown[]) => nav.exportVtt(...a) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: nav.confirm }) }));
 vi.mock("@/cartographer/public/composables/useDungeonMaps", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/cartographer/public/composables/useDungeonMaps")>()),

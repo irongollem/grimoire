@@ -188,11 +188,11 @@ import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { useContentScope } from "@/composables/rules/useRuleset";
 import { useToast } from "@/composables/useToast";
 import { IconLibrary, IconShuffle } from "@/lib/icons";
-import type { TilePackRuntime } from "@/cartographer/public/lib/packLoader";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { placeItemLabel, samePlaceItem } from "@/cartographer/lib/placeItem";
 import { STAMP_CATEGORIES, stampLabel, variantLabel, type StampCategory } from "@/cartographer/lib/stampCategories";
-import type { PlaceItem } from "@/cartographer/public/lib/tools";
-import { DRESSING_GROUPS, type DressingGroup, type LibraryDressing } from "@/types/dressing.types";
+import type { PlaceItem } from "@/cartographer/lib/tools";
+import { DRESSING_GROUPS, type DressingGroup, type LibraryDressing } from "@/cartographer/lib/dressing.types";
 import type { AvailableLibrarySource } from "@/composables/library/useEnabledSources";
 
 const { item, runtime, setName, recent } = defineProps<{
