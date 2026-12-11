@@ -72,7 +72,15 @@ than one cursor through that same ledger at once.
   cursor exactly where it was — the layer appears without abandoning the tree.
   Gates apply to both kinds alike. The invariant the composer enforces: **a
   parallel route may never be the only way out of a beat** — a beat needs a
-  choice route before it can afford to spend one on a parallel.
+  choice route before it can afford to spend one on a parallel. **A parallel
+  route stays open after the party has left its source** (11 Dec 2026): it
+  never moved that cursor, so leaving by a choice does not close it. Its beat
+  and what follows read as ahead, not cut off (`deriveQuestBeatPresentations`,
+  and the board through `get_quest_board`'s `route_kind`), and **Take** opens its
+  thread with no way to fill in (`routeTakeState` kind `open`). It is taken once
+  a thread names it in `opened_by_edge_id`, because the arrival belongs to the
+  new thread and the taking thread's own standing cannot see it. One that leaves
+  a beat the party never reached is cut off like any other route.
 - **A beat's `converge_mode` says how it receives several threads.** `any`
   (the default, and every beat's behaviour before this epic) lets every
   arriving thread proceed on its own. `all` parks each arriving thread
@@ -1242,7 +1250,12 @@ drawer on its right. There are no tabs. The drawer reads what is selected:
 - **A route selected: the route** (`QuestRouteColumn`).
 
 **The drawer is a drawer.** Each state is one column, and a **tab on the
-drawer's left edge** is the only way to open it wide. Wide keeps the same column
+drawer's left edge** is the only way to open it wide. Folded, the tab names what
+is behind it, written spine-wise ("Payoffs, loot and prep" on a beat, "Payoffs,
+clocks and sub-quests" on the quest, from `wideHint` in `lib/quests/drawer.ts`;
+the phone sheet's button and the md-to-lg button say the same), because a bare
+chevron hid the payoffs so well that even the maintainer forgot they were there
+(10 Dec 2026). Wide keeps the same column
 in the same place and unfolds the rest of the beat (`QuestBeatWide`) or the
 quest (`QuestWide`) to its left, over the flow, in two columns sized to the
 screen. It folds back from the tab, from a click on the flow strip left showing,
@@ -1299,9 +1312,12 @@ surface inside it: it would inherit the canvas's `overflow:hidden` (#776).
 at the foot. A quest shares a beat's data model, so the quest's own rules show
 as **Payoffs**, the way a beat's do.
 
-- **Where it stands**: a status line over the title, the lane then "Shown to players"
-  or "Hidden from players" (derived from the beats: shown when any beat is rumored or
-  revealed).
+- **Where it stands**: a status line over the title, the quest's status as a select
+  (`quests.status`, saved at once, the one place in the drawer that writes it) then
+  "Shown to players" or "Hidden from players" (derived from the beats: shown when any beat
+  is rumored or revealed). A quest the party let go is failed here whatever its objectives
+  say; until 10 Dec 2026 the status was the wide part's "Board lane", which a DM looking for
+  how to fail a quest never found.
 - **Players read**: `quests.summary`, one plain-text line the players read about
   the quest.
 - **Notes** (`quests.dm_content`, rich text, DM only): what belongs to no single
@@ -1312,7 +1328,7 @@ as **Payoffs**, the way a beat's do.
   resolved.", **Mark completed**, **Mark failed**, **Keep running**; #1011).
 
 The wide part (`QuestWide`) holds the rest, one autosaved editor per field and no
-explanatory prose: the Details (board lane, giver, location, **Part of**, **Worth** in an Experience campaign, tags),
+explanatory prose: the Details (giver, location, **Part of**, **Worth** in an Experience campaign, tags),
 clocks, the quest's own **Payoffs** (`QuestRulesPanel`) and threads once the
 quest holds one. The toolbar's end (`QuestMoreMenu`, now two icon buttons): **Send to
 Scriptorium** and **Delete quest**, which navigates to `/quests`.

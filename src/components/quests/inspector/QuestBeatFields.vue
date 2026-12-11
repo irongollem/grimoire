@@ -34,21 +34,21 @@
 
     <label v-if="beat.canon_secret_id === null" class="block space-y-1 text-caption font-semibold text-foreground">
       DM lead
-      <RichTextEditor v-model="draft.dm_content" placeholder="What should the DM know first?" :entity-mention-items="entityMentionItems" />
+      <RichTextEditor :key="editorRevision" v-model="draft.dm_content" placeholder="What should the DM know first?" :entity-mention-items="entityMentionItems" />
     </label>
 
     <label class="block space-y-1 text-caption font-semibold text-foreground">
       Read aloud or paraphrase
-      <RichTextEditor v-model="draft.read_aloud" size="md" placeholder="Player-safe boxed text…" :entity-mention-items="entityMentionItems" />
+      <RichTextEditor :key="editorRevision" v-model="draft.read_aloud" size="md" placeholder="Player-safe boxed text…" :entity-mention-items="entityMentionItems" />
     </label>
     <label class="block space-y-1 text-caption font-semibold text-foreground">
       How it plays
-      <RichTextEditor v-model="draft.how_it_plays" size="md" placeholder="Checks, pacing, social pressure, exploration, or combat guidance…" :entity-mention-items="entityMentionItems" />
+      <RichTextEditor :key="editorRevision" v-model="draft.how_it_plays" size="md" placeholder="Checks, pacing, social pressure, exploration, or combat guidance…" :entity-mention-items="entityMentionItems" />
     </label>
     <!-- The plan is above; this is the outcome. Never required: a table that talks writes it afterwards, if at all. -->
     <label class="block space-y-1 text-caption font-semibold text-foreground">
       What happened here
-      <RichTextEditor v-model="draft.what_happened" size="md" placeholder="What the table actually did: what was agreed, found, given or lost…" :entity-mention-items="entityMentionItems" />
+      <RichTextEditor :key="editorRevision" v-model="draft.what_happened" size="md" placeholder="What the table actually did: what was agreed, found, given or lost…" :entity-mention-items="entityMentionItems" />
     </label>
 
     <!-- One or two sentences each: a sentence-sized box, stacked, with the compact
@@ -56,11 +56,11 @@
          column dwarfed the text it edits (14 Nov 2026). -->
     <label class="block space-y-1 text-caption font-semibold text-foreground">
       Rumor copy
-      <RichTextEditor v-model="draft.rumor_text" size="sm" toolbar="focus" allow-secrets placeholder="Shown to players while rumored…" :entity-mention-items="entityMentionItems" />
+      <RichTextEditor :key="editorRevision" v-model="draft.rumor_text" size="sm" toolbar="focus" allow-secrets placeholder="Shown to players while rumored…" :entity-mention-items="entityMentionItems" />
     </label>
     <label class="block space-y-1 text-caption font-semibold text-foreground">
       Reveal copy
-      <RichTextEditor v-model="draft.reveal_text" size="sm" toolbar="focus" allow-secrets placeholder="Shown to players once revealed…" :entity-mention-items="entityMentionItems" />
+      <RichTextEditor :key="editorRevision" v-model="draft.reveal_text" size="sm" toolbar="focus" allow-secrets placeholder="Shown to players once revealed…" :entity-mention-items="entityMentionItems" />
     </label>
 
     <AutosaveStatus :status="status" :error="saveError" paused-label="Autosave paused until the beat has a title">
@@ -103,6 +103,9 @@ const updateBeat = useUpdateQuestBeat();
 const { mentionItems: entityMentionItems } = useEntityMentionItems();
 const draft = reactive(questBeatToDraft(beat));
 const activeBeatId = ref(beat.id);
+// The rich editors read their value once, at mount, and only emit outward after that. So whatever writes the draft
+// from outside (a fill, a newer beat from elsewhere, a reload) bumps this, and the editors remount showing it.
+const editorRevision = ref(0);
 const version = ref(beat.updated_at);
 
 const { status, dirty, saving, saveError, reset } = useAutosave({
@@ -135,6 +138,7 @@ watch(() => beat, (nextBeat) => {
   activeBeatId.value = nextBeat.id;
   version.value = nextBeat.updated_at;
   reset(questBeatToDraft(nextBeat));
+  editorRevision.value++;
 }, { deep: true });
 
 const hasText = (value: string) => !!tiptapToPlainText(value).trim();
@@ -144,6 +148,7 @@ const hasFillableText = computed(() => hasText(draft.dm_content) || hasText(draf
 // fill, and the provenance is stamped against the text it describes.
 function applyFill(filled: QuestBeatFilled & { overwrite: boolean }) {
   applyFilledBeat(draft, filled);
+  editorRevision.value++;
 }
 
 // Tying is one deliberate write of its own column; the autosaved draft never carries it, so neither overwrites the other.
@@ -165,5 +170,6 @@ async function tie(secretId: string | null) {
 function reloadSavedBeat() {
   version.value = beat.updated_at;
   reset();
+  editorRevision.value++;
 }
 </script>

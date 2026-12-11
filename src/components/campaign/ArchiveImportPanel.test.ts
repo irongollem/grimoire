@@ -48,6 +48,7 @@ function interruptedRow(): ArchiveDocumentImport {
     page_count: 2,
     status: "review",
     own_writing: false,
+    for_quest: false,
     extracted: manifest,
     imported_counts: {},
     rights_attested_at: "2026-10-07T00:00:00Z",

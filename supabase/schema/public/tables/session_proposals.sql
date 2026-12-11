@@ -19,7 +19,8 @@ CREATE TABLE public.session_proposals (
     duration_minutes integer DEFAULT 240 NOT NULL,
     session_id uuid,
     replaces_date date,
-    CONSTRAINT session_proposals_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'cancelled'::text])))
+    CONSTRAINT session_proposals_regular_is_its_own_evening CHECK (((status <> 'regular'::text) OR ((replaces_date IS NOT NULL) AND (proposed_date = replaces_date)))),
+    CONSTRAINT session_proposals_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'cancelled'::text, 'regular'::text])))
 );
 
 --

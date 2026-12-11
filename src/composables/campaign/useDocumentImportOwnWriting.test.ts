@@ -41,4 +41,12 @@ describe("useCreateDocumentImport own_writing", () => {
     expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ own_writing: true });
     expect(mocks.insert.mock.calls[1]?.[0]).toMatchObject({ own_writing: false });
   });
+
+  it("stores for_quest true only for the create-quest flow's paste", async () => {
+    const { mutateAsync } = useCreateDocumentImport() as unknown as { mutateAsync: (i: unknown) => Promise<unknown> };
+    await mutateAsync({ ...base, forQuest: true });
+    await mutateAsync(base);
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ for_quest: true });
+    expect(mocks.insert.mock.calls[1]?.[0]).toMatchObject({ for_quest: false });
+  });
 });

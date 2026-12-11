@@ -56,7 +56,7 @@ describe("newestUndoableMove", () => {
   });
 });
 
-const ends = (source: string, target: string) => ({ source_beat_id: source, target_beat_id: target });
+const ends = (source: string, target: string, route_kind: "choice" | "parallel" = "choice") => ({ source_beat_id: source, target_beat_id: target, route_kind });
 const standingAt = (partyBeatId: string | null, reached: string[] = [], entryBeatId: string | null = "a"): ThreadStanding => ({ partyBeatId, reachedBeatIds: new Set(reached), entryBeatId });
 
 describe("waysBetween", () => {
@@ -105,28 +105,47 @@ describe("routeTakeState", () => {
   const edges = [ends("a", "b"), ends("b", "c"), ends("b", "d"), ends("c", "e"), ends("x", "y")];
 
   it("here: the route leaves from where the party stands", () => {
-    expect(routeTakeState({ edge: ends("b", "c"), edges, standing: standingAt("b", ["a", "b"]) })).toEqual({ kind: "here", ways: [["b"]] });
+    expect(routeTakeState({ opened: false, edge: ends("b", "c"), edges, standing: standingAt("b", ["a", "b"]) })).toEqual({ kind: "here", ways: [["b"]] });
   });
 
   it("ahead: the route lies further on, with the way there", () => {
-    expect(routeTakeState({ edge: ends("c", "e"), edges, standing: standingAt("a", ["a"]) })).toEqual({ kind: "ahead", ways: [["a", "b", "c"]] });
+    expect(routeTakeState({ opened: false, edge: ends("c", "e"), edges, standing: standingAt("a", ["a"]) })).toEqual({ kind: "ahead", ways: [["a", "b", "c"]] });
   });
 
   it("past: already taken when its target was reached (fails if it is offered again)", () => {
-    expect(routeTakeState({ edge: ends("b", "c"), edges, standing: standingAt("c", ["a", "b", "c"]) })).toEqual({ kind: "past", reason: "Already taken" });
+    expect(routeTakeState({ opened: false, edge: ends("b", "c"), edges, standing: standingAt("c", ["a", "b", "c"]) })).toEqual({ kind: "past", reason: "Already taken" });
   });
 
   it("past: the party has walked beyond its source (fails if it is offered backwards)", () => {
-    const state = routeTakeState({ edge: ends("b", "d"), edges, standing: standingAt("e", ["a", "b", "c", "e"]) });
+    const state = routeTakeState({ opened: false, edge: ends("b", "d"), edges, standing: standingAt("e", ["a", "b", "c", "e"]) });
     expect(state).toEqual({ kind: "past", reason: "The party is past this route; use Undo to go back" });
   });
 
   it("past: cut off when no forward way leads to its source and it was never reached", () => {
-    expect(routeTakeState({ edge: ends("x", "y"), edges, standing: standingAt("b", ["a", "b"]) })).toEqual({ kind: "past", reason: "Cut off by an earlier choice" });
+    expect(routeTakeState({ opened: false, edge: ends("x", "y"), edges, standing: standingAt("b", ["a", "b"]) })).toEqual({ kind: "past", reason: "Cut off by an earlier choice" });
+  });
+
+  // The DM added an and-also route off a beat the party had already left (11 Dec 2026). Fails if it is refused as
+  // "past" (the party could never pick that line up) or offered with a way to fill in (the server would refuse it).
+  it("open: an and-also route off a beat the party has left can still be taken, with no way to fill in", () => {
+    const state = routeTakeState({ opened: false, edge: ends("b", "p", "parallel"), edges, standing: standingAt("e", ["a", "b", "c", "e"]) });
+    expect(state).toEqual({ kind: "open" });
+  });
+
+  // Fails if an and-also route that already opened its thread can be taken again, opening a second one.
+  it("past: an and-also route that opened its thread is taken", () => {
+    const state = routeTakeState({ opened: true, edge: ends("b", "p", "parallel"), edges, standing: standingAt("e", ["a", "b", "c", "e"]) });
+    expect(state).toEqual({ kind: "past", reason: "Already taken: it opened a thread" });
+  });
+
+  // Fails if an and-also route is offered from a beat the party never reached.
+  it("past: an and-also route off a beat the party never reached is cut off", () => {
+    expect(routeTakeState({ opened: false, edge: ends("x", "y", "parallel"), edges, standing: standingAt("b", ["a", "b"]) }))
+      .toEqual({ kind: "past", reason: "Cut off by an earlier choice" });
   });
 
   it("past with no place to start from", () => {
-    expect(routeTakeState({ edge: ends("b", "c"), edges, standing: standingAt(null, [], null) }).kind).toBe("past");
+    expect(routeTakeState({ opened: false, edge: ends("b", "c"), edges, standing: standingAt(null, [], null) }).kind).toBe("past");
   });
 });
 

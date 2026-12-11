@@ -22,12 +22,14 @@
         <RegularEveningRow
           v-if="row.kind === 'regular'"
           :evening="row.evening"
+          :rhythm-title="cadence?.title ?? row.evening.title"
           :when-label="formatDate(row.evening.date, row.evening.time)"
           :absent-names="absentNames(row.evening.date)"
           :player-count="playerCount"
           :busy="isCreating"
           @move="(to) => moveEvening(row.evening, to)"
           @cancel="cancelEvening(row.evening)"
+          @rename="(title) => renameEvening(row.evening, title)"
         />
         <div
           v-else-if="row.kind === 'confirmed'"
@@ -132,7 +134,7 @@
                 <AppButton variant="ghost" size="icon-xs" :icon="IconEdit" tooltip="Edit" @click="startEdit(p)" />
                 <AppButton variant="ghost" size="icon-xs" class="hover:text-destructive" :icon="IconDelete" 
                   :tooltip="p.replaces_date ? 'Remove this move and keep the regular evening' : 'Remove'"
-                  @click="removeProposal(p.id)" />
+                  @click="p.replaces_date ? restoreEvening(p) : removeProposal(p.id)" />
               </div>
             </div>
             <!-- Per-member availability breakdown -->
@@ -238,7 +240,7 @@
             :icon="IconUndo"
             label="Restore"
             tooltip="Bring the regular evening back"
-            @click="removeProposal(p.id)"
+            @click="restoreEvening(p)"
           />
           <AppButton
             v-else
@@ -285,7 +287,7 @@ import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroa
 import { notifyProposalCreated } from "@/composables/campaign/useEmailNotify";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { useConfirm } from "@/composables/useConfirm";
-import { scheduledEvenings, type ScheduledEvening } from "@/lib/calendar/nextSession";
+import { renameWrite, restoreUpdate, scheduledEvenings, type ScheduledEvening } from "@/lib/calendar/nextSession";
 import type { SessionCadenceInput, SessionProposal } from "@/types/scheduling.types";
 
 const campaign = useCampaignStore();
@@ -336,8 +338,12 @@ const proposed = computed(() =>
     .filter((p) => p.status === "proposed" && p.proposed_date >= today.value)
     .sort((a, b) => a.proposed_date.localeCompare(b.proposed_date)),
 );
+// Only cancellations still worth undoing: an evening already past cannot be
+// restored, so it leaves the list (the row stays, as the feed's EXDATE and the record).
 const cancelled = computed(() =>
-  (proposals.value ?? []).filter((p) => p.status === "cancelled"),
+  (proposals.value ?? []).filter(
+    (p) => p.status === "cancelled" && (p.proposed_date >= today.value || (p.replaces_date ?? "") >= today.value),
+  ),
 );
 
 function availabilityCount(proposalId: string): number {
@@ -451,22 +457,29 @@ function toDateAndTime(dt: Date): { date: string; time: string } {
 }
 
 // A regular evening is moved by proposing the new date, which goes to the
-// players like any proposal; `replaces_date` hides the original evening.
+// players like any proposal; `replaces_date` hides the original evening. A
+// renamed evening already has its row (one per evening), so the move becomes
+// that row and the name goes with it.
 async function moveEvening(evening: ScheduledEvening, to: Date) {
   const cid = campaign.activeCampaignId;
   if (!cid) return;
   const { date, time } = toDateAndTime(to);
-  const created = await createProposal({
-    campaign_id: cid,
-    proposed_date: date,
-    proposed_time: time,
-    title: evening.title,
-    notes: null,
-    status: "proposed",
-    duration_minutes: evening.durationMinutes,
-    min_attendance: 1,
-    replaces_date: evening.date,
-  });
+  const created = evening.renamedBy
+    ? await updateProposal({
+        id: evening.renamedBy.id,
+        update: { status: "proposed", proposed_date: date, proposed_time: time },
+      })
+    : await createProposal({
+        campaign_id: cid,
+        proposed_date: date,
+        proposed_time: time,
+        title: evening.title,
+        notes: null,
+        status: "proposed",
+        duration_minutes: evening.durationMinutes,
+        min_attendance: 1,
+        replaces_date: evening.date,
+      });
   void sendCampaignAnnouncement(
     cid,
     `📅 ${created.title} moved from ${formatDate(evening.date, null)} to ${formatDate(created.proposed_date, created.proposed_time)}`,
@@ -483,18 +496,55 @@ async function cancelEvening(evening: ScheduledEvening) {
     { title: `Cancel ${formatDate(evening.date, null)}?`, confirmLabel: "Cancel evening" },
   );
   if (!ok) return;
-  await createProposal({
-    campaign_id: cid,
-    proposed_date: evening.date,
-    proposed_time: evening.time,
-    title: evening.title,
-    notes: null,
-    status: "cancelled",
-    duration_minutes: evening.durationMinutes,
-    min_attendance: 1,
-    replaces_date: evening.date,
-  });
+  if (evening.renamedBy) {
+    await updateProposal({ id: evening.renamedBy.id, update: { status: "cancelled" } });
+  } else {
+    await createProposal({
+      campaign_id: cid,
+      proposed_date: evening.date,
+      proposed_time: evening.time,
+      title: evening.title,
+      notes: null,
+      status: "cancelled",
+      duration_minutes: evening.durationMinutes,
+      min_attendance: 1,
+      replaces_date: evening.date,
+    });
+  }
   void sendCampaignAnnouncement(cid, `📅 No session on ${formatDate(evening.date, null)}`);
+}
+
+// Naming one evening is not a planning change: nobody is emailed or told, and
+// the evening stays regular. The feed shows it under its new name.
+async function renameEvening(evening: ScheduledEvening, title: string) {
+  const cid = campaign.activeCampaignId;
+  if (!cid || !cadence.value) return;
+  const write = renameWrite(evening, title, cadence.value);
+  if (write.kind === "create") {
+    await createProposal({
+      campaign_id: cid,
+      proposed_date: evening.date,
+      proposed_time: evening.time,
+      title: write.title,
+      notes: null,
+      status: "regular",
+      duration_minutes: evening.durationMinutes,
+      min_attendance: 1,
+      replaces_date: evening.date,
+    });
+  } else if (write.kind === "update") {
+    await updateProposal({ id: write.id, update: { title: write.title } });
+  } else if (write.kind === "delete") {
+    await deleteProposal(write.id);
+  }
+}
+
+// A moved or cancelled regular evening comes back; one with a name of its
+// own keeps it.
+async function restoreEvening(p: SessionProposal) {
+  const update = restoreUpdate(p, cadence.value);
+  if (update) await updateProposal({ id: p.id, update });
+  else await deleteProposal(p.id);
 }
 
 async function saveCadence(input: SessionCadenceInput) {

@@ -131,7 +131,7 @@ import AppSelect from "@/components/common/controls/AppSelect.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { IconDelete, IconEdit, IconRepeat } from "@/lib/icons";
 import { useConfirm } from "@/composables/useConfirm";
-import { sessionTimeRange } from "@/lib/calendar/nextSession";
+import { replacedDates, sessionTimeRange } from "@/lib/calendar/nextSession";
 import type { SessionCadence, SessionCadenceInput, SessionProposal } from "@/types/scheduling.types";
 import { describeCadence, eveningsBetween, type CadenceRule } from "@edge-shared/cadence.ts";
 
@@ -243,7 +243,7 @@ const summary = computed(() => {
 // The rule's own dates, less any evening a moved or cancelled row stands in for.
 const nextDates = computed(() => {
   if (!cadence) return [];
-  const replaced = new Set(proposals.flatMap((p) => (p.replaces_date ? [p.replaces_date] : [])));
+  const replaced = replacedDates(proposals);
   return eveningsBetween(cadence, today, null, 3 + replaced.size)
     .filter((d) => !replaced.has(d))
     .slice(0, 3);

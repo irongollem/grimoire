@@ -90,7 +90,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   deities: "ai_provenance alignment alternate_names audience audience_members campaign_id created_at demo_source description domains id name pantheon_id portfolio portrait_focal_point portrait_url setting_source symbol symbol_image_url tags titles updated_at user_id",
   discovered_monsters: "audience audience_members campaign_id discovered_at id library_monster_id monster_id reveal_stats session_id",
   dm_note_touches: "campaign_id created_at entity_id entity_type id touched_at updated_at user_id",
-  document_imports: "ai_provenance campaign_id created_at display_name error expires_at extracted id imported_counts own_writing page_count rights_attested_at source_kind source_paths source_text status updated_at user_id",
+  document_imports: "ai_provenance campaign_id created_at display_name error expires_at extracted for_quest id imported_counts own_writing page_count rights_attested_at source_kind source_paths source_text status updated_at user_id",
   downtime_deck_backs: "activity_key campaign_id consumed_at created_at id is_recurring position reward_id reward_type updated_at",
   downtime_draws: "activity_key campaign_id created_at id party_member_id resolved_at status updated_at",
   downtime_grants: "amount campaign_id created_at granted_by id party_member_id reason updated_at",

@@ -9,6 +9,7 @@ import {
   foldLine,
   paramValue,
   parseIcsReply,
+  renamedEveningEvent,
   PROPOSED_PREFIX,
   tokenFromAddress,
   unfold,
@@ -310,5 +311,30 @@ describe("buildSessionFeed with a cadence (#1213)", () => {
   it("emits no series when the cadence ends before its first evening", () => {
     const out = feed({ ...series, rule: { ...series.rule, ends_on: "2026-11-18" } });
     expect(out).not.toContain("RRULE");
+  });
+});
+
+describe("renamedEveningEvent (a regular evening renamed on its own, 9 Dec 2026)", () => {
+  const series = {
+    rule: { repeat: "weekly", every_weeks: 1, weekday: 4, week_of_month: null, starts_on: "2026-11-16", ends_on: null },
+    time: "19:30:00",
+    durationMinutes: 240,
+  } as const;
+  const row = { id: "r1", title: "The Heist", notes: null, proposed_date: "2026-11-26" };
+
+  it("is a confirmed event at the rhythm's time and length, under its own name", () => {
+    // Thu 26 Nov 2026 is an evening of the rhythm; the row's own time is not read, so it moves with the rhythm.
+    expect(renamedEveningEvent(row, series)).toMatchObject({
+      title: "The Heist",
+      date: "2026-11-26",
+      time: "19:30:00",
+      durationMinutes: 240,
+      status: "confirmed",
+    });
+  });
+
+  it("names nothing once the rhythm no longer has that evening", () => {
+    // Fri 27 Nov is not a Thursday: a rename left behind by a changed rhythm must not invent an evening.
+    expect(renamedEveningEvent({ ...row, proposed_date: "2026-11-27" }, series)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(12);
 
 -- Access rules for a campaign's cadence and players' absences (#1213,
 -- 20261116074905). The rhythm is the DM's to set and the table's to read; an
@@ -74,6 +74,19 @@ select is_empty(
 
 select set_config('request.jwt.claims', '{"sub":"7a5b0000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select is((select count(*)::int from public.session_absences), 1, 'the DM sees who is out');
+
+-- ── A renamed evening (20261209224347) ──────────────────────────────────────
+-- A 'regular' row renames its own evening and nothing else, so it must stand
+-- on the evening it replaces; one on another date would be a move in disguise.
+
+select lives_ok(
+  $$ insert into public.session_proposals (campaign_id, user_id, proposed_date, title, status, replaces_date)
+     values ('7a5b0000-0000-4000-8000-000000000010', '7a5b0000-0000-4000-8000-000000000001', current_date + 7, 'The Heist', 'regular', current_date + 7) $$,
+  'the DM renames one regular evening');
+select throws_ok(
+  $$ insert into public.session_proposals (campaign_id, user_id, proposed_date, title, status, replaces_date)
+     values ('7a5b0000-0000-4000-8000-000000000010', '7a5b0000-0000-4000-8000-000000000001', current_date + 15, 'Elsewhere', 'regular', current_date + 14) $$,
+  '23514', null, 'a rename off its own evening is refused');
 
 select * from finish();
 rollback;

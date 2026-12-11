@@ -1,5 +1,6 @@
 import { config, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
 import type { QuestBeat } from "@/types/quest.types";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import type { BeatFillContext } from "@/lib/quests/beatFill";
@@ -244,6 +245,34 @@ describe("QuestBeatFields", () => {
       const empty = mountFill({});
       bar(empty).vm.$emit("filled", { ...filled, overwrite: false });
       expect((await lastUpdate()).read_aloud).toBe(toTiptapJson("Filled read-aloud"));
+    });
+
+    // The real editor reads its value once, at mount, and only emits outward afterwards; this stub does the same.
+    const MountOnceEditor = defineComponent({
+      name: "RichTextEditor",
+      props: { modelValue: { type: String, default: "" }, placeholder: { type: String, default: "" } },
+      setup(props) {
+        const shown = props.modelValue;
+        return () => h("div", { "data-editor": props.placeholder }, shown);
+      },
+    });
+    const shownIn = (w: ReturnType<typeof mount>, placeholder: string) => w.find(`[data-editor="${placeholder}"]`).text();
+
+    // Bug caught: the fill was saved but the open editors kept the old text, so "Fill" looked like it did nothing
+    // and the DM's next keystroke wrote the old text back over the fill.
+    it("shows the filled text in the open editors", async () => {
+      const w = mount(QuestBeatFields, { props: { beat: beat(), fillContext }, global: { stubs: { ...stubs, RichTextEditor: MountOnceEditor, QuestBeatFillBar: true } } });
+      w.findComponent({ name: "QuestBeatFillBar" }).vm.$emit("filled", { ...filled, overwrite: false });
+      await flushPromises();
+      expect(shownIn(w, "Player-safe boxed text…")).toBe(toTiptapJson("Filled read-aloud"));
+      expect(shownIn(w, "What should the DM know first?")).toBe(toTiptapJson("Filled DM lead"));
+    });
+
+    // Bug caught: a newer copy of the beat from another tab replaced the draft but not what the editors showed.
+    it("shows a newer saved beat in the open editors", async () => {
+      const w = mount(QuestBeatFields, { props: { beat: beat() }, global: { stubs: { ...stubs, RichTextEditor: MountOnceEditor } } });
+      await w.setProps({ beat: { ...beat(), read_aloud: "From elsewhere", updated_at: "version-9" } });
+      expect(shownIn(w, "Player-safe boxed text…")).toBe("From elsewhere");
     });
 
     it("offers the fill when either the DM lead or the read-aloud has text", () => {

@@ -83,18 +83,18 @@ describe("QuestDetailsSection", () => {
   const box = (w: ReturnType<typeof mountDetails>, placeholder: string) =>
     w.findAllComponents({ name: "EntityCombobox" }).find((c) => c.props("placeholder") === placeholder)!;
 
-  // Fails on an "Opens at" or a sharing field creeping back into the
-  // panel: the entry is set on a beat, and sharing is the Players section's own write.
-  it("shows the quest-level details only: no opening beat, no sharing", () => {
+  // Fails on an "Opens at", a sharing field or a second status control creeping back into the
+  // panel: the entry is set on a beat, sharing is the Players section's own write, and the status is the quest column's.
+  it("shows the quest-level details only: no opening beat, no sharing, no status", () => {
     const fields = mountDetails().findAll("span.text-caption").map((span) => span.text());
-    expect(fields).toEqual(["Board lane", "Giver", "Location", "Part of", "Tags"]);
+    expect(fields).toEqual(["Giver", "Location", "Part of", "Tags"]);
     expect(mountDetails().findAll("input")[0]!.attributes("aria-label")).toBe("Title");
     // The players' line moved to the quest column; a second copy here would fight it.
     expect(mountDetails().find('input[aria-label="Premise"]').exists()).toBe(false);
   });
 
-  // The run cockpit also writes `status`; a details save must not put a stale lane back.
-  it("sends only what changed here: an untouched status stays out of the write, and follows the server", async () => {
+  // The quest column and the run cockpit write `status`; a details save must never put a stale one back.
+  it("never writes the status: a save sends only what changed here", async () => {
     const wrapper = mountDetails({ status: "active" });
     await wrapper.setProps({ quest: quest({ status: "completed" }) });
     await wrapper.find('input[aria-label="Title"]').setValue("A new title");

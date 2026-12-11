@@ -92,8 +92,9 @@ const heading = computed(() => edge.value?.label?.trim() || `To ${targetTitle.va
 // instead (see useRouteDraft), so an invalid route is never written.
 const alsoNeeds = computed(() => {
   if (draft.kind === "parallel") return undefined;
-  if (!draft.label.trim()) return "Give the route a label first";
-  if (!canBeParallel.value) return "Needs another route out of this beat";
+  if (!draft.label.trim()) return "Give the route a label first: it names the thread it opens";
+  // Another "and also" does not count: the beat's own cursor needs a choice route to move on by.
+  if (!canBeParallel.value) return "Needs a \"They choose one\" route out of this beat as well";
   return undefined;
 });
 const kindOptions = computed<SegmentedOption<QuestRouteKind>[]>(() => [

@@ -1,5 +1,5 @@
 import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
-import { ref } from "vue";
+import { defineComponent, h, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SiteRoomList from "./SiteRoomList.vue";
 import { unwrittenRoomIds } from "@/lib/quests/siteHandoff";
@@ -255,10 +255,21 @@ describe("SiteRoomList", () => {
       expect(wrapper.text()).not.toContain("Roll it with AI");
     });
 
+    // The real editor reads its value once, at mount, and only emits outward afterwards; this stub does the same.
+    const MountOnceEditor = defineComponent({
+      name: "RichTextEditor",
+      props: { modelValue: { type: String, default: "" } },
+      setup(props) {
+        const shown = props.modelValue;
+        return () => h("div", { "data-editor": "" }, shown);
+      },
+    });
+
+    // Bug caught (beyond the save): the roll was written to the draft but the open editor kept showing the old text.
     it("puts the roll into the editor and saves provenance as generated when untouched", async () => {
       mocks.aiEnabled.value = true;
       mocks.fill.mockResolvedValue(generated);
-      const wrapper = mount(SiteRoomList, { props: baseProps([room({ description: null })]), global: { stubs } });
+      const wrapper = mount(SiteRoomList, { props: baseProps([room({ description: null })]), global: { stubs: { ...stubs, RichTextEditor: MountOnceEditor } } });
       await openFill(wrapper);
       await byLabel(wrapper, "Roll it with AI").trigger("click");
       await flushPromises();
@@ -266,7 +277,7 @@ describe("SiteRoomList", () => {
         steer: "",
         constraints: expect.arrayContaining([expect.stringMatching(/^Site: Drowned Mine \(dungeon\).*A flooded mine\./)]),
       }));
-      expect(wrapper.findComponent({ name: "RichTextEditor" }).props("modelValue")).toBe(generated.description);
+      expect(wrapper.find("[data-editor]").text()).toBe(generated.description);
       await byLabel(wrapper, "Save").trigger("click");
       expect(mocks.updateLocation).toHaveBeenCalledWith(
         { id: "room-a", update: { description: generated.description, ai_provenance: generated.ai_provenance } },

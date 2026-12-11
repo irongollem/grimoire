@@ -29,7 +29,7 @@ const deriveQuestBeatPresentations = (input: FixtureInput) =>
   derivePresentations({ ...input, beats: input.beats.map(presentableBeatOf) });
 const deriveQuestBeatPrepGaps = (beat: QuestBeat, ...rest: [Parameters<typeof derivePrepGaps>[1], Parameters<typeof derivePrepGaps>[2]?]) =>
   derivePrepGaps(prepFactsOf(beat), ...rest);
-const edge = (id: string, source: string, target: string) => ({ id, source_beat_id: source, target_beat_id: target }) as QuestBeatEdge;
+const edge = (id: string, source: string, target: string, route_kind: QuestBeatEdge["route_kind"] = "choice") => ({ id, source_beat_id: source, target_beat_id: target, route_kind }) as QuestBeatEdge;
 const transition = (from: string | null, to: string) => ({ from_beat_id: from, to_beat_id: to }) as QuestBeatTransition;
 const readiness = (over: Partial<SiteReadiness> = {}): SiteReadiness => ({
   mapped: true, calibrated: true, traced: true, bound: true, waysOut: true,
@@ -185,6 +185,36 @@ describe("quest beat presentation", () => {
     expect(result.d.reach).toBe("stranded");
     expect(result.e.reach).toBe("ahead");
     expect(tallyQuestReach(result)).toEqual({ visited: 3, ahead: 1, stranded: 1 });
+  });
+
+  // An "and also" route keeps its source's cursor where it is and opens a thread of its own, so the party leaving
+  // its source by a choice does not close it: a DM added one off the overview after the party had moved on, and its
+  // beat read as cut off (11 Dec 2026). Fails if the route's beat, or what lies after it, reads as stranded.
+  it("keeps an untaken and-also route ahead after the party has left its source", () => {
+    // a -> b (choice, taken), a => p (and also, untaken) -> q
+    const result = deriveQuestBeatPresentations({
+      beats: [beat("a"), beat("b"), beat("p"), beat("q")],
+      edges: [edge("ab", "a", "b"), edge("ap", "a", "p", "parallel"), edge("pq", "p", "q")],
+      attachments: [],
+      runtime: [{ quest_id: "q", current_beat_id: "b" }] as never[],
+      transitions: [transition(null, "a"), transition("a", "b")],
+    });
+    expect(result.p.reach).toBe("ahead");
+    expect(result.q.reach).toBe("ahead");
+  });
+
+  // Fails if an and-also route off a beat the party never reached is let through: that one is cut off like any other.
+  it("still cuts off an and-also route whose source the party never reached", () => {
+    // a -> {b, c}; the party took b, so c and the and-also route out of it are cut off.
+    const result = deriveQuestBeatPresentations({
+      beats: [beat("a"), beat("b"), beat("c"), beat("p")],
+      edges: [edge("ab", "a", "b"), edge("ac", "a", "c"), edge("cp", "c", "p", "parallel")],
+      attachments: [],
+      runtime: [{ quest_id: "q", current_beat_id: "b" }] as never[],
+      transitions: [transition(null, "a"), transition("a", "b")],
+    });
+    expect(result.c.reach).toBe("stranded");
+    expect(result.p.reach).toBe("stranded");
   });
 
   // The case a single campaign-wide cursor could not express: two givers send the

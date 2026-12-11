@@ -17,7 +17,7 @@
  *   parseIcsReply()       METHOD:REPLY  — what that mail app sends back.
  */
 
-import { cadenceRrule, firstEvening, type CadenceRule } from "./cadence.ts";
+import { cadenceRrule, firstEvening, isEvening, type CadenceRule } from "./cadence.ts";
 import { UUID_RE } from "./uuid.ts";
 
 /** Max line length per RFC 5545 §3.1 (75 octets, not chars — close enough for ASCII). */
@@ -190,6 +190,28 @@ export interface IcsSeries {
   durationMinutes: number;
   /** "YYYY-MM-DD" of every regular evening a deviation replaced. */
   exdates: string[];
+}
+
+/**
+ * A renamed regular evening (`session_proposals.status` 'regular'): EXDATE'd
+ * from the series like any deviation, and published as its own confirmed
+ * event under its own name, at the rhythm's time and length so it moves with
+ * the rhythm. Null when the rhythm no longer has that evening.
+ */
+export function renamedEveningEvent(
+  row: { id: string; title: string; notes: string | null; proposed_date: string },
+  series: Pick<IcsSeries, "rule" | "time" | "durationMinutes">,
+): IcsSessionEvent | null {
+  if (!isEvening(series.rule, row.proposed_date)) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    date: row.proposed_date,
+    time: series.time,
+    durationMinutes: series.durationMinutes,
+    status: "confirmed",
+  };
 }
 
 export function seriesUid(cadenceId: string): string {
