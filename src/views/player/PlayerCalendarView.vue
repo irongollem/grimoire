@@ -19,6 +19,12 @@
       <LoadingSpinner />
     </div>
 
+    <EmptyState
+      v-else-if="nothingToShow"
+      title="No calendar yet"
+      description="Your DM has not chosen a calendar for this campaign. The date and the events they share will appear here once they do."
+    />
+
     <template v-else>
       <!-- Chronicle timeline (primary) -->
       <div>
@@ -55,6 +61,8 @@ import { usePlayerCalendarEventsRange } from "@/composables/calendar/useCalendar
 import CalendarTimeline from "@/components/calendar/CalendarTimeline.vue";
 import CalendarGrid from "@/components/calendar/CalendarGrid.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
+import EmptyState from "@/components/common/feedback/EmptyState.vue";
+import { isBlankCalendar } from "@/settings/index";
 
 const calendar = useCalendarStore();
 const campaign = useCampaignStore();
@@ -71,4 +79,7 @@ const { data: playerEvents, isLoading } = usePlayerCalendarEventsRange(startYear
 const currentDateLabel = computed(() =>
   campaignDateLabel(calendar.adapter, campaign.todayYear, campaign.todayMonth, campaign.todayDay),
 );
+// With no calendar chosen and nothing shared, the timeline and the grid would only draw the blank
+// calendar's invented months around a "Today" nobody set. Events the DM did share on it still show.
+const nothingToShow = computed(() => isBlankCalendar(calendar.adapter) && (playerEvents.value?.length ?? 0) === 0);
 </script>
