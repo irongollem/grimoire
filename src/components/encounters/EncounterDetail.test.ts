@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   push: vi.fn(),
+  unshared: false,
 }));
 
 const none = () => ({ data: ref(undefined), isLoading: ref(false) });
@@ -45,7 +46,7 @@ vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => none() }
 vi.mock("@/composables/soundboard/useSoundboardPlaylists", () => ({ usePlaylists: () => none() }));
 vi.mock("@/composables/calendar/useCalendarEvents", () => ({ useEntityCalendarEvents: () => none() }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({
-  useRunningEncounters: () => ({ isEncounterRunning: () => false }),
+  useRunningEncounters: () => ({ isEncounterRunning: () => false, isEncounterUnderway: () => mocks.unshared }),
 }));
 vi.mock("@/composables/quests/useQuests", () => ({ useQuestsForEncounter: () => none() }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useUpdateCampaign: () => mutation(vi.fn()) }));
@@ -87,6 +88,7 @@ describe("EncounterDetail: Start fight", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    mocks.unshared = false;
     mocks.update.mockResolvedValue(stored);
     mocks.create.mockResolvedValue({ ...stored, id: "new" });
   });
@@ -112,5 +114,31 @@ describe("EncounterDetail: Start fight", () => {
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ combatants: roster }));
     wrapper.unmount();
+  });
+});
+
+describe("EncounterDetail: what the header offers", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.unshared = false;
+  });
+
+  const header = (encounter: Encounter) => {
+    const wrapper = shallowMount(EncounterDetail, { props: { encounter }, global: { renderStubDefaultSlot: true } });
+    const labels = wrapper.findAllComponents({ name: "AppButton" }).map((b) => b.props("label"));
+    const start = wrapper.findComponent(StartFightButton).exists();
+    wrapper.unmount();
+    return { labels, start };
+  };
+
+  it("offers Resume, not a second start, on a fight started in private", () => {
+    mocks.unshared = true;
+    const { labels, start } = header(stored);
+    expect(start).toBe(false);
+    expect(labels).toEqual(expect.arrayContaining(["Resume", "Restart", "Stop"]));
+  });
+
+  it("offers no start on a finished encounter", () => {
+    expect(header({ ...stored, is_finished: true }).start).toBe(false);
   });
 });

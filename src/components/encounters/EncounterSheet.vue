@@ -12,7 +12,7 @@
 
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <span
-          v-if="thisIsLive"
+          v-if="thisIsUnderway"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-tone-success/15 border border-tone-success/30 text-label-lg font-semibold text-ink-success animate-pulse"
         >● In Progress</span>
 
@@ -49,8 +49,8 @@
           @click="router.push({ query: { ...route.query, edit: 'true' } })"
         />
 
-        <!-- Live controls -->
-        <template v-if="thisIsLive">
+        <!-- A fight under way -->
+        <template v-if="thisIsUnderway">
           <AppButton
             size="md"
             variant="outline"
@@ -274,13 +274,13 @@ const route  = useRoute();
 const router = useRouter();
 const { confirm } = useConfirm();
 
-// ── Live state ─────────────────────────────────────────────────────────────
+// ── Fight state ─────────────────────────────────────────────────────────────
 const updateEncounter = useUpdateEncounter();
 const deleteEncounter = useDeleteEncounter();
-const { isEncounterRunning } = useRunningEncounters();
+const { isEncounterUnderway } = useRunningEncounters();
 const toast = useToast();
 
-const thisIsLive   = computed(() => isEncounterRunning(props.encounter.id));
+const thisIsUnderway = computed(() => isEncounterUnderway(props.encounter.id));
 
 // ── Linked data ────────────────────────────────────────────────────────────
 const { data: linkedQuests } = useQuestsForEncounter(props.encounter.id);

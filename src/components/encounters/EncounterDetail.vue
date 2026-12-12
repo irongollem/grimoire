@@ -18,7 +18,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          v-if="thisIsLive"
+          v-if="thisIsUnderway"
           class="inline-flex items-center gap-1.5 rounded-md border border-tone-success/30 bg-tone-success/15 px-2.5 py-1.5 text-label-lg font-semibold text-ink-success animate-pulse"
         >
           ● In Progress
@@ -41,13 +41,13 @@
           @click="handleCreate"
         />
 
-        <template v-if="thisIsLive">
+        <template v-if="thisIsUnderway">
           <AppButton size="md" variant="outline" :icon="IconReset" label="Restart" @click="handleRestart" />
           <AppButton size="md" variant="destructive" :icon="IconStop" label="Stop" @click="handleStop" />
           <AppButton variant="primary" size="md" :icon="IconPlay" label="Resume" @click="handleResume" />
         </template>
         <StartFightButton
-          v-else
+          v-else-if="!props.encounter?.is_finished"
           :encounter-id="props.encounter?.id ?? ''"
           :encounter-name="form.name"
           size="md"
@@ -306,11 +306,11 @@ async function toggleHideMonster(monsterId: string) {
 
 const deleteEncounter = useDeleteEncounter();
 
-const { isEncounterRunning } = useRunningEncounters();
+const { isEncounterUnderway } = useRunningEncounters();
 const toast = useToast();
 
-const thisIsLive = computed(
-  () => !!props.encounter && isEncounterRunning(props.encounter.id),
+const thisIsUnderway = computed(
+  () => !!props.encounter && isEncounterUnderway(props.encounter.id),
 );
 // The draft, and how it is saved: existing encounters save themselves.
 const { form, conflictLabels, reset, autosave, save, isCreating, showPaywall, updateMutation } =

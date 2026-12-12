@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-center gap-2">
     <AppButton
-      v-if="!finished && running"
+      v-if="!finished && underway"
       variant="live"
       size="md"
       label="Resume"
@@ -28,7 +28,7 @@ import { IconEdit } from "@/lib/icons";
 const { compact = false } = defineProps<{
   encounterId: string;
   encounterName: string;
-  running: boolean;
+  underway: boolean;
   finished: boolean;
   /** A row has less room than a card: on a phone Edit is its icon alone. */
   compact?: boolean;

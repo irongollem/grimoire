@@ -9,7 +9,7 @@ import EncounterGapsWidget from "./EncounterGapsWidget.vue";
 const h = await vi.hoisted(async () => {
   const { ref: vueRef } = await import("vue");
   return {
-    running: new Set<string>(),
+    underway: new Set<string>(),
     runningLoaded: vueRef(true),
     quota: vueRef<{ unlimited: boolean; current: number; limit: number } | null>(null),
   };
@@ -26,7 +26,7 @@ vi.mock("@/composables/encounters/useEncounters", () => ({
   }),
 }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({
-  useRunningEncounters: () => ({ isEncounterRunning: (id: string) => h.running.has(id), runningLoaded: h.runningLoaded }),
+  useRunningEncounters: () => ({ isEncounterUnderway: (id: string) => h.underway.has(id), runningLoaded: h.runningLoaded }),
 }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ quota: h.quota }) }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null) }) }));
@@ -35,7 +35,7 @@ enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  h.running = new Set();
+  h.underway = new Set();
   h.runningLoaded.value = true;
   h.quota.value = null;
 });
@@ -71,18 +71,24 @@ describe("EncounterGapsWidget Start fight", () => {
     expect(await startable()).toEqual(["Ambush", "Bandits"]);
   });
 
-  it("offers none on a fight that is already running", async () => {
-    h.running = new Set(["old"]);
+  it("offers the way back, not a start, on a fight that is under way", async () => {
+    h.underway = new Set(["old"]);
     expect(await startable()).toEqual(["Bandits"]);
+    const { wrapper } = await mountWidget();
+    expect(wrapper.findAll("a").filter((a) => a.text() === "Resume").map((a) => a.attributes("href"))).toEqual(["/encounters/old/run"]);
   });
 
   it("offers none before the running fights are read", async () => {
     h.runningLoaded.value = false;
+    h.underway = new Set(["old"]);
     expect(await startable()).toEqual([]);
+    expect((await mountWidget()).wrapper.text()).not.toContain("Resume");
   });
 
   it("offers none on an encounter locked over the plan's limit", async () => {
     h.quota.value = { unlimited: false, current: 2, limit: 1 };
     expect(await startable()).toEqual(["Ambush"]);
+    h.underway = new Set(["new"]);
+    expect((await mountWidget()).wrapper.text()).not.toContain("Resume");
   });
 });

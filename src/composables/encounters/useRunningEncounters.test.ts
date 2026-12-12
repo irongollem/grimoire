@@ -54,6 +54,7 @@ const row = (encounter_id: string, over: Record<string, unknown> = {}) => ({
   campaign_id: "camp-1",
   is_running: true,
   current_round: 2,
+  ended_at: null,
   active_combatant_index: 0,
   combatants_live: [],
   ...over,
@@ -94,6 +95,23 @@ describe("useRunningEncounters", () => {
     expect(api.isEncounterRunning("enc-1")).toBe(true);
     expect(api.isEncounterRunning("enc-2")).toBe(false);
     expect(api.runningLoaded.value).toBe(true);
+  });
+
+  // #1437: a fight started but not shared is under way (Resume, never a second Start fight) without being
+  // "running", which the banner, rail and widgets take to mean the players see it.
+  it("counts a started or shared fight that has not ended as under way, and only a shared one as running", async () => {
+    fake.seed("encounter_state", [
+      row("private-started", { is_running: false }),
+      row("private-unstarted", { is_running: false, current_round: 0 }),
+      row("shared-lobby", { current_round: 0 }),
+      row("ended", { is_running: false, ended_at: "2026-01-01T00:00:00Z" }),
+    ]);
+    const api = mountIt();
+    await flushPromises();
+    const ids = ["private-started", "private-unstarted", "shared-lobby", "ended"];
+    expect(ids.filter(api.isEncounterUnderway)).toEqual(["private-started", "shared-lobby"]);
+    expect(ids.filter(api.isEncounterRunning)).toEqual(["shared-lobby"]);
+    expect(api.firstRunning.value?.encounter_id).toBe("shared-lobby");
   });
 
   it("reads only the columns the running-list surfaces use, never the fog mask", async () => {

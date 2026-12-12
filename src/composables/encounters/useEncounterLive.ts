@@ -10,36 +10,40 @@ import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from 
 let stopRunRings: (() => void) | null = null;
 let runRefCount = 0;
 let stopRunWatcher: (() => void) | null = null;
-const runningStates = ref<RunningEncounterState[]>([]);
+// Every fight that is under way: not ended, and either shared or past round 0.
+const underwayStates = ref<RunningEncounterState[]>([]);
+// The shared ones only. "Running" means the players see it, which is what the banner, rail and widgets show.
+const runningStates = computed(() => underwayStates.value.filter((s) => s.is_running));
 const runningLoaded = ref(false);
 
 export function useRunningEncounters() {
   const campaign = useCampaignStore();
 
   async function fetchRunning(campaignId: string) {
-    if (!campaignId) { runningStates.value = []; return; }
+    if (!campaignId) { underwayStates.value = []; return; }
     // Only the columns the running-list consumers read (the banner, session rail,
-    // encounter lists and the initiative widget). `combatants_live` stays because
+    // encounter lists, their Resume buttons and the initiative widget). `combatants_live` stays because
     // the widget draws its rows from it; `events_fired` and the rest
     // are not read by anything here and are the bulk of a row.
     const { data, error } = await supabase
       .from("encounter_state")
       .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live")
       .eq("campaign_id", campaignId)
-      .eq("is_running", true)
+      .is("ended_at", null)
+      .or("is_running.eq.true,current_round.gt.0")
       .overrideTypes<RunningEncounterState[], { merge: false }>();
     // A failed read keeps the list as it was: clearing it would hide a live
     // fight from the banner and rail over a transient error.
     if (error) throw error;
     if (campaign.activeCampaignId === campaignId) {
-      runningStates.value = data;
+      underwayStates.value = data;
       runningLoaded.value = true;
     }
   }
 
   // The doorbell says an encounter_state row changed, never which; re-read the
-  // running rows. Every ring is read, this tab's own included: going live and
-  // ending a fight write the row but nothing here patches `runningStates` from the
+  // fights under way. Every ring is read, this tab's own included: going live and
+  // ending a fight write the row but nothing here patches `underwayStates` from the
   // response, so the ring is the only thing that tells this list. Rings arrive in
   // bursts (every HP tick pushes), so one read runs at a time and a ring that
   // lands meanwhile schedules exactly one more.
@@ -80,7 +84,7 @@ export function useRunningEncounters() {
       (campaignId) => {
         stopRunRings?.();
         stopRunRings = null;
-        runningStates.value = [];
+        underwayStates.value = [];
         runningLoaded.value = false;
         if (campaignId) subscribe(campaignId);
       },
@@ -95,7 +99,7 @@ export function useRunningEncounters() {
       stopRunWatcher = null;
       stopRunRings?.();
       stopRunRings = null;
-      runningStates.value = [];
+      underwayStates.value = [];
     }
   });
 
@@ -103,6 +107,8 @@ export function useRunningEncounters() {
     runningStates,
     runningLoaded,
     isEncounterRunning: (id: string) => runningStates.value.some((s) => s.encounter_id === id),
+    /** A fight to resume rather than start, shared or not. */
+    isEncounterUnderway: (id: string) => underwayStates.value.some((s) => s.encounter_id === id),
     anyRunning: computed(() => runningStates.value.length > 0),
     firstRunning: computed(() => runningStates.value[0] ?? null),
   };

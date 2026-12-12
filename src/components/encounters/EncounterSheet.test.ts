@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Encounter } from "@/types/encounter.types";
 import EncounterSheet from "./EncounterSheet.vue";
 
-const h = vi.hoisted(() => ({ running: false }));
+const h = vi.hoisted(() => ({ running: false, unshared: false }));
 function empty() {
   return { data: ref([]) };
 }
@@ -19,7 +19,8 @@ vi.mock("@/composables/encounters/useEncounters", () => ({
   useUpdateEncounter: () => ({ mutateAsync: vi.fn() }),
   useDeleteEncounter: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
 }));
-vi.mock("@/composables/encounters/useEncounterLive", () => ({ useRunningEncounters: () => ({ isEncounterRunning: () => h.running }) }));
+vi.mock("@/composables/encounters/useEncounterLive", () => ({ useRunningEncounters: () => ({ isEncounterRunning: () => h.running, isEncounterUnderway: () => h.running || h.unshared }),
+}));
 vi.mock("@/composables/quests/useQuests", () => ({ useQuestsForEncounter: empty }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: empty }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: empty }));
@@ -45,6 +46,7 @@ const start = (w: ReturnType<typeof sheet>) => w.findComponent({ name: "StartFig
 
 beforeEach(() => {
   h.running = false;
+  h.unshared = false;
 });
 
 describe("EncounterSheet Start fight", () => {
@@ -56,10 +58,11 @@ describe("EncounterSheet Start fight", () => {
     expect(start(sheet(true)).exists()).toBe(false);
   });
 
-  it("offers Resume, not a second start, while the fight runs", () => {
-    h.running = true;
+  it.each(["running", "unshared"] as const)("offers Resume and Restart, not a second start, while a %s fight is under way", (kind) => {
+    h[kind] = true;
     const w = sheet(false);
     expect(start(w).exists()).toBe(false);
-    expect(w.findAllComponents({ name: "AppButton" }).map((b) => b.props("label"))).toContain("Resume");
+    const labels = w.findAllComponents({ name: "AppButton" }).map((b) => b.props("label"));
+    expect(labels).toEqual(expect.arrayContaining(["Resume", "Restart", "Stop"]));
   });
 });

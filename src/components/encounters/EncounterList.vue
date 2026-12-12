@@ -47,7 +47,7 @@
               compact
               :encounter-id="encounter.id"
               :encounter-name="encounter.name"
-              :running="isEncounterRunning(encounter.id)"
+              :underway="isEncounterUnderway(encounter.id)"
               :finished="!!encounter.is_finished"
             />
           </template>
@@ -96,6 +96,12 @@
               Live
             </span>
             <span
+              v-else-if="isEncounterUnderway(encounter.id)"
+              class="shrink-0 text-eyebrow font-bold uppercase text-ink-success"
+            >
+              In progress
+            </span>
+            <span
               v-else
               class="shrink-0 text-eyebrow font-bold uppercase"
               :class="DIFFICULTY_INK[encounterDifficultyLabel(encounter)]"
@@ -113,7 +119,7 @@
             <EncounterListActions
               :encounter-id="encounter.id"
               :encounter-name="encounter.name"
-              :running="isEncounterRunning(encounter.id)"
+              :underway="isEncounterUnderway(encounter.id)"
               :finished="!!encounter.is_finished"
             />
           </div>
@@ -210,7 +216,7 @@ const { byId: trapsById } = useTrapResolver(
   () => (encounters.value ?? []).flatMap((e) => e.library_trap_ids),
 );
 const { data: questLinks } = useEncounterQuestLinks();
-const { isEncounterRunning } = useRunningEncounters();
+const { isEncounterRunning, isEncounterUnderway } = useRunningEncounters();
 const rollTableEncounterIds = useEncountersInRollTables();
 
 // "Assigned" = linked to at least one quest OR cited by at least one roll table.
@@ -292,10 +298,11 @@ function encounterDifficultyLabel(encounter: EncounterListRow): DifficultyLabel 
   return encounterDifficulty(encounter, difficultyRows.value).label;
 }
 
-// The card's corner badge as a row tag: finished, live, or the difficulty.
+// The card's corner badge as a row tag: finished, live, in progress, or the difficulty.
 function encounterStatusLabel(encounter: EncounterListRow): string {
   if (encounter.is_finished) return "Done";
   if (isEncounterRunning(encounter.id)) return "Live";
+  if (isEncounterUnderway(encounter.id)) return "In progress";
   return encounterDifficultyLabel(encounter);
 }
 </script>

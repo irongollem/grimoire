@@ -12,11 +12,16 @@ import type { EncounterListRow } from "@/types/encounter.types";
 const h = vi.hoisted(() => ({
   encounters: [] as object[],
   running: new Set<string>(),
+  unshared: new Set<string>(),
   quota: null as { unlimited: boolean; current: number; limit: number } | null,
 }));
 
 vi.mock("@/composables/encounters/useEncounters", () => ({ useEncounters: () => ({ data: ref(h.encounters), isLoading: ref(false) }) }));
-vi.mock("@/composables/encounters/useEncounterLive", () => ({ useRunningEncounters: () => ({ isEncounterRunning: (id: string) => h.running.has(id) }) }));
+vi.mock("@/composables/encounters/useEncounterLive", () => ({ useRunningEncounters: () => ({
+    isEncounterRunning: (id: string) => h.running.has(id),
+    isEncounterUnderway: (id: string) => h.running.has(id) || h.unshared.has(id),
+  }),
+}));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: ref(true), quota: ref(h.quota) }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: ref([]), isLoading: ref(false) }) }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
@@ -42,6 +47,7 @@ beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
   h.running.clear();
+  h.unshared.clear();
   h.quota = null;
   h.encounters.length = 0;
 });
@@ -104,6 +110,15 @@ describe.each(["grid", "rows"] as const)("EncounterList actions, %s layout", (la
     const { find } = await list(layout, encounter());
     expect(find("Start fight")).toBeUndefined();
     expect(find("Resume")!.attributes("href")).toBe("/encounters/enc-1/run");
+  });
+
+  it("offers a fight started in private its way back too, and does not call it live", async () => {
+    h.unshared.add("enc-1");
+    const { wrapper, find } = await list(layout, encounter());
+    expect(find("Start fight")).toBeUndefined();
+    expect(find("Resume")!.attributes("href")).toBe("/encounters/enc-1/run");
+    expect(wrapper.text()).toContain("In progress");
+    expect(wrapper.text()).not.toContain("Live");
   });
 
   it("cannot start or resume a finished fight, even one still marked running", async () => {

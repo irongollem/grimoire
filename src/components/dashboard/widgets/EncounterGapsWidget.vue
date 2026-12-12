@@ -36,8 +36,15 @@
             :label="String(row.gaps.length)"
           />
         </RouterLink>
-        <div v-if="canStart(row.encounterId)" class="shrink-0">
-          <StartFightButton :encounter-id="row.encounterId" :encounter-name="row.encounterName" size="xs" />
+        <div v-if="canRun(row.encounterId)" class="shrink-0">
+          <AppButton
+            v-if="isEncounterUnderway(row.encounterId)"
+            variant="live"
+            size="xs"
+            label="Resume"
+            :to="`/encounters/${row.encounterId}/run`"
+          />
+          <StartFightButton v-else :encounter-id="row.encounterId" :encounter-name="row.encounterName" size="xs" />
         </div>
       </div>
     </div>
@@ -86,11 +93,11 @@ const rows = computed(() => {
 
 const { quota } = useQuota("encounters");
 const locked = computed(() => lockedEncounterIds(encounters.value ?? [], quota.value));
-const { isEncounterRunning, runningLoaded } = useRunningEncounters();
+const { isEncounterUnderway, runningLoaded } = useRunningEncounters();
 
-// Finished encounters are already left out of the rows. Until the running fights are read, a live one looks idle.
-function canStart(id: string): boolean {
-  return runningLoaded.value && !isEncounterRunning(id) && !locked.value.has(id);
+// Finished encounters are already left out of the rows. Until the fights under way are read, one looks idle.
+function canRun(id: string): boolean {
+  return runningLoaded.value && !locked.value.has(id);
 }
 
 function reasonText(gaps: EncounterGapKind[]): string {
