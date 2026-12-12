@@ -17,7 +17,7 @@
         :icon="IconGenerate"
         :label="row.label"
         :loading="illuminate.isGenerating.value && running === row.action"
-        :disabled="illuminate.isGenerating.value || !!row.blocked || !documentId || !canPay(row.credits)"
+        :disabled="illuminate.isGenerating.value || !!row.blocked || !canPay(row.credits)"
         :tooltip="row.blocked"
         :data-testid="`ask-${row.action}`"
         @click="ask(row.action)"
@@ -78,11 +78,12 @@ const { baseUrl, natural, documentId, campaignId, userId, look, hasAiResult } = 
   baseUrl: string;
   /** That picture's pixel size, once it has loaded; the price follows the shape it will be sent in. */
   natural: { width: number; height: number } | null;
-  documentId: string;
+  /** The book the picture is in, or null for a picture edited on its own. */
+  documentId: string | null;
   /** The book's campaign, null for an account-wide book. AI is offered only when it is the active campaign. */
   campaignId: string | null;
   userId: string | undefined;
-  /** The book's look: its name for the caption, and which of the server's art looks it is (null on a handout paper). */
+  /** The book's look: its name for the caption, and which of the server's art looks it is (id null on a handout paper). Null with no book: Match is then not offered. */
   look: { label: string; id: ScriptoriumArtLook | null } | null;
   hasAiResult: boolean;
 }>();
@@ -131,7 +132,8 @@ interface Row {
   blocked?: string;
 }
 
-const rows = computed<Row[]>(() => [
+const rows = computed<Row[]>(() => allRows.value.filter((row) => row.action !== "match" || look !== null));
+const allRows = computed<Row[]>(() => [
   { action: "cutout", label: "Cut out the figure", note: "for behind the text", credits: priced(plainSize.value) },
   { action: "ink", label: "Turn into an ink sketch", note: "keeps the composition", credits: priced(plainSize.value) },
   { action: "watercolour", label: "Paint as a watercolour", note: "keeps the composition", credits: priced(plainSize.value) },
@@ -145,9 +147,9 @@ const rows = computed<Row[]>(() => [
   {
     action: "match",
     label: "Match this book's look",
-    note: look?.label ?? "",
+    note: look ? look.label : "",
     credits: priced(plainSize.value),
-    blocked: !look ? "Opening the book." : look.id ? undefined : "A handout has no house look to match.",
+    blocked: look && !look.id ? "A handout has no house look to match." : undefined,
   },
 ]);
 

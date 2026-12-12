@@ -13,7 +13,8 @@ import type { Editor } from "@tiptap/core";
 import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { getCurrentUser } from "@/lib/supabase";
-import { parsePublicUrl, releaseStoredUrl } from "@/lib/storage";
+import { releaseStoredUrl } from "@/lib/storage";
+import { canIlluminate } from "@/scriptorium/public/lib/canIlluminate";
 import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
 import { parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import { markSheetForSweep } from "@/scriptorium/composables/illuminatorSweep";
@@ -61,15 +62,6 @@ interface Options {
 function isEmptySheet(settings: IlluminateSettings | null): boolean {
   const steps = settings?.steps ?? [];
   return steps.length === 1 && steps[0]!.type === "paint" && steps[0]!.layers.length === 0;
-}
-
-/**
- * Whether a picture can be edited: any picture served from our storage, in either URL shape. The recipe only
- * ever reads the original, so it need not live in the bucket the bakes go to. An outside picture cannot be read
- * back into a canvas (it would taint it), so it stays as it is.
- */
-export function isEditablePicture(url: string | null): url is string {
-  return url !== null && parsePublicUrl(url) !== null;
 }
 
 /** The file edits start from: the untouched original of a treated picture, else the picture itself. */
@@ -124,7 +116,7 @@ export function usePictureEditing(opts: Options) {
     void opts.furniture();
     return target.value ? opts.pictures.valuesOf(target.value) : null;
   });
-  const canEditPicture = computed(() => isEditablePicture(originalOf(values.value)));
+  const canEditPicture = computed(() => canIlluminate(originalOf(values.value)));
 
   const workbench = ref<OpenWorkbench | null>(null);
 
@@ -133,7 +125,7 @@ export function usePictureEditing(opts: Options) {
     const t: PictureTarget | null = created ? { source: "furniture", id: created.id } : target.value;
     const v = created ? { ...created.props } : values.value;
     const original = originalOf(v);
-    if (!t || !v || !isEditablePicture(original)) return;
+    if (!t || !v || !canIlluminate(original)) return;
     const label = [v.alt, v.title].find((x): x is string => typeof x === "string" && x.trim() !== "");
     const page = opts.pictures.pageOfPicture(t);
     const inBook = page === null ? null : bookPageNumber(opts.firstPageLabel(), page);

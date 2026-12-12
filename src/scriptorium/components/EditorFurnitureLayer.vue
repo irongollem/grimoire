@@ -57,6 +57,8 @@ const emit = defineEmits<{
   moved: [pages: number[]];
   /** The anchor mark was dragged onto another paragraph. */
   "update:furniture": [items: PageFurnitureItem[]];
+  /** A picture placed on the page was double-clicked: the shell selects it and opens the Illuminator. */
+  open: [id: string];
 }>();
 
 /** The editor's own storage entries; the extensions are registered only in the chapter editor. */
@@ -256,6 +258,12 @@ interface MarkDrag {
   scale: number;
 }
 let markDrag: MarkDrag | null = null;
+
+function onOverlayDouble(e: MouseEvent) {
+  const el = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-furniture-id], [data-furniture-handle]") : null;
+  const id = el?.dataset.furnitureId ?? el?.dataset.furnitureHandle;
+  if (id && furniture.some((i) => i.id === id && i.kind === "art")) emit("open", id);
+}
 
 function onOverlayDown(e: PointerEvent) {
   const mark = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-anchor-mark]") : null;
@@ -537,6 +545,7 @@ function unsubscribe() {
 onMounted(() => {
   subscribe(editor);
   overlayRef.value?.addEventListener("pointerdown", onOverlayDown);
+  overlayRef.value?.addEventListener("dblclick", onOverlayDouble);
 });
 watch(() => editor, subscribe);
 watch(
@@ -550,6 +559,7 @@ watch(
 onBeforeUnmount(() => {
   unsubscribe();
   overlayRef.value?.removeEventListener("pointerdown", onOverlayDown);
+  overlayRef.value?.removeEventListener("dblclick", onOverlayDouble);
   window.removeEventListener("pointermove", onMarkMove);
 });
 </script>

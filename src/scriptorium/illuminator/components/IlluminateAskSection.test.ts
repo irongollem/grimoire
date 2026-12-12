@@ -27,7 +27,7 @@ import type { ScriptoriumArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
 const props = {
   baseUrl: "https://cdn/o.webp",
   natural: { width: 1000, height: 1000 },
-  documentId: "doc-1",
+  documentId: "doc-1" as string | null,
   campaignId: "c1" as string | null,
   userId: "u1",
   look: { label: "Grimoire", id: "grimoire" } as { label: string; id: ScriptoriumArtLook | null } | null,
@@ -85,6 +85,15 @@ describe("Ask the Illuminator", () => {
   it("cannot match a handout, which has no house look", () => {
     const w = mountIt({ look: { label: "Letter", id: null } });
     expect(w.find("[data-testid='ask-match']").attributes("disabled")).toBeDefined();
+  });
+
+  // Bug: with no book there is no look, and Match would have offered to restyle to "this book's look".
+  it("does not offer Match with no book, and the other actions still run without a document", async () => {
+    const w = mountIt({ look: null, documentId: null });
+    expect(w.find("[data-testid='ask-match']").exists()).toBe(false);
+    await w.find("[data-testid='ask-cutout']").trigger("click");
+    await flushPromises();
+    expect(mocks.run).toHaveBeenCalledWith(expect.objectContaining({ action: "cutout", documentId: null }));
   });
 
   it("shows the server's message and hands nothing up when an action fails", async () => {

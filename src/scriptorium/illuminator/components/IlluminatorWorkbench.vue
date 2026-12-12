@@ -27,7 +27,7 @@
         </div>
 
         <AppButton variant="outline" size="sm" label="Cancel" @click="emit('cancel')" />
-        <AppButton variant="primary" size="sm" :label="`Done, back to ${pageLabel}`" :disabled="!wb.image.value || finishing" :loading="finishing" data-testid="workbench-done" @click="done" />
+        <AppButton variant="primary" size="sm" :label="doneLabel" :disabled="!wb.image.value || finishing || saving" :loading="finishing || saving" data-testid="workbench-done" @click="done" />
       </header>
 
       <div class="flex min-h-0 flex-1">
@@ -363,26 +363,28 @@ import { useToast } from "@/composables/useToast";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { IconChevronLeft, IconSave } from "@/lib/icons";
 
-const { original, settings, name, pageLabel, userId, documentId, campaignId, theme, pageAspect = null, startTool } = defineProps<{
+const { original, settings, name, doneLabel, userId, documentId, campaignId, theme, pageAspect = null, startTool, saving = false } = defineProps<{
   /** The untouched picture the recipe applies to. */
   original: string;
   /** The recipe it has now, or null for a picture with no edits. */
   settings: IlluminateSettings | null;
   /** What the picture is called in the title. */
   name: string;
-  /** "page 3": where Done goes back to. */
-  pageLabel: string;
+  /** The whole text of the Done button, such as "Done, back to page 3". */
+  doneLabel: string;
   userId: string | undefined;
-  /** The book or handout this picture is in: the AI actions are paid for against it. */
-  documentId: string;
+  /** The book or handout this picture is in, or null for a picture edited on its own. */
+  documentId: string | null;
   /** That book's campaign (null for an account-wide book); AI picture actions need it to be the active one. */
   campaignId: string | null;
-  /** Its look, so an AI picture can be asked for in the book's style. */
-  theme: ScriptoriumTheme;
+  /** The book's look, so an AI picture can be asked for in its style; null with no book, which drops "Match this book's look". */
+  theme: ScriptoriumTheme | null;
   /** Width over height of the page, for art placed on the page (the crop's Page shape); null for a picture in the text. */
   pageAspect?: number | null;
   /** The tool it opens on: Crop, from the panel's Crop button. Left out, it opens on the one used last. */
   startTool?: WorkbenchTool;
+  /** The caller is still storing what Done handed up: Done keeps showing it is working until this ends. */
+  saving?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -426,6 +428,7 @@ if (startTool) wb.tool.value = startTool;
 // The AI actions are paid for against a document the server checks belongs to the caller; the chapter editor
 // that opens the workbench knows it and its look.
 const look = computed(() => {
+  if (theme === null) return null;
   const { id, label } = scriptoriumLook(theme);
   return { label, id: isArtLook(id) ? id : null };
 });

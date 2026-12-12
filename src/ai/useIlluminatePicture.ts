@@ -28,8 +28,8 @@ export interface IlluminateRun {
   action: IlluminateAction;
   /** The picture to act on: the recipe's current base, so a second action builds on the first. */
   baseUrl: string;
-  /** The document the picture is in; the server checks it belongs to the campaign and the caller. */
-  documentId: string;
+  /** The document the picture is in; the server checks it belongs to the campaign and the caller. Null for a picture edited on its own. */
+  documentId: string | null;
   /** The campaign the document belongs to; it must be the active one, because AI is switched per campaign. */
   campaignId: string;
   userId: string;
@@ -90,11 +90,11 @@ export function useIlluminatePicture() {
 
       const body: Record<string, string> = {
         campaign_id: opts.campaignId,
-        document_id: opts.documentId,
         action: opts.action,
         size: prepared.size,
         image_b64: await blobToBase64(prepared.image),
       };
+      if (opts.documentId !== null) body.document_id = opts.documentId;
       if (prepared.mask) body.mask_b64 = await blobToBase64(prepared.mask);
       if (opts.look) body.look = opts.look;
 

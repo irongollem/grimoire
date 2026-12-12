@@ -58,16 +58,19 @@ serve(serveUser(async ({ user, req, report }) => {
     return jsonError(403, "likeness_acknowledgement_required", "Acknowledge the likeness notice before restyling a picture.");
   }
 
-  // The document must be the caller's own, in the campaign they are DM of: never trust a bare document id.
-  const { data: document, error: documentError } = await admin
-    .from("scriptorium_documents")
-    .select("id")
-    .eq("id", documentId)
-    .eq("campaign_id", campaignId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (documentError) throw documentError;
-  if (!document) return jsonError(404, "document_not_found", "Document not found.");
+  // A picture in a book names its document, which must be the caller's own in the campaign they are DM of: never
+  // trust a bare document id. A picture edited on its own names none; the DM and AI checks above are what authorize.
+  if (documentId !== undefined) {
+    const { data: document, error: documentError } = await admin
+      .from("scriptorium_documents")
+      .select("id")
+      .eq("id", documentId)
+      .eq("campaign_id", campaignId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (documentError) throw documentError;
+    if (!document) return jsonError(404, "document_not_found", "Document not found.");
+  }
 
   const [platformKeys, providerConfigs] = await Promise.all([
     fetchPlatformKeys(admin, ["openai"]),

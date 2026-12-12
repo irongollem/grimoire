@@ -52,6 +52,12 @@ describe("useIlluminatePicture", () => {
     expect(isGenerating.value).toBe(false);
   });
 
+  // Bug: a picture edited on its own sent document_id: null, which the server refuses as not a uuid.
+  it("leaves document_id out of the request when the picture has no document", async () => {
+    await useIlluminatePicture().run({ ...run, documentId: null, action: "cutout" });
+    expect(mocks.invoke.mock.calls[0][1].body).toEqual({ campaign_id: "campaign-1", action: "cutout", size: "1024x1024", image_b64: btoa("png") });
+  });
+
   // Bug: a book of another campaign (or an account-wide one) sent the active campaign's id and failed 404 server-side.
   it.each([["another campaign", "campaign-2"], ["an unnamed campaign", ""]])("refuses, with no request, for %s", async (_n, campaignId) => {
     await expect(useIlluminatePicture().run({ ...run, campaignId, action: "cutout" })).rejects.toThrow(/campaign/);

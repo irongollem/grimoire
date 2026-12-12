@@ -21,6 +21,7 @@
             :data-scale="sheetScale"
             @pointermove="onSheetPointerMove"
             @pointerleave="onSheetPointerLeave"
+            @dblclick="onSheetDoubleClick"
           >
             <EditorContent
               :editor="editor"
@@ -41,9 +42,18 @@
               :geometry="sheetGeometry"
               @moved="onFurnitureMoved"
               @update:furniture="emit('update:furniture', $event)"
+              @open="onFurnitureOpen"
             />
           </div>
         </div>
+        <!-- Chips on the selected picture: the Illuminator one click from the page. -->
+        <PictureChips
+          :container="scrollRef"
+          :measure="selectedPictureBox"
+          :shown="selection.kind === 'picture' && canEditPicture && !workbench"
+          :remeasure="[selectionVersion, sheetScale, furniture]"
+          @open="(tool) => openWorkbench(tool)"
+        />
         <!-- AI Enhance: rewrite the selection, on credits (#992) -->
         <TextEnhanceBubble
           v-if="editor && enhanceAvailable"
@@ -110,7 +120,7 @@
       :original="workbench.original"
       :settings="workbench.settings"
       :name="workbench.name"
-      :page-label="workbench.pageLabel"
+      :done-label="`Done, back to ${workbench.pageLabel}`"
       :user-id="currentUserId()"
       :document-id="documentId"
       :campaign-id="campaignId"
@@ -155,6 +165,9 @@ import { selectionKey, useScriptoriumSelection } from "@/scriptorium/composables
 import type { PanelPageContext } from "@/scriptorium/lib/panel/pageInfo";
 import IlluminatorWorkbench from "@/scriptorium/illuminator/components/IlluminatorWorkbench.vue";
 import EditorFurnitureLayer from "@/scriptorium/components/EditorFurnitureLayer.vue";
+import PictureChips from "@/scriptorium/components/PictureChips.vue";
+import { pictureNodeAt } from "@/scriptorium/components/pictureAtTarget";
+import { NodeSelection } from "@tiptap/pm/state";
 import type { ChapterFlow } from "@/scriptorium/lib/pageFlow/types";
 import { useAutosave, type AutosaveStatus } from "@/composables/useAutosave";
 import { useSaveChapter } from "@/scriptorium/public/composables/useScriptoriumChapters";
@@ -515,6 +528,48 @@ const { canEditPicture, workbench, openWorkbench, onWorkbenchDone, onWorkbenchFl
   firstPageLabel: () => pageContext.firstPageLabel,
   sheet: () => sheetRef.value,
   pageAspect: () => sheetGeometry.value.width / sheetGeometry.value.height,
+});
+/** The selected picture's box on screen, for the chips: the node's img, or the placed art's element. */
+function selectedPictureBox(): DOMRect | null {
+  const sel = selection.value;
+  const ed = editor.value;
+  if (sel.kind !== "picture") return null;
+  if (sel.source === "furniture") {
+    return sheetRef.value?.querySelector(`[data-furniture-id="${CSS.escape(sel.id)}"]`)?.getBoundingClientRect() ?? null;
+  }
+  if (!ed || ed.isDestroyed) return null;
+  const dom = ed.view.nodeDOM(sel.pos);
+  if (!(dom instanceof HTMLElement)) return null;
+  return (dom instanceof HTMLImageElement ? dom : dom.querySelector("img") ?? dom).getBoundingClientRect();
+}
+
+/** Double-clicking a picture in the text opens the Illuminator on it (openWorkbench says nothing for one it cannot edit). */
+function onSheetDoubleClick(e: MouseEvent) {
+  const ed = editor.value;
+  if (!ed) return;
+  const pos = pictureNodeAt(ed, e.target);
+  if (pos === null) return;
+  ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, pos)));
+  openWorkbench();
+}
+
+/** A double-click on art placed on the page: select it, then open once the selection has caught up. */
+let openWhenSelected: string | null = null;
+function onFurnitureOpen(id: string) {
+  const now = selection.value;
+  if (now.kind === "picture" && now.source === "furniture" && now.id === id) {
+    openWorkbench();
+    return;
+  }
+  openWhenSelected = id;
+  emit("update:selectedFurnitureId", id);
+}
+watch(selection, (now) => {
+  if (openWhenSelected === null) return;
+  if (now.kind === "picture" && now.source === "furniture" && now.id === openWhenSelected) {
+    openWhenSelected = null;
+    openWorkbench();
+  }
 });
 function updateItem(item: PageFurnitureItem) {
   emit("update:furniture", furniture.map((f) => (f.id === item.id ? item : f)));
