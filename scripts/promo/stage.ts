@@ -72,6 +72,15 @@ async function signIn(browser: Browser, base: string, account: Account, device: 
   }
 }
 
+/** The signed-in account's id, from the Supabase session the sign-in left in local storage. */
+function signedInUserId(state: StoredSession): string {
+  for (const origin of state.origins) {
+    const entry = origin.localStorage.find((item) => /^sb-.+-auth-token$/.test(item.name));
+    if (entry) return (JSON.parse(entry.value) as { user: { id: string } }).user.id;
+  }
+  throw new Error("Signed in, but no Supabase session was left in local storage.");
+}
+
 function assertLocal(base: string): void {
   const { hostname } = new URL(base);
   if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname)) {
@@ -91,7 +100,7 @@ async function settledPage(browser: Browser, opts: StageOptions) {
   assertLocal(opts.base);
   const storageState = await signIn(browser, opts.base, opts.account, opts.device);
   const context = await browser.newContext({ ...contextOptions(opts.device), colorScheme: "light", reducedMotion: "no-preference", storageState });
-  const args = JSON.stringify({ mode: opts.account, campaignId: opts.campaignId, seed: opts.seed });
+  const args = JSON.stringify({ mode: opts.account, userId: signedInUserId(storageState), campaignId: opts.campaignId, seed: opts.seed });
   await context.addInitScript({ content: `window.__promoArgs = ${args};\n${readFileSync(PAGE_SETUP, "utf8")}` });
   const page = await context.newPage();
   async function open(path: string): Promise<void> {

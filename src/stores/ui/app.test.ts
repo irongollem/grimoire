@@ -95,6 +95,17 @@ describe("the lens is kept per account (#1437 y1)", () => {
     expect(ui.userMode).toBe("dm");
   });
 
+  // The guard reads the lens in the same tick as the sign-in, before any render; a value that caught up
+  // on the next tick would route the new account by the old account's lens.
+  it("switches the lens in the same tick as the account", () => {
+    signIn("dm-account");
+    const ui = useAppUiStore();
+    ui.userMode = "dm";
+
+    signIn("player-account");
+    expect(ui.userMode).toBe("");
+  });
+
   it("drops the old device-wide lens instead of reading it", () => {
     localStorage.setItem("grimoire:user-mode", "dm");
     signIn("player-account");

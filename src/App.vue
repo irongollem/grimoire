@@ -177,8 +177,8 @@ const { data: earlyCampaign } = useCampaignById(
 const showLoading = computed(() => {
   if (import.meta.env.SSR) return false;
   // Also while the guard works out which lens a signed-in account opens in (#1437 y1): until the first
-  // navigation lands, the layout is the DM shell's.
-  return !auth.initialized || lensUnresolved.value;
+  // navigation lands, the layout is the DM shell's. Never for a signed-out visitor, who has no lens.
+  return !auth.initialized || (lensUnresolved.value && auth.isAuthenticated);
 });
 
 watch(

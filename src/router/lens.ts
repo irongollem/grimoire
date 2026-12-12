@@ -175,12 +175,13 @@ export function lensFromMemberships(memberships: readonly Pick<MyMembership, "ro
 }
 
 /**
- * True while the guard is working out a signed-in account's lens, and left true when it cannot.
+ * True while the guard works out a signed-in account's lens on the app's first navigation, and
+ * left true when it cannot work it out at all.
  *
  * The shell is chosen by the route, and until the first navigation lands the route is the start
  * location, which draws the DM shell. So while the lens is unknown App.vue holds the loading screen
  * instead: a player never sees DM chrome on the way in. If the membership read fails, the screen
- * stays, with its Reload button after a few seconds, rather than guessing a lens. Its sole writer is
- * the guard.
+ * stays, with its Reload button after a few seconds, rather than guessing a lens. Signing out clears
+ * it. Its sole writer is the guard.
  */
 export const lensUnresolved = ref(false);

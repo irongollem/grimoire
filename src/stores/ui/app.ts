@@ -89,7 +89,11 @@ export const useAppUiStore = defineStore("ui:app", () => {
   // chosen". The lens fence (#847) acts only on a known mode, so a value the
   // app never writes (a quoted `"dm"` left by hand-edited storage was seen
   // locally) would otherwise switch the fence off while the shell still
-  // rendered the DM side. Unknown falls back to the inference above instead.
+  // rendered the DM side. Unknown is read from the memberships instead.
+  //
+  // The watch runs synchronously: between a sign-in and the next tick the key would
+  // name the new account while the value was still the last one's, and the router
+  // guard, which runs in that gap, would route the new account by the old lens.
   const auth = useAuthStore();
   const userModeKey = computed(() => (auth.user ? `${USER_MODE_KEY}:${auth.user.id}` : null));
   const storedUserMode = ref<"dm" | "player" | "">("");
@@ -98,7 +102,7 @@ export const useAppUiStore = defineStore("ui:app", () => {
     (key) => {
       storedUserMode.value = key ? readUserMode(safeLocalStorage().getItem(key) ?? "") : "";
     },
-    { immediate: true },
+    { immediate: true, flush: "sync" },
   );
   const userMode = computed<"dm" | "player" | "">({
     get: () => storedUserMode.value,

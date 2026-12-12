@@ -107,6 +107,18 @@ function makeRouter(memberships: { campaign_id: string; role: "dm" | "player" }[
   return { router, fetchQuery };
 }
 
+/** As `makeRouter`, but each memberships read waits for `release()`, so a test can look mid-read. */
+function makeRouterHeld(memberships: { campaign_id: string; role: "dm" | "player" }[]) {
+  const waiting: (() => void)[] = [];
+  const fetchQuery = vi.fn(() => new Promise((resolve) => waiting.push(() => resolve(memberships))));
+  const router = createRouter({ history: createMemoryHistory(), routes: TEST_ROUTES });
+  setupRouterGuard(router, { fetchQuery } as unknown as QueryClient);
+  const release = () => {
+    while (waiting.length) waiting.shift()?.();
+  };
+  return { router, fetchQuery, release };
+}
+
 /** Signed in, in the DM lens, with `campaignId` active — and no membership row
  *  loaded, so the fence has to go and resolve one. */
 async function signedInDm(campaignId: string | null) {
@@ -523,6 +535,59 @@ describe("who may be where", () => {
     expect(router.currentRoute.value.name).toBeUndefined();
     expect(useAppUiStore().userMode).toBe("");
     expect(lensUnresolved.value).toBe(true);
+  });
+
+  // The loading screen covers the DM shell of the start location while the first read is out; left up
+  // after it lands, it would cover the whole app for good.
+  it("holds the loading screen during the first read and lifts it once the lens is known", async () => {
+    const { router, release } = makeRouterHeld([{ campaign_id: "c1", role: "player" }]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    const landing = router.push("/npcs");
+    await vi.waitFor(() => expect(lensUnresolved.value).toBe(true));
+    release();
+    await landing;
+
+    expect(router.currentRoute.value.name).toBe("play-home");
+    expect(lensUnresolved.value).toBe(false);
+  });
+
+  // An account in no campaign reads its memberships on every navigation; the shell on screen is already
+  // the right one, so swapping it for the loading screen each time is a flash of nothing.
+  it("does not put the loading screen up for a later navigation's read", async () => {
+    const { router, fetchQuery, release } = makeRouterHeld([]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+    const first = router.push("/welcome");
+    await vi.waitFor(() => expect(fetchQuery).toHaveBeenCalledTimes(1));
+    release();
+    await first;
+
+    const later = router.push("/account");
+    await vi.waitFor(() => expect(fetchQuery).toHaveBeenCalledTimes(2));
+    expect(lensUnresolved.value).toBe(false);
+    release();
+    await later;
+    expect(router.currentRoute.value.name).toBe("account");
+  });
+
+  // A screen left up by a failed read would otherwise cover /login after a sign-out or an expired session.
+  it("lifts the loading screen once the account is signed out", async () => {
+    const { router } = makeRouter(new Error("network down"));
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+    await router.push("/npcs");
+    expect(lensUnresolved.value).toBe(true);
+
+    auth.user = null;
+    await router.push("/login");
+
+    expect(router.currentRoute.value.name).toBe("login");
+    expect(lensUnresolved.value).toBe(false);
   });
 
   it("lets a signed-in account with no mode and no memberships choose one", async () => {
