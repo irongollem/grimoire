@@ -1,6 +1,8 @@
-// Encounter list filters.
+// Encounter list filters, and how each campaign starts its fights.
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
+import { storagePerKey } from "./storagePerKey";
+import { defaultStartFightPref, type StartFightPref } from "@/lib/encounters/startFight";
 
 export const useEncountersUiStore = defineStore("ui:encounters", () => {
   // Encounter UI state
@@ -18,7 +20,11 @@ export const useEncountersUiStore = defineStore("ui:encounters", () => {
     encountersFilterQuestId.value = "all";
   }
 
+  // How the DM last started a fight (#1437), kept per campaign.
+  const startFightPrefFor = storagePerKey<StartFightPref>("grimoire:encounters:start-fight", defaultStartFightPref);
+
   return {
+    startFightPrefFor,
     encountersSearch,
     encountersHideFinished,
     encountersFilterQuestId,
