@@ -171,6 +171,14 @@ describe("the player's own initiative roll (#1149)", () => {
     expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 2, modes: ["disadvantage"] }));
   });
 
+  it("rolls at disadvantage while its own combatant is surprised (SRD 5.2 Surprise)", async () => {
+    seat({ surprised: true });
+    h.promptRoll.mockResolvedValue(null);
+    const w = mountPanel();
+    await w.findAll("a").find((a) => a.text() === "Roll initiative")?.trigger("click");
+    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: ["disadvantage"] }));
+  });
+
   it("reads the character's grants when the roll is made, not when the panel opens", () => {
     // Bug caught: the panel, mounted from the layout, started the grants read for the seated character at boot.
     seat({ initiative_extra: 5 });

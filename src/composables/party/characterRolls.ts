@@ -102,6 +102,8 @@ export interface CharacterRollsSource {
    * fight is on, and an attack is as it always was.
    */
   flanking?: () => "unknown" | undefined;
+  /** Whether the fight this character still owes an initiative roll has marked it surprised (2024: disadvantage on that roll). */
+  surprised?: () => boolean;
   settled: () => Promise<void>;
 }
 
@@ -189,7 +191,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects, { nextRoll: true }) }, fromFight()), src.ruleset());
+      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects, { nextRoll: true }), ...(src.surprised?.() ? { surprised: true } : {}) }, fromFight()), src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {

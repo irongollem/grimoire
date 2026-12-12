@@ -66,6 +66,24 @@ describe("StartFightSheet", () => {
     expect(box().element.checked).toBe(true);
   });
 
+  it("starts each opening with nobody surprised", async () => {
+    const wrapper = sheet();
+    await press("Enemies");
+    await wrapper.setProps({ open: false });
+    await wrapper.setProps({ open: true });
+    await press("Start round 1");
+    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", share: true }]]);
+  });
+
+  it("takes a side back off on a second press", async () => {
+    const wrapper = sheet();
+    await press("Party");
+    await press("Enemies");
+    await press("Party");
+    await press("Start round 1");
+    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", share: true, surprised: ["enemies"] }]]);
+  });
+
   it("asks nothing about players without a campaign", async () => {
     useCampaignStore().activeCampaignId = null;
     const wrapper = sheet();

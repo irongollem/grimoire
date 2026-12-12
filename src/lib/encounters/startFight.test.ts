@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LocationQuery } from "vue-router";
-import { planStart, readStartQuery, rememberedPref, startQuery } from "./startFight";
+import { DEFAULT_FACTIONS } from "@/types/encounter.types";
+import { planStart, readStartQuery, rememberedPref, startQuery, toSurprise, type StartPlan } from "./startFight";
 
 const table = { hasCampaign: true, sessionRunning: true, alreadyLive: false };
 const players = { heroes: "players", share: true } as const;
@@ -17,6 +18,10 @@ describe("planStart", () => {
 
   it("keeps a live fight shared whatever was remembered", () => {
     expect(planStart({ heroes: "players", share: false }, { ...table, sessionRunning: false, alreadyLive: true })).toEqual(players);
+  });
+
+  it("does not lose the surprise while deciding who rolls and who sees it", () => {
+    expect(planStart({ ...players, surprised: ["enemies"] }, { ...table, sessionRunning: false }).surprised).toEqual(["enemies"]);
   });
 
   it("shares with no session only when the box was ticked just now", () => {
@@ -40,14 +45,20 @@ describe("rememberedPref", () => {
 });
 
 describe("the route intent", () => {
-  it.each([players, { heroes: "dm", share: true } as const, { heroes: "dm", share: false } as const])(
+  it.each<StartPlan>([
+    players,
+    { heroes: "dm", share: true },
+    { heroes: "dm", share: false },
+    { heroes: "players", share: true, surprised: ["enemies"] },
+    { heroes: "dm", share: false, surprised: ["party", "enemies"] },
+  ])(
     "reaches the runner as it was planned: %o",
     (plan) => {
       expect(readStartQuery(startQuery(plan))).toEqual(plan);
     },
   );
 
-  it.each<LocationQuery>([{}, { start: "yes" }, { start: "dm", share: "0" }, { start: ["dm", "players"] }])(
+  it.each<LocationQuery>([{}, { start: "yes" }, { start: "dm", share: "0" }, { start: ["dm", "players"] }, { start: "dm", surprised: "everyone" }])(
     "starts nothing from %o",
     (query) => {
       expect(readStartQuery(query)).toBeNull();
@@ -56,5 +67,24 @@ describe("the route intent", () => {
 
   it("does not let a hand-written address leave an unshared fight waiting for players", () => {
     expect(readStartQuery({ start: "players" })).toEqual({ heroes: "dm", share: false });
+  });
+});
+
+describe("toSurprise", () => {
+  const cultists = { id: "cult", name: "Cultists", color: "#000000", hostile_to: ["players"] };
+  const combatants = ["players", "ally", "enemy", "cult", "neutral"].map((faction_id) => ({ instance_id: faction_id, faction_id }));
+  const factions = [...DEFAULT_FACTIONS, cultists];
+
+  // app convention (#1437): neutrals are on neither side.
+  it.each([
+    ["party", ["players", "ally"]],
+    ["enemies", ["enemy", "cult"]],
+  ] as const)("surprises only the %s side", (side, expected) => {
+    expect(toSurprise(combatants, factions, [side])).toEqual(expected);
+  });
+
+  it("leaves out whoever is already marked, so marking never lifts the DM's mark", () => {
+    const marked = [{ instance_id: "a", faction_id: "enemy", surprised: true }, { instance_id: "b", faction_id: "enemy" }];
+    expect(toSurprise(marked, factions, ["enemies"])).toEqual(["b"]);
   });
 });

@@ -296,7 +296,7 @@ import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import RunnerSpawnPanel from "./RunnerSpawnPanel.vue";
 import TurnTimer from "./TurnTimer.vue";
 import StartFightButton from "./StartFightButton.vue";
-import { readStartQuery, type StartPlan } from "@/lib/encounters/startFight";
+import { readStartQuery, toSurprise, type StartPlan } from "@/lib/encounters/startFight";
 import { useHeroesWhoRoll } from "@/composables/encounters/useHeroesWhoRoll";
 
 const store = useEncounterRunStore();
@@ -500,8 +500,8 @@ let starting = false;
 
 const heroesWhoRoll = useHeroesWhoRoll();
 
-/** Start fight: share it if the plan says so, then roll what the DM rolls and begin round 1. A fight already
- *  begun is only shared. */
+/** Start fight: mark who is surprised, share it if the plan says so, then roll what the DM rolls and begin round 1.
+ *  A fight already begun is only shared. */
 async function startFight(plan: StartPlan) {
   if (starting || goingLive.value || store.rollingInitiative || (store.started && !plan.share)) return;
   if (!store.started && plan.heroes === "players" && heroesWhoRoll.value === undefined) {
@@ -510,11 +510,16 @@ async function startFight(plan: StartPlan) {
   }
   starting = true;
   try {
+    if (plan.share && !liveRowRead.value) {
+      toast.error("Still checking whether this fight is live. Try again in a moment.");
+      return;
+    }
+    // The lobby's own command, and before both going live and the rolls: going live sends what is queued first, so
+    // no player sees the fight without the mark their initiative roll needs.
+    if (!store.started) {
+      for (const id of toSurprise(store.combatants, store.factions, plan.surprised ?? [])) store.toggleSurprised(id);
+    }
     if (plan.share) {
-      if (!liveRowRead.value) {
-        toast.error("Still checking whether this fight is live. Try again in a moment.");
-        return;
-      }
       // Never twice: go_live on a live lobby blanks the rolls on the players' sheets.
       if (!isLive.value && !(await goLive())) return;
       // The wait may have outlasted this fight in the store.
@@ -668,6 +673,7 @@ watch(
     const rest = { ...route.query };
     delete rest.start;
     delete rest.share;
+    delete rest.surprised;
     await router.replace({ query: rest });
     if (plan && store.encounterId === mountedFor) await startFight(plan);
   },

@@ -3,7 +3,11 @@
 -- Hearth turn line, the Play turn card). A round number, so it is sent for an unseen creature too, whose initiative
 -- slot is already shown.
 --
--- One fact, one place: no new column; it lives on the combatant inside encounter_state.combatants_live.
+-- It also sends `surprised`, for player characters only: a 2024 surprised hero rolls initiative with disadvantage
+-- (SRD 5.2 "Surprise"), and the player's own phone makes that roll from this projection. It is the party's own state.
+-- Whether a monster or NPC is surprised stays with the DM.
+--
+-- One fact, one place: no new column; both live on the combatant inside encounter_state.combatants_live.
 -- Otherwise the function is unchanged, and `create or replace` keeps its grants.
 
 create or replace function public.get_player_encounter_state(p_campaign_id uuid) RETURNS TABLE(id uuid, encounter_id uuid, campaign_id uuid, user_id uuid, is_running boolean, current_round integer, active_combatant_index integer, combatants_live jsonb, started_at timestamp with time zone, updated_at timestamp with time zone, events_fired jsonb, active_combatant_instance_id text, magical_darkness jsonb, location_id uuid, fired_player_events jsonb, faction_colors jsonb, pending_saves jsonb, location_type public.location_type_enum, location_parent_id uuid)
@@ -108,7 +112,8 @@ create or replace function public.get_player_encounter_state(p_campaign_id uuid)
               'portrait_url', 'portrait_focal_point', 'token_url',
               'reveal_state', 'wildshape', 'position', 'footprint',
               'size', 'size_override'
-            ]::text[]))
+            ]::text[])
+               or (kv.key = 'surprised' and visible.combatant->>'type' = 'player'))
           || jsonb_build_object('ac', '', 'curses', '[]'::jsonb)
           -- What an event of the fight does to it: the name when the event is the players' to see, and the rules of it only to whoever
           -- plays this character, whose own rolls they change.

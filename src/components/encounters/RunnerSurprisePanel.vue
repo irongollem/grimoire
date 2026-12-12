@@ -16,7 +16,7 @@
       />
     </div>
     <p v-if="!showSurprise && surprisedCount === 0" class="text-caption text-muted-foreground italic mt-0.5">
-      Mark creatures that are surprised; they'll skip their first turn.
+      Mark creatures that are surprised; {{ store.ruleset === "2024" ? "they roll initiative with disadvantage." : "they'll skip their first turn." }}
     </p>
     <div v-else-if="showSurprise" class="mt-2 flex flex-wrap gap-1.5">
       <AppButton

@@ -51,6 +51,17 @@ describe("StartFightButton", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith(runner({ start: "dm", share: "1" }));
   });
 
+  it("does not remember who was surprised, so neither the next sheet nor Shift-click repeats it", async () => {
+    button();
+    await press("Start fight");
+    await press("Enemies");
+    await press("Start round 1");
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "players", share: "1", surprised: "enemies" }));
+    await press("Start fight", { shiftKey: true });
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "players", share: "1" }));
+    expect(useEncountersUiStore().startFightPrefFor("camp-a").value).not.toHaveProperty("surprised");
+  });
+
   it("starts nothing on Cancel", async () => {
     button();
     await press("Start fight");

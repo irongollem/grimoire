@@ -23,12 +23,13 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 **Start fight** is the one button for this: on the Encounters list, on an encounter's page, in the editor, in the dashboard's **Encounters needing prep** widget, on the explore map when a fight is prepared in the room, and in the runner before round 1. It asks:
 
 - **Heroes**: **Players roll** (they roll on their own devices) or **I roll**.
+- **Surprised**: tap **Party** (the heroes and their allies), **Enemies** (everyone hostile to them), both or neither. Neutral creatures are never included. Under the 2024 rules a surprised creature rolls initiative with disadvantage; under the 2014 rules it loses its first turn.
 - **Share with players**: makes the fight live for them (see **Going Live** below). Players can only roll in a shared fight. With no session running, ticking it starts one.
 
-**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero whose player is online is left without a number and joins the order when their roll arrives; the app rolls for heroes with no player online, or with an AI stand-in. Your answers are remembered per campaign, and **Shift-click** on **Start fight** skips the questions.
+**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero whose player is online is left without a number and joins the order when their roll arrives; the app rolls for heroes with no player online, or with an AI stand-in. Your answers about heroes and sharing are remembered per campaign; surprise is asked afresh each time. **Shift-click** on **Start fight** skips the questions, with nobody surprised.
 
 1. To set things up before round 1, use the runner's lobby: you land there from **Fight here** or **Start a fight** on the explore map, and from **Restart** on a fight under way. There you can type initiative values, or click the die button next to any single row to roll just that one.
-2. Before combat starts, mark any surprised creatures with the **✦?** toggle on their row.
+2. To surprise only some creatures, mark them with the **✦?** toggle on their row before combat starts.
 3. Click **Start fight** to begin Round 1. The button shows while you are still at Round 0, live or not.
 
 ## Initiative list

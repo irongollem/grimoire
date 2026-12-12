@@ -106,7 +106,8 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
               'portrait_url', 'portrait_focal_point', 'token_url',
               'reveal_state', 'wildshape', 'position', 'footprint',
               'size', 'size_override'
-            ]::text[]))
+            ]::text[])
+               or (kv.key = 'surprised' and visible.combatant->>'type' = 'player'))
           || jsonb_build_object('ac', '', 'curses', '[]'::jsonb)
           -- What an event of the fight does to it: the name when the event is the players' to see, and the rules of it only to whoever
           -- plays this character, whose own rolls they change.

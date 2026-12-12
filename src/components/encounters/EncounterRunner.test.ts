@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
-import type { RunCombatant } from "@/types/encounter.types";
+import { DEFAULT_FACTIONS, type RunCombatant } from "@/types/encounter.types";
 
 // The runner wires a dozen data composables; none of them is under test here.
 const isMobile = ref(false);
@@ -27,6 +27,7 @@ const h = await vi.hoisted(async () => {
     extras: { value: {} as Record<string, unknown> },
     members: vueRef<{ user_id: string; role: string; party_member_id: string | null }[] | undefined>([]),
     online: vueRef<string[]>([]),
+    ruleset: vueRef("2014"),
   };
 });
 vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
@@ -41,6 +42,7 @@ vi.mock("vue-router", async (importOriginal) => ({
   useRoute: () => ({ params: { id: "enc1" }, get query() { return h.query.value; } }),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: h.confirm }) }));
+vi.mock("@/composables/rules/useRuleset", async (orig) => ({ ...(await orig<object>()), useTableRuleset: () => ({ ruleset: h.ruleset }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: h.toastError, fromError: () => "why" }) }));
 vi.mock("@/composables/encounters/useEncounters", () => ({ useEncounter: () => ({ data: ref(null) }) }));
 // The Play bar names the site a fight is in (its back link); no site here, so no location reads.
@@ -139,6 +141,10 @@ function mountRunner() {
   return mount(EncounterRunner, { global: { stubs }, attachTo: document.body });
 }
 
+// A runner left mounted keeps watching the shared refs, and an action it calls on its old store makes that test's pinia
+// the active one again, so the next test would read the last one's fight.
+enableAutoUnmount(afterEach);
+
 describe("EncounterRunner", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -151,6 +157,7 @@ describe("EncounterRunner", () => {
     h.site.value = null;
     h.isLive.value = false;
     h.members.value = [{ user_id: "u1", role: "player", party_member_id: "pm-1" }];
+    h.ruleset.value = "2014";
     h.online.value = ["u1"];
     h.loaded.value = true;
     h.liveState.value = null;
@@ -397,6 +404,50 @@ describe("EncounterRunner", () => {
       await flushPromises();
       expect(store().started).toBe(true);
       expect(initiativeOf("p")).toBeNull();
+    });
+
+    describe("with a surprised side", () => {
+      const side = (id: string, faction_id: string, over: Partial<RunCombatant> = {}): RunCombatant => ({ ...combatant(id), faction_id, initiative: null, ...over });
+      const surprisedIds = () => store().combatants.filter((c) => c.surprised).map((c) => c.instance_id);
+      const rolledWithDisadvantage = () =>
+        h.promptRoll.mock.calls.filter(([args]) => args.modes.includes("disadvantage")).map(([args]) => args.label);
+
+      beforeEach(() => {
+        h.ruleset.value = "2024";
+        store().factions = DEFAULT_FACTIONS;
+        store().combatants = [hero({ faction_id: "players" }), side("friend", "ally"), side("foe", "enemy"), side("bystander", "neutral")];
+      });
+
+      // SRD 5.2 "Surprise": "Disadvantage on the Initiative roll". Bug caught: the mark set after the rolls, or lost on the way.
+      it.each([
+        ["enemies", ["foe"], ["Initiative · Name foe"]],
+        ["party", ["p", "friend"], ["Initiative · Name p", "Initiative · Name friend"]],
+      ])("marks the %s and nobody else before anyone rolls", async (surprised, marked, disadvantaged) => {
+        await arrive({ start: "dm", surprised });
+        expect(surprisedIds()).toEqual(marked);
+        expect(rolledWithDisadvantage()).toEqual(disadvantaged);
+        expect(h.replace).toHaveBeenCalledWith({ query: {} });
+      });
+
+      // Bug caught: the players saw the fight, and could roll, before their hero was marked.
+      it("has the marks on the fight before it goes live, and keeps one the DM made in the lobby", async () => {
+        store().toggleSurprised("foe");
+        let atGoLive: string[] = [];
+        h.lifecycle.mockImplementation(async () => {
+          atGoLive = surprisedIds();
+          return { effectFailures: [] };
+        });
+        await arrive({ start: "players", share: "1", surprised: "party,enemies" });
+        expect(atGoLive).toEqual(["p", "friend", "foe"]);
+        expect(surprisedIds()).toEqual(["p", "friend", "foe"]);
+      });
+
+      it("surprises nobody in a fight already under way", async () => {
+        store().started = true;
+        store().round = 2;
+        await arrive({ start: "dm", share: "1", surprised: "enemies" });
+        expect(surprisedIds()).toEqual([]);
+      });
     });
 
     it("starts an unshared fight without going live, with nobody left blank", async () => {

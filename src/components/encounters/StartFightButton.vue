@@ -26,7 +26,6 @@ import {
   rememberedPref,
   startQuery,
   type StartFightContext,
-  type StartFightPref,
   type StartPlan,
 } from "@/lib/encounters/startFight";
 import { useCampaignStore } from "@/stores/campaign";
@@ -73,7 +72,7 @@ function onClick(event: MouseEvent) {
   else open.value = true;
 }
 
-function onConfirm(choice: StartFightPref) {
+function onConfirm(choice: StartPlan) {
   // The sheet stays clickable while it animates out.
   if (!open.value) return;
   open.value = false;
