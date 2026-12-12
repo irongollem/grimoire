@@ -66,25 +66,7 @@
             class="text-label text-ink-arcane  px-1"
           >{{ roll.modifier > 0 ? `+${roll.modifier}` : roll.modifier }}</span>
         </div>
-        <div class="flex flex-wrap items-center gap-x-2">
-          <p class="text-caption-sm text-muted-foreground/50">
-            <span
-              v-if="serverRolled"
-              data-testid="server-rolled-mark"
-              title="Rolled by Grimoire"
-              class="inline-flex items-center gap-0.5"
-            >
-              <IconShieldCheck class="h-3 w-3 shrink-0" aria-hidden="true" />Rolled by Grimoire<span aria-hidden="true"> · </span>
-            </span>{{ timeLabel }}
-          </p>
-          <ChatRollCorrection
-            v-if="canCorrect && messageId"
-            :message-id="messageId"
-            :roll="roll"
-            :server-rolled="serverRolled"
-          />
-        </div>
-        <ChatRollCorrectedNote v-if="roll.correction" :roll="roll" />
+        <ChatRollFooter :roll="roll" :time-label="timeLabel" :server-rolled="serverRolled" :can-correct="canCorrect" :message-id="messageId" />
       </div>
     </div>
   </div>
@@ -167,34 +149,15 @@
             }}
           </span>
         </div>
-        <div class="flex flex-wrap items-center gap-x-2">
-          <p class="text-caption-sm text-muted-foreground/50">
-            <span
-              v-if="serverRolled"
-              data-testid="server-rolled-mark"
-              title="Rolled by Grimoire"
-              class="inline-flex items-center gap-0.5"
-            >
-              <IconShieldCheck class="h-3 w-3 shrink-0" aria-hidden="true" />Rolled by Grimoire<span aria-hidden="true"> · </span>
-            </span>{{ timeLabel }}
-          </p>
-          <ChatRollCorrection
-            v-if="canCorrect && messageId"
-            :message-id="messageId"
-            :roll="roll"
-            :server-rolled="serverRolled"
-          />
-        </div>
-        <ChatRollCorrectedNote v-if="roll.correction" :roll="roll" />
+        <ChatRollFooter :roll="roll" :time-label="timeLabel" :server-rolled="serverRolled" :can-correct="canCorrect" :message-id="messageId" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { IconHide, IconShieldCheck } from '@/lib/icons';
-import ChatRollCorrectedNote from './ChatRollCorrectedNote.vue';
-import ChatRollCorrection from './ChatRollCorrection.vue';
+import { IconHide } from '@/lib/icons';
+import ChatRollFooter from './ChatRollFooter.vue';
 import type { RollMetadata } from '@/types/chat.types';
 
 const {

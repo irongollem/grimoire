@@ -12,5 +12,5 @@ import { supabase } from "@/lib/supabase";
 export async function claimNextRollEffects(memberId: string, effectIds: readonly string[]): Promise<string[]> {
   const { data, error } = await supabase.rpc("take_next_roll_effects", { p_member_id: memberId, p_effect_ids: [...effectIds] });
   if (error) throw error;
-  return data ?? [];
+  return data;
 }

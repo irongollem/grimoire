@@ -12,11 +12,11 @@ import { computed } from "vue";
 import { activeDiceRules } from "@/systems/registry";
 import type { RollMetadata } from "@/types/chat.types";
 
-const { roll } = defineProps<{ roll: RollMetadata }>();
+const { roll, correction } = defineProps<{ roll: RollMetadata; correction: NonNullable<RollMetadata["correction"]> }>();
 
 /** How the options combined, then what the card said before ("Advantage and disadvantage cancel: the first die stands. Was 12."). */
 const line = computed(() => {
   const explained = roll.thrown ? activeDiceRules().explain(roll.thrown.modes) : "";
-  return [explained, `Was ${roll.correction?.was.total}.`].filter((part) => part !== "").join(" ");
+  return [explained, `Was ${correction.was.total}.`].filter((part) => part !== "").join(" ");
 });
 </script>
