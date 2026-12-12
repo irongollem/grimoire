@@ -17,9 +17,8 @@
       />
     </div>
     <p v-if="note" class="text-caption text-ink-caution leading-snug">{{ note }}</p>
-    <p v-if="note && nextRollMode === 'advantage'" class="text-caption text-muted-foreground leading-snug">
-      Advantage and disadvantage cancel out: those rolls will be normal.
-    </p>
+    <p v-for="ruling in rulings" :key="ruling.id" class="text-caption text-muted-foreground leading-snug">{{ rulingNote(ruling) }}</p>
+    <p v-if="cancelsOut" class="text-caption text-muted-foreground leading-snug">They cancel out: those rolls will be normal.</p>
     <div v-if="showHint" class="flex items-start justify-between gap-2">
       <p class="text-caption text-muted-foreground leading-snug">Tip: press and hold any roll to pick advantage.</p>
       <AppButton variant="link" size="inline-caption" class="shrink-0 max-md:min-h-11" label="Got it" @click="dismissHint" />
@@ -39,15 +38,18 @@ import {
   rollModeHintSeen,
   setNextRollMode,
 } from "@/composables/dice/useNextRollMode";
-import { disadvantageNote, type DisadvantageTarget } from "@/rules/rollModeNotes";
+import { rulingNote, type DmRuling } from "@/rules/dmRulings";
+import { disadvantageNote, imposesDisadvantage, modesCancelOut, type DisadvantageTarget } from "@/rules/rollModeNotes";
 import type { D20Creature } from "@/rules/d20";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 
-const { creature, shown } = defineProps<{
+const { creature, shown, rulings = [] } = defineProps<{
   /** The character with its features, so a feature that imposes disadvantage is named beside the conditions. */
   creature: D20Creature;
   /** The kinds of roll this surface makes, so the sentence names only what applies here. */
   shown: readonly DisadvantageTarget[];
+  /** What the DM has ruled on this character: each is named under the conditions, and counts toward cancelling out. */
+  rulings?: readonly DmRuling[];
 }>();
 
 const MODE_OPTIONS = [
@@ -59,6 +61,13 @@ const MODE_OPTIONS = [
 const isPhone = useBelow("sm");
 const { ruleset } = useTableRuleset();
 const note = computed(() => disadvantageNote(creature, ruleset.value, shown));
+const cancelsOut = computed(() =>
+  modesCancelOut([
+    nextRollMode.value,
+    ...rulings.map((r) => r.mode),
+    imposesDisadvantage(creature, ruleset.value, shown) ? "disadvantage" : null,
+  ]),
+);
 
 const showHint = ref(!rollModeHintSeen());
 function dismissHint() {
