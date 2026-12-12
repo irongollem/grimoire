@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ calendarId: null as string | null, events: [] as { id: string }[] }));
+const state = vi.hoisted(() => ({ calendarId: null as string | null, events: [] as { id: string }[] | undefined }));
 
 vi.mock("@/stores/calendar", async () => {
   const { getCalendarAdapter } = await import("@/settings/index");
@@ -50,6 +50,12 @@ describe("PlayerCalendarView", () => {
     const view = render();
     expect(view.text()).not.toContain("No calendar yet");
     expect(view.findComponent({ name: "CalendarGrid" }).exists()).toBe(true);
+  });
+
+  // The empty state flashed before shared events had arrived, because unread events counted as none.
+  it("does not say there is no calendar before the events have been read", () => {
+    state.events = undefined;
+    expect(render().text()).not.toContain("No calendar yet");
   });
 
   it("shows the date in the shared format once a calendar is chosen", () => {

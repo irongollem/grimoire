@@ -81,5 +81,9 @@ const currentDateLabel = computed(() =>
 );
 // With no calendar chosen and nothing shared, the timeline and the grid would only draw the blank
 // calendar's invented months around a "Today" nobody set. Events the DM did share on it still show.
-const nothingToShow = computed(() => isBlankCalendar(calendar.adapter) && (playerEvents.value?.length ?? 0) === 0);
+// Only once the events are in: unread is not none (a pending query reports no loading while it waits
+// to be enabled), and saying "No calendar yet" before shared events land is a flash of the wrong page.
+const nothingToShow = computed(
+  () => isBlankCalendar(calendar.adapter) && playerEvents.value !== undefined && playerEvents.value.length === 0,
+);
 </script>
