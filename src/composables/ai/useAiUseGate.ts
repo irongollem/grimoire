@@ -21,10 +21,13 @@ const gate = createAckGate();
  * chooses Not now; the action is then dropped without a word, and the next one asks again.
  *
  * Nobody else is asked: players never see the notice, and a campaign with AI off sends nothing.
- * When the acknowledgements cannot be read the action goes ahead unasked and the next one asks
- * again, as the page-load notice did: a failed read is not evidence the DM has never seen it, and
- * refusing every AI action on it would be the outage. The server does not check this
- * acknowledgement; the likeness one it does.
+ * When the acknowledgements cannot be read the DM is asked: unknown counts as not seen, and an AI
+ * action never goes ahead silently on a read that failed (the maintainer, 12 Dec 2026). The server
+ * does not check this acknowledgement; the likeness one it does.
+ *
+ * Only generative AI is gated. Functional AI, the embedding search behind ⌘K and the manual's
+ * suggestions, sends its query text to an embedding provider without the notice, which exists for
+ * people who object to generated content (ai-act.md §4).
  */
 export function useAiUseGate() {
   const campaign = useCampaignStore();
@@ -34,8 +37,7 @@ export function useAiUseGate() {
   async function ensureAiNotice(): Promise<boolean> {
     const active = campaign.activeCampaign;
     if (!active || !shouldShowAiUseNotice(active, auth.isDM, false)) return true;
-    if (!(await loaded())) return true;
-    if (hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) return true;
+    if ((await loaded()) && hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) return true;
     return gate.ask();
   }
 

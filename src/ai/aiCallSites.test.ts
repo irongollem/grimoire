@@ -11,13 +11,29 @@ import { extname, join, relative } from "node:path";
  * that stop: it finds every file under `src/` that calls an edge function and holds the set equal to `SITES` below,
  * so a new call site fails here until someone says how it reaches a gate (or why it needs none).
  *
- * The four classes:
+ * The five classes:
  *   gate here    the file itself awaits `ensureAiNotice` / `requireCredits` / `canSpend`.
  *   gatedBy      the click that reaches this call passes one of the named files' gates (each must contain one).
- *   background   runs without a click (indexing, as-you-type search, cleanup, follow-ons of a gated turn): never asks.
+ *   functional   AI that finds rather than makes (search by meaning, and its judged ranking): exempt, because the
+ *                notice is for generative AI (the maintainer, 12 Dec 2026: it is "for people who hate generative
+ *                AI, not functional AI"; context/compliance/ai-act.md §4).
+ *   background   runs without a click and generates nothing new (indexing, cleanup, follow-ons of a gated turn).
  *   notAi        not an AI call at all (billing, admin tools, storage, feeds).
+ *
+ * Whether a gate sits on the path to the call, rather than merely somewhere in the file, is not checked here. A
+ * `gatedBy` path crosses modules (a card's run in one file, its transport in another), and a textual "gate before
+ * call" order fails on files whose transport is defined above the function that gates it (`useTableTurn`). The
+ * placement is held by behaviour instead: each gate's caller has a test that Not now sends nothing (the Familiar's
+ * send and launch, the table's turns, the credit gates, `sendChatLine`, `RefinePictureDialog`).
  */
-type Site = { gate: "here" } | { gatedBy: readonly string[]; why: string } | { background: string } | { notAi: string };
+type Site =
+  | { gate: "here" }
+  | { gatedBy: readonly string[]; why: string }
+  | { functional: typeof FUNCTIONAL }
+  | { background: string }
+  | { notAi: string };
+
+const FUNCTIONAL = "functional (embedding search), not generative: the notice covers generative AI";
 
 const ASK = "src/composables/ask/useAskConversation.ts";
 const WALK = "src/composables/ask/useAskWalk.ts";
@@ -75,9 +91,9 @@ const SITES: Record<string, Site> = {
   },
   "src/composables/campaign/useArchiveImport.ts": { background: "Free dedupe judging (`import-match`) while an import's review opens; the extraction before it passed a gate." },
   "src/composables/campaign/useImportEntityMatches.ts": { background: "Free dedupe judging (`import-match`) while an import's review opens; the extraction before it passed a gate." },
-  "src/composables/campaign/useCampaignMessages.ts": { background: "The characters' reply after the person posts a chat line; never asks mid-conversation." },
-  "src/composables/rules/useManualSuggestions.ts": { background: "A judged search that runs once typing settles on a question that matched no page; no click to put a dialog on." },
-  "src/composables/useGlobalSearch.ts": { background: "As-you-type search by meaning; never asks." },
+  "src/composables/campaign/useCampaignMessages.ts": { gatedBy: ["src/components/chat/chatSend.ts"], why: "A played character's reply is asked for only by the chat's Send (`sendChatLine`), after the notice." },
+  "src/composables/rules/useManualSuggestions.ts": { functional: FUNCTIONAL },
+  "src/composables/useGlobalSearch.ts": { functional: FUNCTIONAL },
   "src/composables/ai/useBackgroundIndexing.ts": { background: "Embedding audits and backfills." },
   "src/composables/admin/useEmbeddingBackfill.ts": { background: "Admin embedding backfill." },
   "src/composables/quests/queueQuestEmbedding.ts": { background: "Embeds a saved quest." },

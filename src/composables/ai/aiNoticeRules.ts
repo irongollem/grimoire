@@ -7,8 +7,8 @@ import type { Campaign } from "@/types/campaign.types";
  */
 
 /**
- * Whether `AiUseNoticeGate` should offer the AI chooser (as opposed to the
- * plain "AI is on" notice, or nothing) for `campaign` right now:
+ * Whether `AiUseNoticeGate` should offer the AI chooser for `campaign` right
+ * now (the AI-use notice itself waits for the first AI action, #1437 l5):
  * `ai_enabled` has never been explicitly chosen (`null`) and
  * `currentUserId` is the campaign's owner (`campaigns.user_id`) — the only
  * one allowed to make this campaign-wide call. Players and non-owner co-DMs

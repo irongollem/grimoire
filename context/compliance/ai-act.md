@@ -194,9 +194,11 @@ this entry records the decision and its current build status.
 `ai_acknowledgements` table (migration `20260804000003`), the `ai_use` dialog
 (`AiNoticeDialog.vue`, gated at the `AiTab.vue` toggle and, for a campaign that
 already has AI on, once per account before the DM's first AI action:
-`useAiUseGate().ensureAiNotice()`, awaited by the credit gate and the Familiar and
-AI table paths, with `src/ai/aiCallSites.test.ts` holding every client call to an
-AI function to a gate or a written reason; until #1437 l5 (12 Dec 2026) it opened
+`useAiUseGate().ensureAiNotice()`, awaited by the credit gate, the Familiar, the
+AI table and the chat's Send when a played character may answer, with
+`src/ai/aiCallSites.test.ts` holding every client call to an AI function to a gate
+or a written reason (search is exempt as functional, not generative); a failed
+read of the acknowledgements asks rather than proceeds; until #1437 l5 (12 Dec 2026) it opened
 on page load, straight after the Terms dialog. DM-only since 9 Sep 2026: players
 get the marker on the content, not the deployer's notice), and the `likeness` gate are
 all implemented. Likeness is enforced server-side (`forge-mini` stylize/sculpt;
@@ -250,8 +252,13 @@ secondary button read "Not now" and every close saved `false`, so the off
 count mixed DMs who declined with DMs who closed a popup on their first visit.
 The switch is not a consent to processing. It is a layer for DMs who dislike
 AI enough not to want to see it: off hides every AI feature, while a DM with
-AI on can simply never use it, because nothing is generated or sent to a
-provider until the DM presses a generate button. What Art 50 asks for is the notice and the marker, and both
+AI on can simply never use it, because nothing is generated until the DM
+starts a generative action, and every one of those waits for the `ai_use`
+notice first (#1437 l5). Functional AI does not wait for it: search by meaning
+(`search-campaign`, ⌘K) and the manual's suggestions (`search-manual`) send the
+query text to the embedding provider, and to Jev for the judged ranking, without
+the notice, because they find rather than make and the notice exists for people
+who object to generative AI (the maintainer, 12 Dec 2026). What Art 50 asks for is the notice and the marker, and both
 stand. Campaigns already saved as off stay off. Upgrade/downgrade
 paths were audited (`rg -n "ai_enabled" src/ supabase/functions/`, plus the
 Stripe webhook/checkout/portal functions specifically) and none of them write
@@ -267,7 +274,7 @@ only the toggle and its existing consent-dialog flow are free.
 upgrades to Pro, campaigns they previously and explicitly declined AI on
 (`ai_enabled === false`, not `null` — that's the chooser's case above) get
 ONE re-ask: people pay for Pro expecting AI and may have forgotten an old
-"Not now" (now "Keep AI off"). `AiUseNoticeGate.vue` gained a third branch — `ai_enabled ===
+"Not now" (now "Keep AI off"). `AiUseNoticeGate.vue` gained a branch for it — `ai_enabled ===
 false` AND current user is the campaign owner AND the account is Pro AND the
 `ai_pro_reoffer` kind hasn't been recorded yet — that reuses the existing
 chooser (`mode="choose"`) with Pro-aware lead copy

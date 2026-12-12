@@ -58,11 +58,13 @@ describe("useAiUseGate (#1437 l5)", () => {
     expect(gate.open.value).toBe(false);
   });
 
-  // A failed read is not evidence the DM never saw it; refusing every AI action on it would be the outage.
-  it("lets the action through unasked when the acknowledgements cannot be read", async () => {
+  // Unknown counts as not seen: a failed read must ask, never let the action go ahead silently.
+  it("asks when the acknowledgements cannot be read", async () => {
     state.loaded = false;
     const gate = useAiUseGate();
-    await expect(gate.ensureAiNotice()).resolves.toBe(true);
-    expect(gate.open.value).toBe(false);
+    const answer = gate.ensureAiNotice();
+    await vi.waitFor(() => expect(gate.open.value).toBe(true));
+    gate.cancel();
+    await expect(answer).resolves.toBe(false);
   });
 });

@@ -125,6 +125,8 @@ import ChatPanelContent from "./ChatPanelContent.vue";
 import { useLootRollClock } from "@/composables/campaign/useLootRollClock";
 import type { RollResult } from "@/lib/dice/dice";
 import { mightBeAnswered, type StoredMention } from "@/lib/chat/chatMentions";
+import { sendChatLine } from "./chatSend";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import type { ItemDropMetadata, LootRollChoice, CurrencyDropMetadata, VendorOfferMetadata, PlayerOfferMetadata, LootChestMetadata } from "@/types/chat.types";
 import { canAfford, hasCoins, type Coins } from "@/lib/currency/currency";
 import { knownCoins } from "@/lib/dungeon-features/lootTableRoll";
@@ -212,6 +214,7 @@ const askOpen = computed(() => askUi.open);
 const docked = computed(() => isDesktop.value && (appUi.chatOpen || askOpen.value));
 const auth = useAuthStore();
 const campaign = useCampaignStore();
+const { ensureAiNotice } = useAiUseGate();
 const { messages, unreadMessages, loading, loadingOlder, hasOlder, loadOlder, ensureMessage, sendMessage, askCharacterReply, sendRoll, claimItemDrop, grabItemDrop, chooseLootRoll, resolveLootRoll, claimCurrencyDrop, claimLootChestAtom, sendVendorOffer, claimVendorOffer, claimPlayerOffer, deleteMessage, deleteAllMessages, myUserId } =
   useCampaignMessages();
 const toast = useToast();
@@ -517,9 +520,12 @@ async function handleSend({
   mentions: StoredMention[];
 }): Promise<boolean> {
   try {
-    const id = await sendMessage(text, recipientUserId, mentions);
-    if (id && mightBeAnswered(party.value ?? [])) void askCharacterReply(id);
-    return true;
+    return await sendChatLine({
+      mightBeAnswered: mightBeAnswered(party.value ?? []),
+      ensureAiNotice,
+      post: () => sendMessage(text, recipientUserId, mentions),
+      askCharacterReply: (id) => void askCharacterReply(id),
+    });
   } catch (e) {
     reportMessageFailure(e, recipientUserId !== null);
     return false;
