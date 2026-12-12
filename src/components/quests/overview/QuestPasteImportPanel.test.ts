@@ -4,6 +4,9 @@ import { computed, ref } from "vue";
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), start: vi.fn() }));
 
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "camp-1" }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
@@ -67,5 +70,17 @@ describe("QuestPasteImportPanel own writing", () => {
   it("marks the import as meant for a quest", async () => {
     await extract(false);
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ forQuest: true }));
+  });
+
+  // Bug caught: the paste stored and extracted (an AI pass) after the DM chose "Not now" on the AI-use notice.
+  it("stores and extracts nothing when the AI-use notice is declined", async () => {
+    notice.answer = false;
+    try {
+      await extract(false);
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(mocks.start).not.toHaveBeenCalled();
+    } finally {
+      notice.answer = true;
+    }
   });
 });

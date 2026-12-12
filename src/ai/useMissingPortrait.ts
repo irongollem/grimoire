@@ -91,7 +91,7 @@ export function useMissingPortrait(kind: PortraitKind) {
   /** Resolves to the saved URL, or null when gated, failed, or another paint is running. */
   async function paint(id: string, context: string): Promise<string | null> {
     if (isPaintingAny.value || !context.trim()) return null;
-    if (!canSpend(cost.value)) return null;
+    if (!(await canSpend(cost.value))) return null;
     paintingId.value = id;
     try {
       const url = await generate({ kind: config.aiKind, context, targetId: id });

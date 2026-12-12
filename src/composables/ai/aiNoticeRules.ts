@@ -1,33 +1,10 @@
-import { ref } from "vue";
 import type { Campaign } from "@/types/campaign.types";
 
-/**
- * Whether the once-per-account AI-use notice (see `AiUseNoticeGate.vue`) has
- * been dismissed *without* being acknowledged during this browser session.
- *
- * Module-scoped ref, not a domain UI store and not `localStorage` — same pattern as
- * `useCast.ts`'s device-singleton state. The domain UI stores are for list-filter/UI
- * state that survives navigation (Filter State Pattern); this is a one-shot
- * "don't nag again this load" flag, and it must NOT survive a reload/new tab —
- * an unacknowledged campaign has to keep prompting until the user actually
- * confirms. A plain module-level ref gives exactly that lifetime: shared by
- * every mount of `AiUseNoticeGate` (the DM shell and the player shell can both
- * mount it across a session) and reset only when the module is re-evaluated,
- * i.e. on a full page reload.
- *
- * Not used by the chooser flow (`ai_enabled === null`) — "Keep AI off" there
- * persists an explicit `false` immediately, which is itself a decision that
- * never needs to re-prompt, so there is nothing session-scoped to track.
+/*
+ * The rules for the AI notices, as pure predicates tested without mounting anything. Which notice
+ * is shown when: `AiUseNoticeGate.vue` (the owner's choices on campaign open) and `useAiUseGate.ts`
+ * (the AI-use notice, before a DM's first AI action).
  */
-const dismissed = ref(false);
-
-export function useAiUseNoticeDismissal() {
-  function dismissForSession() {
-    dismissed.value = true;
-  }
-
-  return { dismissed, dismissForSession };
-}
 
 /**
  * Whether `AiUseNoticeGate` should offer the AI chooser (as opposed to the
@@ -49,14 +26,13 @@ export function shouldOfferAiChoice(
 }
 
 /**
- * Whether `AiUseNoticeGate` should show the plain "AI is on" notice: the
- * campaign has AI on, this account has not acknowledged the current notice
- * version, and this account is a DM of the campaign. Players never see it
- * (maintainer decision, 9 Sep 2026): the notice is the Art 50(1)
- * *deployer-side* transparency step — it explains what the DM is about to
- * send to a provider — while what a player is owed is the marker on the
- * content itself, which the portal already carries. Pure predicate, tested
- * without mounting the gate.
+ * Whether the plain AI-use notice must be answered before this AI action (#1437 l5): the campaign
+ * has AI on, this account is a DM of it, and it has not acknowledged the current notice version.
+ * Asked at the first AI action, never on page load: on load it came straight after the Terms
+ * dialog, and back on every reload until answered. Players never see it (maintainer decision,
+ * 9 Sep 2026): the notice is the Art 50(1) *deployer-side* transparency step, explaining what the
+ * DM is about to send to a provider, while what a player is owed is the marker on the content
+ * itself, which the portal already carries.
  */
 export function shouldShowAiUseNotice(
   campaign: Pick<Campaign, "ai_enabled">,

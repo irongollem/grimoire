@@ -1,6 +1,7 @@
 import { ref, type Ref } from "vue";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useToast } from "@/composables/useToast";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 
 // Module-level singleton, like useConfirm: one dialog, mounted once in App.vue,
 // opened from any generator. Holds the credits the blocked action needed.
@@ -18,8 +19,11 @@ export const outOfCreditsNeeded: Readonly<Ref<number | null>> = needed;
 /**
  * The credit gate every AI action goes through before it spends anything.
  *
- * `requireCredits(cost)` returns true when the action may run; otherwise
- * it opens the "not enough credits" dialog and returns false. The dialog lets
+ * `requireCredits(cost)` resolves true when the action may run. Await it
+ * before showing any progress: it first asks the AI-use notice of a DM who
+ * has not seen it (`useAiUseGate`, #1437 l5), and resolves false, silently,
+ * when they choose Not now. Otherwise, when the balance is short, it opens
+ * the "not enough credits" dialog and resolves false. The dialog lets
  * the DM buy a pack on the spot (and, on Free, subscribe) — being blocked
  * mid-prep is exactly when they want to buy, and a disabled button that sends
  * them hunting for Billing loses that moment. A generate button therefore stays
@@ -40,11 +44,14 @@ export function useOutOfCredits() {
     needed.value = credits;
   }
 
-  function requireCredits(credits: number | null): boolean {
+  const { ensureAiNotice } = useAiUseGate();
+
+  async function requireCredits(credits: number | null): Promise<boolean> {
     if (credits === null) {
       toast.error("AI generation isn't available right now. Try again in a moment.");
       return false;
     }
+    if (!(await ensureAiNotice())) return false;
     if (affordable(credits)) return true;
     openOutOfCredits(credits);
     return false;

@@ -11,6 +11,9 @@ import { useAskUiStore } from "@/stores/ui/ask";
 const route: { fullPath: string; path: string; name?: string; query: object; meta: { title: string } } = { fullPath: "/dashboard", path: "/dashboard", query: {}, meta: { title: "Dashboard" } };
 const push = vi.fn();
 const replace = vi.fn();
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("vue-router", async () => ({ useRoute: () => route, useRouter: () => ({ push, replace }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(false) }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}), drawerTransition: () => ({}), prefersReducedMotion: () => true }));

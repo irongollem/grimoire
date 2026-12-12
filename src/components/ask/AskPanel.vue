@@ -210,7 +210,10 @@ const surfaceHandlers = {
   // Sending is a press, so the audio context can start: Ooru's reply that follows may then be metered.
   send: (text: string) => {
     primeAudioMeter();
-    void convo.send(text);
+    // A send dropped at the AI-use notice puts the words back in the box rather than losing them.
+    void convo.send(text).then((sent) => {
+      if (!sent) ui.prefill = text;
+    });
   },
   choose: convo.choose,
   "hand-off": convo.handOff,

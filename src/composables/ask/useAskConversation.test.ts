@@ -1,10 +1,18 @@
 import { flushPromises } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { ASK_OFF_TOPIC_MESSAGE, type AskEvent, type AskProposal } from "@edge-shared/agent/askContract";
 import type { AskAdapter, AskPreview, AskPreviewAdapter, AskQuote, AskRunResult } from "@/lib/ask/askAdapter";
 import { fakeWalkPorts } from "@/test/askWalkPorts";
 import { refusalMessage, SPEAKING_MAX_MS, SPEAKING_MS_PER_CHAR, SPEAKING_TAIL_MS, speakingUntil, useAskConversation, type AskConversationDeps, type AskItem } from "./useAskConversation";
+
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true, ask: null as null | (() => Promise<boolean>) }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: vi.fn(async () => (notice.ask ? notice.ask() : notice.answer)) }) }));
+beforeEach(() => {
+  notice.answer = true;
+  notice.ask = null;
+});
 
 function sse(events: unknown[]): Response {
   const body = events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
@@ -299,6 +307,7 @@ describe("useAskConversation: the quote", () => {
     let finish: (r: AskRunResult) => void = () => undefined;
     const { convo, card, onFinished } = await withProposal({ run: () => new Promise<AskRunResult>((r) => (finish = r)) });
     const pending = convo.confirm(card.id);
+    await flushPromises();
     convo.newConversation();
     finish(okResult);
     await pending;
@@ -332,6 +341,7 @@ describe("useAskConversation: yes or no, and a run that never holds the conversa
     let finish: (r: AskRunResult) => void = () => undefined;
     const { convo, card, transport } = await withProposal({ run: () => new Promise<AskRunResult>((r) => (finish = r)) });
     const pending = convo.confirm(card.id);
+    await flushPromises();
     expect(card.state).toBe("running");
     await convo.send("and her brother?");
     expect(transport).toHaveBeenCalledTimes(2);
@@ -935,6 +945,7 @@ describe("useAskConversation: a held generation", () => {
     await convo.send("x");
     const card = convo.items.value.find((i) => i.kind === "proposal");
     const confirming = convo.confirm(card?.id ?? -1);
+    await flushPromises();
     expect(convo.generating.value).toBe(true);
     expect(convo.holding.value).toBeNull();
     finish({ ok: true, preview: made() });
@@ -1082,5 +1093,49 @@ describe("the interview (#1282, story 8b)", () => {
     const before = convo.items.value.length;
     convo.offerWays();
     expect(convo.items.value).toHaveLength(before);
+  });
+});
+
+describe("useAskConversation: the AI-use notice (#1437 l5)", () => {
+  // Bug caught: a typed question streaming to the model (and showing in the thread) after the DM chose "Not now".
+  it("sends nothing and adds no message when the DM declines the notice, and says the send was dropped", async () => {
+    notice.answer = false;
+    const { convo, transport } = setup();
+    const sent = await convo.send("who runs the mill?");
+    expect(sent).toBe(false);
+    expect(transport).not.toHaveBeenCalled();
+    expect(convo.items.value).toEqual([]);
+  });
+
+  // Bug caught: the notice asked while the stream already ran, or the question lost after the DM accepts it.
+  it("waits for the notice before it sends, then sends once it is accepted", async () => {
+    let accept: (v: boolean) => void = () => {};
+    notice.ask = () => new Promise<boolean>((r) => { accept = r; });
+    const { convo, transport } = setup();
+    const pending = convo.send("who runs the mill?");
+    await flushPromises();
+    expect(transport).not.toHaveBeenCalled();
+    accept(true);
+    expect(await pending).toBe(true);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  // Bug caught: a confirmed quote going to "running" (and spending) after the DM declined the notice.
+  it("leaves a quote as a quote, runs nothing, and pushes no line when the notice is declined", async () => {
+    const { convo, run, card } = await withProposal();
+    const before = convo.items.value.length;
+    notice.answer = false;
+    await convo.confirm(card.id);
+    expect(run).not.toHaveBeenCalled();
+    expect(card.state).toBe("quote");
+    expect(convo.items.value).toHaveLength(before);
+  });
+
+  // Bug caught: Quick create (no AI, no spend) blocked behind a notice about AI.
+  it("does not ask for the notice on a quick create", async () => {
+    const { convo, quick, card } = await withProposal({ quick: async () => okResult });
+    notice.answer = false;
+    await convo.quick(card.id);
+    expect(quick).toHaveBeenCalledTimes(1);
   });
 });

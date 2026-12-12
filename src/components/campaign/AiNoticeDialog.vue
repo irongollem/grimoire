@@ -93,7 +93,11 @@ import { AI_USE_NOTICE_VERSION, AI_LIKENESS_NOTICE_VERSION, AI_PRO_REOFFER_NOTIC
  */
 const { kind, mode = "notice", proReoffer = false } = defineProps<{
   kind: AiAcknowledgementKind;
-  mode?: "notice" | "choose";
+  /**
+   * "notice": AI is about to be switched on (AiTab's toggle). "first-use": AI is already on and the
+   * DM is about to make their first request (`useAiUseGate`, #1437 l5). "choose": the opt-in chooser.
+   */
+  mode?: "notice" | "first-use" | "choose";
   /** Swaps the chooser's lead line for the Pro re-offer copy. Copy only — behavior differences live in AiUseNoticeGate.vue. */
   proReoffer?: boolean;
 }>();
@@ -137,6 +141,15 @@ const BASE_COPY: Record<"ai_use" | "likeness", { title: string; intro: string; b
   },
 };
 
+// The same three facts as the toggle's notice, said to a DM whose campaign already uses AI: the
+// toggle's "is about to start using AI" was wrong there (#1437 l5). Asked right before their first
+// request, so the button carries on with it.
+const FIRST_USE_COPY = {
+  title: "This campaign uses AI",
+  intro: "AI is switched on for this campaign. Before your first request, a few things worth knowing:",
+  bullets: BASE_COPY.ai_use.bullets,
+};
+
 // Inviting first, honest second — the copy this app's owner signed off on
 // 4 Aug 2026 for the first-open chooser (context/compliance/ai-act.md §4).
 // Deliberately not folded into BASE_COPY['ai_use'] above: the plain notice
@@ -173,15 +186,20 @@ const COPY: Record<AiAcknowledgementKind, { title: string; intro: string; bullet
 };
 
 const copy = computed(() => {
+  if (mode === "first-use") return FIRST_USE_COPY;
   if (mode !== "choose") return COPY[kind];
   return proReoffer ? { ...CHOOSE_COPY, ...PRO_REOFFER_LEAD } : CHOOSE_COPY;
 });
 
 const confirmLabel = computed(() => {
+  if (mode === "first-use") return isSaving.value ? "Saving…" : "Continue";
   if (mode !== "choose") return isSaving.value ? "Saving…" : "I understand";
   return isSaving.value ? "Enabling…" : "Enable AI assistance";
 });
-const cancelLabel = computed(() => (mode === "choose" ? "Keep AI off" : "Cancel"));
+const cancelLabel = computed(() => {
+  if (mode === "choose") return "Keep AI off";
+  return mode === "first-use" ? "Not now" : "Cancel";
+});
 
 /**
  * Closing the dialog without a button: the cross, Escape or the backdrop.

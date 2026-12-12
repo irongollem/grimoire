@@ -8,7 +8,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: tr
 vi.mock("@/ai/useEntityImageGeneration", () => ({ useEntityImageGeneration: () => ({ generate: vi.fn(), error: ref(null) }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: mocks.costOf }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ imageCredits: (n: number) => n }) }));
-vi.mock("@/composables/ai/useGenerationGate", () => ({ useGenerationGate: () => ({ canSpend: () => true }) }));
+vi.mock("@/composables/ai/useGenerationGate", () => ({ useGenerationGate: () => ({ canSpend: async () => true }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useUpdateNpc: () => ({}) }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({}) }));
 vi.mock("@/composables/monsters/useMonsters", () => ({ useUpdateMonster: () => ({}) }));

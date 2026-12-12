@@ -44,7 +44,7 @@ describe("PremiseLook", () => {
     Object.values(mocks).forEach((m) => m.mockReset());
     mocks.create.mockResolvedValue({ id: "new" });
     mocks.update.mockResolvedValue(undefined);
-    mocks.canSpend.mockReturnValue(true);
+    mocks.canSpend.mockResolvedValue(true);
     mocks.confirm.mockResolvedValue(true);
     mocks.describe.mockResolvedValue("Storybook gouache");
   });
@@ -107,7 +107,7 @@ describe("PremiseLook", () => {
   });
 
   it("spends nothing when the credit gate refuses", async () => {
-    mocks.canSpend.mockReturnValue(false);
+    mocks.canSpend.mockResolvedValue(false);
     const w = mountLook(look({ reference_images: ["a.webp"] }));
     await button(w)!.trigger("click");
     expect(mocks.describe).not.toHaveBeenCalled();

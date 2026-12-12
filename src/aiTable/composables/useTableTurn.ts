@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, type Ref } from "vue";
 import { supabase } from "@/lib/supabase";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { readTableStream } from "@/aiTable/lib/readTableStream";
 import { applyTableEvent, boardItem, doingOf, nextItemId, playerItem, STILL_ANSWERING } from "@/aiTable/lib/storyReducer";
@@ -132,6 +133,7 @@ async function refusalOf(response: Response): Promise<TurnFailure> {
  */
 export function useTableTurn(options: TableTurnOptions) {
   const transport = options.transport ?? sendToAgentTurn;
+  const { ensureAiNotice } = useAiUseGate();
   const stopTransport = options.stopTransport ?? sendStopToAgentTurn;
   const sessionId = ref<string | null>(options.sessionId);
   const live = shallowRef<StoryItem[]>([]);
@@ -279,12 +281,23 @@ export function useTableTurn(options: TableTurnOptions) {
   }
 
   /**
+   * The AI-use notice, asked before every turn the player starts (#1437 l5; `useAiUseGate`). The turn can have been
+   * started by something else while the dialog was open, so what a turn needs (`busy`) is read again after it.
+   */
+  async function noticed(): Promise<boolean> {
+    if (!(await ensureAiNotice())) return false;
+    return !busy.value;
+  }
+
+  /**
    * Say it aloud or do it, with the roll that was asked for when there is one (a roll alone is a turn: no words).
    * Returns false when nothing was sent (empty, or a turn is already running).
    */
   async function send(mode: PlayMode, text: string, roll: RollAnswer | null = null): Promise<boolean> {
     const message = text.trim();
     if (busy.value || (message === "" && roll === null) || message.length > 4000) return false;
+    // Asked before the player's line joins the page; a "Not now" sends nothing and shows nothing (#1437 l5).
+    if (!(await noticed())) return false;
     const start = live.value.length;
     const item = message === "" ? null : playerItem(mode, message);
     pending = { id: item?.id ?? null, start, mode, text: message, roll, wordless: null };
@@ -308,6 +321,7 @@ export function useTableTurn(options: TableTurnOptions) {
    */
   async function open(): Promise<boolean> {
     if (busy.value || sessionId.value !== null || live.value.length > 0) return false;
+    if (!(await noticed())) return false;
     pending = { id: null, start: 0, mode: "do", text: "", roll: null, wordless: "opening" };
     await play(0, null, "do", "", null, "opening");
     return true;
@@ -319,6 +333,7 @@ export function useTableTurn(options: TableTurnOptions) {
    */
   async function aftermath(): Promise<boolean> {
     if (busy.value || sessionId.value === null) return false;
+    if (!(await noticed())) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: "aftermath" };
     await play(start, null, "do", "", null, "aftermath");
@@ -332,6 +347,7 @@ export function useTableTurn(options: TableTurnOptions) {
    */
   async function helper(name: string): Promise<boolean> {
     if (busy.value || sessionId.value === null) return false;
+    if (!(await noticed())) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: { helper: name } };
     await play(start, null, "do", "", null, { helper: name });
@@ -344,6 +360,7 @@ export function useTableTurn(options: TableTurnOptions) {
    */
   async function foe(name: string, moment: FoeMoment): Promise<boolean> {
     if (busy.value || sessionId.value === null) return false;
+    if (!(await noticed())) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: { foe: name, moment } };
     await play(start, null, "do", "", null, { foe: name, moment });
@@ -356,6 +373,7 @@ export function useTableTurn(options: TableTurnOptions) {
    */
   async function listen(): Promise<boolean> {
     if (busy.value || sessionId.value === null) return false;
+    if (!(await noticed())) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: "listening" };
     await play(start, null, "do", "", null, "listening");

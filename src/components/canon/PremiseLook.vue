@@ -130,7 +130,7 @@ const { textCredits } = useCampaignProviders();
 const cost = computed(() => textCredits(costOf("canon_look_description")));
 
 async function describeFromPictures() {
-  if (!canSpend(cost.value)) return;
+  if (!(await canSpend(cost.value))) return;
   // Ask before the call: a refusal afterwards would have spent the credit for nothing.
   const before = field.value?.text() ?? "";
   if (before.trim() !== "") {

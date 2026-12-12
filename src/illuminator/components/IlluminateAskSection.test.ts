@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   toast: { error: vi.fn() },
 }));
 
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
 vi.mock("@/illuminator/composables/useIlluminatePicture", async () => {
   const { ref } = await import("vue");
@@ -70,6 +73,21 @@ describe("Ask the Illuminator", () => {
     await flushPromises();
     expect(mocks.run).toHaveBeenCalledWith(expect.objectContaining({ action: "ink", baseUrl: "https://cdn/ai-1.webp", documentId: "doc-1", campaignId: "c1", userId: "u1" }));
     expect(w.emitted("result")).toEqual([["https://cdn/ai.webp", "ink"]]);
+  });
+
+  // Bug: the AI action run (and paid for) after "Not now" on the AI-use notice, or the button left in progress.
+  it("runs nothing and shows no error when the AI-use notice is declined", async () => {
+    notice.answer = false;
+    try {
+      const w = mountIt();
+      await w.find("[data-testid='ask-ink']").trigger("click");
+      await flushPromises();
+      expect(mocks.run).not.toHaveBeenCalled();
+      expect(mocks.toast.error).not.toHaveBeenCalled();
+      expect(w.emitted("result")).toBeUndefined();
+    } finally {
+      notice.answer = true;
+    }
   });
 
   // Bug: the client sent prompt words of its own; now only the look's name travels.

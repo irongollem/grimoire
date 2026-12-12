@@ -248,6 +248,7 @@ import { computed, reactive, ref, useId, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useCampaignStore } from "@/stores/campaign";
 import { useToast } from "@/composables/useToast";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { useConfirm } from "@/composables/useConfirm";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import {
@@ -346,6 +347,7 @@ const isReview = computed(() => row.value?.status === "review");
 // ── Paste input ──────────────────────────────────────────────────────────────
 
 const createImport = useCreateDocumentImport();
+const { ensureAiNotice } = useAiUseGate();
 const startExtraction = useStartExtraction();
 const retryImport = useRetryDocumentImport();
 const abandonImport = useAbandonDocumentImport();
@@ -381,6 +383,8 @@ const canExtract = computed(
 
 async function startPasteImport(): Promise<void> {
   if (!canExtract.value) return;
+  // Extraction is an AI pass (#1437 l5): asked before the paste is stored, so "Not now" leaves the box as it was.
+  if (!(await ensureAiNotice())) return;
   startError.value = null;
   try {
     const text = sourceText.value;
@@ -409,6 +413,7 @@ async function startPasteImport(): Promise<void> {
 async function retryStartOnly(): Promise<void> {
   const r = row.value;
   if (!r) return;
+  if (!(await ensureAiNotice())) return;
   startError.value = null;
   try {
     const outcome = await startExtraction.mutateAsync(r.id);
@@ -421,6 +426,7 @@ async function retryStartOnly(): Promise<void> {
 async function retryMine(): Promise<void> {
   const r = row.value;
   if (!r) return;
+  if (!(await ensureAiNotice())) return;
   startError.value = null;
   try {
     const updated = await retryImport.mutateAsync(r.id);

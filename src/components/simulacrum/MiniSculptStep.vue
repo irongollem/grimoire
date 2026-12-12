@@ -206,7 +206,7 @@ async function awaitCompletion() {
 }
 
 async function runSculpt() {
-  if (!requireCredits(sculptCost.value)) return;
+  if (!(await requireCredits(sculptCost.value))) return;
   error.value = null;
   try {
     const started = await sculpt(mini.id);

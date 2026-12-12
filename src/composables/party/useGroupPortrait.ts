@@ -56,7 +56,7 @@ export function useGroupPortrait() {
     if (!store.isAiEnabled) return;
     if (!store.activeCampaignId || !store.activeCampaign) return;
     if (!(await ensureLikenessAck())) return;
-    if (!requireCredits(groupPortraitCost.value)) return;
+    if (!(await requireCredits(groupPortraitCost.value))) return;
     const campaignId = store.activeCampaignId;
     generating.value = true;
     error.value      = "";

@@ -38,6 +38,8 @@ export interface AskWalkPorts {
   blockedBy: (total: number | null) => string | null;
   /** Another generation is running somewhere in the app. */
   busy: () => boolean;
+  /** The AI-use notice (#1437 l5): false when the DM chose "Not now", and the draft is then dropped without a word. */
+  ensureAiNotice: () => Promise<boolean>;
   /** One helper call. Proposals are kept by the helper under `scope`, to be reviewed there. */
   draft: (request: { draft: WalkDraft; scope: string; steer: string; /** What the DM said, unchanged: empty for "you decide". */ answer: string; stop: WalkStopRef }) => Promise<{ ok: true } | { ok: false; error: string }>;
 }
@@ -285,6 +287,9 @@ export function useAskWalk(deps: AskWalkDeps) {
     const blocked = ports.blockedBy(total);
     if (blocked !== null) return fail(blocked);
     if (ports.busy() || deps.items.value.some((i) => i.kind === "walk-block" && i.phase === "drafting")) return fail(BUSY);
+    // Asked before "drafting" shows, so a "Not now" leaves the block as it was. A press during the wait is re-checked.
+    if (!(await ports.ensureAiNotice())) return;
+    if (busyPhase(b)) return;
     b.phase = "drafting";
     const result = await ports.draft({ draft, scope: walkScope(b.stop), steer, answer: b.answer.trim(), stop: b.stop });
     if (!deps.alive(thread)) return;

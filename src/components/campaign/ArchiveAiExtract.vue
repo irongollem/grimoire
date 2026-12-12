@@ -133,7 +133,7 @@ const overCap = computed(() => (failure.value && !upsell.value ? failure.value :
 const { estimate: costEstimate, isLoading: costLoading, isError: costErrored } = useImportCost(() => text.value.pages);
 
 async function start(): Promise<void> {
-  if (!costEstimate.value || !requireCredits(costEstimate.value.totalCredits)) return;
+  if (!costEstimate.value || !(await requireCredits(costEstimate.value.totalCredits))) return;
   starting.value = true;
   error.value = null;
   try {

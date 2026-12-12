@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldOfferAiChoice, shouldOfferProReoffer, shouldShowAiUseNotice } from "./useAiUseNoticeDismissal";
+import { shouldOfferAiChoice, shouldOfferProReoffer, shouldShowAiUseNotice } from "./aiNoticeRules";
 import type { Campaign } from "@/types/campaign.types";
 
 function campaign(

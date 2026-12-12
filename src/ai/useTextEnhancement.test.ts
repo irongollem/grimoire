@@ -8,7 +8,7 @@ const campaignMock = {
   activeCampaign: { id: "c1" } as { id: string } | null,
 };
 const authMock = { isDM: true };
-const requireCredits = vi.fn((_credits: number) => true);
+const requireCredits = vi.fn(async (_credits: number) => true);
 const generateProseText = vi.fn(async (_request: unknown) => "Rewritten.");
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaignMock }));
@@ -24,7 +24,7 @@ beforeEach(() => {
   campaignMock.isAiEnabled = true;
   campaignMock.activeCampaign = { id: "c1" };
   authMock.isDM = true;
-  requireCredits.mockClear().mockReturnValue(true);
+  requireCredits.mockClear().mockResolvedValue(true);
   generateProseText.mockClear();
 });
 
@@ -71,7 +71,7 @@ describe("useTextEnhancement", () => {
   });
 
   it("returns null and spends nothing when the DM is short of credits", async () => {
-    requireCredits.mockReturnValue(false);
+    requireCredits.mockResolvedValue(false);
     const out = await useTextEnhancement().enhance({ selectedText: "x", context: "note" });
     expect(out).toBeNull();
     expect(generateProseText).not.toHaveBeenCalled();

@@ -90,9 +90,12 @@
       :child-account="auth.isChildAccount"
     />
 
-    <!-- EU AI Act Art 50(1) consent gate — once-per-account notice for
-         campaigns where AI was already on before this account acknowledged it -->
+    <!-- The owner's AI choices on campaign open: the chooser for a campaign that never chose, and
+         the one-time Pro re-ask -->
     <AiUseNoticeGate />
+
+    <!-- EU AI Act Art 50(1) AI-use notice — asked by useAiUseGate before a DM's first AI action -->
+    <AiUseFirstActionGate />
 
     <!-- EU AI Act Art 50(1) likeness consent gate — opened by useLikenessGate
          before any portrait-bearing generation (Simulacrum, chronicle scene
@@ -128,6 +131,7 @@ import NpcPeekHost from "@/components/npcs/NpcPeekHost.vue";
 import DowngradeCampaignPickerModal from "@/components/billing/DowngradeCampaignPickerModal.vue";
 import SuspensionBanner from "@/components/billing/SuspensionBanner.vue";
 import AiUseNoticeGate from "@/components/campaign/AiUseNoticeGate.vue";
+import AiUseFirstActionGate from "@/components/campaign/AiUseFirstActionGate.vue";
 import AnnouncementBanner from "@/components/announcements/AnnouncementBanner.vue";
 import LikenessNoticeGate from "@/components/campaign/LikenessNoticeGate.vue";
 import TermsGate from "@/components/account/TermsGate.vue";

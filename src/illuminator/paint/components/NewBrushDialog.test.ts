@@ -7,6 +7,9 @@ import type { NewTip } from "@/illuminator/paint/brushes/newTip";
 import NewBrushDialog from "@/illuminator/paint/components/NewBrushDialog.vue";
 
 const store = reactive({ activeCampaignId: "camp-1" as string | null, isAiEnabled: true });
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => store }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 50, affordable: () => true, balance: { value: 500 } }) }));
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
@@ -167,5 +170,19 @@ describe("describe it", () => {
     const w = await toPick(deps);
     expect(w.get('[data-testid="describe-error"]').text()).toContain("switched off");
     expect(w.find('[data-testid="new-brush-pick"]').exists()).toBe(false);
+  });
+
+  it("makes no tips and stays on the description when the AI-use notice is declined", async () => {
+    // Fails on: the sheet being drawn (and paid for) after "Not now", or an error shown for a choice.
+    notice.answer = false;
+    try {
+      const deps = tipDeps();
+      const w = await toPick(deps);
+      expect(deps.fetchSheet).not.toHaveBeenCalled();
+      expect(w.find('[data-testid="new-brush-pick"]').exists()).toBe(false);
+      expect(w.find('[data-testid="describe-error"]').exists()).toBe(false);
+    } finally {
+      notice.answer = true;
+    }
   });
 });

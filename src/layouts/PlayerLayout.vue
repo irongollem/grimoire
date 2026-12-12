@@ -266,6 +266,10 @@
        references, group portrait, NPC disguise) -->
   <LikenessNoticeGate />
 
+  <!-- EU AI Act Art 50(1) AI-use notice — asked by useAiUseGate before a DM's first AI action; here
+       for a DM playing a character at the AI table -->
+  <AiUseFirstActionGate />
+
   <!-- Blocking re-consent gate for an account whose terms_version predates
        the current one (#919) — also the only path by which a pre-existing
        account discovers it needs to become parent-managed. -->
@@ -396,6 +400,7 @@ import BrandIcon from "@/components/brand/BrandIcon.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
 import { useLazyMount } from "@/composables/useLazyMount";
 import LikenessNoticeGate from "@/components/campaign/LikenessNoticeGate.vue";
+import AiUseFirstActionGate from "@/components/campaign/AiUseFirstActionGate.vue";
 import TermsGate from "@/components/account/TermsGate.vue";
 import PlayerAudioStream from "@/components/soundboard/PlayerAudioStream.vue";
 import { activeThemeId } from "@/lib/themeRuntime";

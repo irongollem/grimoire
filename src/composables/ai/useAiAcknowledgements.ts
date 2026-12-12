@@ -86,6 +86,20 @@ export function useAiAcknowledgements() {
     return findAcknowledgement(query.data.value ?? [], kind, version);
   }
 
+  /**
+   * Waits for the rows, for a gate that must not read "still loading" as "not acknowledged".
+   * False when they cannot be read.
+   */
+  async function loaded(): Promise<boolean> {
+    if (query.isSuccess.value) return true;
+    if (!userId.value) return false;
+    try {
+      return (await query.suspense()).isSuccess;
+    } catch {
+      return false;
+    }
+  }
+
   const { mutateAsync } = useMutation({
     mutationFn: ({ kind, version }: { kind: AiAcknowledgementKind; version: string }) => {
       if (!userId.value) throw new Error("You must be signed in.");
@@ -104,6 +118,7 @@ export function useAiAcknowledgements() {
     isError: query.isError,
     error: query.error,
     hasAcknowledged,
+    loaded,
     acknowledge,
   };
 }

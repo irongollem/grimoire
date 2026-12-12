@@ -1,4 +1,5 @@
 import { isAnyAiGenerating } from "@/ai/aiGeneratorRegistry";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { useAskGate } from "@/ai/ask/useAskGate";
 import { loreTitleFrom } from "@/ai/ask/adapters/canonSuggestionsAskAdapter";
 import { useCanonSuggestions } from "@/ai/useCanonSuggestions";
@@ -17,6 +18,7 @@ export function useAskWalkPorts(): AskWalkPorts {
   const { write } = useWalkWrites();
   const { skip } = useCanonWalkSkipActions();
   const quoteFor = useCanonSuggestionsQuote();
+  const { ensureAiNotice } = useAiUseGate();
   const { blockFor } = useAskGate(null, "canon suggestion");
 
   const done = (ok: boolean, error: string | null) => (ok ? ({ ok: true } as const) : ({ ok: false, error: error ?? "The draft could not be written. Try again." } as const));
@@ -33,6 +35,7 @@ export function useAskWalkPorts(): AskWalkPorts {
     price: (draft) => quoteFor(draft.mode).total,
     blockedBy: (total) => blockFor({ total })?.message ?? null,
     busy: () => isAnyAiGenerating.value,
+    ensureAiNotice,
     draft: async ({ draft, scope, steer, answer, stop }) => {
       switch (draft.mode) {
         case "premise": {

@@ -192,9 +192,13 @@ this entry records the decision and its current build status.
 
 **Implementation status, 4 Aug 2026 (end of day) — built.** The
 `ai_acknowledgements` table (migration `20260804000003`), the `ai_use` dialog
-(`AiNoticeDialog.vue`, gated at the `AiTab.vue` toggle and once-per-account in
-the DM layout via `AiUseNoticeGate` — DM-only since 9 Sep 2026: players get the
-marker on the content, not the deployer's notice), and the `likeness` gate are
+(`AiNoticeDialog.vue`, gated at the `AiTab.vue` toggle and, for a campaign that
+already has AI on, once per account before the DM's first AI action:
+`useAiUseGate().ensureAiNotice()`, awaited by the credit gate and the Familiar and
+AI table paths, with `src/ai/aiCallSites.test.ts` holding every client call to an
+AI function to a gate or a written reason; until #1437 l5 (12 Dec 2026) it opened
+on page load, straight after the Terms dialog. DM-only since 9 Sep 2026: players
+get the marker on the content, not the deployer's notice), and the `likeness` gate are
 all implemented. Likeness is enforced server-side (`forge-mini` stylize/sculpt;
 `generate-chronicle-image` whenever the request carries portrait references —
 request-shape, not purpose, so scenes/group portraits/disguise/trap-with-party

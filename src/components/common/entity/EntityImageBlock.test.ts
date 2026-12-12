@@ -39,7 +39,7 @@ vi.mock("@/ai/useCutoutGeneration", () => ({
   }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));
-const requireCreditsMock = vi.fn(() => true);
+const requireCreditsMock = vi.fn(async () => true);
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: requireCreditsMock }) }));
 vi.mock("@/composables/ai/useCampaignProviders", async () => {
   const { ref } = await import("vue");
@@ -250,7 +250,7 @@ describe("EntityImageBlock — AI picture button", () => {
     campaignMock.isAiEnabled = true;
     simulacrumVisible.value = false;
     imageGenerateMock.mockReset();
-    requireCreditsMock.mockReset().mockReturnValue(true);
+    requireCreditsMock.mockReset().mockResolvedValue(true);
     routerPush.mockReset();
   });
 
@@ -286,7 +286,7 @@ describe("EntityImageBlock — AI picture button", () => {
   });
 
   it("does not spend anything when the DM is out of credits", async () => {
-    requireCreditsMock.mockReturnValue(false);
+    requireCreditsMock.mockResolvedValue(false);
     const wrapper = mountBlock(aiProps);
     await aiButton(wrapper).vm.$emit("click");
     await flushPromises();

@@ -118,7 +118,7 @@ function onEnter(event: KeyboardEvent) {
 
 async function run() {
   if (!canRefine.value) return;
-  if (!requireCredits(cost.value)) return;
+  if (!(await requireCredits(cost.value))) return;
   const url = await refine({
     pictureUrl,
     instruction: instruction.value,

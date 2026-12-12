@@ -302,7 +302,7 @@ function dismissToBackground() {
 }
 
 async function runGenerate() {
-  if (!requireCredits(textCreditCost.value)) return;
+  if (!(await requireCredits(textCreditCost.value))) return;
   await generate(mode, steer.value.trim());
 }
 
