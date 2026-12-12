@@ -130,12 +130,21 @@ export function buildMirrorSql(tables: MirrorTable[], tag: string): string {
           `where ${match} and l.${key} <> p.${key}${t.identity.nullColumns.map((c) => ` and l.${ident(c)} is null`).join("")};`,
       );
     }
-    lines.push(
-      `insert into public.${name} (${cols.join(", ")}) select ${cols.map((c) => `x.${c}`).join(", ")} ` +
-        `from jsonb_array_elements(${dollar(JSON.stringify(t.rows), tag)}::jsonb) e ` +
-        `cross join lateral jsonb_populate_record(null::public.${name}, e) x ` +
-        `on conflict (${key}) do ${updates.length ? `update set ${updates.join(", ")}` : "nothing"};`,
-    );
+    // An item built on a base (`bases`) is checked row by row against the
+    // library items already written (`private.validate_item_bases`), so on an
+    // empty library a Battleaxe entry listed before the Battleaxe is refused.
+    // The rows with no bases go in a statement of their own, first.
+    const batches = carried.has("bases")
+      ? [t.rows.filter((r) => r.bases == null), t.rows.filter((r) => r.bases != null)].filter((b) => b.length > 0)
+      : [t.rows];
+    for (const batch of batches) {
+      lines.push(
+        `insert into public.${name} (${cols.join(", ")}) select ${cols.map((c) => `x.${c}`).join(", ")} ` +
+          `from jsonb_array_elements(${dollar(JSON.stringify(batch), tag)}::jsonb) e ` +
+          `cross join lateral jsonb_populate_record(null::public.${name}, e) x ` +
+          `on conflict (${key}) do ${updates.length ? `update set ${updates.join(", ")}` : "nothing"};`,
+      );
+    }
     if (t.prune) {
       lines.push(
         `delete from public.${name} where ${key}::text <> all (select jsonb_array_elements_text(${dollar(JSON.stringify(t.rows.map((r) => String(r[t.key]))), tag)}::jsonb));`,
