@@ -75,7 +75,10 @@ begin
 
   -- `message` is snapshotted too (not rebuilt on undo): it is NOT NULL and its wording is the card's own.
   v_was := jsonb_build_object('message', v_msg.message, 'label', v_meta -> 'label', 'total', v_meta -> 'total', 'breakdown', v_meta -> 'breakdown',
-                              'isCrit', v_meta -> 'isCrit', 'isFumble', v_meta -> 'isFumble')
+                              'isCrit', v_meta -> 'isCrit', 'isFumble', v_meta -> 'isFumble',
+                              -- The sources the roll was made with: undo puts them back, or the card would read as thrown
+                              -- yet keep the corrected sources, and offer no correction again.
+                              'modes', coalesce(v_meta #> '{thrown,modes}', '[]'::jsonb))
         || case when v_meta ? 'critNeedsHit' then jsonb_build_object('critNeedsHit', v_meta -> 'critNeedsHit') else '{}'::jsonb end;
   v_label := p_roll ->> 'label';
   v_next := (v_meta - 'critNeedsHit')

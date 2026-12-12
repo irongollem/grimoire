@@ -23,6 +23,11 @@ describe("planRoll", () => {
     expect(planRoll(rules, basis({ modes: ["down"] }), [brave], ["brave"]).modes).toEqual(["down", "up"]);
   });
 
+  // Bug caught: a player's "Normal" pick kept as a source, so a corrected card's sources read "normal" beside the real ones.
+  it("keeps only the sources that pull a way, never a Normal pick", () => {
+    expect(planRoll(rules, basis({ modes: ["down", NORMAL_ROLL] }), [], []).modes).toEqual(["down"]);
+  });
+
   it("decides over every source at once: a ticked advantage against one disadvantage and one advantage is still a straight roll", () => {
     // A pairwise fold ((down + up) -> normal, then + up) would end on "up".
     expect(planRoll(rules, basis({ modes: ["down", "up"] }), [brave], ["brave"]).mode).toBe(NORMAL_ROLL);

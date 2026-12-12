@@ -36,7 +36,9 @@ export function planRoll(
   acceptedIds: readonly string[],
 ): RollPlan {
   const taken = offers.filter((o) => acceptedIds.includes(o.id));
-  const modes = [...basis.modes];
+  // A source that says "normal" (a player who picked Normal) pulls neither way: it is no source at all, and a roll keeps
+  // only the sources that pulled, so a correction later reads them as they were.
+  const modes = basis.modes.filter((m) => m !== NORMAL_ROLL);
   let modifier = basis.modifier;
   const bonus = [...basis.bonus];
   let floor = basis.floor;

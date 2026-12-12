@@ -34,6 +34,10 @@ begin
          || jsonb_build_object('label', v_was -> 'label', 'total', v_was -> 'total', 'breakdown', v_was -> 'breakdown',
                                'isCrit', v_was -> 'isCrit', 'isFumble', v_was -> 'isFumble')
          || case when v_was ? 'critNeedsHit' then jsonb_build_object('critNeedsHit', v_was -> 'critNeedsHit') else '{}'::jsonb end;
+  -- The faces stay (an added die is still thrown); the sources go back to the ones the roll was made with.
+  if jsonb_typeof(v_next -> 'thrown') = 'object' and jsonb_typeof(v_was -> 'modes') = 'array' then
+    v_next := jsonb_set(v_next, '{thrown,modes}', v_was -> 'modes');
+  end if;
   update public.campaign_messages
      set metadata = v_next, message = coalesce(v_was ->> 'message', message)
    where id = p_message_id;

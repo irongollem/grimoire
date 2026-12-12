@@ -86,7 +86,10 @@ begin
 
   -- `message` is snapshotted too (not rebuilt on undo): it is NOT NULL and its wording is the card's own.
   v_was := jsonb_build_object('message', v_msg.message, 'label', v_meta -> 'label', 'total', v_meta -> 'total', 'breakdown', v_meta -> 'breakdown',
-                              'isCrit', v_meta -> 'isCrit', 'isFumble', v_meta -> 'isFumble')
+                              'isCrit', v_meta -> 'isCrit', 'isFumble', v_meta -> 'isFumble',
+                              -- The sources the roll was made with: undo puts them back, or the card would read as thrown
+                              -- yet keep the corrected sources, and offer no correction again.
+                              'modes', coalesce(v_meta #> '{thrown,modes}', '[]'::jsonb))
         || case when v_meta ? 'critNeedsHit' then jsonb_build_object('critNeedsHit', v_meta -> 'critNeedsHit') else '{}'::jsonb end;
   v_label := p_roll ->> 'label';
   v_next := (v_meta - 'critNeedsHit')
@@ -103,7 +106,8 @@ begin
 end;
 $$;
 
--- Puts the card back as it was thrown. `thrown` keeps any die the correction added, so correcting again reuses it.
+-- Puts the card back as it was thrown. `thrown` keeps any die the correction added, so correcting again reuses it,
+-- and gets back the sources the roll was made with.
 create or replace function public.undo_roll_correction(p_message_id uuid)
   returns jsonb
   language plpgsql security definer
@@ -135,6 +139,10 @@ begin
          || jsonb_build_object('label', v_was -> 'label', 'total', v_was -> 'total', 'breakdown', v_was -> 'breakdown',
                                'isCrit', v_was -> 'isCrit', 'isFumble', v_was -> 'isFumble')
          || case when v_was ? 'critNeedsHit' then jsonb_build_object('critNeedsHit', v_was -> 'critNeedsHit') else '{}'::jsonb end;
+  -- The faces stay (an added die is still thrown); the sources go back to the ones the roll was made with.
+  if jsonb_typeof(v_next -> 'thrown') = 'object' and jsonb_typeof(v_was -> 'modes') = 'array' then
+    v_next := jsonb_set(v_next, '{thrown,modes}', v_was -> 'modes');
+  end if;
   update public.campaign_messages
      set metadata = v_next, message = coalesce(v_was ->> 'message', message)
    where id = p_message_id;
