@@ -48,17 +48,15 @@
       </p>
     </div>
 
-    <!-- Background equipment summary -->
-    <div v-if="selectedBg?.equipment" class="rounded-lg border border-border bg-card p-3 space-y-2">
+    <!-- The background's equipment was chosen, and granted, when the Background step saved the character -->
+    <div v-if="selectedBg?.equipment" class="rounded-lg border border-border bg-card p-3 space-y-1">
       <p class="text-label-lg font-semibold text-muted-foreground">BACKGROUND EQUIPMENT</p>
-      <p class="text-body text-foreground whitespace-pre-wrap">{{ selectedBg.equipment }}</p>
-      <AppCheckbox
-        v-model="importBackgroundEquipment"
-        align="start"
-        label-role="caption"
-        label="Add background equipment to inventory automatically."
-        class="pt-0.5"
-      />
+      <p class="text-body text-foreground">
+        <template v-if="importBackgroundEquipment && backgroundEquipmentItems.length">
+          {{ backgroundEquipmentItems.join(", ") }}, chosen with your background.
+        </template>
+        <template v-else>None added from your background.</template>
+      </p>
     </div>
 
     <div v-if="!classEquipmentPack && !selectedBg?.equipment"
@@ -84,5 +82,6 @@ const {
   importClassEquipment,
   selectedBg,
   importBackgroundEquipment,
+  backgroundEquipmentItems,
 } = form;
 </script>

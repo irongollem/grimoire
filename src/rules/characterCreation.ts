@@ -119,3 +119,43 @@ export function parseEquipmentList(prose: string): string[] {
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }
+
+/** What a background hands out: its first loadout, and the second one when it offers a choice. */
+export interface BackgroundEquipmentChoices {
+  a: string[];
+  /** Null when the background offers one loadout and no choice. */
+  b: string[] | null;
+}
+
+/** Coins are not gear: class bundles leave them out too, and the purse is set apart. */
+const COIN_ENTRY = /^\d[\d,]*\s*(?:cp|sp|ep|gp|pp)$/i;
+/** "(A)" in the library's 2024 text, "Option A:" as people write it in their own backgrounds. */
+const OPTION_MARK = /\(\s*([AB])\s*\)|\bOption\s+([AB])\s*:/gi;
+
+function gearOf(text: string): string[] {
+  return parseEquipmentList(text.replace(/[;,.]?\s*or\s*$/i, "").replace(/[;.]\s*$/, ""))
+    .filter((entry) => !COIN_ENTRY.test(entry));
+}
+
+/**
+ * A background's equipment, as plain text, split into the loadouts it offers. The 2024 books give two:
+ * "*Choose A or B:* (A) Navigator's Tools, Rope, Dagger, 20 GP; or (B) 50 GP". Read as one list, that text
+ * made items called "*Choose A or B:* (A) Navigator's Tools" and "20 GP; or (B) 50 GP" (DUNGEON-GRIMOIRE-1G).
+ * A loadout starts at its mark and runs to the next one; a "Choose Option A or Option B:" line before the
+ * first A mark is not one, so B is the first B mark after A.
+ */
+export function backgroundEquipmentChoices(prose: string): BackgroundEquipmentChoices {
+  const marks = [...prose.matchAll(OPTION_MARK)].map((m) => ({
+    letter: (m[1] ?? m[2]).toUpperCase(),
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  const a = marks.findIndex((m) => m.letter === "A");
+  const b = marks.findIndex((m, i) => i > a && m.letter === "B");
+  if (a === -1 || b === -1) return { a: gearOf(prose), b: null };
+  const until = (i: number) => marks[i + 1]?.start ?? prose.length;
+  return {
+    a: gearOf(prose.slice(marks[a].end, until(a))),
+    b: gearOf(prose.slice(marks[b].end, until(b))),
+  };
+}

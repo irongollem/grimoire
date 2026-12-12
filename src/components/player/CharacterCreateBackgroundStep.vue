@@ -99,13 +99,27 @@
         />
       </template>
 
-      <!-- Starting equipment preview -->
-      <div v-if="selectedBg?.equipment" class="rounded-lg border border-primary/20 bg-primary/3 p-3 space-y-1">
+      <!-- Starting equipment: granted when this step saves the character, so it is chosen here -->
+      <div v-if="selectedBg?.equipment" class="rounded-lg border border-primary/20 bg-primary/3 p-3 space-y-2">
         <p class="text-label-lg font-semibold text-primary/80">STARTING EQUIPMENT</p>
-        <p class="text-body text-foreground/80 whitespace-pre-wrap">{{ selectedBg.equipment }}</p>
-        <p class="text-label text-muted-foreground">
-          Manage inventory import on the Equipment step →
+        <RichTextViewer :content="selectedBg.equipment" class="text-body text-foreground/80" />
+        <SegmentedControl
+          v-if="backgroundEquipmentOptions.b"
+          v-model="backgroundEquipmentChoice"
+          :options="LOADOUT_OPTIONS"
+          aria-label="Background loadout"
+        />
+        <p class="text-caption text-muted-foreground">
+          <template v-if="backgroundEquipmentItems.length">Adds {{ backgroundEquipmentItems.join(", ") }}.</template>
+          <template v-else>Coins only: nothing goes into the pack.</template>
         </p>
+        <AppCheckbox
+          v-if="backgroundEquipmentItems.length"
+          v-model="importBackgroundEquipment"
+          align="start"
+          label-role="caption"
+          label="Add this equipment to my inventory automatically."
+        />
       </div>
     </div>
 
@@ -253,6 +267,9 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import BackgroundAsiPicker from "@/components/backgrounds/BackgroundAsiPicker.vue";
 import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
+import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
+import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOriginFeatBadge.vue";
 import { IconCheck } from "@/lib/icons";
 import { usePlayerDeities } from "@/composables/deities/useDeities";
@@ -263,7 +280,14 @@ import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 const { form } = defineProps<{ form: CharacterCreationForm }>();
 const { lowArt } = useLowArt();
 
-const { f, allBackgrounds, selectedBg, onBackgroundSelect, backgroundAsiChoice, originFeat, originFeatChoices } = form;
+const {
+  f, allBackgrounds, selectedBg, onBackgroundSelect, backgroundAsiChoice, originFeat, originFeatChoices,
+  backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems, importBackgroundEquipment,
+} = form;
+const LOADOUT_OPTIONS: SegmentedOption<"a" | "b">[] = [
+  { value: "a", label: "Choice A" },
+  { value: "b", label: "Choice B" },
+];
 const { is2024 } = useRuleset();
 // A background's feature and its origin feat are rows it points at: one read for the whole list.
 const { featureOf, originFeatOf } = useBackgroundFeatures(() => allBackgrounds.value ?? []);

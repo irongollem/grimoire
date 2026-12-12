@@ -393,9 +393,12 @@ export function useCharacterCreationForm() {
   const f = reactive(buildFormState(existingMember.value));
 
   const {
-    importBackgroundEquipment,
+    importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
     classEquipmentChoice, importClassEquipment, classEquipmentPack,
-  } = useCharacterEquipmentSeeding(() => (isEditMode.value ? f.class : savedClassName.value));
+  } = useCharacterEquipmentSeeding(
+    () => (isEditMode.value ? f.class : savedClassName.value),
+    () => selectedBg.value?.equipment ?? null,
+  );
 
   const { data: allFeatures } = useAllFeatures();
   const {
@@ -678,7 +681,7 @@ export function useCharacterCreationForm() {
           className: "",
           classChoice: "a",
           importClass: false,
-          backgroundText: selectedBg.value?.equipment ?? null,
+          backgroundItems: backgroundEquipmentItems.value,
           importBackground: importBackgroundEquipment.value,
         });
         if (backgroundEquipment) await recordStartingGrants(created.id, backgroundEquipment);
@@ -811,7 +814,7 @@ export function useCharacterCreationForm() {
           className: savedClassName.value,
           classChoice: classEquipmentChoice.value,
           importClass: importClassEquipment.value,
-          backgroundText: null,
+          backgroundItems: [],
           importBackground: false,
         });
         if (classEquipment) await recordStartingGrants(savedMember.value.id, classEquipment);
@@ -867,7 +870,7 @@ export function useCharacterCreationForm() {
     // edition (new characters): chosen on the first step, never written after create
     chosenRuleset, chooseRuleset, landingCampaign,
     portraitUrl, focalPoint,
-    importBackgroundEquipment,
+    importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
     classEquipmentChoice, importClassEquipment, classEquipmentPack, startingEquipmentDeferred,
     // the saved character: classless until the level-up wizard gives it a class
     savedMember, classApplied, firstOpenStep, savedClassName, savedClassLabel,

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   roll4d6DropLowest,
   parseEquipmentList,
+  backgroundEquipmentChoices,
   saveKeysFromNames,
   POINT_BUY_COSTS,
   POINT_BUY_TOTAL,
@@ -71,5 +72,25 @@ describe("saveKeysFromNames", () => {
   });
   it("is case-insensitive, accepts keys as-is, drops unknowns and duplicates", () => {
     expect(saveKeysFromNames(["STRENGTH", "con", "Luck", "strength"])).toEqual(["str", "con"]);
+  });
+});
+
+describe("backgroundEquipmentChoices", () => {
+  it("splits the library's 2024 A-or-B text into two loadouts, without the coins", () => {
+    expect(backgroundEquipmentChoices(
+      "*Choose A or B:* (A) Navigator's Tools, Rope, Traveler's Clothes, Dagger, 20 GP; or (B) 50 GP",
+    )).toEqual({ a: ["Navigator's Tools", "Rope", "Traveler's Clothes", "Dagger"], b: [] });
+  });
+
+  it("reads a homebrew background written as Option A / Option B, past a preamble that names both", () => {
+    expect(backgroundEquipmentChoices(
+      "Choose Option A or Option B:\nOption A: Dagger, Navigator's Tools, Rope, and 20 GP\nOption B: 50 GP",
+    )).toEqual({ a: ["Dagger", "Navigator's Tools", "Rope"], b: [] });
+  });
+
+  it("keeps a plain list as one loadout with no choice", () => {
+    expect(backgroundEquipmentChoices("Common clothes, navigator's tools, 50 feet of rope.")).toEqual({
+      a: ["Common clothes", "navigator's tools", "50 feet of rope"], b: null,
+    });
   });
 });
