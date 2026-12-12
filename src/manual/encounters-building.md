@@ -4,7 +4,7 @@ section: Encounters & Bestiary
 section_order: 5
 order: 3
 summary: Design encounters with combatants, factions, events, loot, traps, pre-placed tokens, and difficulty analysis.
-keywords: encounter, builder, new encounter, combatant, roster, faction, event, loot, trap, difficulty, xp, cr, boss, legendary, lair, token, battlefield, setup, generator, ai, mark done, finished, reopen, run encounter
+keywords: encounter, builder, new encounter, combatant, roster, faction, event, loot, trap, difficulty, xp, cr, boss, legendary, lair, token, battlefield, setup, generator, ai, mark done, finished, reopen, start fight, done, autosave
 ---
 
 Use the Encounter Builder to prepare a fight before you run it: who's in it, what happens automatically, what it's worth in loot, and how hard it actually is. Everything you set here carries straight into the live Encounter Runner. Find it at **Campaign → Encounters** in the sidebar (`/encounters`).
@@ -21,29 +21,36 @@ Use the Encounter Builder to prepare a fight before you run it: who's in it, wha
 
 ## Creating an encounter
 
-Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Run Encounter** (open the [Encounter Runner](#encounter-runner); a live fight shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list.
+Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a live fight shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while running) and **Edit**.
+
+### Saving
+
+A saved encounter saves itself as you edit; the top of the page says **Saving…** or **Saved**, and **Done** takes you back to the sheet. A new encounter is saved when you press **Create encounter**, or **Start fight**. **Mark Done** / **Reopen** and **Delete** are in the menu at the top right.
 
 ### Details
 
-- **ENCOUNTER NAME**: required.
+The name is the heading at the top of the page, and is required. The rest is in the **Details** section at the side. Like the other side sections (**Difficulty**, **Battlefield**, **Events**, **Traps**, **Loot**, **Battle music**, **Lair and legendary**, **Factions**) it starts folded, and its heading says what is set inside.
+
 - **DESCRIPTION**: rich text for scene-setting, terrain, and objectives.
 - **LOCATION**: link to an Atlas location. This also decides which battle map the encounter can use: see [Encounter Map](#encounter-map-battle-map-fog-of-war).
 - A quest this encounter belongs to shows as a **Part of Quest** card and links straight to it, once you've linked the encounter from the quest side.
 
 ### Party Members and Companions
 
-Under **Party Members**, tick which party members are in this fight; their companions appear below a **Companions** divider. A brand-new encounter starts with every current party member and every companion already ticked: uncheck anyone who isn't present rather than building the roster from scratch. Each ticked member or companion gets its own faction dropdown, defaulting to **Players**.
+The party shows as one line above the creatures. Click **Choose who joins** to tick which party members are in this fight; their companions appear below a **Companions** divider. A brand-new encounter starts with every current party member and every companion already ticked: uncheck anyone who isn't present rather than building the roster from scratch. Each ticked member or companion gets its own faction dropdown, defaulting to **Players**.
 
 ### Combatants
 
-Click **Add NPC** or **Add Monster** to open a search panel (placeholder "Search NPCs with a combat profile…" / "Search monsters…") and pick a creature. Each row you add gets:
+Type in **Add creatures** to find one. It lists your campaign's creatures and NPCs, and once you type, the library books switched on for the campaign. Click a result, or press Enter, to add one; the list stays open so you can add more, and **Esc** closes it. Each row you get has:
 
 - A count, with **+**/**−** buttons.
 - A faction combobox.
-- An optional custom name (placeholder "Custom name (optional)"): overrides the source name in the runner, e.g. "The Captain" instead of "Veteran".
-- A hide-from-search toggle, and a remove button.
+- An optional custom name (placeholder "Custom name", optional): overrides the source name in the runner, e.g. "The Captain" instead of "Veteran".
+- A remove button.
 
-Add as many rows as you need: multiple rows can reference the same monster, useful for splitting one creature into different roles (e.g. one row of Goblins as archers, another as melee). Only NPCs with a stat block can be added here.
+To keep a creature out of the search, use **Hide from search** on its result.
+
+Add as many rows as you need: multiple rows can reference the same monster, useful for splitting one creature into different roles (e.g. one row of Goblins as archers, another as melee). An NPC without a stat block can be added too.
 
 ### Factions
 

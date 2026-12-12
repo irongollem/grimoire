@@ -1,4 +1,4 @@
-import { closeSoundboard, damage, nextTurn, openRunner, RUN_PATH, revealMonster, setInitiatives, setupCombat, teardownCombat } from "../setup/combat.ts";
+import { closeSoundboard, damage, nextTurn, openRunner, RUN_PATH, revealMonster, setInitiatives, setupCombat, startFromLobby, teardownCombat } from "../setup/combat.ts";
 import type { Episode } from "../types.ts";
 
 const MONSTERS = ["Marzipan Sentry", "Toffee Maw", "Spun Glass Hound 1", "Spun Glass Hound 2"];
@@ -73,9 +73,7 @@ export const combatPlayer: Episode = {
       narration: "Then your DM starts combat. You see the round, who is up, and how everyone is holding out.",
       async run({ page, offstage, hold, scroll }) {
         const dm = await offstage("dm");
-        await dm.page.getByRole("button", { name: "Start Combat" }).click();
-        if (await dm.page.getByRole("dialog").count()) throw new Error("The DM was asked to roll for someone: an initiative did not land.");
-        await dm.page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
+        await startFromLobby(dm.page);
         await page.getByText("ROUND", { exact: false }).first().waitFor({ timeout: 15_000 });
         await hold(2200);
         await scroll(260, 1200);

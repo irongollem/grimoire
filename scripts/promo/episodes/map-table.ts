@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { aim, closeSoundboard } from "../setup/combat.ts";
+import { aim, closeSoundboard, startFromLobby } from "../setup/combat.ts";
 import { setupMapTable, standAtTheArch, teardownMapTable, prepareWalk, walkAsync, WALK, WALKER, type MapTableScene, type Walk } from "../setup/map-table.ts";
 import type { Episode, Shot } from "../types.ts";
 
@@ -44,17 +44,15 @@ const MAP_VIEW = { x: 256, y: 40, width: 979, height: 734 };
 const TV_VIEW = { x: 30, y: 148, width: 548, height: 412 };
 
 /** The offstage DM lobbies the fight and starts it, then leaves the runner so no second window writes to the map. */
-async function startFight(dm: { page: Page; base: string }): Promise<void> {
+async function lobbyAndStart(dm: { page: Page; base: string }): Promise<void> {
   await dm.page.goto(`${dm.base}/encounters/${scene.encounterId}/run`);
   await dm.page.getByRole("button", { name: "Go Live" }).waitFor({ timeout: 30_000 });
   await dm.page.waitForTimeout(1500);
   await dm.page.getByRole("button", { name: "Go Live" }).click();
   await dm.page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
   await dm.page.waitForTimeout(1500);
-  await dm.page.getByRole("button", { name: "Roll Initiative" }).click();
-  await dm.page.waitForTimeout(2000);
-  await dm.page.getByRole("button", { name: "Start Combat" }).click();
-  await dm.page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
+  // Nobody is at a phone to roll here, so the DM rolls for the heroes too.
+  await startFromLobby(dm.page, true);
   await dm.page.waitForTimeout(1500);
   await closeSoundboard(dm.page);
   await dm.page.goto(`${dm.base}/npcs`);
@@ -116,7 +114,7 @@ export const mapTable: Episode = {
   },
   teardown: teardownMapTable,
   async prepare({ offstage }) {
-    await startFight(await offstage("dm"));
+    await lobbyAndStart(await offstage("dm"));
     standAtTheArch(scene);
     walk = prepareWalk(scene);
   },

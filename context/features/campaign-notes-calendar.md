@@ -197,7 +197,7 @@ It reimplements neither the order nor the tie-break — it imports `sortCombatan
 
 It shares `useRunningEncounters()` with `LiveEncounterBanner`, so mounting both uses one ref-counted realtime channel. **The two are not merged, deliberately**: the banner has no card chrome and must survive at widths where there is no widget grid at all, so it cannot depend on being in the DM's layout.
 
-**Encounters needing prep (`EncounterGapsWidget.vue`)** — three gaps, ranked: no combatants (nothing to roll initiative for), no location, no reward. Finished encounters are excluded entirely — "not ready to run" cannot apply to something that already ran.
+**Encounters needing prep (`EncounterGapsWidget.vue`)** — three gaps, ranked: no combatants (nothing to roll initiative for), no location, no reward. Finished encounters are excluded entirely — "not ready to run" cannot apply to something that already ran. Each row also carries **Start fight** (not while that fight is running, nor on a locked encounter).
 
 **Reward-lessness is checked only when the encounter has combatants**, and that is the load-bearing restraint. `Encounter` has no "kind" field distinguishing a social encounter from a half-built combat one, so combatant presence is the only usable signal; flagging a reward-less zero-combatant encounter would both double-penalise the same missing piece and wrongly accuse a legitimately reward-less social scene. `art_objects` is deliberately not a gap either: no editor binds it, so it would be a gap the DM has no way to close.
 

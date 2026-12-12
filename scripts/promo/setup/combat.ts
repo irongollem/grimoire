@@ -4,7 +4,7 @@
  * Both episodes film "The Working Kitchen" in the DM fixture's demo campaign. A take leaves a running fight
  * (an `encounter_state` row), an unnumbered open session (Go Live starts one), chat lines and wounded heroes, so
  * `setupCombat` clears all of that before a take and `teardownCombat` after it. The runner's own lobby
- * (Go Live, initiatives, reveals, Start combat) is driven in a browser by the helpers below, because a fight only
+ * (Go Live, initiatives, reveals, Start fight) is driven in a browser by the helpers below, because a fight only
  * exists once somebody has clicked through it; the episodes call them from `prepare` or from a shot.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,6 +94,14 @@ export async function openRunner(dm: Offstage): Promise<void> {
   await dm.page.waitForTimeout(1500);
 }
 
+/** Start fight in the lobby, through its sheet, to round 1. `iRoll` has the DM roll for the heroes too. */
+export async function startFromLobby(page: Page, iRoll = false): Promise<void> {
+  await page.getByRole("button", { name: "Start fight", exact: true }).click();
+  if (iRoll) await page.getByRole("button", { name: "I roll", exact: true }).click();
+  await page.getByRole("button", { name: "Start round 1", exact: true }).click();
+  await page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
+}
+
 /** Types each combatant's initiative into its INIT box. */
 export async function setInitiatives(page: Page, order: Record<string, number>): Promise<void> {
   for (const [name, value] of Object.entries(order)) {
@@ -114,7 +122,7 @@ export async function revealMonster(page: Page, name: string): Promise<void> {
   throw new Error(`Could not reveal ${name}.`);
 }
 
-/** Stops the fight's music and closes the soundboard panel it opens (Start combat plays the encounter's theme). */
+/** Stops the fight's music and closes the soundboard panel it opens (Start fight plays the encounter's theme). */
 export async function closeSoundboard(page: Page): Promise<void> {
   const stop = page.getByRole("button", { name: "Stop All" }).first();
   await stop.waitFor({ timeout: 1_500 }).catch(() => undefined);

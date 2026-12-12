@@ -7,7 +7,7 @@ summary: Run live combat with initiative tracking, HP management, conditions, AI
 keywords: encounter, runner, combat, fight, initiative, hp, conditions, turn, round, live, go live, sync, player, wildshape, complication, twist, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
 ---
 
-Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it from an encounter's page by clicking **Run Encounter** (or, once combat has already started, the top bar shows **Restart**/**Stop**/**Resume** instead) (`/encounters/:id/run`).
+Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or, while the fight is running, **Resume**) (`/encounters/:id/run`).
 
 ## Key ideas
 
@@ -20,9 +20,16 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 
 ## Starting combat
 
-1. **Roll Initiative** rolls d20 + initiative modifier for every combatant that doesn't already have a value, and sorts the list: a value a player already rolled, or one you typed by hand, is never overwritten. You can also click the die button next to any single row to re-roll just that one.
+**Start fight** is the one button for this: on the Encounters list, on an encounter's page, in the editor, in the dashboard's **Encounters needing prep** widget, on the explore map when a fight is prepared in the room, and in the runner before round 1. It asks:
+
+- **Heroes**: **Players roll** (they roll on their own devices) or **I roll**.
+- **Share with players**: makes the fight live for them (see **Going Live** below). Players can only roll in a shared fight. With no session running, ticking it starts one.
+
+**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero without a number yet joins the order when their roll arrives. Your answers are remembered per campaign, and **Shift-click** on **Start fight** skips the questions.
+
+1. To set things up before round 1, use the runner's lobby: you land there from **Fight here** or **Start a fight** on the explore map, and from **Restart** on a running fight. There you can type initiative values, or click the die button next to any single row to roll just that one.
 2. Before combat starts, mark any surprised creatures with the **✦?** toggle on their row.
-3. Click **Start Combat** to lock the order and begin Round 1. This button only appears once you're live and still at Round 0: see Going Live below.
+3. Click **Start fight** to begin Round 1. The button shows while you are still at Round 0, live or not.
 
 ## Initiative list
 
@@ -146,7 +153,7 @@ Three more rules from the same list put cards on the same waiting strip as **Put
 
 ## Going Live (player sync)
 
-Once a campaign is active, click **Go Live**. Players subscribed to the campaign see, in real time:
+Once a campaign is active, tick **Share with players** when you start the fight, or click **Go Live** in the runner. Players subscribed to the campaign see, in real time:
 
 - The combatant list, filtered to what you've revealed.
 - The current round and active combatant, with a pulsing "YOUR TURN!" banner on theirs.
