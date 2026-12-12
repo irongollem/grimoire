@@ -4,6 +4,7 @@
  * (`fightSync` and `useFightCommands` own those); one request in, one answer or one error out.
  */
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import type { FightEffect } from "@/rules/fight/fightState";
 import type { ReactionAnswer } from "@/rules/fight/reactionOffer";
@@ -64,15 +65,33 @@ export class FightRequestError extends Error {
   }
 }
 
-/** The JSON body of a refusal, which is `{ error }`; supabase-js leaves it unread on `error.context`. */
-async function refusalMessage(context: Response, fallback: string): Promise<string> {
+/** The JSON body of a refusal, which is `{ error }`; supabase-js leaves it unread on `error.context`. Null when the reply holds no such words. */
+async function refusalMessage(context: Response): Promise<string | null> {
   try {
     const body: unknown = await context.json();
     if (body !== null && typeof body === "object" && "error" in body && typeof body.error === "string") return body.error;
   } catch {
-    // A reply that is not JSON (the runtime's own 5xx): the status says enough.
+    // A reply that is not JSON (the runtime's own refusals and 5xx): the status says enough.
   }
-  return fallback;
+  return null;
+}
+
+/**
+ * What the DM reads when a request fails. `status` is null when no answer came; `serverWords` is the
+ * function's own `{ error }`, which is kept below 500 (`isRetryable` reads it). Never supabase-js's
+ * own message, which speaks of Edge Functions and status codes.
+ */
+export function fightFailureWords(status: number | null, serverWords: string | null): string {
+  if (status === null) return "The server could not be reached. Check your connection.";
+  if (status === 401) return "You are signed out. Sign in again.";
+  if (status >= 500) return "The server had a problem. Try again in a moment.";
+  return serverWords || `The server refused this (code ${status}).`;
+}
+
+/** One line for a failed fight action: what did not happen, then why. */
+export function failureLine(what: string, error: unknown): string {
+  const reason = error instanceof FightRequestError ? error.message : toast.fromError(error, "Try again in a moment.");
+  return `${what} ${reason}`;
 }
 
 /**
@@ -83,8 +102,9 @@ export async function postFightBatch(encounterId: string, batchId: string, comma
   const { data, error } = await supabase.functions.invoke("encounter-command", { body: { encounterId, batchId, commands } });
   if (error) {
     const context: unknown = (error as { context?: unknown }).context;
-    if (context instanceof Response) throw new FightRequestError(await refusalMessage(context, error.message), context.status);
-    throw new FightRequestError(error.message, null);
+    const status = context instanceof Response ? context.status : null;
+    const serverWords = context instanceof Response ? await refusalMessage(context) : null;
+    throw new FightRequestError(fightFailureWords(status, serverWords), status);
   }
   return data as FightAnswer;
 }

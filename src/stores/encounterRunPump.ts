@@ -4,6 +4,7 @@ import type { FightEffect } from "@/rules/fight/fightState";
 import type { ConfirmedFight, PendingBatch } from "@/lib/encounters/fightSync";
 import {
   FightRequestError,
+  failureLine,
   confirmedFromAnswer,
   isRetryable,
   postFightBatch,
@@ -113,7 +114,7 @@ export function createBatchPump(host: PumpHost, toast: PumpToast) {
     const reason = status === 409 ? "ended" : status === 404 ? "gone" : "refused";
     if (reason === "ended") toast.error("This fight has ended, so your last changes were not saved.");
     else if (reason === "gone") toast.error("This fight is gone, so your last changes were not saved.");
-    else toast.error(toast.fromError(error, "The server would not take your last changes. They were not saved."));
+    else toast.error(failureLine("Your last changes were not saved.", error));
     for (const listener of lostListeners) listener({ fightId, reason, current });
   }
 
