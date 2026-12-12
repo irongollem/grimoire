@@ -1,3 +1,6 @@
+import { ALL_DICE, type DieSize } from "@/lib/dice/dice";
+import type { DiceRules, RolledFaces } from "@/lib/dice/diceRules";
+import type { RollPlan } from "@/lib/dice/rollPlan";
 import { supabase } from "@/lib/supabase";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { toast } from "@/lib/toast";
@@ -35,4 +38,34 @@ export async function claimOneShots(oneShots: RollPromptArgs["oneShots"]): Promi
     toast.info("The roll was made without your DM's ruling; it is still waiting.");
     return [];
   }
+}
+
+/**
+ * Makes typed faces fit the roll now decided: keeps the typed ones in order, drops any the roll no longer needs, and throws
+ * the ones it now needs and the player never typed (a ruling shown in the prompt was lost, and the roll is still advantage by
+ * a feature: the prompt asked for one die, the roll needs two). `rolled` is the size of the first die thrown for the player.
+ * Here, beside the claim, because only a lost claim needs it: `promptRoll` loads both on demand.
+ */
+export function fitFaces(
+  rules: Pick<DiceRules, "facesNeeded">,
+  counts: Partial<Record<DieSize, number>>,
+  plan: Pick<RollPlan, "mode">,
+  faces: RolledFaces,
+  throwDie: (sides: number) => number,
+): { faces: RolledFaces; rolled: DieSize | null } {
+  let rolled: DieSize | null = null;
+  const fitted: RolledFaces = {};
+  for (const sides of ALL_DICE) {
+    const n = counts[sides] ?? 0;
+    if (n <= 0) continue;
+    const typed = faces[sides];
+    const need = rules.facesNeeded(sides, n, plan.mode);
+    const list = (typed ?? []).slice(0, need);
+    while (list.length < need) {
+      list.push(throwDie(sides));
+      rolled ??= sides;
+    }
+    fitted[sides] = list;
+  }
+  return { faces: fitted, rolled };
 }

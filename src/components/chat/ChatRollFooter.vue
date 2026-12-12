@@ -1,5 +1,5 @@
 <template>
-  <ChatRollReasons :roll="roll" />
+  <ChatRollReasons v-if="(roll.reasons?.length ?? 0) > 0 || roll.correction" :roll="roll" />
   <div class="flex flex-wrap items-center gap-x-2">
     <p class="text-caption-sm text-muted-foreground/50">
       <span
@@ -26,11 +26,15 @@
  * A roll card's last lines, the same in the hidden and the open layout: when it was rolled (and that Grimoire rolled it, unless the DM's correction now stands), the lines that decided the d20,
  * the DM's Correct this roll, and what a correction changed (#1437 t11).
  */
+import { defineAsyncComponent } from "vue";
 import { IconShieldCheck } from "@/lib/icons";
 import type { RollMetadata } from "@/types/chat.types";
-import ChatRollCorrectedNote from "./ChatRollCorrectedNote.vue";
-import ChatRollCorrection from "./ChatRollCorrection.vue";
-import ChatRollReasons from "./ChatRollReasons.vue";
+
+// Each part loads when a card first needs it: the chat panel is in every page's first paint, and these three (the correction's
+// menu, its rescoring and its note) were about 8 kB of it before any roll was on screen (#1437 perf budgets).
+const ChatRollReasons = defineAsyncComponent(() => import("./ChatRollReasons.vue"));
+const ChatRollCorrection = defineAsyncComponent(() => import("./ChatRollCorrection.vue"));
+const ChatRollCorrectedNote = defineAsyncComponent(() => import("./ChatRollCorrectedNote.vue"));
 
 const { roll, timeLabel, serverRolled = false, canCorrect = false, messageId = null } = defineProps<{
   roll: RollMetadata;

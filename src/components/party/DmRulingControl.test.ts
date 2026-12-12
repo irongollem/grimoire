@@ -20,6 +20,9 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
 async function open(props: { member: PartyMember }) {
   const w = mount(DmRulingControl, { props, global: { stubs: { teleport: true } } });
   await w.find("button[aria-label='Ruling for Bram']").trigger("click");
+  // The body is loaded on first open.
+  await vi.dynamicImportSettled();
+  await flushPromises();
   return w;
 }
 const pick = (w: Awaited<ReturnType<typeof open>>, label: string) => w.findAll("button").find((b) => b.text() === label)!;

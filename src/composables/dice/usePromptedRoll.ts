@@ -13,7 +13,6 @@ import { useDicePrefs } from "@/composables/dice/useDicePrefs";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { restorePickedMode, takePickedMode } from "@/composables/dice/useNextRollMode";
-import { claimOneShots } from "@/composables/party/useNextRollEffects";
 import { toast } from "@/lib/toast";
 import type { RollPromptArgs } from "@/rules/rollPrompt";
 
@@ -105,35 +104,6 @@ export function answerRollPrompt(answer: PromptAnswer | null): void {
   p.resolve(answer);
 }
 
-/**
- * Makes typed faces fit the roll now decided: keeps the typed ones in order, drops any the roll no longer needs, and throws
- * the ones it now needs and the player never typed (a ruling shown in the prompt was lost, and the roll is still advantage by
- * a feature: the prompt asked for one die, the roll needs two). `rolled` is the size of the first die thrown for the player.
- */
-export function fitFaces(
-  rules: ReturnType<typeof activeDiceRules>,
-  counts: PromptedRollArgs["counts"],
-  plan: Pick<RollPlan, "mode">,
-  faces: RolledFaces,
-  throwDie: (sides: number) => number,
-): { faces: RolledFaces; rolled: DieSize | null } {
-  let rolled: DieSize | null = null;
-  const fitted: RolledFaces = {};
-  for (const sides of ALL_DICE) {
-    const n = counts[sides] ?? 0;
-    if (n <= 0) continue;
-    const typed = faces[sides];
-    const need = rules.facesNeeded(sides, n, plan.mode);
-    const list = (typed ?? []).slice(0, need);
-    while (list.length < need) {
-      list.push(throwDie(sides));
-      rolled ??= sides;
-    }
-    fitted[sides] = list;
-  }
-  return { faces: fitted, rolled };
-}
-
 export function usePromptedRoll() {
   const { diceMode } = useDicePrefs();
   const { sendRoll } = useCampaignMessages();
@@ -222,6 +192,8 @@ export function usePromptedRoll() {
     // Only now, with the prompt answered, does the roll take what it was promised: a cancelled prompt claims nothing.
     let rolledForPlayer: DieSize | null = null;
     if (oneShots.length > 0) {
+      // Loaded only by a roll that carries a ruling: the prompt is in every page's first paint, and most rolls never claim one.
+      const { claimOneShots, fitFaces } = await import("@/composables/party/useNextRollEffects");
       claimed = await claimOneShots(oneShots);
       if (claimed.length < oneShots.length) {
         basis.modes = [...sources, ...claimed.map((o) => o.mode)];

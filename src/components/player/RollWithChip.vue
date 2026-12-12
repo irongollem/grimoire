@@ -15,31 +15,15 @@
       <span class="hidden md:inline">Roll with: {{ LONG[nextRollMode] }}</span>
     </AppButton>
 
-    <Teleport v-if="!isPhone" to="body">
-      <div
-        v-if="open"
-        :ref="(el) => (floatingRef = el as HTMLElement | null)"
-        data-slip
-        role="dialog"
-        aria-label="Roll with"
-        class="z-300 w-96 rounded-md border border-border bg-popover p-2 text-foreground shadow-lg"
-        :style="floatingStyle"
-      >
-        <RollWithBody :member="member" />
-      </div>
-    </Teleport>
-    <MobileSheet v-else v-model:open="open" title="Roll with">
+    <AnchoredPanel v-if="panelWanted" v-model:open="open" :anchor="trigger" title="Roll with" panel-class="w-96 p-2">
       <RollWithBody :member="member" />
-    </MobileSheet>
+    </AnchoredPanel>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, useTemplateRef, watchEffect } from "vue";
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch, watchEffect } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import MobileSheet from "@/components/common/overlays/MobileSheet.vue";
-import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
-import { useBelow } from "@/composables/useBreakpoint";
 import { nextRollMode } from "@/composables/dice/useNextRollMode";
 import { useParty } from "@/composables/party/useParty";
 import { useAuthStore } from "@/stores/auth";
@@ -53,6 +37,9 @@ import { useAuthStore } from "@/stores/auth";
 
 // Loaded when first opened: the layout carries the chip on every player page, and the body reads the whole character.
 const RollWithBody = defineAsyncComponent(() => import("@/components/player/RollWithBody.vue"));
+// The panel too (the popover's positioning, the phone's sheet), and only once it is first wanted: on a cold player page they
+// were two more files and about 3 kB before anyone touched the chip (#1437 perf budgets).
+const AnchoredPanel = defineAsyncComponent(() => import("@/components/common/overlays/AnchoredPanel.vue"));
 const LONG: Readonly<Record<string, string>> = { normal: "Normal", advantage: "Advantage", disadvantage: "Disadvantage" };
 const SHORT: Readonly<Record<string, string>> = { normal: "Normal", advantage: "Adv.", disadvantage: "Disadv." };
 
@@ -60,12 +47,14 @@ const auth = useAuthStore();
 const { data: party } = useParty();
 const member = computed(() => (auth.linkedPartyMemberId ? (party.value ?? []).find((m) => m.id === auth.linkedPartyMemberId) ?? null : null));
 
-const isPhone = useBelow("md");
 const open = ref(false);
+const panelWanted = ref(false);
+watch(open, (now) => {
+  if (now) panelWanted.value = true;
+});
 
 const chipButton = useTemplateRef<InstanceType<typeof AppButton>>("chip");
 const trigger = ref<Element | null>(null);
-const { floatingRef, floatingStyle } = useAnchoredPopover(trigger, open, () => (open.value = false));
 // AppButton is a component, so its root element is what the popover anchors to.
 watchEffect(() => {
   const root: unknown = chipButton.value?.$el;

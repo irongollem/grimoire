@@ -32,7 +32,8 @@ import { useGrantRollRuling } from "@/composables/party/useRollRulings";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useToast } from "@/composables/useToast";
 import type { D20Creature } from "@/rules/d20";
-import { dmRulingsOf, rulingPreview, type DmRuling, type RulingMode } from "@/rules/dmRulings";
+import { dmRulingsOf, type DmRuling, type RulingMode } from "@/rules/dmRulings";
+import { rulingPreview } from "@/rules/dmRulingPreview";
 import { ruleExtrasOf } from "@/rules/ruleEffects";
 import type { PartyMember } from "@/types/party.types";
 

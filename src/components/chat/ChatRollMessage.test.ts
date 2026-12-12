@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
 import ChatRollMessage from "./ChatRollMessage.vue";
 import type { RollMetadata } from "@/types/chat.types";
 
@@ -21,8 +21,11 @@ describe("ChatRollMessage server mark", () => {
     expect(w.find("[data-testid=server-rolled-mark]").exists()).toBe(false);
   });
 
-  it("shows the reason lines once on the card", () => {
+  it("shows the reason lines once on the card", async () => {
     const w = mount(ChatRollMessage, { props: { ...base, roll: { ...roll, reasons: ["Disadvantage: Exhaustion 1"] } as RollMetadata } });
+    // The lines load when a card first has some.
+    await vi.dynamicImportSettled();
+    await flushPromises();
     expect(w.findAll("[data-testid=roll-reasons]")).toHaveLength(1);
     expect(w.text()).toContain("Disadvantage: Exhaustion 1");
   });

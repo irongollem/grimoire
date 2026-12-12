@@ -25,7 +25,7 @@ const ruled = {
 };
 
 function mountChip() {
-  return mount(RollWithChip, { global: { stubs: { Teleport: true, MobileSheet: { props: ["open"], template: "<div v-if='open'><slot /></div>" } } } });
+  return mount(RollWithChip, { global: { stubs: { Teleport: true, MobileSheet: { props: ["open"], template: "<section data-testid='sheet'><div v-if='open'><slot /></div></section>" } } } });
 }
 
 describe("RollWithChip (#1437 t11)", () => {
@@ -74,9 +74,13 @@ describe("RollWithChip (#1437 t11)", () => {
   it("opens a sheet instead of a popover on a phone", async () => {
     state.phone = true;
     const w = mountChip();
+    // Bug caught: the sheet mounted (and so loaded, script and stylesheet) on every cold player page before the chip was touched.
+    await flushPromises();
+    expect(w.find("[data-testid='sheet']").exists()).toBe(false);
     await w.get("[data-testid='roll-with-chip-button']").trigger("click");
     await vi.dynamicImportSettled();
     await flushPromises();
+    expect(w.find("[data-testid='sheet']").exists()).toBe(true);
     expect(w.text()).toContain("Roll with");
     expect(w.find("[role='dialog']").exists()).toBe(false);
   });

@@ -10,33 +10,15 @@
       aria-haspopup="dialog"
       @click="open = !open"
     />
-    <Teleport to="body">
-      <div
-        v-if="open && !isMobile"
-        ref="floatingRef"
-        data-slip
-        class="z-300 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg"
-        :style="floatingStyle"
-        role="dialog"
-        :aria-label="title"
-      >
-        <p class="px-3 pt-3 text-heading-xs font-semibold text-foreground">{{ title }}</p>
-        <DmRulingBody :member="member" :creature="creature" @close="open = false" />
-      </div>
-    </Teleport>
-    <MobileSheet v-if="isMobile" v-model:open="open" :title="title">
+    <AnchoredPanel v-if="panelWanted" v-model:open="open" :anchor="containerRef" :title="title" titled panel-class="w-80">
       <DmRulingBody :member="member" :creature="creature" @close="open = false" />
-    </MobileSheet>
+    </AnchoredPanel>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import MobileSheet from "@/components/common/overlays/MobileSheet.vue";
-import DmRulingBody from "@/components/party/DmRulingBody.vue";
-import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
-import { useBelow } from "@/composables/useBreakpoint";
 import { IconChevronDown } from "@/lib/icons";
 import type { D20Creature } from "@/rules/d20";
 import type { PartyMember } from "@/types/party.types";
@@ -47,9 +29,17 @@ import type { PartyMember } from "@/types/party.types";
  */
 const { member, creature } = defineProps<{ member: PartyMember; creature?: D20Creature }>();
 
+// Loaded on first open: the button sits on every hero of the dashboard's party widget, and the panel (its positioning and
+// sheet) and body (the rulings, their writes, the engine's reading of the character) made it a 14 kB file of its own on a
+// cold dashboard (#1437 perf budgets).
+const AnchoredPanel = defineAsyncComponent(() => import("@/components/common/overlays/AnchoredPanel.vue"));
+const DmRulingBody = defineAsyncComponent(() => import("@/components/party/DmRulingBody.vue"));
+
 const open = ref(false);
-const isMobile = useBelow("md");
+const panelWanted = ref(false);
+watch(open, (now) => {
+  if (now) panelWanted.value = true;
+});
 const title = computed(() => `Give ${member.name}`);
 const containerRef = ref<HTMLElement | null>(null);
-const { floatingRef, floatingStyle } = useAnchoredPopover(containerRef, open, () => { open.value = false; });
 </script>

@@ -80,8 +80,16 @@ describe("ChatRollMessage correction", () => {
   });
   const base = { senderName: "Bram", timeLabel: "12:00", messageId: "m1" };
 
-  it("tells a player it was corrected, with the old total and the explanation", () => {
-    const w = mount(ChatRollMessage, { props: { ...base, roll: corrected } });
+  // The card's correction parts load when first needed.
+  const mountCard = async (props: Record<string, unknown>) => {
+    const w = mount(ChatRollMessage, { props: { ...base, ...props } as never });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    return w;
+  };
+
+  it("tells a player it was corrected, with the old total and the explanation", async () => {
+    const w = await mountCard({ roll: corrected });
     expect(w.text()).toContain("Corrected by the DM");
     expect(w.get("[data-testid=roll-was-total]").text()).toBe("12");
     expect(w.get("[data-testid=roll-corrected-line]").text()).toMatch(/cancel.*Was 12\.$/);
@@ -89,16 +97,22 @@ describe("ChatRollMessage correction", () => {
     expect(w.text()).not.toContain("Correct this roll");
   });
 
-  it("gives the DM only Undo correction on it", () => {
-    const w = mount(ChatRollMessage, { props: { ...base, roll: corrected, canCorrect: true } });
+  // Bug caught: the reason lines shown only for a card that stored some, so a corrected card without any lost the line naming the DM's correction.
+  it("names the correction among the reasons on a card that stored none", async () => {
+    const w = await mountCard({ roll: corrected });
+    expect(w.get("[data-testid=roll-reasons]").text()).toContain("DM's correction");
+  });
+
+  it("gives the DM only Undo correction on it", async () => {
+    const w = await mountCard({ roll: corrected, canCorrect: true });
     expect(w.text()).toContain("Undo correction");
     expect(w.text()).not.toContain("Correct this roll");
   });
 
-  it("hides the control from a non-DM on an uncorrected card", () => {
-    const w = mount(ChatRollMessage, { props: { ...base, roll: single() } });
+  it("hides the control from a non-DM on an uncorrected card", async () => {
+    const w = await mountCard({ roll: single() });
     expect(w.text()).not.toContain("Correct this roll");
-    const dm = mount(ChatRollMessage, { props: { ...base, roll: single(), canCorrect: true } });
+    const dm = await mountCard({ roll: single(), canCorrect: true });
     expect(dm.text()).toContain("Correct this roll");
   });
 });
