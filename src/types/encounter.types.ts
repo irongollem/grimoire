@@ -414,6 +414,10 @@ export type RunCombatant = {
 
 // ── XP / CR tables (D&D 5e) ──────────────────────────────────────────────────
 
+// About 290 library monsters store a fractional CR as a decimal ("0.25"), the
+// rest as the book writes it ("1/4").
+export const FRACTION_FOR_DECIMAL: Record<string, string> = { "0.125": "1/8", "0.25": "1/4", "0.5": "1/2" };
+
 export const CR_XP: Record<string, number> = {
   "0": 10, "1/8": 25, "1/4": 50, "1/2": 100,
   "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800,
@@ -449,7 +453,8 @@ export const XP_THRESHOLDS: Record<number, { easy: number; medium: number; hard:
 
 export function crToXp(cr: string | null | undefined): number {
   if (!cr) return 0;
-  return CR_XP[String(cr)] ?? 0;
+  const key = String(cr);
+  return CR_XP[FRACTION_FOR_DECIMAL[key] ?? key] ?? 0;
 }
 
 export function monsterMultiplier(count: number): number {
