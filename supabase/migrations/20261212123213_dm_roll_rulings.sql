@@ -92,7 +92,7 @@ end;
 $$;
 
 -- A roll spends the next-roll grants it counted. A player can spend their own next-roll ruling without rolling: accepted.
--- Rolls are scored on the client and we do not police cheating at the table; a DM who sees it can grant again. Returns the ids that were still there, so a roll that lost the claim
+-- This door is the player's (and the DM's) client, which scores its own rolls, and we do not police cheating at the table; a DM who sees it can grant again. Returns the ids that were still there, so a roll that lost the claim
 -- (a second tab got there first) knows to be scored without them.
 create or replace function public.take_next_roll_effects(p_member_id uuid, p_effect_ids uuid[])
   returns uuid[]
@@ -136,7 +136,8 @@ $$;
 -- The fight server's door (encounter-command, service role): a roll Grimoire made on the server for a character spends the
 -- next-roll rulings it counted, after the fight is saved. Invoker and granted to service_role only, like spend_from_sheet: the
 -- edge function has no auth.uid() for plays_or_runs to judge, and it has already checked the caller is the fight's DM. Spending
--- an id that is gone is a no-op, so a retried write spends nothing twice.
+-- an id that is gone is a no-op, so a retried write spends nothing twice. The spend comes after the roll is posted, so a
+-- player's own claim in that window counts the same ruling once more (the server's spend then returns '{}'): accepted, as above.
 create or replace function public.spend_next_roll_effects(p_member_id uuid, p_effect_ids uuid[])
   returns uuid[]
   language sql security invoker
@@ -208,4 +209,4 @@ grant execute on function public.take_next_roll_effects(uuid, uuid[]) to authent
 revoke execute on function public.spend_next_roll_effects(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.spend_next_roll_effects(uuid, uuid[]) to service_role;
 
-comment on column public.party_members.active_effects is 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest) and the fight server (spend_next_roll_effects): a direct update from a signed-in role is ignored by party_members_guard_active_effects, which also drops the DM''s rulings when the character leaves the campaign.';
+comment on column public.party_members.active_effects is 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest, the concentration trigger) and the fight server (spend_next_roll_effects): a direct update from a signed-in role is ignored by party_members_guard_active_effects, which also drops the DM''s rulings when the character leaves the campaign.';

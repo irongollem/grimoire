@@ -405,7 +405,8 @@ export interface BatchDeps {
   spendFromSheet(spend: SheetSpend, batchId: string): Promise<void>;
   /**
    * Takes the DM's next-roll rulings a member's rolls counted off their sheet (`spend_next_roll_effects`). An id already gone is a no-op, so a
-   * retry changes nothing; a ruling still on the sheet only counts again, which a failed spend risks and no more (#1437 t11).
+   * retry changes nothing; a ruling still on the sheet only counts again, which a failed spend risks and no more. The spend comes after the roll is
+   * posted, so a player's own claim in between counts it once more and this finds it gone: accepted, the table is not policed (#1437 t11).
    */
   spendNextRoll(memberId: string, effectIds: string[]): Promise<void>;
   /** Takes the owed record of `batchId` off the fight row once its writes landed (a no-op when another record is there). Raises the row's version like any update. */

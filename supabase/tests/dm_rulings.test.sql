@@ -4,7 +4,7 @@
 --   1 DM of c1   2 player in c1 (owns pm1)   3 player in c1 (owns pm2)   4 DM of c2 (a DM of another table)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(39);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('14370000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -170,6 +170,8 @@ create temporary table served as select pg_temp.one_id('14370000-0000-4000-8000-
 grant select on served to authenticated, service_role;
 set local role authenticated;
 select pg_temp.act(1);
+select ok(not has_function_privilege('authenticated', 'public.spend_next_roll_effects(uuid,uuid[])', 'execute'), 'a signed-in role may not execute the server''s door');
+select ok(not has_function_privilege('authenticated', 'private.take_next_roll_effects_core(uuid,uuid[])', 'execute'), 'nor the spending core behind both doors');
 select throws_ok($$ select public.spend_next_roll_effects('14370000-0000-4000-8000-0000000000e2', array[(select id from served)]) $$,
   '42501', null, 'a signed-in caller, even the DM, cannot use the server''s door');
 reset role;
