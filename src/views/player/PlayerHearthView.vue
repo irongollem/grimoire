@@ -52,7 +52,8 @@
       <HearthLevelToSpend class="hearth-wide" />
       <div class="hearth-col">
         <HearthWhileAway :member="member" />
-        <HearthDateStrip />
+        <!-- No date until the DM chooses a calendar (#1437 y7): the blank one reads "1 Month 1". -->
+        <HearthDateStrip v-if="hasCalendar" />
         <HearthCharacterCard :member="member" />
       </div>
       <div class="hearth-col">
@@ -106,6 +107,8 @@ import { usePlayerSessionState } from "@/composables/campaign/useCampaignSession
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
+import { useCalendarStore } from "@/stores/calendar";
+import { isBlankCalendar } from "@/settings/index";
 import { useTableUiStore } from "@/aiTable/public/table";
 import type { PartyMember } from "@/types/party.types";
 
@@ -121,6 +124,8 @@ import type { PartyMember } from "@/types/party.types";
 const auth = useAuthStore();
 const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
+const calendar = useCalendarStore();
+const hasCalendar = computed(() => !isBlankCalendar(calendar.adapter));
 
 const campaignName = computed(() => campaign.activeCampaign?.name ?? "Hearth");
 

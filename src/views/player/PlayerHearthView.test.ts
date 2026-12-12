@@ -11,7 +11,13 @@ const state = vi.hoisted(() => ({
   partyLoaded: true,
   sessionLoaded: true,
   sessionFailed: false,
+  calendarId: "faerun" as string | null,
 }));
+
+vi.mock("@/stores/calendar", async () => {
+  const { getCalendarAdapter } = await import("@/settings/index");
+  return { useCalendarStore: () => ({ get adapter() { return getCalendarAdapter(state.calendarId); } }) };
+});
 
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ linkedPartyMemberId: state.linkedPartyMemberId }),
@@ -105,6 +111,7 @@ describe("PlayerHearthView", () => {
     state.partyLoaded = true;
     state.sessionLoaded = true;
     state.sessionFailed = false;
+    state.calendarId = "faerun";
   });
 
   it("starts the player's own notes read early only outside playing a character", () => {
@@ -153,6 +160,15 @@ describe("PlayerHearthView", () => {
     expect(sections(mountView()).sort()).toEqual(
       ["CharacterCaretakingNotice", "HearthTableQuestions", "HearthCharacterCard", "HearthDateStrip", "HearthNewForYou", "HearthNextSession", "HearthNotes", "HearthQuests", "HearthWhileAway"].sort(),
     );
+  });
+
+  // #1437 y7: a campaign with no calendar showed players "1 Month 1" on the Hearth.
+  it("leaves the date out until the DM has chosen a calendar", () => {
+    state.linkedPartyMemberId = "pm-1";
+    state.calendarId = null;
+    const names = sections(mountView());
+    expect(names).not.toContain("HearthDateStrip");
+    expect(names).toContain("HearthCharacterCard");
   });
 
   it("switches to the at-the-table sections the moment the session runs", () => {
