@@ -1,4 +1,5 @@
 import {
+  IconBrush,
   IconNetwork,
   IconNavAtlas,
   IconNavBestiary,
@@ -344,6 +345,14 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/scriptorium",
         icon: IconNavScriptorium,
         description: "Craft & export documents",
+      },
+      {
+        // No Illuminator glyph is drawn yet, so the lucide brush stands in until one is.
+        label: "Illuminator",
+        to: "/illuminator",
+        icon: IconBrush,
+        description: "Edit pictures: crop, edges, grade, paint",
+        desktopOnly: true,
       },
       {
         label: "Character Sheet",

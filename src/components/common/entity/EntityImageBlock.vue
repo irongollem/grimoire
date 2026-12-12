@@ -28,6 +28,24 @@
       This image has no transparent background, so it will print as a rectangle on the page.
     </p>
 
+    <!-- Edit in the Illuminator (#1435): client-side tools, so not gated on AI. Done writes the baked picture through
+         update:modelValue and the parent editor's own save path stores it. -->
+    <AppButton
+      v-if="showIlluminateButton"
+      class="mt-2"
+      variant="outline"
+      fill="muted"
+      size="sm"
+      block
+      tooltip="Edit this picture in the Illuminator"
+      @click="illuminateOpen = true"
+    >
+      <template #icon>
+        <IconBrush class="h-3.5 w-3.5" />
+      </template>
+      Illuminate
+    </AppButton>
+
     <!-- AI generation — only when the parent opts in and the campaign allows AI -->
     <div v-if="showAiButton || showMiniButton || showCutoutButton || showRefineButton" class="mt-2 flex flex-col gap-1">
       <div class="flex gap-1.5">
@@ -104,6 +122,15 @@
       </p>
       <p v-if="error || cutoutError" class="text-caption text-destructive">{{ error || cutoutError }}</p>
     </div>
+    <PictureIlluminator
+      v-if="illuminateOpen && illuminable"
+      :src="illuminable"
+      name="this picture"
+      :campaign-id="campaign.activeCampaignId"
+      done-label="Done, use this picture"
+      @done="onIlluminated"
+      @cancel="illuminateOpen = false"
+    />
     <RefinePictureDialog
       v-if="modelValue"
       :open="refineOpen"
@@ -128,6 +155,8 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
 import VitruvianIcon from "@/components/common/media/VitruvianIcon.vue";
 import RefinePictureDialog from "@/components/common/entity/RefinePictureDialog.vue";
+import PictureIlluminator from "@/illuminator/public/components/PictureIlluminator.vue";
+import { canIlluminate } from "@/illuminator/public/lib/canIlluminate";
 import { IconBrush, IconGenerate } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
 import { useEntityImageGeneration } from "@/ai/useEntityImageGeneration";
@@ -229,6 +258,18 @@ const imageCost = computed(
 const showAiButton = computed(
   () => !!aiKind && !!aiContext?.trim() && !disabled && campaign.isAiEnabled,
 );
+
+const illuminateOpen = ref(false);
+const illuminable = computed(() => {
+  const url = modelValue || null;
+  return canIlluminate(url) ? url : null;
+});
+const showIlluminateButton = computed(() => !!illuminable.value && !disabled);
+
+function onIlluminated(url: string) {
+  illuminateOpen.value = false;
+  emit("update:modelValue", url);
+}
 
 const refineOpen = ref(false);
 const showRefineButton = computed(

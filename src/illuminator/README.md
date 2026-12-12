@@ -1,6 +1,6 @@
 # Illuminator
 
-The Illuminator is Grimoire's picture editor. A picture carries a recipe (a versioned list of steps: AI result, crop, grade, depth of field, vignette, texture, edges, paper wash, paint and mask) and the baked image is a cache made from it. The Illuminator edits that recipe, renders it live, and bakes it to a stored picture. It opens over a Scriptorium book (the live recipe of a picture in the text or on the page), on a stored picture of its own through `PictureIlluminator` (it bakes on Done), and later on a page of its own. This folder is a vertical slice (#1435, #1327): the rest of the app sees it through `public/` alone.
+The Illuminator is Grimoire's picture editor. A picture carries a recipe (a versioned list of steps: AI result, crop, grade, depth of field, vignette, texture, edges, paper wash, paint and mask) and the baked image is a cache made from it. The Illuminator edits that recipe, renders it live, and bakes it to a stored picture. It opens over a Scriptorium book (the live recipe of a picture in the text or on the page), on a stored picture of its own through `PictureIlluminator` (it bakes on Done), on any record's picture (`EntityImageBlock`), and on a page of its own at `/illuminator`. This folder is a vertical slice (#1435, #1327): the rest of the app sees it through `public/` alone.
 
 ## Folders
 
@@ -8,6 +8,7 @@ The Illuminator is Grimoire's picture editor. A picture carries a recipe (a vers
 - `composables/` holds the AI action (`useIlluminatePicture`). The workbench's state, `useIlluminateWorkbench.ts` and `useWorkbenchPaint.ts`, sits at the top of the folder beside `toolKeys.ts`.
 - `lib/` holds the pure recipe machinery: colour grading, depth of field, edge treatment and torn paper, texture, vignette, paper wash, the bake job and its Worker (`bake.ts`, `bakeWorker.ts`, `renderBake.ts`), the recipe's edit helpers (`recipeEdits.ts`, `washEdits.ts`) and paint chunk geometry.
 - `paint/` holds the paint engine (`engine/`, tiles, strokes, brushes), the session with its layers and undo (`session/`), brush import, the compositor (`render/`) and the paint panels (`components/`).
+- `views/` holds `IlluminatorView.vue`, the `/illuminator` page (the router imports it): upload a picture or choose one of yours, edit it in `PictureIlluminator`, and the baked result is already in your pictures.
 - `public/` holds the only files other code may import (below).
 
 ## Public surface
@@ -22,7 +23,7 @@ The Illuminator is Grimoire's picture editor. A picture carries a recipe (a vers
 - `lib/canIlluminate.ts`: whether a picture can be opened in the Illuminator (only our own stored pictures). Read by the Scriptorium's picture editing.
 - `types.ts`: `WorkbenchTool` and `PictureTool`. Read by the picture chips, the panel and picture editing.
 - `components/IlluminatorWorkbench.vue`: the full-screen workbench the book opens over the page and `PictureIlluminator` wraps.
-- `components/PictureIlluminator.vue`: the Illuminator on a stored picture outside any book (props `src`, `name`, `campaignId`; Done bakes the recipe and emits `done(url)`, a recipe with no steps emits `cancel`).
+- `components/PictureIlluminator.vue`: the Illuminator on a stored picture outside any book (props `src`, `name`, `campaignId`; Done bakes the recipe and emits `done(url)`, a recipe with no steps emits `cancel`). Its consumers are `src/components/common/entity/EntityImageBlock.vue` (the Illuminate button on every entity editor's picture; Done writes the new URL through `update:modelValue`) and `views/IlluminatorView.vue`.
 - `components/RecipeQuickEdits.vue`: the quick edits (edges, colour, vignette, paper wash) as controls over a recipe (props `settings`, emit `change`). The Scriptorium's panel section wraps it with its shell, "More tools" and Reset.
 
 ## Rules

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+import { defineComponent } from "vue";
 import EntityImageBlock from "./EntityImageBlock.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RefinePictureDialog from "./RefinePictureDialog.vue";
@@ -13,7 +14,7 @@ import RefinePictureDialog from "./RefinePictureDialog.vue";
 
 const routerPush = vi.fn();
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: routerPush }) }));
-const campaignMock = { isAiEnabled: false };
+const campaignMock = { isAiEnabled: false, activeCampaignId: "c1" };
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => campaignMock,
 }));
@@ -60,11 +61,21 @@ vi.mock("@/composables/simulacrum/useSimulacrumConfig", () => ({
 }));
 
 const hasTransparencyMock = vi.fn();
+vi.mock("@/illuminator/public/lib/canIlluminate", () => ({
+  canIlluminate: (url: string | null) => !!url && url.includes("/storage/"),
+}));
 vi.mock("@/lib/mediaConvert", () => ({
   imageHasTransparency: (url: string) => hasTransparencyMock(url),
 }));
 
 const WARNING_TEXT = "This image has no transparent background, so it will print as a rectangle on the page.";
+
+const PictureIlluminatorStub = defineComponent({
+  name: "PictureIlluminator",
+  props: ["src"],
+  emits: ["done", "cancel"],
+  template: "<div class=\"illuminator-stub\" />",
+});
 
 function mountBlock(props: Record<string, unknown> = {}) {
   return mount(EntityImageBlock, {
@@ -77,6 +88,7 @@ function mountBlock(props: Record<string, unknown> = {}) {
         GenerationCostBadge: true,
         VitruvianIcon: true,
         RefinePictureDialog: true,
+        PictureIlluminator: PictureIlluminatorStub,
       },
     },
   });
@@ -352,5 +364,46 @@ describe("EntityImageBlock — Refine (#278)", () => {
     const wrapper = mountBlock({ ...refineProps, folderPrefix: "srd" });
     expect(generationFolder.read?.()).toBe("srd");
     expect(wrapper.findComponent(RefinePictureDialog).props("folderPrefix")).toBe("srd");
+  });
+});
+
+describe("EntityImageBlock: Illuminate (#1435)", () => {
+  const OWN = "https://x.supabase.co/storage/v1/object/public/npc-images/u/a.webp";
+  const illuminateButton = (w: ReturnType<typeof mountBlock>) =>
+    w.findAllComponents(AppButton).find((b) => b.attributes("tooltip") === "Edit this picture in the Illuminator");
+
+  it("is offered on a picture of ours even with AI off", () => {
+    expect(illuminateButton(mountBlock({ modelValue: OWN }))).toBeTruthy();
+  });
+
+  it("is absent for a picture linked from outside (the canvas would be tainted)", () => {
+    expect(illuminateButton(mountBlock({ modelValue: "https://elsewhere.example/a.png" }))).toBeUndefined();
+  });
+
+  it("is absent with no picture", () => {
+    expect(illuminateButton(mountBlock({ modelValue: null }))).toBeUndefined();
+  });
+
+  it("is absent when the block is disabled", () => {
+    expect(illuminateButton(mountBlock({ modelValue: OWN, disabled: true }))).toBeUndefined();
+  });
+
+  it("writes the baked picture, not the old one, on Done, and closes", async () => {
+    const w = mountBlock({ modelValue: OWN });
+    await illuminateButton(w)!.vm.$emit("click");
+    const baked = OWN.replace("a.webp", "b.webp");
+    w.findComponent(PictureIlluminatorStub).vm.$emit("done", baked);
+    await w.vm.$nextTick();
+    expect(w.emitted("update:modelValue")).toEqual([[baked]]);
+    expect(w.findComponent(PictureIlluminatorStub).exists()).toBe(false);
+  });
+
+  it("writes nothing on Cancel", async () => {
+    const w = mountBlock({ modelValue: OWN });
+    await illuminateButton(w)!.vm.$emit("click");
+    w.findComponent(PictureIlluminatorStub).vm.$emit("cancel");
+    await w.vm.$nextTick();
+    expect(w.emitted("update:modelValue")).toBeUndefined();
+    expect(w.findComponent(PictureIlluminatorStub).exists()).toBe(false);
   });
 });

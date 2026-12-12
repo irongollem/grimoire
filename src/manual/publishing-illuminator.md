@@ -7,9 +7,15 @@ summary: Edit and paint on the pictures in your books: edges, colour, vignette, 
 keywords: illuminator, grade, wash, paper wash, crop, trim, resize picture, colour grading, sepia, moonlit, tool rail, describe it, paint, painting, brush, layers, smudge, eraser, generate picture, ai picture, image, picture, effect, colour grading, vignette, depth of field, focus, brush, mask, edge, torn paper, texture, before and after, reset, scriptorium, ai, cut out, watercolour
 ---
 
-The **Illuminator** is the picture editor inside the [Scriptorium](#scriptorium-document-publisher). You use it on a picture in your book, without leaving the book. It has no page of its own in the sidebar.
+The **Illuminator** is the picture editor inside the [Scriptorium](#scriptorium-document-publisher). You can use it on a picture in your book, on the picture of any record, or on a page of its own.
 
 Edges, colour, vignette, texture, focus and the brush all run on your own device at full resolution. Only the AI actions (see below) use a server.
+
+## Three ways in
+
+- **In a book**: select a picture and use the quick choices, double-click it, or open the panel's **More tools**.
+- **On any record's picture**: an NPC, monster, item, place and the rest show **Illuminate** under their picture. **Done, use this picture** puts the edited picture on the record.
+- **The Illuminator page**: open **Illuminator** in the sidebar (under Publish, on a larger screen), upload a picture or choose one of yours, and edit it. The result is kept in your pictures.
 
 ## Opening it
 

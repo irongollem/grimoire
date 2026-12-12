@@ -500,6 +500,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: "Edit Document", fullscreenMobile: true },
   },
 
+  // Illuminator (#1435): the picture editor on any picture of yours, outside a book or a record
+  {
+    path: "/illuminator",
+    name: "illuminator",
+    component: () => import("@/illuminator/views/IlluminatorView.vue"),
+    meta: { requiresAuth: true, title: "Illuminator" },
+  },
+
   // NPCs
   {
     path: "/npcs",

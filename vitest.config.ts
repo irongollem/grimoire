@@ -46,6 +46,7 @@ const DOM_TEST_FILES = [
   "src/scriptorium/public/composables/**/*.{test,spec}.ts",
   "src/illuminator/components/**/*.{test,spec}.ts",
   "src/illuminator/composables/**/*.{test,spec}.ts",
+  "src/illuminator/views/**/*.{test,spec}.ts",
   "src/illuminator/paint/components/**/*.{test,spec}.ts",
   "src/illuminator/public/components/**/*.{test,spec}.ts",
 ];
