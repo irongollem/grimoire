@@ -52,13 +52,13 @@ import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import { useQuota } from "@/composables/billing/useQuota";
 import { IconAddImage } from "@/lib/icons";
-import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/scriptorium/illuminator/lib/paintQuota";
+import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/illuminator/public/lib/paintQuota";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import PaperPicker from "@/scriptorium/papers/PaperPicker.vue";
 import { STOCK_PAPERS, type PaperId } from "@/lib/papers/papers";
 import { blankSheetRecipe, sheetPresets } from "@/scriptorium/lib/panel/newSheet";
 import { uploadBlankSheet } from "@/scriptorium/lib/panel/newSheetUpload";
-import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import type { IlluminateSettings } from "@/illuminator/public/lib/treatment";
 import { useAuthStore } from "@/stores/auth";
 
 const props = defineProps<{

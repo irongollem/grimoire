@@ -10,7 +10,7 @@
  * module's business.
  */
 
-import { hasSteps, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import { hasSteps, type IlluminateSettings } from "@/illuminator/public/lib/treatment";
 
 export const TREATMENT_KEYS = ["original", "illuminate", "bakedFor"] as const;
 

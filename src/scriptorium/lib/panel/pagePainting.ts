@@ -4,7 +4,7 @@
  * shape; the upload is `uploadTransparentSheet`, the quota check and the opening are `usePagePainting`.
  */
 import { sheetPresets, blankSheetRecipe, type SheetSize } from "@/scriptorium/lib/panel/newSheet";
-import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import type { IlluminateSettings } from "@/illuminator/public/lib/treatment";
 import { STOCK_PAPERS, type PaperId } from "@/lib/papers/papers";
 import type { ScriptoriumTheme } from "@/scriptorium/public/types";
 

@@ -23,7 +23,7 @@
 
 import { Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { parseSettings, recipeForHtml } from "@/scriptorium/illuminator/lib/treatment";
+import { parseSettings, recipeForHtml } from "@/illuminator/public/lib/treatment";
 
 /** Classes that other nodes own (drop cap) or that only the editor's own page flow draws. */
 function isEntryClass(token: string): boolean {

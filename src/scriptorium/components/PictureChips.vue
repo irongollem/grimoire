@@ -33,7 +33,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { CARD_OVERLAY_ACTION } from "@/components/common/controls/appButtonVariants";
 import { IconCrop, IconFill, IconScissors, IconWand, IconWater, type AppIcon } from "@/lib/icons";
-import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
+import type { WorkbenchTool } from "@/illuminator/public/types";
 
 const { container, measure, shown, remeasure } = defineProps<{
   /** The scroll container the chips are placed in (it is the positioning context). */

@@ -18,10 +18,10 @@
 
 import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { hasTransparentPixels } from "@/lib/mediaConvert";
-import { applySteps } from "@/scriptorium/illuminator/lib/applySteps";
-import { cropOf, croppedSize, drawBase } from "@/scriptorium/illuminator/lib/crop";
+import { applySteps } from "@/illuminator/public/lib/applySteps";
+import { cropOf, croppedSize, drawBase } from "@/illuminator/public/lib/crop";
 import { loadPicture } from "@/lib/loadPicture";
-import { baseImageUrl, hasSteps, parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import { baseImageUrl, hasSteps, parseSettings, type IlluminateSettings } from "@/illuminator/public/lib/treatment";
 
 /** Print resolution the pictures are resampled to. */
 export const PRINT_PPI = 300;

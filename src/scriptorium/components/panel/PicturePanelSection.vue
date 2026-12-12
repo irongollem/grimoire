@@ -144,7 +144,7 @@ import { numProp } from "@/scriptorium/lib/panel/propReaders";
 import type { AnchorState } from "@/scriptorium/composables/useEditorPictures";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";
 import { artBlend, imageBlend, type PictureBlend } from "@/scriptorium/lib/furniture/blend";
-import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
+import type { WorkbenchTool } from "@/illuminator/public/types";
 import { IconAddImage, IconBrush, IconCrop, IconDelete, IconGenerate, IconLibrary } from "@/lib/icons";
 
 export type PictureLayer = "under" | "over" | "text";

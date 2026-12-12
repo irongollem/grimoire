@@ -163,7 +163,7 @@ import { useEditorPictures } from "@/scriptorium/composables/useEditorPictures";
 import { useDescribedPictures } from "@/scriptorium/composables/useDescribedPictures";
 import { selectionKey, useScriptoriumSelection } from "@/scriptorium/composables/useScriptoriumSelection";
 import type { PanelPageContext } from "@/scriptorium/lib/panel/pageInfo";
-import IlluminatorWorkbench from "@/scriptorium/illuminator/components/IlluminatorWorkbench.vue";
+import IlluminatorWorkbench from "@/illuminator/public/components/IlluminatorWorkbench.vue";
 import EditorFurnitureLayer from "@/scriptorium/components/EditorFurnitureLayer.vue";
 import PictureChips from "@/scriptorium/components/PictureChips.vue";
 import { pictureNodeAt } from "@/scriptorium/components/pictureAtTarget";

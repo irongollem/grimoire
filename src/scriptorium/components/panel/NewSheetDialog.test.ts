@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import NewSheetDialog from "./NewSheetDialog.vue";
 import { STOCK_PAPERS } from "@/lib/papers/papers";
-import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/scriptorium/illuminator/lib/paintQuota";
+import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/illuminator/public/lib/paintQuota";
 
 const mocks = vi.hoisted(() => ({ canCreate: { value: true }, upload: vi.fn() }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: mocks.canCreate }) }));

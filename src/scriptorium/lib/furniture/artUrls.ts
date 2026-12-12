@@ -7,7 +7,7 @@
  * any picture of ours, so its `src` and `original` may be a place's art or a
  * picture the author keeps elsewhere, and leaving the page must not delete it.
  */
-import { heldUrls, madeUrls } from "@/scriptorium/illuminator/lib/ownedPictures";
+import { heldUrls, madeUrls } from "@/illuminator/public/lib/ownedPictures";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
 /** Every picture the art items refer to, originals included. */

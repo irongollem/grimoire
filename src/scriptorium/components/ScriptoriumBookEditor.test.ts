@@ -38,7 +38,7 @@ vi.mock("@/composables/useUnsavedGuard", () => ({ useUnsavedGuard: vi.fn() }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }) }));
-vi.mock("@/scriptorium/illuminator/lib/sweep", () => ({ markForSweep: (...a: unknown[]) => mocks.mark(...a), sweepInBackground: () => mocks.sweep() }));
+vi.mock("@/illuminator/public/lib/sweep", () => ({ markForSweep: (...a: unknown[]) => mocks.mark(...a), sweepInBackground: () => mocks.sweep() }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useAllDmCampaigns: () => ({ data: ref([]) }) }));
 vi.mock("@/stores/campaign", async () => {
   const { defineStore } = await import("pinia");

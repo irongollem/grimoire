@@ -57,15 +57,25 @@ module.exports = {
       name: "scriptorium-lib-no-upper-layers",
       severity: "error",
       comment:
-        "The Scriptorium module keeps its own layering (#1176): its lib, illuminator lib and Tiptap extensions sit below its composables, components and views, and below the app's composables and stores.",
+        "The Scriptorium module keeps its own layering (#1176): its lib and Tiptap extensions sit below its composables, components and views, and below the app's composables and stores.",
       // A Tiptap extension may import the Vue component that renders its node
       // view (entityEmbed -> EntityEmbedView, coverPage -> CoverPageView,
       // tocBlock -> ContentsView) or its popup (slashMenu -> SlashMenuList), as a
       // node-view extension does; it still may not reach composables, stores or views.
-      from: { path: "^src/scriptorium/(public/)?(lib|illuminator/lib|tiptap)/" },
+      from: { path: "^src/scriptorium/(public/)?(lib|tiptap)/" },
       to: {
-        path: "^src/(scriptorium/(public/)?(composables|components|views|illuminator/components|stores)/|composables/|stores/)",
+        path: "^src/(scriptorium/(public/)?(composables|components|views|stores)/|composables/|stores/)",
         pathNot: "^src/scriptorium/components/(EntityEmbedView|CoverPageView|ContentsView|kit/SlashMenuList)\\.vue$",
+      },
+    },
+    {
+      name: "illuminator-lib-no-upper-layers",
+      severity: "error",
+      comment:
+        "The Illuminator slice keeps its own layering (#1435): its lib (and the public/ lib), the paint engine and the recipe's pure modules sit below its composables, components and views, and below the app's composables and stores.",
+      from: { path: "^src/illuminator/(public/)?lib/|^src/illuminator/paint/(engine|brushes|render|session|import|assets)/" },
+      to: {
+        path: "^src/(illuminator/(public/)?(composables|components|views)/|illuminator/paint/components/|illuminator/use[A-Z][A-Za-z]*\\.ts$|composables/|stores/)",
       },
     },
     {

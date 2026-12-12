@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_BAKE_EDGE } from "@/scriptorium/illuminator/lib/renderBake";
+import { MAX_BAKE_EDGE } from "@/illuminator/public/lib/bakeLimits";
 import { blankSheetRecipe, sheetPresets, sheetSize, tileSurface } from "./newSheet";
 
 describe("sheetPresets", () => {

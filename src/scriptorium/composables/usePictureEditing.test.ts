@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Editor } from "@tiptap/core";
 import type { PanelSelection } from "@/scriptorium/composables/useScriptoriumSelection";
 import type { PictureActions } from "@/scriptorium/composables/useEditorPictures";
-import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import type { IlluminateSettings } from "@/illuminator/public/lib/treatment";
 
 const toastError = vi.fn();
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: toastError }) }));
@@ -24,8 +24,8 @@ vi.mock("@/lib/storage", async () => {
 vi.mock("@/scriptorium/composables/usePictureBakes", () => ({ usePictureBakes: () => ({ schedule: vi.fn() }) }));
 vi.mock("@/scriptorium/composables/usePicturePreviews", () => ({ usePicturePreviews: () => ({ schedule: vi.fn() }) }));
 
-import { madeUrls } from "@/scriptorium/illuminator/lib/ownedPictures";
-import { clearSweepMarks, sweepIlluminatorFiles } from "@/scriptorium/illuminator/lib/sweep";
+import { madeUrls } from "@/illuminator/public/lib/ownedPictures";
+import { clearSweepMarks, sweepIlluminatorFiles } from "@/illuminator/public/lib/sweep";
 import { originalOf, usePictureEditing } from "./usePictureEditing";
 
 const recipe: IlluminateSettings = { v: 1, seed: 1, steps: [{ type: "vignette", options: { strength: 0.3, softness: 0.5, mode: "transparent", colour: "#000000" } }] };

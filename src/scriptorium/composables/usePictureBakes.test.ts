@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import { createScriptoriumExtensions } from "@/scriptorium/lib/scriptoriumExtensions";
 import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
-import { hashSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import { hashSettings, type IlluminateSettings } from "@/illuminator/public/lib/treatment";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
-vi.mock("@/scriptorium/illuminator/lib/sweep", () => ({ markForSweep: vi.fn() }));
+vi.mock("@/illuminator/public/lib/sweep", () => ({ markForSweep: vi.fn() }));
 
-import { markForSweep } from "@/scriptorium/illuminator/lib/sweep";
+import { markForSweep } from "@/illuminator/public/lib/sweep";
 import { staleFurnitureArt, staleImageNodes, usePictureBakes, type BakeFn } from "./usePictureBakes";
 
 const recipe: IlluminateSettings = { v: 1, seed: 1, steps: [{ type: "mask", url: "https://cdn/m.png" }] };

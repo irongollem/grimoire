@@ -8,7 +8,7 @@ import { useQuota } from "@/composables/billing/useQuota";
 import { useToast } from "@/composables/useToast";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { reportHandledError } from "@/lib/observability/sentry";
-import { hashSettings } from "@/scriptorium/illuminator/lib/treatment";
+import { hashSettings } from "@/illuminator/public/lib/treatment";
 import { PAGE_PAINTING_PLACEMENT, pagePaintingPaper, pagePaintingProps, pagePaintingRecipe, pagePaintingSize } from "@/scriptorium/lib/panel/pagePainting";
 import { uploadTransparentSheet } from "@/scriptorium/lib/panel/newSheetUpload";
 import type { PictureActions } from "@/scriptorium/composables/useEditorPictures";

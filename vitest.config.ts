@@ -44,6 +44,10 @@ const DOM_TEST_FILES = [
   "src/aiTable/public/**/*.{test,spec}.ts",
   "src/scriptorium/public/components/**/*.{test,spec}.ts",
   "src/scriptorium/public/composables/**/*.{test,spec}.ts",
+  "src/illuminator/components/**/*.{test,spec}.ts",
+  "src/illuminator/composables/**/*.{test,spec}.ts",
+  "src/illuminator/paint/components/**/*.{test,spec}.ts",
+  "src/illuminator/public/components/**/*.{test,spec}.ts",
 ];
 
 export default defineConfig({

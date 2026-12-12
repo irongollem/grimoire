@@ -6,7 +6,7 @@
  * keeps its AI mark and provenance true. Pure: no canvas, no network.
  */
 import { AI_SIZES, nearestAiSize, type AiSize } from "@/ai/picture/aiPicture";
-import type { CropStep } from "@/scriptorium/illuminator/lib/treatment";
+import type { CropStep } from "@/illuminator/public/lib/treatment";
 
 export type DescribeShapeId = "page" | "tall" | "square" | "landscape" | "banner" | "column";
 

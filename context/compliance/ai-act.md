@@ -94,7 +94,7 @@ Verified against `supabase/functions/` and `src/ai/` on 5 Aug 2026.
 | `generate-npc-voice` | text | same | "NPC Voice Coach" — generates speakable-as-is lines only; ephemeral, nothing persisted |
 | `generate-chronicle-image` | image | OpenAI (gpt-image-2.6-flare since 16 Nov 2026; gpt-image-2.5-flare, gpt-image-2 and gpt-image-1.5 before it), Gemini (gemini-3.1-flash-image, "Nano Banana") via `_shared/imageGen.ts` | also the promotional-reuse surface (§2) |
 | `generate-entity-image` | image | same | |
-| `illuminate-picture` | image | OpenAI only, on platform keys (`_shared/imageGen.ts`) | #1176: the Scriptorium Illuminator's "Ask the Illuminator" actions on a picture in a book (cut out, ink sketch, watercolour, extend to the page edge, match the look), generator type `illuminate_<action>`. The client sends the picture as PNG bytes and the server never fetches a client URL; no client-written prompt text reaches the model. Refuses a caller who is not the campaign's DM, AI off for the campaign, and (ink, watercolour, match) a likeness notice not yet acknowledged. The result is marked like any generated image, stored under the DM's own prefix, and carries `ai_provenance`; the bake made from it re-embeds the mark with `edited: true` (`illuminator/lib/bakeUpload.ts`), so the players' copy is labelled too. The PDF re-encodes pictures and drops embedded XMP for every AI picture (not specific to this one) |
+| `illuminate-picture` | image | OpenAI only, on platform keys (`_shared/imageGen.ts`) | #1176: the Scriptorium Illuminator's "Ask the Illuminator" actions on a picture in a book (cut out, ink sketch, watercolour, extend to the page edge, match the look), generator type `illuminate_<action>`. The client sends the picture as PNG bytes and the server never fetches a client URL; no client-written prompt text reaches the model. Refuses a caller who is not the campaign's DM, AI off for the campaign, and (ink, watercolour, match) a likeness notice not yet acknowledged. The result is marked like any generated image, stored under the DM's own prefix, and carries `ai_provenance`; the bake made from it re-embeds the mark with `edited: true` (`src/illuminator/public/lib/bakeUpload.ts`), so the players' copy is labelled too. The PDF re-encodes pictures and drops embedded XMP for every AI picture (not specific to this one) |
 | `paint-brush-tips` | image | OpenAI only, on platform keys, model from `provider_config.brush_tip_model` (`_shared/imageGen.ts`) | #1181: the Illuminator's brush "described in words"; one call returns one sheet of four brush marks, black on white, generator type `paint_brush_tips`. The server builds the prompt around the painter's 3 to 200 characters; no picture is sent. Refuses a caller who is not the campaign's DM and AI off for the campaign. The result is marked like any generated image, and the client cuts it into tips (no picture is stored by the function) |
 | `style-map` | image | same | |
 | `forge-mini` (stylize leg) | image | same | Simulacrum: portrait → stylized source image |
@@ -133,8 +133,8 @@ by whoever operates it. Listed here for completeness of the AI surface.
 
 ### Not AI
 
-**The Illuminator's editing tools** (`src/scriptorium/illuminator/lib/`, the picture
-workbench inside the Scriptorium) are pure client-side canvas image processing:
+**The Illuminator's editing tools** (`src/illuminator/lib/`, the picture
+picture editor) are pure client-side canvas image processing:
 colour grading, vignette, texture overlay, depth of field, brush mask,
 torn and faded edges. No model call, no AI Act relevance. Recorded here once so
 they stop getting swept into AI audits on name association alone. Its "Ask the

@@ -5,7 +5,7 @@
  * would still count the old state (#1181).
  */
 import { useInvalidateQuota } from "@/composables/billing/useQuota";
-import { paintMarkerCount } from "@/scriptorium/illuminator/lib/paintQuota";
+import { paintMarkerCount } from "@/illuminator/public/lib/paintQuota";
 
 /** Call after a save of a chapter's JSON (or of the furniture serialised) with the text before and after it. */
 export function usePaintQuotaRefresh(): (before: string, after: string) => void {
