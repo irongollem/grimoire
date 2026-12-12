@@ -4,7 +4,7 @@
     <div class="-mx-4 mb-3 border-t-3 border-dashed border-deck-editing" aria-hidden="true" />
     <header class="mb-3 flex items-start justify-between gap-3">
       <div class="min-w-0">
-        <h2 class="truncate font-cinzel text-heading-sm font-bold text-foreground">{{ padName }}</h2>
+        <h2 class="truncate text-heading-sm font-bold text-foreground">{{ padName }}</h2>
         <p class="text-caption text-muted-foreground">{{ laneName }}, row {{ row }} · changes save as you go</p>
       </div>
       <AppButton variant="tinted" tone="primary" size="sm" label="Done" @click="emit('close')" />

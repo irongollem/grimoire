@@ -1,7 +1,7 @@
 <template>
   <section :aria-label="compact ? undefined : 'Now playing'" class="space-y-2">
     <header class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="text-label-lg font-semibold uppercase tracking-wide text-deck-locked">
+      <h3 class="text-label-lg font-semibold uppercase text-deck-locked">
         {{ compact ? `Now playing · ${mix.rows.value.length}` : "Now playing · the mix" }}
       </h3>
       <div class="flex items-center gap-1.5">

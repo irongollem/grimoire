@@ -21,7 +21,7 @@
       @click="model = tile.mode"
       @keydown="(e) => onKey(e, index)"
     >
-      <span class="flex items-center gap-1.5 font-cinzel text-label-lg font-bold">
+      <span class="flex items-center gap-1.5 text-label-lg font-bold">
         <component :is="tile.icon" class="size-4 shrink-0" aria-hidden="true" />
         {{ tile.word }}
       </span>
