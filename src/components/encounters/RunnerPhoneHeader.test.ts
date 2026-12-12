@@ -89,16 +89,10 @@ describe("RunnerPhoneHeader", () => {
     expect(menuButton("Battle map")).toBeUndefined();
   });
 
-  it("offers Roll initiative only before combat starts", async () => {
-    const store = useEncounterRunStore();
-    const pre = mountHeader();
-    await openMenu(pre);
-    expect(menuButton("Roll initiative")).toBeDefined();
-    pre.unmount();
-    document.body.innerHTML = "";
-    store.started = true;
-    const after = mountHeader();
-    await openMenu(after);
+  // #1437: Start fight in the turn bar rolls for everyone; a second way in from the menu would skip its questions.
+  it("offers no roll-for-everyone entry in the lobby", async () => {
+    const w = mountHeader();
+    await openMenu(w);
     expect(menuButton("Roll initiative")).toBeUndefined();
   });
 

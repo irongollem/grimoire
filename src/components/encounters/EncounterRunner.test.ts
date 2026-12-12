@@ -20,6 +20,8 @@ const h = await vi.hoisted(async () => {
     ensureSession: vi.fn(),
     isLive: vueRef(false),
     loaded: vueRef(true),
+    liveState: vueRef<{ encounter_id: string; is_running: boolean } | null>(null),
+    toastError: vi.fn(),
     site: vueRef<{ id: string; name: string } | null>(null),
     promptRoll: vi.fn(),
     extras: { value: {} as Record<string, unknown> },
@@ -37,7 +39,7 @@ vi.mock("vue-router", async (importOriginal) => ({
   useRoute: () => ({ params: { id: "enc1" }, get query() { return h.query.value; } }),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: h.confirm }) }));
-vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn(), fromError: vi.fn() }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: h.toastError, fromError: () => "why" }) }));
 vi.mock("@/composables/encounters/useEncounters", () => ({ useEncounter: () => ({ data: ref(null) }) }));
 // The Play bar names the site a fight is in (its back link); no site here, so no location reads.
 vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: () => h.site }));
@@ -48,7 +50,10 @@ vi.mock("@/composables/encounters/useCombatExploration", () => ({
     mapPlaceId: ref("map-place"),
   }),
 }));
-vi.mock("@/composables/campaign/useCampaignSession", () => ({ ensureCampaignSession: h.ensureSession }));
+vi.mock("@/composables/campaign/useCampaignSession", () => ({
+  ensureCampaignSession: h.ensureSession,
+  useCampaignSession: () => ({ session: ref(null) }),
+}));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
 // The Play screen's turn card reads the turn's saves; this file is about the runner around it.
 vi.mock("@/composables/encounters/useActionResolution", () => ({ useActionResolution: () => ({ creatureFor: () => ({}), rollConditionSave: vi.fn() }) }));
@@ -60,7 +65,7 @@ vi.mock("@/composables/encounters/useCompanions", () => ({ useCompanions: () => 
 vi.mock("@/composables/npcs/useNpcs", () => ({ useUpdateNpc: () => ({ mutateAsync: vi.fn() }) }));
 // The point of the test: not live, and not able to go live.
 vi.mock("@/composables/encounters/useEncounterLive", () => ({
-  useEncounterLive: () => ({ isLive: h.isLive, liveStateLoaded: h.loaded }),
+  useEncounterLive: () => ({ isLive: h.isLive, liveState: h.liveState, liveStateLoaded: h.loaded }),
 }));
 // The transport is tested on its own (useFightCommands.test.ts); here only what the runner sends through it.
 vi.mock("@/composables/encounters/useFightCommands", () => ({
@@ -140,7 +145,9 @@ describe("EncounterRunner", () => {
     h.site.value = null;
     h.isLive.value = false;
     h.loaded.value = true;
-    for (const fn of [h.replace, h.push, h.confirm, h.lifecycle, h.ensureSession]) fn.mockReset();
+    h.liveState.value = null;
+    for (const fn of [h.replace, h.push, h.confirm, h.lifecycle, h.ensureSession, h.promptRoll, h.toastError]) fn.mockReset();
+    h.promptRoll.mockResolvedValue({ total: 14 });
     h.confirm.mockResolvedValue(true);
     h.lifecycle.mockResolvedValue({ effectFailures: [] });
     // The real one lets go of the runner's own fight in the store, which is what these tests look for.
@@ -175,41 +182,47 @@ describe("EncounterRunner", () => {
     expect(dialog.text()).toBe("wolves from the north");
   });
 
-  // A DM who is not live (or has no campaign, so no Go Live) could never begin combat.
-  it("desktop: Start combat is offered in the lobby when the DM is not live", () => {
-    isMobile.value = false;
-    const w = mountRunner();
-    expect(w.findAll("button").some((b) => b.text().includes("Start Combat"))).toBe(true);
+  const buttonTexts = (w: ReturnType<typeof mountRunner>) => w.findAll("button").map((b) => b.text());
+  const hero = (over: Partial<RunCombatant> = {}): RunCombatant => ({ ...combatant("p"), type: "player", party_member_id: "pm-1", initiative: null, ...over });
+  const shiftClickStart = async (w: ReturnType<typeof mountRunner>) => {
+    await w.findAll("button").find((b) => b.text() === "Start fight")!.trigger("click", { shiftKey: true });
+    await flushPromises();
+  };
+  const SURFACES = [
+    ["the classic bar", false, false],
+    ["the Play bar", false, true],
+    ["the phone turn bar", true, false],
+  ] as const;
+
+  // Bug caught: a lobby still offering the three old buttons beside Start fight, or a DM who is not live getting none.
+  it.each(SURFACES)("%s offers one Start fight in the lobby, and none of the old start buttons", (_name, mobile, map) => {
+    isMobile.value = mobile;
+    canOpenBattleMap.value = map;
+    const texts = buttonTexts(mountRunner());
+    expect(texts.filter((t) => t === "Start fight")).toHaveLength(1);
+    expect(texts.some((t) => /roll initiative|start combat/i.test(t))).toBe(false);
   });
 
-  // Bug caught: the "not everyone has rolled" question answered after the fight was ended or another one opened
-  // started combat in whatever fight the store held by then.
-  it("starts only the fight the question was asked about", async () => {
-    isMobile.value = false;
+  // Bug caught: a surface whose button never reaches the runner, or one not told the fight is live (so it has the DM
+  // roll for players who were asked to roll).
+  it.each(SURFACES)("%s starts a live lobby without going live again, leaving the hero to their player", async (_name, mobile, map) => {
+    isMobile.value = mobile;
+    canOpenBattleMap.value = map;
+    h.isLive.value = true;
     const store = useEncounterRunStore();
     store.encounterId = "enc1";
-    store.combatants = [{ ...combatant("p"), type: "player", party_member_id: "pm-1", initiative: null }, combatant("b")];
-    const start = vi.spyOn(store, "startCombat");
-    let answer: (go: boolean) => void = () => {};
-    h.confirm.mockReturnValue(new Promise<boolean>((resolve) => { answer = resolve; }));
-    const press = async () => {
-      const w = mountRunner();
-      await w.findAll("button").find((b) => b.text().includes("Start Combat"))?.trigger("click");
-      return w;
-    };
+    store.combatants = [hero(), { ...combatant("m"), initiative: null }];
+    await shiftClickStart(mountRunner());
+    expect(store.started).toBe(true);
+    expect(store.combatants.find((c) => c.instance_id === "p")!.initiative).toBeNull();
+    expect(store.combatants.find((c) => c.instance_id === "m")!.initiative).toBe(14);
+    expect(h.lifecycle).not.toHaveBeenCalled();
+  });
 
-    await press();
-    store.encounterId = "another-fight";
-    answer(true);
-    await flushPromises();
-    expect(start).not.toHaveBeenCalled();
-
-    // positive control: with the same fight still there, the answer starts it
-    store.encounterId = "enc1";
-    h.confirm.mockResolvedValue(true);
-    await press();
-    await flushPromises();
-    expect(start).toHaveBeenCalled();
+  it("offers no Start fight once combat has begun", () => {
+    isMobile.value = false;
+    useEncounterRunStore().round = 1;
+    expect(buttonTexts(mountRunner())).not.toContain("Start fight");
   });
 
   it("fails if the notice about unsaved changes is missing on the desktop or the phone runner, or shows with no failed send", () => {
@@ -222,20 +235,6 @@ describe("EncounterRunner", () => {
       store.sendFailures = 1;
       expect(mountRunner().find("[data-testid=runner-unsaved]").text()).toContain("2 changes are not saved yet");
     }
-  });
-
-  it("desktop: Start combat is gone once combat has begun", () => {
-    isMobile.value = false;
-    useEncounterRunStore().round = 1;
-    const w = mountRunner();
-    expect(w.findAll("button").some((b) => b.text().includes("Start Combat"))).toBe(false);
-  });
-
-  it("phone: Start combat is in the turn bar when not live, and the desktop top bar is not drawn", () => {
-    isMobile.value = true;
-    const w = mountRunner();
-    expect(w.find("[data-testid=turn-bar]").text()).toContain("Start combat");
-    expect(w.find(".runner-topbar").exists()).toBe(false);
   });
 
   it("phone: the turn bar's centre opens the active combatant's stat block full-screen", async () => {
@@ -263,18 +262,15 @@ describe("EncounterRunner", () => {
       expect(w.find(".runner-body-wrap").exists()).toBe(false);
     });
 
-    it("names the round once combat runs, and offers Roll and Start only before it", () => {
+    it("names the round once combat runs", () => {
       const pre = mountRunner();
       expect(pre.find("[data-testid=play-round-chip]").exists()).toBe(false);
-      expect(pre.findAll("button").some((b) => b.text().includes("Start Combat"))).toBe(true);
       pre.unmount();
 
       const store = useEncounterRunStore();
       store.started = true;
       store.round = 3;
-      const running = mountRunner();
-      expect(running.find("[data-testid=play-round-chip]").text()).toBe("Fighting · Round 3");
-      expect(running.findAll("button").some((b) => b.text().includes("Start Combat"))).toBe(false);
+      expect(mountRunner().find("[data-testid=play-round-chip]").text()).toBe("Fighting · Round 3");
     });
 
     it("Next turn passes the turn to the next combatant in initiative order", async () => {
@@ -333,38 +329,116 @@ describe("EncounterRunner", () => {
     expect(w.findAll("button").some((b) => b.text() === "Map")).toBe(false);
   });
 
-  // #1133 decision 7: the Explore screen's "Start it" lands here with ?live=1.
-  describe("arriving with ?live=1", () => {
-    it("goes live once, in the session it ensured, and drops the query", async () => {
-      h.query.value = { live: "1", keep: "x" };
+  // #1437: Start fight pressed elsewhere lands here with ?start=.
+  describe("arriving with ?start=", () => {
+    const store = () => useEncounterRunStore();
+    const initiativeOf = (id: string) => store().combatants.find((c) => c.instance_id === id)!.initiative;
+
+    beforeEach(() => {
+      store().encounterId = "enc1";
+      store().combatants = [hero(), { ...combatant("m"), initiative: null }];
+      // The server blanks the heroes' rolls when a lobby goes live.
+      h.lifecycle.mockImplementation(async () => {
+        store().combatants = store().combatants.map((c) => (c.type === "player" ? { ...c, initiative: null } : c));
+        return { effectFailures: [] };
+      });
+    });
+
+    async function arrive(query: Record<string, string>) {
+      h.query.value = query;
       mountRunner();
       await flushPromises();
+    }
+
+    it("goes live once and starts, leaving a hero to their player, and drops only its own query", async () => {
+      await arrive({ start: "players", share: "1", keep: "x" });
       expect(h.lifecycle).toHaveBeenCalledTimes(1);
       expect(h.lifecycle).toHaveBeenCalledWith({ type: "go_live", sessionId: "session-1" });
+      expect(store().started).toBe(true);
+      expect(initiativeOf("p")).toBeNull();
+      expect(initiativeOf("m")).toBe(14);
       expect(h.replace).toHaveBeenCalledWith({ query: { keep: "x" } });
     });
 
-    it("does not go live again when the fight already is, but still drops the query", async () => {
-      h.query.value = { live: "1" };
-      h.isLive.value = true;
-      mountRunner();
-      await flushPromises();
+    // Bug caught: rolling before going live, which the server then blanks.
+    it("rolls for a hero after going live, so the roll survives it", async () => {
+      store().combatants = [hero({ initiative: 3 })];
+      await arrive({ start: "dm", share: "1" });
+      expect(initiativeOf("p")).toBe(14);
+      expect(store().started).toBe(true);
+    });
+
+    it("starts an unshared fight without going live, with nobody left blank", async () => {
+      await arrive({ start: "dm" });
       expect(h.lifecycle).not.toHaveBeenCalled();
+      expect(initiativeOf("p")).toBe(14);
+      expect(store().started).toBe(true);
+    });
+
+    it("keeps what players rolled in a lobby that is already live", async () => {
+      h.isLive.value = true;
+      store().combatants = [hero({ initiative: 19 })];
+      await arrive({ start: "players", share: "1" });
+      expect(h.lifecycle).not.toHaveBeenCalled();
+      expect(initiativeOf("p")).toBe(19);
+      expect(store().started).toBe(true);
+    });
+
+    // Bug caught: a reload re-rolling, or going live on, a fight under way.
+    it("leaves a running fight alone, and still drops the query", async () => {
+      store().started = true;
+      store().round = 2;
+      await arrive({ start: "dm", share: "1" });
+      expect(h.lifecycle).not.toHaveBeenCalled();
+      expect(h.promptRoll).not.toHaveBeenCalled();
+      expect(store().round).toBe(2);
       expect(h.replace).toHaveBeenCalledWith({ query: {} });
     });
 
-    it("waits for the live row to be read before deciding", async () => {
-      h.query.value = { live: "1" };
-      h.loaded.value = false;
-      mountRunner();
-      await flushPromises();
+    it("does not start when going live fails, and says so", async () => {
+      h.lifecycle.mockRejectedValue(new Error("down"));
+      await arrive({ start: "dm", share: "1" });
+      expect(store().started).toBe(false);
+      expect(h.promptRoll).not.toHaveBeenCalled();
+      expect(h.toastError).toHaveBeenCalled();
+    });
+
+    it("does not start the fight that took over the store while going live", async () => {
+      h.lifecycle.mockImplementation(async () => {
+        store().encounterId = "another-fight";
+        return { effectFailures: [] };
+      });
+      await arrive({ start: "dm", share: "1" });
+      expect(store().started).toBe(false);
+      expect(h.promptRoll).not.toHaveBeenCalled();
+    });
+
+    // Bug caught: deciding before the row is read (or on the previous fight's row) and wiping a live lobby's rolls.
+    it.each([
+      ["not read yet", false, null],
+      ["still the last fight's", true, { encounter_id: "other", is_running: true }],
+    ])("waits while the live row is %s", async (_name, loaded, row) => {
+      h.loaded.value = loaded;
+      h.liveState.value = row;
+      await arrive({ start: "dm", share: "1" });
       expect(h.lifecycle).not.toHaveBeenCalled();
+      expect(store().started).toBe(false);
+
+      h.loaded.value = true;
+      h.liveState.value = null;
+      await flushPromises();
+      expect(store().started).toBe(true);
+    });
+
+    it("drops an intent it does not know without starting", async () => {
+      await arrive({ start: "everyone" });
+      expect(store().started).toBe(false);
+      expect(h.replace).toHaveBeenCalledWith({ query: {} });
     });
 
     it("does nothing without the query", async () => {
-      mountRunner();
-      await flushPromises();
-      expect(h.lifecycle).not.toHaveBeenCalled();
+      await arrive({});
+      expect(store().started).toBe(false);
       expect(h.replace).not.toHaveBeenCalled();
     });
   });

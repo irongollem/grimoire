@@ -14,6 +14,7 @@ import type { AppliedCondition } from "@/types/condition.types";
 import { holdsConcentration, type ConditionEndReason } from "@/rules/conditionDurations";
 import type { ActionLimit, EncounterTurnEvent } from "@/rules/encounterTurn";
 import { rollInitiativeValue, adoptedStatsFor } from "@/rules/encounterCombatLogic";
+import type { StartFightPref } from "@/lib/encounters/startFight";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
 import type { FightDeps } from "@/rules/fight/fightEvents";
@@ -319,8 +320,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   const rollingInitiative = ref(false);
 
   /** Rolls (or re-rolls) one combatant — the per-row button. Unlike
-   *  `rollAllInitiatives` this is an explicit request, so it does replace an
-   *  existing value. */
+   *  the roll at the start of a fight this is an explicit request, so it does
+   *  replace an existing value. */
   async function rollInitiative(instanceId: string) {
     const c = combatants.value.find((x) => x.instance_id === instanceId);
     if (!c || rollingInitiative.value) return;
@@ -333,36 +334,27 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     }
   }
 
-  /** Fills in everyone who doesn't have an initiative yet. Never overwrites a
-   *  value that's already there: a player's own roll, a monster the DM rolled
-   *  or typed by hand. Rolls sequentially because physical-dice mode prompts the
-   *  DM once per combatant; cancelling stops the run and leaves the rest blank
-   *  so the button can be pressed again to pick up where it left off.
-   *
-   *  Rolling is not starting: `started` is only set by `startCombat`, so the
-   *  lobby stays a lobby (round 0, re-roll buttons on every row) until the DM
-   *  says go. Returns whether everyone ended up with a value. */
-  async function rollAllInitiatives(): Promise<boolean> {
-    if (rollingInitiative.value) return false;
+  /** Fills in who has no initiative yet; with "players" rolling, the player characters stay blank for them.
+   *  Never overwrites a value that is there. Sequential, because physical-dice mode prompts the DM once per
+   *  combatant; cancelling a prompt leaves the rest blank. */
+  async function rollBlanks(heroes: StartFightPref["heroes"]): Promise<void> {
+    if (rollingInitiative.value) return;
     rollingInitiative.value = true;
+    const fight = encounterId.value;
     try {
       // Each rolled value is a command, which replaces `combatants.value` with a new array; this loop keeps walking the old one.
       for (const c of combatants.value) {
         if (c.initiative !== null) continue;
+        if (heroes === "players" && c.type === "player" && c.party_member_id) continue;
         const rolled = await rollOneInitiative(c);
-        if (rolled === null) return false;
+        // A prompt can be answered after another fight took over the store.
+        if (rolled === null || encounterId.value !== fight) return;
         dispatch({ type: "set_initiative", instanceId: c.instance_id, value: rolled });
       }
-      return true;
     } finally {
       rollingInitiative.value = false;
     }
   }
-
-  /** Player characters who have not rolled yet: the ones Start Combat asks about. */
-  const unrolledPlayers = computed(() =>
-    combatants.value.filter((c) => c.type === "player" && c.party_member_id && c.initiative === null),
-  );
 
   /** Instance ids sharing an initiative total with someone else. The comparator
    *  already orders a tie by modifier, so this only makes the tie visible: the
@@ -377,8 +369,11 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     return new Set([...byTotal.values()].filter((ids) => ids.length > 1).flat());
   });
 
-  async function startCombat() {
-    if (!started.value) await rollAllInitiatives();
+  /** Round 1. `heroes: "players"` leaves their blanks for them: a roll made later slots into the order. */
+  async function startCombat({ heroes = "dm" }: { heroes?: StartFightPref["heroes"] } = {}) {
+    const fight = encounterId.value;
+    if (!started.value) await rollBlanks(heroes);
+    if (encounterId.value !== fight) return;
     // Combat starts even if the DM cancelled a manual-entry prompt: anyone left
     // without a value sorts to the end of the order and can be typed in there.
     dispatch({ type: "start_combat" });
@@ -718,8 +713,6 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     setRuleset,
     reshuffleInitiative,
     rollInitiative,
-    rollAllInitiatives,
-    unrolledPlayers,
     tiedInstanceIds,
     setInitiativeRoller,
     startCombat,

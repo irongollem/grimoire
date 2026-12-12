@@ -187,8 +187,8 @@ export function ingestPartyRow(
   }
 
   // Ingest player-rolled initiative (#504). Only apply a fresh non-null value
-  // that differs: this keeps the player's own roll and lets "Roll Initiative"
-  // skip anyone who already rolled. Only while live: a row read before the
+  // that differs: this keeps the player's own roll, and the DM's roll for the blanks
+  // skips anyone who already rolled. Only while live: a row read before the
   // lobby opens still carries last session's roll, and the runner blanks it as
   // the lobby opens.
   // Remembered whether live or not, so a roll read before the lobby opened is not mistaken for news when the lobby's own

@@ -20,26 +20,14 @@
     >
       Fighting · Round {{ store.round }}
     </span>
-    <template v-else>
-      <AppButton
-        v-if="!store.started"
-        variant="primary"
-        size="sm"
-        :icon="IconDiceRoll"
-        label="Roll Initiative"
-        tooltip="Roll initiative for everyone who hasn't rolled yet"
-        :disabled="store.rollingInitiative"
-        @click="emit('roll-initiative')"
-      />
-      <AppButton
-        variant="live"
-        size="sm"
-        :icon="IconEncounter"
-        label="Start Combat"
-        :disabled="store.rollingInitiative"
-        @click="emit('start-combat')"
-      />
-    </template>
+    <StartFightButton
+      v-else
+      :encounter-id="encounterId"
+      :encounter-name="store.encounterName"
+      size="sm"
+      :already-live="isLive"
+      @start="emit('start', $event)"
+    />
 
     <ManualHelpLink page="encounter-runner" />
 
@@ -121,13 +109,15 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
-import { IconChevronLeft, IconChevronRight, IconDiceRoll, IconEncounter, IconFlag, IconLive, IconMonitor, IconTool } from "@/lib/icons";
+import { IconChevronLeft, IconChevronRight, IconFlag, IconLive, IconMonitor, IconTool } from "@/lib/icons";
 import { useEncounterSite } from "@/composables/locations/useEncounterSite";
 import { exploreRoute } from "@/lib/locations/placeRoute";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useAppUiStore } from "@/stores/ui/app";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import TurnTimer from "../TurnTimer.vue";
+import StartFightButton from "../StartFightButton.vue";
+import type { StartPlan } from "@/lib/encounters/startFight";
 import PlayViewMenu from "./PlayViewMenu.vue";
 import type { PlayViewState } from "./playTypes";
 
@@ -149,8 +139,7 @@ const { encounterId, isLive, goingLive, canGoLive, canGenerate, turnTimerSeconds
 
 const view = defineModel<PlayViewState>("view", { required: true });
 const emit = defineEmits<{
-  "roll-initiative": [];
-  "start-combat": [];
+  start: [plan: StartPlan];
   "go-live": [];
   "table-screen": [];
   "reset-view": [];

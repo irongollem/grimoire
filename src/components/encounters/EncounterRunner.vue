@@ -15,7 +15,6 @@
       @go-live="handleGoLive"
       @table-screen="openTableScreen"
       @generate="openGenerator"
-      @roll-initiative="handleRollInitiative"
       @abandon="handleAbandon"
       @end-combat="handleEndCombat"
     />
@@ -35,8 +34,7 @@
       :turn-timer-seconds="turnTimerSeconds"
       :turn-reset-key="turnResetKey"
       :party-members="partyMembers ?? []"
-      @roll-initiative="handleRollInitiative"
-      @start-combat="handleStartCombat"
+      @start="startFight"
       @go-live="handleGoLive"
       @table-screen="openTableScreen"
       @generate="openGenerator"
@@ -85,24 +83,13 @@
       <div class="top-right">
         <span class="encounter-name">{{ store.encounterName }}</span>
         <ManualHelpLink page="encounter-runner" />
-        <AppButton
-          v-if="!store.started"
-          variant="primary"
-          size="sm"
-          :icon="IconDiceRoll"
-          label="Roll Initiative"
-          tooltip="Roll initiative for everyone who hasn't rolled yet"
-          :disabled="store.rollingInitiative"
-          @click="handleRollInitiative"
-        />
-        <AppButton
+        <StartFightButton
           v-if="store.round === 0"
-          variant="live"
+          :encounter-id="encounterId"
+          :encounter-name="store.encounterName"
           size="sm"
-          :icon="IconEncounter"
-          label="Start Combat"
-          :disabled="store.rollingInitiative"
-          @click="handleStartCombat"
+          :already-live="isLive"
+          @start="startFight"
         />
         <!-- While live this button stops it, so its name says so: "● Live"
              alone named the state and hid the action. `go-live-btn` and
@@ -169,8 +156,9 @@
         <RunnerCombatantList :selected-id="selectedId" @select="selectedId = $event" />
       </div>
       <RunnerTurnBar
-        @roll-initiative="handleRollInitiative"
-        @start-combat="handleStartCombat"
+        :encounter-id="encounterId"
+        :is-live="isLive"
+        @start="startFight"
         @prev="store.prevTurn()"
         @next="store.nextTurn()"
         @open-active="openActiveCombatant"
@@ -253,7 +241,7 @@ import { wholePartyAudience } from "@/lib/reveal";
 const { confirm } = useConfirm();
 import { ref, computed, watch, onUnmounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { IconChevronLeft, IconChevronRight, IconDiceRoll, IconDungeon, IconEncounter, IconFlag, IconLive, IconMap } from '@/lib/icons';
+import { IconChevronLeft, IconChevronRight, IconDungeon, IconFlag, IconLive, IconMap } from '@/lib/icons';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import ManualHelpLink from '@/components/common/ManualHelpLink.vue';
 import { useEncounter } from "@/composables/encounters/useEncounters";
@@ -307,6 +295,8 @@ import { useIsMobile } from "@/composables/useBreakpoint";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import RunnerSpawnPanel from "./RunnerSpawnPanel.vue";
 import TurnTimer from "./TurnTimer.vue";
+import StartFightButton from "./StartFightButton.vue";
+import { readStartQuery, type StartPlan } from "@/lib/encounters/startFight";
 
 const store = useEncounterRunStore();
 const router = useRouter();
@@ -319,7 +309,12 @@ const fightSite = useEncounterSite(encounterId);
 const campaign = useCampaignStore();
 const appUi = useAppUiStore();
 const toast = useToast();
-const { isLive, liveStateLoaded } = useEncounterLive(encounterId.value);
+const { isLive, liveState, liveStateLoaded } = useEncounterLive(encounterId.value);
+// The loaded flag and the row are shared by every screen, so right after switching fights they can still describe
+// the last one. Going live on a lobby that already is live wipes the players' rolls, so it waits for this.
+const liveRowRead = computed(
+  () => liveStateLoaded.value && (liveState.value === null || liveState.value.encounter_id === mountedFor),
+);
 const goingLive = ref(false);
 
 // Every change to the fight goes to the server as a command (`store.dispatch`, queued behind what the screen
@@ -472,13 +467,9 @@ const { turnTimerSeconds, turnResetKey } = useTurnTimerConfig(
   computed(() => store.activeCombatant?.instance_id),
 );
 
-function handleRollInitiative() {
-  void store.rollAllInitiatives();
-}
-
 // ── Themed audio ─────────────────────────────────────────────────────────────
 //
-// Fired on Start Combat rather than Go Live: Go Live is about the player
+// Fired on Start fight rather than Go Live: Go Live is about the player
 // portal, and most tables running this are in one room. The music should come
 // up when the fight starts, whether or not anyone is watching remotely.
 //
@@ -504,55 +495,65 @@ function releaseEncounterAudio() {
   releaseAudioTheme(audioSourceId.value);
 }
 
-/**
- * Start Combat in the lobby. Players roll their own initiative on their phones,
- * so some may not have yet: ask once, then fill in everyone still blank (monsters
- * too) and go. `startCombat` never overwrites a roll that exists. Cancelling is
- * "wait", and the lobby stays open for them.
- */
-async function handleStartCombat() {
-  if (store.rollingInitiative) return;
-  const waiting = store.unrolledPlayers;
-  if (waiting.length > 0) {
-    const names = waiting.map((c) => c.name).join(", ");
-    const who = waiting.length === 1 ? "1 player hasn't" : `${waiting.length} players haven't`;
-    const go = await confirm(
-      `${who} rolled: ${names}. Roll for them and start now, or cancel to wait for them.`,
-      { title: "Not everyone has rolled", confirmLabel: "Roll for them", danger: false },
-    );
-    if (!go) return;
-    // The answer can come after the fight was ended or another one opened: start only the fight that was asked about.
-    if (store.encounterId !== mountedFor) return;
+let starting = false;
+
+/** Start fight: share it if the plan says so, then roll what the DM rolls and begin round 1. */
+async function startFight(plan: StartPlan) {
+  if (starting || goingLive.value || store.started || store.rollingInitiative) return;
+  starting = true;
+  try {
+    if (plan.share) {
+      if (!liveRowRead.value) {
+        toast.error("Still checking whether this fight is live. Try again in a moment.");
+        return;
+      }
+      // Never twice: go_live on a live lobby blanks what the players have rolled.
+      if (!isLive.value && !(await goLive())) return;
+      // The wait may have outlasted this fight in the store.
+      if (store.encounterId !== mountedFor) return;
+    }
+    await store.startCombat({ heroes: plan.heroes });
+    if (store.encounterId === mountedFor) requestEncounterAudio();
+  } finally {
+    starting = false;
   }
-  await store.startCombat();
-  requestEncounterAudio();
 }
 
 async function handleGoLive() {
-  if (isLive.value) {
-    // Stops showing the fight to the players; the fight itself goes on.
-    try {
-      await fight.lifecycle({ type: "go_private" });
-    } catch (error) {
-      toast.error(toast.fromError(error, "Couldn't stop sharing with players."));
-    }
+  if (!isLive.value) {
+    await goLive();
     return;
   }
+  // Stops showing the fight to the players; the fight itself goes on.
+  try {
+    await fight.lifecycle({ type: "go_private" });
+  } catch (error) {
+    toast.error(toast.fromError(error, "Couldn't stop sharing with players."));
+  }
+}
+
+/** Shares the fight with the players. False when it did not go live; the DM has been told why. */
+async function goLive(): Promise<boolean> {
   const campaignId = campaign.activeCampaignId;
-  if (!campaignId) return;
+  if (!campaignId) return false;
   goingLive.value = true;
   try {
-    // Combat runs *inside* a session, so going live starts one if the DM has not (unnumbered; the DM can
-    // number it from the log). `session_id` is that `campaign_sessions` row, which is what makes "what did we
-    // play on Thursday" answerable from one column. See #758. The server stops the campaign's other live
-    // fight and, in the lobby, blanks last session's rolls so the only initiative a fight ever takes was made for it.
-    const session = await ensureCampaignSession(campaignId);
-    await fight.lifecycle({ type: "go_live", sessionId: session.id });
-    // Going live starts the session when there isn't one, because a DM hitting
-    // Run is at the table. Said out loud rather than done quietly: the session
-    // is what makes NPC reveals announce themselves to players, and that is not
-    // a thing to switch on behind someone's back. See #758.
-    if (session.started) toast.info("Session started. Reveals now announce to your players.");
+    try {
+      // Combat runs *inside* a session, so going live starts one if the DM has not (unnumbered; the DM can
+      // number it from the log). `session_id` is that `campaign_sessions` row, which is what makes "what did we
+      // play on Thursday" answerable from one column. See #758. The server stops the campaign's other live
+      // fight and, in the lobby, blanks last session's rolls so the only initiative a fight ever takes was made for it.
+      const session = await ensureCampaignSession(campaignId);
+      await fight.lifecycle({ type: "go_live", sessionId: session.id });
+      // Going live starts the session when there isn't one, because a DM hitting
+      // Run is at the table. Said out loud rather than done quietly: the session
+      // is what makes NPC reveals announce themselves to players, and that is not
+      // a thing to switch on behind someone's back. See #758.
+      if (session.started) toast.info("Session started. Reveals now announce to your players.");
+    } catch (error) {
+      toast.error(toast.fromError(error, "Couldn't go live."));
+      return false;
+    }
 
     // Auto-discover only revealed monsters when going live — hidden/unseen
     // combatants haven't been seen by players yet.
@@ -563,10 +564,13 @@ async function handleGoLive() {
     );
     if (monsterIds.size > 0) {
       const monstersToDiscover = store.availableMonsters.filter((m) => monsterIds.has(m.id));
-      await autoDiscover({ monsters: monstersToDiscover, audience: wholePartyAudience() });
+      try {
+        await autoDiscover({ monsters: monstersToDiscover, audience: wholePartyAudience() });
+      } catch (error) {
+        toast.error(toast.fromError(error, "The fight is live, but its monsters weren't added to the players' bestiary."));
+      }
     }
-  } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't go live."));
+    return true;
   } finally {
     goingLive.value = false;
   }
@@ -642,18 +646,21 @@ onUnmounted(() => {
   releaseEncounterAudio();
 });
 
-// The Explore screen's "Start it" arrives with ?live=1 (#1133 decision 7): go live once the live row has been read,
-// (declared after the party sync it uses, since an immediate watch runs at once) through the same handler as the button (which also ensures a session), then drop the query so a reload does not retry.
-let liveIntentHandled = false;
+// Start fight pressed elsewhere arrives as ?start= (#1437): run it once the live row and the party are read (the
+// DM's roll for a hero reads their sheet). The query goes first, so neither a reload nor a slow dice prompt leaves
+// it behind. Declared after what it uses, since an immediate watch runs at once.
+let startIntentHandled = false;
 watch(
-  [() => route.query.live, liveStateLoaded],
-  async ([intent, loaded]) => {
-    if (intent !== "1" || !loaded || liveIntentHandled) return;
-    liveIntentHandled = true;
-    if (!isLive.value) await handleGoLive();
+  [() => route.query.start, liveRowRead, () => partyMembers.value !== undefined],
+  async ([intent, liveRead, partyRead]) => {
+    if (intent === undefined || !liveRead || !partyRead || startIntentHandled) return;
+    startIntentHandled = true;
+    const plan = readStartQuery(route.query);
     const rest = { ...route.query };
-    delete rest.live;
+    delete rest.start;
+    delete rest.share;
     await router.replace({ query: rest });
+    if (plan && store.encounterId === mountedFor) await startFight(plan);
   },
   { immediate: true },
 );

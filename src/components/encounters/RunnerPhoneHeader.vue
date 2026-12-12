@@ -86,7 +86,6 @@ const emit = defineEmits<{
   tools: [];
   "go-live": [];
   "table-screen": [];
-  "roll-initiative": [];
   generate: [mode: ComplicationMode];
   abandon: [];
   "end-combat": [];
@@ -112,7 +111,6 @@ const menuItems = computed<OverflowMenuEntry[]>(() => {
       label: "Open table screen in a new window",
     });
   }
-  if (!store.started) items.push({ key: "roll-initiative", label: "Roll initiative for everyone left", disabled: store.rollingInitiative });
   if (canGenerate) {
     items.push({ key: "generate-complication", label: "Generate a complication" });
     items.push({ key: "generate-reinforcements", label: "Generate reinforcements" });
@@ -127,7 +125,6 @@ function onSelect(key: string) {
   if (key === "manual") void router.push(manualPageRoute("encounter-runner"));
   else if (key === "go-live") emit("go-live");
   else if (key === "table-screen") emit("table-screen");
-  else if (key === "roll-initiative") emit("roll-initiative");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");
   else if (key === "abandon") emit("abandon");

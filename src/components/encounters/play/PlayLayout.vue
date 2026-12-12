@@ -10,8 +10,7 @@
         :can-generate="canGenerate"
         :turn-timer-seconds="turnTimerSeconds"
         :turn-reset-key="turnResetKey"
-        @roll-initiative="emit('roll-initiative')"
-        @start-combat="emit('start-combat')"
+        @start="emit('start', $event)"
         @go-live="emit('go-live')"
         @table-screen="emit('table-screen')"
         @reset-view="map?.resetView()"
@@ -106,6 +105,7 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronLeft } from "@/lib/icons";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
+import type { StartPlan } from "@/lib/encounters/startFight";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import RunnerDueConditions from "../RunnerDueConditions.vue";
@@ -141,8 +141,7 @@ const selectedTrapId = defineModel<string | null>("selectedTrapId", { required: 
 const toolsOpen = defineModel<boolean>("toolsOpen", { required: true });
 
 const emit = defineEmits<{
-  "roll-initiative": [];
-  "start-combat": [];
+  start: [plan: StartPlan];
   "go-live": [];
   "table-screen": [];
   generate: [mode: ComplicationMode];

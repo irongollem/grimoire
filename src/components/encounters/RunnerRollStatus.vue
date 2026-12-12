@@ -1,6 +1,6 @@
 <template>
-  <!-- Lobby only: which players have rolled their own initiative. Players roll
-       on their phones while the DM waits, so the runner has to say who is still
+  <!-- Which players have rolled their own initiative. Players roll on their phones,
+       in the lobby or after round 1 has begun, so the runner has to say who is still
        out. The DM can still type or roll for anyone in the INIT field beside it. -->
   <span v-if="visible" class="roll-status" :class="rolled ? 'is-rolled' : 'is-waiting'">
     <span class="roll-chip">{{ rolled ? `Rolled ${combatant.initiative}` : "Waiting for roll" }}</span>
@@ -20,17 +20,18 @@ const { combatant } = defineProps<{ combatant: RunCombatant }>();
 const store = useEncounterRunStore();
 const { data: party } = useParty();
 
-// The lobby is round 0 of an encounter that is live: before going live nobody
-// can roll, so "waiting" would be a claim about players who haven't been asked.
-const lobbyOpen = computed(
-  () =>
-    store.round === 0 &&
-    liveState.value?.is_running === true &&
-    liveState.value.encounter_id === store.encounterId,
+// Before going live nobody can roll, so "waiting" would be a claim about players who haven't been asked.
+const live = computed(
+  () => liveState.value?.is_running === true && liveState.value.encounter_id === store.encounterId,
 );
 
+// The lobby names who has rolled and who has not; once round 1 is on, only who is still out.
 const visible = computed(
-  () => lobbyOpen.value && combatant.type === "player" && !!combatant.party_member_id,
+  () =>
+    live.value &&
+    combatant.type === "player" &&
+    !!combatant.party_member_id &&
+    (store.round === 0 || combatant.initiative === null),
 );
 const rolled = computed(() => combatant.initiative !== null);
 const playerName = computed(
