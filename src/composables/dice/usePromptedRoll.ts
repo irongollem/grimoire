@@ -1,6 +1,6 @@
 import { ref } from "vue";
 import { activeDiceRules } from "@/systems/registry";
-import { ALL_DICE } from "@/lib/dice/dice";
+import { ALL_DICE, rollDie } from "@/lib/dice/dice";
 import { NORMAL_ROLL, type RollModeKey, type RollOffer, type RolledFaces } from "@/lib/dice/diceRules";
 import { parseBonusDice } from "@/lib/dice/bonusDice";
 import { applyDieRules, type DieRule } from "@/lib/dice/dieRules";
@@ -13,7 +13,7 @@ import { useDicePrefs } from "@/composables/dice/useDicePrefs";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { restorePickedMode, takePickedMode } from "@/composables/dice/useNextRollMode";
-import { claimNextRollEffects } from "@/composables/party/useNextRollEffects";
+import { claimOneShots } from "@/composables/party/useNextRollEffects";
 import { toast } from "@/lib/toast";
 import type { RollPromptArgs } from "@/rules/rollPrompt";
 
@@ -42,8 +42,12 @@ export interface PromptedRollArgs {
    * silent is about the chat (a death save, a craft), not about who decides.
    */
   offers?: readonly RollOffer[];
-  /** Why the roll is as it is ("Disadvantage: Poisoned"): shown while a prompt is open. Never sent to chat or stored: a DM's reason could tell players something. */
+  /** Why the roll is as it is ("Disadvantage: Poisoned"): shown while a prompt is open. Only the lines in `modeReasons` (and the ones the roll adds itself) reach the result. */
   reasons?: readonly string[];
+  /** The lines that decided the d20's mode ("Disadvantage: Exhaustion 1"), a subset of `reasons`. The roll stores these on its result, plus the rulings it won and the player's own pick. */
+  modeReasons?: readonly string[];
+  /** A roll the character makes (every roll built by `rolls.args`): it is the one that takes the player's pick. A bestiary roll, the dice tray and chat dice are not. */
+  ownRoll?: true;
   /** Dice rolled beside the pool and added with their sign: "1d4", "-1d4". */
   bonusDice?: readonly string[];
   /**
@@ -101,29 +105,33 @@ export function answerRollPrompt(answer: PromptAnswer | null): void {
   p.resolve(answer);
 }
 
-/** Keeps only as many faces per die as the plan's mode asks for (the first ones). */
-function trimFaces(rules: ReturnType<typeof activeDiceRules>, counts: PromptedRollArgs["counts"], faces: RolledFaces, mode: RollModeKey): RolledFaces {
-  return Object.fromEntries(
-    Object.entries(faces).map(([sides, list]) => [sides, list.slice(0, rules.facesNeeded(Number(sides) as DieSize, counts[Number(sides) as DieSize] ?? 0, mode))]),
-  );
-}
-
 /**
- * Claims each ruling on the server, one call per character, and returns the ones this roll won. A failed claim (offline, refused)
- * returns none: the roll is made without the rulings, which stay waiting, and the player is told.
+ * Makes typed faces fit the roll now decided: keeps the typed ones in order, drops any the roll no longer needs, and throws
+ * the ones it now needs and the player never typed (a ruling shown in the prompt was lost, and the roll is still advantage by
+ * a feature: the prompt asked for one die, the roll needs two). `rolled` is the size of the first die thrown for the player.
  */
-async function claimOneShots(oneShots: NonNullable<PromptedRollArgs["oneShots"]>): Promise<NonNullable<PromptedRollArgs["oneShots"]>> {
-  const byMember = new Map<string, string[]>();
-  for (const o of oneShots) byMember.set(o.claim.member, [...(byMember.get(o.claim.member) ?? []), o.claim.effect]);
-  try {
-    const won = new Set<string>();
-    for (const [member, effects] of byMember) for (const id of await claimNextRollEffects(member, effects)) won.add(id);
-    return oneShots.filter((o) => won.has(o.claim.effect));
-  } catch (e) {
-    reportHandledError(e instanceof Error ? e : new Error("Claiming a ruling for the next roll failed"), "promptRoll");
-    toast.info("The roll was made without your DM's ruling; it is still waiting.");
-    return [];
+export function fitFaces(
+  rules: ReturnType<typeof activeDiceRules>,
+  counts: PromptedRollArgs["counts"],
+  plan: Pick<RollPlan, "mode">,
+  faces: RolledFaces,
+  throwDie: (sides: number) => number,
+): { faces: RolledFaces; rolled: DieSize | null } {
+  let rolled: DieSize | null = null;
+  const fitted: RolledFaces = {};
+  for (const sides of ALL_DICE) {
+    const n = counts[sides] ?? 0;
+    if (n <= 0) continue;
+    const typed = faces[sides];
+    const need = rules.facesNeeded(sides, n, plan.mode);
+    const list = (typed ?? []).slice(0, need);
+    while (list.length < need) {
+      list.push(throwDie(sides));
+      rolled ??= sides;
+    }
+    fitted[sides] = list;
   }
+  return { faces: fitted, rolled };
 }
 
 export function usePromptedRoll() {
@@ -138,7 +146,8 @@ export function usePromptedRoll() {
     // anyone makes for the player (5e: a d20), whichever button made it. Damage
     // and internal rolls never take it.
     const poolTakesOption = ALL_DICE.some((sides) => (args.counts[sides] ?? 0) > 0 && rules.optionAppliesTo(sides));
-    const takesPick = poolTakesOption && !args.silent && !args.isDamage;
+    // Only a roll the character makes takes it (silent or not: a death save and a craft are theirs), never a bestiary roll or the dice tray.
+    const takesPick = poolTakesOption && !args.isDamage && args.ownRoll === true;
     // A ruling for the next roll is taken only by a roll it applies to: a d20 that is not damage.
     const oneShots = poolTakesOption && !args.isDamage ? (args.oneShots ?? []) : [];
     // The dice mode is read once, here: the prompt is shown with it and the roll is scored by it, so a preference
@@ -208,27 +217,49 @@ export function usePromptedRoll() {
       });
       if (answer === null) return null;
     }
+    // An answer without faces is refused before anything is claimed: a ruling is spent only by a roll that can be made.
+    if (physical && !answer.faces) throw new Error("A physical roll was answered without faces");
     // Only now, with the prompt answered, does the roll take what it was promised: a cancelled prompt claims nothing.
+    let rolledForPlayer: DieSize | null = null;
     if (oneShots.length > 0) {
       claimed = await claimOneShots(oneShots);
       if (claimed.length < oneShots.length) {
         basis.modes = [...sources, ...claimed.map((o) => o.mode)];
-        // The faces typed were asked for the plan that held the lost ruling; the first die stands (the rest were for the extra die).
-        if (answer.faces) answer = { ...answer, faces: trimFaces(rules, args.counts, answer.faces, planRoll(rules, basis, offers, answer.accepted).mode) };
+        if (answer.faces) {
+          // The faces typed were asked for the plan that held the lost ruling. The roll now needs fewer (the extra die is dropped) or,
+          // when a feature's advantage is no longer cancelled by the ruling, more (the missing die is thrown for the player).
+          const fitted = fitFaces(rules, args.counts, planRoll(rules, basis, offers, answer.accepted), answer.faces, rollDie);
+          answer = { ...answer, faces: fitted.faces };
+          rolledForPlayer = fitted.rolled;
+        }
       }
+    }
+    if (rolledForPlayer !== null) {
+      toast.info(`Your DM's ruling was already spent, so Grimoire rolled the missing d${rolledForPlayer} for you.`);
     }
     if (physical || offers.length > 0 || claimed.length < oneShots.length) {
       plan = planRoll(rules, basis, offers, answer.accepted);
       for (const term of plan.unreadable) reportHandledError(new Error(`Offer dice term left out of a roll: "${term}"`), "promptRoll");
     }
+    // What decided the d20's mode, built after the claim so a ruling this roll lost is not on the card.
+    const optionLabel = (key: RollModeKey): string => rules.options.find((o) => o.key === key)?.label ?? key;
+    const modeLines = [
+      ...(args.modeReasons ?? []),
+      ...claimed.map((o) => o.reason),
+      ...(picked === NORMAL_ROLL ? [] : [`${optionLabel(picked)}: the player's choice`]),
+      ...offers.filter((o) => o.mode !== undefined && answer.accepted.includes(o.id)).map((o) => o.label),
+    ].filter((line, i, all) => all.indexOf(line) === i);
     // Only a roll with an option in play is re-tagged, so a caller's own label stays untouched otherwise.
     const label = plan.mode !== NORMAL_ROLL || sources.some((m) => m !== NORMAL_ROLL) ? rules.tagLabel(args.label, plan.mode, args.counts) : args.label;
 
     if (physical) {
-      if (!answer.faces) throw new Error("A physical roll was answered without faces");
-      // A physical roll is scored by the same rules as a digital one.
+      const typed = answer.faces;
+      if (!typed) throw new Error("A physical roll was answered without faces");
+      // A physical roll is scored by the same rules as a digital one: the die rules (the floor on a face) apply to the faces typed in,
+      // and what is kept is what stands after them, as a digital roll keeps it.
+      const standing = applyDieRules(typed, args.dieRules ?? [], null).faces;
       result = {
-        ...rules.score(args.counts, plan.modifier, plan.mode, applyDieRules(answer.faces, args.dieRules ?? [], null).faces, {
+        ...rules.score(args.counts, plan.modifier, plan.mode, standing, {
           bonus: plan.bonus,
           bonusFaces: answer.bonusFaces,
           floor: plan.floor,
@@ -236,10 +267,10 @@ export function usePromptedRoll() {
         }),
         manual: true,
       };
-      // What the player typed, kept so the roll can be scored again (a correction, #1437 t11).
+      // What stands, kept so the roll can be scored again (a correction, #1437 t11).
       result.thrown = {
         counts: { ...args.counts },
-        faces: answer.faces,
+        faces: standing,
         modes: [...plan.modes],
         ...(plan.bonus.length > 0 ? { bonus: [...plan.bonus], bonusFaces: answer.bonusFaces ?? [] } : {}),
         floor: plan.floor,
@@ -261,6 +292,7 @@ export function usePromptedRoll() {
     }
 
     if (label) result.label = label;
+    if (modeLines.length > 0) result.reasons = modeLines;
     if (args.isDamage) result.isDamage = true;
     if (!args.silent) {
       // The roll happened whether or not the table hears of it, so a failed

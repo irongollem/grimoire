@@ -76,7 +76,7 @@ export interface RollOption {
  */
 export type Thrown = {
   counts: Partial<Record<DieSize, number>>;
-  /** The faces that stand, in throw order (before a floor lifts one; after a die rule's rerolls). */
+  /** The natural faces after die rules (rerolls and minimum face), before a floor, in throw order. */
   faces: RolledFaces;
   /** Every source's option, undecided; the rules combine them. */
   modes: RollModeKey[];

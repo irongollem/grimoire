@@ -22,7 +22,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 
 /** What a d20 roll hands to `promptRoll`, besides its counts, label and the rest: everything the answer decided, undecided. */
-export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "oneShots" | "reasons" | "offers" | "bonusDice" | "floor">;
+export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "oneShots" | "reasons" | "modeReasons" | "ownRoll" | "offers" | "bonusDice" | "floor">;
 
 /**
  * Every d20 a character rolls, answered by the one rule engine (#911 wave 4). Built once per character by
@@ -198,6 +198,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         modifier: base + answer.bonus,
         ...prompt,
         modes: override === null ? prompt.modes : [...prompt.modes, override],
+        modeReasons: override === null ? prompt.modeReasons : [...prompt.modeReasons, pickLine(override)],
       };
     },
   };
@@ -243,7 +244,15 @@ export function weaponAttackFacts(ranged: boolean): AttackFacts {
   return { delivery: ranged ? "ranged" : "melee", with: "weapon", weapon: ranged ? "ranged" : "melee" };
 }
 
-/** A spell attack's arguments for a caster the party list does not hold: no conditions or features to judge, so only Innate Sorcery and the player's pick are modes. */
-export function spellAttackArgsWithoutCaster(bonus: number, override: RollMode | null, innateAdvantage: boolean): Pick<RollArgs, "modifier" | "modes"> {
-  return { modifier: bonus, modes: [...(innateAdvantage ? (["advantage"] as const) : []), ...(override === null ? [] : [override])] };
+/** The line a roll option the player picked by hand gives the card. */
+const pickLine = (mode: RollMode): string => `${mode === "advantage" ? "Advantage" : "Disadvantage"}: the player's choice`;
+
+/** A spell attack's arguments for a caster the party list does not hold: no conditions or features to judge, so only Innate Sorcery and the player's pick are modes. It is still a character's own roll, so it takes the pick. */
+export function spellAttackArgsWithoutCaster(bonus: number, override: RollMode | null, innateAdvantage: boolean): Pick<RollArgs, "modifier" | "modes" | "modeReasons" | "ownRoll"> {
+  return {
+    modifier: bonus,
+    modes: [...(innateAdvantage ? (["advantage"] as const) : []), ...(override === null ? [] : [override])],
+    modeReasons: [...(innateAdvantage ? ["Advantage: Innate Sorcery"] : []), ...(override === null ? [] : [pickLine(override)])],
+    ownRoll: true,
+  };
 }

@@ -68,6 +68,8 @@ export interface RollResult {
   isDamage?: boolean;
   /** What was thrown, so the roll can be scored again (see `Thrown`); set by `rollWithRules`. */
   thrown?: Thrown;
+  /** The lines that decided the d20's mode ("Disadvantage: Exhaustion 1", "Advantage: DM's ruling (High ground)"), as the card shows them. Plain strings; absent when nothing decided it. */
+  reasons?: string[];
 }
 
 export const ALL_DICE: DieSize[] = [4, 6, 8, 10, 12, 20, 100];

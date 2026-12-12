@@ -6,7 +6,8 @@ import { NORMAL_ROLL, type DiceRules, type RolledFaces, type RollModeKey, type T
  * Scoring a thrown roll again under another roll option (#1437 t11): a DM
  * corrects an advantage the table forgot. Neutral: the system's `DiceRules`
  * decides what an option does. `applies` is a roll option key, or `NORMAL_ROLL`
- * for a straight roll. Dice are append-only: faces already thrown stay in
+ * for a straight roll. Die rules (rerolls, minimum face) are damage-only and a damage roll is never corrected, so a rescore never
+ * meets one: `thrown.faces` already holds what stood after them. Dice are append-only: faces already thrown stay in
  * `thrown.faces` whatever a rescore reads of them.
  */
 

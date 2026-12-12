@@ -57,8 +57,14 @@ describe("attack facts", () => {
 describe("spellAttackArgsWithoutCaster", () => {
   it("keeps Innate Sorcery and the player's pick as undecided modes, with the bare bonus", () => {
     // Bug caught: a caster missing from the party list rolled with the pick dropped or Innate Sorcery forgotten.
-    expect(spellAttackArgsWithoutCaster(7, "disadvantage", true)).toEqual({ modifier: 7, modes: ["advantage", "disadvantage"] });
-    expect(spellAttackArgsWithoutCaster(7, null, false)).toEqual({ modifier: 7, modes: [] });
+    expect(spellAttackArgsWithoutCaster(7, "disadvantage", true)).toEqual({
+      modifier: 7,
+      modes: ["advantage", "disadvantage"],
+      modeReasons: ["Advantage: Innate Sorcery", "Disadvantage: the player's choice"],
+      // Bug caught: a hand-built character roll without ownRoll left the player's pick unspent on a roll that is theirs.
+      ownRoll: true,
+    });
+    expect(spellAttackArgsWithoutCaster(7, null, false)).toEqual({ modifier: 7, modes: [], modeReasons: [], ownRoll: true });
   });
 });
 

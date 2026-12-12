@@ -144,4 +144,45 @@ describe("promptRoll with a DM's ruling for the next roll (#1437 t11)", () => {
     await usePromptedRoll().promptRoll({ counts: { 6: 2 }, modifier: 0, label: "Fireball", oneShots: [RULING] });
     expect(claims()).toHaveLength(0);
   });
+
+  const DISADV_RULING = { mode: "disadvantage" as const, reason: "Disadvantage: DM's ruling (Fog)", claim: { member: "m1", effect: "e1" } };
+
+  // PHB (Advantage and Disadvantage): advantage and disadvantage cancel, one against any number. A feature's advantage was cancelled in the
+  // prompt by a ruling's disadvantage, so one face was asked for; the ruling is spent, so the roll is advantage and needs a second face.
+  // Bug caught: the faces were only ever trimmed, so a roll that now needed two scored on the one die typed, or threw.
+  it("a lost claim that uncancels a feature's advantage throws the missing face, keeping the typed one first", async () => {
+    serverHolds();
+    useDicePrefs().setDiceMode("physical");
+    const { promptRoll, pending, answerRollPrompt } = usePromptedRoll();
+    const promise = promptRoll({ ...D20, modes: ["advantage"], oneShots: [DISADV_RULING] });
+    expect(pending.value?.basis.modes).toEqual(expect.arrayContaining(["advantage", "disadvantage"]));
+    queue(0.99);
+    answerRollPrompt({ accepted: [], faces: { 20: [7] } });
+    const r = await promise;
+    expect(r?.breakdown.map((d) => d.val)).toEqual([20, 7]);
+    expect(r?.total).toBe(20);
+    expect(r?.thrown?.faces).toEqual({ 20: [7, 20] });
+    expect(toast.toasts.value.map((t) => t.message)).toEqual(["Your DM's ruling was already spent, so Grimoire rolled the missing d20 for you."]);
+  });
+
+  // Bug caught: the faces check sat below the claim, so an answer without faces spent the ruling and then threw.
+  it("an answer without faces claims nothing", async () => {
+    serverHolds("e1");
+    useDicePrefs().setDiceMode("physical");
+    const { promptRoll, answerRollPrompt } = usePromptedRoll();
+    const promise = promptRoll({ ...D20, oneShots: [RULING] });
+    answerRollPrompt({ accepted: [] });
+    await expect(promise).rejects.toThrow("without faces");
+    expect(claims()).toHaveLength(0);
+  });
+
+  // Bug caught: the lines were built before the claim, so a ruling another tab spent was still on the card as the reason.
+  it("the result's reasons hold the rulings this roll won, and not one it lost", async () => {
+    serverHolds("e1");
+    queue(0, 0.99);
+    const won = { ...RULING, reason: "Advantage: DM's ruling (High ground)" };
+    const lost = { mode: "advantage" as const, reason: "Advantage: DM's ruling (Spent elsewhere)", claim: { member: "m1", effect: "e2" } };
+    const r = await usePromptedRoll().promptRoll({ ...D20, modes: ["disadvantage"], modeReasons: ["Disadvantage: Exhaustion 1"], oneShots: [won, lost] });
+    expect(r?.reasons).toEqual(["Disadvantage: Exhaustion 1", "Advantage: DM's ruling (High ground)"]);
+  });
 });

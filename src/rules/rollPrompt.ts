@@ -10,6 +10,10 @@ import { d20Subject, type D20Creature } from "./d20.ts";
 export interface RollPromptArgs {
   modes: RollMode[];
   reasons: string[];
+  /** The lines among `reasons` that decided the d20's mode, worded as the card shows them ("Disadvantage: Exhaustion 1"). The one-shots' lines are not here: the roll adds the ones it wins. */
+  modeReasons: string[];
+  /** Every roll built from a character's answer is the character's own, and takes the player's pick. */
+  ownRoll: true;
   /** Sources that count only if their claim succeeds (a DM's ruling for the next roll): not in `modes` or `reasons`, the roll adds them once it holds the claim. */
   oneShots: { mode: RollModeKey; reason: string; claim: { member: string; effect: string } }[];
   offers: RollOffer[];
@@ -66,6 +70,8 @@ export function rollPromptArgs(answer: D20Answer, creature: D20Creature): RollPr
   return {
     modes: persistent.flatMap((s) => (s.effect.kind === "d20_mode" ? [s.effect.mode] : [])),
     reasons: reasonLines(persistent),
+    modeReasons: reasonLines(persistent.filter((s) => s.effect.kind === "d20_mode")),
+    ownRoll: true,
     oneShots,
     offers: answer.offers.flatMap((s) => offerOf(s, creature) ?? []),
     bonusDice: answer.dice,
