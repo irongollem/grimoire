@@ -109,12 +109,9 @@
           :options="LOADOUT_OPTIONS"
           aria-label="Background loadout"
         />
-        <p class="text-caption text-muted-foreground">
-          <template v-if="backgroundEquipmentItems.length">Adds {{ backgroundEquipmentItems.join(", ") }}.</template>
-          <template v-else>Coins only: nothing goes into the pack.</template>
-        </p>
+        <p v-if="backgroundLoadoutText" class="text-caption text-muted-foreground">Adds {{ backgroundLoadoutText }}.</p>
         <AppCheckbox
-          v-if="backgroundEquipmentItems.length"
+          v-if="backgroundLoadoutText"
           v-model="importBackgroundEquipment"
           align="start"
           label-role="caption"
@@ -282,7 +279,7 @@ const { lowArt } = useLowArt();
 
 const {
   f, allBackgrounds, selectedBg, onBackgroundSelect, backgroundAsiChoice, originFeat, originFeatChoices,
-  backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems, importBackgroundEquipment,
+  backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundLoadoutText, importBackgroundEquipment,
 } = form;
 const LOADOUT_OPTIONS: SegmentedOption<"a" | "b">[] = [
   { value: "a", label: "Choice A" },

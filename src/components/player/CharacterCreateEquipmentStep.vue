@@ -52,8 +52,8 @@
     <div v-if="selectedBg?.equipment" class="rounded-lg border border-border bg-card p-3 space-y-1">
       <p class="text-label-lg font-semibold text-muted-foreground">BACKGROUND EQUIPMENT</p>
       <p class="text-body text-foreground">
-        <template v-if="importBackgroundEquipment && backgroundEquipmentItems.length">
-          {{ backgroundEquipmentItems.join(", ") }}, chosen with your background.
+        <template v-if="importBackgroundEquipment && backgroundLoadoutText">
+          {{ backgroundLoadoutText }}, chosen with your background.
         </template>
         <template v-else>None added from your background.</template>
       </p>
@@ -82,6 +82,6 @@ const {
   importClassEquipment,
   selectedBg,
   importBackgroundEquipment,
-  backgroundEquipmentItems,
+  backgroundLoadoutText,
 } = form;
 </script>

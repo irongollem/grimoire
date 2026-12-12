@@ -5,6 +5,8 @@ import { useRouter, useRoute } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
+import { useCurrency } from "@/composables/currency/useCurrency";
+import { addCoins } from "@/lib/currency/currency";
 import { useParty, useCreatePartyMember, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import { benchedMessage, useBenchedAfterAttach } from "@/composables/party/useBenchedAfterAttach";
@@ -392,13 +394,19 @@ export function useCharacterCreationForm() {
 
   const f = reactive(buildFormState(existingMember.value));
 
+  // The character lands in the active campaign, so its coins are that campaign's.
+  const { currency, formatCoins } = useCurrency();
   const {
     importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
-    classEquipmentChoice, importClassEquipment, classEquipmentPack,
+    backgroundEquipmentCoins, classEquipmentChoice, importClassEquipment, classEquipmentPack,
   } = useCharacterEquipmentSeeding(
     () => (isEditMode.value ? f.class : savedClassName.value),
     () => selectedBg.value?.equipment ?? null,
+    () => currency.value,
   );
+  /** The chosen loadout in words, gear then coins ("Dagger, Rope, 20 gp"); "" when it hands out nothing. */
+  const backgroundLoadoutText = computed(() =>
+    [...backgroundEquipmentItems.value, formatCoins(backgroundEquipmentCoins.value)].filter(Boolean).join(", "));
 
   const { data: allFeatures } = useAllFeatures();
   const {
@@ -657,6 +665,8 @@ export function useCharacterCreationForm() {
         tool_proficiencies: origin.tool_proficiencies,
         languages: origin.languages,
         weapon_masteries: origin.weapon_masteries,
+        // The background's coins are the purse it starts with, the same grant as its gear.
+        coins: importBackgroundEquipment.value ? addCoins(f.coins, backgroundEquipmentCoins.value) : f.coins,
         ruleset,
         ...resolveCharacterPlacement({
           isDmCreate: isDmCreate.value,
@@ -871,6 +881,7 @@ export function useCharacterCreationForm() {
     chosenRuleset, chooseRuleset, landingCampaign,
     portraitUrl, focalPoint,
     importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
+    backgroundLoadoutText,
     classEquipmentChoice, importClassEquipment, classEquipmentPack, startingEquipmentDeferred,
     // the saved character: classless until the level-up wizard gives it a class
     savedMember, classApplied, firstOpenStep, savedClassName, savedClassLabel,
