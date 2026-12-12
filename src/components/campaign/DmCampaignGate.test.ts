@@ -83,7 +83,9 @@ beforeEach(() => {
 });
 
 describe("DmCampaignGate", () => {
-  it("stands in for the page and opens the new-campaign flow when the DM lens holds no campaign", async () => {
+  // #1437 y1: the gate spawned New Campaign over its own "Switch to Player", for the very account that
+  // needed that button. It stands in for the page and waits to be asked.
+  it("stands in for the page when the DM lens holds no campaign, and opens nothing on its own", async () => {
     useAppUiStore().userMode = "dm";
     mocks.campaigns = [];
     mocks.isSuccess = true;
@@ -92,6 +94,10 @@ describe("DmCampaignGate", () => {
 
     expect(wrapper.text()).toContain("Start your campaign");
     expect(wrapper.text()).not.toContain("the page");
+    expect(wrapper.find('[data-test="new-campaign-modal"]').exists()).toBe(false);
+
+    await wrapper.findAll("button").find((b) => b.text() === "Create campaign")!.trigger("click");
+    await flushPromises();
     expect(wrapper.find('[data-test="new-campaign-modal"]').attributes("data-open")).toBe("true");
   });
 
@@ -135,32 +141,17 @@ describe("DmCampaignGate", () => {
     expect(wrapper.text()).toBe("the page");
   });
 
-  it("opens the paywall, not the new-campaign form, for a free account at its campaign limit", async () => {
+  it("opens the paywall, not the new-campaign form, when a free account at its campaign limit asks to create", async () => {
     useAppUiStore().userMode = "dm";
     mocks.campaigns = [];
     mocks.isSuccess = true;
     mocks.canCreate = false;
     const wrapper = render();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text() === "Create campaign")!.trigger("click");
     await vi.waitFor(() => expect(wrapper.findComponent({ name: "PaywallModal" }).exists()).toBe(true));
     expect(wrapper.findComponent({ name: "PaywallModal" }).props("modelValue")).toBe(true);
     expect(wrapper.find('[data-test="new-campaign-modal"]').exists()).toBe(false);
-  });
-
-  it("offers the form once: closing it is an answer and is not reopened", async () => {
-    const ui = useAppUiStore();
-    ui.userMode = "dm";
-    mocks.campaigns = [];
-    mocks.isSuccess = true;
-    const wrapper = render();
-    await flushPromises();
-    wrapper.findComponent({ name: "NewCampaignModalMock" }).vm.$emit("update:modelValue", false);
-    await flushPromises();
-    expect(wrapper.find('[data-test="new-campaign-modal"]').attributes("data-open")).toBe("false");
-    ui.userMode = "player";
-    await flushPromises();
-    ui.userMode = "dm";
-    await flushPromises();
-    expect(wrapper.find('[data-test="new-campaign-modal"]').attributes("data-open")).toBe("false");
   });
 
   it("sends a player-only account to the player lens", async () => {

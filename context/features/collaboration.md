@@ -66,14 +66,21 @@ The DM membership is created automatically by the `create_dm_membership` trigger
 
 **The DM/Player mode lens (#729).** Above the per-campaign role sits a
 persisted, user-level mode: `useAppUiStore().userMode` (`"dm" | "player" | ""`,
-localStorage `grimoire:user-mode`). It is a *lens, never a grant* —
+localStorage `grimoire:user-mode:<user id>`, per account on each device; until
+#1437 y1 it was one key per browser, so a player signing in after their DM
+opened as the DM). It is a *lens, never a grant* —
 `campaign_members.role` remains the truth RLS and capability checks key off;
 the mode only decides which home the user lands on (`/dashboard` vs
 `/play/home`) and which of their campaigns are in view. The router guard
 (`src/router/index.ts`) fences the `/play` area to player mode and everything
-else to DM mode (playing a character at the AI table and `?memberId=` management excepted), infers the
-mode once from the loaded membership for accounts that predate it, and sends a
-fresh account with no mode and no membership to `/welcome` — the first-run
+else to DM mode (playing a character at the AI table and `?memberId=` management excepted). An
+account with no lens stored on this device takes it from its memberships, read
+fresh (`lensFromMemberships` in `src/router/lens.ts`: any DM seat opens DM, only
+player seats open Player); a stored choice is never second-guessed. While that
+read is in flight the loading screen stays up (`lensUnresolved`), because the
+start route draws the DM shell, and if it fails the screen stays (with its Reload)
+rather than guessing. A fresh account with no mode and no membership goes to
+`/welcome`, the first-run
 "What are you?" choice (`WelcomeView.vue`), which also arms the skippable
 driver.js tour (`src/lib/tours/`, `FirstRunTour.vue`). Each mode remembers its
 own last-active campaign (`campaign.switchUserMode()`); switching goes through

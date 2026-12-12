@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
+import type { User } from "@supabase/supabase-js";
+import { useAuthStore } from "@/stores/auth";
 import { readUserMode, useAppUiStore } from "./app";
 
 describe("readUserMode", () => {
@@ -65,5 +67,38 @@ describe("DM mode", () => {
     expect(ui.dmMode).toBe("prep");
     ui.sessionRunning = true;
     expect(ui.dmMode).toBe("play");
+  });
+});
+
+describe("the lens is kept per account (#1437 y1)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  const signIn = (id: string | null) => {
+    useAuthStore().user = id ? ({ id } as User) : null;
+  };
+
+  // The bug: one key for the whole browser, so a player signing in after their DM opened as the DM.
+  it("does not hand one account's lens to the next account on the same device", async () => {
+    signIn("dm-account");
+    const ui = useAppUiStore();
+    ui.userMode = "dm";
+
+    signIn("player-account");
+    await nextTick();
+    expect(ui.userMode).toBe("");
+
+    signIn("dm-account");
+    await nextTick();
+    expect(ui.userMode).toBe("dm");
+  });
+
+  it("drops the old device-wide lens instead of reading it", () => {
+    localStorage.setItem("grimoire:user-mode", "dm");
+    signIn("player-account");
+    expect(useAppUiStore().userMode).toBe("");
+    expect(localStorage.getItem("grimoire:user-mode")).toBeNull();
   });
 });

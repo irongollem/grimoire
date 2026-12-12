@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth";
 import {
   MY_MEMBERSHIPS_KEY,
   fetchMyMemberships,
+  type MyMembership,
 } from "@/composables/campaign/useCampaignMembers";
 
 /**
@@ -158,3 +159,28 @@ export const lensRefusal = ref<{
   lens: CampaignRole;
   role: CampaignRole | null;
 } | null>(null);
+
+/**
+ * The lens an account opens in when it has not chosen one on this device (#729, #1437 y1).
+ *
+ * An account that runs any campaign opens as its DM, even if it also plays in others; an account
+ * that only plays opens in Player; an account in no campaign has no answer (`null`), which is the
+ * /welcome first-run choice. A choice the account made itself is never second-guessed by this: it is
+ * asked only while nothing is stored.
+ */
+export function lensFromMemberships(memberships: readonly Pick<MyMembership, "role">[]): CampaignRole | null {
+  if (memberships.some((m) => m.role === "dm")) return "dm";
+  if (memberships.some((m) => m.role === "player")) return "player";
+  return null;
+}
+
+/**
+ * True while the guard is working out a signed-in account's lens, and left true when it cannot.
+ *
+ * The shell is chosen by the route, and until the first navigation lands the route is the start
+ * location, which draws the DM shell. So while the lens is unknown App.vue holds the loading screen
+ * instead: a player never sees DM chrome on the way in. If the membership read fails, the screen
+ * stays, with its Reload button after a few seconds, rather than guessing a lens. Its sole writer is
+ * the guard.
+ */
+export const lensUnresolved = ref(false);
