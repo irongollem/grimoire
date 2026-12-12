@@ -1,17 +1,18 @@
 <template>
   <div class="flex flex-col gap-3 p-3">
     <div v-if="current.length" class="flex flex-col gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-2">
-      <p v-for="ruling in current" :key="ruling.id" class="text-body text-foreground">{{ summary(ruling) }}</p>
-      <AppButton
-        v-for="ruling in current"
-        :key="`end-${ruling.id}`"
-        variant="subtle"
-        size="sm"
-        label="Remove"
-        :disabled="isEnding"
-        class="min-h-11 md:min-h-0"
-        @click="remove(ruling.id)"
-      />
+      <div v-for="ruling in current" :key="ruling.id" class="flex items-center justify-between gap-2">
+        <p class="text-body text-foreground">{{ summary(ruling) }}</p>
+        <AppButton
+          variant="subtle"
+          size="sm"
+          label="Remove"
+          :aria-label="`Remove ${summary(ruling)}`"
+          :disabled="isEnding"
+          class="min-h-11 shrink-0 md:min-h-0"
+          @click="remove(ruling.id)"
+        />
+      </div>
     </div>
     <SegmentedControl v-model="mode" :options="MODES" block aria-label="Advantage or disadvantage" />
     <SegmentedControl v-model="until" :options="UNTILS" block aria-label="How long it lasts" />

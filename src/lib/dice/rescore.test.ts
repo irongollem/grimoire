@@ -10,19 +10,20 @@ const never = () => {
 };
 
 describe("rescore", () => {
-  // PHB 2014 "Advantage and Disadvantage": a disadvantage card 14/7 +5 is 12; advantage keeps the 14, so 19.
-  it("a disadvantage card corrected to advantage keeps the higher die and shows the other as dropped", () => {
-    const r = rescore(rules, d20([14, 7], ["disadvantage"]), 5, "d20+5 (Dis)", "advantage", never);
-    // adv + dis cancel on the card (modes are both), so the pool is straight: the first die stands.
-    expect(r.total).toBe(19);
-    expect(r.breakdown).toEqual([{ val: 14, dropped: false }, { val: 7, dropped: true }]);
+  // PHB 2014 "Advantage and Disadvantage": one of each and the roll is straight. The card was rolled 7 then 14 with disadvantage
+  // (+5 = 12); the DM's "advantage applies" cancels it, so the first die thrown stands: 7 + 5 = 12, the 14 shown dropped.
+  // Faces in this order so the test fails if the rescore keeps the higher or the lower die instead of the first.
+  it("advantage applied to a disadvantage card cancels it: the first die stands", () => {
+    const r = rescore(rules, d20([7, 14], ["disadvantage"]), 5, "d20+5 (Dis)", "advantage", never);
+    expect(r.total).toBe(12);
+    expect(r.breakdown).toEqual([{ val: 7, dropped: false }, { val: 14, dropped: true }]);
     expect(r.label).toBe("d20+5");
   });
 
   it("straight on a disadvantage card keeps the first die and shows the second as dropped", () => {
-    const r = rescore(rules, d20([14, 7], ["disadvantage"]), 5, "d20+5 (Dis)", "normal", never);
-    expect(r.total).toBe(19);
-    expect(r.breakdown).toEqual([{ val: 14, dropped: false }, { val: 7, dropped: true }]);
+    const r = rescore(rules, d20([7, 14], ["disadvantage"]), 5, "d20+5 (Dis)", "normal", never);
+    expect(r.total).toBe(12);
+    expect(r.breakdown).toEqual([{ val: 7, dropped: false }, { val: 14, dropped: true }]);
     expect(r.thrown.modes).toEqual([]);
   });
 

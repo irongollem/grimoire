@@ -49,11 +49,13 @@ const OPPOSITE: Record<RulingMode, RulingMode> = { advantage: "disadvantage", di
 /**
  * The DM's live line before they grant a ruling: what the character's next ability check would be with it, judged by the engine
  * against what they already have (conditions, features, gear). "With Exhaustion 1's disadvantage, Bram's next check rolls normal."
- * `creature` is the character as a roll sees it (`D20Creature`).
+ * `creature` is the character as a roll sees it (`D20Creature`). A ruling it already holds is left out: one character has one ruling,
+ * and a grant replaces it (`grant_roll_ruling`), so the preview judges the new ruling against everything but the one it replaces.
  */
 export function rulingPreview(input: { name: string; mode: RulingMode; creature: D20Creature; ruleset: RulesetKey }): string {
   const { name, mode, creature, ruleset } = input;
-  const subject = d20Subject(creature);
+  const rules = creature.rules?.filter((s) => s.source.kind !== "dm");
+  const subject = d20Subject({ ...creature, ...(rules === undefined ? {} : { rules }) });
   const test = { roll: "check" } as const;
   const before = askD20(subject, { ruleset, test });
   const after = askD20(subject, { ruleset, test, situation: [situational("dm-ruling-preview", "DM's ruling", mode, { roll: "any" }, "dm")] });
