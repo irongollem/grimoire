@@ -80,6 +80,7 @@ vi.mock("@/composables/encounters/useMapCanvas", async () => {
     }),
   };
 });
+vi.mock("@/composables/encounters/useCompanions", () => ({ useCompanions: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/encounters/useCombatantMinis", () => ({ useCombatantMinis: () => ref(new Map()) }));
 
 import PlayMap from "./PlayMap.vue";

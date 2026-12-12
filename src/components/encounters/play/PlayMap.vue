@@ -217,6 +217,7 @@ import { footprintOf } from "./playRoster";
 import { usePlayMapState } from "./usePlayMapState";
 import { usePlayTokenMoves } from "./usePlayTokenMoves";
 import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
+import { useCompanions } from "@/composables/encounters/useCompanions";
 import { isClick, resolvePointerAction } from "./playPointer";
 import { cellOnMap, dropCell } from "./playRoster";
 import {
@@ -372,7 +373,8 @@ const brushKind = computed(() => (fogKind.value === "hide" ? "hide" : "reveal"))
 const size = ref<BrushSize>(3);
 const radius = ref<DarknessRadius>(15);
 
-const { walkingFeetOf } = useCombatantSpeeds({ members: () => partyMembers, monsters: () => store.availableMonsters, npcs: () => store.availableNpcs });
+const { data: companions } = useCompanions();
+const { walkingFeetOf } = useCombatantSpeeds({ members: () => partyMembers, monsters: () => store.availableMonsters, npcs: () => store.availableNpcs, companions: () => companions.value ?? [] });
 const moves = usePlayTokenMoves({
   state,
   store,
