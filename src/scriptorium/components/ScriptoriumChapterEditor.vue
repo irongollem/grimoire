@@ -559,24 +559,22 @@ function onSheetDoubleClick(e: MouseEvent) {
   openWorkbench();
 }
 
-/** A double-click on art placed on the page: select it, then open once the selection has caught up. */
-let openWhenSelected: string | null = null;
-function onFurnitureOpen(id: string) {
-  const now = selection.value;
-  if (now.kind === "picture" && now.source === "furniture" && now.id === id) {
-    openWorkbench();
-    return;
+/**
+ * A double-click on art placed on the page: select it, then open once the selection has caught up, which is the
+ * parent's next render. Nothing waits past that: an "open" left pending when the selection went elsewhere (the parent
+ * ignored the select, or a footer kept the panel) would fire on a later, ordinary click on that art.
+ */
+async function onFurnitureOpen(id: string) {
+  const isIt = () => {
+    const now = selection.value;
+    return now.kind === "picture" && now.source === "furniture" && now.id === id;
+  };
+  if (!isIt()) {
+    emit("update:selectedFurnitureId", id);
+    await nextTick();
   }
-  openWhenSelected = id;
-  emit("update:selectedFurnitureId", id);
+  if (isIt()) openWorkbench();
 }
-watch(selection, (now) => {
-  if (openWhenSelected === null) return;
-  if (now.kind === "picture" && now.source === "furniture" && now.id === openWhenSelected) {
-    openWhenSelected = null;
-    openWorkbench();
-  }
-});
 function updateItem(item: PageFurnitureItem) {
   emit("update:furniture", furniture.map((f) => (f.id === item.id ? item : f)));
 }
