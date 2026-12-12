@@ -72,9 +72,12 @@
       <!-- ── Tabs + Export Sheet ──────────────────────────── -->
       <!-- The tab row sticks to the top of the sheet's scroller, beneath the hit point strip while that is
            showing, so scrolling never leaves the tabs half under it. It is its own block (a sticky box
-           stays inside its parent, and a row shared with the actions would end with them). -->
+           stays inside its parent, and a row shared with the actions would end with them).
+           It is a band the width of the page, in the page's own colour, so whatever scrolls under it
+           goes under all of it: a tab row only as wide as its tabs left the Roll with row half
+           showing beside it, "Disadvantage" cut in two (#1437 y9). -->
       <div
-        class="sticky z-10 w-fit max-w-full rounded-md bg-card max-sm:w-full"
+        class="sticky z-10 border-b border-border/50 bg-background py-2"
         :style="{ top: `${hpStripHeight}px` }"
       >
         <!-- On a phone the tabs span the page like the cards around them. -->
