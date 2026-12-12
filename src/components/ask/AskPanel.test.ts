@@ -59,6 +59,8 @@ vi.mock("@/composables/ask/useAskWalkPorts", async () => {
 });
 // The progress line reads the skips it can bring back; no canon is behind this panel.
 vi.mock("@/composables/canon/useCanonWalkSkips", () => ({ useCanonWalkSkipActions: () => ({ bringBack: { mutate: vi.fn() } }) }));
+// No earlier conversation to pick up: without this the panel asked the real database for one on every mount.
+vi.mock("@/composables/ask/askHistory", () => ({ loadLastAskConversation: async () => null }));
 vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p data-testid="ask-greeting-stub" />' } }));
 
 import AskPanel from "./AskPanel.vue";
