@@ -76,6 +76,14 @@ describe("PlayBar grouping", () => {
     expect(w.emitted("abandon")).toHaveLength(1);
   });
 
+  it("asks the runner to roll initiative again once the fight has started", async () => {
+    useEncounterRunStore().started = true;
+    const w = mountBar();
+    await w.get("button[aria-label='More combat actions']").trigger("click");
+    document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='Roll initiative again']")!.click();
+    expect(w.emitted("reroll-initiative")).toHaveLength(1);
+  });
+
   it("says in More that sharing starts the session when none runs", async () => {
     useAppUiStore().sessionRunning = false;
     const w = mountBar({ canGoLive: true });

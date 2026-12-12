@@ -6,6 +6,8 @@
 import type { OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
 
 export interface RunnerMoreState {
+  /** The fight is under way, so initiative can be rolled again; in the lobby Start fight is the one way to roll. */
+  started?: boolean;
   /** A campaign is active, so there are players to share with. */
   canShare: boolean;
   isLive: boolean;
@@ -26,6 +28,7 @@ export interface RunnerMoreState {
 
 export function runnerMoreItems(state: RunnerMoreState): OverflowMenuEntry[] {
   const items: OverflowMenuEntry[] = [];
+  if (state.started) items.push({ key: "reroll-initiative", label: "Roll initiative again" });
   if (state.autopilot !== undefined) {
     items.push({ key: "autopilot", label: "Autopilot for monsters", checked: state.autopilot });
   }

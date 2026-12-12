@@ -59,8 +59,9 @@ describe("runnerMoreItems", () => {
     expect(entry({ ...base, battleMapReason: "" }, "battle-map")?.disabled).toBe(true);
   });
 
-  // #1437: Start fight rolls for everyone; a second way in from the menu would skip its questions.
-  it("has no roll-for-everyone entry", () => {
-    expect(runnerMoreItems({ ...everything, endInMenu: true }).some((e) => /roll/i.test(e.label))).toBe(false);
+  // #1437 t10: in the lobby Start fight is the one way to roll; a second one there would skip its questions.
+  it("offers to roll initiative again, first, only once the fight has started", () => {
+    expect(keys({ ...everything, started: true })[0]).toBe("reroll-initiative");
+    expect(keys(everything)).not.toContain("reroll-initiative");
   });
 });

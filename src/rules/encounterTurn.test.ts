@@ -981,6 +981,19 @@ describe("a late initiative roll, and the round each creature last had a turn (#
     expect([s.round, acting(s)]).toEqual([1, "h"]);
   });
 
+  // #1437: the re-roll handed the turn on without ending it, so its end-of-turn effects and surprise never ran.
+  it("ends the turn a re-roll takes away, and no turn when it stays where it is", () => {
+    const list = [combatant("a", { initiative: 20, surprised: true }), combatant("b", { initiative: 15 })];
+    const dice = [20, 10];
+    const moved = reduceEncounterTurn(play(started(list)), { type: "reshuffle_initiative" }, { rollD20: () => dice.shift() as number });
+    expect([types(moved.events), acting(moved.state)]).toEqual([["turn_ended", "surprise_cleared", "turn_started"], "b"]);
+    expect(find(moved.state, "a").surprised).toBe(false);
+    const last = play(started(list), next);
+    const again = [20, 10];
+    const stayed = reduceEncounterTurn(last, { type: "reshuffle_initiative" }, { rollD20: () => again.shift() as number });
+    expect([types(stayed.events), acting(stayed.state)]).toEqual([[], "b"]);
+  });
+
   it("does not hand a second turn to anyone when initiative is re-rolled mid-round", () => {
     const list = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 15 }), combatant("c", { initiative: 5 })];
     const midRound = play(started(list), next);

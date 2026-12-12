@@ -762,6 +762,35 @@ describe("EncounterRunner", () => {
       expect(shown(w)).toBe("b");
     });
 
+    // #1437: opening a trap cleared the selection, which released the Pin.
+    it("fails if looking at a trap releases a pin, or closing it does not return to the pinned creature", async () => {
+      const w = mountRunner();
+      await pickInList(w, "c");
+      panel(w).vm.$emit("toggle-pin");
+      w.findComponent({ name: "RunnerDmTools" }).vm.$emit("update:selectedTrapId", "trap-1");
+      await flushPromises();
+      expect(panel(w).props("selectedTrapId")).toBe("trap-1");
+      expect(panel(w).props("selectedId")).toBeNull();
+      panel(w).vm.$emit("close");
+      await flushPromises();
+      expect(panel(w).props("selectedTrapId")).toBeNull();
+      expect(shown(w)).toBe("c");
+      expect(panel(w).props("status")).toBe("pinned");
+    });
+
+    // A pin set on a wide screen is still held after the window narrows; the trap must still be what the phone sheet shows.
+    it("fails if a pinned creature covers a trap opened on the phone", async () => {
+      const w = mountRunner();
+      await pickInList(w, "c");
+      panel(w).vm.$emit("toggle-pin");
+      isMobile.value = true;
+      await flushPromises();
+      w.findComponent({ name: "RunnerToolsSheet" }).vm.$emit("update:selectedTrapId", "trap-1");
+      await flushPromises();
+      expect(panel(w).props("selectedTrapId")).toBe("trap-1");
+      expect(panel(w).props("selectedId")).toBeNull();
+    });
+
     it("fails if the phone sheet opens or closes on a turn change", async () => {
       isMobile.value = true;
       const sheet = () => document.body.querySelector("[data-testid=detail]");
@@ -772,6 +801,34 @@ describe("EncounterRunner", () => {
       await nextTurn();
       expect(shown(w)).toBe("c");
       expect(panel(w).props("status")).toBeUndefined();
+    });
+  });
+
+  describe("Roll initiative again (#1437 t10)", () => {
+    const BARS = [
+      ["the classic bar", false, false, "RunnerTopBar"],
+      ["the Play bar", false, true, "PlayBar"],
+      ["the phone header", true, false, "RunnerPhoneHeader"],
+    ] as const;
+
+    it.each(BARS)("fails if %s does not reach the engine's reshuffle, or a cancelled confirm does", async (_name, mobile, map, bar) => {
+      isMobile.value = mobile;
+      canOpenBattleMap.value = map;
+      const store = useEncounterRunStore();
+      store.started = true;
+      store.round = 1;
+      const reshuffle = vi.spyOn(store, "reshuffleInitiative").mockImplementation(() => {});
+      const w = mountRunner();
+      const ask = async () => {
+        w.findComponent({ name: bar }).vm.$emit("reroll-initiative");
+        await flushPromises();
+      };
+      h.confirm.mockResolvedValue(false);
+      await ask();
+      expect(reshuffle).not.toHaveBeenCalled();
+      h.confirm.mockResolvedValue(true);
+      await ask();
+      expect(reshuffle).toHaveBeenCalledTimes(1);
     });
   });
 

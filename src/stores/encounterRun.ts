@@ -306,9 +306,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     link.attach(confirmed, meta.encounterId);
   }
 
-  /** Re-roll everyone's initiative silently (auto d20 — never a physical-dice
-   *  prompt, since this fires once per round) and hand the turn to the highest
-   *  in the new order who has not acted this round. */
+  /** The DM's "Roll initiative again": the server rolls for everyone (never a physical-dice prompt), and where
+   *  someone has not had a turn this round, the current turn ends and passes to the highest of them. */
   function reshuffleInitiative() {
     dispatch({ type: "reshuffle_initiative" });
   }

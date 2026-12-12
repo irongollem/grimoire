@@ -22,11 +22,13 @@ const PlayMapStub = defineComponent({
   template: "<div data-testid='map' />",
 });
 const stubs = {
-  PlayBar: true, PlayToolsSheet: true, RunnerDueConditions: true, RunnerPendingEvents: true, ResizeHandle: true, PlayUnplacedTray: true,
+  PlayBar: true,
+  PlayToolsSheet: defineComponent({ name: "PlayToolsSheet", emits: ["update:selectedTrapId"], template: "<i />" }), RunnerDueConditions: true, RunnerPendingEvents: true, ResizeHandle: true, PlayUnplacedTray: true,
   PlayInitiativeList: defineComponent({ emits: ["select"], template: "<button data-testid='pick-b' @click=\"$emit('select', 'b')\" />" }),
   PlayMap: PlayMapStub,
   PlayTurnCard: defineComponent({ name: "PlayTurnCard", emits: ["open-sheet", "back-to-start"], template: "<div data-testid='turn-card'><button data-testid='open' @click=\"$emit('open-sheet')\" /></div>" }),
   RunnerEntityDetail: defineComponent({
+    name: "RunnerEntityDetail",
     props: ["selectedId", "status", "returnTo", "closable"],
     emits: ["back-to-turn", "toggle-pin", "close"],
     template: "<div data-testid='sheet' :data-status='status' :data-closable='closable'>{{ selectedId }}<button v-if='returnTo' data-testid='back-to-turn' @click=\"$emit('back-to-turn')\">{{ returnTo }}</button></div>",
@@ -43,6 +45,7 @@ function mountLayout() {
       encounterId: "e1", isLive: false, goingLive: false, canGoLive: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
       partyMembers: [], pinned: false, selectedId: null, selectedTrapId: null, toolsOpen: false,
       "onUpdate:selectedId": (v: string | null) => w.setProps({ selectedId: v }),
+      "onUpdate:selectedTrapId": (v: string | null) => w.setProps({ selectedTrapId: v }),
     },
     global: { stubs },
   });
@@ -122,6 +125,34 @@ describe("PlayLayout", () => {
     w.findComponent(PlayMapStub).vm.$emit("select", null);
     await w.vm.$nextTick();
     expect(w.emitted("update:selectedId")).toBeUndefined();
+  });
+
+  // #1437: opening a trap cleared the selection, which released the Pin.
+  it("fails if looking at a trap releases a pinned sheet, or closing or clicking away from it does not return to it", async () => {
+    const { w } = mountLayout();
+    await w.setProps({ selectedId: "b", pinned: true });
+    const openTrap = async () => {
+      w.findComponent({ name: "PlayToolsSheet" }).vm.$emit("update:selectedTrapId", "t1");
+      await w.vm.$nextTick();
+    };
+    await openTrap();
+    w.findComponent({ name: "RunnerEntityDetail" }).vm.$emit("close");
+    await w.vm.$nextTick();
+    expect(w.props("selectedTrapId")).toBeNull();
+    expect(w.get("[data-testid=sheet]").text()).toContain("b");
+    await openTrap();
+    w.findComponent(PlayMapStub).vm.$emit("select", null);
+    await w.vm.$nextTick();
+    expect(w.props("selectedTrapId")).toBeNull();
+    expect(w.emitted("update:selectedId")).toBeUndefined();
+  });
+
+  it("fails if looking at a trap keeps a passing pick", async () => {
+    const { w } = mountLayout();
+    await w.get("[data-testid=pick-b]").trigger("click");
+    w.findComponent({ name: "PlayToolsSheet" }).vm.$emit("update:selectedTrapId", "t1");
+    await w.vm.$nextTick();
+    expect(w.props("selectedId")).toBeNull();
   });
 
   it("before combat starts there is no turn to take, so the sheet is all there is", () => {

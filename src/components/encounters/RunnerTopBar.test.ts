@@ -97,6 +97,13 @@ describe("RunnerTopBar", () => {
     expect(on.emitted("update:autopilot")).toEqual([[false]]);
   });
 
+  it("asks the runner to roll initiative again once the fight has started", async () => {
+    useEncounterRunStore().started = true;
+    const w = mountBar();
+    await pick(w, "Roll initiative again");
+    expect(w.emitted("reroll-initiative")).toHaveLength(1);
+  });
+
   it("asks the runner to share, generate, abandon and end", async () => {
     const w = mountBar({ canGenerate: true });
     await pick(w, "Share with players");

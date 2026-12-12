@@ -104,6 +104,16 @@ describe("RunnerPhoneHeader", () => {
     expect(menuButton("Battle map")).toBeUndefined();
   });
 
+  it("asks the runner to roll initiative again once the fight has started", async () => {
+    const store = useEncounterRunStore();
+    store.started = true;
+    store.round = 2;
+    const w = mountHeader();
+    await openMenu(w);
+    menuButton("Roll initiative again")!.click();
+    expect(w.emitted("reroll-initiative")).toHaveLength(1);
+  });
+
   // #1437: Start fight in the turn bar rolls for everyone; a second way in from the menu would skip its questions.
   it("offers no roll-for-everyone entry in the lobby", async () => {
     const w = mountHeader();

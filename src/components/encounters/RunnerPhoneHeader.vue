@@ -90,6 +90,7 @@ const emit = defineEmits<{
   generate: [mode: ComplicationMode];
   abandon: [];
   "end-combat": [];
+  "reroll-initiative": [];
 }>();
 
 const store = useEncounterRunStore();
@@ -103,6 +104,7 @@ const toolsBadge = computed(
 
 const menuItems = computed(() =>
   runnerMoreItems({
+    started: store.started,
     canShare: canGoLive,
     isLive,
     goingLive,
@@ -117,6 +119,7 @@ const menuItems = computed(() =>
 
 function onSelect(key: string) {
   if (key === "manual") void router.push(manualPageRoute("encounter-runner"));
+  else if (key === "reroll-initiative") emit("reroll-initiative");
   else if (key === "share") emit("go-live");
   else if (key === "table-screen") emit("table-screen");
   else if (key === "generate-complication") emit("generate", "complication");

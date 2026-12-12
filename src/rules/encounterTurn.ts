@@ -363,6 +363,32 @@ function revertForm(c: RunCombatant, events: EncounterTurnEvent[]) {
   persist(events, c, { wildshape_state: null });
 }
 
+/** Surprised creatures can't act on their first turn; the flag lifts at its end (5e RAW). */
+function clearSurprise(combatants: RunCombatant[], instanceId: string, events: EncounterTurnEvent[]): RunCombatant[] {
+  const c = combatants.find((x) => x.instance_id === instanceId);
+  if (!c?.surprised) return combatants;
+  events.push({ type: "surprise_cleared", instanceId });
+  return replaceCombatant(combatants, { ...c, surprised: false });
+}
+
+/** The end of `ending`'s turn: it counts as had, its end-of-turn effects run and its surprise lifts. */
+function endTurn(combatants: RunCombatant[], ending: RunCombatant, round: number, events: EncounterTurnEvent[]): RunCombatant[] {
+  events.push({ type: "turn_ended", instanceId: ending.instance_id });
+  const had = runEdge(replaceCombatant(combatants, stamped(ending, round)), "end", ending.instance_id, events);
+  return clearSurprise(had, ending.instance_id, events);
+}
+
+/** The DM's re-roll in mid-round. Where someone still waits for a turn it passes to them, so the current one ends first. */
+function rerollInitiative(state: EncounterTurnState, deps: EncounterTurnDeps, events: EncounterTurnEvent[]): EncounterTurnState {
+  const recorded = withTurnRecord(state);
+  const sorted = sortCombatantsByInitiative(recorded.combatants);
+  const ending = sorted[recorded.activeIndex];
+  const waiting = recorded.started ? nextTurnIndex(sorted, null, recorded.round) : null;
+  const passes = ending !== undefined && waiting !== null && !waiting.wrapped;
+  const ended = passes ? { ...recorded, combatants: endTurn(recorded.combatants, ending, recorded.round, events) } : recorded;
+  return reshuffle(ended, deps, events);
+}
+
 // ── per-command handlers ─────────────────────────────────────────────────────
 
 function nextTurn(state: EncounterTurnState, deps: EncounterTurnDeps, events: EncounterTurnEvent[]): EncounterTurnState {
@@ -372,20 +398,9 @@ function nextTurn(state: EncounterTurnState, deps: EncounterTurnDeps, events: En
   const ending = sorted[state.activeIndex];
   const step = nextTurnIndex(sorted, state.activeIndex, state.round);
 
-  // Clear surprise on the combatant whose turn is ending — surprised creatures
-  // can't act on their first turn, but the flag lifts at its end per 5e RAW.
-  // (Cleared even when nobody is alive to take the next turn.)
-  if (step && ending) {
-    events.push({ type: "turn_ended", instanceId: ending.instance_id });
-    combatants = replaceCombatant(combatants, stamped(ending, state.round));
-    combatants = runEdge(combatants, "end", ending.instance_id, events);
-  }
-  const endingNow = ending && combatants.find((c) => c.instance_id === ending.instance_id);
-  if (endingNow?.surprised) {
-    combatants = replaceCombatant(combatants, { ...endingNow, surprised: false });
-    events.push({ type: "surprise_cleared", instanceId: endingNow.instance_id });
-  }
-  if (!step) return { ...state, combatants };
+  // Surprise lifts even when nobody is alive to take the next turn.
+  if (!step) return { ...state, combatants: ending ? clearSurprise(combatants, ending.instance_id, events) : combatants };
+  if (ending) combatants = endTurn(combatants, ending, state.round, events);
 
   return startTurn({ ...recorded, combatants }, step, deps, events);
 }
@@ -736,7 +751,7 @@ export function reduceEncounterTurn(
     case "prev_turn":
       return done(prevTurn(state));
     case "reshuffle_initiative":
-      return done(reshuffle(withTurnRecord(state), deps, events));
+      return done(rerollInitiative(state, deps, events));
     case "set_initiative": {
       // The turns go on record before the order changes under them.
       const before = withTurnRecord(state);

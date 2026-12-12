@@ -9,17 +9,12 @@
       <AppButton variant="outline" size="xs" label="+" aria-label="Gain 1 HP" @click="handleAdjustHp(1)" />
     </span>
     <span data-testid="vitals-speed" :title="speed.tip"><b>Speed</b> {{ speed.text }}</span>
-    <AppButton
+    <RunnerSpentChip
       v-if="store.started"
-      :variant="reactionUsed ? 'ghost' : 'tinted'"
-      :tone="reactionUsed ? undefined : 'success'"
-      size="sm"
       label="Reaction"
-      :aria-pressed="reactionUsed"
-      :class="reactionUsed ? 'line-through opacity-60' : ''"
-      :tooltip="reactionUsed ? 'Reaction spent. Click to take it back' : 'Click to mark the reaction spent'"
+      :used="reactionUsed"
       data-testid="vitals-reaction"
-      @click="store.toggleReaction(combatant.instance_id)"
+      @toggle="store.toggleReaction(combatant.instance_id)"
     />
   </div>
 </template>
@@ -31,6 +26,7 @@
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import RunnerSpentChip from "@/components/encounters/RunnerSpentChip.vue";
 import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
 import { useRunnerCombatant } from "@/composables/encounters/useRunnerCombatant";
 import { useHpMax } from "@/composables/party/useHpMax";

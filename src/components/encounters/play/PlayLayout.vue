@@ -18,6 +18,7 @@
         @generate="emit('generate', $event)"
         @abandon="emit('abandon')"
         @end-fight="emit('end-fight')"
+        @reroll-initiative="emit('reroll-initiative')"
       />
 
       <RunnerDueConditions />
@@ -144,6 +145,7 @@ const emit = defineEmits<{
   generate: [mode: ComplicationMode];
   abandon: [];
   "end-fight": [];
+  "reroll-initiative": [];
   "toggle-pin": [];
 }>();
 
@@ -201,8 +203,11 @@ function onSelect(id: string) {
 }
 
 function onMapSelect(id: string | null) {
-  // A click on empty floor drops a passing pick, never a pin.
-  if (id === null && pinned) return;
+  // A click on empty floor drops a trap view or a passing pick, never a pin.
+  if (id === null && pinned) {
+    selectedTrapId.value = null;
+    return;
+  }
   selectedTrapId.value = null;
   fullSheet.value = false;
   selectedId.value = id;
@@ -210,12 +215,17 @@ function onMapSelect(id: string | null) {
 
 function onPickTrap(id: string | null) {
   selectedTrapId.value = id;
-  if (id) selectedId.value = null;
+  // A pin waits behind the trap and is back when the trap closes.
+  if (id && !pinned) selectedId.value = null;
 }
 
 function onCloseDetail() {
+  // Closing a trap goes back to what was behind it.
+  if (selectedTrapId.value !== null) {
+    selectedTrapId.value = null;
+    return;
+  }
   selectedId.value = null;
-  selectedTrapId.value = null;
   fullSheet.value = false;
 }
 </script>

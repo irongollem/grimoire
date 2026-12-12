@@ -57,13 +57,13 @@ const ogre = {
   stat_block: { speed: "30 ft.", actions: [{ name: "Greatclub" }], bonus_actions: [] },
 } as unknown as Monster;
 
-function setup(extra: Partial<RunCombatant> = {}, partyMembers: PartyMember[] = []) {
+function setup(extra: Partial<RunCombatant> = {}, partyMembers: PartyMember[] = [], extraStubs: Record<string, unknown> = { RunnerActionList: { props: ["sections"], template: "<div data-testid='actions'>{{ sections.map(s => s.label).join() }}</div>" } }, monsters: Monster[] = [ogre]) {
   const store = useEncounterRunStore();
   store.factions = [
     { id: "players", name: "Players", color: "#123", hostile_to: ["enemy"] },
     { id: "enemy", name: "Enemy", color: "#321", hostile_to: ["players"] },
   ];
-  store.availableMonsters = [ogre];
+  store.availableMonsters = monsters;
   store.combatants = [
     c("Ogre", { initiative: 20, ...extra }),
     c("Goblin 3", { initiative: 12, faction_id: "players", position: { x: 5, y: 3 }, monster_id: undefined }),
@@ -73,7 +73,7 @@ function setup(extra: Partial<RunCombatant> = {}, partyMembers: PartyMember[] = 
   store.round = 1;
   store.activeIndex = 0;
   const provide = { [RUNNER_TAKE_TURN as symbol]: createRunnerTakeTurn(async () => ({ turn: null, outcomes: [], provokedPlayer: [], reactionOffered: null, reactionOfferId: null }), String) };
-  const w = mount(PlayTurnCard, { props: { partyMembers }, global: { provide, stubs: { PlayPcAttacks: { props: ["member", "senderName", "combatant"], template: "<div data-testid='pc-attacks'>{{ member.id }} {{ senderName }}</div><i data-testid='pc-attacks-conditions'>{{ combatant.conditions.map((x) => x.name).join() }}</i>" }, RunnerActionList: { props: ["sections"], template: "<div data-testid='actions'>{{ sections.map(s => s.label).join() }}</div>" } } } });
+  const w = mount(PlayTurnCard, { props: { partyMembers }, global: { provide, stubs: { PlayPcAttacks: { props: ["member", "senderName", "combatant"], template: "<div data-testid='pc-attacks'>{{ member.id }} {{ senderName }}</div><i data-testid='pc-attacks-conditions'>{{ combatant.conditions.map((x) => x.name).join() }}</i>" }, ...extraStubs } } });
   return { store, w };
 }
 
@@ -241,5 +241,25 @@ describe("PlayTurnCard", () => {
     expect(w.get("[data-testid=turn-start-saves]").text()).toContain("Constitution save, DC 13, from Cold: Frozen");
     await w.get("[data-testid=turn-start-saves]").findAll("button").find((b) => b.text() === "Roll")!.trigger("click");
     expect(mocks.turn.roll).toHaveBeenCalledWith(expect.objectContaining({ key: "a" }));
+  });
+
+  // #1437: the panel opened on one creature's attack stayed open on the next turn, and its first roll spent that entry.
+  it("fails if a resolve panel opened on one turn is still open on the next creature's", async () => {
+    const attack = (name: string) => ({
+      name, description: name,
+      structured: { kind: "attack" as const, source: "manual" as const, attack: { delivery: "melee" as const, bonus: 4, reach: 5, hit: [{ dice: "1d6", type: "slashing" as const }] } },
+    });
+    const { store, w } = setup({}, [], { RunnerResolvePanel: { template: "<div data-testid='resolve' />" } }, [
+      { ...ogre, stat_block: { speed: "30 ft.", actions: [attack("Greatclub")], bonus_actions: [] } },
+      { ...ogre, id: "wolf", stat_block: { speed: "40 ft.", actions: [attack("Bite")], bonus_actions: [] } },
+    ] as unknown as Monster[]);
+    store.combatants = [c("Ogre", { initiative: 20 }), c("Wolf", { initiative: 12, monster_id: "wolf" })];
+    await w.vm.$nextTick();
+    await w.get("[data-testid=use-Greatclub-Attack]").trigger("click");
+    expect(w.find("[data-testid=resolve]").exists()).toBe(true);
+    store.activeIndex = 1;
+    await w.vm.$nextTick();
+    expect(w.find("[data-testid=use-Bite-Attack]").exists()).toBe(true);
+    expect(w.find("[data-testid=resolve]").exists()).toBe(false);
   });
 });

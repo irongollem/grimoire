@@ -53,22 +53,12 @@
         <p v-if="nextTo" class="text-caption text-muted-foreground" data-testid="turn-card-next-to">next to {{ nextTo }}</p>
       </div>
       <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Spent this turn">
-        <AppButton
-          v-for="chip in chips"
-          :key="chip.label"
-          :variant="chip.used ? 'ghost' : 'tinted'"
-          :tone="chip.used ? undefined : 'success'"
-          size="sm"
-          :label="chip.label"
-          :aria-pressed="chip.used"
-          :class="chip.used ? 'line-through opacity-60' : ''"
-          :tooltip="chip.used ? `${chip.label} spent. Click to take it back` : `Click to mark the ${chip.label.toLowerCase()} spent`"
-          @click="chip.toggle"
-        />
+        <RunnerSpentChip v-for="chip in chips" :key="chip.label" :label="chip.label" :used="chip.used" @toggle="chip.toggle" />
       </div>
 
       <RunnerRunForMe v-if="sections.length > 0 && c.type !== 'player'" :combatant="c" class="mt-2" />
-      <RunnerActionList v-if="sections.length > 0" :combatant="c" :sections="sections" class="mt-2" />
+      <!-- Keyed by creature, so a panel opened on one does not stay up on the next turn. -->
+      <RunnerActionList v-if="sections.length > 0" :key="c.instance_id" :combatant="c" :sections="sections" class="mt-2" />
       <PlayPcAttacks v-else-if="member" :key="member.id" class="mt-2" :member="member" :combatant="c" :sender-name="c.name" />
       <p v-else-if="c.type === 'player'" class="mt-2 text-caption text-muted-foreground">Their attacks and spells are on the full sheet.</p>
 
@@ -108,6 +98,7 @@ import { combatantDescriptor } from "@/lib/encounters/combatantDescriptor";
 import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import RunnerRunForMe from "@/components/encounters/RunnerRunForMe.vue";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
+import RunnerSpentChip from "@/components/encounters/RunnerSpentChip.vue";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useEncounterRunStore } from "@/stores/encounterRun";

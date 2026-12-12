@@ -115,6 +115,7 @@ const emit = defineEmits<{
   generate: [mode: ComplicationMode];
   abandon: [];
   "end-fight": [];
+  "reroll-initiative": [];
 }>();
 
 const store = useEncounterRunStore();
@@ -122,6 +123,7 @@ const appUi = useAppUiStore();
 
 const moreItems = computed(() =>
   runnerMoreItems({
+    started: store.started,
     canShare: canGoLive,
     isLive,
     goingLive,
@@ -134,6 +136,7 @@ const moreItems = computed(() =>
 
 function onMore(key: string) {
   if (key === "autopilot") autopilot.value = !autopilot.value;
+  else if (key === "reroll-initiative") emit("reroll-initiative");
   else if (key === "share") emit("go-live");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");

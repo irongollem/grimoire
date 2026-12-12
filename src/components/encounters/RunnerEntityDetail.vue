@@ -37,9 +37,11 @@
       @update:chat-mode="chatMode = $event"
     />
 
+    <!-- One panel per creature, keyed by it: an open resolve panel or spell belongs to nobody else. -->
     <!-- Monster -->
     <RunnerMonsterPanel
       v-if="selectedCombatant.type === 'monster' && selectedMonster"
+      :key="selectedCombatant.instance_id"
       :combatant="selectedCombatant"
       :monster="selectedMonster"
       @roll-d20="rollD20"
@@ -49,6 +51,7 @@
     <!-- NPC -->
     <RunnerNpcPanel
       v-else-if="selectedCombatant.type === 'monster' && selectedNpc"
+      :key="selectedCombatant.instance_id"
       :combatant="selectedCombatant"
       :npc="selectedNpc"
       @roll-d20="rollD20"
@@ -57,6 +60,7 @@
     <!-- Companion -->
     <RunnerCompanionPanel
       v-else-if="selectedCombatant.type === 'player' && selectedCompanion"
+      :key="selectedCombatant.instance_id"
       :combatant="selectedCombatant"
       :companion="selectedCompanion"
       @roll-d20="rollD20"
@@ -65,7 +69,7 @@
     <!-- Player -->
     <RunnerPcPanel
       v-else-if="selectedCombatant.type === 'player' && selectedMember"
-      :key="selectedMember.id"
+      :key="selectedCombatant.instance_id"
       :combatant="selectedCombatant"
       :member="selectedMember"
       :monsters="monsters"
@@ -198,7 +202,7 @@
 
 <script setup lang="ts">
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
-import { ref, computed, provide } from "vue";
+import { ref, computed, provide, watch } from "vue";
 import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import RunnerRollBanner from "@/components/encounters/RunnerRollBanner.vue";
 import RunnerRollModeToggle from "@/components/encounters/RunnerRollModeToggle.vue";
@@ -375,6 +379,15 @@ const selectedCompanion = computed(() => {
   if (!cid) return null;
   return companions.value?.find((c) => c.id === cid) ?? null;
 });
+
+// The mode and the last roll belong to what was on show (a creature or a trap); the chat setting is the DM's for the fight.
+watch(
+  () => `${selectedCombatant.value?.instance_id}:${selectedTrapId}`,
+  () => {
+    rollMode.value = "normal";
+    lastCheck.value = null;
+  },
+);
 
 // ── Head ──────────────────────────────────────────────────────────────────────
 

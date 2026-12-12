@@ -135,6 +135,7 @@ const emit = defineEmits<{
   generate: [mode: ComplicationMode];
   abandon: [];
   "end-fight": [];
+  "reroll-initiative": [];
 }>();
 
 const store = useEncounterRunStore();
@@ -147,11 +148,12 @@ const toolsBadge = computed(
 );
 
 const moreItems = computed(() =>
-  runnerMoreItems({ canShare: canGoLive, isLive, goingLive, canGenerate, startsSession: !appUi.sessionRunning }),
+  runnerMoreItems({ started: store.started, canShare: canGoLive, isLive, goingLive, canGenerate, startsSession: !appUi.sessionRunning }),
 );
 
 function onMore(key: string) {
-  if (key === "share") emit("go-live");
+  if (key === "reroll-initiative") emit("reroll-initiative");
+  else if (key === "share") emit("go-live");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");
   else if (key === "abandon") emit("abandon");

@@ -17,6 +17,7 @@
       @generate="openGenerator"
       @abandon="handleAbandon"
       @end-combat="handleEndCombat"
+      @reroll-initiative="handleRerollInitiative"
     />
 
     <!-- Tablet and up, with a battle map: one Play screen, initiative + map + sheet (#1125). -->
@@ -42,6 +43,7 @@
       @generate="openGenerator"
       @abandon="handleAbandon"
       @end-fight="handleEndCombat"
+      @reroll-initiative="handleRerollInitiative"
     />
 
     <!-- No battle map: the classic runner, a top bar over the list and a sheet. -->
@@ -61,6 +63,7 @@
       @generate="openGenerator"
       @abandon="handleAbandon"
       @end-fight="handleEndCombat"
+      @reroll-initiative="handleRerollInitiative"
     />
 
     <!-- Rolls the turn hooks left to the DM, and conditions that just ended -->
@@ -92,7 +95,7 @@
         v-model:open="toolsOpen"
         :encounter-id="encounterId"
         v-model:selected-trap-id="selectedTrapId"
-        @update:selected-trap-id="(id) => { if (id) selectedId = null; }"
+        @update:selected-trap-id="(id) => { if (id) dropPassingPick(); }"
       />
       <Teleport to="body">
         <div
@@ -101,7 +104,7 @@
         >
           <RunnerEntityDetail
             class="min-h-0 flex-1"
-            :selected-id="selectedId"
+            :selected-id="selectedTrapId === null ? selectedId : null"
             :selected-trap-id="selectedTrapId"
             :monsters="store.availableMonsters"
             :party-members="partyMembers ?? []"
@@ -122,7 +125,7 @@
         <div class="px-3 py-1.5 empty:hidden">
           <RunnerDmTools
             v-model:selected-trap-id="selectedTrapId"
-            @update:selected-trap-id="(id) => { if (id) selectedId = null; }"
+            @update:selected-trap-id="(id) => { if (id) dropPassingPick(); }"
           />
         </div>
         <!-- The list holds the DM's pick alone, so a row's quick-HP strip opens on a click and never on a turn change. -->
@@ -329,9 +332,14 @@ function showTurn() {
   backToTurn();
 }
 
+/** A trap on show drops a passing pick; a pin waits behind it and is back when the trap closes. */
+function dropPassingPick() {
+  if (!pinned.value) selectedId.value = null;
+}
+
 function closeDetail() {
-  selectedTrapId.value = null;
-  selectedId.value = null;
+  if (selectedTrapId.value !== null) selectedTrapId.value = null;
+  else selectedId.value = null;
 }
 const toolsOpen = ref(false);
 // Phone with a battle map: the list, or the same map as the Play screen.
@@ -654,6 +662,15 @@ watch(
   },
   { immediate: true },
 );
+
+/** The server rolls for everyone (`reshuffle_initiative`): no dice prompts, and a typed number is replaced like any other. */
+async function handleRerollInitiative() {
+  const sure = await confirm(
+    "Grimoire rolls for everyone in the fight, heroes included, and replaces the numbers players typed or rolled. If someone has not had a turn this round, the current turn ends and the highest of them goes next; otherwise the turn stays where it is.",
+    { title: "Roll initiative again?", confirmLabel: "Roll again", danger: false },
+  );
+  if (sure) store.reshuffleInitiative();
+}
 
 async function handleAbandon() {
   if (!await confirm("Abandon this run? Party HP and conditions will NOT be updated.")) return;
