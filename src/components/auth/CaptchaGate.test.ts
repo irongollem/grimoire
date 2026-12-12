@@ -117,6 +117,27 @@ describe("CaptchaGate", () => {
     expect(mocks.report.mock.calls[1][0].message).toBe("Turnstile configuration error 110200");
   });
 
+  it("reports a first challenge that fails before the visitor submits: they cannot get through", async () => {
+    await mountGate();
+    widget["error-callback"]("300010");
+    expect(mocks.report).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not report a failed refill nobody waits on, but reports it once a submit waits on it", async () => {
+    const wrapper = await mountGate();
+    widget.callback("tok-1");
+    await wrapper.vm.take();
+
+    widget["error-callback"]("300010");
+    expect(mocks.report).not.toHaveBeenCalled();
+
+    const again = wrapper.vm.take();
+    widget["error-callback"]("300010");
+    await expect(again).rejects.toBeInstanceOf(CaptchaUnavailableError);
+    expect(mocks.report).toHaveBeenCalledTimes(1);
+    expect(mocks.report.mock.calls[0][2]).toEqual({ code: "300010" });
+  });
+
   it("releases a stalled submit and resets the widget so a retry can succeed", async () => {
     vi.useFakeTimers();
     try {
