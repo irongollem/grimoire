@@ -22,7 +22,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 
 /** What a d20 roll hands to `promptRoll`, besides its counts, label and the rest: everything the answer decided, undecided. */
-export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "reasons" | "offers" | "bonusDice" | "floor">;
+export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "oneShots" | "reasons" | "offers" | "bonusDice" | "floor">;
 
 /**
  * Every d20 a character rolls, answered by the one rule engine (#911 wave 4). Built once per character by
@@ -120,7 +120,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         toggles: member ? [...activeToggles(member.class_choices)] : [],
         abilityScores: src.scores(),
         ...(src.gear === undefined ? {} : src.gear()),
-        ...ruleExtrasOf(member?.rule_effects),
+        ...ruleExtrasOf(member?.rule_effects, { nextRoll: true }),
       },
       fromFight(),
     );
@@ -134,7 +134,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       const member = src.member();
       // A character that is not loaded has nothing to score a check by: a flat sheet, which no roll is made from.
       const source = member ?? { ...src.scores(), proficiency_bonus: 0 };
-      const own = ruleExtrasOf(member?.rule_effects);
+      const own = ruleExtrasOf(member?.rule_effects, { nextRoll: true });
       const held = withFightEffects({ conditions: member ? member.conditions : [], ...own }, fromFight());
       return checkAnswer({
         source,
@@ -189,7 +189,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, fromFight()), src.ruleset());
+      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects, { nextRoll: true }) }, fromFight()), src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {

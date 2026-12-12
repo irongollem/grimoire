@@ -13,6 +13,9 @@ import { useDicePrefs } from "@/composables/dice/useDicePrefs";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { restorePickedMode, takePickedMode } from "@/composables/dice/useNextRollMode";
+import { claimNextRollEffects } from "@/composables/party/useNextRollEffects";
+import { toast } from "@/lib/toast";
+import type { RollPromptArgs } from "@/rules/rollPrompt";
 
 export interface PromptedRollArgs {
   counts: Partial<Record<DieSize, number>>;
@@ -27,6 +30,12 @@ export interface PromptedRollArgs {
    * rather than folding them yourself.
    */
   modes?: readonly RollModeKey[];
+  /**
+   * Sources that count only if this roll wins the claim on them (a DM's ruling for the player's next roll, #1437 t11). The prompt
+   * shows them; after it is answered and before the roll is scored each is claimed once on the server, and a roll that loses
+   * the claim (another tab took it) or cannot make it is made without that source.
+   */
+  oneShots?: RollPromptArgs["oneShots"];
   /**
    * Things the roll may take if the player says they apply. A roll with offers
    * asks first, with a tick for each, even in digital mode. A silent roll too:
@@ -92,6 +101,31 @@ export function answerRollPrompt(answer: PromptAnswer | null): void {
   p.resolve(answer);
 }
 
+/** Keeps only as many faces per die as the plan's mode asks for (the first ones). */
+function trimFaces(rules: ReturnType<typeof activeDiceRules>, counts: PromptedRollArgs["counts"], faces: RolledFaces, mode: RollModeKey): RolledFaces {
+  return Object.fromEntries(
+    Object.entries(faces).map(([sides, list]) => [sides, list.slice(0, rules.facesNeeded(Number(sides) as DieSize, counts[Number(sides) as DieSize] ?? 0, mode))]),
+  );
+}
+
+/**
+ * Claims each ruling on the server, one call per character, and returns the ones this roll won. A failed claim (offline, refused)
+ * returns none: the roll is made without the rulings, which stay waiting, and the player is told.
+ */
+async function claimOneShots(oneShots: NonNullable<PromptedRollArgs["oneShots"]>): Promise<NonNullable<PromptedRollArgs["oneShots"]>> {
+  const byMember = new Map<string, string[]>();
+  for (const o of oneShots) byMember.set(o.claim.member, [...(byMember.get(o.claim.member) ?? []), o.claim.effect]);
+  try {
+    const won = new Set<string>();
+    for (const [member, effects] of byMember) for (const id of await claimNextRollEffects(member, effects)) won.add(id);
+    return oneShots.filter((o) => won.has(o.claim.effect));
+  } catch (e) {
+    reportHandledError(e instanceof Error ? e : new Error("Claiming a ruling for the next roll failed"), "promptRoll");
+    toast.info("The roll was made without your DM's ruling; it is still waiting.");
+    return [];
+  }
+}
+
 export function usePromptedRoll() {
   const { diceMode } = useDicePrefs();
   const { sendRoll } = useCampaignMessages();
@@ -105,6 +139,8 @@ export function usePromptedRoll() {
     // and internal rolls never take it.
     const poolTakesOption = ALL_DICE.some((sides) => (args.counts[sides] ?? 0) > 0 && rules.optionAppliesTo(sides));
     const takesPick = poolTakesOption && !args.silent && !args.isDamage;
+    // A ruling for the next roll is taken only by a roll it applies to: a d20 that is not damage.
+    const oneShots = poolTakesOption && !args.isDamage ? (args.oneShots ?? []) : [];
     // The dice mode is read once, here: the prompt is shown with it and the roll is scored by it, so a preference
     // changed while the prompt is open cannot make the two disagree.
     const physical = diceMode.value === "physical";
@@ -114,7 +150,7 @@ export function usePromptedRoll() {
     if (physical || offers.length > 0) answerRollPrompt(null);
     const picked = takesPick ? takePickedMode() : NORMAL_ROLL;
     try {
-      return await rollWithPick(args, rules, picked, physical, offers);
+      return await rollWithPick(args, rules, picked, physical, offers, oneShots);
     } catch (e) {
       // A roll that failed never used the pick; give it back.
       if (takesPick) restorePickedMode(picked);
@@ -128,6 +164,7 @@ export function usePromptedRoll() {
     picked: RollModeKey,
     physical: boolean,
     offers: readonly RollOffer[],
+    oneShots: NonNullable<PromptedRollArgs["oneShots"]>,
   ): Promise<RollResult | null> {
     const takesPick = picked !== NORMAL_ROLL;
     const sources: RollModeKey[] = [
@@ -135,19 +172,22 @@ export function usePromptedRoll() {
       ...(args.modes ?? []),
       picked,
     ];
+    const shown: RollModeKey[] = [...sources, ...oneShots.map((o) => o.mode)];
     const bonus = parseBonusDice(args.bonusDice ?? []);
     const basis: RollBasis = {
-      modes: sources,
+      modes: shown,
       modifier: args.modifier + bonus.flat,
       bonus: bonus.dice,
       floor: args.floor ?? null,
     };
     for (const term of bonus.unreadable) reportHandledError(new Error(`Bonus dice term left out of a roll: "${term}"`), "promptRoll");
-    const reasons = args.reasons ?? [];
+    // The rulings are shown as if they held: the player sees the roll they would make, and a claim lost later only takes one away.
+    const reasons = [...(args.reasons ?? []), ...oneShots.map((o) => o.reason)];
     let result: RollResult | null = null;
 
     const isHidden = !!args.recipientUserId;
     let plan = planRoll(rules, basis, [], []);
+    let claimed = oneShots;
     let answer: PromptAnswer | null = { accepted: [] };
 
     if (physical || offers.length > 0) {
@@ -167,6 +207,17 @@ export function usePromptedRoll() {
         };
       });
       if (answer === null) return null;
+    }
+    // Only now, with the prompt answered, does the roll take what it was promised: a cancelled prompt claims nothing.
+    if (oneShots.length > 0) {
+      claimed = await claimOneShots(oneShots);
+      if (claimed.length < oneShots.length) {
+        basis.modes = [...sources, ...claimed.map((o) => o.mode)];
+        // The faces typed were asked for the plan that held the lost ruling; the first die stands (the rest were for the extra die).
+        if (answer.faces) answer = { ...answer, faces: trimFaces(rules, args.counts, answer.faces, planRoll(rules, basis, offers, answer.accepted).mode) };
+      }
+    }
+    if (physical || offers.length > 0 || claimed.length < oneShots.length) {
       plan = planRoll(rules, basis, offers, answer.accepted);
       for (const term of plan.unreadable) reportHandledError(new Error(`Offer dice term left out of a roll: "${term}"`), "promptRoll");
     }
@@ -185,6 +236,15 @@ export function usePromptedRoll() {
         }),
         manual: true,
       };
+      // What the player typed, kept so the roll can be scored again (a correction, #1437 t11).
+      result.thrown = {
+        counts: { ...args.counts },
+        faces: answer.faces,
+        modes: [...plan.modes],
+        ...(plan.bonus.length > 0 ? { bonus: [...plan.bonus], bonusFaces: answer.bonusFaces ?? [] } : {}),
+        floor: plan.floor,
+        ...(args.critFrom === undefined ? {} : { critFrom: args.critFrom }),
+      };
       // Play sound manually for physical rolls — suppress fumble on hidden rolls
       playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
     } else {
@@ -193,6 +253,7 @@ export function usePromptedRoll() {
         mute: true,
         bonus: plan.bonus,
         floor: plan.floor,
+        modes: plan.modes,
         ...(args.critFrom === undefined ? {} : { critFrom: args.critFrom }),
         ...(args.dieRules === undefined ? {} : { dieRules: args.dieRules }),
       });

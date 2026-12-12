@@ -336,7 +336,7 @@ async function selectedExtras(): Promise<D20Extras> {
   if (!m) return {};
   await grants.settled();
   await gearSettled(gearReady);
-  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, props.monsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.granted.value) });
+  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, props.monsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.granted.value) }, { nextRoll: true });
 }
 
 const selectedCompanion = computed(() => {

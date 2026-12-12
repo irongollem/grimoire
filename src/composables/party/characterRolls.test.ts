@@ -185,3 +185,18 @@ describe("the optional rules on the sheet's rolls (#911 wave 10b)", () => {
     expect(rollsWith({ burden: "encumbered" }).check("str").mode).toBe("normal");
   });
 });
+
+describe("a DM's ruling for the next roll (#1437 t11)", () => {
+  const ruling = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm" as const, reason: "High ground", once_for: "m1" };
+
+  // Bug caught: the sheet's roll leaving out the ruling, so the player rolls straight and the DM's grant sits unused.
+  it("reaches the roll as a one-shot to claim, never as a standing mode", () => {
+    const rolls = testRolls({ rule_effects: [ruling] } as never);
+    // A check is answered from the member's own rules; a save and an attack from the creature the engine judges.
+    for (const answer of [rolls.check("str"), rolls.save("dex"), rolls.attack()]) {
+      const args = rolls.args(answer, 0);
+      expect(args.oneShots).toEqual([expect.objectContaining({ claim: { member: "m1", effect: "e1" } })]);
+      expect(args.modes).toEqual([]);
+    }
+  });
+});
