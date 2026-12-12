@@ -44,6 +44,8 @@ function sources(creature: D20Creature, ruleset: RulesetKey): { name: string; ta
   const out = new Map<string, Set<DisadvantageTarget>>();
   for (const { effect, source } of collectEffects(subject, { ruleset })) {
     if (effect.kind !== "d20_mode" || effect.mode !== "disadvantage" || effect.side === "against" || !holds(effect.when, subject, ruleset)) continue;
+    // A DM's ruling has its own sentence (`rulingNote`), and the control counts it from the rulings it is given (#1437 t11).
+    if (source.kind === "dm") continue;
     const targets = targetsOf(effect.test);
     if (targets === null) continue;
     const set = out.get(source.label) ?? new Set<DisadvantageTarget>();

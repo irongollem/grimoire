@@ -22,7 +22,7 @@
         data-slip
         role="dialog"
         aria-label="Roll with"
-        class="z-300 w-80 rounded-md border border-border bg-popover p-2 text-foreground shadow-lg"
+        class="z-300 w-96 rounded-md border border-border bg-popover p-2 text-foreground shadow-lg"
         :style="floatingStyle"
       >
         <RollWithBody :member="member" />

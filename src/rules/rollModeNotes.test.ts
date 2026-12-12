@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { disadvantageNote, imposesDisadvantage, modesCancelOut } from "@/rules/rollModeNotes";
+import { situational } from "@/systems/dnd5e/engine/situation";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 
@@ -89,5 +90,16 @@ describe("whether advantage meets disadvantage", () => {
     expect(modesCancelOut(["advantage", "advantage", null, "disadvantage"])).toBe(true);
     expect(modesCancelOut(["advantage", "advantage"])).toBe(false);
     expect(modesCancelOut(["disadvantage", undefined])).toBe(false);
+  });
+});
+
+describe("a DM's ruling in the notes (#1437 t11)", () => {
+  // The control names a ruling in its own sentence ("Your DM gave you disadvantage on your next roll"). Bug caught: the same
+  // ruling also worded as a condition ("DM's ruling (Mud): disadvantage on attack rolls, ..."), so the player read it twice.
+  it("leaves a DM's ruling to its own sentence", () => {
+    const ruling = situational("r1", "DM's ruling (Mud)", "disadvantage", { roll: "any" }, "dm");
+    const creature = { conditions: [], rules: [ruling] };
+    expect(disadvantageNote(creature, "2014", ["ability checks"])).toBe("");
+    expect(imposesDisadvantage(creature, "2014", ["ability checks"])).toBe(false);
   });
 });
