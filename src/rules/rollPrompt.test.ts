@@ -73,14 +73,14 @@ describe("rollPromptArgs one-shots", () => {
     expect(args.oneShots).toEqual([{ mode: "advantage", reason: "Advantage: DM's ruling (High ground)", claim: once }]);
   });
 
-  // Bug caught: a bonus line ("Bless +1d4") stored with the mode lines, so the card's reasons listed what the breakdown already shows,
-  // and a character's roll without ownRoll would not take the player's pick.
-  it("lists only the lines that decided the mode, and marks the roll as the character's own", () => {
+  // Bug caught: a bonus line ("Bless +1d4") stored with the mode lines, so the card's reasons listed what the breakdown already shows;
+  // and every answer marked as the character's own, so a monster's roll in the DM's runner spent the pick made on that device.
+  it("lists only the lines that decided the mode, and does not say whose roll it is", () => {
     const c = creature([{ kind: "d20_bonus", test: { roll: "attack" }, add: [], dice: "1d4" }], ["Poisoned"]);
     const args = rollPromptArgs(askD20(d20Subject(c), { ruleset: "2014", test: { roll: "attack" } }), c);
     expect(args.reasons).toContain("Brave +1d4");
     expect(args.modeReasons).toEqual(["Disadvantage: Poisoned"]);
-    expect(args.ownRoll).toBe(true);
+    expect("ownRoll" in args).toBe(false);
   });
 
   it("has no one-shots when nothing is claim-bound", () => {

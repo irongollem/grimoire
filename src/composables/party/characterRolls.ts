@@ -197,6 +197,8 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       return {
         modifier: base + answer.bonus,
         ...prompt,
+        // The character's own roll: it takes the player's pick (the runner, rolling the same engine answer for the DM, does not).
+        ownRoll: true,
         modes: override === null ? prompt.modes : [...prompt.modes, override],
         modeReasons: override === null ? prompt.modeReasons : [...prompt.modeReasons, pickLine(override)],
       };

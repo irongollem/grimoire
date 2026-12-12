@@ -203,6 +203,8 @@ describe("a DM's ruling for the next roll (#1437 t11)", () => {
       const args = rolls.args(answer, 0);
       expect(args.oneShots).toEqual([expect.objectContaining({ claim: { member: "m1", effect: "e1" } })]);
       expect(args.modes).toEqual([]);
+      // Bug caught: the sheet's roll not marked as the character's own, so the player's pick stays unspent on a roll that is theirs.
+      expect(args.ownRoll).toBe(true);
     }
   });
 });

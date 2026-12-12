@@ -12,8 +12,6 @@ export interface RollPromptArgs {
   reasons: string[];
   /** The lines among `reasons` that decided the d20's mode, worded as the card shows them ("Disadvantage: Exhaustion 1"). The one-shots' lines are not here: the roll adds the ones it wins. */
   modeReasons: string[];
-  /** Every roll built from a character's answer is the character's own, and takes the player's pick. */
-  ownRoll: true;
   /** Sources that count only if their claim succeeds (a DM's ruling for the next roll): not in `modes` or `reasons`, the roll adds them once it holds the claim. */
   oneShots: { mode: RollModeKey; reason: string; claim: { member: string; effect: string } }[];
   offers: RollOffer[];
@@ -60,7 +58,9 @@ function offerOf(s: Sourced, creature: D20Creature): RollOffer | null {
 /**
  * An engine answer as the roll prompt takes it (#911 wave 4). Every advantage and disadvantage goes in undecided, so the
  * player's pick and the offers they tick join the one composition instead of being folded into a mode that was already
- * decided. The answer's `bonus` is not here: it belongs in the caller's `modifier`.
+ * decided. The answer's `bonus` is not here: it belongs in the caller's `modifier`. Nor is `ownRoll`: an answer can be anyone's (a
+ * monster's in the DM's runner, which brings the DM's own mode), so only the character's own roll builder (`rolls.args`) says the
+ * roll is theirs and takes the player's pick.
  */
 export function rollPromptArgs(answer: D20Answer, creature: D20Creature): RollPromptArgs {
   const persistent = answer.reasons.filter((s) => s.source.once === undefined);
@@ -71,7 +71,6 @@ export function rollPromptArgs(answer: D20Answer, creature: D20Creature): RollPr
     modes: persistent.flatMap((s) => (s.effect.kind === "d20_mode" ? [s.effect.mode] : [])),
     reasons: reasonLines(persistent),
     modeReasons: reasonLines(persistent.filter((s) => s.effect.kind === "d20_mode")),
-    ownRoll: true,
     oneShots,
     offers: answer.offers.flatMap((s) => offerOf(s, creature) ?? []),
     bonusDice: answer.dice,
