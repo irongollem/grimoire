@@ -6894,6 +6894,54 @@ describe("a DM's ruling for a player's next roll", () => {
     expect(h.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
   });
 
+  // PHB 2024 "Counterspell": the caster makes a Constitution save. Tam (an ally the AI plays) casts Fireball, a hostile mage counters, and
+  // the DM gave Tam advantage on her next roll: the save is thrown with two dice (1 and 1, both fail), names the ruling, and spends it.
+  // Bug caught: the save built by hand with the decided mode but no claim, so the ruling counted here, was never spent, and counted again.
+  it("spends a ruling the 2024 Counterspell save counts, and names it on the card", async () => {
+    const mage = { id: "m-mage", name: "Mage", stat_block: mageBlock() } as unknown as Monster;
+    const fight = row({
+      combatants_live: [
+        pc("tam", { faction_id: "p", hp: 20, max_hp: 20, initiative: 12, position: { x: 1, y: 1 } }),
+        combatant("victim", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 6, y: 1 } }),
+        combatant("warden", { monster_id: "m-mage", faction_id: "m", hp: 40, max_hp: 40, initiative: 3, position: { x: 5, y: 2 } }),
+      ],
+    });
+    const base = wizardTamSheets();
+    const players: PlayerSheets = { ...base, members: base.members.map((m) => ({ ...m, rule_effects: [ruling("e9", "pm-tam")] as unknown as typeof m.rule_effects })) };
+    const h = harness(fight, {
+      sources: { ...SOURCES, monsters: [...SOURCES.monsters, mage] }, players, map: mapOf(), ruleset: "2024",
+      spells: [fireBolt({ ruleset: "2024" }), fireball({ ruleset: "2024" }), counterspell({ ruleset: "2024" })], dieFaces: [1, 1],
+    });
+    await runBatch(batch("t-ruled", takeTurn({ instanceId: "tam", playedMemberId: "pm-pip", optionId: BALL })), h.deps);
+    const save = h.posted.find((p) => p.result.label?.startsWith("Counterspell: CON save"));
+    expect(save?.result.breakdown).toHaveLength(2);
+    expect(save?.result.reasons).toEqual([LINE]);
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-tam", effectIds: ["e9"] }]);
+  });
+
+  // PHB 2014 "Counterspell": against a spell of a higher level than the slot, the counterer makes an ability check with its spellcasting
+  // ability, DC 10 + the spell's level. Tam (an ally the AI plays, only 3rd-level slots) counters a mage's Charm Monster (4th level), and
+  // the DM gave her advantage on her next roll: the check is thrown with two dice, names the ruling, and spends it.
+  // Bug caught: the check built by hand with no mode at all, so a ruling (or a condition) never reached a counterer's check.
+  it("spends a ruling a 2014 Counterspell check counts, and names it on the card", async () => {
+    const mageVersusTam = row({
+      combatants_live: [
+        combatant("mage", { monster_id: "m-mage", faction_id: "m", hp: 40, max_hp: 40, initiative: 12, position: { x: 1, y: 1 } }),
+        pc("tam", { faction_id: "p", hp: 20, max_hp: 20, initiative: 8, position: { x: 4, y: 1 } }),
+      ],
+    });
+    const grant = (name: string, level: number): AllySpellRow => ({ id: `${name}-row`, party_member_id: "pm-tam", name, level, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-wiz", casting_ability: null, uses_per_day: null, uses_remaining: null });
+    const base = wizardTamSheets({ spells: [grant("Counterspell", 3)] });
+    const players: PlayerSheets = { ...base, members: base.members.map((m) => ({ ...m, rule_effects: [ruling("e8", "pm-tam")] as unknown as typeof m.rule_effects })) };
+    const sources: StatBlockSources = { ...SOURCES, monsters: [...SOURCES.monsters, { id: "m-mage", name: "Mage", stat_block: mageWithCharm() } as unknown as Monster] };
+    const h = harness(mageVersusTam, { sources, players, map: mapOf(), spells: [counterspell(), charmMonster()], dieFaces: [20, 20] });
+    await runBatch(batch("t-c-ruled", takeTurn({ instanceId: "mage", playedMemberId: "pm-pip", optionId: "spell:Charm Monster:4:tam" })), h.deps);
+    const check = h.posted.find((p) => p.result.label?.startsWith("Counterspell: spellcasting check"));
+    expect(check?.result.breakdown).toHaveLength(2);
+    expect(check?.result.reasons).toEqual([LINE]);
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-tam", effectIds: ["e8"] }]);
+  });
+
   // Bug caught: the claims carried over a version conflict: the retried attempt would find the ruling already counted and roll straight,
   // or spend it twice.
   it("counts the ruling again in an attempt retried after a version conflict, and spends it once", async () => {

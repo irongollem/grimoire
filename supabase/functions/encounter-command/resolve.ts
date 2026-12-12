@@ -781,7 +781,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
      * What it takes for `c` to counter this cast, or null when it will not: the plan (the slot it casts with), and the check (2014, a slot
      * lower than the spell) or the save (2024) the edition makes. Nothing is spent or rolled here.
      */
-    const counterPlanOf = (c: RunCombatant): { plan: ReactionCast; check: { modifier: number; dc: number } | null; saveDc: number | null; casterBonus: number | null } | null => {
+    const counterPlanOf = (c: RunCombatant): { plan: ReactionCast; check: { modifier: number; dc: number; ability: "int" | "wis" | "cha" } | null; saveDc: number | null; casterBonus: number | null } | null => {
       const block = reactorBlock(c) as MonsterStatBlock;
       const listed = castableBy(block, "Counterspell");
       if (listed === null) return null;
@@ -789,7 +789,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
       const edition = counter.ruleset === null ? state.ruleset : counter.ruleset;
       // 2014: a slot no lower than the spell is automatic; else the 3rd-level slot and the check. 2024: the lowest slot of 3rd level or higher.
       let plan = reactionCastPlan(c, block, chosen.record.name, chosen.record.level);
-      let check: { modifier: number; dc: number } | null = null;
+      let check: { modifier: number; dc: number; ability: "int" | "wis" | "cha" } | null = null;
       let saveDc: number | null = null;
       if (edition === "2014") {
         const high = castLevel > chosen.record.level ? reactionCastPlan(c, block, chosen.record.name, castLevel) : plan;
@@ -798,7 +798,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
           const modifier = spellcastingModifierOf(block, listed.ability);
           // A creature whose block names no spellcasting ability cannot make the check, so it does not spend its Reaction on a long shot.
           if (modifier === null) return null;
-          check = { modifier, dc: 10 + castLevel };
+          check = { modifier, dc: 10 + castLevel, ability: listed.ability === "INT" ? "int" : listed.ability === "WIS" ? "wis" : "cha" };
         }
       } else {
         saveDc = listed.saveDc;
@@ -831,7 +831,11 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
 
       // Rolled without a roller id, so faces a person gave for the cast's own targets are never read as these rolls.
       if (check !== null) {
-        const rolled = await ctx.dice({ counts: { 20: 1 }, modifier: check.modifier, label: `Counterspell: spellcasting check (DC ${check.dc})`, senderName: c.name });
+        // An ability check with the spellcasting ability, judged by the engine like any d20: the counterer's conditions, features and,
+        // for an ally, a DM's ruling for the next roll, which `d20Ask` takes up so it is spent (#1437 t11).
+        const d20 = askD20(d20Subject(d20CreatureOf(ctx, c)), { ruleset: state.ruleset, test: { roll: "check", ability: check.ability } });
+        const { rollerId: _checkFaceKey, ...checkAsk } = d20Ask(`Counterspell: spellcasting check (DC ${check.dc})`, check.modifier + d20.bonus, d20, c);
+        const rolled = await ctx.dice(checkAsk);
         if (rolled === null) return { counterId: c.instance_id, counterSpell: chosen.record.name, stopped: false };
         const total = rolled.result.total;
         return { counterId: c.instance_id, counterSpell: chosen.record.name, check: { total, dc: check.dc }, stopped: total >= check.dc };
@@ -840,7 +844,10 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         // The caster's Constitution save, through the engine like any other: its conditions (the 2024 Exhaustion penalty is in `bonus`)
         // and, once `ctx.creatureFor` is supplied, its features. The spell being countered is magic, which the save states.
         const d20 = saveRollMode({ creature: d20CreatureOf(ctx, caster), ability: "con", ruleset: state.ruleset, against: ["magic"] });
-        const rolled = await ctx.dice({ counts: { 20: 1 }, modifier: casterBonus + d20.bonus, label: `Counterspell: CON save (DC ${saveDc})`, mode: d20.mode, senderName: caster.name });
+        // Built by `d20Ask` like every other d20, so a DM's next-roll ruling it counts is taken up and spent (#1437 t11); without the
+        // roller id, as the comment above says.
+        const { rollerId: _faceKey, ...ask } = d20Ask(`Counterspell: CON save (DC ${saveDc})`, casterBonus + d20.bonus, d20, caster);
+        const rolled = await ctx.dice(ask);
         if (rolled === null) return { counterId: c.instance_id, counterSpell: chosen.record.name, stopped: false };
         const total = rolled.result.total;
         return { counterId: c.instance_id, counterSpell: chosen.record.name, save: { total, dc: saveDc }, stopped: total < saveDc };
