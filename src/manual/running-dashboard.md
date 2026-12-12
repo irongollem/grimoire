@@ -77,7 +77,7 @@ Everything else lives on the shelf: add it from **Add a widget…** if you want 
 | Quest consequences due | Delayed calendar events and broadcasts from your quests that are about to fire |
 | Players wrote *(self-hiding)* | Shared player journal entries you haven't read yet |
 | Initiative *(self-hiding)* | Round, current turn and every combatant's HP, while combat runs |
-| Encounters needing prep | Encounters missing combatants, a location or a reward, each with **Start fight** |
+| Encounters needing prep | Encounters missing combatants, a location or a reward, each with **Start fight** (**Resume** for a fight under way) |
 | Shops needing stock | Store locations with no stock, or stock nobody can see |
 | Recently discovered monsters *(self-hiding)* | Monsters your party has recently met, mirroring Recent NPCs |
 | Ambience *(self-hiding)* | Jumps straight to a named soundboard page |

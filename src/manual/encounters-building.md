@@ -21,7 +21,7 @@ Use the Encounter Builder to prepare a fight before you run it: who's in it, wha
 
 ## Creating an encounter
 
-Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a live fight shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while running) and **Edit**.
+Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a fight under way (started or shared, and not yet ended) shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while the fight is under way) and **Edit**.
 
 ### Saving
 

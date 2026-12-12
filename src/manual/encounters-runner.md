@@ -7,7 +7,7 @@ summary: Run live combat with initiative tracking, HP management, conditions, AI
 keywords: encounter, runner, combat, fight, initiative, hp, conditions, turn, round, live, go live, sync, player, wildshape, complication, twist, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
 ---
 
-Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or, while the fight is running, **Resume**) (`/encounters/:id/run`).
+Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or **Resume** for a fight you have started or shared and not ended) (`/encounters/:id/run`).
 
 ## Key ideas
 
@@ -25,9 +25,9 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 - **Heroes**: **Players roll** (they roll on their own devices) or **I roll**.
 - **Share with players**: makes the fight live for them (see **Going Live** below). Players can only roll in a shared fight. With no session running, ticking it starts one.
 
-**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero without a number yet joins the order when their roll arrives. Your answers are remembered per campaign, and **Shift-click** on **Start fight** skips the questions.
+**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero whose player is online is left without a number and joins the order when their roll arrives; the app rolls for heroes with no player online, or with an AI stand-in. Your answers are remembered per campaign, and **Shift-click** on **Start fight** skips the questions.
 
-1. To set things up before round 1, use the runner's lobby: you land there from **Fight here** or **Start a fight** on the explore map, and from **Restart** on a running fight. There you can type initiative values, or click the die button next to any single row to roll just that one.
+1. To set things up before round 1, use the runner's lobby: you land there from **Fight here** or **Start a fight** on the explore map, and from **Restart** on a fight under way. There you can type initiative values, or click the die button next to any single row to roll just that one.
 2. Before combat starts, mark any surprised creatures with the **✦?** toggle on their row.
 3. Click **Start fight** to begin Round 1. The button shows while you are still at Round 0, live or not.
 
@@ -46,8 +46,8 @@ Each row is one combatant; the active combatant gets a highlighted row and gold 
 
 ## Turn management
 
-- **Next Turn ›** advances to the next combatant, automatically skipping dead monsters (players are never skipped). The round counter increments when the order wraps back to the top.
-- **‹** (Previous Turn) steps backward.
+- **Next Turn ›** advances to the next combatant, automatically skipping dead monsters (players are never skipped). It goes to the highest in the initiative order who has not had a turn this round, so nobody acts twice and a hero who rolls late above the current turn goes next. When everyone has had a turn, the next round starts at the top. A creature that joins mid-round above the current turn waits for the next round.
+- **‹** (Previous Turn) steps back, also into the previous round, so that **Next Turn** brings you to where you were. It does nothing on the first turn of the fight.
 - At the start of each combatant's turn, its reaction is restored and, if it has legendary actions, its pool refills.
 
 ## HP and temp HP rules
