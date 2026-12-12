@@ -101,7 +101,7 @@
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { useNowPlayingMix } from "@/composables/soundboard/useNowPlayingMix";
-import { SOUNDS_LIKE, soundsLikeLabel } from "@/lib/audio/audioEffectPresets";
+import { SOUNDS_LIKE, soundsLikeLabel } from "@/components/soundboard/soundsLike";
 import { IconStop } from "@/lib/icons";
 import type { PadHue } from "@/lib/audio/soundCategories";
 import type { AudioEffectPreset } from "@/types/sound.types";

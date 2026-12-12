@@ -58,7 +58,7 @@ import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
 import { useAutosave, type UseAutosaveHandle } from "@/composables/useAutosave";
 import { useConfirm } from "@/composables/useConfirm";
 import type { AudioEffectPreset } from "@/types/sound.types";
-import { SOUNDS_LIKE } from "@/lib/audio/audioEffectPresets";
+import { SOUNDS_LIKE } from "@/components/soundboard/soundsLike";
 import { padCategory, padKind } from "@/lib/audio/deck/deckModel";
 import { IconDelete } from "@/lib/icons";
 import VolumeSlider from "../VolumeSlider.vue";

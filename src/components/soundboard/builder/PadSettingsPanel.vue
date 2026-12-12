@@ -108,7 +108,7 @@
 import { computed, reactive, ref, useId, watch } from "vue";
 import { IconDelete, IconEdit } from "@/lib/icons";
 import { useDeck } from "@/composables/soundboard/useDeck";
-import { SOUNDS_LIKE } from "@/lib/audio/audioEffectPresets";
+import { SOUNDS_LIKE } from "@/components/soundboard/soundsLike";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { useDeckPads, useDeletePad, useRemoveTake, useReorderTakes, useUpdatePad } from "@/composables/soundboard/useDeckPads";
 import { useSounds, useUpdateSound } from "@/composables/soundboard/useSounds";
