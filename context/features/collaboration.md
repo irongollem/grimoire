@@ -77,9 +77,11 @@ else to DM mode (playing a character at the AI table and `?memberId=` management
 account with no lens stored on this device takes it from its memberships, read
 fresh (`lensFromMemberships` in `src/router/lens.ts`: any DM seat opens DM, only
 player seats open Player); a stored choice is never second-guessed. While that
-read is in flight the loading screen stays up (`lensUnresolved`), because the
-start route draws the DM shell, and if it fails the screen stays (with its Reload)
-rather than guessing. A fresh account with no mode and no membership goes to
+read is in flight on the app's first navigation the loading screen stays up
+(`lensUnresolved`), because the start route draws the DM shell; later navigations
+keep the shell they have. If the read fails the screen goes up and stays (with its
+Reload) rather than guessing, until the account signs out. An account in no
+campaign reads again on each navigation, so joining one by invite gives it a lens at once. A fresh account with no mode and no membership goes to
 `/welcome`, the first-run
 "What are you?" choice (`WelcomeView.vue`), which also arms the skippable
 driver.js tour (`src/lib/tours/`, `FirstRunTour.vue`). Each mode remembers its
