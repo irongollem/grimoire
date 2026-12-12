@@ -63,7 +63,7 @@ verify_jwt = true
 # a link in an email and may not be signed in — often they are in a phone's mail
 # app, which is the whole point — so there is no JWT to check, exactly the
 # ical-feed situation. The capability is the random per-invitation token in the
-# URL (session_proposal_invites), and the function can only record one
+# URL (session_rsvp_invites), and the function can only record one
 # player's availability for the one date that token names.
 # GET renders a confirmation form and POST acts, because link scanners prefetch.
 # Reached through the app's /api/rsvp relay, never linked directly: the hosted

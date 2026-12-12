@@ -4,9 +4,9 @@ Email is for **planning between sessions, never for play.** One event exists:
 
 | Event                | Fires when…                                                         | Recipients                                    |
 | -------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
-| **Session proposed** | A DM adds a date in the Scheduling tab (`session_proposals` insert) | All `campaign_members` with `role = 'player'` |
+| **Session scheduled** (`type: "session_scheduled"`, body `{ session_id }`) | A DM presses **Schedule a session** on the Sessions page (a planned `campaign_sessions` row, #1437) | All `campaign_members` with `role = 'player'` |
 
-A campaign's **regular evenings** (its cadence, #1213, see [sessions.md](sessions.md#scheduling-the-cadence-1213)) send nothing: they are not proposals to answer. Only a deviation is asked: a *moved* evening goes out as an ordinary proposal through this email. A *cancelled* regular evening, and a player's "I can't make it", send no email: there is nothing to answer, so the in-app announcement and the calendar feed carry the first, and the DM's screens the second. There is no reminder email before a regular evening; the recurring event in the player's own calendar does that.
+A campaign's **regular evenings** (its cadence, #1213, see [sessions.md](sessions.md#scheduling-the-cadence-1213)) send nothing: they are nothing to answer. Only a deviation is asked: a *moved* evening goes out as an ordinary scheduled session through this email. A *cancelled* regular evening, and a player's "I can't make it", send no email: there is nothing to answer, so the in-app announcement and the calendar feed carry the first, and the DM's screens the second. There is no reminder email before a regular evening; the recurring event in the player's own calendar does that.
 
 Anything shared during play (a note, a handout, a reveal) reaches players in
 the app instead: journal unread dots, live sync, the campaign announcement.
@@ -15,20 +15,20 @@ email beside it; both were removed because a DM shares those mostly mid-session,
 with everyone at the table, where an email per share is noise. Do not add an
 email for anything that happens at the table.
 
-The proposal email is **opt-out**: a missing `notification_preferences` row
+The session email is **opt-out**: a missing `notification_preferences` row
 means it is ON, and players toggle it off under **`/play/settings` → Email
 Notifications** (`PlayerSettingsNotifications.vue`).
 
 ## Architecture — why client-invoked, not a DB trigger
 
 The DM's action fires a **fire-and-forget** `supabase.functions.invoke` from
-the browser (`notifyProposalCreated` in `src/composables/campaign/useEmailNotify.ts`):
-`SchedulingTab.vue` `addProposal()` sends the created proposal id, and also
+the browser (`notifySessionScheduled(sessionId)` in `src/composables/campaign/useEmailNotify.ts`):
+`SessionScheduleDialog.vue` sends the created session's id, and also
 posts the 📅 in-app `sendCampaignAnnouncement` chat message.
 
-A `session_proposals` AFTER-trigger was considered and rejected on purpose:
+A `campaign_sessions` AFTER-trigger was considered and rejected on purpose:
 **campaign backup restore** (`useCampaignBackup.ts`) inserts straight into the
-table, and a trigger would mass-email every player about years-old proposals on
+table, and a trigger would mass-email every player about years-old planned sessions on
 every restore. Losing coverage of non-UI write paths (MCP, REST) is
 the accepted cost — do not "fix" this by adding a trigger.
 
@@ -38,7 +38,7 @@ the accepted cost — do not "fix" this by adding a trigger.
 *pointer*, never an authority:
 
 1. Verifies the caller's JWT (`getUser()`), then that the caller is a
-   `role = 'dm'` member of the proposal's campaign.
+   `role = 'dm'` member of the session's campaign.
 2. Re-derives recipients from DB state (the campaign's players); the caller is
    always excluded.
 3. **Drops active child accounts** (`filterOutChildAccounts`, #919) before
@@ -53,18 +53,18 @@ the accepted cost — do not "fix" this by adding a trigger.
 7. Sends one email per recipient via Resend's REST API. Titles and names are
    HTML-escaped in `emails.ts` (pure module, vitest-covered).
 
-A proposal email is **composed per recipient**, not once for the party, because
+A session email is **composed per recipient**, not once for the party, because
 each carries that player's own RSVP token — see below.
 
-## Answering a session proposal from the email itself
+## Answering a scheduled session from the email itself
 
-The proposal email is the only place most of the party will see a suggested
+The session email is the only place most of the party will see a suggested
 date in time to act on it: they open Grimoire on session day, and by then the
 DM has already had to pick. So the email carries two ways to answer, and both
 land in `session_availability` exactly as the in-app toggle does.
 
-**The token.** `issue_session_rsvp_invites(proposal_id, user_ids)` mints one
-row in `session_proposal_invites` per recipient — a uuid capability, the same
+**The token.** `issue_session_rsvp_invites(session_id, user_ids)` mints one
+row in `session_rsvp_invites` per recipient (renamed from `session_proposal_invites` in #1437; deleting the session cascades its tokens away, so a token for a cancelled one-off answers as unknown) — a uuid capability, the same
 shape as `campaigns.ical_token`. The table has RLS on and **no policies at
 all**: nothing in the browser may read it, DMs included, because holding the
 token is holding the right to answer in that player's name. Tokens are minted
@@ -113,7 +113,7 @@ worse than none, because the player believes they have answered. Without
 `INBOUND_EMAIL_SECRET` the inbound function refuses everything with 503 rather
 than accepting unauthenticated mail. The one-click links work either way.
 
-Proposal emails link `/play/settings` (the RSVP toggles).
+Session emails link `/play/settings` (the RSVP toggles).
 
 ## Terms of Service notice (admin)
 

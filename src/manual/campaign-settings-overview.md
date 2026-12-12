@@ -3,13 +3,13 @@ title: Campaign Settings
 section: Campaign & Account
 section_order: 16
 order: 0
-summary: Where campaign-wide configuration lives: details, members, scheduling, rules, classes, species, and AI.
-keywords: campaign settings, members, invites, scheduling, rules, classes, species, ai, ruleset, edition
+summary: Where campaign-wide configuration lives: details, members, rules, classes, species, and AI.
+keywords: campaign settings, members, invites, rules, classes, species, ai, ruleset, edition
 ---
 
 Campaign Settings is where every setting that applies to the whole campaign (rather than to one NPC, quest, or location) lives, organized into tabs. Open it from **Campaign → Settings** at the bottom of the sidebar's Campaign group (it's always last in the list), or go straight to `/campaign/settings`. It's DM-only: players are blocked from this route entirely.
 
-This page covers the tabs you'll use most: **Details**, **Members & Invites**, **Scheduling**, **Rules**, **Travel**, **Classes**, **Species**, and **AI Assistant**. The more occasional, administrative tabs (**Spotify**, **Backup**, **World Bundle**, and **Danger Zone**) are covered on [Campaign Settings: Backup, Sharing & Danger Zone](#campaign-settings-backup-sharing-danger-zone). Connecting an external AI assistant (Claude, etc.) to *read* your campaign by conversation is a different tab, **AI Connections**, covered on its own page: [Connecting an AI Assistant](#connecting-an-ai-assistant).
+This page covers the tabs you'll use most: **Details**, **Members & Invites**, **Rules**, **Travel**, **Classes**, **Species**, and **AI Assistant**. The more occasional, administrative tabs (**Spotify**, **Backup**, **World Bundle**, and **Danger Zone**) are covered on [Campaign Settings: Backup, Sharing & Danger Zone](#campaign-settings-backup-sharing-danger-zone). Connecting an external AI assistant (Claude, etc.) to *read* your campaign by conversation is a different tab, **AI Connections**, covered on its own page: [Connecting an AI Assistant](#connecting-an-ai-assistant).
 
 ## Key ideas
 
@@ -56,15 +56,17 @@ The **Members & Invites** tab combines the member list and invite-link managemen
 
 ## Scheduling sessions
 
-The **Scheduling** tab manages proposed session dates and the party's shared calendar feed.
+Scheduling is not a Campaign Settings tab. It lives on the **Sessions** page, which lists what is coming under **Upcoming**.
 
-1. Under **Add Proposed Date**, pick a date and time, a **Title**, optional **Notes**, a **Duration** (hours), and **Min attendance**, then click **Add Date**. This immediately posts a 📅 announcement in campaign chat and emails every player who hasn't opted out of session-proposal emails.
-2. Each proposed date shows a live availability count (`n/total available`) and, once you have players, a row of colored dots (green: available, red: not available, grey: no answer yet), one per member.
-3. Click **Confirm** on a proposed date once enough players can make it; it moves to **Upcoming Sessions**. Use the pencil icon to **Edit** a date's title, time, or duration, or the **×**/trash icon to cancel or remove it.
-4. If a `.ics` feed has been generated for the campaign, a **Calendar Subscription** box appears:
+1. Press **Schedule a session** in the page header, pick a day and time, a **Title**, an optional **Number** and notes, a **Length (hours)** and **At least** (the minimum attendance). Choose whether to ask the party (**Propose**) or settle it (**Confirm**), then press **Schedule**. This immediately posts a 📅 announcement in campaign chat and emails every player who hasn't opted out of session emails.
+2. Each scheduled session shows a live availability count (`n/total`) and, on its own page, **Who is coming** with each member's answer.
+3. Press **Confirm** on a proposed session once enough players can make it. Press **Edit this session** to change its title, time or length, or **Cancel session** to delete it.
+4. **Rhythm** in the page header holds your regular evenings and the **Calendar Subscription** box:
    - **Subscribe in Calendar App** opens a `webcal://` link that keeps your calendar app updated automatically: confirmed sessions as normal events, proposed ones as tentative entries that leave the evening free.
    - **Download .ics** saves a one-off snapshot that will not update itself.
    - **Regenerate URL** (DM only) issues a fresh subscription link. This breaks every existing subscription: everyone has to re-subscribe.
+
+See [Regular evenings and absences](#regular-evenings-and-absences) for the rhythm itself.
 
 ## Toggling optional rules
 
@@ -141,7 +143,7 @@ When you **Present to the table** (a person, a place, a handout or a notice boar
 
 ## What your players see
 
-Players never see Campaign Settings: the route is DM-only. They do see the *effects* of some tabs: enabled optional rules appear in their Rules Reliquary, session proposals and confirmations show up in their calendar/chat, and a changed theme changes the whole app's look for everyone in the campaign.
+Players never see Campaign Settings: the route is DM-only. They do see the *effects* of some tabs: enabled optional rules appear in their Rules Reliquary, scheduled sessions and confirmations show up in their calendar/chat, and a changed theme changes the whole app's look for everyone in the campaign.
 
 ## Tips
 

@@ -139,11 +139,11 @@ pulse, elapsed time, and **End session**.
 
 ## Telling the table
 
-`sendCampaignAnnouncement` exists and `SchedulingTab` already posts 📅 messages
+`sendCampaignAnnouncement` exists and `SessionScheduleDialog` already posts 📅 messages
 to campaign chat. A session-start announcement lands where the consequence
 lands, which makes it the strongest available confirmation that broadcasting is
 on — and it closes the loop with the dates players confirm in
-`session_proposals`.
+planned sessions (`campaign_sessions` rows with a `scheduled_on`, #1437).
 
 Two ways, and they answer different questions.
 
