@@ -50,7 +50,7 @@ as $$
 $$;
 
 -- Only the DM of the character's campaign rules on a roll. A character in no campaign has no DM, so it is refused.
-create or replace function public.grant_roll_ruling(p_member_id uuid, p_mode text, p_until text, p_reason text)
+create or replace function public.grant_roll_ruling(p_member_id uuid, p_mode text, p_until text, p_reason text default null)
   returns jsonb
   language plpgsql security definer
   set search_path = ''

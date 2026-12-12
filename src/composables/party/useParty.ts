@@ -362,7 +362,7 @@ export function useDeletePartyMember() {
   });
 }
 
-const MY_CHARS_KEY = "my-characters";
+export const MY_CHARS_KEY = "my-characters";
 
 async function fetchMyCharacters(
   campaignId: string,

@@ -111,6 +111,16 @@ describe("PartyWidget", () => {
     gates.isDM = false;
   });
 
+  // Bug caught: the Ruling control rendered for a player, or missing for the DM.
+  it("shows the Ruling control to the DM only", () => {
+    mocks.partyData = [partyMember({ id: "pm1" })];
+    gates.isDM = false;
+    expect(mount(PartyWidget, routerStub).find("[aria-label^='Ruling for']").exists()).toBe(false);
+    gates.isDM = true;
+    expect(mount(PartyWidget, routerStub).find("[aria-label^='Ruling for']").exists()).toBe(true);
+    gates.isDM = false;
+  });
+
   beforeEach(() => {
     mocks.partyData = undefined;
     mocks.partyIsError = false;

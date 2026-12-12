@@ -7,6 +7,8 @@ vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
   return { useEndActiveEffect: () => ({ mutateAsync: end, isPending: ref(false) }) };
 });
+const gates = vi.hoisted(() => ({ isDM: false }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return gates.isDM; } }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => toast }));
 
 import type { ActiveEffect } from "@/types/party.types";
@@ -63,6 +65,26 @@ describe("ActiveEffectChips", () => {
     await w.findAll("button")[0].trigger("click");
     await flushPromises();
     expect(toast.error).toHaveBeenCalledWith("Error: Access denied");
+  });
+
+  // Bug caught: a player offered an End on the DM's ruling (the database refuses it, but the button promised it).
+  describe("a DM's ruling", () => {
+    const ruling: ActiveEffect = { id: "r1", label: "DM's ruling", spell_id: null, by_member: null, ends: "next_roll", source: "dm", reason: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }] } as never;
+    const withRuling = (isDM: boolean) => {
+      gates.isDM = isDM;
+      return mount(ActiveEffectChips, { props: { member: { id: "pm1", active_effects: [ruling] }, mode: "end" }, global: { stubs: { AppButton: { props: ["label"], template: "<button>{{ label }}</button>" } } } });
+    };
+    it("has no End button for a player, and reads as what it does", () => {
+      const w = withRuling(false);
+      expect(w.find("button").exists()).toBe(false);
+      expect(w.text()).toBe("Advantage · next roll");
+      expect(w.find("span[title]").attributes("title")).toBe("DM's ruling: advantage. Until their next d20 roll");
+    });
+    it("has the End button for the DM, which removes it", async () => {
+      const w = withRuling(true);
+      await w.find("button").trigger("click");
+      expect(end).toHaveBeenCalledWith({ memberId: "pm1", effectId: "r1" });
+    });
   });
 
   it("draws nothing for a character with nothing on it", () => {

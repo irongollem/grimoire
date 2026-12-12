@@ -38,6 +38,12 @@ export function rulingNote(ruling: Pick<DmRuling, "mode" | "ends" | "reason">): 
   return `Your DM gave you ${ruling.mode} ${when}${why}.`;
 }
 
+/** The chip on the character's row: "Advantage · next roll", or "Disadvantage · until removed". */
+export function rulingChipLabel(ruling: Pick<DmRuling, "mode" | "ends">): string {
+  const word = ruling.mode === "advantage" ? "Advantage" : "Disadvantage";
+  return `${word} · ${ruling.ends === "next_roll" ? "next roll" : "until removed"}`;
+}
+
 const OPPOSITE: Record<RulingMode, RulingMode> = { advantage: "disadvantage", disadvantage: "advantage" };
 
 /**

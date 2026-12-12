@@ -17825,7 +17825,7 @@ export type Database = {
         Args: {
           p_member_id: string
           p_mode: string
-          p_reason: string
+          p_reason?: string
           p_until: string
         }
         Returns: Json

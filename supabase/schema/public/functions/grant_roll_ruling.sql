@@ -4,7 +4,7 @@
 --
 -- Name: grant_roll_ruling(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.grant_roll_ruling(p_member_id uuid, p_mode text, p_until text, p_reason text) RETURNS jsonb
+CREATE FUNCTION public.grant_roll_ruling(p_member_id uuid, p_mode text, p_until text, p_reason text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$

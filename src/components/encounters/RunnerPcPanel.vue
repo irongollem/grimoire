@@ -19,6 +19,8 @@
       <div class="detail-stat"><span>Prof</span><strong>+{{ profBonus }}</strong></div>
     </div>
     <CharacterDefenses :grants="defenseGrants" class="mt-2" />
+    <!-- The runner is the DM's screen. The preview is judged by the same creature the saves are. -->
+    <DmRulingControl :member="member" :creature="{ conditions: member.conditions, ...extras }" class="mt-2" />
     <div class="detail-divider" />
     <AbilityScoreTable
       :scores="scores"
@@ -108,6 +110,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRunnerPcAttacks } from "@/composables/encounters/useRunnerPcAttacks";
+import DmRulingControl from "@/components/party/DmRulingControl.vue";
 import RunnerPortrait from "@/components/encounters/RunnerPortrait.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";

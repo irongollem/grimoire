@@ -44,6 +44,7 @@
             <p class="text-heading-xs font-semibold text-foreground truncate leading-tight">{{ member.name }}</p>
             <p class="text-caption text-muted-foreground italic truncate leading-tight">{{ memberSubtitle(member, speciesNameOf(member)) }}</p>
           </div>
+          <DmRulingControl v-if="auth.isDM" :member="member" class="shrink-0" />
           <div class="text-right shrink-0">
             <span class="text-heading-sm font-bold" :class="hpColor(hpFor(member).current, hpFor(member).max)">{{ hpFor(member).current }}</span>
             <span class="text-caption text-muted-foreground" :title="hpFor(member).tip">/{{ hpFor(member).max }}</span>
@@ -80,7 +81,7 @@
         <div v-if="member.conditions?.length || member.curses?.length || activeEffectsOf(member).length" class="flex flex-wrap gap-1">
           <span v-for="cond in member.conditions" :key="cond.name" class="px-1.5 py-0.5 rounded bg-destructive/10 border border-destructive/20 text-label text-destructive">{{ cond.name }}</span>
           <span v-for="curse in member.curses" :key="curse" class="px-1.5 py-0.5 rounded bg-tone-arcane/10 border border-tone-arcane/30 text-label text-ink-arcane">Cursed: {{ curse }}</span>
-          <span v-for="entry in activeEffectsOf(member)" :key="entry.id" class="px-1.5 py-0.5 rounded bg-tone-arcane/10 border border-tone-arcane/30 text-label text-ink-arcane">{{ entry.label }}</span>
+          <span v-for="entry in activeEffectsOf(member)" :key="entry.id" class="px-1.5 py-0.5 rounded bg-tone-arcane/10 border border-tone-arcane/30 text-label text-ink-arcane">{{ effectLabel(entry, member) }}</span>
         </div>
         <!-- DM tracker buttons -->
         <DmTrackerButtons
@@ -105,6 +106,8 @@ import { useHpMax } from "@/composables/party/useHpMax";
 import { passiveScore } from "@/rules/skillCheck";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 import { activeEffectsOf } from "@/rules/activeEffects";
+import { dmRulingsOf, rulingChipLabel } from "@/rules/dmRulings";
+import DmRulingControl from "@/components/party/DmRulingControl.vue";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { describeAc } from "@/rules/armorClass";
@@ -121,7 +124,7 @@ import AwarenessRollButton from "@/components/party/AwarenessRollButton.vue";
 import UseAllAwarenessButton from "@/components/party/UseAllAwarenessButton.vue";
 import DmTrackerButtons from "@/components/rules/DmTrackerButtons.vue";
 import DashboardWidget from "../DashboardWidget.vue";
-import type { PartyMember } from "@/types/party.types";
+import type { ActiveEffect, PartyMember } from "@/types/party.types";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 
@@ -155,6 +158,12 @@ const spend = useUseAwarenessRolls();
  *  picture lives in the art tables. */
 const formPortraitOf = useFormPortraits(() => (party.value ?? []).map((m) => m.wildshape_state));
 const { lowArt } = useLowArt();
+/** A DM's ruling reads as what it does; any other effect keeps its own label. */
+function effectLabel(entry: ActiveEffect, member: PartyMember): string {
+  const ruling = dmRulingsOf(member).find((r) => r.id === entry.id);
+  return ruling === undefined ? entry.label : rulingChipLabel(ruling);
+}
+
 function portraitProps(member: PartyMember) {
   const { src, focalPoint, alt, shaped } = formPortraitOf(member, member.wildshape_state);
   return { src, focalPoint, alt, placeholder: placeholderUrl(shaped ? "monster" : "character") };
