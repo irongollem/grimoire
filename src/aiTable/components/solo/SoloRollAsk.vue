@@ -131,25 +131,23 @@ function bonusToSend(): number | null {
  * Makes the roll in the order the rulings need: take the pick, claim the rulings on the server, and only then decide the mode from
  * the ones won and throw (or ask for) as many faces as that mode takes. A pick not used is given back.
  */
-async function roll(throwFaces: ((mode: RollMode) => RollChoice | null)): Promise<void> {
+async function roll(throwFaces: (mode: RollMode) => RollChoice, typedFace: number | null = null): Promise<void> {
   if (blocked.value) return;
-  // Bonus dice that cannot be read are refused before anything is claimed: a ruling is spent only by a roll that can be made.
+  // Everything that can refuse the roll is checked before the pick is taken or a ruling claimed, so a ruling is spent only by a roll
+  // that is made: unreadable bonus dice, a bonus or floor out of range, a typed face that is no face. Thrown faces always fit their mode.
   if (!engineScored && parseBonusDice(allDice.value).unreadable.length > 0) return;
+  const floored = floorNow.value;
+  const sent = bonusToSend();
+  if (sent === null || rollBody({ source: "table", face: typedFace ?? 1 }, "normal", sent, floored) === null) return;
   const accepted = claimed.value.map((o) => o.id);
   const standing = [...modes, ...offerModes.value];
-  const floored = floorNow.value;
   const picked = toRollMode(takePickedMode());
   claiming.value = true;
   try {
     const won = oneShots.length === 0 ? [] : await claimOneShots(oneShots);
     const decided = effectiveMode(picked, [...standing, ...won.map((o) => toRollMode(o.mode))]);
-    const choice = throwFaces(decided);
-    const sent = choice === null ? null : bonusToSend();
-    const answer = choice === null || sent === null ? null : rollBody(choice, decided, sent, floored);
-    if (answer === null) {
-      restorePickedMode(picked);
-      return;
-    }
+    const answer = rollBody(throwFaces(decided), decided, sent, floored);
+    if (answer === null) throw new Error("A roll checked before its claim was refused after it");
     emit("roll", answer, { chosen: picked, accepted, won: won.map((o) => o.claim.effect) });
   } catch (error) {
     restorePickedMode(picked);
@@ -163,6 +161,6 @@ const rollHere = () => roll((decided) => ({ source: "screen", faces: Array.from(
 
 const sendTyped = () => {
   const face = typed.value;
-  return face === null ? undefined : roll(() => ({ source: "table", face }));
+  return face === null ? undefined : roll(() => ({ source: "table", face }), face);
 };
 </script>

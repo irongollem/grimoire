@@ -153,7 +153,7 @@ describe("SoloRollAsk", () => {
 
   // Bug caught: bonus dice shown on the card but never rolled, or sent as a separate field the server cannot score.
   it("rolls bonus dice on screen and sends them inside the bonus", async () => {
-    dice.faces = [9, 3];
+    dice.faces = [3, 9]; // the bonus dice first: they are thrown before any ruling is claimed
     const w = card({ dice: ["1d4"] });
     expect(w.text()).toContain("d20 + 4 + 1d4");
     await button(w, "Roll it here").trigger("click");
@@ -226,6 +226,16 @@ describe("SoloRollAsk", () => {
     await flushPromises();
     expect(w.emitted("roll")).toBeUndefined();
     expect(nextRollMode.value).toBe("advantage");
+  });
+
+  // Bug caught: a DM's ruling claimed (and so spent on the server) by a roll that is then refused, so the ruling is gone for nothing.
+  it("claims no ruling for a roll it will not send", async () => {
+    dice.faces = [9, 15];
+    const w = card({ bonus: 100, oneShots: [ruling("r1", "advantage")] });
+    await button(w, "Roll it here").trigger("click");
+    await flushPromises();
+    expect(w.emitted("roll")).toBeUndefined();
+    expect(claims.calls).toEqual([]);
   });
 
   // Bug caught: a pick of advantage beating a disadvantage ruling, or the card silently rolling one die with no word why.
