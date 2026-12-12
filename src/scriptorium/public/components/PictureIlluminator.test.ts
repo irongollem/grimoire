@@ -15,7 +15,7 @@ const SRC = "https://cdn/original.webp";
 const STEP = { type: "grade" };
 const recipe = (steps: unknown[]) => ({ v: 1, seed: 1, steps });
 const workbench = {
-  props: ["original", "settings", "documentId", "theme", "doneLabel", "saving"],
+  props: ["original", "settings", "documentId", "artLook", "doneLabel", "saving"],
   emits: ["done", "flatten", "cancel"],
   template: "<i data-testid='wb' />",
 };
@@ -32,7 +32,7 @@ beforeEach(() => {
 describe("PictureIlluminator", () => {
   it("opens the workbench on the picture with no book", () => {
     const wb = mountIt().getComponent(workbench);
-    expect(wb.props()).toMatchObject({ original: SRC, settings: null, documentId: null, theme: null, doneLabel: "Done" });
+    expect(wb.props()).toMatchObject({ original: SRC, settings: null, documentId: null, artLook: null, doneLabel: "Done" });
   });
 
   // Bug: Done handed the original URL back, so the entity kept its old picture.

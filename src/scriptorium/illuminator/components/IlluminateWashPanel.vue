@@ -24,8 +24,8 @@
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
-import PanelRange from "@/scriptorium/components/panel/PanelRange.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
+import PanelRange from "@/components/common/controls/PanelRange.vue";
 import { WASH_SIDE_OPTIONS, type WashField } from "@/scriptorium/illuminator/lib/washEdits";
 import type { WashSide, WashStep } from "@/scriptorium/illuminator/lib/treatment";
 

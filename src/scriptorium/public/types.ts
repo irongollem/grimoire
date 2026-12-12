@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import type { AiProvenance } from "@/ai/provenance";
-import type { PaperId } from "@/scriptorium/papers/papers";
+import type { PaperId } from "@/lib/papers/papers";
 import type { Dressing } from "@/scriptorium/dressing/dressing";
 import type { Tables } from "@/types/database.generated";
 

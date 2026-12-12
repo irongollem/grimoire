@@ -13,7 +13,7 @@
 /** A divider selected: a rule under a chapter title. It has one choice, its style. */
 import { computed } from "vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
 import { dividerVariant, type DividerVariant } from "@/scriptorium/tiptap/divider";
 

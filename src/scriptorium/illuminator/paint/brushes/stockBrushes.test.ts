@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import manifest from "@/generated/artManifest.json";
-import { STOCK_GRAIN_PATHS } from "@/scriptorium/papers/papers";
+import { STOCK_GRAIN_PATHS } from "@/lib/papers/papers";
 import { STOCK_BRUSHES, STOCK_TIP_PATHS } from "./stockBrushes";
 
 const PUBLIC = join(import.meta.dirname, "../../../../../public");

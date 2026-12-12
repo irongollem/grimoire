@@ -21,7 +21,7 @@ import { getCurrentScope, onScopeDispose, ref } from "vue";
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
-import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
+import { markForSweep } from "@/scriptorium/illuminator/lib/sweep";
 import { bakeAndUpload, type BakeResult } from "@/scriptorium/illuminator/lib/bakeUpload";
 import { hashSettings, hasSteps, parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";

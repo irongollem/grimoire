@@ -55,7 +55,7 @@ import { IconAddImage } from "@/lib/icons";
 import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/scriptorium/illuminator/lib/paintQuota";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import PaperPicker from "@/scriptorium/papers/PaperPicker.vue";
-import { STOCK_PAPERS, type PaperId } from "@/scriptorium/papers/papers";
+import { STOCK_PAPERS, type PaperId } from "@/lib/papers/papers";
 import { blankSheetRecipe, sheetPresets } from "@/scriptorium/lib/panel/newSheet";
 import { uploadBlankSheet } from "@/scriptorium/lib/panel/newSheetUpload";
 import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";

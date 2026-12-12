@@ -1,5 +1,5 @@
 import type { Tables } from "@/types/database.generated";
-import { STOCK_GRAIN_PATHS } from "@/scriptorium/papers/papers";
+import { STOCK_GRAIN_PATHS } from "@/lib/papers/papers";
 import type { BrushBlend, BrushPreset, DynamicControl, Grain, TipSettings } from "../engine/types";
 import { STOCK_TIP_PATHS } from "./stockBrushes";
 

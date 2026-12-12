@@ -63,15 +63,15 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
-import { useIlluminatePicture, useIlluminatePictureCost, type IlluminateAction } from "@/ai/useIlluminatePicture";
+import PanelField from "@/components/common/controls/PanelField.vue";
+import { useIlluminatePicture, useIlluminatePictureCost, type IlluminateAction } from "@/scriptorium/illuminator/composables/useIlluminatePicture";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
 import { IconGenerate, IconUndo } from "@/lib/icons";
 import type { ScriptoriumArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
 import { useCampaignStore } from "@/stores/campaign";
-import { extendLayout, nearestAiSize, sendDimensions, type AiSize, type PageEdge } from "@/scriptorium/public/lib/aiPicture";
+import { extendLayout, nearestAiSize, sendDimensions, type AiSize, type PageEdge } from "@/ai/picture/aiPicture";
 
 const { baseUrl, natural, documentId, campaignId, userId, look, hasAiResult } = defineProps<{
   /** The picture the next action works from: the AI result if there is one, else the original. */

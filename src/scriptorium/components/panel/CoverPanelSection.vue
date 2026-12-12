@@ -83,7 +83,7 @@ import { fieldVariants } from "@/components/common/controls/fieldVariants";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import ImageUpload from "@/components/common/media/ImageUpload.vue";
 import ArtPickerModal from "@/components/common/overlays/ArtPickerModal.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
 import { cn } from "@/lib/utils";
 import { IconLibrary } from "@/lib/icons";

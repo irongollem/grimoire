@@ -17,7 +17,7 @@
 import { loadPaintAssets, type PaintAssetStore, type PixelDecoder } from "../paint/assets/loadPaintAssets";
 import { STOCK_BRUSHES } from "../paint/brushes/stockBrushes";
 import { DEFAULT_PRESSURE_CURVE } from "../paint/engine/pressure";
-import { createRng } from "../paint/engine/rng";
+import { createRng } from "@/lib/rng";
 import { beginStroke } from "../paint/engine/stroke";
 import { TiledLayer } from "../paint/engine/tiledLayer";
 import type { BrushPreset, PenSample, PaintAssets } from "../paint/engine/types";

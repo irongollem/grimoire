@@ -17,7 +17,7 @@ import { releaseStoredUrl } from "@/lib/storage";
 import { canIlluminate } from "@/scriptorium/public/lib/canIlluminate";
 import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
 import { parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
-import { markSheetForSweep } from "@/scriptorium/composables/illuminatorSweep";
+import { markSheetForSweep } from "@/scriptorium/illuminator/lib/sweep";
 import { usePictureBakes } from "@/scriptorium/composables/usePictureBakes";
 import { usePicturePreviews } from "@/scriptorium/composables/usePicturePreviews";
 import type { PictureActions, PictureTarget } from "@/scriptorium/composables/useEditorPictures";

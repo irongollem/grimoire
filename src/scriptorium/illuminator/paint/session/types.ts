@@ -9,7 +9,7 @@
 import type { TiledLayer } from "../engine/tiledLayer";
 import type { UndoRecord } from "../engine/stroke";
 import type { BrushPreset, PenSample, PressureCurve, Rgb } from "../engine/types";
-import type { Paper } from "@/scriptorium/papers/papers";
+import type { Paper } from "@/lib/papers/papers";
 import type { PaintLayerBlend } from "../../lib/treatment";
 
 /** How a layer mixes with the layers under it: the same values the recipe's paint step stores. */

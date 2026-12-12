@@ -7,7 +7,7 @@
     :user-id="userId"
     :document-id="null"
     :campaign-id="campaignId"
-    :theme="null"
+    :art-look="null"
     :start-tool="startTool"
     :saving="baking"
     @done="onDone"

@@ -8,7 +8,7 @@ import type { PageFurnitureItem, ScriptoriumDocument } from "@/scriptorium/publi
 const mocks = vi.hoisted(() => ({ update: vi.fn(), remove: vi.fn(), invalidateQuota: vi.fn() }));
 vi.mock("@/composables/billing/useQuota", () => ({ useInvalidateQuota: () => mocks.invalidateQuota }));
 // A file leaves storage only through the sweep; a save only marks it.
-vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: mocks.remove }));
+vi.mock("@/scriptorium/illuminator/lib/sweep", () => ({ markForSweep: mocks.remove }));
 vi.mock("@/lib/supabase", () => ({ supabase: {}, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({
   useUpdateScriptoriumDocument: () => ({ mutateAsync: mocks.update }),

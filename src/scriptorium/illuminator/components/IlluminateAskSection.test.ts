@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
-vi.mock("@/ai/useIlluminatePicture", async () => {
+vi.mock("@/scriptorium/illuminator/composables/useIlluminatePicture", async () => {
   const { ref } = await import("vue");
   return {
     useIlluminatePicture: () => ({ isGenerating: ref(false), error: ref(null), run: mocks.run }),

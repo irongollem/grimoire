@@ -58,7 +58,7 @@ vi.mock("@/scriptorium/illuminator/lib/applySteps", async (importOriginal) => ({
   processImage: async () => new Blob(["png"], { type: "image/png" }),
 }));
 vi.mock("@/lib/storage", () => ({ uploadToBucket: mocks.upload }));
-vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: mocks.mark }));
+vi.mock("@/scriptorium/illuminator/lib/sweep", () => ({ markForSweep: mocks.mark }));
 vi.mock("@/lib/webpEncode", () => ({ encodeWebp: mocks.encode }));
 vi.mock("@/lib/mediaConvert", () => ({ toWebP: (...args: unknown[]) => mocks.webp(...args) }));
 vi.mock("@/lib/loadPicture", () => ({

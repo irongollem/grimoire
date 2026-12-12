@@ -1,4 +1,4 @@
-import { paperById } from "@/scriptorium/papers/papers";
+import { paperById } from "@/lib/papers/papers";
 import { describe, it, expect } from "vitest";
 import { buildPdfDocumentHtml } from "./printDocument";
 import { PAGE_CONTENT_SELECTOR } from "@/scriptorium/lib/pagedPreviewCss";

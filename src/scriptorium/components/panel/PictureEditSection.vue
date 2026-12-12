@@ -88,8 +88,8 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
-import PanelRange from "@/scriptorium/components/panel/PanelRange.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
+import PanelRange from "@/components/common/controls/PanelRange.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
 import {
   COLOUR_PRESETS,

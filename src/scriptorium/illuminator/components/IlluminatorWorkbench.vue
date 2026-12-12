@@ -272,7 +272,7 @@
             :document-id="documentId"
             :campaign-id="campaignId"
             :user-id="userId"
-            :look="look"
+            :look="artLook"
             :has-ai-result="wb.aiStep.value !== null"
             @result="(url, action) => void wb.setAiResult(url, action)"
             @use-original="wb.clearAiResult"
@@ -336,9 +336,7 @@ import { DEFAULT_COLOUR_GRADING, type ColourGradingOptions } from "@/scriptorium
 import type { EdgeOptions } from "@/scriptorium/illuminator/lib/edgeTreatment";
 import type { PaperSide } from "@/scriptorium/illuminator/lib/tornPaper";
 import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
-import { isArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
-import { scriptoriumLook } from "@/scriptorium/public/lib/looks";
-import type { ScriptoriumTheme } from "@/scriptorium/public/types";
+import type { ScriptoriumArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
 import { newWash } from "@/scriptorium/illuminator/lib/washEdits";
 import BrushImportDialog from "@/scriptorium/illuminator/paint/components/BrushImportDialog.vue";
 import BrushLibraryPanel from "@/scriptorium/illuminator/paint/components/BrushLibraryPanel.vue";
@@ -363,7 +361,7 @@ import { useToast } from "@/composables/useToast";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { IconChevronLeft, IconSave } from "@/lib/icons";
 
-const { original, settings, name, doneLabel, userId, documentId, campaignId, theme, pageAspect = null, startTool, saving = false } = defineProps<{
+const { original, settings, name, doneLabel, userId, documentId, campaignId, artLook, pageAspect = null, startTool, saving = false } = defineProps<{
   /** The untouched picture the recipe applies to. */
   original: string;
   /** The recipe it has now, or null for a picture with no edits. */
@@ -378,7 +376,7 @@ const { original, settings, name, doneLabel, userId, documentId, campaignId, the
   /** That book's campaign (null for an account-wide book); AI picture actions need it to be the active one. */
   campaignId: string | null;
   /** The book's look, so an AI picture can be asked for in its style; null with no book, which drops "Match this book's look". */
-  theme: ScriptoriumTheme | null;
+  artLook: { id: ScriptoriumArtLook | null; label: string } | null;
   /** Width over height of the page, for art placed on the page (the crop's Page shape); null for a picture in the text. */
   pageAspect?: number | null;
   /** The tool it opens on: Crop, from the panel's Crop button. Left out, it opens on the one used last. */
@@ -425,13 +423,6 @@ const paint = wb.paint;
 
 if (startTool) wb.tool.value = startTool;
 
-// The AI actions are paid for against a document the server checks belongs to the caller; the chapter editor
-// that opens the workbench knows it and its look.
-const look = computed(() => {
-  if (theme === null) return null;
-  const { id, label } = scriptoriumLook(theme);
-  return { label, id: isArtLook(id) ? id : null };
-});
 // With a shape set only the corners resize.
 const cropLocked = computed(() => wb.cropShape.value !== "free");
 const baseSize = computed(() => (wb.image.value ? { width: wb.image.value.naturalWidth, height: wb.image.value.naturalHeight } : null));

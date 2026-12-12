@@ -174,7 +174,7 @@ export type PaintAssets = {
   grain(id: string): GrainImage | undefined;
 };
 
-export type { Paper } from "@/scriptorium/papers/papers";
+export type { Paper } from "@/lib/papers/papers";
 
 /** What the pointer does: lays paint, takes it away, or drags what is there. */
 export type StrokeMode = "paint" | "erase" | "smudge";

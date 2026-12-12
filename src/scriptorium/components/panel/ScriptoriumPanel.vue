@@ -119,7 +119,7 @@ import FooterPanelSection from "@/scriptorium/components/panel/FooterPanelSectio
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/scriptorium/illuminator/lib/paintQuota";
 import { usePagePainting } from "@/scriptorium/composables/usePagePainting";
-import type { PaperId } from "@/scriptorium/papers/papers";
+import type { PaperId } from "@/lib/papers/papers";
 import NewSheetDialog from "@/scriptorium/components/panel/NewSheetDialog.vue";
 import PagePanelSection from "@/scriptorium/components/panel/PagePanelSection.vue";
 import PicturePanelSection, { type PictureLayer } from "@/scriptorium/components/panel/PicturePanelSection.vue";

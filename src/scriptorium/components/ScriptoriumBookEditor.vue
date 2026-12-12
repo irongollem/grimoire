@@ -242,7 +242,7 @@ import {
   useScriptoriumChapter,
 } from "@/scriptorium/public/composables/useScriptoriumChapters";
 import { useScriptoriumPdf } from "@/scriptorium/composables/useScriptoriumPdf";
-import { markForSweep, sweepInBackground } from "@/scriptorium/composables/illuminatorSweep";
+import { markForSweep, sweepInBackground } from "@/scriptorium/illuminator/lib/sweep";
 import { furnitureMadeUrls } from "@/scriptorium/lib/furniture/artUrls";
 import { getCurrentUser } from "@/lib/supabase";
 import { useConfirm } from "@/composables/useConfirm";

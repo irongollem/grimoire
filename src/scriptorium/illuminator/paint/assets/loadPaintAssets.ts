@@ -8,7 +8,7 @@
  */
 import { artUrl } from "@/lib/assets/artUrl";
 import { loadPicture } from "@/lib/loadPicture";
-import { STOCK_GRAIN_PATHS, type Paper } from "@/scriptorium/papers/papers";
+import { STOCK_GRAIN_PATHS, type Paper } from "@/lib/papers/papers";
 import { STOCK_TIP_PATHS } from "../brushes/stockBrushes";
 import type { GrainImage, PaintAssets, TipImage } from "../engine/types";
 

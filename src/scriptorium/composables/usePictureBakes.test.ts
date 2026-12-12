@@ -6,9 +6,9 @@ import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
 import { hashSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";
 
-vi.mock("@/scriptorium/composables/illuminatorSweep", () => ({ markForSweep: vi.fn() }));
+vi.mock("@/scriptorium/illuminator/lib/sweep", () => ({ markForSweep: vi.fn() }));
 
-import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
+import { markForSweep } from "@/scriptorium/illuminator/lib/sweep";
 import { staleFurnitureArt, staleImageNodes, usePictureBakes, type BakeFn } from "./usePictureBakes";
 
 const recipe: IlluminateSettings = { v: 1, seed: 1, steps: [{ type: "mask", url: "https://cdn/m.png" }] };

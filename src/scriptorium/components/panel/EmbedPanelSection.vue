@@ -66,7 +66,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import EmbedRevealControl from "@/scriptorium/components/EmbedRevealControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
 import type { EntityArtChoice } from "@/scriptorium/lib/entityArt";
 import { describeEmbedReveal, type EntityEmbedReveal } from "@/scriptorium/lib/embedReveal";

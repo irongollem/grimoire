@@ -25,7 +25,7 @@ vi.mock("@/scriptorium/composables/usePictureBakes", () => ({ usePictureBakes: (
 vi.mock("@/scriptorium/composables/usePicturePreviews", () => ({ usePicturePreviews: () => ({ schedule: vi.fn() }) }));
 
 import { madeUrls } from "@/scriptorium/illuminator/lib/ownedPictures";
-import { clearSweepMarks, sweepIlluminatorFiles } from "@/scriptorium/composables/illuminatorSweep";
+import { clearSweepMarks, sweepIlluminatorFiles } from "@/scriptorium/illuminator/lib/sweep";
 import { originalOf, usePictureEditing } from "./usePictureEditing";
 
 const recipe: IlluminateSettings = { v: 1, seed: 1, steps: [{ type: "vignette", options: { strength: 0.3, softness: 0.5, mode: "transparent", colour: "#000000" } }] };

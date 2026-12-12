@@ -124,7 +124,7 @@
       :user-id="currentUserId()"
       :document-id="documentId"
       :campaign-id="campaignId"
-      :theme="theme"
+      :art-look="artLook"
       :start-tool="workbench.tool"
       :page-aspect="workbench.pageAspect"
       @done="onWorkbenchDone"
@@ -175,7 +175,8 @@ import { usePictureEditing } from "@/scriptorium/composables/usePictureEditing";
 import { useHideAiPictures } from "@/composables/ai/useHideAiPictures";
 import { usePaintQuotaRefresh } from "@/scriptorium/composables/usePaintQuotaRefresh";
 import { countWords } from "@/scriptorium/lib/chapterTitle";
-import { bookSurfaceClasses, bookSurfaceStyle } from "@/scriptorium/public/lib/looks";
+import { bookSurfaceClasses, bookSurfaceStyle, scriptoriumLook } from "@/scriptorium/public/lib/looks";
+import { isArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
 import { pageGeometry, pageGeometryCssVars } from "@/scriptorium/lib/pageGeometry";
 import { storeToRefs } from "pinia";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
@@ -255,6 +256,11 @@ const emit = defineEmits<{
 }>();
 
 const geometry = computed(() => pageGeometry(pageSize, isTwoColumn));
+// The Illuminator asks for AI pictures in the book's look, so it is handed the look rather than the theme.
+const artLook = computed(() => {
+  const { id, label } = scriptoriumLook(theme);
+  return { label, id: isArtLook(id) ? id : null };
+});
 const { scriptoriumZoom: zoom, scriptoriumDrawnScale: drawnScale } = storeToRefs(useScriptoriumUiStore());
 const sheetScale = ref(1);
 const sheetHeight = ref(0);

@@ -8,7 +8,7 @@ import { ref, type Ref } from "vue";
 import { toWebP } from "@/lib/mediaConvert";
 import { uploadToBucket } from "@/lib/storage";
 import { encodeWebp } from "@/lib/webpEncode";
-import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
+import { markForSweep } from "@/scriptorium/illuminator/lib/sweep";
 import type { LoadImage } from "@/scriptorium/illuminator/lib/loadImage";
 import type { PaintLayerRecord, PaintStep } from "@/scriptorium/illuminator/lib/treatment";
 import { decodePixels, pixelsCanvas } from "@/scriptorium/illuminator/paint/paintLayerIO";

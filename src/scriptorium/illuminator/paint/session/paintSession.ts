@@ -10,7 +10,7 @@ import { type Stroke, type UndoRecord, beginStroke } from "../engine/stroke";
 import { TiledLayer } from "../engine/tiledLayer";
 import type { BrushBlend, BrushPreset, PaintAssets, PenSample, PressureCurve, Rgb } from "../engine/types";
 import { STOCK_BRUSHES } from "../brushes/stockBrushes";
-import type { Paper } from "@/scriptorium/papers/papers";
+import type { Paper } from "@/lib/papers/papers";
 import type {
   HistoryEntry,
   Layer,

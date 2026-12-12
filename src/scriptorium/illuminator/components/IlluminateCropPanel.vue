@@ -17,7 +17,7 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 import type { CropRect, CropShape } from "@/scriptorium/illuminator/lib/cropBox";
 import { IconUndo } from "@/lib/icons";
 

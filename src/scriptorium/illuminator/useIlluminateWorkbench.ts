@@ -25,7 +25,7 @@ import { downloadBlob } from "@/lib/downloadBlob";
 import { toWebP } from "@/lib/mediaConvert";
 import { encodeWebp } from "@/lib/webpEncode";
 import { uploadToBucket, contentAddressedName } from "@/lib/storage";
-import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
+import { markForSweep } from "@/scriptorium/illuminator/lib/sweep";
 import { applySteps, processImage } from "@/scriptorium/illuminator/lib/applySteps";
 import { croppedSize, drawBase } from "@/scriptorium/illuminator/lib/crop";
 import { bakeSize } from "@/scriptorium/illuminator/lib/renderBake";
@@ -44,7 +44,7 @@ import { renderPaintPicture } from "@/scriptorium/illuminator/paint/paintPicture
 import { chunkCanvas, parseViewChunk } from "@/scriptorium/illuminator/paint/paintLayerIO";
 import { loadPaintLayers, viewPaintStep } from "@/scriptorium/illuminator/paint/paintSave";
 import type { PaintLayer, PaintTool } from "@/scriptorium/illuminator/paint/session/types";
-import { STOCK_PAPERS } from "@/scriptorium/papers/papers";
+import { STOCK_PAPERS } from "@/lib/papers/papers";
 import { usePaintSession } from "@/scriptorium/illuminator/paint/usePaintSession";
 import { useWorkbenchPaint } from "@/scriptorium/illuminator/useWorkbenchPaint";
 

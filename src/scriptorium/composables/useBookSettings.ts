@@ -10,7 +10,7 @@
  */
 import { reactive, watch } from "vue";
 import { useAutosave } from "@/composables/useAutosave";
-import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
+import { markForSweep } from "@/scriptorium/illuminator/lib/sweep";
 import { draftValueEqual } from "@/composables/useRecordDraft";
 import { getCurrentUser } from "@/lib/supabase";
 import { removedFurnitureUrls } from "@/scriptorium/lib/furniture/artUrls";

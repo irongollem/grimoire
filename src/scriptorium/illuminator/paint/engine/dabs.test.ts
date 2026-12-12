@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DabGenerator } from "./dabs";
 import { DEFAULT_PRESSURE_CURVE } from "./pressure";
-import { createRng } from "./rng";
+import { createRng } from "@/lib/rng";
 import type { BrushPreset, PenSample } from "./types";
 
 const V = { jitter: 0, control: "off", minimum: 0 } as const;

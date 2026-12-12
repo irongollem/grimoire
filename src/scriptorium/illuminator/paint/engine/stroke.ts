@@ -1,6 +1,6 @@
 import { blendPixel } from "./blend";
 import { type DabSpec, DabGenerator } from "./dabs";
-import { createRng } from "./rng";
+import { createRng } from "@/lib/rng";
 import type { TiledLayer } from "./tiledLayer";
 import { type TipDab, makeDab } from "./tip";
 import type { BrushPreset, GrainImage, PaintAssets, Paper, PenSample, PressureCurve, Rgb, StrokeMode } from "./types";

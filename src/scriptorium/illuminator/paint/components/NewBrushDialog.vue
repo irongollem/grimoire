@@ -94,7 +94,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { IconBrush, IconGenerate } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";

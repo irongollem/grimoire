@@ -1,4 +1,4 @@
-import { STOCK_PAPERS } from "@/scriptorium/papers/papers";
+import { STOCK_PAPERS } from "@/lib/papers/papers";
 import type {
   BrushPreset,
   ColourDynamics,

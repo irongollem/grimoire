@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import AppRange from "@/components/common/controls/AppRange.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 
 defineProps<{ label: string; modelValue: number; min: number; max: number }>();
 const emit = defineEmits<{ "update:modelValue": [value: number] }>();

@@ -29,7 +29,7 @@
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { IconShuffle } from "@/lib/icons";
-import PanelRange from "@/scriptorium/components/panel/PanelRange.vue";
+import PanelRange from "@/components/common/controls/PanelRange.vue";
 import {
   emptyDressing,
   isBare,

@@ -12,7 +12,7 @@ import type {
   ScriptoriumTheme,
 } from "@/scriptorium/public/types";
 import { artUrl } from "@/lib/assets/artUrl";
-import { paperById, type PaperId } from "@/scriptorium/papers/papers";
+import { paperById, type PaperId } from "@/lib/papers/papers";
 import type { NoticePinStyle } from "@/types/noticeBoard.types";
 import grimoireCss from "@/scriptorium/public/styles/theme-grimoire.css?inline";
 import onednd2024Css from "@/scriptorium/public/styles/theme-onednd2024.css?inline";

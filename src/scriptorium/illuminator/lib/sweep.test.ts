@@ -4,7 +4,7 @@ const release = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/lib/storage", async (orig) => ({ ...(await orig<typeof import("@/lib/storage")>()), releaseStoredUrls: release }));
 
-import { clearSweepMarks, markForSweep, markSheetForSweep, sweepIlluminatorFiles } from "./illuminatorSweep";
+import { clearSweepMarks, markForSweep, markSheetForSweep, sweepIlluminatorFiles } from "./sweep";
 
 const asset = (path: string) => `https://x.supabase.co/storage/v1/object/public/asset-images/${path}`;
 const bake = asset("u1/ill-bake.webp");

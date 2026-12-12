@@ -12,7 +12,7 @@ import { computed, ref, shallowRef } from "vue";
 import { STOCK_BRUSHES } from "./brushes/stockBrushes";
 import { useYoursBrushes, type UserBrushesApi } from "./useYoursBrushes";
 import { loadPaintAssets, loadPaperSurface, type PaintAssetStore } from "./assets/loadPaintAssets";
-import type { Paper } from "@/scriptorium/papers/papers";
+import type { Paper } from "@/lib/papers/papers";
 import { effectiveValues, cursorOf } from "./components/paintOptions";
 import { sampleThumbnail } from "./components/layerThumbnail";
 import type { NewTip } from "./brushes/newTip";
