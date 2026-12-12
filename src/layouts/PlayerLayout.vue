@@ -43,7 +43,7 @@
       <div class="flex-1" :class="pageTitle && !onHome ? 'hidden md:block' : ''" />
 
       <!-- In-game today date. From lg: at md the centred title needs the room. -->
-      <span class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
+      <span v-if="todayLabel" class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
         <IconCalendarDays class="h-3 w-3 text-primary shrink-0" />
         {{ todayLabel }}
       </span>
@@ -365,6 +365,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { IconBug, IconCalendarDays, IconChevronLeft, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconSettingsAlt } from '@/lib/icons';
 import { useCalendarStore } from "@/stores/calendar";
+import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RouteSkeleton from "@/components/common/feedback/RouteSkeleton.vue";
 import { navigationPending } from "@/router/navigationPending";
@@ -540,11 +541,10 @@ const backTo = computed(() => (typeof route.meta.back === "string" ? route.meta.
 const campaignName = computed(() => campaign.activeCampaign?.name ?? "Campaign");
 
 const calendarStore = useCalendarStore();
-const todayLabel = computed(() => {
-  const m = calendarStore.adapter.months.find((mo) => mo.num === campaign.todayMonth);
-  const monthName = m?.name ?? m?.alias ?? `Month ${campaign.todayMonth}`;
-  return `${monthName} ${campaign.todayDay}, ${campaign.todayYear}`;
-});
+// Hidden until the DM has chosen a calendar (#1437 y7).
+const todayLabel = computed(() =>
+  campaignDateLabel(calendarStore.adapter, campaign.todayYear, campaign.todayMonth, campaign.todayDay),
+);
 const characterName = computed(() => {
   if (!auth.linkedPartyMemberId || !partyMembers.value) return null;
   return partyMembers.value.find((m) => m.id === auth.linkedPartyMemberId)?.name ?? null;
