@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_DICE } from "@/lib/dice/dice";
-import { advantageAppliesTo, decideMode, modeSuffix, withModeTag } from "./rollMode";
+import { advantageAppliesTo, decideMode, explainModes, modeSuffix, withModeTag } from "./rollMode";
 
 describe("decideMode", () => {
   it("is normal with no source and for a source that asks for nothing", () => {
@@ -49,5 +49,14 @@ describe("advantageAppliesTo", () => {
     for (const sides of ALL_DICE.filter((s) => s !== 20)) {
       expect(advantageAppliesTo(sides)).toBe(false);
     }
+  });
+});
+
+describe("explainModes", () => {
+  it("says the first die stands only when advantage and disadvantage both apply", () => {
+    expect(explainModes(["advantage", "disadvantage"])).toBe("Advantage and disadvantage cancel: the first die stands.");
+    expect(explainModes(["advantage"])).toContain("higher");
+    expect(explainModes(["disadvantage"])).toContain("lower");
+    expect(explainModes([])).toBe("");
   });
 });

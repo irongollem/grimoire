@@ -69,6 +69,23 @@ export interface RollOption {
   tone: "success" | "danger";
 }
 
+/**
+ * What a roll threw, kept beside its score so a roll can be scored again (a DM
+ * corrects an advantage the table forgot, #1437 t11). Dice are append-only: a
+ * face once thrown stays, and a rescore only reads more or fewer of them.
+ */
+export type Thrown = {
+  counts: Partial<Record<DieSize, number>>;
+  /** The faces that stand, in throw order (before a floor lifts one; after a die rule's rerolls). */
+  faces: RolledFaces;
+  /** Every source's option, undecided; the rules combine them. */
+  modes: RollModeKey[];
+  bonus?: BonusDie[];
+  bonusFaces?: number[];
+  floor?: number | null;
+  critFrom?: number;
+};
+
 export interface DiceRules {
   /** Options shown beside Normal, in display order. Empty when the system has none. */
   options: readonly RollOption[];
@@ -88,6 +105,8 @@ export interface DiceRules {
   combine(modes: readonly RollModeKey[]): RollModeKey;
   /** Swaps a label's option tag for the option actually rolled, untagged where the option does nothing to this pool. */
   tagLabel(label: string, mode: RollModeKey, counts: Partial<Record<DieSize, number>>): string;
+  /** One short sentence on how these sources combined, for a roll card; empty when there is nothing to explain. */
+  explain(modes: readonly RollModeKey[]): string;
 }
 
 /** A digital roll under a system's rules (pure, no sound): rolls the faces it needs, then scores them. */
@@ -98,7 +117,10 @@ export function rollWithRules(
   mode: RollModeKey,
   /** The die source. Defaults to the browser's `Math.random`; the server passes a CSPRNG die (#1204). */
   roll: (sides: number) => number = rollDie,
-  extras: Pick<RollExtras, "bonus" | "floor" | "critFrom" | "dieRules"> = {},
+  extras: Pick<RollExtras, "bonus" | "floor" | "critFrom" | "dieRules"> & {
+    /** Every source's option, undecided, kept on the result so the roll can be rescored. Omitted: just `mode`. */
+    modes?: readonly RollModeKey[];
+  } = {},
 ): RollResult {
   const thrown: RolledFaces = {};
   for (const sides of ALL_DICE) {
@@ -108,7 +130,16 @@ export function rollWithRules(
   // A die inside a die rule's count is rolled again where the rule says; the shown dice and the total are scored from the faces that stand.
   const { faces, rerolled } = applyDieRules(thrown, extras.dieRules ?? [], roll);
   const bonusFaces = (extras.bonus ?? []).map((die) => roll(die.sides));
-  return showRerolls(rules.score(counts, modifier, mode, faces, { ...extras, bonusFaces }), faces, rerolled);
+  const scored = showRerolls(rules.score(counts, modifier, mode, faces, { ...extras, bonusFaces }), faces, rerolled);
+  const kept: Thrown = {
+    counts: { ...counts },
+    faces: Object.fromEntries(Object.entries(faces).map(([sides, list]) => [sides, [...list]])),
+    modes: [...(extras.modes ?? (mode === NORMAL_ROLL ? [] : [mode]))],
+    ...(extras.bonus !== undefined && extras.bonus.length > 0 ? { bonus: [...extras.bonus], bonusFaces } : {}),
+    ...(extras.floor !== undefined ? { floor: extras.floor } : {}),
+    ...(extras.critFrom !== undefined ? { critFrom: extras.critFrom } : {}),
+  };
+  return { ...scored, thrown: kept };
 }
 
 /** A choice in a roll-option control: one of the system's options, or Normal (`tone: null`). */

@@ -13,6 +13,8 @@ export interface RollBasis {
 /** What the roll will actually be, once the ticked offers are folded in. */
 export interface RollPlan {
   mode: RollModeKey;
+  /** Every source's option, undecided (the basis's and the ticked offers'), as combined into `mode`. */
+  modes: RollModeKey[];
   modifier: number;
   bonus: BonusDie[];
   floor: number | null;
@@ -52,6 +54,7 @@ export function planRoll(
   }
   return {
     mode: modes.length === 0 ? NORMAL_ROLL : rules.combine(modes),
+    modes,
     modifier,
     bonus: sortBonusDice(bonus),
     floor,
