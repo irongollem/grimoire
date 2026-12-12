@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
 import type { Monster } from "@/types/monster.types";
 import type { RunCombatant } from "@/types/encounter.types";
-vi.mock("@/composables/party/useFormPortraits", () => ({ useFormPortraits: () => () => ({ src: null, alt: "", focalPoint: null }) }));
 
 import RunnerMonsterPanel from "./RunnerMonsterPanel.vue";
 
@@ -17,7 +16,7 @@ const ogre = (actions: unknown[]) => ({ id: "ogre", name: "Ogre", size: "large",
 function mountPanel(c: RunCombatant, m: Monster) {
   return mount(RunnerMonsterPanel, {
     props: { combatant: c, monster: m },
-    global: { stubs: { RunnerRunForMe: { template: "<div data-testid='run-for-me' />" }, RunnerActionList: true, RunnerPortrait: true, AbilityScoreTable: true, SpellcastingList: true, RunnerLegendaryActions: true } },
+    global: { stubs: { RunnerRunForMe: { template: "<div data-testid='run-for-me' />" }, RunnerActionList: true, AbilityScoreTable: true, SpellcastingList: true, RunnerLegendaryActions: true } },
   });
 }
 
@@ -34,5 +33,14 @@ describe("RunnerMonsterPanel run-for-me", () => {
 
   it("fails if a party-side combatant is offered Run this turn for me", () => {
     expect(mountPanel(combatant({ type: "player" }), ogre([{ name: "Greatclub" }])).find("[data-testid=run-for-me]").exists()).toBe(false);
+  });
+});
+
+describe("RunnerMonsterPanel order", () => {
+  it("fails if the action list comes after the ability table", () => {
+    const panel = mountPanel(combatant(), ogre([{ name: "Greatclub" }]));
+    const actions = panel.find("runner-action-list-stub").element;
+    const table = panel.find("ability-score-table-stub").element;
+    expect(actions.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

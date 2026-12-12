@@ -225,6 +225,7 @@ import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { abandonFight } from "@/composables/encounters/abandonFight";
 import { useToast } from "@/composables/useToast";
+import { failureLine } from "@/lib/encounters/fightWire";
 import type { Encounter } from "@/types/encounter.types";
 import { DEFAULT_FACTIONS } from "@/types/encounter.types";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
@@ -497,8 +498,8 @@ async function onDone() {
   router.push({ query: rest });
 }
 
-// Running another encounter needs nothing of its own: the campaign shows one fight to its players, and Go Live
-// in the new one stops the other (the server does it), so the old one is not touched from here.
+// Running another encounter needs nothing of its own: the campaign shows one fight to its players, and sharing the
+// new one stops the other (the server does it), so the old one is not touched from here.
 async function handleResume() {
   const id = await save();
   if (id) router.push(`/encounters/${id}/run`);
@@ -511,7 +512,7 @@ async function handleStop() {
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't stop the encounter."));
+    toast.error(failureLine("Couldn't stop the encounter.", error));
   }
 }
 
@@ -522,7 +523,7 @@ async function handleRestart() {
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't restart the encounter."));
+    toast.error(failureLine("Couldn't restart the encounter.", error));
     return;
   }
   router.push(`/encounters/${props.encounter.id}/run`);

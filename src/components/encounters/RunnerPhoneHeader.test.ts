@@ -13,6 +13,7 @@ vi.mock("vue-router", async (importOriginal) => ({
 
 import RunnerPhoneHeader from "./RunnerPhoneHeader.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import { useAppUiStore } from "@/stores/ui/app";
 
 const baseProps = {
   encounterId: "enc1",
@@ -62,23 +63,37 @@ describe("RunnerPhoneHeader", () => {
     expect(w.text()).not.toContain("Abandon");
     await openMenu(w);
     const labels = [...document.body.querySelectorAll("[role=dialog] button")].map((b) => b.textContent?.trim());
-    expect(labels.slice(-2)).toEqual(["Abandon run", "End combat"]);
+    expect(labels.slice(-2)).toEqual(["Abandon fight…", "End combat"]);
     menuButton("End combat")!.click();
     expect(w.emitted("end-combat")).toHaveLength(1);
     expect(w.emitted("abandon")).toBeUndefined();
+  });
+
+  it("says that sharing starts the session only when none runs", async () => {
+    const w = mountHeader();
+    await openMenu(w);
+    expect(menuButton("starts the session")).toBeDefined();
+    w.unmount();
+    document.body.innerHTML = "";
+    useAppUiStore().sessionRunning = true;
+    const running = mountHeader();
+    await openMenu(running);
+    expect(menuButton("Share with players")).toBeDefined();
+    expect(menuButton("starts the session")).toBeUndefined();
   });
 
   it("labels the live toggle by state and hides it when there is no campaign to go live to", async () => {
     const live = mountHeader({ isLive: true });
     expect(live.text()).toContain("Live");
     await openMenu(live);
-    expect(menuButton("Stop live")).toBeDefined();
+    menuButton("Stop sharing with players")!.click();
+    expect(live.emitted("go-live")).toHaveLength(1);
     live.unmount();
     document.body.innerHTML = "";
     const none = mountHeader({ canGoLive: false });
     await openMenu(none);
-    expect(menuButton("Go live")).toBeUndefined();
-    expect(menuButton("Stop live")).toBeUndefined();
+    expect(menuButton("sharing with players")).toBeUndefined();
+    expect(menuButton("Share with players")).toBeUndefined();
   });
 
   // The map is the List | Map switch, not a menu entry; with no battle map there is no second window either.

@@ -53,10 +53,11 @@ import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
-import type { OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
 import { IconChevronLeft, IconTool } from "@/lib/icons";
+import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
 import { manualPageRoute } from "@/lib/nav";
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import { useAppUiStore } from "@/stores/ui/app";
 import TurnTimer from "./TurnTimer.vue";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 
@@ -93,37 +94,30 @@ const emit = defineEmits<{
 
 const store = useEncounterRunStore();
 const router = useRouter();
+const appUi = useAppUiStore();
 
 /** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the sheet. */
 const toolsBadge = computed(
   () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length + store.pendingEvents.length,
 );
 
-const menuItems = computed<OverflowMenuEntry[]>(() => {
-  const items: OverflowMenuEntry[] = [];
-  if (canGoLive) {
-    items.push({ key: "go-live", label: isLive ? "Stop live" : "Go live", disabled: goingLive });
-  }
-  // The map itself is the List | Map switch under this header. The table screen is the map's own second window (#1133).
-  if (canOpenBattleMap) {
-    items.push({
-      key: "table-screen",
-      label: "Open table screen in a new window",
-    });
-  }
-  if (canGenerate) {
-    items.push({ key: "generate-complication", label: "Generate a complication" });
-    items.push({ key: "generate-reinforcements", label: "Generate reinforcements" });
-  }
-  items.push({ key: "manual", label: "How the runner works" });
-  items.push({ key: "abandon", label: "Abandon run", danger: true });
-  items.push({ key: "end-combat", label: "End combat", danger: true });
-  return items;
-});
+const menuItems = computed(() =>
+  runnerMoreItems({
+    canShare: canGoLive,
+    isLive,
+    goingLive,
+    startsSession: !appUi.sessionRunning,
+    canGenerate,
+    // The map itself is the List | Map switch under this header. The table screen is the map's own second window (#1133).
+    tableScreen: canOpenBattleMap,
+    manual: true,
+    endInMenu: true,
+  }),
+);
 
 function onSelect(key: string) {
   if (key === "manual") void router.push(manualPageRoute("encounter-runner"));
-  else if (key === "go-live") emit("go-live");
+  else if (key === "share") emit("go-live");
   else if (key === "table-screen") emit("table-screen");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");

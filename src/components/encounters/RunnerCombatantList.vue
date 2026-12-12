@@ -143,6 +143,16 @@ function markFor(c: RunCombatant) {
   }
 }
 
+/* The rows stack HP under the name here, so its heading goes. */
+@container runner-list (max-width: 30rem) {
+  .combatant-header {
+    grid-template-columns: 2.5rem 3.5rem minmax(0, 1fr) 2rem;
+  }
+  .combatant-header span:nth-child(4) {
+    display: none;
+  }
+}
+
 .empty-runner {
   @apply text-center text-body text-muted-foreground italic py-16;
 }

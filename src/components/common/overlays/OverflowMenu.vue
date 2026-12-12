@@ -1,11 +1,13 @@
 <template>
   <div ref="triggerRef" class="flex w-fit">
     <AppButton
-      :variant="variant"
-      :size="size"
+      :variant="variant ?? (text ? 'outline' : 'subtle')"
+      :size="size ?? (text ? 'sm' : 'icon-sm')"
       :fill="fill"
-      :class="ICON_TOUCH_TARGET"
-      :icon="IconMore"
+      :class="text ? undefined : ICON_TOUCH_TARGET"
+      :icon="text ? undefined : IconMore"
+      :icon-right="text ? IconChevronDown : undefined"
+      :label="text"
       :aria-label="label"
       aria-haspopup="dialog"
       :aria-expanded="open"
@@ -33,6 +35,8 @@
         block
         :class="['rounded-none', entry.danger && i > 0 ? 'border-t border-border mt-1' : '']"
         :label="entry.label"
+        :icon-right="entry.checked ? IconCheck : undefined"
+        :aria-pressed="entry.checked"
         :disabled="entry.disabled"
         :tooltip="entry.reason"
         @click="pick(entry.key)"
@@ -52,7 +56,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
 import type { ButtonFill, ButtonSize, ButtonVariant } from "@/components/common/controls/appButtonVariants";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
-import { IconMore } from "@/lib/icons";
+import { IconCheck, IconChevronDown, IconMore } from "@/lib/icons";
 
 export interface OverflowMenuEntry {
   key: string;
@@ -61,20 +65,25 @@ export interface OverflowMenuEntry {
   disabled?: boolean;
   /** Why the entry is disabled; shown as its tooltip. */
   reason?: string;
+  /** An on/off entry: ticked while on. Leave undefined for a plain action. */
+  checked?: boolean;
 }
 
 const {
   label,
   items,
   disabled,
-  variant = "subtle",
-  size = "icon-sm",
+  variant,
+  size,
   fill,
+  text,
 } = defineProps<{
   /** Accessible name of the trigger and the menu, e.g. "More actions for Chicory". */
   label: string;
   items: readonly OverflowMenuEntry[];
   disabled?: boolean;
+  /** A visible word on the trigger, with a chevron, in place of the icon-only ⋯. */
+  text?: string;
   /** The trigger's look, for a menu that sits in a control group rather than on a card
    *  (the Scriptorium preview's PDF group). Defaults are the card look. */
   variant?: ButtonVariant;

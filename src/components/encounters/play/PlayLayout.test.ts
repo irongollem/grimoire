@@ -26,7 +26,11 @@ const stubs = {
   PlayInitiativeList: defineComponent({ emits: ["select"], template: "<button data-testid='pick-b' @click=\"$emit('select', 'b')\" />" }),
   PlayMap: PlayMapStub,
   PlayTurnCard: defineComponent({ name: "PlayTurnCard", emits: ["open-sheet", "back-to-start"], template: "<div data-testid='turn-card'><button data-testid='open' @click=\"$emit('open-sheet')\" /></div>" }),
-  RunnerEntityDetail: defineComponent({ props: ["selectedId"], template: "<div data-testid='sheet'>{{ selectedId }}</div>" }),
+  RunnerEntityDetail: defineComponent({
+    props: ["selectedId", "status", "returnTo", "closable"],
+    emits: ["back-to-turn", "toggle-pin", "close"],
+    template: "<div data-testid='sheet' :data-status='status' :data-closable='closable'>{{ selectedId }}<button v-if='returnTo' data-testid='back-to-turn' @click=\"$emit('back-to-turn')\">{{ returnTo }}</button></div>",
+  }),
 };
 
 function mountLayout() {
@@ -37,7 +41,7 @@ function mountLayout() {
   const w = mount(PlayLayout, {
     props: {
       encounterId: "e1", isLive: false, goingLive: false, canGoLive: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
-      partyMembers: [], selectedId: null, selectedTrapId: null, toolsOpen: false,
+      partyMembers: [], pinned: false, selectedId: null, selectedTrapId: null, toolsOpen: false,
       "onUpdate:selectedId": (v: string | null) => w.setProps({ selectedId: v }),
     },
     global: { stubs },
@@ -67,7 +71,7 @@ describe("PlayLayout", () => {
   it("picking someone else shows their sheet with a way back to the turn", async () => {
     const { w } = mountLayout();
     await w.get("[data-testid=pick-b]").trigger("click");
-    expect(w.get("[data-testid=sheet]").text()).toBe("b");
+    expect(w.get("[data-testid=sheet]").text()).toContain("b");
     expect(w.find("[data-testid=turn-card]").exists()).toBe(false);
     await w.get("[data-testid=back-to-turn]").trigger("click");
     expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
@@ -77,20 +81,19 @@ describe("PlayLayout", () => {
     const { w } = mountLayout();
     w.findComponent(PlayMapStub).vm.$emit("select", "b");
     await w.vm.$nextTick();
-    expect(w.get("[data-testid=sheet]").text()).toBe("b");
+    expect(w.get("[data-testid=sheet]").text()).toContain("b");
   });
 
   it("the turn card's full sheet opens the turn-taker's sheet, and the link goes back to the card", async () => {
     const { w } = mountLayout();
     await w.get("[data-testid=open]").trigger("click");
-    expect(w.get("[data-testid=sheet]").text()).toBe("a");
+    expect(w.get("[data-testid=sheet]").text()).toContain("a");
     await w.get("[data-testid=back-to-turn]").trigger("click");
     expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
   });
 
-  it("the turn moving on takes the selection back to whose turn it is, and drops a group", async () => {
+  it("the turn moving on drops a group and shows the next one's card", async () => {
     const { store, w } = mountLayout();
-    await w.get("[data-testid=pick-b]").trigger("click");
     w.findComponent(PlayMapStub).vm.$emit("update:groupIds", ["a", "b"]);
     await w.vm.$nextTick();
     expect(w.findComponent(PlayMapStub).props("groupIds")).toEqual(["a", "b"]);
@@ -101,6 +104,26 @@ describe("PlayLayout", () => {
     expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
   });
 
+  // #1437 t4: the runner owns the pick, so a sheet held with Pin stays over the next turn's card.
+  it("fails if a pinned sheet is replaced by the next turn's card", async () => {
+    const { store, w } = mountLayout();
+    await w.setProps({ selectedId: "a", pinned: true });
+    store.nextTurn();
+    await w.vm.$nextTick();
+    expect(w.find("[data-testid=turn-card]").exists()).toBe(false);
+    expect(w.get("[data-testid=sheet]").text()).toContain("a");
+    expect(w.get("[data-testid=sheet]").attributes("data-status")).toBe("pinned");
+    expect(w.emitted("update:selectedId")).toBeUndefined();
+  });
+
+  it("fails if a click on empty floor releases a pinned sheet", async () => {
+    const { w } = mountLayout();
+    await w.setProps({ selectedId: "b", pinned: true });
+    w.findComponent(PlayMapStub).vm.$emit("select", null);
+    await w.vm.$nextTick();
+    expect(w.emitted("update:selectedId")).toBeUndefined();
+  });
+
   it("before combat starts there is no turn to take, so the sheet is all there is", () => {
     const store = useEncounterRunStore();
     store.combatants = [c("a", 20)];
@@ -108,7 +131,7 @@ describe("PlayLayout", () => {
     const w = mount(PlayLayout, {
       props: {
         encounterId: "e1", isLive: false, goingLive: false, canGoLive: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
-        partyMembers: [], selectedId: null, selectedTrapId: null, toolsOpen: false,
+        partyMembers: [], pinned: false, selectedId: null, selectedTrapId: null, toolsOpen: false,
       },
       global: { stubs },
     });

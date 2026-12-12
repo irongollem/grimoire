@@ -26,6 +26,7 @@
       v-model:selected-id="selectedId"
       v-model:selected-trap-id="selectedTrapId"
       v-model:tools-open="toolsOpen"
+      :pinned="pinned"
       :encounter-id="encounterId"
       :is-live="isLive"
       :going-live="goingLive"
@@ -34,6 +35,7 @@
       :turn-timer-seconds="turnTimerSeconds"
       :turn-reset-key="turnResetKey"
       :party-members="partyMembers ?? []"
+      @toggle-pin="togglePin"
       @start="startFight"
       @go-live="handleGoLive"
       @table-screen="openTableScreen"
@@ -43,100 +45,23 @@
     />
 
     <!-- No battle map: the classic runner, a top bar over the list and a sheet. -->
-    <div v-else class="runner-topbar">
-      <RouterLink :to="`/encounters/${encounterId}`" class="back-link">
-        ← Back to Builder
-      </RouterLink>
-
-      <div class="round-controls">
-        <AppButton
-          variant="outline"
-          size="sm"
-          :icon="IconChevronLeft"
-          aria-label="Previous turn"
-          :disabled="store.round === 0 || store.busy"
-          @click="store.prevTurn()"
-        />
-        <span class="round-label">{{ store.round === 0 ? 'Pre-Combat' : 'Round ' + store.round }}</span>
-        <TurnTimer
-          v-if="turnTimerSeconds !== null && store.round > 0"
-          :seconds="turnTimerSeconds"
-          :reset-key="turnResetKey"
-        />
-        <AppButton
-          variant="primary"
-          size="sm"
-          label="Next Turn"
-          :icon-right="IconChevronRight"
-          :disabled="store.round === 0"
-          :loading="store.busy"
-          @click="store.nextTurn()"
-        />
-        <AppCheckbox
-          v-model="autopilot"
-          label="Autopilot"
-          title="Play every creature's turn for me and pass it on. Stops at a player's turn."
-          data-testid="runner-autopilot"
-        />
-      </div>
-
-      <div class="top-right">
-        <span class="encounter-name">{{ store.encounterName }}</span>
-        <ManualHelpLink page="encounter-runner" />
-        <StartFightButton
-          v-if="store.round === 0"
-          :encounter-id="encounterId"
-          :encounter-name="store.encounterName"
-          size="sm"
-          :already-live="isLive"
-          @start="startFight"
-        />
-        <!-- While live this button stops it, so its name says so: "● Live"
-             alone named the state and hid the action. `go-live-btn` and
-             `live-active` carry no style: scripts/promo waits on them. -->
-        <AppButton
-          v-if="campaign.activeCampaignId"
-          class="go-live-btn"
-          :class="{ 'live-active': isLive }"
-          :variant="isLive ? 'tinted' : 'outline'"
-          tone="success"
-          size="sm"
-          :icon="IconLive"
-          :label="goingLive ? 'Starting…' : isLive ? '● Live' : 'Go Live'"
-          :aria-label="isLive ? 'Live. Stop sharing with players' : undefined"
-          :tooltip="isLive ? 'Live. Click to stop sharing with players' : appUi.sessionRunning ? 'Go Live' : 'Go Live (also starts the session)'"
-          :disabled="goingLive"
-          @click="handleGoLive"
-        />
-        <!-- Why there is no map to fight on: the Play screen needs a calibrated battle map. -->
-        <AppButton
-          variant="outline"
-          size="sm"
-          :icon="IconMap"
-          label="Battle Map"
-          :tooltip="battleMapDisabledReason"
-          disabled
-        />
-        <RunnerGenerateMenu v-if="campaign.isAiEnabled" @generate="openGenerator" />
-        <AppButton
-          variant="outline"
-          size="sm"
-          :icon="IconDungeon"
-          label="Abandon"
-          tooltip="Abandon: end run without syncing HP or discovering monsters"
-          @click="handleAbandon"
-        />
-        <AppButton
-          variant="tinted"
-          tone="danger"
-          emphasis="outline"
-          size="sm"
-          :icon="IconFlag"
-          label="End Combat"
-          @click="handleEndCombat"
-        />
-      </div>
-    </div>
+    <RunnerTopBar
+      v-else
+      v-model:autopilot="autopilot"
+      :encounter-id="encounterId"
+      :is-live="isLive"
+      :going-live="goingLive"
+      :can-go-live="!!campaign.activeCampaignId"
+      :can-generate="campaign.isAiEnabled"
+      :turn-timer-seconds="turnTimerSeconds"
+      :turn-reset-key="turnResetKey"
+      :battle-map-reason="battleMapDisabledReason"
+      @start="startFight"
+      @go-live="handleGoLive"
+      @generate="openGenerator"
+      @abandon="handleAbandon"
+      @end-fight="handleEndCombat"
+    />
 
     <!-- Rolls the turn hooks left to the DM, and conditions that just ended -->
     <RunnerDueConditions v-if="isMobile || !canOpenBattleMap" />
@@ -180,7 +105,7 @@
             :selected-trap-id="selectedTrapId"
             :monsters="store.availableMonsters"
             :party-members="partyMembers ?? []"
-            @close="selectedId = null; selectedTrapId = null"
+            @close="closeDetail"
           />
         </div>
       </Teleport>
@@ -200,10 +125,8 @@
             @update:selected-trap-id="(id) => { if (id) selectedId = null; }"
           />
         </div>
-        <RunnerCombatantList
-          :selected-id="selectedId"
-          @select="selectedId = $event"
-        />
+        <!-- The list holds the DM's pick alone, so a row's quick-HP strip opens on a click and never on a turn change. -->
+        <RunnerCombatantList :selected-id="selectedId" @select="selectFromList" />
         <!-- Spawn panel at the bottom of the main list -->
         <RunnerSpawnPanel />
         <!-- The DM's note on this encounter, at the foot of the list so it scrolls
@@ -213,16 +136,21 @@
         </div>
       </div>
 
-      <!-- Stat block detail panel with draggable left border -->
-      <template v-if="selectedId !== null || selectedTrapId !== null">
+      <!-- Stat block detail panel with draggable left border. It follows the turn unless the DM picks or pins. -->
+      <template v-if="shownId !== null || selectedTrapId !== null">
         <ResizeHandle @mousedown="startMouse" @touchstart="startTouch" />
         <div class="panel-shell" :style="{ width: detailWidth + 'px' }">
           <RunnerEntityDetail
-            :selected-id="selectedId"
+            :selected-id="selectedTrapId === null ? shownId : null"
             :selected-trap-id="selectedTrapId"
             :monsters="store.availableMonsters"
             :party-members="partyMembers ?? []"
-            @close="selectedId = null; selectedTrapId = null"
+            :status="status"
+            :return-to="returnTo"
+            :closable="status !== 'follows'"
+            @toggle-pin="togglePin"
+            @back-to-turn="showTurn"
+            @close="closeDetail"
           />
         </div>
       </template>
@@ -241,9 +169,9 @@ import { wholePartyAudience } from "@/lib/reveal";
 const { confirm } = useConfirm();
 import { ref, computed, watch, onUnmounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { IconChevronLeft, IconChevronRight, IconDungeon, IconFlag, IconLive, IconMap } from '@/lib/icons';
-import AppButton from '@/components/common/controls/AppButton.vue';
-import ManualHelpLink from '@/components/common/ManualHelpLink.vue';
+import RunnerTopBar from "./RunnerTopBar.vue";
+import { useRunnerPanelFollow } from "@/composables/encounters/useRunnerPanelFollow";
+import { failureLine } from "@/lib/encounters/fightWire";
 import { useEncounter } from "@/composables/encounters/useEncounters";
 import { useCombatExploration } from "@/composables/encounters/useCombatExploration";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -256,11 +184,9 @@ import { useFightCommands } from "@/composables/encounters/useFightCommands";
 import { RUNNER_STAND_INS, RUNNER_TAKE_TURN, autopilotDownTakesTurn, autopilotStopsAt, createRunnerTakeTurn, standInIdsOf } from "@/components/encounters/runnerResolve";
 import { useCreatureTurns } from "@/composables/encounters/useCreatureTurns";
 import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
-import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { ensureCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { initiativePromptArgs } from "@/composables/encounters/initiativePrompt";
@@ -277,7 +203,6 @@ import RunnerDueConditions from "./RunnerDueConditions.vue";
 import RunnerPendingEvents from "./RunnerPendingEvents.vue";
 import RunnerEntityDetail from "./RunnerEntityDetail.vue";
 import RunnerDmTools from "./RunnerDmTools.vue";
-import RunnerGenerateMenu from "./RunnerGenerateMenu.vue";
 import ComplicationGeneratorDialog from "./ComplicationGeneratorDialog.vue";
 import { useAskPrefill } from "@/ai/ask/screens/useAskPrefill";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
@@ -294,8 +219,6 @@ import RunnerToolsSheet from "./RunnerToolsSheet.vue";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import RunnerSpawnPanel from "./RunnerSpawnPanel.vue";
-import TurnTimer from "./TurnTimer.vue";
-import StartFightButton from "./StartFightButton.vue";
 import { readStartQuery, toSurprise, type StartPlan } from "@/lib/encounters/startFight";
 import { useHeroesWhoRoll } from "@/composables/encounters/useHeroesWhoRoll";
 
@@ -308,7 +231,6 @@ const mountedFor = route.params.id as string;
 const encounterId = computed(() => mountedFor);
 const fightSite = useEncounterSite(encounterId);
 const campaign = useCampaignStore();
-const appUi = useAppUiStore();
 const toast = useToast();
 const { isLive, liveState, liveStateLoaded } = useEncounterLive(encounterId.value);
 // The loaded flag and the row are shared by every screen, so right after switching fights they can still describe
@@ -329,8 +251,9 @@ const fight = useFightCommands(encounterId, {
   },
 });
 
-// Every panel that lists a creature's actions offers "Run this turn for me" through this (Runner, Play, phone).
-const runnerTakeTurn = createRunnerTakeTurn(fight.takeTurn, (error) => toast.fromError(error, "Couldn't run that turn."));
+// Every panel that lists a creature's actions offers "Run this turn for me" through this (Runner, Play, phone). A
+// failure shows on that creature's panel with no retry: asking again is a new request, which could play the turn twice.
+const runnerTakeTurn = createRunnerTakeTurn(fight.takeTurn, (error) => failureLine("Couldn't run that turn.", error));
 provide(RUNNER_TAKE_TURN, runnerTakeTurn);
 
 // Autopilot (#1203, carried into #1021 row 5a): a standing switch that has the server play every creature's turn
@@ -375,11 +298,41 @@ function openTableScreen() {
 const { mutateAsync: updateNpc } = useUpdateNpc();
 const { mutateAsync: autoDiscover } = useAutoDiscoverMonsters();
 
-const selectedId = ref<string | null>(null);
-const selectedTrapId = ref<string | null>(null);
-
 // Phone shell (below md): its own header, turn bar and tools sheet.
 const isMobile = useIsMobile();
+
+// What the side panel shows (#1437 t4): whoever's turn it is, unless the DM picks or pins someone. On a phone the
+// sheet is only ever what the DM opened.
+const activeId = () => (store.started ? (store.activeCombatant?.instance_id ?? null) : null);
+const { selectedId, shownId, pinned, status, togglePin, backToTurn } = useRunnerPanelFollow({
+  activeId,
+  presentIds: () => store.combatants.map((c) => c.instance_id),
+  follow: () => !isMobile.value,
+});
+const selectedTrapId = ref<string | null>(null);
+// A trap on show is a passing pick too: the next turn takes the panel back.
+watch(activeId, () => {
+  if (!isMobile.value) selectedTrapId.value = null;
+});
+const returnTo = computed(() => {
+  if (status.value !== "picked" && status.value !== "pinned") return null;
+  return shownId.value === activeId() ? null : (store.activeCombatant?.name ?? null);
+});
+
+function selectFromList(id: string | null) {
+  selectedTrapId.value = null;
+  selectedId.value = id;
+}
+
+function showTurn() {
+  selectedTrapId.value = null;
+  backToTurn();
+}
+
+function closeDetail() {
+  selectedTrapId.value = null;
+  selectedId.value = null;
+}
 const toolsOpen = ref(false);
 // Phone with a battle map: the list, or the same map as the Play screen.
 type PhoneTab = "list" | "map";
@@ -397,8 +350,8 @@ function openActiveCombatant() {
   selectedId.value = active.instance_id;
 }
 
-// The AI complication / reinforcement generator, opened from the top bar's menu
-// or the phone's overflow menu. Hidden, not disabled, when the campaign's AI is off.
+// The AI complication / reinforcement generator, opened from the header's More
+// menu. Hidden, not disabled, when the campaign's AI is off.
 const generatorOpen = ref(false);
 const generatorMode = ref<ComplicationMode>("complication");
 
@@ -470,7 +423,7 @@ const { turnTimerSeconds, turnResetKey } = useTurnTimerConfig(
 
 // ── Themed audio ─────────────────────────────────────────────────────────────
 //
-// Fired on Start fight rather than Go Live: Go Live is about the player
+// Fired on Start fight rather than on sharing: sharing is about the player
 // portal, and most tables running this are in one room. The music should come
 // up when the fight starts, whether or not anyone is watching remotely.
 //
@@ -521,7 +474,7 @@ async function startFight(plan: StartPlan) {
     }
     if (plan.share) {
       // Never twice: go_live on a live lobby blanks the rolls on the players' sheets.
-      if (!isLive.value && !(await goLive())) return;
+      if (!isLive.value && !(await goLive(() => void startFight(plan)))) return;
       // The wait may have outlasted this fight in the store.
       if (store.encounterId !== mountedFor) return;
     }
@@ -533,21 +486,39 @@ async function startFight(plan: StartPlan) {
   }
 }
 
+// A toast outlives this screen, so its Try again does nothing once the runner is gone.
+let unmounted = false;
+
+/** A failed lifecycle command: what did not happen, why, and the same thing again. */
+function reportWithRetry(what: string, error: unknown, again: () => void) {
+  toast.error(failureLine(what, error), undefined, {
+    action: {
+      label: "Try again",
+      run: () => {
+        if (!unmounted) again();
+      },
+    },
+  });
+}
+
 async function handleGoLive() {
-  if (!isLive.value) {
-    await goLive();
-    return;
-  }
-  // Stops showing the fight to the players; the fight itself goes on.
+  if (isLive.value) await stopSharing();
+  else await goLive();
+}
+
+/** Stops showing the fight to the players; the fight itself goes on. */
+async function stopSharing() {
   try {
     await fight.lifecycle({ type: "go_private" });
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't stop sharing with players."));
+    reportWithRetry("Couldn't stop sharing with players.", error, () => {
+      if (isLive.value) void stopSharing();
+    });
   }
 }
 
-/** Shares the fight with the players. False when it did not go live; the DM has been told why. */
-async function goLive(): Promise<boolean> {
+/** Shares the fight with the players. False when it did not go live; the DM has been told why, and `retry` is offered. */
+async function goLive(retry: () => void = () => void goLive()): Promise<boolean> {
   const campaignId = campaign.activeCampaignId;
   if (!campaignId) return false;
   goingLive.value = true;
@@ -565,7 +536,10 @@ async function goLive(): Promise<boolean> {
       // a thing to switch on behind someone's back. See #758.
       if (session.started) toast.info("Session started. Reveals now announce to your players.");
     } catch (error) {
-      toast.error(toast.fromError(error, "Couldn't go live."));
+      // Never twice: go_live on a live lobby blanks the rolls on the players' sheets.
+      reportWithRetry("Couldn't share the fight with your players.", error, () => {
+        if (!isLive.value && !goingLive.value) retry();
+      });
       return false;
     }
 
@@ -581,7 +555,7 @@ async function goLive(): Promise<boolean> {
       try {
         await autoDiscover({ monsters: monstersToDiscover, audience: wholePartyAudience() });
       } catch (error) {
-        toast.error(toast.fromError(error, "The fight is live, but its monsters weren't added to the players' bestiary."));
+        toast.error(failureLine("The fight is live, but its monsters weren't added to the players' bestiary.", error));
       }
     }
     return true;
@@ -653,6 +627,7 @@ watch(
 );
 
 onUnmounted(() => {
+  unmounted = true;
   store.setInitiativeRoller(null);
   // Leaving the runner mid-fight still gives the slot back. Without this the
   // battle music would follow the DM around the app with nothing left on screen
@@ -682,11 +657,15 @@ watch(
 
 async function handleAbandon() {
   if (!await confirm("Abandon this run? Party HP and conditions will NOT be updated.")) return;
+  await abandonRun();
+}
+
+async function abandonRun() {
   try {
     // Hit points and conditions stay as they were; the server clears the rolls, which belonged to this fight.
     await fight.lifecycle({ type: "abandon" });
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't abandon the fight."));
+    reportWithRetry("Couldn't abandon the fight.", error, () => void abandonRun());
     return;
   }
   releaseEncounterAudio();
@@ -696,12 +675,16 @@ async function handleAbandon() {
 
 async function handleEndCombat() {
   if (!await confirm("End combat? Party HP, conditions, and curses will be updated.")) return;
+  await endFight();
+}
+
+async function endFight() {
   try {
     // The server writes what the fight leaves on each character, companion and the party's standing, from the
     // sheets as the players last changed them and the tokens as they stand (#1133 decision 7).
     await fight.lifecycle({ type: "end_combat", siteId: fightSite.value?.id ?? null });
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't end the fight."));
+    reportWithRetry("Couldn't end the fight.", error, () => void endFight());
     return;
   }
   // Hands the music slot back to whatever was playing before the fight, or
@@ -718,30 +701,6 @@ async function handleEndCombat() {
 
 .runner-root {
   @apply flex flex-col h-full min-h-0;
-}
-
-.runner-topbar {
-  @apply flex items-center gap-4 px-4 py-3 border-b border-border bg-card shrink-0 flex-wrap;
-}
-
-.back-link {
-  @apply text-label-lg text-muted-foreground hover:text-foreground transition-colors;
-}
-
-.round-controls {
-  @apply flex items-center gap-1 ml-auto;
-}
-
-.round-label {
-  @apply text-heading-sm font-bold text-foreground px-2;
-}
-
-.top-right {
-  @apply flex items-center gap-2;
-}
-
-.encounter-name {
-  @apply text-heading-sm font-bold text-foreground hidden sm:block;
 }
 
 .runner-body-wrap {

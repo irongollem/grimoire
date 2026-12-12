@@ -52,4 +52,40 @@ describe("OverflowMenu", () => {
     expect(document.body.textContent).not.toContain("Make a copy");
     wrapper.unmount();
   });
+
+  // #1437: the runner's "Autopilot for monsters" is on or off, and the menu is where it is read.
+  it("marks an entry that is on, says the state of one that is off, and leaves plain actions unpressed", async () => {
+    const wrapper = mount(OverflowMenu, {
+      props: {
+        label: "More",
+        items: [
+          { key: "on", label: "Autopilot", checked: true },
+          { key: "off", label: "Fog", checked: false },
+          { key: "act", label: "Make a copy" },
+        ],
+      },
+      attachTo: document.body,
+    });
+    await wrapper.get("button[aria-label='More']").trigger("click");
+    const entry = (label: string) => document.body.querySelector(`[role=dialog] button[aria-label='${label}']`)!;
+    expect(entry("Autopilot").getAttribute("aria-pressed")).toBe("true");
+    expect(entry("Autopilot").querySelector("svg")).not.toBeNull();
+    expect(entry("Fog").getAttribute("aria-pressed")).toBe("false");
+    expect(entry("Fog").querySelector("svg")).toBeNull();
+    expect(entry("Make a copy").hasAttribute("aria-pressed")).toBe(false);
+    wrapper.unmount();
+  });
+
+  // A header's "More" must read as a word, and still open the same menu.
+  it("shows the trigger's word when given one", async () => {
+    const wrapper = mount(OverflowMenu, {
+      props: { label: "More combat actions", text: "More", items },
+      attachTo: document.body,
+    });
+    const trigger = wrapper.get("button[aria-label='More combat actions']");
+    expect(trigger.text()).toBe("More");
+    await trigger.trigger("click");
+    expect(document.body.textContent).toContain("Make a copy");
+    wrapper.unmount();
+  });
 });

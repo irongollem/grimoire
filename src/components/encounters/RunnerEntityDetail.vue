@@ -1,12 +1,30 @@
 <template>
   <div v-if="selectedCombatant || selectedTrap" class="detail-panel">
-    <div class="detail-header">
-      <span class="detail-name">{{ selectedCombatant?.name ?? selectedTrap?.name }}</span>
+    <div v-if="!selectedCombatant && selectedTrap" class="detail-header">
+      <span class="detail-name">{{ selectedTrap.name }}</span>
       <button class="detail-close" @click="emit('close')">×</button>
     </div>
 
     <!-- Combatant detail (roll banner, modes, stat block) -->
     <template v-if="selectedCombatant">
+
+    <RunnerPanelHead
+      :combatant="selectedCombatant"
+      :descriptor="descriptor"
+      :status="status"
+      :return-to="returnTo"
+      :closable="closable"
+      @toggle-pin="emit('toggle-pin')"
+      @back-to-turn="emit('back-to-turn')"
+      @close="emit('close')"
+    />
+
+    <RunnerVitalsLine
+      :combatant="selectedCombatant"
+      :monsters="monsters"
+      :party-members="partyMembers"
+      :companions="companions"
+    />
 
     <!-- Roll result banner -->
     <RunnerRollBanner :last-check="lastCheck" />
@@ -50,7 +68,7 @@
       :key="selectedMember.id"
       :combatant="selectedCombatant"
       :member="selectedMember"
-      :monsters="props.monsters"
+      :monsters="monsters"
       @roll-d20="rollD20"
       :chat-silent="chatMode === 'silent'"
       @roll-damage="rollActionDamage"
@@ -189,6 +207,12 @@ import RunnerMonsterPanel from "@/components/encounters/RunnerMonsterPanel.vue";
 import RunnerNpcPanel from "@/components/encounters/RunnerNpcPanel.vue";
 import RunnerCompanionPanel from "@/components/encounters/RunnerCompanionPanel.vue";
 import RunnerPcPanel from "@/components/encounters/RunnerPcPanel.vue";
+import RunnerPanelHead from "@/components/encounters/RunnerPanelHead.vue";
+import RunnerVitalsLine from "@/components/encounters/RunnerVitalsLine.vue";
+import { combatantDescriptor } from "@/lib/encounters/combatantDescriptor";
+import type { PanelFollowStatus } from "@/lib/encounters/panelFollow";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
+import { COMPANION_TYPE_LABELS } from "@/types/companion.types";
 import type { Monster } from "@/types/monster.types";
 import type { PartyMember } from "@/types/party.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -210,15 +234,22 @@ import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import type { Spell as SpellType } from "@/types/spell.types";
 import { renderTiptapHtml } from "@/lib/tiptap/renderTiptap";
 
-const props = defineProps<{
+const { selectedId, selectedTrapId, monsters, partyMembers, status = null, returnTo = null, closable = true } = defineProps<{
   selectedId: string | null;
   selectedTrapId: string | null;
   monsters: Monster[];
   partyMembers: PartyMember[];
+  /** Whether the panel follows the turn; null where nothing does (the lobby, the phone). */
+  status?: PanelFollowStatus | null;
+  /** Whose turn it is, when the panel shows someone else. */
+  returnTo?: string | null;
+  closable?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  "toggle-pin": [];
+  "back-to-turn": [];
 }>();
 
 const store = useEncounterRunStore();
@@ -229,7 +260,7 @@ const { data: companions } = useCompanions();
 // ── Trap detail ───────────────────────────────────────────────────────────────
 
 const selectedTrap = computed(() =>
-  store.traps.find((t) => t.id === props.selectedTrapId) ?? null,
+  store.traps.find((t) => t.id === selectedTrapId) ?? null,
 );
 
 // ── Roll check state ──────────────────────────────────────────────────────────
@@ -308,12 +339,12 @@ async function announceSpellSave(spell: SpellType, dc: number) {
 // ── Combatant selection ───────────────────────────────────────────────────────
 
 const selectedCombatant = computed(() =>
-  store.sortedCombatants.find((c) => c.instance_id === props.selectedId) ?? null,
+  store.sortedCombatants.find((c) => c.instance_id === selectedId) ?? null,
 );
 
 const selectedMonster = computed(() => {
   if (!selectedCombatant.value?.monster_id) return null;
-  return props.monsters.find((m) => m.id === selectedCombatant.value!.monster_id) ?? null;
+  return monsters.find((m) => m.id === selectedCombatant.value!.monster_id) ?? null;
 });
 
 const selectedNpc = computed(() => {
@@ -323,7 +354,7 @@ const selectedNpc = computed(() => {
 
 const selectedMember = computed(() => {
   if (!selectedCombatant.value?.party_member_id) return null;
-  return props.partyMembers.find((m) => m.id === selectedCombatant.value!.party_member_id) ?? null;
+  return partyMembers.find((m) => m.id === selectedCombatant.value!.party_member_id) ?? null;
 });
 
 // A character's features join its d20 rolls (Jack of All Trades, a feature's advantage or bonus). The roll waits for the grants
@@ -336,13 +367,30 @@ async function selectedExtras(): Promise<D20Extras> {
   if (!m) return {};
   await grants.settled();
   await gearSettled(gearReady);
-  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, props.monsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.granted.value) }, { nextRoll: true });
+  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, monsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.granted.value) }, { nextRoll: true });
 }
 
 const selectedCompanion = computed(() => {
   const cid = selectedCombatant.value?.companion_id;
   if (!cid) return null;
   return companions.value?.find((c) => c.id === cid) ?? null;
+});
+
+// ── Head ──────────────────────────────────────────────────────────────────────
+
+const classLabels = useMemberClassLabels(() => partyMembers);
+const descriptor = computed(() => {
+  const companion = selectedCompanion.value;
+  const hero = selectedMember.value;
+  const line = companion
+    ? COMPANION_TYPE_LABELS[companion.companion_type]
+    : combatantDescriptor({
+        hero: hero ? { classLabel: classLabels.labelOf(hero.id), level: hero.level } : null,
+        monster: selectedMonster.value,
+        isNpc: selectedNpc.value !== null,
+      });
+  const cr = (selectedMonster.value ?? selectedNpc.value)?.stat_block?.challenge_rating;
+  return [line, cr ? `CR ${cr}` : ""].filter(Boolean).join(", ");
 });
 
 // ── Trap helper ───────────────────────────────────────────────────────────────

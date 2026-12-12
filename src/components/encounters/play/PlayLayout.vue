@@ -62,26 +62,22 @@
       <PlayTurnCard
         v-if="showTurnCard"
         :party-members="partyMembers"
+        :pinned="pinned"
+        @toggle-pin="emit('toggle-pin')"
         @back-to-start="map?.backToStart()"
         @open-sheet="fullSheet = true"
       />
       <template v-else-if="shownId !== null || selectedTrapId !== null">
-        <!-- Looking at someone else's sheet, or the turn card's full sheet: one tap back to the turn. -->
-        <AppButton
-          v-if="canReturnToTurn"
-          class="m-2 self-start"
-          variant="link"
-          size="inline"
-          :icon="IconChevronLeft"
-          :label="`Back to ${store.activeCombatant?.name}'s turn`"
-          data-testid="back-to-turn"
-          @click="backToTurn"
-        />
         <RunnerEntityDetail
           :selected-id="shownId"
           :selected-trap-id="selectedTrapId"
           :monsters="store.availableMonsters"
           :party-members="partyMembers"
+          :status="status"
+          :return-to="returnTo"
+          :closable="status !== 'follows'"
+          @toggle-pin="emit('toggle-pin')"
+          @back-to-turn="backToTurn"
           @close="onCloseDetail"
         />
       </template>
@@ -102,10 +98,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
-import AppButton from "@/components/common/controls/AppButton.vue";
-import { IconChevronLeft } from "@/lib/icons";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import type { StartPlan } from "@/lib/encounters/startFight";
+import { statusOf } from "@/lib/encounters/panelFollow";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import RunnerDueConditions from "../RunnerDueConditions.vue";
@@ -125,7 +120,7 @@ import { DEFAULT_PLAY_VIEW, type PlayViewState } from "./playTypes";
  * map in the middle, the selected combatant's sheet on the right, and the DM's tools one button
  * away. EncounterRunner owns the fight's logic and hands this the pieces; this owns the layout.
  */
-defineProps<{
+const { pinned } = defineProps<{
   encounterId: string;
   isLive: boolean;
   goingLive: boolean;
@@ -134,6 +129,8 @@ defineProps<{
   turnTimerSeconds: number | null;
   turnResetKey: string | number;
   partyMembers: PartyMember[];
+  /** The DM holds this creature's sheet open across turns. */
+  pinned: boolean;
 }>();
 
 const selectedId = defineModel<string | null>("selectedId", { required: true });
@@ -147,6 +144,7 @@ const emit = defineEmits<{
   generate: [mode: ComplicationMode];
   abandon: [];
   "end-fight": [];
+  "toggle-pin": [];
 }>();
 
 const store = useEncounterRunStore();
@@ -167,11 +165,10 @@ const groupIds = ref<string[]>([]);
 // Looking at the turn-taker's full sheet instead of their card.
 const fullSheet = ref(false);
 
-// A pick lasts until the turn moves on; then the selection follows the turn again.
+// A group and a full sheet last until the turn moves on. The pick and the pin are the runner's (`useRunnerPanelFollow`).
 watch(
   () => store.activeCombatant?.instance_id,
   () => {
-    selectedId.value = null;
     groupIds.value = [];
     fullSheet.value = false;
   },
@@ -181,9 +178,14 @@ watch(
 const showTurnCard = computed(
   () => store.started && !fullSheet.value && selectedTrapId.value === null && shownId.value !== null && shownId.value === store.activeCombatant?.instance_id,
 );
-const canReturnToTurn = computed(
-  () => store.started && store.activeCombatant !== null && selectedTrapId.value === null && (fullSheet.value || shownId.value !== store.activeCombatant.instance_id),
+const status = computed(() =>
+  statusOf({ pickedId: selectedId.value, pinned }, store.started ? (store.activeCombatant?.instance_id ?? null) : null),
 );
+const returnTo = computed(() => {
+  const active = store.activeCombatant;
+  if (!store.started || !active || selectedTrapId.value !== null) return null;
+  return fullSheet.value || shownId.value !== active.instance_id ? active.name : null;
+});
 
 function backToTurn() {
   fullSheet.value = false;
@@ -199,6 +201,8 @@ function onSelect(id: string) {
 }
 
 function onMapSelect(id: string | null) {
+  // A click on empty floor drops a passing pick, never a pin.
+  if (id === null && pinned) return;
   selectedTrapId.value = null;
   fullSheet.value = false;
   selectedId.value = id;

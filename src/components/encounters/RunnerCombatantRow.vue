@@ -371,8 +371,36 @@ function toggleDetail() {
   }
 }
 
+/* Narrower still (a small laptop or a tablet, where the panel stays open for the
+   whole fight): the HP controls no longer fit beside the name, so the row stacks
+   name, HP, conditions. */
+@container runner-list (max-width: 30rem) {
+  .combatant-row {
+    grid-template-columns: 2.5rem 3.5rem minmax(0, 1fr) 2rem;
+    grid-template-rows: auto auto auto;
+  }
+  .avatar-cell,
+  .init-cell {
+    grid-row: 1 / span 3;
+  }
+  .ac-cell {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .hp-cell {
+    grid-column: 3 / span 2;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+  .conditions-cell {
+    grid-column: 3 / span 2;
+    grid-row: 3;
+  }
+}
+
 .hp-quick-panel {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0.75rem 0.375rem 3rem;

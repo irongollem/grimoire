@@ -97,9 +97,8 @@
  * one strip of chips. It used to be two 200px columns down the right edge of the
  * runner, always drawn because the AI generator buttons lived in the first one,
  * which cost every fight the width its initiative rows needed for something most
- * fights never use (30 Oct 2026). The generators now sit in the top bar
- * (RunnerGenerateMenu) and the phone's overflow menu, so this draws only what the
- * encounter actually has.
+ * fights never use (30 Oct 2026). The generators now sit in the header's More
+ * menu (`runnerMoreItems`), so this draws only what the encounter actually has.
  *
  * "strip" sits above the initiative list on a desktop; "stack" is the phone's
  * combat-tools sheet, where each group takes its own line at thumb size.

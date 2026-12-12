@@ -13,41 +13,49 @@
     <AppButton v-else variant="ghost" size="sm" :icon="IconChevronLeft" label="Encounters" to="/encounters" />
     <h1 class="max-w-[16rem] truncate text-heading-sm font-bold text-foreground">{{ store.encounterName }}</h1>
 
-    <span
-      v-if="store.round > 0"
-      data-testid="play-round-chip"
-      class="rounded-full border border-border bg-secondary px-3 py-1 text-label-lg font-semibold text-foreground"
-    >
-      Fighting · Round {{ store.round }}
-    </span>
     <StartFightButton
-      v-else
+      v-if="store.round === 0"
       :encounter-id="encounterId"
       :encounter-name="store.encounterName"
       size="sm"
       :already-live="isLive"
       @start="emit('start', $event)"
     />
+    <div v-else class="flex items-center gap-2">
+      <AppButton
+        variant="outline"
+        size="sm"
+        :icon="IconChevronLeft"
+        aria-label="Previous turn"
+        :disabled="store.busy"
+        @click="store.prevTurn()"
+      />
+      <span
+        data-testid="play-round-chip"
+        class="rounded-full border border-border bg-secondary px-3 py-1 text-label-lg font-semibold text-foreground"
+      >
+        Fighting · Round {{ store.round }}
+      </span>
+      <AppButton
+        variant="primary"
+        size="md"
+        label="Next turn"
+        :icon-right="IconChevronRight"
+        :loading="store.busy"
+        @click="store.nextTurn()"
+      />
+      <TurnTimer v-if="turnTimerSeconds !== null" :seconds="turnTimerSeconds" :reset-key="turnResetKey" />
+    </div>
 
     <ManualHelpLink page="encounter-runner" />
 
     <div class="ml-auto flex flex-wrap items-center gap-2">
-      <!-- While live this button stops it, so its name says so: "● Live" alone named the state and
-           hid the action. `go-live-btn` and `live-active` carry no style: scripts/promo waits on them. -->
-      <AppButton
-        v-if="canGoLive"
-        class="go-live-btn"
-        :class="{ 'live-active': isLive }"
-        :variant="isLive ? 'tinted' : 'outline'"
-        tone="success"
-        size="sm"
-        :icon="IconLive"
-        :label="goingLive ? 'Starting…' : isLive ? '● Live' : 'Go Live'"
-        :aria-label="isLive ? 'Live. Stop sharing with players' : undefined"
-        :tooltip="isLive ? 'Live. Click to stop sharing with players' : appUi.sessionRunning ? 'Go Live' : 'Go Live (also starts the session)'"
-        :disabled="goingLive"
-        @click="emit('go-live')"
-      />
+      <!-- A status, not a control: stopping is in More. `go-live-btn` and `live-active` carry no style:
+           scripts/promo waits on them. -->
+      <span
+        v-if="isLive"
+        class="go-live-btn live-active rounded-md border border-border px-3 py-1 text-label-lg font-semibold text-ink-success"
+      >● Live</span>
       <AppButton
         variant="outline"
         size="sm"
@@ -65,7 +73,10 @@
           class="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-eyebrow font-bold text-primary-foreground"
         >{{ toolsBadge }}</span>
       </span>
-      <OverflowMenu label="More combat actions" variant="ghost" size="icon-sm" :items="overflowItems" @select="onOverflow" />
+      <OverflowMenu label="More combat actions" text="More" :items="moreItems" @select="onMore" />
+
+      <span class="mx-1 h-6 w-px bg-border" aria-hidden="true"></span>
+
       <AppButton
         variant="tinted"
         tone="danger"
@@ -75,31 +86,6 @@
         label="End fight"
         @click="emit('end-fight')"
       />
-
-      <span class="mx-1 h-6 w-px bg-border" aria-hidden="true"></span>
-
-      <AppButton
-        variant="ghost"
-        size="sm"
-        :icon="IconChevronLeft"
-        aria-label="Previous turn"
-        :disabled="store.round === 0 || store.busy"
-        @click="store.prevTurn()"
-      />
-      <TurnTimer
-        v-if="turnTimerSeconds !== null && store.round > 0"
-        :seconds="turnTimerSeconds"
-        :reset-key="turnResetKey"
-      />
-      <AppButton
-        variant="primary"
-        size="md"
-        label="Next turn"
-        :icon-right="IconChevronRight"
-        :disabled="store.round === 0"
-        :loading="store.busy"
-        @click="store.nextTurn()"
-      />
     </div>
   </header>
 </template>
@@ -108,8 +94,9 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
-import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
-import { IconChevronLeft, IconChevronRight, IconFlag, IconLive, IconMonitor, IconTool } from "@/lib/icons";
+import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
+import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
+import { IconChevronLeft, IconChevronRight, IconFlag, IconMonitor, IconTool } from "@/lib/icons";
 import { useEncounterSite } from "@/composables/locations/useEncounterSite";
 import { exploreRoute } from "@/lib/locations/placeRoute";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -122,8 +109,9 @@ import PlayViewMenu from "./PlayViewMenu.vue";
 import type { PlayViewState } from "./playTypes";
 
 /**
- * The Play screen's bar (#1125 frame 10): where we are, the turn controls, and the few things a
- * DM reaches for mid-fight. Everything else is in the View menu, the Tools sheet or the overflow.
+ * The Play screen's bar (#1125 frame 10): where we are and the turn controls, then the few things a
+ * DM reaches for mid-fight and, apart from everything, End fight (#1437 t10). The rest is in the View
+ * menu, the Tools sheet or More.
  */
 const { encounterId, isLive, goingLive, canGoLive, canGenerate, turnTimerSeconds, turnResetKey } = defineProps<{
   encounterId: string;
@@ -150,26 +138,21 @@ const emit = defineEmits<{
 }>();
 
 const store = useEncounterRunStore();
-const site = useEncounterSite(() => encounterId);
 const appUi = useAppUiStore();
+const site = useEncounterSite(() => encounterId);
 
 /** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the Tools sheet. */
 const toolsBadge = computed(
   () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length + store.pendingEvents.length,
 );
 
-const overflowItems = computed<OverflowMenuEntry[]>(() => {
-  const items: OverflowMenuEntry[] = [];
-  if (canGenerate) {
-    items.push({ key: "generate-complication", label: "Generate a complication" });
-    items.push({ key: "generate-reinforcements", label: "Generate reinforcements" });
-  }
-  items.push({ key: "abandon", label: "Abandon run", danger: true });
-  return items;
-});
+const moreItems = computed(() =>
+  runnerMoreItems({ canShare: canGoLive, isLive, goingLive, canGenerate, startsSession: !appUi.sessionRunning }),
+);
 
-function onOverflow(key: string) {
-  if (key === "generate-complication") emit("generate", "complication");
+function onMore(key: string) {
+  if (key === "share") emit("go-live");
+  else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");
   else if (key === "abandon") emit("abandon");
 }

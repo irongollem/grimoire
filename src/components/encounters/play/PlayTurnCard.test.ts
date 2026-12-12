@@ -201,6 +201,16 @@ describe("PlayTurnCard", () => {
     expect(w.get("[data-testid=turn-card-handoff]").text()).toContain("Next turn moves the card to Mira.");
   });
 
+  it("fails if the card's Pin does nothing, or does not show that it is held", async () => {
+    const { w } = setup();
+    const pin = w.get("[data-testid=turn-card-pin]");
+    expect(pin.attributes("aria-pressed")).toBe("false");
+    await pin.trigger("click");
+    expect(w.emitted("toggle-pin")).toHaveLength(1);
+    await w.setProps({ pinned: true });
+    expect(pin.attributes("aria-pressed")).toBe("true");
+  });
+
   it("opens the full sheet on request", async () => {
     const { w } = setup();
     await w.findAll("button").find((b) => b.text() === "Open the full sheet")!.trigger("click");

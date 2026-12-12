@@ -22,7 +22,7 @@ const h = await vi.hoisted(async () => {
     loaded: vueRef(true),
     liveState: vueRef<{ encounter_id: string; is_running: boolean } | null>(null),
     toastError: vi.fn(),
-    site: vueRef<{ id: string; name: string } | null>(null),
+        site: vueRef<{ id: string; name: string } | null>(null),
     promptRoll: vi.fn(),
     extras: { value: {} as Record<string, unknown> },
     members: vueRef<{ user_id: string; role: string; party_member_id: string | null }[] | undefined>([]),
@@ -43,7 +43,7 @@ vi.mock("vue-router", async (importOriginal) => ({
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: h.confirm }) }));
 vi.mock("@/composables/rules/useRuleset", async (orig) => ({ ...(await orig<object>()), useTableRuleset: () => ({ ruleset: h.ruleset }) }));
-vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: h.toastError, fromError: () => "why" }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: h.toastError }) }));
 vi.mock("@/composables/encounters/useEncounters", () => ({ useEncounter: () => ({ data: ref(null) }) }));
 // The Play bar names the site a fight is in (its back link); no site here, so no location reads.
 vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: () => h.site }));
@@ -97,6 +97,7 @@ import EncounterRunner from "./EncounterRunner.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAskPrefillStore } from "@/stores/ui/askPrefill";
+import { FightRequestError } from "@/lib/encounters/fightWire";
 
 const beastArt = vi.hoisted(() => ({ byId: new Map<string, { image_url: string | null }>() }));
 // The Play screen's turn card reads class rows for a character; there are none to read here.
@@ -133,7 +134,12 @@ const stubs = {
   RunnerDueConditions: true, RunnerPendingEvents: true, RunnerBossMechanics: true, RunnerSurprisePanel: true,
   RunnerCombatantList: true, RunnerSpawnPanel: true, RunnerDmTools: true,
   RunnerToolsSheet: true, DmNoteBox: true, PlayMap: true, PlayPhoneMap: true,
-  RunnerEntityDetail: { template: "<div data-testid='detail' />" },
+  RunnerEntityDetail: {
+    name: "RunnerEntityDetail",
+    props: ["selectedId", "selectedTrapId", "status", "returnTo", "closable"],
+    emits: ["close", "toggle-pin", "back-to-turn"],
+    template: "<div data-testid='detail' />",
+  },
   ComplicationGeneratorDialog: { name: "ComplicationGeneratorDialog", props: ["modelValue", "mode", "steerSeed"], template: "<div data-testid='complication' :data-open='modelValue' :data-mode='mode'>{{ steerSeed?.text }}</div>" },
 };
 
@@ -162,6 +168,8 @@ describe("EncounterRunner", () => {
     h.loaded.value = true;
     h.liveState.value = null;
     for (const fn of [h.replace, h.push, h.confirm, h.lifecycle, h.ensureSession, h.promptRoll, h.toastError]) fn.mockReset();
+    canOpenBattleMap.value = false;
+    isMobile.value = false;
     h.promptRoll.mockResolvedValue({ total: 14 });
     h.confirm.mockResolvedValue(true);
     h.lifecycle.mockResolvedValue({ effectFailures: [] });
@@ -287,7 +295,7 @@ describe("EncounterRunner", () => {
     it("draws the Play screen instead of the classic top bar and list", () => {
       const w = mountRunner();
       expect(w.find("[data-testid=play-layout]").exists()).toBe(true);
-      expect(w.find(".runner-topbar").exists()).toBe(false);
+      expect(w.findComponent({ name: "RunnerTopBar" }).exists()).toBe(false);
       expect(w.find(".runner-body-wrap").exists()).toBe(false);
     });
 
@@ -313,10 +321,8 @@ describe("EncounterRunner", () => {
       expect(store.activeCombatant?.instance_id).toBe("b");
     });
 
-    it("Next turn is not offered as a live control before combat starts", () => {
-      const w = mountRunner();
-      const next = w.findAll("button").find((b) => b.text().includes("Next turn"))!;
-      expect(next.attributes("disabled")).toBeDefined();
+    it("Next turn is not offered before combat starts", () => {
+      expect(mountRunner().findAll("button").some((b) => b.text().includes("Next turn"))).toBe(false);
     });
 
     it("the initiative column lists everyone, sorted, and the one whose turn it is wears the bookmark edge", () => {
@@ -584,6 +590,188 @@ describe("EncounterRunner", () => {
       await handlers(w).handleEndCombat();
       await handlers(w).handleAbandon();
       expect(h.lifecycle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a lifecycle command that fails", () => {
+    const offline = () => new FightRequestError("The server could not be reached. Check your connection.", null);
+    const lastToast = () => h.toastError.mock.lastCall as [string, undefined, { action: { label: string; run: () => void } } | undefined];
+    const tryAgain = async () => {
+      lastToast()[2]!.action.run();
+      await flushPromises();
+    };
+    const sent = () => h.lifecycle.mock.calls.map(([command]) => command.type);
+
+    // Bug caught: "Edge Function returned a non-2xx status code", with no way on but to find the menu again.
+    it("fails if a failed Go Live shows only transport words, or offers no retry", async () => {
+      h.lifecycle.mockRejectedValueOnce(offline());
+      await handlers(mountRunner()).handleGoLive();
+      expect(lastToast()[0]).toBe("Couldn't share the fight with your players. The server could not be reached. Check your connection.");
+      expect(lastToast()[2]?.action.label).toBe("Try again");
+      await tryAgain();
+      expect(sent()).toEqual(["go_live", "go_live"]);
+    });
+
+    // Bug caught: go_live on a live lobby blanks the rolls on the players' sheets.
+    it("fails if Try again goes live twice on a fight that is already live", async () => {
+      h.lifecycle.mockRejectedValueOnce(offline());
+      await handlers(mountRunner()).handleGoLive();
+      h.isLive.value = true;
+      await tryAgain();
+      expect(sent()).toEqual(["go_live"]);
+    });
+
+    it("fails if Try again after a failed Start fight only shares, and leaves the fight unstarted", async () => {
+      h.lifecycle.mockRejectedValueOnce(offline());
+      const store = useEncounterRunStore();
+      store.encounterId = "enc1";
+      store.combatants = [{ ...combatant("m"), initiative: null }];
+      h.query.value = { start: "dm", share: "1" };
+      mountRunner();
+      await flushPromises();
+      expect(store.started).toBe(false);
+      await tryAgain();
+      expect(store.started).toBe(true);
+    });
+
+    it("fails if Try again on a failed Stop sharing can turn sharing on", async () => {
+      h.isLive.value = true;
+      h.lifecycle.mockRejectedValueOnce(offline());
+      await handlers(mountRunner()).handleGoLive();
+      expect(lastToast()[0]).toMatch(/^Couldn't stop sharing with players\. /);
+      h.isLive.value = false;
+      await tryAgain();
+      expect(sent()).toEqual(["go_private"]);
+    });
+
+    it.each([
+      ["Abandon", "handleAbandon", "abandon", "Couldn't abandon the fight."],
+      ["End combat", "handleEndCombat", "end_combat", "Couldn't end the fight."],
+    ] as const)("fails if retrying %s asks the confirm again, or says nothing about what failed", async (_name, handler, type, what) => {
+      h.lifecycle.mockRejectedValueOnce(offline());
+      await handlers(mountRunner())[handler]();
+      expect(lastToast()[0]).toBe(`${what} The server could not be reached. Check your connection.`);
+      await tryAgain();
+      expect(sent()).toEqual([type, type]);
+      expect(h.confirm).toHaveBeenCalledTimes(1);
+      expect(h.push).toHaveBeenCalledWith("/encounters/enc1");
+    });
+
+    it("fails if a Try again left on screen acts after the runner is gone", async () => {
+      h.lifecycle.mockRejectedValueOnce(offline());
+      const w = mountRunner();
+      await handlers(w).handleAbandon();
+      w.unmount();
+      await tryAgain();
+      expect(sent()).toEqual(["abandon"]);
+    });
+  });
+
+  // #1437 t4
+  describe("the side panel", () => {
+    const store = () => useEncounterRunStore();
+    const panel = (w: ReturnType<typeof mountRunner>) => w.findComponent({ name: "RunnerEntityDetail" });
+    const shown = (w: ReturnType<typeof mountRunner>) => (panel(w).exists() ? panel(w).props("selectedId") : "closed");
+    const pickInList = async (w: ReturnType<typeof mountRunner>, id: string) => {
+      w.findComponent({ name: "RunnerCombatantList" }).vm.$emit("select", id);
+      await flushPromises();
+    };
+    const nextTurn = async () => {
+      store().nextTurn();
+      await flushPromises();
+    };
+
+    beforeEach(() => {
+      store().combatants = [{ ...combatant("a"), initiative: 20 }, { ...combatant("b"), initiative: 10 }, { ...combatant("c"), initiative: 5 }];
+      store().started = true;
+      store().round = 1;
+      store().activeIndex = 0;
+    });
+
+    it("fails if Next Turn leaves the panel on the previous creature", async () => {
+      const w = mountRunner();
+      expect(shown(w)).toBe("a");
+      expect(panel(w).props("closable")).toBe(false);
+      await nextTurn();
+      expect(shown(w)).toBe("b");
+    });
+
+    it("fails if a manual pick survives Next Turn, or offers no way back before it", async () => {
+      const w = mountRunner();
+      await pickInList(w, "c");
+      expect(shown(w)).toBe("c");
+      expect(panel(w).props("returnTo")).toBe("Name a");
+      await nextTurn();
+      expect(shown(w)).toBe("b");
+    });
+
+    it("fails if a pinned sheet moves with the turn", async () => {
+      const w = mountRunner();
+      await pickInList(w, "c");
+      panel(w).vm.$emit("toggle-pin");
+      await nextTurn();
+      expect(shown(w)).toBe("c");
+      expect(panel(w).props("status")).toBe("pinned");
+      panel(w).vm.$emit("back-to-turn");
+      await flushPromises();
+      expect(shown(w)).toBe("b");
+    });
+
+    it("fails if pinning whoever acts offers a way back to their own turn", async () => {
+      const w = mountRunner();
+      panel(w).vm.$emit("toggle-pin");
+      await flushPromises();
+      expect(panel(w).props("status")).toBe("pinned");
+      expect(panel(w).props("returnTo")).toBeNull();
+    });
+
+    it("fails if the quick-HP strip's row is selected by a turn change rather than a click", async () => {
+      const w = mountRunner();
+      await nextTurn();
+      expect(w.findComponent({ name: "RunnerCombatantList" }).props("selectedId")).toBeNull();
+    });
+
+    it("fails if the panel opens by itself in the lobby", () => {
+      store().started = false;
+      store().round = 0;
+      expect(shown(mountRunner())).toBe("closed");
+    });
+
+    it("fails if removing the shown combatant leaves an empty panel", async () => {
+      const w = mountRunner();
+      await pickInList(w, "c");
+      store().combatants = store().combatants.filter((c) => c.instance_id !== "c");
+      await flushPromises();
+      expect(shown(w)).toBe("a");
+    });
+
+    it("fails if picking a combatant leaves an open trap on show, or the next turn does", async () => {
+      const w = mountRunner();
+      const openTrap = async () => {
+        w.findComponent({ name: "RunnerDmTools" }).vm.$emit("update:selectedTrapId", "trap-1");
+        await flushPromises();
+      };
+      await openTrap();
+      expect(panel(w).props("selectedTrapId")).toBe("trap-1");
+      expect(panel(w).props("selectedId")).toBeNull();
+      await pickInList(w, "c");
+      expect(panel(w).props("selectedTrapId")).toBeNull();
+      await openTrap();
+      await nextTurn();
+      expect(panel(w).props("selectedTrapId")).toBeNull();
+      expect(shown(w)).toBe("b");
+    });
+
+    it("fails if the phone sheet opens or closes on a turn change", async () => {
+      isMobile.value = true;
+      const sheet = () => document.body.querySelector("[data-testid=detail]");
+      const w = mountRunner();
+      await nextTurn();
+      expect(sheet()).toBeNull();
+      await pickInList(w, "c");
+      await nextTurn();
+      expect(shown(w)).toBe("c");
+      expect(panel(w).props("status")).toBeUndefined();
     });
   });
 

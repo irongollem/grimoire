@@ -5,13 +5,24 @@
       <span class="shrink-0 rounded-full p-0.5 ring-2" style="--tw-ring-color: var(--live-ink, var(--color-primary))">
         <PlayPortrait :combatant="c" :factions="store.factions" />
       </span>
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <p class="text-eyebrow uppercase text-muted-foreground">Whose turn</p>
         <h2 class="truncate text-heading-sm font-bold text-foreground">{{ c.name }}</h2>
         <p class="text-caption text-muted-foreground" data-testid="turn-card-line">
           <span v-if="descriptor">{{ descriptor }} · </span>AC {{ c.ac }} · {{ hp.hp }} / {{ hp.max }} HP<template v-for="cond in c.conditions" :key="cond.name"> · <span class="text-tone-caution">{{ cond.name }}</span></template>
         </p>
       </div>
+      <AppButton
+        class="self-start"
+        variant="outline"
+        size="xs"
+        :icon="IconPin"
+        :active="pinned"
+        :aria-pressed="pinned"
+        label="Pin"
+        data-testid="turn-card-pin"
+        @click="emit('toggle-pin')"
+      />
     </header>
 
     <!-- Saves its own rules ask for at the edges of this turn (#911 wave 7): a character rolls its own, any other creature is rolled here. -->
@@ -92,7 +103,8 @@
 import { computed, provide, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import { IconChevronRight, IconUndo } from "@/lib/icons";
+import { IconChevronRight, IconPin, IconUndo } from "@/lib/icons";
+import { combatantDescriptor } from "@/lib/encounters/combatantDescriptor";
 import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import RunnerRunForMe from "@/components/encounters/RunnerRunForMe.vue";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
@@ -119,8 +131,12 @@ import { moveBarShares } from "./playSpeed";
  * hand over. It reads and marks the runner's store directly, like the sheet it sits beside, so the map and the
  * list need tell it nothing. A turn is one combatant's, so this shows the active one whatever else is selected.
  */
-const { partyMembers = [] } = defineProps<{ partyMembers?: readonly PartyMember[] }>();
-const emit = defineEmits<{ "back-to-start": []; "open-sheet": [] }>();
+const { partyMembers = [], pinned = false } = defineProps<{
+  partyMembers?: readonly PartyMember[];
+  /** The DM holds this creature's sheet open across turns. */
+  pinned?: boolean;
+}>();
+const emit = defineEmits<{ "back-to-start": []; "open-sheet": []; "toggle-pin": [] }>();
 
 const store = useEncounterRunStore();
 const c = computed(() => store.activeCombatant);
@@ -163,22 +179,20 @@ const {
   turnKey: () => `${store.round}:${store.activeIndex}`,
 });
 
-const descriptor = computed(() => {
-  if (member.value) {
-    const label = classLabels.labelOf(member.value.id);
-    // A multiclass label ("Fighter 4 / Wizard 3") already carries the levels.
-    return label.includes(" / ") ? label : [label, member.value.level].filter((part) => part !== null && part !== "").join(" ");
-  }
-  if (monster.value) return `${monster.value.size.charAt(0).toUpperCase()}${monster.value.size.slice(1)} ${monster.value.monster_type}`;
-  return npc.value ? "NPC" : "";
-});
+const descriptor = computed(() =>
+  combatantDescriptor({
+    hero: member.value ? { classLabel: classLabels.labelOf(member.value.id), level: member.value.level } : null,
+    monster: monster.value,
+    isNpc: npc.value !== null,
+  }),
+);
 const ownSizeLabel = computed(() => {
   const own = c.value?.size ?? monster.value?.size;
   return own ? `Own size (${own})` : "Own size";
 });
 
 const sizeOverride = computed(() => (c.value?.size_override ? c.value.size_override : ""));
-const { walkingFeetOf } = useCombatantSpeeds({ members: () => partyMembers, monsters: () => store.availableMonsters, npcs: () => store.availableNpcs });
+const { walkingFeetOf } = useCombatantSpeeds({ members: () => partyMembers, monsters: () => store.availableMonsters, npcs: () => store.availableNpcs, companions: () => companions.value ?? [] });
 const speed = computed(() => (c.value ? walkingFeetOf(c.value) : null));
 const used = computed(() => movementUsedOf(c.value ?? undefined));
 // No known speed means no bar: a bar against 0 would read as full.
