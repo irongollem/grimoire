@@ -25,9 +25,13 @@
             />
           </section>
           <section class="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-            <h2 class="text-title">Choose from your pictures</h2>
+            <h2 class="text-title">Your pictures</h2>
             <p class="text-caption text-muted-foreground">Portraits, places, handouts and earlier edits.</p>
-            <AppButton variant="outline" :icon="IconLibrary" label="Browse pictures" @click="pickerOpen = true" />
+            <!-- The same well as the upload's drop zone beside it, so the two choices read as a pair. -->
+            <div class="flex flex-1 flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border p-6">
+              <IconLibrary class="size-6 text-muted-foreground" aria-hidden="true" />
+              <AppButton variant="outline" label="Browse pictures" @click="pickerOpen = true" />
+            </div>
           </section>
         </div>
       </template>
