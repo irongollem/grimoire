@@ -21,7 +21,7 @@ import {
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import { rollAllInitiativeValues } from "./encounterCombatLogic.ts";
 import { withFightEffects } from "./fight/fightEffects.ts";
-import { findFirstActiveIndex, stepTurnIndex } from "./turnOrder.ts";
+import { findFirstActiveIndex, hasActed, nextTurnIndex, recordTurns, takesTurns } from "./turnOrder.ts";
 import { addDeeds } from "./fight/tactics/shownThreat.ts";
 
 /**
@@ -303,17 +303,36 @@ function rechargeAtTurnStart(c: RunCombatant, deps: EncounterTurnDeps, events: E
   return { ...c, action_uses: uses };
 }
 
-/** Re-roll everyone's initiative and hand the turn to the top of the freshly
- *  sorted order, refreshing that combatant's per-turn pools. */
+/** A running fight with its turns on record (`recordTurns`); the input state when there is nothing to add. */
+function withTurnRecord(state: EncounterTurnState): EncounterTurnState {
+  if (!state.started) return state;
+  const combatants = recordTurns(state.combatants, state.activeIndex, state.round);
+  return combatants === state.combatants ? state : { ...state, combatants };
+}
+
+/** `c` with `round` as the last round it had a turn; `c` itself when that is already on it. */
+function stamped(c: RunCombatant, round: number): RunCombatant {
+  return c.acted_round === round ? c : { ...c, acted_round: round };
+}
+
+/** Re-roll everyone's initiative and hand the turn to the highest in the new order
+ *  who has not acted this round (the top of it in a new round), refreshing that
+ *  combatant's per-turn pools. With everyone done, the turn stays where it is. */
 function reshuffle(state: EncounterTurnState, deps: EncounterTurnDeps, events: EncounterTurnEvent[]): EncounterTurnState {
   const rolled = rollAllInitiativeValues(state.combatants.map((c) => withFightEffects(c, c)), state.ruleset, deps.rollD20);
   let combatants = state.combatants.map((c) => ({ ...c, initiative: rolled.get(c.instance_id) ?? c.initiative }));
   const sorted = sortCombatantsByInitiative(combatants);
-  const activeIndex = findFirstActiveIndex(sorted);
+  let activeIndex = findFirstActiveIndex(sorted);
+  if (state.started) {
+    const step = nextTurnIndex(sorted, null, state.round);
+    if (step?.wrapped) return { ...state, combatants, activeIndex: indexOfActing(state, combatants) };
+    if (step) activeIndex = step.sortedIndex;
+  }
   const first = sorted[activeIndex];
   if (first) {
     events.push({ type: "turn_started", instanceId: first.instance_id });
-    combatants = replaceCombatant(combatants, rechargeAtTurnStart(refreshTurnStart(first), deps, events));
+    const fresh = rechargeAtTurnStart(refreshTurnStart(first), deps, events);
+    combatants = replaceCombatant(combatants, state.started ? stamped(fresh, state.round) : fresh);
     combatants = runEdge(combatants, "start", first.instance_id, events);
   }
   return { ...state, combatants, activeIndex };
@@ -347,16 +366,18 @@ function revertForm(c: RunCombatant, events: EncounterTurnEvent[]) {
 // ── per-command handlers ─────────────────────────────────────────────────────
 
 function nextTurn(state: EncounterTurnState, deps: EncounterTurnDeps, events: EncounterTurnEvent[]): EncounterTurnState {
-  let combatants = state.combatants;
+  const recorded = withTurnRecord(state);
+  let combatants = recorded.combatants;
   const sorted = sortCombatantsByInitiative(combatants);
   const ending = sorted[state.activeIndex];
-  const step = stepTurnIndex(sorted, state.activeIndex, 1);
+  const step = nextTurnIndex(sorted, state.activeIndex, state.round);
 
   // Clear surprise on the combatant whose turn is ending — surprised creatures
   // can't act on their first turn, but the flag lifts at its end per 5e RAW.
   // (Cleared even when nobody is alive to take the next turn.)
   if (step && ending) {
     events.push({ type: "turn_ended", instanceId: ending.instance_id });
+    combatants = replaceCombatant(combatants, stamped(ending, state.round));
     combatants = runEdge(combatants, "end", ending.instance_id, events);
   }
   const endingNow = ending && combatants.find((c) => c.instance_id === ending.instance_id);
@@ -366,7 +387,7 @@ function nextTurn(state: EncounterTurnState, deps: EncounterTurnDeps, events: En
   }
   if (!step) return { ...state, combatants };
 
-  return startTurn({ ...state, combatants }, step, deps, events);
+  return startTurn({ ...recorded, combatants }, step, deps, events);
 }
 
 /**
@@ -400,12 +421,41 @@ function startTurn(
   const starting = sortCombatantsByInitiative(next.combatants)[step.sortedIndex];
   if (starting) {
     events.push({ type: "turn_started", instanceId: starting.instance_id });
-    let started = replaceCombatant(next.combatants, rechargeAtTurnStart(refreshTurnStart(starting), deps, events));
+    const fresh = rechargeAtTurnStart(refreshTurnStart(starting), deps, events);
+    let started = replaceCombatant(next.combatants, stamped(fresh, next.round));
     started = runEdge(started, "start", starting.instance_id, events);
     next = { ...next, combatants: started };
   }
   events.push({ type: "check_events", reason: "turn" });
   return { ...next, activeIndex: step.sortedIndex };
+}
+
+function lastIndexWhere(list: readonly RunCombatant[], matches: (c: RunCombatant, index: number) => boolean): number {
+  return list.reduce((found, c, i) => (matches(c, i) ? i : found), -1);
+}
+
+/**
+ * Hands the turn back to whoever had it before, so that `next_turn` returns to the creature stepped back from. That is
+ * the lowest in the order of those who have acted this round (turns go from the top down, so that is the latest of
+ * them, also when the current creature is a late roller above it). With none, it is the last of the previous round, which is over for
+ * everyone once we are on its last turn. The first turn of the fight has nothing before it.
+ *
+ * Stepping back runs no condition hooks: it does not undo an expiry or un-arm a condition. The DM re-applies what a
+ * misclick ended.
+ */
+function prevTurn(state: EncounterTurnState): EncounterTurnState {
+  const recorded = withTurnRecord(state);
+  const sorted = sortCombatantsByInitiative(recorded.combatants);
+  const current = sorted[state.activeIndex];
+  const earlier = lastIndexWhere(sorted, (c, i) => i !== state.activeIndex && takesTurns(c) && hasActed(c, state.round));
+  if (current && earlier >= 0) {
+    const combatants = replaceCombatant(recorded.combatants, stamped(current, state.round - 1));
+    return { ...recorded, combatants, activeIndex: earlier };
+  }
+  const last = lastIndexWhere(sorted, takesTurns);
+  if (last < 0 || state.round <= 1) return state;
+  const round = state.round - 1;
+  return { ...recorded, combatants: recorded.combatants.map((c) => stamped(c, round)), round, activeIndex: last };
 }
 
 /** What a character's sheet loses when the fight drops it to 0: its concentration, so what the spell holds on anybody (Fly on a friend) ends too. */
@@ -662,13 +712,19 @@ export function reduceEncounterTurn(
       // Combat starts even if someone never got an initiative: they sort to the
       // end of the order and can be typed in there.
       // The first in the order who takes turns: a creature already down does not open the fight.
-      const sortedAtStart = sortCombatantsByInitiative(state.combatants);
-      const next: EncounterTurnState = { ...state, started: true, activeIndex: findFirstActiveIndex(sortedAtStart), round: 1 };
+      // Turns on record from an earlier fight (a carried-over follower) are dropped: nobody has acted yet.
+      const combatants = state.combatants.map((c) => {
+        if (c.acted_round === undefined) return c;
+        const { acted_round: _earlier, ...rest } = c;
+        return rest;
+      });
+      const sortedAtStart = sortCombatantsByInitiative(combatants);
+      const next: EncounterTurnState = { ...state, combatants, started: true, activeIndex: findFirstActiveIndex(sortedAtStart), round: 1 };
       events.push({ type: "round_started", round: 1 });
       const first = sortedAtStart[next.activeIndex];
       if (first) {
         events.push({ type: "turn_started", instanceId: first.instance_id });
-        next.combatants = replaceCombatant(next.combatants, { ...first, ...turnCounted(first) });
+        next.combatants = replaceCombatant(next.combatants, { ...first, ...turnCounted(first), acted_round: 1 });
         next.combatants = runEdge(next.combatants, "start", first.instance_id, events);
       }
       // An event set for round 1 comes up now, not after the first turn.
@@ -677,22 +733,18 @@ export function reduceEncounterTurn(
     }
     case "next_turn":
       return done(nextTurn(state, deps, events));
-    case "prev_turn": {
-      const sorted = sortCombatantsByInitiative(state.combatants);
-      const step = stepTurnIndex(sorted, state.activeIndex, -1);
-      if (!step) return done(state);
-      // Stepping back runs no condition hooks: it does not undo an expiry or
-      // un-arm a condition. The DM re-applies what a misclick ended.
-      const round = step.wrapped && state.round > 1 ? state.round - 1 : state.round;
-      return done({ ...state, round, activeIndex: step.sortedIndex });
-    }
+    case "prev_turn":
+      return done(prevTurn(state));
     case "reshuffle_initiative":
-      return done(reshuffle(state, deps, events));
+      return done(reshuffle(withTurnRecord(state), deps, events));
     case "set_initiative": {
-      const edited = editCombatant(state, command.instanceId, (c) => {
+      // The turns go on record before the order changes under them.
+      const before = withTurnRecord(state);
+      const edited = editCombatant(before, command.instanceId, (c) => {
         c.initiative = command.value;
       });
-      return done(state.started ? { ...edited, activeIndex: indexOfActing(state, edited.combatants) } : edited);
+      if (edited === before) return done(state);
+      return done(state.started ? { ...edited, activeIndex: indexOfActing(before, edited.combatants) } : edited);
     }
     case "adjust_hp":
       return done(
@@ -857,22 +909,23 @@ export function reduceEncounterTurn(
         (c) => c.instance_id === command.instanceId,
       );
       if (removedSortedIndex < 0) return done(state);
+      const recorded = withTurnRecord(state);
       // What the leaver was holding or anchoring on others has nothing left to count on.
       const combatants = report(
         endSourcedConditions(
-          state.combatants.filter((c) => c.instance_id !== command.instanceId),
+          recorded.combatants.filter((c) => c.instance_id !== command.instanceId),
           command.instanceId,
           "source_removed",
         ),
         events,
       );
       const shifted = removedSortedIndex < state.activeIndex ? state.activeIndex - 1 : state.activeIndex;
-      const after: EncounterTurnState = { ...state, combatants, activeIndex: Math.min(shifted, Math.max(0, combatants.length - 1)) };
+      const after: EncounterTurnState = { ...recorded, combatants, activeIndex: Math.min(shifted, Math.max(0, combatants.length - 1)) };
       if (!state.started || removedSortedIndex !== state.activeIndex) return done(after);
       // The acting creature left (it fled the map, was banished): its turn is over and the next one begins as any
       // turn does, wrapping into a new round when it was the last. The leaver's own end-of-turn conditions do not run:
       // it is gone and nothing of its turn is left to end (app convention).
-      const step = stepTurnIndex(sortCombatantsByInitiative(combatants), removedSortedIndex - 1, 1);
+      const step = nextTurnIndex(sortCombatantsByInitiative(combatants), null, state.round);
       return done(step === null ? after : startTurn(after, step, deps, events));
     }
   }

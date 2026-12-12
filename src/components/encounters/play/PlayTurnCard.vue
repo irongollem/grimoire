@@ -99,6 +99,7 @@ import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import { nextTurnIndex } from "@/rules/turnOrder";
 import { MONSTER_SIZES } from "@/types/monster.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { PartyMember } from "@/types/party.types";
@@ -196,7 +197,8 @@ const nextTo = computed(() => {
 
 const next = computed(() => {
   const order = store.sortedCombatants;
-  return order.length > 1 ? order[(store.activeIndex + 1) % order.length] : null;
+  const step = nextTurnIndex(order, store.activeIndex, store.round);
+  return step && step.sortedIndex !== store.activeIndex ? order[step.sortedIndex] : null;
 });
 
 const chips = computed(() => {

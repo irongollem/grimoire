@@ -193,6 +193,14 @@ describe("PlayTurnCard", () => {
     expect(store.activeCombatant?.instance_id).toBe("Goblin 3");
   });
 
+  it("names a late roller above the actor as who the card moves to, not the creature below", async () => {
+    const { store, w } = setup({ acted_round: 1 });
+    store.combatants = store.combatants.map((x) => (x.instance_id === "Mira" ? { ...x, initiative: 25 } : x));
+    store.activeIndex = 1;
+    await w.vm.$nextTick();
+    expect(w.get("[data-testid=turn-card-handoff]").text()).toContain("Next turn moves the card to Mira.");
+  });
+
   it("opens the full sheet on request", async () => {
     const { w } = setup();
     await w.findAll("button").find((b) => b.text() === "Open the full sheet")!.trigger("click");

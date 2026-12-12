@@ -26,6 +26,13 @@ const ally = c({ instance_id: "p-ally", type: "player", party_member_id: "ally",
 const secret = c({ instance_id: "s", name: "Secret Assassin", initiative: 14, reveal_state: "hidden" });
 
 describe("combatTurnLine", () => {
+  it("is up next for a hero who rolled late above the current actor", () => {
+    const acted = c({ instance_id: "g", name: "Goblin", initiative: 18, acted_round: 2, reveal_state: "revealed" });
+    const late = c({ instance_id: "p-me", type: "player", party_member_id: "me", name: "Me", initiative: 20 });
+    const state = { ...base, active_combatant_instance_id: "g", active_combatant_index: 1, combatants_live: [acted, late, ally] };
+    expect(combatTurnLine(state, "me")?.status).toBe("up-next");
+  });
+
   it("is null when not running or no state", () => {
     expect(combatTurnLine(null, "me")).toBeNull();
     expect(combatTurnLine({ ...base, is_running: false, combatants_live: [me] }, "me")).toBeNull();

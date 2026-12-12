@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sortCombatantsByInitiative } from "../combatantSort.ts";
 import { idClock, joinFight } from "./fightSpawn.ts";
+import { nextTurnIndex } from "../turnOrder.ts";
 import { combatant, deepFreeze } from "./fightTestKit.ts";
 
 // Who the pointer names, the way the runner reads it.
@@ -13,6 +14,7 @@ describe("joinFight", () => {
     combatants: [combatant("ogre", { initiative: 20 }), combatant("bandit", { initiative: 10 })],
     activeIndex: 1,
     started: true,
+    round: 1,
   });
 
   it("keeps the turn with the bandit when a goblin joins ahead of it (the newcomer taking the turn, and the bandit acting twice)", () => {
@@ -26,6 +28,14 @@ describe("joinFight", () => {
     const joined = joinFight(running, [combatant("rat", { initiative: 3 })]);
     expect(joined.activeIndex).toBe(1);
     expect(acting(joined)).toBe("bandit");
+  });
+
+  // The ogre has had its turn and the bandit is having one, in a fight that has no turns on record yet.
+  it("makes a newcomer above the actor wait for the next round, and one below act in this one, replaying nobody", () => {
+    const joined = joinFight(running, [combatant("goblin", { initiative: 15 }), combatant("rat", { initiative: 3 })]);
+    const sorted = sortCombatantsByInitiative(joined.combatants);
+    const next = nextTurnIndex(sorted, joined.activeIndex, 1);
+    expect(next && [sorted[next.sortedIndex].instance_id, next.wrapped]).toEqual(["rat", false]);
   });
 
   it("moves nothing in the lobby, where there is no turn yet and initiative is still being rolled", () => {

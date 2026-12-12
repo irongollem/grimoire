@@ -1,4 +1,5 @@
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
+import { nextTurnIndex } from "@/rules/turnOrder";
 import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 
 export interface CombatTurnLine {
@@ -49,6 +50,6 @@ export function combatTurnLine(
 
   if (active?.instance_id === mine.instance_id) return { round, status: "your-turn", afterName };
   const activeIdx = active ? sorted.indexOf(active) : -1;
-  const isNext = activeIdx !== -1 && (activeIdx + 1) % sorted.length === myIdx;
+  const isNext = activeIdx !== -1 && nextTurnIndex(sorted, activeIdx, round)?.sortedIndex === myIdx;
   return { round, status: isNext ? "up-next" : "waiting", afterName };
 }

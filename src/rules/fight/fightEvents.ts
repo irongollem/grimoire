@@ -28,7 +28,7 @@ function executeEvent(state: FightState, event: EncounterEvent, deps: FightDeps)
       for (const spawn of action.spawns) {
         const built = spawnFromDef(deps, state.started, spawn);
         if (built.length === 0) continue;
-        roster = joinFight({ ...roster, started: state.started }, built);
+        roster = joinFight({ ...roster, started: state.started, round: state.round }, built);
         effects.push({ type: "spawned", combatants: built });
       }
     } else if (action.type === "broadcast_message") {

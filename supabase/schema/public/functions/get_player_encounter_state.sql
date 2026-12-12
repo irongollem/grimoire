@@ -73,6 +73,7 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
           'name', '???',
           'faction_id', visible.combatant->'faction_id',
           'initiative', visible.combatant->'initiative',
+          'acted_round', visible.combatant->'acted_round',
           'hp', 1,
           'max_hp', 1,
           'ac', '',
@@ -101,7 +102,7 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
               'instance_id', 'type', 'name', 'faction_id', 'initiative',
               'hp', 'max_hp', 'temp_hp', 'conditions', 'death_saves',
               'monster_id', 'npc_id', 'party_member_id', 'companion_id',
-              'dex_mod', 'initiative_bonus',
+              'dex_mod', 'initiative_bonus', 'acted_round',
               'portrait_url', 'portrait_focal_point', 'token_url',
               'reveal_state', 'wildshape', 'position', 'footprint',
               'size', 'size_override'

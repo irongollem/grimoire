@@ -394,6 +394,8 @@ export type RunCombatant = {
   movement_used?: number;
   action_used?: boolean;
   bonus_used?: boolean;
+  /** The last round this combatant had a turn: the next turn goes to the highest in the order without one this round (`nextTurnIndex`). */
+  acted_round?: number;
   // VTT battle map — anchor cell (top-left of footprint) on the encounter's
   // location map. Null/undefined = unplaced; the runner stages unplaced
   // combatants near the map origin so the DM can drag them in.

@@ -10,6 +10,7 @@ import {
   type EncounterTurnState,
 } from "@/rules/encounterTurn";
 import type { AppliedCondition } from "@/types/condition.types";
+import { sortCombatantsByInitiative } from "@/rules/combatantSort";
 import type { RunCombatant, WildshapeState } from "@/types/encounter.types";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 
@@ -107,10 +108,10 @@ describe("turn order", () => {
     expect(events).toEqual([]);
   });
 
-  it("prev_turn steps back, wraps and only lowers the round above 1", () => {
+  it("prev_turn steps back, into the previous round only when there is one", () => {
     expect(run(stateOf(trio(), { activeIndex: 1 }), { type: "prev_turn" }).state.activeIndex).toBe(0);
     expect(run(stateOf(trio(), { round: 3 }), { type: "prev_turn" }).state).toMatchObject({ activeIndex: 2, round: 2 });
-    expect(run(stateOf(trio(), { round: 1 }), { type: "prev_turn" }).state).toMatchObject({ activeIndex: 2, round: 1 });
+    expect(run(stateOf(trio(), { round: 1 }), { type: "prev_turn" }).state).toMatchObject({ activeIndex: 0, round: 1 });
   });
 
   // PHB 2014 "Surprise" (a surprised creature cannot act or react until its first turn ends)
@@ -898,5 +899,97 @@ describe("the fight counts each creature's own turns (#1021)", () => {
     const deeds = { dealt: 9, turns: 1, cast: 1, ranged: 0, melee: 2 };
     const state = run(stateOf([combatant("a", { initiative: 20 }), combatant("b", { initiative: 5, shown_deeds: deeds })]), { type: "next_turn" }).state;
     expect(find(state, "b").shown_deeds).toEqual({ ...deeds, turns: 2 });
+  });
+});
+
+describe("a late initiative roll, and the round each creature last had a turn (#1437)", () => {
+  const party = () => [combatant("a", { initiative: 20 }), combatant("b", { initiative: 10 }), pc("h", { initiative: null })];
+  const play = (from: EncounterTurnState, ...commands: EncounterTurnCommand[]) =>
+    commands.reduce((s, command) => reduceEncounterTurn(s, command).state, from);
+  const started = (list: RunCombatant[]) => play(stateOf(list, { started: false, round: 0 }), { type: "start_combat" });
+  const acting = (s: EncounterTurnState) => sortCombatantsByInitiative(s.combatants)[s.activeIndex].instance_id;
+  const next: EncounterTurnCommand = { type: "next_turn" };
+  const prev: EncounterTurnCommand = { type: "prev_turn" };
+  const roll = (instanceId: string, value: number): EncounterTurnCommand => ({ type: "set_initiative", instanceId, value });
+
+  it("does not replay the round when a blank hero rolls high on their own turn", () => {
+    const s = play(started(party()), next, next, roll("h", 25), next);
+    expect([s.round, acting(s)]).toEqual([2, "h"]);
+  });
+
+  it("gives a hero who rolls above the current actor the next turn, then carries on down", () => {
+    let s = play(started(party()), roll("h", 30), next);
+    expect([s.round, acting(s)]).toEqual([1, "h"]);
+    s = play(s, next);
+    expect([s.round, acting(s)]).toEqual([1, "b"]);
+    const last = reduceEncounterTurn(s, next);
+    expect(types(last.events).filter((t) => t === "round_started")).toHaveLength(1);
+    expect([last.state.round, acting(last.state)]).toEqual([2, "h"]);
+  });
+
+  it("does not lose round 1 for a hero who rolls between creatures that have acted", () => {
+    const s = play(started(party()), next, roll("h", 15), next);
+    expect([s.round, acting(s)]).toEqual([1, "h"]);
+  });
+
+  it("returns to the late roller after stepping back to whoever acted just before", () => {
+    const late = play(started(party()), next, roll("h", 15), next);
+    const back = play(late, prev);
+    expect([back.round, acting(back)]).toEqual([1, "b"]);
+    const again = play(back, next);
+    expect([again.round, acting(again)]).toEqual([1, "h"]);
+  });
+
+  it("returns to the stepped-from creature across a round boundary", () => {
+    const second = play(started(party()), next, next, next);
+    expect([second.round, acting(second)]).toEqual([2, "a"]);
+    const back = play(second, prev);
+    expect([back.round, acting(back)]).toEqual([1, "h"]);
+    const again = play(back, next);
+    expect([again.round, acting(again)]).toEqual([2, "a"]);
+  });
+
+  // "n" joined during round 2 below the actor: stepping back must not hand it a turn in the round that is already over.
+  it("returns to the stepped-from creature when someone joined since that round ended", () => {
+    const list = [combatant("a", { initiative: 20, acted_round: 2 }), combatant("n", { initiative: 15 }), combatant("c", { initiative: 5, acted_round: 1 })];
+    const s = play(stateOf(list, { round: 2 }), prev, next);
+    expect([s.round, acting(s)]).toEqual([2, "a"]);
+  });
+
+  it("has nothing to step back to on the first turn of the fight", () => {
+    const first = started(party());
+    const back = play(first, prev, next);
+    expect([back.round, acting(back)]).toEqual([1, "b"]);
+  });
+
+  it("replays nobody in a fight begun before turns were recorded", () => {
+    const list = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 15 }), combatant("c", { initiative: 5 })];
+    const s = play(stateOf(list, { activeIndex: 1 }), roll("c", 25), next);
+    expect([s.round, acting(s)]).toEqual([1, "c"]);
+    const after = play(s, next);
+    expect([after.round, acting(after)]).toEqual([2, "c"]);
+  });
+
+  it("forgets turns carried over from an earlier fight", () => {
+    const carried = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 10, acted_round: 6 })];
+    const s = play(started(carried), next);
+    expect([s.round, acting(s)]).toEqual([1, "b"]);
+  });
+
+  it("gives the turn to a waiting late roller when the acting creature leaves the fight", () => {
+    const s = play(started(party()), next, roll("h", 15), { type: "remove_combatant", instanceId: "b" });
+    expect([s.round, acting(s)]).toEqual([1, "h"]);
+  });
+
+  it("does not hand a second turn to anyone when initiative is re-rolled mid-round", () => {
+    const list = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 15 }), combatant("c", { initiative: 5 })];
+    const midRound = play(started(list), next);
+    const dice = [20, 10, 5];
+    const s = reduceEncounterTurn(midRound, { type: "reshuffle_initiative" }, { rollD20: () => dice.shift() as number }).state;
+    expect([s.round, acting(s)]).toEqual([1, "c"]);
+    const all = play(started(list), next, next);
+    const stays = [20, 10, 5];
+    const t = reduceEncounterTurn(all, { type: "reshuffle_initiative" }, { rollD20: () => stays.shift() as number }).state;
+    expect([t.round, acting(t)]).toEqual([1, "c"]);
   });
 });

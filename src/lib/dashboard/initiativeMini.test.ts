@@ -39,6 +39,19 @@ function state(partial: Partial<EncounterState> & { combatants_live: RunCombatan
 }
 
 describe("deriveInitiativeMiniState", () => {
+  // Bug caught: the card named the creature below the actor while the runner's Next went up to the late roller.
+  it("marks a hero who rolled above the actor after the fact as next", () => {
+    const s = state({
+      active_combatant_index: 1,
+      combatants_live: [
+        c({ instance_id: "a", initiative: 20, acted_round: 1 }),
+        c({ instance_id: "b", initiative: 10 }),
+        c({ instance_id: "h", type: "player", initiative: 30 }),
+      ],
+    });
+    expect(deriveInitiativeMiniState(s, "2014")?.rows.filter((r) => r.isNext).map((r) => r.instanceId)).toEqual(["h"]);
+  });
+
   // Bug caught: the dashboard showed "10/10, healthy" for a creature 2014 Exhaustion 4 had left with 5 hit points.
   it("reads each maximum with the combatant's own conditions on it", () => {
     const s = state({ combatants_live: [c({ instance_id: "a", initiative: 5, hp: 10, max_hp: 10, conditions: [{ name: "Exhaustion", level: 4 }] })] });
