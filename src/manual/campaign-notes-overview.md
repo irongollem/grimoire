@@ -61,7 +61,7 @@ AI costs are not a fixed number quoted here: the tool shows you the price for wh
 
 ## What your players see
 
-Shared notes appear on the **DM Notes** tab of their own Journal, with the empty state "No notes shared by your DM yet." if you haven't shared anything with them. They see the same content you wrote (title, tags, the session it belongs to, and full formatted text) but only for notes you've specifically shared with their character. A note you haven't shared, or have only shared with someone else's character, never appears there.
+A shared note linked to a session appears on the **Sessions** tab of their own Journal; any other shared note appears on the **DM Notes** tab, with the empty state "No notes shared by your DM yet." if you haven't shared anything with them. They see the same content you wrote (title, tags, the session it belongs to, and full formatted text) but only for notes you've specifically shared with their character. A note you haven't shared, or have only shared with someone else's character, never appears there.
 
 ## Tips
 

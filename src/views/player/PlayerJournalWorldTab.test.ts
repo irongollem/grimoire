@@ -9,9 +9,6 @@ const state = vi.hoisted(() => ({
   world: undefined as unknown,
   unread: [] as { kind: string; entity_id: string; read_at: string | null }[],
   marked: [] as { entityType: string; entityId: string }[],
-  notes: [] as unknown[],
-  sessions: [] as unknown[],
-  noteReads: 0,
   tell: vi.fn(),
   addWonder: vi.fn(),
   found: [] as unknown[],
@@ -36,12 +33,6 @@ vi.mock("@/composables/player/useMyUnread", () => ({
 vi.mock("@/composables/player/useReadItems", () => ({
   useMarkRead: () => ({ mutate: (v: { entityType: string; entityId: string }) => state.marked.push(v) }),
 }));
-vi.mock("@/composables/notes/useNotes", () => ({
-  usePlayerVisibleNotes: () => {
-    state.noteReads += 1;
-    return { data: ref(state.notes) };
-  },
-}));
 vi.mock("@/composables/canon/useTellParty", () => ({ useTellParty: () => ({ tellParty: state.tell, telling: ref(false) }) }));
 vi.mock("@/composables/canon/usePlayerFoundClues", () => ({ usePlayerFoundClues: () => ({ rows: ref(state.found) }) }));
 vi.mock("@/composables/canon/useCanonWonders", () => ({
@@ -53,11 +44,9 @@ vi.mock("@/composables/canon/useCanonLineRequests", async (orig) => ({
   ...(await orig<typeof import("@/composables/canon/useCanonLineRequests")>()),
   useAskLineOrVeil: () => ({ mutateAsync: state.ask }),
 }));
-vi.mock("@/composables/sessions/usePlayerSessions", () => ({ usePlayerSessions: () => ({ data: ref(state.sessions) }) }));
 vi.mock("@/stores/calendar", () => ({
   useCalendarStore: () => ({ adapter: { formatDate: (y: number, m: number | null, d: number | null) => `${d}/${m}/${y} AR` } }),
 }));
-vi.mock("@/components/notes/NoteReading.vue", () => ({ default: { template: "<span />" } }));
 vi.mock("@/components/common/richtext/RichTextViewer.vue", () => ({
   default: { props: ["content"], template: "<div class='rte'>{{ content }}</div>" },
 }));
@@ -87,9 +76,6 @@ beforeEach(() => {
   state.ask.mockReset();
   state.unread = [];
   state.marked = [];
-  state.notes = [];
-  state.sessions = [];
-  state.noteReads = 0;
 });
 
 // Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
@@ -163,61 +149,6 @@ describe("PlayerJournalWorldTab", () => {
     // p2 stays New too: the visit time held is the one from before this tab's own read, not the read it made.
     expect(w.find("[data-testid='passage-p2']").find("[data-testid='passage-new']").exists()).toBe(true);
     expect(w.find("[data-testid='passage-p1']").find("[data-testid='passage-new']").exists()).toBe(false);
-  });
-
-  const note = (id: string, over: Record<string, unknown>) => ({
-    id, title: `Note ${id}`, content: `${id} body`, tags: [], ai_provenance: null, session_id: null, is_pinned: false,
-    created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-01T00:00:00Z",
-    session_start_year: null, session_start_month: null, session_start_day: null, ...over,
-  });
-  const session = (id: string, number: number, title: string, played_on: string) => ({ id, number, title, played_on, started_at: null, ended_at: null });
-
-  it("lists shared session notes in the Chronicle, newest session first, and leaves notes without a session out", () => {
-    state.sessions = [session("s1", 1, "The Mere", "2026-10-01"), session("s2", 2, "The Guild", "2026-10-15")];
-    state.notes = [
-      note("a", { session_id: "s1", title: "Into the Mere" }),
-      note("b", { session_id: "s2", title: "The Guild Falls" }),
-      note("c", { title: "A plain note" }),
-    ];
-    const w = mount(PlayerJournalWorldTab);
-    const text = w.find("[aria-labelledby='world-chronicle']").text();
-    expect(text.indexOf("The Guild Falls")).toBeLessThan(text.indexOf("Into the Mere"));
-    expect(text).toContain("Session 2: The Guild");
-    expect(text).not.toContain("A plain note");
-  });
-
-  // Fails if a Chronicle entry's dot is judged from updated_at against a marker: an entry edited after it was read would light.
-  it("dots a Chronicle entry only when it is in the unread set, however recently it was edited", () => {
-    state.notes = [note("a", { session_id: "s1", updated_at: "2026-12-01T00:00:00Z" }), note("b", { session_id: "s2" })];
-    state.unread = [{ kind: "note", entity_id: "b", read_at: null }];
-    const w = mount(PlayerJournalWorldTab, { global: { stubs: { RouterLink: true } } });
-    const dots = w.find("[aria-labelledby='world-chronicle']").findAllComponents({ name: "EntityNewDot" }).map((d: { props: (k: string) => unknown }) => d.props("isNew"));
-    expect(dots.filter(Boolean)).toHaveLength(1);
-  });
-
-  it("shows no Chronicle block when no shared note has a session", () => {
-    state.notes = [note("c", { title: "A plain note" })];
-    state.world = world({ known: [truth("b", "Magic leaves a taste", "all")] });
-    const w = mount(PlayerJournalWorldTab);
-    expect(w.find("[aria-labelledby='world-chronicle']").exists()).toBe(false);
-  });
-
-  it("dates a chronicle entry in the world through the calendar, and opens it marking the note read", async () => {
-    state.sessions = [session("s1", 1, "The Mere", "2026-10-01")];
-    state.notes = [note("a", { session_id: "s1", session_start_year: 1492, session_start_month: 3, session_start_day: 9 })];
-    state.world = world({});
-    const w = mount(PlayerJournalWorldTab);
-    expect(w.text()).toContain("9/3/1492 AR");
-    expect(w.text()).not.toContain("a body");
-    await w.find("button").trigger("click");
-    expect(w.text()).toContain("a body");
-    expect(state.marked).toEqual([{ entityType: "note", entityId: "a" }]);
-  });
-
-  it("reads notes through the preview-aware player read, never a table of its own", () => {
-    state.world = world({});
-    mount(PlayerJournalWorldTab);
-    expect(state.noteReads).toBe(1);
   });
 
   // Bug caught (#1255): the tab never rendered revealed secrets, and a world holding only one fell into the empty state.
