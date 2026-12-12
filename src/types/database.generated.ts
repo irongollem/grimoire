@@ -18607,6 +18607,10 @@ export type Database = {
           to: "downtime_draws"
           isOneToOne: true
           isSetofReturn: false
+      spend_next_roll_effects: {
+        Args: { p_effect_ids: string[]; p_member_id: string }
+        Returns: string[]
+      }
         }
       }
       spend_feature_spell_slot: {

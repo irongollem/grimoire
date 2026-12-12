@@ -199,24 +199,19 @@ CREATE CONSTRAINT TRIGGER party_members_arrival_levels_move AFTER UPDATE OF camp
 CREATE TRIGGER party_members_concentration_ends_effects AFTER UPDATE OF concentration ON public.party_members FOR EACH ROW WHEN ((((old.concentration ->> 'spellId'::text) IS NOT NULL) AND (((old.concentration ->> 'spellId'::text) IS DISTINCT FROM (new.concentration ->> 'spellId'::text)) OR ((old.concentration ->> 'castAt'::text) IS DISTINCT FROM (new.concentration ->> 'castAt'::text))))) EXECUTE FUNCTION private.concentration_ends_effects();
 
 --
--- Name: party_members party_members_drop_dm_rulings; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE TRIGGER party_members_drop_dm_rulings BEFORE UPDATE OF campaign_id ON public.party_members FOR EACH ROW WHEN ((new.campaign_id IS DISTINCT FROM old.campaign_id)) EXECUTE FUNCTION private.party_members_drop_dm_rulings();
-
---
 -- Name: party_members party_members_drop_unheld_disguise; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_drop_unheld_disguise AFTER UPDATE OF active_effects, species_id, subrace, class_choices ON public.party_members FOR EACH ROW WHEN ((new.disguise_species_id IS NOT NULL)) EXECUTE FUNCTION private.member_drops_unheld_disguise();
 
 --
--- Name: party_members party_members_effects_are_the_definers; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE TRIGGER party_members_effects_are_the_definers BEFORE UPDATE OF active_effects ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.party_members_effects_are_the_definers();
-
---
 -- Name: party_members party_members_entity_mentions; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_entity_mentions AFTER INSERT OR DELETE OR UPDATE OF physical_description, personality_traits, ideals, bonds, flaws, notes, campaign_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.sync_entity_mentions('party-member', 'physical_description', 'personality_traits', 'ideals', 'bonds', 'flaws', 'notes');
+
+--
+-- Name: party_members party_members_guard_active_effects; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_guard_active_effects BEFORE UPDATE OF active_effects, campaign_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.party_members_guard_active_effects();
 
 --
 -- Name: party_members party_members_guard_ai_play; Type: TRIGGER; Schema: public; Owner: -
@@ -372,7 +367,7 @@ CREATE POLICY party_members_update ON public.party_members FOR UPDATE USING ((((
 --
 -- Name: COLUMN party_members.active_effects; Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON COLUMN public.party_members.active_effects IS 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest): a direct update from a signed-in role is ignored by party_members_effects_are_the_definers.';
+COMMENT ON COLUMN public.party_members.active_effects IS 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest) and the fight server (spend_next_roll_effects): a direct update from a signed-in role is ignored by party_members_guard_active_effects, which also drops the DM''s rulings when the character leaves the campaign.';
 
 --
 -- Name: COLUMN party_members.age; Type: COMMENT; Schema: public; Owner: -

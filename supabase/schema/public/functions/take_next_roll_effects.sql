@@ -8,25 +8,11 @@ CREATE FUNCTION public.take_next_roll_effects(p_member_id uuid, p_effect_ids uui
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare
-  v_taken uuid[];
 begin
   if not private.plays_or_runs(p_member_id) then
     raise exception 'Access denied' using errcode = '42501';
   end if;
-  perform 1 from public.party_members pm where pm.id = p_member_id for update;
-  select coalesce(array_agg((e.entry ->> 'id')::uuid), '{}') into v_taken
-    from public.party_members pm, jsonb_array_elements(pm.active_effects) as e(entry)
-   where pm.id = p_member_id and e.entry ->> 'ends' = 'next_roll'
-     and (e.entry ->> 'id')::uuid = any (coalesce(p_effect_ids, '{}'));
-  if cardinality(v_taken) > 0 then
-    update public.party_members pm
-       set active_effects = coalesce((select jsonb_agg(e.entry order by e.n)
-                                        from jsonb_array_elements(pm.active_effects) with ordinality as e(entry, n)
-                                       where not ((e.entry ->> 'id')::uuid = any (v_taken))), '[]'::jsonb)
-     where pm.id = p_member_id;
-  end if;
-  return v_taken;
+  return private.take_next_roll_effects_core(p_member_id, p_effect_ids);
 end;
 $$;
 
