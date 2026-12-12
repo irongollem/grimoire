@@ -112,6 +112,9 @@
       <!-- Only for someone looking after another player's character (#1059). -->
       <CharacterSwitcher />
 
+      <!-- The advantage pick, from any player page (#1437 t11). -->
+      <RollWithChip />
+
       <DiceRoller />
 
       <AppButton
@@ -393,6 +396,7 @@ import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence"
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
 import PlayerBottomNav from "@/components/layout/PlayerBottomNav.vue";
+import RollWithChip from "@/components/player/RollWithChip.vue";
 import PlayerNavGrid from "@/components/layout/PlayerNavGrid.vue";
 import { usePlayerUnread } from "@/composables/player/usePlayerUnread";
 import ModeToggle from "@/components/layout/ModeToggle.vue";

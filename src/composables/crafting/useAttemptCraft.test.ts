@@ -140,6 +140,14 @@ describe("useAttemptCraft", () => {
     expect(result).toMatchObject({ hasDisadvantage: true });
   });
 
+  it("a craft by someone the party list does not hold is still the character's own roll, so it takes the player's pick", async () => {
+    // Bug caught: the no-crafter path built its roll args without ownRoll, so a pick made on the chip was left standing after the craft.
+    crew.party = [];
+    roll(15, 15);
+    await run(params({ hasTools: true }));
+    expect(promptRoll.mock.calls[0][0].ownRoll).toBe(true);
+  });
+
   it("rolls normally with the tools in the pack", async () => {
     roll(15, 15);
     const result = await run(params({ hasTools: true }));

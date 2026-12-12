@@ -13,10 +13,15 @@
       <DiceRoller />
       <span>Roll</span>
     </div>
+    <!-- The layout header is hidden on a phone map, so the advantage pick lives here too (#1437 t11). -->
+    <div class="item" data-testid="map-nav-roll-with">
+      <RollWithChip />
+    </div>
   </nav>
 </template>
 
 <script setup lang="ts">
+import RollWithChip from "@/components/player/RollWithChip.vue";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
 import { IconMap, IconScrollText } from "@/lib/icons";
 </script>
@@ -24,7 +29,7 @@ import { IconMap, IconScrollText } from "@/lib/icons";
 <style scoped>
 .map-nav {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: color-mix(in oklab, var(--card) 92%, transparent);
   border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
