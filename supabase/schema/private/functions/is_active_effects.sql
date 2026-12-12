@@ -14,7 +14,11 @@ CREATE FUNCTION private.is_active_effects(p jsonb) RETURNS boolean
        and e ->> 'id' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
        and length(btrim(e ->> 'label')) between 1 and 200
        and jsonb_typeof(e -> 'effects') = 'array'
-       and e ->> 'ends' in ('concentration', 'short_rest', 'long_rest', 'dismissed'), false)), false);
+       and e ->> 'ends' in ('concentration', 'short_rest', 'long_rest', 'dismissed', 'next_roll')
+       and (e ->> 'source' is null or e ->> 'source' = 'dm')
+       and (jsonb_typeof(e -> 'reason') is null
+            or jsonb_typeof(e -> 'reason') = 'null'
+            or (jsonb_typeof(e -> 'reason') = 'string' and length(e ->> 'reason') <= 120)), false)), false);
 $_$;
 
 --

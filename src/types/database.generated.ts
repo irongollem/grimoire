@@ -16547,6 +16547,10 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_roll: {
+        Args: { p_applies: string; p_message_id: string; p_roll: Json }
+        Returns: Json
+      }
       craft_apply: {
         Args: {
           p_degrade?: Json
@@ -17817,6 +17821,15 @@ export type Database = {
         Args: { p_count?: number; p_member_id: string }
         Returns: undefined
       }
+      grant_roll_ruling: {
+        Args: {
+          p_member_id: string
+          p_mode: string
+          p_reason: string
+          p_until: string
+        }
+        Returns: Json
+      }
       improvise_quest_runtime: {
         Args: {
           p_campaign_id: string
@@ -18679,6 +18692,10 @@ export type Database = {
         Returns: number
       }
       take_back_level: { Args: { p_member_id: string }; Returns: undefined }
+      take_next_roll_effects: {
+        Args: { p_effect_ids: string[]; p_member_id: string }
+        Returns: string[]
+      }
       take_notice_board_pin: { Args: { p_pin_id: string }; Returns: Json }
       take_rations: {
         Args: {
@@ -18748,6 +18765,7 @@ export type Database = {
         }
         Returns: Json
       }
+      undo_roll_correction: { Args: { p_message_id: string }; Returns: Json }
       unseen_credit_gifts: {
         Args: { s: Database["public"]["Tables"]["user_subscriptions"]["Row"] }
         Returns: number
