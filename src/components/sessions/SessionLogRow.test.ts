@@ -3,6 +3,7 @@ import { mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 import SessionLogRow from "@/components/sessions/SessionLogRow.vue";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 // AppButton and the title link render real RouterLinks, which need an injected
 // router; a stub keeps the test about the row.
@@ -23,7 +24,7 @@ function session(over: Partial<CampaignSession> = {}): CampaignSession {
     ended_at: "2026-10-04T23:10:00Z",
     created_at: "2026-10-04T19:30:00Z",
     updated_at: "2026-10-04T23:10:00Z",
-    ...over,
+    ...NO_PLAN, ...over,
   };
 }
 

@@ -5,10 +5,11 @@ import type { CalendarEvent } from "@/types/calendar.types";
 import type { CanonForceStep, CanonForceTick } from "@/types/canon.types";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 const session = (id: string, over: Partial<CampaignSession> = {}): CampaignSession => ({
   id, campaign_id: "c1", user_id: "u", number: null, title: null, played_on: "2026-11-01", started_at: null, ended_at: null,
-  created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", ...over,
+  created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", ...NO_PLAN, ...over,
 });
 const note = (id: string, over: Partial<Note> = {}): Note => ({
   id, user_id: "u", campaign_id: "c1", title: `Note ${id}`, content: null, tags: [], session_id: null, is_pinned: false, audience: "nobody", audience_members: [],

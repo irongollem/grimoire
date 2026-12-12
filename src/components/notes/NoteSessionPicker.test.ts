@@ -7,7 +7,7 @@ import type { Note } from "@/types/notes.types";
 function logged(id: string, playedOn: string, over: Partial<CampaignSession> = {}): CampaignSession {
   return {
     id, campaign_id: "c", user_id: "u", number: null, title: null, played_on: playedOn,
-    started_at: null, ended_at: null, created_at: `${playedOn}T00:00:00Z`, updated_at: "", ...over,
+    started_at: null, ended_at: null, created_at: `${playedOn}T00:00:00Z`, updated_at: "", ...NO_PLAN, ...over,
   };
 }
 
@@ -22,6 +22,7 @@ vi.mock("@/composables/sessions/useCampaignSessions", () => ({
 vi.mock("@/composables/notes/useNotes", () => ({ useNotes: () => ({ data: notes }) }));
 
 import NoteSessionPicker from "./NoteSessionPicker.vue";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 function mountPicker(modelValue: string | null = null) {
   const onUpdate = vi.fn();

@@ -399,12 +399,18 @@ export const routes: RouteRecordRaw[] = [
   },
 
   // Sessions: the log, one session, and the things learned outside any session.
-  // `unsorted` is registered before `:id` so it is not read as a session id.
+  // `rhythm` and `unsorted` are registered before `:id` so it is not read as a session id.
   {
     path: "/sessions",
     name: "sessions",
     component: () => import("@/views/sessions/SessionsView.vue"),
     meta: { requiresAuth: true, title: "Sessions" },
+  },
+  {
+    path: "/sessions/rhythm",
+    name: "session-rhythm",
+    component: () => import("@/views/sessions/SessionRhythmView.vue"),
+    meta: { requiresAuth: true, title: "Rhythm" },
   },
   {
     path: "/sessions/unsorted",

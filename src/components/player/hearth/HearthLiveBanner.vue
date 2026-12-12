@@ -26,19 +26,20 @@ import { computed } from "vue";
 import { useIntervalFn, useNow } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { formatSessionElapsed } from "@/composables/campaign/useCampaignSession";
-import { useSessionCadence, useSessionProposals } from "@/composables/calendar/useScheduling";
+import { useSessionCadence } from "@/composables/sessions/useSessionSchedule";
+import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { useNeedsInitiativeRoll } from "@/composables/encounters/useNeedsInitiativeRoll";
 import { liveState } from "@/composables/encounters/useEncounterLive";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
-import { todaysScheduledSession } from "@/lib/calendar/nextSession";
+import { todaysScheduledSession } from "@/lib/sessions/sessionSchedule";
 import { combatTurnLine } from "@/lib/hearth/turnLine";
 
 /**
  * The oxblood band across the top of the table layout: the session is running,
  * for how long, and where the player stands in combat. It words the session the
  * way the layout's own live chip does ("Running for 1:47" / "The table is
- * sitting"), and names it by its number and title, or by the confirmed proposal dated today. Joining the
+ * sitting"), and names it by its number and title, or by the evening planned for today. Joining the
  * fight is the one action: the encounter has its own page.
  */
 const { startedAt, memberId, number, title: sessionTitle } = defineProps<{
@@ -60,14 +61,14 @@ const since = computed(() => {
   return elapsed ? `Running for ${elapsed}` : "The table is sitting";
 });
 
-const { data: proposals } = useSessionProposals();
+const { data: sessions } = usePlayerSessions();
 const { data: cadence } = useSessionCadence();
 const today = useLocalToday();
-// The session's own name wins; an unnamed one falls back to today's confirmed
-// proposal, then to the plain fact.
+// The session's own name wins; an unnamed one falls back to the evening planned for today (a regular
+// one, or a confirmed date), then to the plain fact.
 const title = computed(() => {
   if (number !== null || sessionTitle) return sessionLabel({ number, title: sessionTitle });
-  return todaysScheduledSession(cadence.value, proposals.value ?? [], today.value)?.title ?? "The session is underway";
+  return todaysScheduledSession(cadence.value, sessions.value ?? [], today.value)?.title ?? "The session is underway";
 });
 
 const needsRoll = useNeedsInitiativeRoll(() => liveState.value?.combatants_live, () => memberId);

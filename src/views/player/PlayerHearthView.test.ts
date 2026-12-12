@@ -57,12 +57,12 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({
 const hoisted = vi.hoisted(() => ({ recentNotesEnabled: [] as Array<() => boolean> }));
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({}) }));
 vi.mock("@/composables/calendar/useCalendarEvents", () => ({ usePlayerCalendarEventsRange: () => ({}) }));
-vi.mock("@/composables/calendar/useScheduling", () => ({
-  useSessionProposals: () => ({}),
+vi.mock("@/composables/sessions/useSessionSchedule", () => ({
   useAllSessionAvailability: () => ({}),
   useSessionCadence: () => ({}),
   useSessionAbsences: () => ({}),
 }));
+vi.mock("@/composables/sessions/usePlayerSessions", () => ({ usePlayerSessions: () => ({}) }));
 vi.mock("@/composables/notes/useMyRecentNotes", () => ({
   useMyRecentNotes: (_limit: number, enabled: () => boolean) => hoisted.recentNotesEnabled.push(enabled),
 }));

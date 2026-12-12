@@ -1,92 +1,117 @@
 <template>
   <PageHeader title="Sessions" description="Every evening at the table, and what was written about it.">
     <template #actions>
-      <AppButton variant="outline" size="sm" label="Add a past session" @click="pastOpen = true" />
+      <AppButton variant="primary" size="sm" :icon="IconAddEvent" label="Schedule a session" @click="scheduleOpen = true" />
+      <AppButton
+        to="/sessions/rhythm"
+        variant="outline"
+        size="sm"
+        :icon="IconRepeat"
+        label="Rhythm"
+        tooltip="The regular evenings and the calendar feed"
+        collapse-label-on-mobile
+        collapse-below="header"
+      />
+      <AppButton
+        variant="outline"
+        size="sm"
+        :icon="IconScrollText"
+        label="Add a past session"
+        collapse-label-on-mobile
+        collapse-below="header"
+        @click="pastOpen = true"
+      />
       <ListLayoutToggle v-model="layout" />
     </template>
 
-    <div class="space-y-4">
-      <SessionRunningCard
-        v-if="running"
-        class="md:hidden"
-        :session="running"
-        :pending="pending"
-        @end="endSession"
-      />
+    <div class="space-y-6">
+      <SessionsUpcoming @schedule="scheduleOpen = true" />
 
-      <p v-if="log && log.length > 0" class="text-caption text-muted-foreground">
-        <template v-for="(part, index) in summary" :key="part">
-          <span v-if="index > 0" aria-hidden="true"> · </span>
-          <span :class="index > 0 && 'text-tone-caution'">{{ index > 0 ? "◆ " : "" }}{{ part }}</span>
-        </template>
-        <template v-if="(unsorted ?? 0) > 0">
-          <span aria-hidden="true"> · </span>
-          <RouterLink to="/sessions/unsorted" class="font-semibold text-primary hover:underline">Sort them</RouterLink>
-        </template>
-      </p>
+      <SessionsSection v-if="running" title="Now">
+        <SessionRunningCard :session="running" :pending="pending" @end="endSession" />
+      </SessionsSection>
 
-      <p v-for="group in shared" :key="group.number" class="text-caption text-muted-foreground">
-        <span class="text-tone-caution">◆ Session {{ group.number }} is in the log {{ timesWord(group) }}</span>
-        <span aria-hidden="true"> · </span>
-        <AppButton
-          variant="link"
-          size="inline-caption"
-          class="font-semibold"
-          :label="group.absorb.length === 1 ? 'Merge them' : 'Merge them into one'"
-          :disabled="merging.isPending.value"
-          @click="mergeShared(group)"
-        />
-      </p>
-
-      <ListSkeleton v-if="isLoading" :variant="layout === 'grid' ? 'text' : 'stack'" :columns="3" :count="6" />
-      <p v-else-if="error" role="alert" class="text-body text-destructive">
-        The session log could not be read: {{ error.message }}
-      </p>
-      <div v-else-if="!log || log.length === 0" class="rounded-lg border bg-card px-4 py-10 text-center">
-        <p class="text-body italic text-muted-foreground">
-          No sessions yet. Start one from the top bar, or add one you played before the log began.
+      <SessionsSection title="Played">
+        <p v-if="log && log.length > 0" class="text-caption text-muted-foreground">
+          <template v-for="(part, index) in summary" :key="part">
+            <span v-if="index > 0" aria-hidden="true"> · </span>
+            <span :class="index > 0 && 'text-tone-caution'">{{ index > 0 ? "◆ " : "" }}{{ part }}</span>
+          </template>
+          <template v-if="(unsorted ?? 0) > 0">
+            <span aria-hidden="true"> · </span>
+            <RouterLink to="/sessions/unsorted" class="font-semibold text-primary hover:underline">Sort them</RouterLink>
+          </template>
         </p>
-      </div>
-      <EntityCollection
-        v-else
-        :items="listed"
-        :item-key="sessionKey"
-        :layout="layout"
-        :grid-columns="columns"
-        :grid-row-estimate="GRID_ROW_PX"
-        :row-estimate="ROW_PX"
-      >
-        <template #card="{ item: row }">
-          <SessionLogCard
-            :session="row"
-            :facts="factsFor(row.id)"
-            :note="noteBySession.get(row.id) ?? null"
-            @write="writeNotes(row)"
-            @draft="writeNotes(row, true)"
-            @end="endSession"
-            @number="(value) => numberIt(row, value)"
-            @delete="remove(row)"
+
+        <p v-for="group in shared" :key="group.number" class="text-caption text-muted-foreground">
+          <span class="text-tone-caution">◆ Session {{ group.number }} is in the log {{ timesWord(group) }}</span>
+          <span aria-hidden="true"> · </span>
+          <AppButton
+            variant="link"
+            size="inline-caption"
+            class="font-semibold"
+            :label="group.absorb.length === 1 ? 'Merge them' : 'Merge them into one'"
+            :disabled="merging.isPending.value"
+            @click="mergeShared(group)"
           />
-        </template>
-        <template #row="{ item: row }">
-          <SessionLogRow
-            :session="row"
-            :facts="factsFor(row.id)"
-            :note="noteBySession.get(row.id) ?? null"
-            @write="writeNotes(row)"
-            @draft="writeNotes(row, true)"
-            @end="endSession"
-            @number="(value) => numberIt(row, value)"
-            @delete="remove(row)"
-          />
-        </template>
-      </EntityCollection>
+        </p>
+
+        <ListSkeleton v-if="isLoading" :variant="layout === 'grid' ? 'text' : 'stack'" :columns="3" :count="6" />
+        <p v-else-if="error" role="alert" class="text-body text-destructive">
+          The session log could not be read: {{ error.message }}
+        </p>
+        <div v-else-if="listed.length === 0" class="rounded-lg border bg-card px-4 py-10 text-center">
+          <p class="text-body italic text-muted-foreground">
+            {{
+              running
+                ? "Nothing before this one yet."
+                : "No sessions played yet. Start one from the top bar, or add one you played before the log began."
+            }}
+          </p>
+        </div>
+        <EntityCollection
+          v-else
+          :items="listed"
+          :item-key="sessionKey"
+          :layout="layout"
+          :grid-columns="columns"
+          :grid-row-estimate="GRID_ROW_PX"
+          :row-estimate="ROW_PX"
+        >
+          <template #card="{ item: row }">
+            <SessionLogCard
+              :session="row"
+              :facts="factsFor(row.id)"
+              :note="noteBySession.get(row.id) ?? null"
+              @write="writeNotes(row)"
+              @draft="writeNotes(row, true)"
+              @end="endSession"
+              @number="(value) => numberIt(row, value)"
+              @delete="remove(row)"
+            />
+          </template>
+          <template #row="{ item: row }">
+            <SessionLogRow
+              :session="row"
+              :facts="factsFor(row.id)"
+              :note="noteBySession.get(row.id) ?? null"
+              @write="writeNotes(row)"
+              @draft="writeNotes(row, true)"
+              @end="endSession"
+              @number="(value) => numberIt(row, value)"
+              @delete="remove(row)"
+            />
+          </template>
+        </EntityCollection>
+      </SessionsSection>
     </div>
   </PageHeader>
 
+  <SessionScheduleDialog v-model:open="scheduleOpen" />
+
   <PastSessionDialog
     v-model:open="pastOpen"
-    :suggested-number="nextSessionNumber(log ?? [])"
+    :suggested-number="nextSessionNumber(everyRow ?? [])"
     :pending="adding.isPending.value"
     @confirm="addPast"
   />
@@ -102,12 +127,16 @@ import EntityCollection from "@/components/common/list/EntityCollection.vue";
 import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
 import { useListLayout } from "@/composables/useListLayout";
 import { useBreakpointColumns } from "@/composables/useGridColumns";
-import { useIsMobile } from "@/composables/useBreakpoint";
 import SessionLogCard from "@/components/sessions/SessionLogCard.vue";
 import SessionLogRow from "@/components/sessions/SessionLogRow.vue";
 import SessionRunningCard from "@/components/sessions/SessionRunningCard.vue";
+import SessionScheduleDialog from "@/components/sessions/SessionScheduleDialog.vue";
+import SessionsSection from "@/components/sessions/SessionsSection.vue";
+import SessionsUpcoming from "@/components/sessions/SessionsUpcoming.vue";
+import { IconAddEvent, IconRepeat, IconScrollText } from "@/lib/icons";
 import PastSessionDialog from "@/components/sessions/PastSessionDialog.vue";
 import {
+  useAllCampaignSessions,
   useCampaignSessions,
   useCreatePastSession,
   useDeleteCampaignSession,
@@ -139,6 +168,8 @@ const toast = useToast();
 const { confirm } = useConfirm();
 
 const { data: log, isLoading, error } = useCampaignSessions();
+// A planned session may already carry a number, so the next one counts every row.
+const { data: everyRow } = useAllCampaignSessions();
 const { data: notes } = useNotes();
 const { data: unsorted } = useUnsortedCount();
 const facts = useSessionFacts();
@@ -149,6 +180,7 @@ const adding = useCreatePastSession();
 const merging = useMergeCampaignSessions();
 
 const pastOpen = ref(false);
+const scheduleOpen = ref(false);
 
 // The page header's toggle writes the same key. Rows is today's look.
 const layout = useListLayout("sessions", "rows");
@@ -161,13 +193,12 @@ const ROW_PX = 67;
 const GRID_ROW_PX = 143;
 
 const running = computed(() => (log.value ?? []).find(isRunningSession) ?? null);
-// On a phone the running session is the card pinned above the log, so the log
-// leaves it out rather than showing it twice.
-const isMobile = useIsMobile();
+// The running session has its own band above the log, at every width, so the log leaves it out rather than
+// showing it twice.
 const listed = computed(() => {
   const all = log.value ?? [];
   const current = running.value;
-  return isMobile.value && current ? all.filter((row) => row.id !== current.id) : all;
+  return current ? all.filter((row) => row.id !== current.id) : all;
 });
 // A session's chronicle is its newest linked note.
 const noteBySession = computed(() => {

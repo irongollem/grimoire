@@ -29,6 +29,22 @@ describe("canonStore.previously", () => {
   });
 });
 
+describe("canonStore.previously with a planned evening", () => {
+  // Bug caught: a planned session (created last, no start, no played date) sorted as the newest sitting by created_at.
+  it("ignores a planned session when finding the last sitting", async () => {
+    const fake = createSupabaseFake();
+    fake.seed("campaign_sessions", [
+      { id: "s1", campaign_id: "c1", number: 1, started_at: "2026-10-01T18:00:00Z", played_on: null, created_at: "2026-10-01T18:00:00Z" },
+      { id: "plan", campaign_id: "c1", number: 2, started_at: null, played_on: null, created_at: "2026-12-01T18:00:00Z" },
+    ]);
+    fake.seed("notes", [
+      { id: "n1", campaign_id: "c1", session_id: "s1", content: "First sitting.", created_at: "2026-10-02T10:00:00Z" },
+      { id: "np", campaign_id: "c1", session_id: "plan", content: "Prep jotted on a plan.", created_at: "2026-12-02T10:00:00Z" },
+    ]);
+    expect(await store(fake).previously("c1", "other")).toBe("First sitting.");
+  });
+});
+
 describe("canonStore.lookup", () => {
   const seedTruth = (fake: ReturnType<typeof createSupabaseFake>, body: string | null = null) => {
     fake.onRpc("match_campaign_canon", () => [{ id: "e1", part: "truth", knowledge: "some", title: "The ferryman is dead", distance: 0.1 }]);

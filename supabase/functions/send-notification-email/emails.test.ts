@@ -1,10 +1,10 @@
 import { afterEach, describe, it, expect } from "vitest";
 import {
-  formatProposalDate,
-  proposalCreatedEmail,
+  formatSessionDate,
+  sessionScheduledEmail,
 } from "./emails";
 
-describe("formatProposalDate", () => {
+describe("formatSessionDate", () => {
   const zone = process.env.TZ;
   afterEach(() => {
     if (zone === undefined) delete process.env.TZ;
@@ -13,35 +13,51 @@ describe("formatProposalDate", () => {
 
   it("does not shift the day for a reader west of UTC: a wall-clock date has no timezone", () => {
     process.env.TZ = "America/Los_Angeles"; // UTC-7 in August: local-time parsing would say August 4
-    expect(formatProposalDate("2026-08-05", null)).toBe("Wednesday, August 5, 2026");
+    expect(formatSessionDate("2026-08-05", null)).toBe("Wednesday, August 5, 2026");
   });
 
-  it("formats a date-only proposal in UTC, unshifted", () => {
-    expect(formatProposalDate("2026-08-05", null)).toBe("Wednesday, August 5, 2026");
+  it("formats a date-only session in UTC, unshifted", () => {
+    expect(formatSessionDate("2026-08-05", null)).toBe("Wednesday, August 5, 2026");
   });
 
   it("appends the time and trims Postgres seconds", () => {
-    expect(formatProposalDate("2026-08-05", "19:30:00")).toBe(
+    expect(formatSessionDate("2026-08-05", "19:30:00")).toBe(
       "Wednesday, August 5, 2026 at 19:30",
     );
-    expect(formatProposalDate("2026-08-05", "19:30")).toBe(
+    expect(formatSessionDate("2026-08-05", "19:30")).toBe(
       "Wednesday, August 5, 2026 at 19:30",
     );
   });
 });
 
-describe("proposalCreatedEmail", () => {
-  const email = proposalCreatedEmail({
+describe("sessionScheduledEmail", () => {
+  const email = sessionScheduledEmail({
     campaignName: "Tomb of Annihilation",
     dmName: "Jeffrey",
-    proposalTitle: "Session 13",
-    proposedDate: "2026-09-01",
-    proposedTime: "19:00:00",
+    sessionTitle: "Session 13",
+    scheduledOn: "2026-09-01",
+    scheduledTime: "19:00:00",
+    confirmed: false,
   });
 
   it("puts the formatted date in the body", () => {
     expect(email.html).toContain("Tuesday, September 1, 2026 at 19:00");
     expect(email.text).toContain("Tuesday, September 1, 2026 at 19:00");
+  });
+
+  it("says a settled evening is scheduled and a suggested one is proposed, so a confirmed session is not mailed as a mere suggestion", () => {
+    const settled = sessionScheduledEmail({
+      campaignName: "Tomb of Annihilation",
+      dmName: "Jeffrey",
+      sessionTitle: "Session 13",
+      scheduledOn: "2026-09-01",
+      scheduledTime: null,
+      confirmed: true,
+    });
+    expect(settled.subject).toBe("New session scheduled: Tomb of Annihilation");
+    expect(settled.text).toContain("Jeffrey scheduled Session 13:");
+    expect(email.subject).toBe("New session date proposed: Tomb of Annihilation");
+    expect(email.text).toContain("Jeffrey proposed a date for Session 13:");
   });
 
   it("links the availability page", () => {
@@ -50,12 +66,13 @@ describe("proposalCreatedEmail", () => {
   });
 
   it("escapes everything a user typed in the html and leaves the plain text raw", () => {
-    const hostile = proposalCreatedEmail({
+    const hostile = sessionScheduledEmail({
       campaignName: "<img src=x onerror=alert(1)>",
       dmName: "Jeff <b>rey</b>",
-      proposalTitle: `Session "13" & more`,
-      proposedDate: "2026-09-01",
-      proposedTime: null,
+      sessionTitle: `Session "13" & more`,
+      scheduledOn: "2026-09-01",
+      scheduledTime: null,
+      confirmed: false,
     });
     expect(hostile.html).not.toContain("<img");
     expect(hostile.html).not.toContain("<b>rey");
@@ -71,12 +88,13 @@ describe("proposalCreatedEmail", () => {
     expect(email.text).not.toContain("session-rsvp");
   });
 
-  const withRsvp = proposalCreatedEmail({
+  const withRsvp = sessionScheduledEmail({
     campaignName: "Tomb of Annihilation",
     dmName: "Jeffrey",
-    proposalTitle: "Session 13",
-    proposedDate: "2026-09-01",
-    proposedTime: "19:00:00",
+    sessionTitle: "Session 13",
+    scheduledOn: "2026-09-01",
+    scheduledTime: "19:00:00",
+    confirmed: false,
     rsvp: {
       yesUrl: "https://edge.example/functions/v1/session-rsvp?token=t&answer=yes",
       noUrl: "https://edge.example/functions/v1/session-rsvp?token=t&answer=no",
@@ -93,12 +111,13 @@ describe("proposalCreatedEmail", () => {
   });
 
   it("cannot be broken out of the href by a hostile RSVP url", () => {
-    const evil = proposalCreatedEmail({
+    const evil = sessionScheduledEmail({
       campaignName: "C",
       dmName: "D",
-      proposalTitle: "T",
-      proposedDate: "2026-09-01",
-      proposedTime: null,
+      sessionTitle: "T",
+      scheduledOn: "2026-09-01",
+      scheduledTime: null,
+      confirmed: false,
       rsvp: { yesUrl: 'https://x.test/"><script>1</script>', noUrl: "https://x.test/no" },
     });
     expect(evil.html).not.toContain("<script>");

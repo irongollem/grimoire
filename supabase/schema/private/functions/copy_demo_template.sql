@@ -62,6 +62,14 @@ begin
     ) using p_template;
   end loop;
 
+  -- A planned evening is scheduling with real players (#1437 n4): only the
+  -- sessions that were played or run are part of the template.
+  delete from pg_temp.demo_rows
+   where tbl = 'campaign_sessions'
+     and data ->> 'schedule_status' is not null
+     and data ->> 'started_at' is null
+     and data ->> 'played_on' is null;
+
   insert into pg_temp.demo_map (old_id, new_id)
   select old_id, gen_random_uuid() from pg_temp.demo_rows where old_id is not null;
 

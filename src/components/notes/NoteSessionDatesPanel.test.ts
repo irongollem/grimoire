@@ -15,6 +15,7 @@ vi.mock("@/stores/calendar", () => ({
 }));
 
 import NoteSessionDatesPanel from "./NoteSessionDatesPanel.vue";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 function sessionNote(over: Partial<Note>): Note {
   return {
@@ -24,14 +25,14 @@ function sessionNote(over: Partial<Note>): Note {
     session_end_year: null, session_end_month: null, session_end_day: null,
     session_real_date: null, linked_calendar_event_id: null, sort_order: null,
     demo_source: null, ai_provenance: null, reading_at: null, reading_chars: null, reading_hash: null, reading_voice: null,
-    created_at: "", updated_at: "", ...over,
+    created_at: "", updated_at: "", ...NO_PLAN, ...over,
   };
 }
 
 function logged(id: string, playedOn: string, over: Partial<CampaignSession> = {}): CampaignSession {
   return {
     id, campaign_id: "c", user_id: "u", number: null, title: null, played_on: playedOn,
-    started_at: null, ended_at: null, created_at: `${playedOn}T00:00:00Z`, updated_at: "", ...over,
+    started_at: null, ended_at: null, created_at: `${playedOn}T00:00:00Z`, updated_at: "", ...NO_PLAN, ...over,
   };
 }
 

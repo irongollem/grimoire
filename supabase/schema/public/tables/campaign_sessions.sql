@@ -15,8 +15,21 @@ CREATE TABLE public.campaign_sessions (
     ended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    scheduled_on date,
+    scheduled_time time without time zone,
+    duration_minutes integer,
+    schedule_status text,
+    replaces_date date,
+    min_attendance integer,
+    schedule_note text,
+    CONSTRAINT campaign_sessions_duration_minutes_check CHECK (((duration_minutes IS NULL) OR (duration_minutes > 0))),
     CONSTRAINT campaign_sessions_end_after_start CHECK (((ended_at IS NULL) OR ((started_at IS NOT NULL) AND (ended_at >= started_at)))),
-    CONSTRAINT campaign_sessions_number_check CHECK (((number IS NULL) OR (number >= 0)))
+    CONSTRAINT campaign_sessions_min_attendance_check CHECK (((min_attendance IS NULL) OR (min_attendance >= 1))),
+    CONSTRAINT campaign_sessions_number_check CHECK (((number IS NULL) OR (number >= 0))),
+    CONSTRAINT campaign_sessions_plan_has_a_date CHECK (((schedule_status IS NULL) = (scheduled_on IS NULL))),
+    CONSTRAINT campaign_sessions_regular_is_its_own_evening CHECK (((schedule_status IS DISTINCT FROM 'regular'::text) OR ((replaces_date IS NOT NULL) AND (scheduled_on = replaces_date)))),
+    CONSTRAINT campaign_sessions_replaces_needs_a_plan CHECK (((replaces_date IS NULL) OR (scheduled_on IS NOT NULL))),
+    CONSTRAINT campaign_sessions_schedule_status_check CHECK ((schedule_status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'regular'::text])))
 );
 
 --
@@ -34,6 +47,11 @@ CREATE INDEX campaign_sessions_campaign_id_idx ON public.campaign_sessions USING
 -- Name: campaign_sessions_one_open; Type: INDEX; Schema: public; Owner: -
 --
 CREATE UNIQUE INDEX campaign_sessions_one_open ON public.campaign_sessions USING btree (campaign_id) WHERE ((started_at IS NOT NULL) AND (ended_at IS NULL));
+
+--
+-- Name: campaign_sessions_one_per_regular_evening; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX campaign_sessions_one_per_regular_evening ON public.campaign_sessions USING btree (campaign_id, replaces_date) WHERE (replaces_date IS NOT NULL);
 
 --
 -- Name: campaign_sessions_user_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -116,6 +134,21 @@ CREATE POLICY campaign_sessions_select ON public.campaign_sessions FOR SELECT US
 -- Name: campaign_sessions campaign_sessions_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY campaign_sessions_update ON public.campaign_sessions FOR UPDATE USING (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN campaign_sessions.replaces_date; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.replaces_date IS 'The regular evening (from session_cadences) this session stands in for: renamed, moved to scheduled_on, or played. Null for an evening outside the cadence.';
+
+--
+-- Name: COLUMN campaign_sessions.schedule_status; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.schedule_status IS 'proposed (players are asked), confirmed (it is on), regular (a regular evening from session_cadences, given a row because it was named or played). Null when never planned.';
+
+--
+-- Name: COLUMN campaign_sessions.scheduled_on; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.scheduled_on IS 'The evening this session was planned for. Null for a session that was never planned. A session is planned (upcoming, or missed) while schedule_status is set and it has neither started_at nor played_on.';
 
 --
 -- Name: TABLE campaign_sessions; Type: ACL; Schema: public; Owner: -

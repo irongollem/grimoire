@@ -6,12 +6,12 @@
 --
 CREATE TABLE public.session_availability (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    session_proposal_id uuid NOT NULL,
     campaign_id uuid NOT NULL,
     user_id uuid NOT NULL,
     available boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    session_id uuid NOT NULL
 );
 
 --
@@ -21,10 +21,10 @@ ALTER TABLE ONLY public.session_availability
     ADD CONSTRAINT session_availability_pkey PRIMARY KEY (id);
 
 --
--- Name: session_availability session_availability_session_proposal_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: session_availability session_availability_session_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 ALTER TABLE ONLY public.session_availability
-    ADD CONSTRAINT session_availability_session_proposal_id_user_id_key UNIQUE (session_proposal_id, user_id);
+    ADD CONSTRAINT session_availability_session_id_user_id_key UNIQUE (session_id, user_id);
 
 --
 -- Name: session_availability_campaign_idx; Type: INDEX; Schema: public; Owner: -
@@ -43,10 +43,10 @@ ALTER TABLE ONLY public.session_availability
     ADD CONSTRAINT session_availability_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
 
 --
--- Name: session_availability session_availability_session_proposal_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: session_availability session_availability_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 ALTER TABLE ONLY public.session_availability
-    ADD CONSTRAINT session_availability_session_proposal_id_fkey FOREIGN KEY (session_proposal_id) REFERENCES public.session_proposals(id) ON DELETE CASCADE;
+    ADD CONSTRAINT session_availability_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.campaign_sessions(id) ON DELETE CASCADE;
 
 --
 -- Name: session_availability session_availability_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -77,7 +77,7 @@ CREATE TRIGGER session_availability_updated_at BEFORE UPDATE ON public.session_a
 --
 -- Name: session_availability zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF session_proposal_id, campaign_id ON public.session_availability FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('session_proposal_id', 'session_proposals', 'owned');
+CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF session_id, campaign_id ON public.session_availability FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('session_id', 'campaign_sessions', 'owned');
 
 --
 -- Name: session_availability; Type: ROW SECURITY; Schema: public; Owner: -

@@ -89,7 +89,7 @@ import DashboardWidget from "../DashboardWidget.vue";
 /**
  * The next few events on the campaign's *in-world* calendar, with a countdown
  * for deadlines -- distinct from `NextSessionWidget`, which is the next
- * *real-world* table date pulled from `session_proposals`. One asks "when do
+ * *real-world* table date pulled from the planned `campaign_sessions` rows. One asks "when do
  * we next play"; this one asks "what is closing in on the party".
  *
  * The next-N query and the day-count arithmetic both live in

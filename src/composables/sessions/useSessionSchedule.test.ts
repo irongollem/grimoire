@@ -12,7 +12,8 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 
 import { flushPromises } from "@vue/test-utils";
-import { useSaveCadence, useSessionAbsences, useSetAbsence } from "./useScheduling";
+import type { SessionCadence } from "@/types/scheduling.types";
+import { useSaveCadence, useSessionAbsences, useSetAbsence, useSetEveningSkipped, useUpsertAvailability } from "./useSessionSchedule";
 
 function run<T>(hook: () => T): T {
   let out!: T;
@@ -81,5 +82,40 @@ describe("useSessionAbsences", () => {
     await flushPromises();
     await flushPromises();
     expect(absences.data.value).toEqual([ABSENT]);
+  });
+});
+
+describe("useSetEveningSkipped", () => {
+  const cadence = (skipped_dates: string[]) => ({ id: "k1", campaign_id: "c1", user_id: "owner", skipped_dates }) as SessionCadence;
+
+  it("cancelling an evening adds its date, keeping the others in order", async () => {
+    fake.seed("session_cadences", [{ id: "k1", campaign_id: "c1", user_id: "owner", skipped_dates: ["2026-12-17"] }]);
+    await run(useSetEveningSkipped).mutateAsync({ cadence: cadence(["2026-12-17"]), date: "2026-12-10", skipped: true });
+    expect(fake.rows("session_cadences")[0].skipped_dates).toEqual(["2026-12-10", "2026-12-17"]);
+  });
+
+  // Bug: Restore removed every skipped date, or none, instead of the one asked for.
+  it("restoring an evening removes only its date", async () => {
+    fake.seed("session_cadences", [{ id: "k1", campaign_id: "c1", user_id: "owner", skipped_dates: ["2026-12-10", "2026-12-17"] }]);
+    await run(useSetEveningSkipped).mutateAsync({ cadence: cadence(["2026-12-10", "2026-12-17"]), date: "2026-12-10", skipped: false });
+    expect(fake.rows("session_cadences")[0].skipped_dates).toEqual(["2026-12-17"]);
+  });
+
+  it("cancelling the same evening twice does not list it twice", async () => {
+    fake.seed("session_cadences", [{ id: "k1", campaign_id: "c1", user_id: "owner", skipped_dates: ["2026-12-10"] }]);
+    await run(useSetEveningSkipped).mutateAsync({ cadence: cadence(["2026-12-10"]), date: "2026-12-10", skipped: true });
+    expect(fake.rows("session_cadences")[0].skipped_dates).toEqual(["2026-12-10"]);
+  });
+});
+
+describe("useUpsertAvailability", () => {
+  // Bug: an answer keyed on the wrong column made a second answer a second row instead of a change of mind.
+  it("a player changing their answer replaces it for that session only", async () => {
+    fake.seed("session_availability", [
+      { id: "v1", campaign_id: "c1", session_id: "s1", user_id: "me", available: true },
+      { id: "v2", campaign_id: "c1", session_id: "s2", user_id: "me", available: true },
+    ]);
+    await run(useUpsertAvailability).mutateAsync({ session_id: "s1", campaign_id: "c1", available: false });
+    expect(fake.rows("session_availability").map((r) => [r.session_id, r.available])).toEqual([["s1", false], ["s2", true]]);
   });
 });

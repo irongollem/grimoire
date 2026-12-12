@@ -13,6 +13,7 @@ import {
   sessionsWithoutNotes,
 } from "@/lib/sessions/sessionLog";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 function session(over: Partial<CampaignSession> & { id: string }): CampaignSession {
   return {
@@ -25,7 +26,7 @@ function session(over: Partial<CampaignSession> & { id: string }): CampaignSessi
     ended_at: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
-    ...over,
+    ...NO_PLAN, ...over,
   };
 }
 

@@ -21,6 +21,7 @@ import {
 } from "@/lib/campaign/campaignSerialization";
 import { legacyTiesToLinks, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
 import { restoreSessions } from "@/lib/campaign/backupSessions";
+import { localDateString } from "@/composables/calendar/useLocalToday";
 import { remapMentionIds as rMention } from "@/lib/campaign/mentionRemap";
 import { remapBooksForImport } from "@/scriptorium/public/lib/bookTransfer";
 import type { JSONContent } from "@tiptap/core";
@@ -66,7 +67,7 @@ export interface GrimoireBackup {
   character_spells: Row[];
   companions: Row[];
   notes: Row[];
-  /** The session log; notes and session proposals point into it. Absent from a
+  /** The session log, planned evenings included (their plan columns); notes and answers point into it. Absent from a
    *  backup taken before the log existed (see `restoreSessions`). */
   campaign_sessions?: Row[];
   calendar_events: Row[];
@@ -119,8 +120,11 @@ export interface GrimoireBackup {
   loot_tables: Row[];
   puzzle_rooms: Row[];
   pinned_forms: Row[];
-  session_proposals: Row[];
+  /** Answers to a plan, keyed by `session_id`. A file from before one session record (#1437 t8) keys them by
+   *  `session_proposal_id` and carries `session_proposals`; `restoreSessions` folds those into the log. */
   session_availability: Row[];
+  /** Read only to fold into the log (see `restoreSessions`); never written. Absent from a file made since. */
+  session_proposals?: Row[];
   /** The table's rhythm (#1213), at most one row. Absent from a backup taken before cadences existed.
    *  Players' "I can't make it" rows are not backed up: a restore re-attributes every row to the
    *  restorer, which would turn each player's absence into the DM's. */
@@ -238,7 +242,6 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     rollTables,
     lootTables,
     puzzleRooms,
-    sessionProposals,
     discoveredMonsters,
     partyInventory,
     trackerState,
@@ -273,7 +276,6 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     qByCampaign("roll_tables", campaignId),
     qByCampaign("loot_tables", campaignId),
     qByCampaign("puzzle_rooms", campaignId),
-    qByCampaign("session_proposals", campaignId),
     qByCampaign("discovered_monsters", campaignId),
     qByCampaign("party_inventory", campaignId),
     qByCampaign("party_member_tracker_state", campaignId),
@@ -293,7 +295,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
   const factionIds = factions.map((r) => r.id as string);
   const questIds = quests.map((r) => r.id as string);
   const recipeIds = craftingRecipes.map((r) => r.id as string);
-  const proposalIds = sessionProposals.map((r) => r.id as string);
+  const sessionIds = campaignSessions.map((r) => r.id as string);
   const locationIds = locations.map((r) => r.id as string);
 
   const [
@@ -326,7 +328,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     qByIds("crafting_recipe_ingredients", "recipe_id", recipeIds),
     qByIds("crafting_recipe_modifiers", "recipe_id", recipeIds),
     qByIds("crafting_recipe_outputs", "recipe_id", recipeIds),
-    qByIds("session_availability", "session_proposal_id", proposalIds),
+    qByIds("session_availability", "session_id", sessionIds),
     qByIds("store_items", "location_id", locationIds),
   ]);
 
@@ -379,7 +381,6 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     roll_tables: rollTables.length,
     loot_tables: lootTables.length,
     puzzle_rooms: puzzleRooms.length,
-    session_proposals: sessionProposals.length,
     discovered_monsters: discoveredMonsters.length,
     party_inventory: partyInventory.length,
     custom_classes: customClasses.length,
@@ -430,7 +431,6 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     loot_tables: lootTables,
     puzzle_rooms: puzzleRooms,
     pinned_forms: pinnedForms,
-    session_proposals: sessionProposals,
     session_availability: sessionAvailability,
     session_cadences: sessionCadences,
     chronicler_images: chroniclerImages,
@@ -499,7 +499,7 @@ function buildIdMap(backup: GrimoireBackup): IdMap {
     backup.loot_tables,
     backup.puzzle_rooms,
     backup.pinned_forms,
-    backup.session_proposals,
+    backup.session_proposals ?? [],
     backup.session_availability,
     backup.session_cadences ?? [],
     backup.chronicler_images,
@@ -818,9 +818,9 @@ export async function executeImport(
       })),
     );
 
-    // 9. Session log, then notes: a session note points at its session, and a
-    // session proposal (step 17) may too, so the log goes in first.
-    const restored = restoreSessions(backup, idMap, newCampaignId, userId);
+    // 9. Session log, then notes: a session note points at its session, and so does a player's
+    // answer to a plan (step 17), so the log goes in first.
+    const restored = restoreSessions(backup, idMap, newCampaignId, userId, localDateString(new Date()));
     await batchInsert("campaign_sessions", restored.sessions);
 
     // 10a. Notes
@@ -953,36 +953,9 @@ export async function executeImport(
       })),
     );
 
-    // 17. Session proposals + availability
-    await batchInsert(
-      "session_proposals",
-      backup.session_proposals.map((sp) => ({
-        ...sp,
-        id: r(sp.id, idMap),
-        campaign_id: newCampaignId,
-        user_id: userId,
-        session_id: r(sp.session_id, idMap),
-      })),
-    );
-    await batchInsert(
-      "session_availability",
-      backup.session_availability.map((sa) => ({
-        ...sa,
-        id: r(sa.id, idMap),
-        campaign_id: newCampaignId,
-        user_id: userId,
-        session_proposal_id: r(sa.session_proposal_id, idMap),
-      })),
-    );
-    await batchInsert(
-      "session_cadences",
-      (backup.session_cadences ?? []).map((sc) => ({
-        ...sc,
-        id: r(sc.id, idMap),
-        campaign_id: newCampaignId,
-        user_id: userId,
-      })),
-    );
+    // 17. Answers to the plans, and the rhythm (with the regular evenings an older file's plans cancelled)
+    await batchInsert("session_availability", restored.availability);
+    await batchInsert("session_cadences", restored.cadences);
 
     // 18. Discovered monsters
     await batchInsert(

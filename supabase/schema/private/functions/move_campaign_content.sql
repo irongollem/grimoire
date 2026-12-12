@@ -67,7 +67,6 @@ begin
   update public.roll_tables           set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
   update public.rules                 set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
   update public.scriptorium_documents set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
-  update public.session_proposals     set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
   update public.soundboard_broadcast  set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
   update public.soundboard_pages      set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;
   update public.soundboard_playlists  set user_id = p_to where campaign_id = p_campaign_id and user_id = p_from;

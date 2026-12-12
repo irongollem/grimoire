@@ -1,21 +1,41 @@
 import { describe, expect, it } from "vitest";
-import type { SessionCadence, SessionProposal } from "@/types/scheduling.types";
+import type { SessionCadence } from "@/types/scheduling.types";
+import type { SessionPlanRow } from "@/types/session.types";
 import {
   absenceTally,
   countdownLabel,
   daysUntil,
+  isHeld,
+  isMissed,
+  isPlanned,
+  missedSessions,
   myRsvp,
   pickNextSession,
+  renamedEveningInsert,
   renameWrite,
   restoreUpdate,
   rsvpTally,
   scheduledEvenings,
   sessionTimeRange,
   todaysScheduledSession,
-} from "./nextSession";
+} from "./sessionSchedule";
 
-const p = (id: string, proposed_date: string, status: SessionProposal["status"] = "confirmed", replaces_date: string | null = null) =>
-  ({ id, proposed_date, status, replaces_date, proposed_time: "19:00", title: id }) as SessionProposal;
+const p = (id: string, scheduled_on: string, schedule_status: SessionPlanRow["schedule_status"] = "confirmed", replaces_date: string | null = null) =>
+  ({
+    id,
+    scheduled_on,
+    schedule_status,
+    replaces_date,
+    scheduled_time: "19:00",
+    duration_minutes: 180,
+    min_attendance: null,
+    schedule_note: null,
+    number: null,
+    played_on: null,
+    started_at: null,
+    ended_at: null,
+    title: id,
+  }) satisfies SessionPlanRow;
 
 // Every Thursday from Monday 16 Nov 2026: the 19th, 26th, 3 Dec … (`cal 11 2026`).
 const thursdays = {
@@ -28,22 +48,26 @@ const thursdays = {
   start_time: "19:30:00",
   duration_minutes: 240,
   title: "Session",
+  skipped_dates: [] as string[],
 } as SessionCadence;
 
 describe("pickNextSession", () => {
-  it("picks the earliest non-cancelled on or after today", () => {
-    const list = [p("a", "2026-10-01"), p("b", "2026-10-12", "cancelled"), p("c", "2026-10-20"), p("d", "2026-10-05")];
+  it("picks the earliest planned session on or after today", () => {
+    const list = [p("a", "2026-10-01"), p("c", "2026-10-20"), p("d", "2026-10-05")];
     expect(pickNextSession(null, list, "2026-10-05")?.key).toBe("d");
     expect(pickNextSession(null, list, "2026-10-06")?.key).toBe("c");
   });
   it("returns null when nothing is upcoming", () => {
     expect(pickNextSession(null, [p("a", "2026-01-01")], "2026-10-05")).toBeNull();
   });
+  // Bug: a session that was already played still counted as "next" once its date came round.
+  it("ignores a session that was played or started, whatever its plan says", () => {
+    const played = { ...p("a", "2026-10-06"), played_on: "2026-10-06" };
+    const started = { ...p("b", "2026-10-07"), started_at: "2026-10-07T19:00:00Z" };
+    expect(pickNextSession(null, [played, started], "2026-10-05")).toBeNull();
+  });
   it("is the next regular evening when nothing deviates (#1213)", () => {
     expect(pickNextSession(thursdays, [], "2026-11-20")).toMatchObject({ date: "2026-11-26", status: "regular" });
-  });
-  it("skips a cancelled regular evening rather than showing it", () => {
-    expect(pickNextSession(thursdays, [p("x", "2026-11-19", "cancelled", "2026-11-19")], "2026-11-16")?.date).toBe("2026-11-26");
   });
   it("shows the moved evening on its new date in place of the regular one", () => {
     const moved = p("m", "2026-11-21", "proposed", "2026-11-19");
@@ -55,20 +79,54 @@ describe("pickNextSession", () => {
 });
 
 describe("scheduledEvenings", () => {
-  it("still fills the limit when the first evenings were all replaced", () => {
-    const cancelled = ["2026-11-19", "2026-11-26"].map((d) => p(d, d, "cancelled", d));
-    expect(scheduledEvenings(thursdays, cancelled, "2026-11-16", null, 2).map((e) => e.date)).toEqual([
-      "2026-12-03",
-      "2026-12-10",
-    ]);
+  // Bug: a regular evening that was started from the cadence showed up again as an upcoming evening.
+  it("does not list a regular evening a played session already stands in for", () => {
+    const playedIt = { ...p("x", "2026-11-19", "regular", "2026-11-19"), started_at: "2026-11-19T19:30:00Z" };
+    expect(scheduledEvenings(thursdays, [playedIt], "2026-11-16", "2026-11-26").map((e) => e.date)).toEqual(["2026-11-26"]);
+  });
+  it("still fills the limit when the first evenings were taken over", () => {
+    const moved = [p("m1", "2026-11-20", "confirmed", "2026-11-19"), p("m2", "2026-11-27", "confirmed", "2026-11-26")];
+    expect(scheduledEvenings(thursdays, moved, "2026-11-16", null, 3).map((e) => e.date)).toEqual(["2026-11-20", "2026-11-27", "2026-12-03"]);
+  });
+
+  describe("a cancelled regular evening (cadence.skipped_dates)", () => {
+    const skipping = { ...thursdays, skipped_dates: ["2026-11-19", "2026-11-26"] } as SessionCadence;
+    it("is left out, and does not starve the limit", () => {
+      expect(scheduledEvenings(skipping, [], "2026-11-16", null, 2).map((e) => e.date)).toEqual(["2026-12-03", "2026-12-10"]);
+      expect(pickNextSession(skipping, [], "2026-11-16")?.date).toBe("2026-12-03");
+    });
+    it("is listed, flagged, when asked for, so the timeline can offer Restore", () => {
+      const all = scheduledEvenings(skipping, [], "2026-11-16", null, 3, true);
+      expect(all.map((e) => [e.date, e.skipped])).toEqual([
+        ["2026-11-19", true],
+        ["2026-11-26", true],
+        ["2026-12-03", false],
+      ]);
+    });
+    it("is not today's settled evening", () => {
+      expect(todaysScheduledSession(skipping, [], "2026-11-19")).toBeNull();
+    });
   });
 });
 
-describe("todaysScheduledSession", () => {
-  it("is today's regular evening, or a confirmed date, never a mere suggestion", () => {
-    expect(todaysScheduledSession(thursdays, [], "2026-11-19")?.status).toBe("regular");
-    expect(todaysScheduledSession(null, [p("x", "2026-11-19", "proposed")], "2026-11-19")).toBeNull();
-    expect(todaysScheduledSession(null, [p("y", "2026-11-19")], "2026-11-19")?.key).toBe("y");
+describe("planned and held", () => {
+  const plan = p("a", "2026-12-01");
+  it("a plan is planned until it starts or is marked played", () => {
+    expect(isPlanned(plan)).toBe(true);
+    expect(isPlanned({ ...plan, started_at: "2026-12-01T19:00:00Z" })).toBe(false);
+    expect(isPlanned({ ...plan, played_on: "2026-12-01" })).toBe(false);
+    const unplanned = { ...plan, schedule_status: null, scheduled_on: null };
+    expect(isPlanned(unplanned)).toBe(false);
+  });
+  it("held means it happened: started or played_on, never a mere plan", () => {
+    expect(isHeld(plan)).toBe(false);
+    expect(isHeld({ ...plan, played_on: "2026-12-01" })).toBe(true);
+    expect(isHeld({ ...plan, started_at: "2026-12-01T19:00:00Z" })).toBe(true);
+  });
+  it("a missed session is a plan whose day has gone by", () => {
+    const rows = [p("old", "2026-11-20"), p("today", "2026-12-01"), { ...p("done", "2026-11-21"), played_on: "2026-11-21" }];
+    expect(missedSessions(rows, "2026-12-01").map((r) => r.id)).toEqual(["old"]);
+    expect(isMissed(plan, "2026-12-01")).toBe(false);
   });
 });
 
@@ -113,10 +171,10 @@ describe("daysUntil / countdownLabel", () => {
 
 describe("rsvp", () => {
   const rows = [
-    { session_proposal_id: "a", user_id: "u1", available: true },
-    { session_proposal_id: "a", user_id: "u2", available: false },
-    { session_proposal_id: "b", user_id: "u1", available: true },
-    { session_proposal_id: "b", user_id: "u2", available: true },
+    { session_id: "a", user_id: "u1", available: true },
+    { session_id: "a", user_id: "u2", available: false },
+    { session_id: "b", user_id: "u1", available: true },
+    { session_id: "b", user_id: "u2", available: true },
   ];
   it("tallies", () => {
     expect(rsvpTally(rows, "a", 4)).toEqual({ yes: 1, answered: 2, total: 4 });
@@ -138,8 +196,8 @@ describe("a renamed regular evening (status 'regular', 9 Dec 2026)", () => {
 
   it("stays a regular evening, answered by absences, under its own name", () => {
     const evenings = scheduledEvenings(thursdays, [renamed], "2026-11-16", null, 3);
-    // Proposal stays null: the Hearth reads a null proposal as "absences, not RSVPs".
-    expect(evenings[1]).toMatchObject({ date: "2026-11-26", status: "regular", title: "The Heist", proposal: null, renamedBy: renamed });
+    // Session stays null: the Hearth reads a null session as "absences, not RSVPs".
+    expect(evenings[1]).toMatchObject({ date: "2026-11-26", status: "regular", title: "The Heist", session: renamed });
     // The rename touches its own evening only; the rest keep the rhythm's title.
     expect(evenings.map((e) => e.title)).toEqual(["Session", "The Heist", "Session"]);
   });
@@ -166,16 +224,31 @@ describe("a renamed regular evening (status 'regular', 9 Dec 2026)", () => {
   });
 
   it("restoring a moved evening that kept the rhythm's title deletes the row", () => {
-    expect(restoreUpdate({ ...p("m", "2026-11-28", "cancelled", "2026-11-26"), title: "Session" }, thursdays)).toBeNull();
+    expect(restoreUpdate({ ...p("m", "2026-11-28", "proposed", "2026-11-26"), title: "Session" }, thursdays)).toBeNull();
   });
 
   it("restoring a moved evening with a name of its own keeps it as that evening's rename", () => {
-    const moved = { ...p("m", "2026-11-28", "cancelled", "2026-11-26"), title: "The Heist" };
+    const moved = { ...p("m", "2026-11-28", "proposed", "2026-11-26"), title: "The Heist" };
     expect(restoreUpdate(moved, thursdays)).toEqual({
-      status: "regular",
-      proposed_date: "2026-11-26",
-      proposed_time: "19:30:00",
+      schedule_status: "regular",
+      scheduled_on: "2026-11-26",
+      scheduled_time: "19:30:00",
       duration_minutes: 240,
+    });
+  });
+
+  it("restoring a moved evening that has no title of its own deletes the row", () => {
+    expect(restoreUpdate({ ...p("m", "2026-11-28", "proposed", "2026-11-26"), title: null }, thursdays)).toBeNull();
+  });
+
+  it("a created rename is the regular evening itself, on its own date", () => {
+    expect(renamedEveningInsert(plain, "The Heist")).toEqual({
+      title: "The Heist",
+      scheduled_on: "2026-11-26",
+      scheduled_time: "19:30:00",
+      duration_minutes: 240,
+      schedule_status: "regular",
+      replaces_date: "2026-11-26",
     });
   });
 });

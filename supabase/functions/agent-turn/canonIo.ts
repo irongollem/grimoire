@@ -182,7 +182,8 @@ export function canonStore(input: {
 
     async previously(campaignId, runningSessionId) {
       const [sessions, notes] = await Promise.all([
-        supabase.from("campaign_sessions").select("id, number, started_at, played_on, created_at").eq("campaign_id", campaignId),
+        // Held sittings only: a planned evening has no chronicle and is not "the last sitting".
+        supabase.from("campaign_sessions").select("id, number, started_at, played_on, created_at").eq("campaign_id", campaignId).or("started_at.not.is.null,played_on.not.is.null"),
         supabase.from("notes").select("session_id, content, created_at").eq("campaign_id", campaignId).not("session_id", "is", null),
       ]);
       if (sessions.error) throw sessions.error;

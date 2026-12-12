@@ -95,8 +95,8 @@ import {
   useAllSessionAvailability,
   useSessionAbsences,
   useSessionCadence,
-  useSessionProposals,
-} from "@/composables/calendar/useScheduling";
+} from "@/composables/sessions/useSessionSchedule";
+import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
 import { useMyRecentNotes } from "@/composables/notes/useMyRecentNotes";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import { useWornGear } from "@/composables/party/useWornGear";
@@ -160,7 +160,7 @@ useWornGear();
 useMemberGrants(member);
 usePlayerVisibleQuests();
 usePlayerQuestBeats();
-useSessionProposals();
+usePlayerSessions();
 useAllSessionAvailability();
 useSessionCadence();
 useSessionAbsences();

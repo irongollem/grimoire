@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { ref } from "vue";
+import type { SessionCadence } from "@/types/scheduling.types";
+import type { CampaignSession } from "@/types/session.types";
+
+const rows = ref<CampaignSession[]>([]);
+const cadence = ref<SessionCadence | null>(null);
+const held = (all: CampaignSession[]) => all.filter((r) => r.played_on !== null || r.started_at !== null);
+
+vi.mock("@/composables/sessions/useCampaignSessions", () => ({
+  useAllCampaignSessions: () => ({ data: rows }),
+  useCampaignSessions: () => ({ data: { get value() { return held(rows.value); } } }),
+}));
+vi.mock("@/composables/sessions/useSessionSchedule", () => ({ useSessionCadence: () => ({ data: cadence }) }));
+vi.mock("@/composables/sessions/useSessionActions", () => ({
+  useSessionActions: () => ({ pending: ref(false), startSession: vi.fn(), endSession: vi.fn() }),
+}));
+vi.mock("@/composables/sessions/useSessionFacts", () => ({ useUnsortedCount: () => ({ data: ref(0) }) }));
+vi.mock("@/composables/notes/useNotes", () => ({
+  useSessionNoteLinks: () => ({ data: ref([]) }),
+  useSessionRecap: () => ({ data: ref(null) }),
+}));
+vi.mock("@/composables/calendar/useLocalToday", () => ({ useLocalToday: () => ref("2026-12-10") }));
+
+import SessionsWidget from "./SessionsWidget.vue";
+
+const row = (id: string, patch: Partial<CampaignSession> = {}) =>
+  ({
+    id, number: null, title: null, played_on: null, started_at: null, ended_at: null, scheduled_on: null,
+    scheduled_time: null, duration_minutes: null, schedule_status: null, replaces_date: null, min_attendance: null,
+    schedule_note: null, ...patch,
+  }) as CampaignSession;
+
+const mountWidget = () =>
+  mount(SessionsWidget, {
+    global: {
+      stubs: {
+        DashboardWidget: { template: "<div><slot /></div>" },
+        SessionQuickLine: true,
+        SessionStartDialog: true,
+        RouterLink: true,
+      },
+    },
+  });
+const startButton = (w: ReturnType<typeof mountWidget>) => w.findAll("button").find((b) => b.text().startsWith("Start"))?.text();
+
+describe("SessionsWidget start label", () => {
+  beforeEach(() => {
+    rows.value = [row("p", { number: 6, played_on: "2026-12-03" })];
+    cadence.value = null;
+  });
+
+  // Bug: the button offered "Start session 7" while the calendar's next evening was "The Heist".
+  it("names the scheduled session the dialog will start", () => {
+    rows.value = [...rows.value, row("heist", { number: 7, title: "The Heist", scheduled_on: "2026-12-10", schedule_status: "confirmed" })];
+    expect(startButton(mountWidget())).toBe("Start The Heist");
+  });
+
+  // Bug: a merely proposed date taking over the button before the DM confirmed it.
+  it("offers the next numbered session when nothing is settled for tonight", () => {
+    rows.value = [...rows.value, row("maybe", { title: "The Heist", scheduled_on: "2026-12-12", schedule_status: "proposed" })];
+    expect(startButton(mountWidget())).toBe("Start session 7");
+  });
+});

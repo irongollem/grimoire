@@ -1,3 +1,4 @@
+import { isPlanned } from "@/lib/sessions/sessionSchedule";
 import { sortSessionLog } from "@/lib/sessions/sessionPrefill";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession, PlayerSessionLabel } from "@/types/session.types";
@@ -109,12 +110,18 @@ export function noteHomeRoute(sessionId: string | null): string {
  */
 export function chronicleNotes<T extends Pick<Note, "session_id" | "created_at">>(
   notes: readonly T[],
-  sessions: readonly Pick<PlayerSessionLabel, "id" | "started_at" | "played_on">[] | undefined,
+  sessions: readonly Pick<PlayerSessionLabel, "id" | "started_at" | "played_on" | "schedule_status">[] | undefined,
 ): T[] {
   const when = (n: T): number => {
     const s = sessionOf(sessions, n.session_id);
     const day = s?.started_at ?? (s?.played_on ? `${s.played_on}T12:00:00` : n.created_at);
     return Date.parse(day);
   };
-  return notes.filter((n) => n.session_id !== null).sort((a, b) => when(b) - when(a));
+  // The list players read holds planned sessions too (the next one). A plan has no evening to chronicle, so a note
+  // pointing at one waits until the session is held.
+  const isPlan = (n: T): boolean => {
+    const s = sessionOf(sessions, n.session_id);
+    return s !== null && isPlanned(s);
+  };
+  return notes.filter((n) => n.session_id !== null && !isPlan(n)).sort((a, b) => when(b) - when(a));
 }

@@ -88,14 +88,16 @@ import { useCampaignById, useRegenerateIcalToken } from "@/composables/campaign/
 import { useCampaignStore } from "@/stores/campaign";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { useChildAccount } from "@/composables/account/useChildAccount";
-import type { SessionCadence, SessionProposal } from "@/types/scheduling.types";
+import type { SessionCadence } from "@/types/scheduling.types";
+import type { SessionPlanRow } from "@/types/session.types";
+import { isPlanned } from "@/lib/sessions/sessionSchedule";
 import { buildSessionFeed, renamedEveningEvent, type IcsSeries, type IcsSessionEvent } from "@edge-shared/ics.ts";
 import { downloadBlob } from "@/lib/downloadBlob";
 
 /** The campaign's calendar feed: its subscription URL, and the same events as a one-off download. */
-const { cadence, proposals } = defineProps<{
+const { cadence, sessions } = defineProps<{
   cadence: SessionCadence | null;
-  proposals: readonly SessionProposal[];
+  sessions: readonly SessionPlanRow[];
 }>();
 
 const campaign = useCampaignStore();
@@ -139,20 +141,26 @@ async function regenerateToken() {
 // this one emitted no DTEND, no DTSTAMP and no text escaping, so a session
 // titled "Ambush, at last" exported a file some clients refused outright.
 
-function toIcsEvent(p: SessionProposal): IcsSessionEvent {
+// A session may be unnamed: it reads as the rhythm's name, else "Session" (the feed does the same).
+function titleOf(row: SessionPlanRow): string {
+  return row.title ?? cadence?.title ?? "Session";
+}
+
+function toIcsEvent(row: SessionPlanRow & { scheduled_on: string }): IcsSessionEvent {
   return {
-    id: p.id,
-    title: p.title,
-    notes: p.notes,
-    date: p.proposed_date,
-    time: p.proposed_time,
-    durationMinutes: p.duration_minutes,
-    status: p.status === "confirmed" ? "confirmed" : "proposed",
+    id: row.id,
+    title: titleOf(row),
+    notes: row.schedule_note,
+    date: row.scheduled_on,
+    time: row.scheduled_time,
+    durationMinutes: row.duration_minutes,
+    status: row.schedule_status === "confirmed" ? "confirmed" : "proposed",
   };
 }
 
-// The regular evenings as one repeating event, less every evening a moved, renamed or
-// cancelled row replaced; the subscribed feed builds the same.
+// The regular evenings as one repeating event, less every evening a session
+// stands in for (moved, renamed, played) and every one the DM cancelled; the
+// subscribed feed builds the same.
 function cadenceSeries(): IcsSeries | null {
   if (!cadence) return null;
   return {
@@ -161,18 +169,21 @@ function cadenceSeries(): IcsSeries | null {
     rule: cadence,
     time: cadence.start_time,
     durationMinutes: cadence.duration_minutes,
-    exdates: proposals.flatMap((p) => (p.replaces_date ? [p.replaces_date] : [])),
+    exdates: [...sessions.flatMap((s) => (s.replaces_date ? [s.replaces_date] : [])), ...cadence.skipped_dates],
   };
 }
 
 function exportIcal() {
   const series = cadenceSeries();
-  const events = proposals
-    .filter((p) => p.status !== "cancelled" && p.proposed_date >= today.value)
-    .sort((a, b) => a.proposed_date.localeCompare(b.proposed_date))
-    .flatMap((p): IcsSessionEvent[] => {
-      if (p.status !== "regular") return [toIcsEvent(p)];
-      const renamed = series ? renamedEveningEvent(p, series) : null;
+  const events = sessions
+    .filter((s) => isPlanned(s) && s.scheduled_on !== null && s.scheduled_on >= today.value)
+    .sort((a, b) => (a.scheduled_on ?? "").localeCompare(b.scheduled_on ?? ""))
+    .flatMap((s): IcsSessionEvent[] => {
+      if (s.scheduled_on === null) return [];
+      if (s.schedule_status !== "regular") return [toIcsEvent({ ...s, scheduled_on: s.scheduled_on })];
+      const renamed = series
+        ? renamedEveningEvent({ id: s.id, title: titleOf(s), notes: s.schedule_note, scheduled_on: s.scheduled_on }, series)
+        : null;
       return renamed ? [renamed] : [];
     });
   const body = buildSessionFeed({

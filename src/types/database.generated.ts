@@ -1962,10 +1962,17 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
+          duration_minutes: number | null
           ended_at: string | null
           id: string
+          min_attendance: number | null
           number: number | null
           played_on: string | null
+          replaces_date: string | null
+          schedule_note: string | null
+          schedule_status: string | null
+          scheduled_on: string | null
+          scheduled_time: string | null
           started_at: string | null
           title: string | null
           updated_at: string
@@ -1974,10 +1981,17 @@ export type Database = {
         Insert: {
           campaign_id: string
           created_at?: string
+          duration_minutes?: number | null
           ended_at?: string | null
           id?: string
+          min_attendance?: number | null
           number?: number | null
           played_on?: string | null
+          replaces_date?: string | null
+          schedule_note?: string | null
+          schedule_status?: string | null
+          scheduled_on?: string | null
+          scheduled_time?: string | null
           started_at?: string | null
           title?: string | null
           updated_at?: string
@@ -1986,10 +2000,17 @@ export type Database = {
         Update: {
           campaign_id?: string
           created_at?: string
+          duration_minutes?: number | null
           ended_at?: string | null
           id?: string
+          min_attendance?: number | null
           number?: number | null
           played_on?: string | null
+          replaces_date?: string | null
+          schedule_note?: string | null
+          schedule_status?: string | null
+          scheduled_on?: string | null
+          scheduled_time?: string | null
           started_at?: string | null
           title?: string | null
           updated_at?: string
@@ -13563,7 +13584,7 @@ export type Database = {
           campaign_id: string
           created_at: string
           id: string
-          session_proposal_id: string
+          session_id: string
           updated_at: string
           user_id: string
         }
@@ -13572,7 +13593,7 @@ export type Database = {
           campaign_id: string
           created_at?: string
           id?: string
-          session_proposal_id: string
+          session_id: string
           updated_at?: string
           user_id: string
         }
@@ -13581,7 +13602,7 @@ export type Database = {
           campaign_id?: string
           created_at?: string
           id?: string
-          session_proposal_id?: string
+          session_id?: string
           updated_at?: string
           user_id?: string
         }
@@ -13594,10 +13615,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "session_availability_session_proposal_id_fkey"
-            columns: ["session_proposal_id"]
+            foreignKeyName: "session_availability_session_id_fkey"
+            columns: ["session_id"]
             isOneToOne: false
-            referencedRelation: "session_proposals"
+            referencedRelation: "campaign_sessions"
             referencedColumns: ["id"]
           },
         ]
@@ -13611,6 +13632,7 @@ export type Database = {
           every_weeks: number
           id: string
           repeat: string
+          skipped_dates: string[]
           start_time: string
           starts_on: string
           title: string
@@ -13627,6 +13649,7 @@ export type Database = {
           every_weeks?: number
           id?: string
           repeat: string
+          skipped_dates?: string[]
           start_time: string
           starts_on: string
           title?: string
@@ -13643,6 +13666,7 @@ export type Database = {
           every_weeks?: number
           id?: string
           repeat?: string
+          skipped_dates?: string[]
           start_time?: string
           starts_on?: string
           title?: string
@@ -13661,14 +13685,14 @@ export type Database = {
           },
         ]
       }
-      session_proposal_invites: {
+      session_rsvp_invites: {
         Row: {
           campaign_id: string
           created_at: string
           id: string
           responded_at: string | null
           sequence: number
-          session_proposal_id: string
+          session_id: string
           token: string
           updated_at: string
           user_id: string
@@ -13679,7 +13703,7 @@ export type Database = {
           id?: string
           responded_at?: string | null
           sequence?: number
-          session_proposal_id: string
+          session_id: string
           token?: string
           updated_at?: string
           user_id: string
@@ -13690,87 +13714,21 @@ export type Database = {
           id?: string
           responded_at?: string | null
           sequence?: number
-          session_proposal_id?: string
+          session_id?: string
           token?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "session_proposal_invites_campaign_id_fkey"
+            foreignKeyName: "session_rsvp_invites_campaign_id_fkey"
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "session_proposal_invites_session_proposal_id_fkey"
-            columns: ["session_proposal_id"]
-            isOneToOne: false
-            referencedRelation: "session_proposals"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      session_proposals: {
-        Row: {
-          campaign_id: string
-          created_at: string
-          duration_minutes: number
-          id: string
-          min_attendance: number
-          notes: string | null
-          proposed_date: string
-          proposed_time: string | null
-          replaces_date: string | null
-          session_id: string | null
-          status: string
-          title: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          campaign_id: string
-          created_at?: string
-          duration_minutes?: number
-          id?: string
-          min_attendance?: number
-          notes?: string | null
-          proposed_date: string
-          proposed_time?: string | null
-          replaces_date?: string | null
-          session_id?: string | null
-          status?: string
-          title?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          campaign_id?: string
-          created_at?: string
-          duration_minutes?: number
-          id?: string
-          min_attendance?: number
-          notes?: string | null
-          proposed_date?: string
-          proposed_time?: string | null
-          replaces_date?: string | null
-          session_id?: string | null
-          status?: string
-          title?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "session_proposals_campaign_id_fkey"
-            columns: ["campaign_id"]
-            isOneToOne: false
-            referencedRelation: "campaigns"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "session_proposals_session_id_fkey"
+            foreignKeyName: "session_rsvp_invites_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "campaign_sessions"
@@ -17219,10 +17177,17 @@ export type Database = {
       get_player_sessions: {
         Args: { p_campaign_id: string }
         Returns: {
+          duration_minutes: number
           ended_at: string
           id: string
+          min_attendance: number
           number: number
           played_on: string
+          replaces_date: string
+          schedule_note: string
+          schedule_status: string
+          scheduled_on: string
+          scheduled_time: string
           started_at: string
           title: string
         }[]
@@ -17858,7 +17823,7 @@ export type Database = {
       }
       is_user_pro: { Args: { p_user_id: string }; Returns: boolean }
       issue_session_rsvp_invites: {
-        Args: { p_proposal_id: string; p_user_ids: string[] }
+        Args: { p_session_id: string; p_user_ids: string[] }
         Returns: {
           sequence: number
           token: string
@@ -18133,10 +18098,17 @@ export type Database = {
         Returns: {
           campaign_id: string
           created_at: string
+          duration_minutes: number | null
           ended_at: string | null
           id: string
+          min_attendance: number | null
           number: number | null
           played_on: string | null
+          replaces_date: string | null
+          schedule_note: string | null
+          schedule_status: string | null
+          scheduled_on: string | null
+          scheduled_time: string | null
           started_at: string | null
           title: string | null
           updated_at: string
@@ -18396,10 +18368,17 @@ export type Database = {
         Returns: {
           campaign_id: string
           created_at: string
+          duration_minutes: number | null
           ended_at: string | null
           id: string
+          min_attendance: number | null
           number: number | null
           played_on: string | null
+          replaces_date: string | null
+          schedule_note: string | null
+          schedule_status: string | null
+          scheduled_on: string | null
+          scheduled_time: string | null
           started_at: string | null
           title: string | null
           updated_at: string
@@ -18607,10 +18586,6 @@ export type Database = {
           to: "downtime_draws"
           isOneToOne: true
           isSetofReturn: false
-      spend_next_roll_effects: {
-        Args: { p_effect_ids: string[]; p_member_id: string }
-        Returns: string[]
-      }
         }
       }
       spend_feature_spell_slot: {
@@ -18632,6 +18607,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      spend_next_roll_effects: {
+        Args: { p_effect_ids: string[]; p_member_id: string }
+        Returns: string[]
+      }
       spend_spell_slot: {
         Args: {
           p_party_member_id: string
@@ -18642,18 +18621,26 @@ export type Database = {
       }
       start_campaign_session: {
         Args: {
+          p_cadence_date?: string
           p_campaign_id: string
           p_number?: number
-          p_proposal_id?: string
+          p_session_id?: string
           p_title?: string
         }
         Returns: {
           campaign_id: string
           created_at: string
+          duration_minutes: number | null
           ended_at: string | null
           id: string
+          min_attendance: number | null
           number: number | null
           played_on: string | null
+          replaces_date: string | null
+          schedule_note: string | null
+          schedule_status: string | null
+          scheduled_on: string | null
+          scheduled_time: string | null
           started_at: string | null
           title: string | null
           updated_at: string

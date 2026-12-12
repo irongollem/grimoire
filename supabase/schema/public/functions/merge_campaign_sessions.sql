@@ -11,6 +11,7 @@ CREATE FUNCTION public.merge_campaign_sessions(p_keep uuid, p_absorb uuid) RETUR
 declare
   v_keep   public.campaign_sessions;
   v_absorb public.campaign_sessions;
+  v_plan   public.campaign_sessions;
 begin
   -- Authorize before locking anything: a caller who may not merge these rows
   -- must not be able to hold locks on them either, even for a moment.
@@ -25,7 +26,6 @@ begin
      or not coalesce(private.is_campaign_dm(v_keep.campaign_id), false) then
     raise exception 'Not authorized';
   end if;
-
   -- Both rows locked in one statement, in id order: two merges naming the same
   -- pair the other way round would otherwise each hold one row and wait on
   -- the other. Then read again, since a concurrent merge may have changed or
@@ -36,7 +36,6 @@ begin
   if v_keep.id is null or v_absorb.id is null then
     raise exception 'That session was merged or deleted in the meantime';
   end if;
-
   if v_keep.id = v_absorb.id then
     raise exception 'A session cannot be merged into itself';
   end if;
@@ -44,9 +43,7 @@ begin
      or (v_absorb.started_at is not null and v_absorb.ended_at is null) then
     raise exception 'End the running session before merging it';
   end if;
-
   update public.notes                  set session_id = p_keep where session_id = p_absorb;
-  update public.session_proposals      set session_id = p_keep where session_id = p_absorb;
   update public.encounter_state        set session_id = p_keep where session_id = p_absorb;
   update public.reveals                set session_id = p_keep where session_id = p_absorb;
   update public.discovered_monsters    set session_id = p_keep where session_id = p_absorb;
@@ -63,9 +60,20 @@ begin
   update public.canon_lore_passages    set told_session_id = p_keep where told_session_id = p_absorb;
   -- When a secret was revealed (#1258).
   update public.canon_entries          set revealed_session_id = p_keep where revealed_session_id = p_absorb;
-
+  -- RSVPs (#1437 n4): a player who answered for both keeps the kept row's answer.
+  delete from public.session_availability a
+   where a.session_id = p_absorb
+     and exists (select 1 from public.session_availability k
+                  where k.session_id = p_keep and k.user_id = a.user_id);
+  update public.session_availability   set session_id = p_keep where session_id = p_absorb;
+  delete from public.session_rsvp_invites a
+   where a.session_id = p_absorb
+     and exists (select 1 from public.session_rsvp_invites k
+                  where k.session_id = p_keep and k.user_id = a.user_id);
+  update public.session_rsvp_invites   set session_id = p_keep where session_id = p_absorb;
+  -- The plan travels whole: mixing two plans' fields could break their checks.
+  v_plan := case when v_keep.schedule_status is not null then v_keep else v_absorb end;
   delete from public.campaign_sessions where id = p_absorb;
-
   update public.campaign_sessions
      set number     = coalesce(v_keep.number, v_absorb.number),
          title      = coalesce(nullif(btrim(v_keep.title), ''), nullif(btrim(v_absorb.title), '')),
@@ -79,10 +87,16 @@ begin
                         when v_keep.started_at is null then v_absorb.ended_at
                         when v_absorb.started_at is null then v_keep.ended_at
                         else greatest(v_keep.ended_at, v_absorb.ended_at)
-                      end
+                      end,
+         scheduled_on     = v_plan.scheduled_on,
+         scheduled_time   = v_plan.scheduled_time,
+         duration_minutes = v_plan.duration_minutes,
+         schedule_status  = v_plan.schedule_status,
+         replaces_date    = v_plan.replaces_date,
+         min_attendance   = v_plan.min_attendance,
+         schedule_note    = v_plan.schedule_note
    where id = p_keep
   returning * into v_keep;
-
   return v_keep;
 end;
 $$;

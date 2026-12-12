@@ -35,6 +35,7 @@ import {
   useCampaignSession,
 } from "./useCampaignSession";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 /** Reads the live session the way a ring or a reconcile does. */
 async function readSession(open: CampaignSession | null): Promise<void> {
@@ -64,7 +65,7 @@ function row(patch: Partial<CampaignSession> = {}): CampaignSession {
     ended_at: null,
     created_at: "2026-08-22T19:00:00.000Z",
     updated_at: "2026-08-22T19:00:00.000Z",
-    ...patch,
+    ...NO_PLAN, ...patch,
   };
 }
 

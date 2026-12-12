@@ -131,13 +131,15 @@ import AppSelect from "@/components/common/controls/AppSelect.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { IconDelete, IconEdit, IconRepeat } from "@/lib/icons";
 import { useConfirm } from "@/composables/useConfirm";
-import { replacedDates, sessionTimeRange } from "@/lib/calendar/nextSession";
-import type { SessionCadence, SessionCadenceInput, SessionProposal } from "@/types/scheduling.types";
+import { scheduledEvenings, sessionTimeRange } from "@/lib/sessions/sessionSchedule";
+import type { SessionCadence, SessionCadenceInput } from "@/types/scheduling.types";
+import type { SessionPlanRow } from "@/types/session.types";
 import { describeCadence, eveningsBetween, type CadenceRule } from "@edge-shared/cadence.ts";
 
-const { cadence, proposals, today, saving = false } = defineProps<{
+const { cadence, sessions, today, saving = false } = defineProps<{
   cadence: SessionCadence | null;
-  proposals: readonly SessionProposal[];
+  /** Every session row, so an evening a session stands in for is not counted as the rule's. */
+  sessions: readonly SessionPlanRow[];
   /** Local "YYYY-MM-DD". */
   today: string;
   saving?: boolean;
@@ -240,14 +242,15 @@ const summary = computed(() => {
   return range ? `${describeCadence(cadence)} · ${range}` : describeCadence(cadence);
 });
 
-// The rule's own dates, less any evening a moved or cancelled row stands in for.
-const nextDates = computed(() => {
-  if (!cadence) return [];
-  const replaced = replacedDates(proposals);
-  return eveningsBetween(cadence, today, null, 3 + replaced.size)
-    .filter((d) => !replaced.has(d))
-    .slice(0, 3);
-});
+// The next evenings the table actually plays: the rule's dates less any a session moved or the DM cancelled.
+const nextDates = computed(() =>
+  cadence
+    ? scheduledEvenings(cadence, sessions, today, null, 3 + sessions.length)
+        .filter((e) => e.status === "regular")
+        .slice(0, 3)
+        .map((e) => e.date)
+    : [],
+);
 
 function shortDate(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });

@@ -11,7 +11,7 @@
 // HOW THE REPLY IDENTIFIES ITSELF. Not by its From header, which is trivially
 // forgeable and which corporate relays rewrite anyway. The invitation's
 // ORGANIZER is `rsvp+<token>@<RSVP_INBOUND_DOMAIN>`, a per-invitation capability
-// (session_proposal_invites), and every mail client copies ORGANIZER verbatim
+// (session_rsvp_invites), and every mail client copies ORGANIZER verbatim
 // into the reply. So the reply carries the token that says whose answer it is,
 // and the address it was delivered to is only a fallback for a client that
 // dropped the property.

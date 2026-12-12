@@ -15,7 +15,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(74);
+select plan(75);
 
 -- ── Structure ───────────────────────────────────────────────────────────────
 
@@ -302,6 +302,16 @@ insert into public.open_book_entries (campaign_id, entity_type, entity_id, inclu
   ('91200000-0000-4000-8000-000000000010', 'note', '91200000-0000-4000-8000-000000000050', false),
   ('91200000-0000-4000-8000-000000000010', 'npc', '91200000-0000-4000-8000-0000000000b9', false);
 
+-- The template's session log (#1437 n4): one evening played, one played after being planned, and one still
+-- only a plan. A plan is scheduling with real players, so it must not reach a newcomer's copy.
+insert into public.campaign_sessions (id, campaign_id, user_id, title, played_on, scheduled_on, schedule_status) values
+  ('91200000-0000-4000-8000-0000000000c1', '91200000-0000-4000-8000-000000000010',
+   '91200000-0000-4000-8000-000000000001', 'Played evening', current_date - 7, null, null),
+  ('91200000-0000-4000-8000-0000000000c2', '91200000-0000-4000-8000-000000000010',
+   '91200000-0000-4000-8000-000000000001', 'Planned then played', current_date - 14, current_date - 14, 'confirmed'),
+  ('91200000-0000-4000-8000-0000000000c3', '91200000-0000-4000-8000-000000000010',
+   '91200000-0000-4000-8000-000000000001', 'Still a plan', null, current_date + 7, 'proposed');
+
 update public.campaigns set current_location_id = '91200000-0000-4000-8000-000000000020', ai_enabled = true
  where id = '91200000-0000-4000-8000-000000000010';
 
@@ -481,6 +491,12 @@ select
 grant select on demo_ids to authenticated;
 
 select isnt((select campaign from demo_ids), '91200000-0000-4000-8000-000000000010'::uuid, 'the copy is a new campaign');
+
+select is(
+  (select array_agg(title order by title) from public.campaign_sessions where campaign_id = (select campaign from demo_ids)),
+  array['Planned then played', 'Played evening'],
+  'the copy keeps the evenings that were played and leaves the one that is only a plan'
+);
 
 select is(
   (select ical_token from public.campaigns where id = (select campaign from demo_ids))

@@ -10,6 +10,7 @@ import {
   nextSessionNumber,
   sortSessionLog,
 } from "./sessionPrefill";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 function row(patch: Partial<CampaignSession>): CampaignSession {
   return {
@@ -23,7 +24,7 @@ function row(patch: Partial<CampaignSession>): CampaignSession {
     ended_at: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
-    ...patch,
+    ...NO_PLAN, ...patch,
   };
 }
 

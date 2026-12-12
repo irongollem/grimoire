@@ -110,7 +110,7 @@ const SITES: Record<string, Site> = {
   // ── Not AI.
   "src/components/auth/ParentRequestForm.vue": { notAi: "Asks a parent's consent by email." },
   "src/components/campaign/AiConnectionTab.vue": { notAi: "Shows the MCP connection address." },
-  "src/components/campaign/scheduling/CalendarSubscription.vue": { notAi: "A calendar feed." },
+  "src/components/sessions/schedule/CalendarSubscription.vue": { notAi: "A calendar feed." },
   "src/components/common/overlays/BugReportModal.vue": { notAi: "Bug report." },
   "src/components/player/PlayerSettingsCalendar.vue": { notAi: "A calendar feed." },
   "src/composables/account/useAccountDeletion.ts": { notAi: "Account deletion." },

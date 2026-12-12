@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chronicleNotes, listedNotes, noteHomeRoute, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 describe("sessionOf", () => {
   const log = [{ id: "a" }, { id: "b" }];
@@ -16,7 +17,7 @@ describe("sessionOf", () => {
 function row(id: string, playedOn: string, over: Partial<CampaignSession> = {}): CampaignSession {
   return {
     id, campaign_id: "c", user_id: "u", number: null, title: null, played_on: playedOn,
-    started_at: null, ended_at: null, created_at: `${playedOn}T00:00:00Z`, updated_at: "", ...over,
+    started_at: null, ended_at: null, created_at: `${playedOn}T00:00:00Z`, updated_at: "", ...NO_PLAN, ...over,
   };
 }
 
@@ -117,13 +118,19 @@ describe("noteHomeRoute", () => {
 
 describe("chronicleNotes", () => {
   const sessions = [
-    { id: "s1", started_at: null, played_on: "2026-10-01" },
-    { id: "s2", started_at: "2026-10-15T18:00:00Z", played_on: null },
+    { id: "s1", started_at: null, played_on: "2026-10-01", schedule_status: null },
+    { id: "s2", started_at: "2026-10-15T18:00:00Z", played_on: null, schedule_status: null },
   ];
   const n = (id: string, session_id: string | null) => ({ id, session_id, created_at: "2026-11-01T00:00:00Z" });
 
   it("keeps only session-linked notes, newest session first, whatever order the notes arrive in", () => {
     expect(chronicleNotes([n("a", "s1"), n("b", null), n("c", "s2")], sessions).map((x) => x.id)).toEqual(["c", "a"]);
+  });
+
+  // Fails if a planned session (status set, not started, not played) is chronicled like a held one.
+  it("leaves out a note on a session that is only planned", () => {
+    const withPlan = [...sessions, { id: "s3", started_at: null, played_on: null, schedule_status: "confirmed" as const }];
+    expect(chronicleNotes([n("a", "s1"), n("p", "s3")], withPlan).map((x) => x.id)).toEqual(["a"]);
   });
 
   it("orders by the session's day, not by when the note was written", () => {

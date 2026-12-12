@@ -26,6 +26,14 @@
       </div>
 
       <template v-else>
+        <!-- #1437 t8: starting is starting THE session the calendar holds, so prep, play and recap are one record. -->
+        <div v-if="candidates.length > 1" class="space-y-1.5">
+          <label for="session-start-which" class="text-label-lg font-semibold text-foreground">Which session</label>
+          <AppSelect id="session-start-which" v-model="selectedKey" block size="md" aria-label="Which session">
+            <option v-for="c in candidates" :key="c.key" :value="c.key">{{ optionLabel(c) }}</option>
+          </AppSelect>
+        </div>
+
         <div class="space-y-1.5">
           <label for="session-start-number" class="text-label-lg font-semibold text-foreground">Session number</label>
           <AppInput
@@ -52,8 +60,7 @@
           <label for="session-start-title" class="text-label-lg font-semibold text-foreground">
             Title <span class="font-normal text-muted-foreground">(optional)</span>
           </label>
-          <AppInput id="session-start-title" v-model.trim="title" size="md" placeholder="Into the Mere" />
-          <p v-if="scheduled" class="text-caption text-muted-foreground">From today's scheduled session.</p>
+          <AppInput id="session-start-title" v-model.trim="title" size="md" placeholder="No title" />
         </div>
 
         <p v-if="lastTime" class="text-caption text-muted-foreground">Last time: {{ lastTime }}</p>
@@ -74,9 +81,10 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import AppSelect from "@/components/common/controls/AppSelect.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
-import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
-import { useSessionCadence, useSessionProposals } from "@/composables/calendar/useScheduling";
+import { useAllCampaignSessions, useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useSessionCadence } from "@/composables/sessions/useSessionSchedule";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import {
@@ -85,10 +93,9 @@ import {
   formatEndedAgo,
   formatSessionDay,
   lastPlayedSession,
-  nextSessionNumber,
   prefersContinue,
 } from "@/lib/sessions/sessionPrefill";
-import { todaysScheduledSession } from "@/lib/calendar/nextSession";
+import { pickStartTarget, type StartCandidate } from "@/lib/sessions/startTarget";
 import type { StartSessionOptions } from "@/composables/campaign/useCampaignSession";
 
 const { open, pending = false } = defineProps<{
@@ -102,7 +109,7 @@ const emit = defineEmits<{
 }>();
 
 const { data: log } = useCampaignSessions();
-const { data: proposals } = useSessionProposals();
+const { data: allRows } = useAllCampaignSessions();
 const { data: cadence } = useSessionCadence();
 const today = useLocalToday();
 
@@ -113,7 +120,11 @@ const mode = ref<"continue" | "start">("start");
 const openedAt = ref(Date.now());
 
 const continuable = computed(() => continuableSession(log.value ?? []));
-const nextNumber = computed(() => nextSessionNumber(log.value ?? []));
+const target = computed(() => pickStartTarget({ rows: allRows.value ?? [], cadence: cadence.value, today: today.value }));
+const candidates = computed(() => target.value.candidates);
+/** The candidate's `key`; "new" is a fresh session. */
+const selectedKey = ref("new");
+const selected = computed(() => candidates.value.find((c) => c.key === selectedKey.value) ?? target.value.default);
 const continuing = computed(() => mode.value === "continue" && continuable.value !== null);
 const endedAgo = computed(() => {
   const text = continuable.value ? formatEndedAgo(continuable.value, openedAt.value) : "";
@@ -121,25 +132,41 @@ const endedAgo = computed(() => {
 });
 const modeOptions = computed<SegmentedOption<"continue" | "start">[]>(() => [
   { value: "continue", label: continuable.value ? continueLabel(continuable.value) : "Continue session" },
-  { value: "start", label: nextNumber.value !== null ? `Start session ${nextNumber.value}` : "Start a new one" },
+  { value: "start", label: selected.value.number !== null ? `Start session ${selected.value.number}` : "Start a new one" },
 ]);
 
-const scheduled = computed(() => todaysScheduledSession(cadence.value, proposals.value ?? [], today.value));
 const last = computed(() => lastPlayedSession(log.value ?? []));
 const lastTime = computed(() =>
   last.value ? `${sessionLabel(last.value).replace(": ", ", ")} · ${formatSessionDay(last.value)}` : null,
 );
 
+function optionLabel(c: StartCandidate): string {
+  if (c.kind === "new") return "A new session";
+  // The name first, so a narrow select cuts the date rather than the evening's name; the number has its own field.
+  const name = c.title ?? (c.number !== null ? `Session ${c.number}` : "No title");
+  return `${name} · ${c.caption}`;
+}
+
+function prefill(c: StartCandidate) {
+  number.value = c.number;
+  title.value = c.title ?? "";
+}
+
+// Choosing another candidate refills number and title, both still editable.
+watch(selectedKey, () => prefill(selected.value));
+
 // Prefilled each time the dialog opens, from whatever the log and the calendar
 // hold then: a number the DM set last week must not outlive the session that
-// has since taken it.
+// has since taken it. The default also re-applies when the rows arrive late
+// (the dialog is mounted app-wide) but never over an edit mid-open.
 watch(
-  () => open,
-  (isOpen) => {
+  [() => open, () => target.value.default.key],
+  ([isOpen], [wasOpen]) => {
     if (!isOpen) return;
+    selectedKey.value = target.value.default.key;
+    prefill(target.value.default);
+    if (wasOpen) return;
     openedAt.value = Date.now();
-    number.value = nextNumber.value;
-    title.value = scheduled.value?.title ?? "";
     // Continue is the default only when it is obviously the same evening.
     mode.value = continuable.value && prefersContinue(continuable.value, openedAt.value) ? "continue" : "start";
   },
@@ -151,6 +178,13 @@ const startLabel = computed(() => {
   return number.value !== null ? `Start session ${number.value}` : "Start session";
 });
 
+/** What the start call carries: which row (or regular evening) it is, besides number and title. */
+function targetOf(c: StartCandidate): Pick<StartSessionOptions, "sessionId" | "cadenceDate"> {
+  if (c.kind === "session") return { sessionId: c.sessionId };
+  if (c.kind === "cadence") return { cadenceDate: c.cadenceDate };
+  return {};
+}
+
 function onConfirm() {
   if (continuing.value && continuable.value) {
     emit("confirm", { continueId: continuable.value.id });
@@ -159,8 +193,7 @@ function onConfirm() {
   emit("confirm", {
     number: number.value,
     title: title.value.trim() || null,
-    // Only a title that came from the schedule links back to it.
-    proposalId: scheduled.value?.proposal && title.value.trim() === scheduled.value.title ? scheduled.value.proposal.id : null,
+    ...targetOf(selected.value),
   });
 }
 </script>

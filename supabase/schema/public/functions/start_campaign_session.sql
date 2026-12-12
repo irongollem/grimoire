@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: start_campaign_session(uuid, integer, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: start_campaign_session(uuid, uuid, integer, text, date); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.start_campaign_session(p_campaign_id uuid, p_number integer DEFAULT NULL::integer, p_title text DEFAULT NULL::text, p_proposal_id uuid DEFAULT NULL::uuid) RETURNS public.campaign_sessions
+CREATE FUNCTION public.start_campaign_session(p_campaign_id uuid, p_session_id uuid DEFAULT NULL::uuid, p_number integer DEFAULT NULL::integer, p_title text DEFAULT NULL::text, p_cadence_date date DEFAULT NULL::date) RETURNS public.campaign_sessions
     LANGUAGE plpgsql
     SET search_path TO 'public', 'private'
     AS $$
@@ -22,14 +22,40 @@ begin
     return v_row;
   end if;
 
-  insert into public.campaign_sessions (campaign_id, user_id, number, title, started_at)
-  values (p_campaign_id, auth.uid(), p_number, nullif(btrim(p_title), ''), now())
-  returning * into v_row;
+  if p_session_id is not null and p_cadence_date is not null then
+    raise exception 'Start a planned session or a regular evening, not both';
+  end if;
 
-  if p_proposal_id is not null then
-    update public.session_proposals
-       set session_id = v_row.id
-     where id = p_proposal_id and campaign_id = p_campaign_id;
+  if p_session_id is not null then
+    select * into v_row from public.campaign_sessions
+     where id = p_session_id and campaign_id = p_campaign_id
+     for update;
+    if not found then
+      raise exception 'Not authorized';
+    end if;
+    if v_row.started_at is not null or v_row.played_on is not null then
+      raise exception 'That session has already been played';
+    end if;
+    update public.campaign_sessions
+       set started_at      = now(),
+           number          = p_number,
+           title           = nullif(btrim(p_title), ''),
+           schedule_status = case when schedule_status = 'proposed' then 'confirmed' else schedule_status end
+     where id = p_session_id
+    returning * into v_row;
+  else
+    if p_cadence_date is not null and exists (
+      select 1 from public.campaign_sessions
+       where campaign_id = p_campaign_id and replaces_date = p_cadence_date
+    ) then
+      raise exception 'That evening already has a session: start it instead';
+    end if;
+    insert into public.campaign_sessions
+      (campaign_id, user_id, number, title, started_at, scheduled_on, replaces_date, schedule_status)
+    values
+      (p_campaign_id, auth.uid(), p_number, nullif(btrim(p_title), ''), now(),
+       p_cadence_date, p_cadence_date, case when p_cadence_date is not null then 'regular' end)
+    returning * into v_row;
   end if;
 
   -- What the DM shared since the last session ended (prep) was learned for
@@ -61,8 +87,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION start_campaign_session(p_campaign_id uuid, p_number integer, p_title text, p_proposal_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION start_campaign_session(p_campaign_id uuid, p_session_id uuid, p_number integer, p_title text, p_cadence_date date); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.start_campaign_session(p_campaign_id uuid, p_number integer, p_title text, p_proposal_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.start_campaign_session(p_campaign_id uuid, p_number integer, p_title text, p_proposal_id uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.start_campaign_session(p_campaign_id uuid, p_number integer, p_title text, p_proposal_id uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.start_campaign_session(p_campaign_id uuid, p_session_id uuid, p_number integer, p_title text, p_cadence_date date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.start_campaign_session(p_campaign_id uuid, p_session_id uuid, p_number integer, p_title text, p_cadence_date date) TO authenticated;
+GRANT ALL ON FUNCTION public.start_campaign_session(p_campaign_id uuid, p_session_id uuid, p_number integer, p_title text, p_cadence_date date) TO service_role;

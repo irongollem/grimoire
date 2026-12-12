@@ -8,6 +8,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useQuestsUiStore } from "@/stores/ui/quests";
 import type { QuestBeat, QuestBeatTransition } from "@/types/quest.types";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 const mocks = vi.hoisted(() => ({
   undo: vi.fn(() => Promise.resolve({ undone_transition_id: "t", current_beat_id: null })),
@@ -27,7 +28,7 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({
 
 const session = (id: string, over: Partial<CampaignSession>): CampaignSession => ({
   id, campaign_id: "camp", user_id: "u", number: null, title: null, played_on: null,
-  started_at: null, ended_at: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...over,
+  started_at: null, ended_at: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...NO_PLAN, ...over,
 });
 const transition = (id: string, to: string | null, at: string, title: string | null): QuestBeatTransition => ({
   id, to_beat_id: to, to_beat_title: title, created_at: at,

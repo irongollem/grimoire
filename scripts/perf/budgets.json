@@ -3,7 +3,7 @@
   "journeys": {
     "dm-cold": {
       "dm-cold": {
-        "apiRequests": 37,
+        "apiRequests": 36,
         "codeRequests": 82,
         "serialDepth": 4,
         "jsBytes": 903000
@@ -11,7 +11,7 @@
     },
     "dm-warm": {
       "dm-warm": {
-        "apiRequests": 37,
+        "apiRequests": 36,
         "codeRequests": 82,
         "serialDepth": 3
       }
@@ -50,7 +50,7 @@
     },
     "resume": {
       "resume": {
-        "apiRequests": 27,
+        "apiRequests": 26,
         "codeRequests": 0,
         "serialDepth": 1
       }

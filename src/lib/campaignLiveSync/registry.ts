@@ -111,7 +111,6 @@ export const SYNC_TABLES = [
   ["puzzle_rooms",            "puzzle_rooms"],
   ["calendar_events",         "calendar-events"],
   ["player_journal_entries",  "player_journal"],
-  ["session_proposals",       "session_proposals"],
   ["session_availability",    "session_availability"],
   // The table's rhythm and a player's "I can't make it" on a regular evening (#1213).
   ["session_cadences",        "session_cadences"],

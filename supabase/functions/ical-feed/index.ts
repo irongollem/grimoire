@@ -16,17 +16,20 @@
 // (they must not book the evening out) and labelled in the SUMMARY, which is
 // the only marker that survives a month-view truncation. See _shared/ics.ts.
 //
-// Both states are the same `session_proposals` row and so share one UID: a
-// client that stored the suggestion replaces it when the DM confirms, rather
-// than leaving the player with two evenings booked. Cancelled rows are simply
-// not emitted, and a subscribed calendar is replaced wholesale on each poll,
-// so dropping one is how it disappears.
+// Both states are the same `campaign_sessions` row (a planned evening, #1437)
+// and so share one UID, the session's id: a client that stored the suggestion
+// replaces it when the DM confirms, rather than leaving the player with two
+// evenings booked. A planned session that was played or deleted is simply not
+// emitted, and a subscribed calendar is replaced wholesale on each poll, so
+// dropping one is how it disappears.
 //
 // A CADENCE (#1213) is one recurring event (RRULE) rather than an event per
 // evening, so it reaches as far ahead as a player scrolls. Every deviation
-// (`session_proposals.replaces_date`) is an EXDATE on the evening it replaced:
-// a cancelled evening drops out, a moved one is its own row's event below,
-// and a renamed one ('regular' status) is its own event at the rhythm's time.
+// (`campaign_sessions.replaces_date`, a moved, renamed or played evening) and
+// every cancelled one (`session_cadences.skipped_dates`) is an EXDATE on the
+// evening it replaced: a cancelled evening drops out, a moved one is its own
+// row's event below, and a renamed one ('regular' status) is its own event at
+// the rhythm's time.
 //
 // Still never published: notes on cancelled or past sessions, per-player
 // availability, or anything else a campaign member has not already been shown.
@@ -41,14 +44,15 @@ import { isChildAccount } from "../_shared/accountGate.ts";
 
 const RESPOND_URL = "https://app.dungeongrimoire.com/play/settings";
 
+/** A planned `campaign_sessions` row: `schedule_status`, `scheduled_on` and the length are set by the schedule check. */
 interface SessionRow {
   id: string;
-  title: string;
-  notes: string | null;
-  proposed_date: string;
-  proposed_time: string | null;
-  duration_minutes: number;
-  status: "proposed" | "confirmed" | "regular";
+  title: string | null;
+  schedule_note: string | null;
+  scheduled_on: string;
+  scheduled_time: string | null;
+  duration_minutes: number | null;
+  schedule_status: "proposed" | "confirmed" | "regular";
   updated_at: string;
 }
 
@@ -57,6 +61,7 @@ interface CadenceRow extends CadenceRule {
   title: string;
   start_time: string;
   duration_minutes: number;
+  skipped_dates: string[];
   updated_at: string;
 }
 
@@ -111,16 +116,19 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     return new Response("Not Found", { status: 404 });
   }
 
-  // Confirmed, proposed and renamed regular evenings, future only (today inclusive). Cancelled is
-  // excluded by the filter, not by an afterthought — see the header note.
+  // Planned sessions not yet played, future only (today inclusive). A planned
+  // evening is a session with a schedule status that has not started and has
+  // no played date; a played one stops being a plan.
   const todayIso = new Date().toISOString().slice(0, 10);
   const { data: sessions, error: sessErr } = await supabase
-    .from("session_proposals")
-    .select("id, title, notes, proposed_date, proposed_time, duration_minutes, status, updated_at")
+    .from("campaign_sessions")
+    .select("id, title, schedule_note, scheduled_on, scheduled_time, duration_minutes, schedule_status, updated_at")
     .eq("campaign_id", campaign.id)
-    .in("status", ["confirmed", "proposed", "regular"])
-    .gte("proposed_date", todayIso)
-    .order("proposed_date", { ascending: true });
+    .not("schedule_status", "is", null)
+    .is("started_at", null)
+    .is("played_on", null)
+    .gte("scheduled_on", todayIso)
+    .order("scheduled_on", { ascending: true });
 
   if (sessErr) {
     console.error("ical-feed sessions error:", sessErr);
@@ -131,7 +139,7 @@ Deno.serve(withErrorReporting(async (req: Request) => {
 
   const { data: cadence, error: cadErr } = await supabase
     .from("session_cadences")
-    .select("id, title, repeat, every_weeks, weekday, week_of_month, start_time, duration_minutes, starts_on, ends_on, updated_at")
+    .select("id, title, repeat, every_weeks, weekday, week_of_month, start_time, duration_minutes, starts_on, ends_on, skipped_dates, updated_at")
     .eq("campaign_id", campaign.id)
     .maybeSingle<CadenceRow>();
   if (cadErr) {
@@ -139,14 +147,15 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     return new Response("Internal Server Error", { status: 500 });
   }
 
-  // Every evening a deviation replaced, past ones included and cancelled ones
-  // above all: those rows are filtered out of `sessions`, but their EXDATE is
-  // the only thing that takes the evening off the player's calendar.
+  // Every evening a session replaced (moved, renamed or played, past ones
+  // included: the series still holds those evenings) plus every evening the
+  // DM cancelled. The EXDATE is the only thing that takes the evening off the
+  // player's calendar.
   let exdates: string[] = [];
   const deviationStamps: string[] = [];
   if (cadence) {
     const { data: deviations, error: devErr } = await supabase
-      .from("session_proposals")
+      .from("campaign_sessions")
       .select("replaces_date, updated_at")
       .eq("campaign_id", campaign.id)
       .not("replaces_date", "is", null);
@@ -154,8 +163,12 @@ Deno.serve(withErrorReporting(async (req: Request) => {
       console.error("ical-feed deviations error:", devErr);
       return new Response("Internal Server Error", { status: 500 });
     }
-    exdates = (deviations ?? []).map((d) => d.replaces_date as string);
-    // A cancellation changes the feed too, so it must move the ETag.
+    exdates = [
+      ...(deviations ?? []).map((d) => d.replaces_date as string),
+      ...cadence.skipped_dates,
+    ];
+    // A deviation changes the feed too, so it must move the ETag. A skipped
+    // date moves `session_cadences.updated_at`, which is stamped below.
     deviationStamps.push(...(deviations ?? []).map((d) => d.updated_at as string));
   }
 
@@ -182,19 +195,22 @@ Deno.serve(withErrorReporting(async (req: Request) => {
     }
     : null;
 
+  // A session may be unnamed: it reads as the rhythm's name, else "Session".
+  const fallbackTitle = cadence?.title ?? "Session";
   const events: IcsSessionEvent[] = rows.flatMap((s): IcsSessionEvent[] => {
-    if (s.status === "regular") {
-      const renamed = series ? renamedEveningEvent(s, series) : null;
+    const title = s.title ?? fallbackTitle;
+    if (s.schedule_status === "regular") {
+      const renamed = series ? renamedEveningEvent({ id: s.id, title, notes: s.schedule_note, scheduled_on: s.scheduled_on }, series) : null;
       return renamed ? [renamed] : [];
     }
     return [{
       id: s.id,
-      title: s.title,
-      notes: s.notes,
-      date: s.proposed_date,
-      time: s.proposed_time,
+      title,
+      notes: s.schedule_note,
+      date: s.scheduled_on,
+      time: s.scheduled_time,
       durationMinutes: s.duration_minutes,
-      status: s.status,
+      status: s.schedule_status,
     }];
   });
 

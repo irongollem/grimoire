@@ -76,12 +76,14 @@ async function fetchSession(campaignId: string) {
 export interface StartSessionOptions {
   number?: number | null;
   title?: string | null;
-  /** The scheduled session whose title prefilled the dialog. */
-  proposalId?: string | null;
+  /** Start this planned session (`p_session_id`): it becomes the running one, a proposed plan becomes confirmed. */
+  sessionId?: string | null;
+  /** Start this computed regular evening (`p_cadence_date`): a row recorded as that evening is inserted. */
+  cadenceDate?: string | null;
   /**
    * Continue this ended session instead of starting a new one (#1058): the row
    * is reopened, so an evening interrupted by a mis-tap on End or a long break
-   * stays one session. Number, title and proposal are the session's own then,
+   * stays one session. Number, title and plan are the session's own then,
    * and are ignored.
    */
   continueId?: string | null;
@@ -131,7 +133,8 @@ export function useCampaignSession() {
             p_campaign_id: campaignId,
             p_number: options.number ?? undefined,
             p_title: options.title?.trim() || undefined,
-            p_proposal_id: options.proposalId ?? undefined,
+            p_session_id: options.sessionId ?? undefined,
+            p_cadence_date: options.cadenceDate ?? undefined,
           });
       if (error) throw error;
       const row = data as CampaignSession;

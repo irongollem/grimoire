@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { VueDatePicker } from "@vuepic/vue-datepicker";
 import CadenceEditor from "./CadenceEditor.vue";
-import type { SessionCadence, SessionProposal } from "@/types/scheduling.types";
+import type { SessionCadence } from "@/types/scheduling.types";
+import type { SessionPlanRow } from "@/types/session.types";
 
 const confirmMock = vi.hoisted(() => vi.fn());
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: confirmMock }) }));
@@ -25,14 +26,15 @@ function cadence(over: Partial<SessionCadence> = {}): SessionCadence {
     title: "Session",
     starts_on: "2026-09-03",
     ends_on: null,
+    skipped_dates: [],
     created_at: "",
     updated_at: "",
     ...over,
   };
 }
 
-function mountEditor(c: SessionCadence | null, proposals: SessionProposal[] = []) {
-  return mount(CadenceEditor, { props: { cadence: c, proposals, today: TODAY }, global: { stubs: { VueDatePicker: true } } });
+function mountEditor(c: SessionCadence | null, sessions: SessionPlanRow[] = []) {
+  return mount(CadenceEditor, { props: { cadence: c, sessions, today: TODAY }, global: { stubs: { VueDatePicker: true } } });
 }
 
 async function openForm(w: ReturnType<typeof mountEditor>) {
@@ -61,8 +63,18 @@ describe("CadenceEditor", () => {
   });
 
   it("leaves a moved evening out of the next three (it is no longer on the rule's date)", () => {
-    const moved = { replaces_date: "2026-11-19" } as SessionProposal;
+    const moved = {
+      id: "s1", number: null, title: null, played_on: null, started_at: null, ended_at: null,
+      scheduled_on: "2026-11-20", scheduled_time: "19:00", duration_minutes: 240, schedule_status: "proposed",
+      replaces_date: "2026-11-19", min_attendance: 1, schedule_note: null,
+    } satisfies SessionPlanRow;
     const w = mountEditor(cadence(), [moved]);
+    expect(w.text()).not.toContain("Nov 19");
+    expect(w.text()).toContain("Nov 26");
+  });
+
+  it("leaves a cancelled (skipped) evening out of the next three", () => {
+    const w = mountEditor(cadence({ skipped_dates: ["2026-11-19"] }));
     expect(w.text()).not.toContain("Nov 19");
     expect(w.text()).toContain("Nov 26");
   });
