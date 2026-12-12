@@ -85,7 +85,7 @@
             <strong>{{ offered.name }}</strong> is set here.<span v-if="morePrepared > 0" class="text-muted-foreground"> +{{ morePrepared }} more</span>
           </p>
           <!-- Keyed, so a sheet left open never starts the fight of the room walked into since. -->
-          <StartFightButton :key="offered.id" :encounter-id="offered.id" :encounter-name="offered.name" size="sm" />
+          <StartFightButton :key="offered.id" :encounter-id="offered.id" :encounter-name="offered.name" :already-live="isEncounterRunning(offered.id)" size="sm" />
           <AppButton variant="ghost" size="sm" label="Not now" @click="notNow" />
         </div>
       </ExploreMap>
@@ -158,6 +158,7 @@ import ExploreRoomCard from "@/components/locations/explore/ExploreRoomCard.vue"
 import LocationMap from "@/components/locations/map/LocationMap.vue";
 import TriggerBeatPrompt from "@/components/locations/run/TriggerBeatPrompt.vue";
 import { useTableShows } from "@/composables/bookNook/useTableShows";
+import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useLocationBattleSurface } from "@/composables/encounters/useEncounterRoom";
 import { usePartySight } from "@/composables/encounters/usePartySight";
 import { usePreparedEncounters } from "@/composables/encounters/usePreparedEncounters";
@@ -345,6 +346,7 @@ const fogMask = computed(() => shownCells(mapMemory.memory.value, sight.value));
 
 // ── A fight set up in the room the party stands in ──────────────────────────
 const { prepared } = usePreparedEncounters(() => campaign.activeCampaignId, currentRoomId);
+const { isEncounterRunning } = useRunningEncounters();
 // "Not now" holds for as long as the party stays in that room.
 const notNowRoomId = ref<string | null>(null);
 watch(currentRoomId, () => {

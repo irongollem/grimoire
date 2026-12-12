@@ -820,16 +820,17 @@ async function runLifecycle(
     if (command.sessionId !== null && !(await deps.isCampaignSession(command.sessionId))) {
       throw new FightCommandError(400, "That session is not one of this campaign's.");
     }
-    if (notStarted) {
-      // Opening the lobby wipes last session's rolls, so the only initiative a fight ever ingests was made for it.
-      // Going live again once combat has started is resuming it, and those rolls are the turn order.
-      for (const c of state.combatants) {
-        if (c.type === "player" && c.party_member_id) {
-          state = applyFightCommand(state, { type: "set_initiative", instanceId: c.instance_id, value: null }, {
-            monsters: loaded.monsters, npcs: loaded.npcs, now: deps.now, rollD20: deps.rollD20, rollD6: deps.rollD6,
-          }).state;
-        }
-      }
+    if (notStarted && members.length > 0) {
+      // Initiative already in the fight was typed or rolled for this fight, so it stays. What the sheets hold now is
+      // last session's: marked as read (and blanked below), so it is never taken for a roll made for this fight.
+      const sheets = new Map((await deps.loadPartyRows(members)).map((r) => [r.id, r.current_initiative]));
+      state = {
+        ...state,
+        combatants: state.combatants.map((c) => {
+          const held = c.type === "player" && c.party_member_id ? sheets.get(c.party_member_id) : undefined;
+          return held === undefined ? c : { ...c, sheet_initiative: held };
+        }),
+      };
     }
     const next = {
       ...writeOf(state, row.applied_command_ids, request.batchId),

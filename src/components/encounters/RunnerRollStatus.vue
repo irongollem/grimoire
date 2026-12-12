@@ -1,7 +1,7 @@
 <template>
   <!-- Which players have rolled their own initiative. Players roll on their phones,
        in the lobby or after round 1 has begun, so the runner has to say who is still
-       out. The DM can still type or roll for anyone in the INIT field beside it. -->
+       out. Only a player who can roll (seated, online, no AI stand-in) is waited for. The DM can still type or roll for anyone in the INIT field beside it. -->
   <span v-if="visible" class="roll-status" :class="rolled ? 'is-rolled' : 'is-waiting'">
     <span class="roll-chip">{{ rolled ? `Rolled ${combatant.initiative}` : "Waiting for roll" }}</span>
     <span v-if="playerName" class="roll-player">{{ playerName }}</span>
@@ -11,6 +11,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { liveState } from "@/composables/encounters/useEncounterLive";
+import { useHeroesWhoRoll } from "@/composables/encounters/useHeroesWhoRoll";
 import { useParty } from "@/composables/party/useParty";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -25,15 +26,17 @@ const live = computed(
   () => liveState.value?.is_running === true && liveState.value.encounter_id === store.encounterId,
 );
 
+const heroesWhoRoll = useHeroesWhoRoll();
+const rolled = computed(() => combatant.initiative !== null);
+
 // The lobby names who has rolled and who has not; once round 1 is on, only who is still out.
 const visible = computed(
   () =>
     live.value &&
     combatant.type === "player" &&
     !!combatant.party_member_id &&
-    (store.round === 0 || combatant.initiative === null),
+    (rolled.value ? store.round === 0 : heroesWhoRoll.value?.has(combatant.party_member_id) === true),
 );
-const rolled = computed(() => combatant.initiative !== null);
 const playerName = computed(
   () => party.value?.find((m) => m.id === combatant.party_member_id)?.player_name ?? null,
 );

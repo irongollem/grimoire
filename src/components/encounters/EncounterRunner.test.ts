@@ -25,6 +25,8 @@ const h = await vi.hoisted(async () => {
     site: vueRef<{ id: string; name: string } | null>(null),
     promptRoll: vi.fn(),
     extras: { value: {} as Record<string, unknown> },
+    members: vueRef<{ user_id: string; role: string; party_member_id: string | null }[] | undefined>([]),
+    online: vueRef<string[]>([]),
   };
 });
 vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
@@ -55,6 +57,10 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({
   useCampaignSession: () => ({ session: ref(null) }),
 }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({ data: h.members }) }));
+vi.mock("@/composables/campaign/useCampaignPresence", () => ({
+  useCampaignPresence: () => ({ isOnline: (id: string) => h.online.value.includes(id) }),
+}));
 // The Play screen's turn card reads the turn's saves; this file is about the runner around it.
 vi.mock("@/composables/encounters/useActionResolution", () => ({ useActionResolution: () => ({ creatureFor: () => ({}), rollConditionSave: vi.fn() }) }));
 vi.mock("@/composables/encounters/useEventSaves", () => ({
@@ -144,6 +150,8 @@ describe("EncounterRunner", () => {
     h.query.value = {};
     h.site.value = null;
     h.isLive.value = false;
+    h.members.value = [{ user_id: "u1", role: "player", party_member_id: "pm-1" }];
+    h.online.value = ["u1"];
     h.loaded.value = true;
     h.liveState.value = null;
     for (const fn of [h.replace, h.push, h.confirm, h.lifecycle, h.ensureSession, h.promptRoll, h.toastError]) fn.mockReset();
@@ -217,6 +225,20 @@ describe("EncounterRunner", () => {
     expect(store.combatants.find((c) => c.instance_id === "p")!.initiative).toBeNull();
     expect(store.combatants.find((c) => c.instance_id === "m")!.initiative).toBe(14);
     expect(h.lifecycle).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: pressed before the members are read, "Players roll" rolled for every hero without saying so.
+  it("asks to try again rather than roll for the heroes before it knows who is at the table", async () => {
+    isMobile.value = false;
+    h.isLive.value = true;
+    h.members.value = undefined;
+    const store = useEncounterRunStore();
+    store.encounterId = "enc1";
+    store.combatants = [hero()];
+    await shiftClickStart(mountRunner());
+    expect(store.started).toBe(false);
+    expect(h.promptRoll).not.toHaveBeenCalled();
+    expect(h.toastError).toHaveBeenCalled();
   });
 
   it("offers no Start fight once combat has begun", () => {
@@ -337,11 +359,6 @@ describe("EncounterRunner", () => {
     beforeEach(() => {
       store().encounterId = "enc1";
       store().combatants = [hero(), { ...combatant("m"), initiative: null }];
-      // The server blanks the heroes' rolls when a lobby goes live.
-      h.lifecycle.mockImplementation(async () => {
-        store().combatants = store().combatants.map((c) => (c.type === "player" ? { ...c, initiative: null } : c));
-        return { effectFailures: [] };
-      });
     });
 
     async function arrive(query: Record<string, string>) {
@@ -360,12 +377,26 @@ describe("EncounterRunner", () => {
       expect(h.replace).toHaveBeenCalledWith({ query: { keep: "x" } });
     });
 
-    // Bug caught: rolling before going live, which the server then blanks.
-    it("rolls for a hero after going live, so the roll survives it", async () => {
-      store().combatants = [hero({ initiative: 3 })];
-      await arrive({ start: "dm", share: "1" });
+    // Bug caught: "Players roll" leaving a hero blank that nobody can roll for, or rolling over one who can.
+    it.each([
+      ["their player is offline", () => (h.online.value = [])],
+      ["no player is seated on them", () => (h.members.value = [])],
+      ["only the DM is seated on them", () => (h.members.value = [{ user_id: "u1", role: "dm", party_member_id: "pm-1" }])],
+    ])("rolls for a hero when players roll but %s", async (_name, arrange) => {
+      arrange();
+      await arrive({ start: "players", share: "1" });
       expect(initiativeOf("p")).toBe(14);
       expect(store().started).toBe(true);
+    });
+
+    it("waits until it knows who is at the table", async () => {
+      h.members.value = undefined;
+      await arrive({ start: "players", share: "1" });
+      expect(store().started).toBe(false);
+      h.members.value = [{ user_id: "u1", role: "player", party_member_id: "pm-1" }];
+      await flushPromises();
+      expect(store().started).toBe(true);
+      expect(initiativeOf("p")).toBeNull();
     });
 
     it("starts an unshared fight without going live, with nobody left blank", async () => {
@@ -384,11 +415,22 @@ describe("EncounterRunner", () => {
       expect(store().started).toBe(true);
     });
 
-    // Bug caught: a reload re-rolling, or going live on, a fight under way.
-    it("leaves a running fight alone, and still drops the query", async () => {
+    // Bug caught: asking to share a fight under way silently did nothing (#1437).
+    it("shares a running unshared fight without rolling or restarting it", async () => {
       store().started = true;
       store().round = 2;
       await arrive({ start: "dm", share: "1" });
+      expect(h.lifecycle).toHaveBeenCalledExactlyOnceWith({ type: "go_live", sessionId: "session-1" });
+      expect(h.promptRoll).not.toHaveBeenCalled();
+      expect(store().round).toBe(2);
+      expect(initiativeOf("p")).toBeNull();
+    });
+
+    // Bug caught: a reload re-rolling, or restarting, a fight under way.
+    it("leaves a running fight alone when nothing is to be shared, and still drops the query", async () => {
+      store().started = true;
+      store().round = 2;
+      await arrive({ start: "dm" });
       expect(h.lifecycle).not.toHaveBeenCalled();
       expect(h.promptRoll).not.toHaveBeenCalled();
       expect(store().round).toBe(2);

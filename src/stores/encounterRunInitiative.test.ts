@@ -46,11 +46,11 @@ describe("runner initiative", () => {
     combatant("c", { party_member_id: undefined, companion_id: "comp-1" }),
   ];
 
-  // Bug caught: "players" rolling for the heroes anyway, or also skipping monsters and companions; "dm" (and the
-  // AI table's bare call) leaving a hero blank.
+  // Bug caught: rolling for a hero whose player will, leaving blank one nobody can roll for, or skipping monsters and
+  // companions; the AI table's bare call leaving a hero blank.
   it.each([
-    ["players", { heroes: "players" as const }, [18, null, 7, 7]],
-    ["dm", { heroes: "dm" as const }, [18, 7, 7, 7]],
+    ["that hero's player rolling", { leaveFor: new Set(["pm-b"]) }, [18, null, 7, 7]],
+    ["only another hero's player rolling", { leaveFor: new Set(["pm-a"]) }, [18, 7, 7, 7]],
     ["no option", undefined, [18, 7, 7, 7]],
   ])("starting combat with %s fills only those blanks and moves to round 1", async (_name, options, expected) => {
     const store = useEncounterRunStore();

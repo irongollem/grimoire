@@ -297,6 +297,7 @@ import RunnerSpawnPanel from "./RunnerSpawnPanel.vue";
 import TurnTimer from "./TurnTimer.vue";
 import StartFightButton from "./StartFightButton.vue";
 import { readStartQuery, type StartPlan } from "@/lib/encounters/startFight";
+import { useHeroesWhoRoll } from "@/composables/encounters/useHeroesWhoRoll";
 
 const store = useEncounterRunStore();
 const router = useRouter();
@@ -497,9 +498,16 @@ function releaseEncounterAudio() {
 
 let starting = false;
 
-/** Start fight: share it if the plan says so, then roll what the DM rolls and begin round 1. */
+const heroesWhoRoll = useHeroesWhoRoll();
+
+/** Start fight: share it if the plan says so, then roll what the DM rolls and begin round 1. A fight already
+ *  begun is only shared. */
 async function startFight(plan: StartPlan) {
-  if (starting || goingLive.value || store.started || store.rollingInitiative) return;
+  if (starting || goingLive.value || store.rollingInitiative || (store.started && !plan.share)) return;
+  if (!store.started && plan.heroes === "players" && heroesWhoRoll.value === undefined) {
+    toast.error("Still checking who is at the table. Try again in a moment.");
+    return;
+  }
   starting = true;
   try {
     if (plan.share) {
@@ -507,12 +515,13 @@ async function startFight(plan: StartPlan) {
         toast.error("Still checking whether this fight is live. Try again in a moment.");
         return;
       }
-      // Never twice: go_live on a live lobby blanks what the players have rolled.
+      // Never twice: go_live on a live lobby blanks the rolls on the players' sheets.
       if (!isLive.value && !(await goLive())) return;
       // The wait may have outlasted this fight in the store.
       if (store.encounterId !== mountedFor) return;
     }
-    await store.startCombat({ heroes: plan.heroes });
+    if (store.started) return;
+    await store.startCombat({ leaveFor: plan.heroes === "players" ? heroesWhoRoll.value : undefined });
     if (store.encounterId === mountedFor) requestEncounterAudio();
   } finally {
     starting = false;
@@ -542,7 +551,7 @@ async function goLive(): Promise<boolean> {
       // Combat runs *inside* a session, so going live starts one if the DM has not (unnumbered; the DM can
       // number it from the log). `session_id` is that `campaign_sessions` row, which is what makes "what did we
       // play on Thursday" answerable from one column. See #758. The server stops the campaign's other live
-      // fight and, in the lobby, blanks last session's rolls so the only initiative a fight ever takes was made for it.
+      // fight and, in the lobby, blanks last session's rolls on the sheets; what the fight itself holds stays.
       const session = await ensureCampaignSession(campaignId);
       await fight.lifecycle({ type: "go_live", sessionId: session.id });
       // Going live starts the session when there isn't one, because a DM hitting
@@ -646,14 +655,14 @@ onUnmounted(() => {
   releaseEncounterAudio();
 });
 
-// Start fight pressed elsewhere arrives as ?start= (#1437): run it once the live row and the party are read (the
-// DM's roll for a hero reads their sheet). The query goes first, so neither a reload nor a slow dice prompt leaves
+// Start fight pressed elsewhere arrives as ?start= (#1437): run it once the live row, the party (the DM's roll for
+// a hero reads their sheet) and who is at the table are read. The query goes first, so neither a reload nor a slow dice prompt leaves
 // it behind. Declared after what it uses, since an immediate watch runs at once.
 let startIntentHandled = false;
 watch(
-  [() => route.query.start, liveRowRead, () => partyMembers.value !== undefined],
-  async ([intent, liveRead, partyRead]) => {
-    if (intent === undefined || !liveRead || !partyRead || startIntentHandled) return;
+  [() => route.query.start, liveRowRead, () => heroesWhoRoll.value !== undefined],
+  async ([intent, liveRead, tableRead]) => {
+    if (intent === undefined || !liveRead || !tableRead || startIntentHandled) return;
     startIntentHandled = true;
     const plan = readStartQuery(route.query);
     const rest = { ...route.query };

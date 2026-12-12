@@ -6,8 +6,18 @@ import type { RunCombatant } from "@/types/encounter.types";
 
 const h = await vi.hoisted(async () => {
   const { ref } = await import("vue");
-  return { liveState: ref<{ encounter_id: string; is_running: boolean } | null>(null) };
+  return {
+    liveState: ref<{ encounter_id: string; is_running: boolean } | null>(null),
+    online: ref<string[]>([]),
+    members: ref([{ user_id: "u1", role: "player", party_member_id: "pm-1" }]),
+    party: ref<{ id: string; ai_speaks?: boolean; ai_stands_in?: boolean }[]>([]),
+  };
 });
+vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({ data: h.members }) }));
+vi.mock("@/composables/campaign/useCampaignPresence", () => ({
+  useCampaignPresence: () => ({ isOnline: (id: string) => h.online.value.includes(id) }),
+}));
+vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: h.party }) }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({ liveState: h.liveState }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: { value: [] } }) }));
 
@@ -26,11 +36,25 @@ describe("RunnerRollStatus after round 1 has begun", () => {
     store.encounterId = "enc1";
     store.round = 2;
     h.liveState.value = { encounter_id: "enc1", is_running: true };
+    h.online.value = ["u1"];
+    h.party.value = [{ id: "pm-1" }];
   });
 
   // #1437: round 1 starts without the players' rolls, so the runner still has to say who is out.
   it("still says a hero with no initiative is awaited", () => {
     expect(mount(RunnerRollStatus, { props: { combatant: hero(null) } }).text()).toBe("Waiting for roll");
+  });
+
+  // #1437: "Waiting for roll" for a player who is not there, whose hero the app rolls for.
+  it.each([
+    ["whose player is offline", () => (h.online.value = [])],
+    ["the AI stands in for", () => (h.party.value = [{ id: "pm-1", ai_speaks: true, ai_stands_in: true }])],
+    ["nobody is seated on", () => (h.members.value = [])],
+  ])("waits for no roll from a hero %s", (_name, arrange) => {
+    const seated = h.members.value;
+    arrange();
+    expect(mount(RunnerRollStatus, { props: { combatant: hero(null) } }).text()).toBe("");
+    h.members.value = seated;
   });
 
   it("says nothing about a hero who has rolled, or in a fight no player can see", () => {

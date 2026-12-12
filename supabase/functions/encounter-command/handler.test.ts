@@ -783,18 +783,38 @@ describe("fight lifecycle", () => {
     expect(h.saved[0]).toMatchObject({ started_at: null, session_id: null, magical_darkness: [] });
   });
 
-  it("fails if go_live does not show the fight, does not stop the campaign's other live fight, or clears no rolls before combat", async () => {
+  it("fails if go_live does not show the fight, does not stop the campaign's other live fight, or clears no sheet rolls before combat", async () => {
     const h = harness(opened({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), combatant("goblin", { initiative: 5 })] }));
     h.others = { "enc-other": true, "enc-idle": false };
     const result = await runBatch(batch("g1", { type: "go_live", sessionId: "sess-1" }), h.deps);
     expect(result).toMatchObject({ is_running: true, ended_at: null });
     expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T20:00:00.000Z" });
     expect(h.others).toEqual({ "enc-other": false, "enc-idle": false });
-    // Round 0: the player's roll from the last session is blanked, on the fight and on their sheet; the goblin's stays.
-    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([null, 5]);
+    // Round 0: the sheet's roll is blanked. What the fight holds was typed or rolled for this fight, and stays.
+    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 5]);
     expect(h.persisted).toEqual([{ id: "pm-nessa", patch: { current_initiative: null } }]);
     // The fight's own row first, the other tables after.
     expect(h.log).toEqual(["save", "persist", "stop_others"]);
+  });
+
+  // #1437: going live once blanked the fight's own initiative too, losing what the DM had typed.
+  it("fails if a sheet's last-session roll is taken after go_live, even when blanking the sheet failed", async () => {
+    const sheet = (id: string): PartyIngestRow => ({
+      id, current_hp: 20, temp_hp: 0, current_initiative: 3, conditions: [], concentration: null,
+      wildshape_state: null, death_save_successes: 0, death_save_failures: 0,
+    });
+    const party = [sheet("pm-nessa"), sheet("pm-brug")];
+    const h = harness(opened({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), pc("brug", { hp: 20, max_hp: 20, initiative: null as unknown as number })] }), { party });
+    h.deps.persistPartyMember = async () => {
+      throw new Error("down");
+    };
+    await runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps);
+    await runBatch(batch("s1", { type: "sync_party" }), h.deps);
+    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, null]);
+    // A roll made now is news, and is taken.
+    party[1]!.current_initiative = 18;
+    await runBatch(batch("s2", { type: "sync_party" }), h.deps);
+    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 18]);
   });
 
   it("fails if go_live in round 2 wipes the rolls that are the turn order", async () => {

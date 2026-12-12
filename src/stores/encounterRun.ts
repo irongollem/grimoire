@@ -14,7 +14,6 @@ import type { AppliedCondition } from "@/types/condition.types";
 import { holdsConcentration, type ConditionEndReason } from "@/rules/conditionDurations";
 import type { ActionLimit, EncounterTurnEvent } from "@/rules/encounterTurn";
 import { rollInitiativeValue, adoptedStatsFor } from "@/rules/encounterCombatLogic";
-import type { StartFightPref } from "@/lib/encounters/startFight";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
 import type { FightDeps } from "@/rules/fight/fightEvents";
@@ -308,8 +307,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   }
 
   /** Re-roll everyone's initiative silently (auto d20 — never a physical-dice
-   *  prompt, since this fires once per round) and hand the turn to the top of
-   *  the freshly-sorted order. */
+   *  prompt, since this fires once per round) and hand the turn to the highest
+   *  in the new order who has not acted this round. */
   function reshuffleInitiative() {
     dispatch({ type: "reshuffle_initiative" });
   }
@@ -334,10 +333,10 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     }
   }
 
-  /** Fills in who has no initiative yet; with "players" rolling, the player characters stay blank for them.
+  /** Fills in who has no initiative yet; the player characters in `leaveFor` stay blank for their players to roll.
    *  Never overwrites a value that is there. Sequential, because physical-dice mode prompts the DM once per
    *  combatant; cancelling a prompt leaves the rest blank. */
-  async function rollBlanks(heroes: StartFightPref["heroes"]): Promise<void> {
+  async function rollBlanks(leaveFor: ReadonlySet<string>): Promise<void> {
     if (rollingInitiative.value) return;
     rollingInitiative.value = true;
     const fight = encounterId.value;
@@ -345,7 +344,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
       // Each rolled value is a command, which replaces `combatants.value` with a new array; this loop keeps walking the old one.
       for (const c of combatants.value) {
         if (c.initiative !== null) continue;
-        if (heroes === "players" && c.type === "player" && c.party_member_id) continue;
+        if (c.type === "player" && c.party_member_id && leaveFor.has(c.party_member_id)) continue;
         const rolled = await rollOneInitiative(c);
         // A prompt can be answered after another fight took over the store.
         if (rolled === null || encounterId.value !== fight) return;
@@ -369,10 +368,10 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     return new Set([...byTotal.values()].filter((ids) => ids.length > 1).flat());
   });
 
-  /** Round 1. `heroes: "players"` leaves their blanks for them: a roll made later slots into the order. */
-  async function startCombat({ heroes = "dm" }: { heroes?: StartFightPref["heroes"] } = {}) {
+  /** Round 1. `leaveFor` (party member ids) stay blank: a roll their player makes later slots into the order. */
+  async function startCombat({ leaveFor = new Set<string>() }: { leaveFor?: ReadonlySet<string> } = {}) {
     const fight = encounterId.value;
-    if (!started.value) await rollBlanks(heroes);
+    if (!started.value) await rollBlanks(leaveFor);
     if (encounterId.value !== fight) return;
     // Combat starts even if the DM cancelled a manual-entry prompt: anyone left
     // without a value sorts to the end of the order and can be typed in there.

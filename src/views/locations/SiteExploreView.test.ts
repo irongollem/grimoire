@@ -25,6 +25,7 @@ const h = await vi.hoisted(async () => {
     doors: vueRef<unknown[]>([]),
     prepared: vueRef<{ id: string; name: string }[]>([]),
     remember: vi.fn(),
+    running: new Set<string>(),
     rememberArgs: [] as unknown[],
     memory: vueRef<Set<string>>(new Set()),
     mapDoors: vueRef<{ id: string; open: boolean }[]>([]),
@@ -60,6 +61,9 @@ vi.mock("@/composables/locations/useLocationState", () => ({
 vi.mock("@/composables/locations/useSiteDoors", () => ({ useSiteDoors: () => ({ data: h.doors }) }));
 vi.mock("@/composables/locations/useMoveParty", () => ({ useMoveParty: () => ({ moveParty: h.moveParty }) }));
 vi.mock("@/composables/locations/useExploreParty", () => ({ useExploreParty: () => ({ tokens: h.tokens, place: h.place, seatAt: h.seatAt }), usePartyTokenSizes: () => () => null }));
+vi.mock("@/composables/encounters/useEncounterLive", () => ({
+  useRunningEncounters: () => ({ isEncounterRunning: (id: string) => h.running.has(id) }),
+}));
 vi.mock("@/composables/encounters/useStartFight", () => ({ useStartFight: () => ({ startFightAt: h.startFightAt, starting: ref(false) }) }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null) }) }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
@@ -155,6 +159,7 @@ describe("SiteExploreView", () => {
     // The lead token stands at x=4, y=0: the crypt's first cell (region cell 14,20 less the origin 10,20).
     h.tokens.value = [stand("a", 4), stand("b", 5)];
     h.prepared.value = [];
+    h.running.clear();
     h.doors.value = [];
     h.memory.value = new Set();
     h.mapDoors.value = [];
@@ -218,6 +223,18 @@ describe("SiteExploreView", () => {
     const w = mountView("crypt");
     await flushPromises();
     expect(w.get("[data-testid='explore-encounter-slip']").text()).toContain("Ghouls is set here.");
+    const slip = w.get("[data-testid='explore-encounter-slip']");
+    await slip.findAll("button").find((b) => b.text() === "Start fight")!.trigger("click", { shiftKey: true });
+    await flushPromises();
+    expect(h.push).toHaveBeenCalledExactlyOnceWith({ path: "/encounters/e1/run", query: { start: "players", share: "1" } });
+  });
+
+  // #1437: a lobby already live is shared, session or not; a slip that did not know started it unshared.
+  it("starts a lobby that is already live as a shared fight", async () => {
+    h.prepared.value = [{ id: "e1", name: "Ghouls" }];
+    h.running.add("e1");
+    const w = mountView("crypt");
+    await flushPromises();
     const slip = w.get("[data-testid='explore-encounter-slip']");
     await slip.findAll("button").find((b) => b.text() === "Start fight")!.trigger("click", { shiftKey: true });
     await flushPromises();
