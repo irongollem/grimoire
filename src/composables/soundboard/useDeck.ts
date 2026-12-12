@@ -39,6 +39,7 @@ import {
   steppedPageIndex,
   takeoverLanes,
   takeVariation,
+  mixDiffers,
   VOLUME_MATCH,
   velocityGain,
   type VelocityCurve,
@@ -75,6 +76,11 @@ export interface DeckController {
   locked: ComputedRef<boolean>;
   /** What the pad sounds like right now (mix volume and effect), or null while it is not running. */
   liveMix(padId: string): { volume: number; effect: AudioEffectPreset } | null;
+  /**
+   * Whether the pad's live mix differs from what it is saved with: the same comparison its dot makes, against the
+   * level being dragged or kept when there is one, so the mix's Keep and the pad's dot can never disagree.
+   */
+  padMixDiffers(padId: string): boolean;
   /**
    * Push values to what the pad is playing now. Writes nothing to the pad: the quick editor calls it beside its
    * autosave, so a sheet edit while the pad plays moves what is heard and what is saved together.
@@ -580,6 +586,11 @@ export function createDeck(): DeckController {
     return info ? liveMixOf(info) : null;
   }
 
+  function padMixDiffers(padId: string): boolean {
+    const info = resolved.value.get(padId);
+    return info ? mixDiffers({ volume: volumeOf(info.pad), effect: info.pad.effect }, liveMixOf(info)) : false;
+  }
+
   function keepMix(padId: string) {
     const info = resolved.value.get(padId);
     if (!info) return;
@@ -805,6 +816,7 @@ export function createDeck(): DeckController {
     activePageId: computed(() => (activePage.value ? activePage.value.id : null)),
     locked,
     liveMix,
+    padMixDiffers,
     applyPadMix,
     keepMix,
   };

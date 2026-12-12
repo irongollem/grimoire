@@ -43,9 +43,9 @@ interface FakePad {
   category: "music" | "ambient" | "effects";
 }
 const pads = ref(new Map<string, FakePad>());
-const liveMixes: Record<string, { volume: number; effect: string } | null> = {};
+const differs = new Set<string>();
 const deck = {
-  liveMix: (id: string) => (id in liveMixes ? liveMixes[id] : null),
+  padMixDiffers: (id: string) => differs.has(id),
   keepMix: vi.fn(),
   dispatch: vi.fn(),
 };
@@ -97,7 +97,7 @@ beforeEach(() => {
   store.soundEffects = {};
   pads.value = new Map();
   sceneTracks.value = undefined;
-  for (const key of Object.keys(liveMixes)) delete liveMixes[key];
+  differs.clear();
   vi.clearAllMocks();
 });
 
@@ -164,12 +164,13 @@ describe("useNowPlayingMix rows", () => {
 });
 
 describe("useNowPlayingMix Keep", () => {
-  it("offers Keep only when the live value differs from the pad's saved one", () => {
+  // Fails if the row made its own comparison: it read the pad's saved volume and missed a level being dragged or
+  // kept, so the row went on offering Keep after the pad's dot had cleared.
+  it("offers Keep exactly when the pad's dot shows", () => {
     store.playbackStates = { s1: { isPlaying: true, volume: 0.5 } };
     pads.value = new Map([["pad1", soundPad("pad1", "s1", 1, null)]]);
-    liveMixes.pad1 = { volume: 1, effect: "none" };
     expect(useNowPlayingMix().rows.value[0].keep).toBeNull();
-    liveMixes.pad1 = { volume: 0.5, effect: "none" };
+    differs.add("pad1");
     const keep = useNowPlayingMix().rows.value[0].keep;
     expect(keep).not.toBeNull();
     keep?.();

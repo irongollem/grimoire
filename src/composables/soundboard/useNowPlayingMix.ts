@@ -14,7 +14,7 @@ import {
   type PlaylistTrackInput,
 } from "@/composables/soundboard/useSoundboardPlaylists";
 import { useToast } from "@/composables/useToast";
-import { effectiveLaunchMode, effectiveLoop, mixDiffers, modeWordOf } from "@/lib/audio/deck/deckModel";
+import { effectiveLaunchMode, effectiveLoop, modeWordOf } from "@/lib/audio/deck/deckModel";
 import { padHueOf, type PadHue } from "@/lib/audio/soundCategories";
 import type { AudioEffectPreset, PlaylistTrackWithSound, Sound, SoundCategory } from "@/types/sound.types";
 
@@ -106,11 +106,9 @@ export function useNowPlayingMix(): NowPlayingMix {
     return null;
   }
 
-  /** Keep only when the live value differs from what the pad saved; one comparison, the controller's. */
+  /** Keep only when the live value differs from what the pad saved; one comparison, the controller's (the pad's dot). */
   function keepFor(info: DeckPadInfo | null): (() => void) | null {
-    if (info === null) return null;
-    const live = deck.liveMix(info.pad.id);
-    if (!mixDiffers({ volume: info.pad.volume, effect: info.pad.effect }, live)) return null;
+    if (info === null || !deck.padMixDiffers(info.pad.id)) return null;
     return () => deck.keepMix(info.pad.id);
   }
 

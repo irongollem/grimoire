@@ -1521,6 +1521,18 @@ describe("live mix against saved", () => {
     expect(cell(deck).mixDiffers).toBe(false);
   });
 
+  // Fails if padMixDiffers compared the saved volume instead of the pending one: the mix row kept offering Keep
+  // between the press of Keep (or a drag) and the read-back, while the pad's dot had already cleared.
+  it("padMixDiffers agrees with the pad's dot while a Keep is on its way", () => {
+    const deck = boot({ pads: [pad("a")] });
+    live(0.5);
+    expect(deck.padMixDiffers("a")).toBe(true);
+    deck.dispatch({ type: "keepMix", padId: "a" });
+    expect(cell(deck).mixDiffers).toBe(false);
+    expect(deck.padMixDiffers("a")).toBe(false);
+    expect(deck.padMixDiffers("nope")).toBe(false);
+  });
+
   it("keepMix on a silent pad writes nothing", () => {
     const deck = boot({ pads: [pad("a")] });
     deck.dispatch({ type: "keepMix", padId: "a" });
