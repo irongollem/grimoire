@@ -57,9 +57,14 @@ describe("SessionsWidget start label", () => {
     expect(startButton(mountWidget())).toBe("Start The Heist");
   });
 
-  // Bug: a merely proposed date taking over the button before the DM confirmed it.
-  it("offers the next numbered session when nothing is settled for tonight", () => {
+  // Bug (#1437 review): a plan scheduled with the default Propose never named the button, so Start made a second
+  // record beside it. Starting a proposed evening confirms it.
+  it("names a proposed evening when it is the only plan", () => {
     rows.value = [...rows.value, row("maybe", { title: "The Heist", scheduled_on: "2026-12-12", schedule_status: "proposed" })];
+    expect(startButton(mountWidget())).toBe("Start The Heist");
+  });
+
+  it("offers the next numbered session when nothing is planned", () => {
     expect(startButton(mountWidget())).toBe("Start session 7");
   });
 });

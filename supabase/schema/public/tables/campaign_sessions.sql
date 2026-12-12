@@ -118,7 +118,7 @@ ALTER TABLE public.campaign_sessions ENABLE ROW LEVEL SECURITY;
 --
 -- Name: campaign_sessions campaign_sessions_delete; Type: POLICY; Schema: public; Owner: -
 --
-CREATE POLICY campaign_sessions_delete ON public.campaign_sessions FOR DELETE USING ((((( SELECT auth.uid() AS uid) = user_id) AND private.is_campaign_dm(campaign_id)) OR private.is_campaign_owner(campaign_id)));
+CREATE POLICY campaign_sessions_delete ON public.campaign_sessions FOR DELETE USING ((((( SELECT auth.uid() AS uid) = user_id) AND private.is_campaign_dm(campaign_id)) OR private.is_campaign_owner(campaign_id) OR (private.is_campaign_dm(campaign_id) AND (started_at IS NULL) AND (played_on IS NULL))));
 
 --
 -- Name: campaign_sessions campaign_sessions_insert; Type: POLICY; Schema: public; Owner: -

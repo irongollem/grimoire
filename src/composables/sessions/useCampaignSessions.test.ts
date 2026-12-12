@@ -14,6 +14,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignI
 import {
   useAllCampaignSessions,
   useCampaignSessions,
+  useDeleteCampaignSession,
   useMarkSessionPlayed,
   useScheduleSession,
   useSessionPlans,
@@ -84,5 +85,17 @@ describe("useMarkSessionPlayed", () => {
 
   it("refuses a session that has no plan to take a day from", async () => {
     await expect(run(useMarkSessionPlayed).mutateAsync({ id: "played", scheduled_on: null })).rejects.toThrow();
+  });
+});
+
+describe("useDeleteCampaignSession", () => {
+  it("removes the row", async () => {
+    await run(useDeleteCampaignSession).mutateAsync("later");
+    expect(fake.rows("campaign_sessions").map((r) => r.id)).not.toContain("later");
+  });
+
+  // Bug (#1437 review): a delete RLS refused came back as success with no row gone, so a cancel looked done.
+  it("fails when nothing was deleted", async () => {
+    await expect(run(useDeleteCampaignSession).mutateAsync("someone-elses")).rejects.toThrow(/could not be removed/);
   });
 });

@@ -17,7 +17,6 @@ import {
   rsvpTally,
   scheduledEvenings,
   sessionTimeRange,
-  todaysScheduledSession,
 } from "./sessionSchedule";
 
 const p = (id: string, scheduled_on: string, schedule_status: SessionPlanRow["schedule_status"] = "confirmed", replaces_date: string | null = null) =>
@@ -102,9 +101,6 @@ describe("scheduledEvenings", () => {
         ["2026-11-26", true],
         ["2026-12-03", false],
       ]);
-    });
-    it("is not today's settled evening", () => {
-      expect(todaysScheduledSession(skipping, [], "2026-11-19")).toBeNull();
     });
   });
 });

@@ -25,8 +25,8 @@ const row = (id: string, patch: Partial<CampaignSession> = {}) =>
 const played = (id: string, number: number) => row(id, { number, played_on: "2026-12-03" });
 
 const AppModal = { template: "<div><slot /></div>" };
-const mountDialog = () =>
-  mount(SessionStartDialog, { props: { open: true }, global: { stubs: { AppModal, ModalHeader: true } } });
+const mountDialog = (props: { preselect?: string } = {}) =>
+  mount(SessionStartDialog, { props: { open: true, ...props }, global: { stubs: { AppModal, ModalHeader: true } } });
 const start = (w: ReturnType<typeof mountDialog>) => w.findAll("button").filter((b) => b.text().startsWith("Start")).at(-1)!.trigger("click");
 
 describe("SessionStartDialog", () => {
@@ -74,5 +74,37 @@ describe("SessionStartDialog", () => {
     expect((w.get("#session-start-title").element as HTMLInputElement).value).toBe("");
     await start(w);
     expect(w.emitted("confirm")![0][0]).toEqual({ number: 8, title: null });
+  });
+
+  // Bug (#1437 review): a plan row's own Start opened on whatever the default was, not on the row it sat on.
+  it("opens on the row whose Start was pressed", async () => {
+    rows.value = [
+      played("p", 6),
+      row("heist", { number: 7, title: "The Heist", scheduled_on: "2026-12-10", schedule_status: "confirmed" }),
+      row("market", { number: 8, title: "Market day", scheduled_on: "2026-12-12", schedule_status: "proposed" }),
+    ];
+    const w = mountDialog({ preselect: "market" });
+    expect((w.get("#session-start-title").element as HTMLInputElement).value).toBe("Market day");
+    await start(w);
+    expect(w.emitted("confirm")![0][0]).toEqual({ number: 8, title: "Market day", sessionId: "market" });
+  });
+
+  // Bug (#1437 review): rows arriving while the dialog was open re-applied the default over the DM's typing.
+  it("keeps an edit made mid-open when the default changes under it", async () => {
+    rows.value = [played("p", 6)];
+    const w = mountDialog();
+    await w.get("#session-start-title").setValue("Into the Mire");
+    rows.value = [played("p", 6), row("heist", { number: 7, title: "The Heist", scheduled_on: "2026-12-10", schedule_status: "confirmed" })];
+    await w.vm.$nextTick();
+    expect((w.get("#session-start-title").element as HTMLInputElement).value).toBe("Into the Mire");
+  });
+
+  // The positive side of the same guard: an untouched dialog does follow rows that arrive late.
+  it("follows a late default while nothing was touched", async () => {
+    rows.value = [played("p", 6)];
+    const w = mountDialog();
+    rows.value = [played("p", 6), row("heist", { number: 7, title: "The Heist", scheduled_on: "2026-12-10", schedule_status: "confirmed" })];
+    await w.vm.$nextTick();
+    expect((w.get("#session-start-title").element as HTMLInputElement).value).toBe("The Heist");
   });
 });

@@ -122,9 +122,12 @@ const planOf = (p: Row): Plan => ({
 /**
  * An older file's `session_proposals`, folded the way migration 20261212142053 folded the stored rows. A linked
  * proposal that was not cancelled lays its plan on its session (a "proposed" one is "confirmed": it was started).
- * An unlinked one that was not cancelled and is still ahead becomes a planned session keeping the proposal's id.
- * A cancelled regular evening still ahead becomes a skipped date of the rhythm, and so does one moved to a day that passed. Anything else is dropped: a past
- * plan is nearly always an evening already in the log, and a cancelled one-off is no session.
+ * A past unlinked one lays its plan on the one held session played that day (its start's UTC date, or that date
+ * twelve hours earlier for an evening west of UTC, else `played_on`), when there is exactly one and no other
+ * proposal claimed it. An unlinked one still ahead becomes a planned session keeping the proposal's id.
+ * A cancelled regular evening still ahead becomes a skipped date of the rhythm, and so does any other evening a
+ * proposal moved away that no restored session stands for. Anything else is dropped: a past plan with no session
+ * that day, or several, has no record it can safely join, and a cancelled one-off is no session.
  */
 function foldProposals(backup: SessionSource, idMap: IdMap, today: string): Folded {
   const proposals = backup.session_proposals ?? [];
@@ -137,37 +140,64 @@ function foldProposals(backup: SessionSource, idMap: IdMap, today: string): Fold
 
   const newest = (a: Row, b: Row) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")) || String(a.id).localeCompare(String(b.id));
   const titleOf = (p: Row): string | null => (typeof p.title === "string" && p.title !== "Session" && p.title !== rhythmTitle ? p.title : null);
+  const lay = (p: Row, sessionId: string) => {
+    targets.set(p.id as string, sessionId);
+    // The newest proposal of a session wins (a merge can leave two); sorted newest first, so keep the first.
+    if (!plans.has(sessionId)) {
+      plans.set(sessionId, {
+        plan: { ...planOf(p), schedule_status: p.status === "proposed" ? "confirmed" : p.status },
+        title: titleOf(p),
+      });
+    }
+  };
 
-  for (const p of [...proposals].sort(newest)) {
-    if (p.status === "cancelled") {
-      if (typeof p.replaces_date === "string" && p.replaces_date >= today) skipped.push(p.replaces_date);
+  // The held sessions of each day, for a past plan that was never linked to the one it became.
+  const heldOn = new Map<string, Set<string>>();
+  for (const s of backup.campaign_sessions ?? []) {
+    for (const day of heldDays(s)) heldOn.set(day, (heldOn.get(day) ?? new Set()).add(s.id as string));
+  }
+
+  const kept = [...proposals].sort(newest).filter((p) => p.status !== "cancelled");
+  // Linked plans first, so a past unlinked one never takes a session its own plan already names.
+  for (const p of kept) if (p.session_id) lay(p, p.session_id as string);
+  for (const p of kept) {
+    if (p.session_id || typeof p.proposed_date !== "string") continue;
+    if (p.proposed_date < today) {
+      const held = [...(heldOn.get(p.proposed_date) ?? [])];
+      if (held.length === 1 && !plans.has(held[0])) lay(p, held[0]);
       continue;
     }
-    const sessionId = p.session_id as string | null | undefined;
-    if (sessionId) {
-      targets.set(p.id as string, sessionId);
-      // The newest proposal of a session wins (a merge can leave two); sorted newest first, so keep the first.
-      if (!plans.has(sessionId)) {
-        plans.set(sessionId, {
-          plan: { ...planOf(p), schedule_status: p.status === "proposed" ? "confirmed" : p.status },
-          title: titleOf(p),
-        });
-      }
-    } else if (typeof p.proposed_date === "string" && p.proposed_date < today) {
-      // A regular evening moved to a day that has passed: the evening it replaced is still gone.
-      if (typeof p.replaces_date === "string" && p.replaces_date >= today) skipped.push(p.replaces_date);
-    } else if (typeof p.proposed_date === "string") {
-      targets.set(p.id as string, p.id as string);
-      planned.push({
-        id: r(p.id, idMap),
-        title: titleOf(p),
-        ...planOf(p),
-        schedule_status: p.status,
-        created_at: p.created_at,
-      });
+    targets.set(p.id as string, p.id as string);
+    planned.push({
+      id: r(p.id, idMap),
+      title: titleOf(p),
+      ...planOf(p),
+      schedule_status: p.status,
+      created_at: p.created_at,
+    });
+  }
+  // An evening a proposal moved away stays gone unless a restored session now stands for it: a cancelled one, a
+  // move to a day that passed and joined nothing, the losing one of two proposals on one merged session.
+  const standing = new Set(
+    [...[...plans.values()].map((x) => x.plan.replaces_date), ...planned.map((x) => x.replaces_date)].filter((d) => typeof d === "string"),
+  );
+  for (const p of proposals) {
+    if (typeof p.replaces_date === "string" && p.replaces_date >= today && (p.status === "cancelled" || !standing.has(p.replaces_date))) {
+      skipped.push(p.replaces_date);
     }
   }
   return { plans, planned, skipped, targets };
+}
+
+/** The days a held session counts as played on: its start's UTC date and, for an evening west of UTC, the day before. */
+function heldDays(s: Row): string[] {
+  if (typeof s.started_at === "string") {
+    const start = new Date(s.started_at);
+    if (!Number.isNaN(start.getTime())) {
+      return [...new Set([start.toISOString().slice(0, 10), new Date(start.getTime() - 12 * 3_600_000).toISOString().slice(0, 10)])];
+    }
+  }
+  return typeof s.played_on === "string" ? [s.played_on] : [];
 }
 
 /** The rhythm's own skipped dates plus the cancelled evenings an older file carried, sorted and without repeats. */

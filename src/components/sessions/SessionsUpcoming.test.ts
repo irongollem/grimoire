@@ -131,32 +131,36 @@ beforeEach(() => {
 });
 
 describe("Start on the timeline", () => {
-  // Fails if every confirmed row offers Start: two rows would both look like "the" evening.
-  it("is offered on the one evening Start would begin, not on the others", () => {
+  // Bug (#1437 review): only the default evening had Start, so a DM who wanted Saturday's plan, or a proposed one,
+  // had no way to start it as that record.
+  it("is offered on every plan row, proposed ones too, but not on a regular evening days away", () => {
     state.rows = [
       plan({ id: "wed", scheduled_on: "2026-11-18", title: "Wednesday" }),
-      plan({ id: "sat", scheduled_on: "2026-11-21", title: "Saturday" }),
+      plan({ id: "sat", scheduled_on: "2026-11-21", title: "Saturday", schedule_status: "proposed" }),
     ];
     const w = mountUpcoming();
-    const rows = w.findAllComponents(SessionPlanRow);
-    expect(rows.map((r) => [r.props("session").id, r.props("canStart")])).toEqual([
+    expect(w.findAllComponents(SessionPlanRow).map((r) => [r.props("session").id, r.props("canStart")])).toEqual([
       ["wed", true],
-      ["sat", false],
+      ["sat", true],
     ]);
-    expect(w.findAll("button").filter((b) => b.text() === "Start")).toHaveLength(1);
     expect(w.findAllComponents(RegularEveningRow).every((r) => r.props("canStart") === false)).toBe(true);
   });
 
-  it("is not offered on a proposed evening: that one is only asked about", () => {
-    state.rows = [plan({ id: "maybe", schedule_status: "proposed", scheduled_on: "2026-11-18" })];
+  // Bug (#1437 review): a row's Start opened the dialog on the default, not on the row it was pressed on.
+  it("opens the dialog on the row whose Start was pressed", async () => {
+    state.rows = [plan({ id: "wed", scheduled_on: "2026-11-18" }), plan({ id: "sat", scheduled_on: "2026-11-21" })];
     const w = mountUpcoming();
-    expect(w.findComponent(SessionPlanRow).props("canStart")).toBe(false);
+    w.findAllComponents(SessionPlanRow)[1].vm.$emit("start");
+    await flushPromises();
+    const dialog = w.findComponent({ name: "SessionStartDialog" });
+    expect(dialog.props("open")).toBe(true);
+    expect(dialog.props("preselect")).toBe("sat");
   });
 });
 
 describe("cancelling a planned session", () => {
   // Fails if the evening a moved session replaced is not skipped: deleting the row alone would bring it back as a regular evening.
-  it("cancelling one that stands in for a regular evening skips that evening, then deletes the row", async () => {
+  it("cancelling one that stands in for a regular evening deletes the row, then skips that evening", async () => {
     state.rows = [plan({ id: "moved", schedule_status: "proposed", scheduled_on: "2026-11-20", replaces_date: "2026-11-19" })];
     m.confirm.mockResolvedValue(true);
     const w = mountUpcoming();
@@ -164,7 +168,17 @@ describe("cancelling a planned session", () => {
     await flushPromises();
     expect(m.skip).toHaveBeenCalledWith({ cadence, date: "2026-11-19", skipped: true });
     expect(m.remove).toHaveBeenCalledWith("moved");
-    expect(m.calls).toEqual(["skip", "remove"]);
+    expect(m.calls).toEqual(["remove", "skip"]);
+  });
+
+  // Bug (#1437 review): the skip ran first, so a refused delete left the session standing and its evening skipped.
+  it("a refused delete skips nothing", async () => {
+    state.rows = [plan({ id: "moved", scheduled_on: "2026-11-20", replaces_date: "2026-11-19" })];
+    m.confirm.mockResolvedValue(true);
+    m.remove.mockRejectedValue(new Error("That session could not be removed."));
+    mountUpcoming().findComponent(SessionPlanRow).vm.$emit("cancel");
+    await flushPromises();
+    expect(m.skip).not.toHaveBeenCalled();
   });
 
   it("a one-off is only deleted", async () => {

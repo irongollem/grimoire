@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(69);
+select plan(74);
 
 -- The session log (#985, 20261006072708 + 20261006072853). A session is a row
 -- in a log: a DM-given number that is a label (repeats allowed), an optional
@@ -25,7 +25,8 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, r
 values
   ('98500000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
   ('98500000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-player@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
-  ('98500000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-outsider@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+  ('98500000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-outsider@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('98500000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-codm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 
 insert into public.campaigns (id, user_id, name, game_system)
 values ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000001', 'Logged', 'dnd5e-2014');
@@ -35,7 +36,8 @@ values ('98500000-0000-4000-8000-000000000030', '98500000-0000-4000-8000-0000000
 
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
   ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000001', 'dm', 'DM', null),
-  ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000002', 'player', 'Player', '98500000-0000-4000-8000-000000000030')
+  ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000002', 'player', 'Player', '98500000-0000-4000-8000-000000000030'),
+  ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000004', 'dm', 'Co-DM', null)
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 insert into public.quests (id, user_id, campaign_id, title) values
@@ -325,6 +327,40 @@ select is((select session_id from public.notes where id = '98500000-0000-4000-80
   'deleting a session keeps its note, unlinked');
 select is((select count(*)::integer from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'), 1,
   'and what the party learned stays learned');
+
+-- ── Cancelling as a co-DM (#1437 review) ─────────────────────────────────────
+-- A plan used to be a proposal any DM could cancel; as a session row its delete was its author's or the owner's,
+-- so a co-DM's Cancel deleted nothing and said nothing. The owner's plan, and a session the owner played:
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000001', true);
+insert into public.campaign_sessions (id, user_id, campaign_id, title, scheduled_on, schedule_status)
+values ('98500000-0000-4000-8000-000000000056', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        'Market day', current_date + 9, 'proposed');
+insert into public.campaign_sessions (id, user_id, campaign_id, number, title, played_on)
+values ('98500000-0000-4000-8000-000000000057', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        3, 'Played', current_date - 30);
+insert into public.campaign_sessions (id, user_id, campaign_id, number, title, started_at, ended_at)
+values ('98500000-0000-4000-8000-000000000058', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        4, 'Run through Start', now() - interval '1 day', now() - interval '20 hours');
+
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000002', true);
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056';
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000004', true);
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056'), 1,
+  'a player cannot cancel a plan');
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057';
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057'), 1,
+  'a co-DM cannot delete a session another DM played');
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000058';
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000058'), 1,
+  'nor one another DM ran through Start');
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056';
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056'), 0,
+  'a co-DM can cancel a plan another DM made');
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000003', true);
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057';
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000004', true);
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057'), 1,
+  'and an outsider deletes nothing');
 
 select * from finish();
 rollback;

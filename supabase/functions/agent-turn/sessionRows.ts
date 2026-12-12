@@ -2,6 +2,7 @@
 import { toPlainText } from "../_shared/ai-prompt.ts";
 import { parsePendingRoll } from "../_shared/agent/playerRoll.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
+import { type CadenceRule, eveningsBetween } from "../_shared/cadence.ts";
 import type { SessionRow } from "./turnTypes.ts";
 
 type Row = Record<string, unknown>;
@@ -32,6 +33,44 @@ export function sessionRow(row: Row): SessionRow {
 /** The next play session's number: one after the highest, or 1 for a campaign that has had none. */
 export function nextSessionNumber(last: { number?: unknown } | null): number {
   return last && typeof last.number === "number" ? last.number + 1 : 1;
+}
+
+/** A row of the campaign's session log, as far as choosing tonight's evening needs it. */
+export interface PlanRow {
+  id: string;
+  number: number | null;
+  title: string | null;
+  scheduled_on: string | null;
+  scheduled_time: string | null;
+  replaces_date: string | null;
+  started_at: string | null;
+  played_on: string | null;
+}
+
+/**
+ * What the AI table starts when no session is running (#1437 t8): the evening planned for today, the earliest
+ * if there are several, keeping its own number and title; else today's regular evening, when the rhythm has one
+ * that is neither skipped nor moved away; else a new session numbered after the highest. The same record the app's
+ * Start would begin, so a DM who planned tonight and sits down at the table gets one session, not two.
+ */
+export function tonightsStart(
+  rows: readonly PlanRow[],
+  cadence: (CadenceRule & { skipped_dates?: string[] | null }) | null,
+  today: string,
+): { p_session_id: string; p_number: number; p_title: string | null } | { p_cadence_date: string; p_number: number } | { p_number: number } {
+  const next = nextSessionNumber(rows.reduce<{ number: number } | null>(
+    (best, r) => (typeof r.number === "number" && (best === null || r.number > best.number) ? { number: r.number } : best),
+    null,
+  ));
+  const plan = rows
+    .filter((r) => r.scheduled_on === today && r.started_at === null && r.played_on === null)
+    .sort((a, b) => (a.scheduled_time ?? "").localeCompare(b.scheduled_time ?? ""))[0];
+  if (plan) return { p_session_id: plan.id, p_number: plan.number ?? next, p_title: plan.title };
+  const regular = cadence !== null &&
+    eveningsBetween(cadence, today, today).includes(today) &&
+    !(cadence.skipped_dates ?? []).includes(today) &&
+    !rows.some((r) => r.replaces_date === today);
+  return regular ? { p_cadence_date: today, p_number: next } : { p_number: next };
 }
 
 /** The sitting `start_campaign_session` answered with (a row, or an array of one), and whether this call opened it rather than joined one already running. */

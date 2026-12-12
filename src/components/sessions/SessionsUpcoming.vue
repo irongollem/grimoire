@@ -41,7 +41,7 @@
           :date="evening.date"
           :can-start="canStart(evening)"
           :busy="busy"
-          @start="startOpen = true"
+          @start="openStart(evening)"
           @confirm="confirmPlan(evening.session)"
           @cancel="cancelPlan(evening.session)"
         />
@@ -54,7 +54,7 @@
           :player-count="players.length"
           :can-start="canStart(evening)"
           :busy="busy"
-          @start="startOpen = true"
+          @start="openStart(evening)"
           @move="(to) => moveEvening(evening, to)"
           @cancel="cancelEvening(evening)"
           @rename="(title) => renameEvening(evening, title)"
@@ -63,7 +63,7 @@
     </div>
 
     <!-- In the section so the page has no second root for it to hang from. -->
-    <SessionStartDialog v-model:open="startOpen" :pending="pending" @confirm="confirmStart" />
+    <SessionStartDialog v-model:open="startOpen" :preselect="startKey" :pending="pending" @confirm="confirmStart" />
   </SessionsSection>
 </template>
 
@@ -148,14 +148,28 @@ const evenings = computed(() =>
 // ── Start ───────────────────────────────────────────────────────────────────
 
 const startOpen = ref(false);
-const startTarget = computed(() => pickStartTarget({ rows: rows.value ?? [], cadence: cadence.value, today: today.value }).default);
+/** The candidate the dialog opens on: the evening whose Start was pressed. */
+const startKey = ref<string | null>(null);
+const startKeys = computed(
+  () => new Set(pickStartTarget({ rows: rows.value ?? [], cadence: cadence.value, today: today.value }).candidates.map((c) => c.key)),
+);
 
-/** Start is offered only on the one evening the dialog would begin. */
+/** The candidate key an evening would start as: its own row, or the regular evening's date. */
+function keyOf(evening: ScheduledEvening): string {
+  return evening.session ? evening.session.id : `cadence:${evening.date}`;
+}
+
+/**
+ * Every evening Start can begin carries its own Start (#1437 review): every plan row, proposed or confirmed, and a
+ * regular evening of today or yesterday. Starting a proposed one confirms it.
+ */
 function canStart(evening: ScheduledEvening): boolean {
-  const target = startTarget.value;
-  if (target.kind === "session") return evening.session?.id === target.sessionId;
-  if (target.kind === "cadence") return evening.session === null && evening.status === "regular" && evening.date === target.cadenceDate;
-  return false;
+  return startKeys.value.has(keyOf(evening));
+}
+
+function openStart(evening: ScheduledEvening) {
+  startKey.value = keyOf(evening);
+  startOpen.value = true;
 }
 
 async function confirmStart(options: StartSessionOptions) {
@@ -214,8 +228,9 @@ function confirmPlan(row: PlanData) {
 
 /**
  * Cancelling a one-off deletes it. A session that stood in for a regular evening (moved) cancels that evening too:
- * the date goes onto the rhythm's skipped dates first, so the regular evening never flashes back between the two
- * writes.
+ * its date goes onto the rhythm's skipped dates, after the delete, so a delete that is refused leaves the evening
+ * as it was rather than skipped with its session still standing (#1437 review). The regular evening may show for a
+ * moment between the two writes; that is the lesser wrong.
  */
 function cancelPlan(row: PlanData) {
   return attempt(async () => {
@@ -228,8 +243,8 @@ function cancelPlan(row: PlanData) {
       { title: `Cancel ${planLabel(row)}?`, confirmLabel: "Cancel session" },
     );
     if (!ok) return;
-    if (rhythm !== null && replaced !== null) await skipping.mutateAsync({ cadence: rhythm, date: replaced, skipped: true });
     await deleting.mutateAsync(row.id);
+    if (rhythm !== null && replaced !== null) await skipping.mutateAsync({ cadence: rhythm, date: replaced, skipped: true });
   });
 }
 

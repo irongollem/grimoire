@@ -98,9 +98,15 @@ import {
 import { pickStartTarget, type StartCandidate } from "@/lib/sessions/startTarget";
 import type { StartSessionOptions } from "@/composables/campaign/useCampaignSession";
 
-const { open, pending = false } = defineProps<{
+const {
+  open,
+  pending = false,
+  preselect = null,
+} = defineProps<{
   open: boolean;
   pending?: boolean;
+  /** A candidate's `key` to open on (a plan row's own Start); otherwise the default. */
+  preselect?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -155,16 +161,28 @@ function prefill(c: StartCandidate) {
 // Choosing another candidate refills number and title, both still editable.
 watch(selectedKey, () => prefill(selected.value));
 
+/** The candidate the dialog would open on: the one asked for, while it is still on offer, else the default. */
+const opening = computed(() => candidates.value.find((c) => c.key === preselect) ?? target.value.default);
+
+/** What the dialog last filled in on its own, so a late default never replaces the DM's own pick or typing. */
+const auto = ref<{ key: string; number: number | null; title: string } | null>(null);
+function untouched(): boolean {
+  const a = auto.value;
+  return a !== null && selectedKey.value === a.key && number.value === a.number && title.value === a.title;
+}
+
 // Prefilled each time the dialog opens, from whatever the log and the calendar
 // hold then: a number the DM set last week must not outlive the session that
-// has since taken it. The default also re-applies when the rows arrive late
-// (the dialog is mounted app-wide) but never over an edit mid-open.
+// has since taken it. The choice also re-applies when the rows arrive late
+// (the dialog is mounted app-wide) but never over a pick or an edit mid-open.
 watch(
-  [() => open, () => target.value.default.key],
+  [() => open, () => opening.value.key],
   ([isOpen], [wasOpen]) => {
     if (!isOpen) return;
-    selectedKey.value = target.value.default.key;
-    prefill(target.value.default);
+    if (wasOpen && !untouched()) return;
+    selectedKey.value = opening.value.key;
+    prefill(opening.value);
+    auto.value = { key: selectedKey.value, number: number.value, title: title.value };
     if (wasOpen) return;
     openedAt.value = Date.now();
     // Continue is the default only when it is obviously the same evening.

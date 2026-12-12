@@ -30,9 +30,12 @@
 --    planned sessions keeping their id (so ICS UIDs, invite tokens and RSVPs
 --    still name the same thing), cancelled regular evenings as dates in the new
 --    `session_cadences.skipped_dates` (a deviation of the rule, not a session).
---    Past unlinked proposals are not carried: because of t8 nearly all of them
---    are an evening already in the log under another row. Cancelled one-offs
---    are not carried either: a cancelled plan is no session.
+--    A past unlinked proposal (because of t8, nearly always an evening already
+--    in the log under another row) joins the one held session of its campaign
+--    played that day (its start's UTC date, or that date twelve hours earlier
+--    for an evening west of UTC, else `played_on`); with no such session, or
+--    several, it is not carried.
+--    Cancelled one-offs are not carried either: a cancelled plan is no session.
 --    `session_availability.session_proposal_id` becomes `session_id`, and
 --    `session_proposal_invites` becomes `session_rsvp_invites` keyed by
 --    `session_id`.
@@ -84,8 +87,45 @@ comment on column public.session_cadences.skipped_dates is
 -- Fold the proposals in
 -- ---------------------------------------------------------------------------
 
--- Linked proposals: the plan joins the session it was started as. Where two
--- proposals point at one session (a merge), the newest wins.
+-- Which session each carried proposal becomes. Its RSVPs and invites follow
+-- the same map below.
+create temp table proposal_target (
+  proposal_id uuid primary key,
+  session_id  uuid not null
+);
+
+-- Linked proposals: the plan joins the session it was started as.
+insert into proposal_target (proposal_id, session_id)
+select sp.id, sp.session_id
+  from public.session_proposals sp
+ where sp.session_id is not null and sp.status <> 'cancelled';
+
+-- A past proposal that was never linked was, nearly always, played under a
+-- second row because of t8. Where exactly one held session of its campaign
+-- was played that day, and no linked proposal already claims it, the plan
+-- (its RSVPs, note and quorum) joins that evening. No match, or several, and
+-- nothing says which evening it was: it is not carried.
+insert into proposal_target (proposal_id, session_id)
+select distinct on (m.session_id) p.id, m.session_id
+  from public.session_proposals p
+  join lateral (
+    select (array_agg(s.id))[1] as session_id, count(*) as n
+      from public.campaign_sessions s
+     where s.campaign_id = p.campaign_id
+       and (s.started_at is not null or s.played_on is not null)
+       -- An evening started west of UTC has a UTC date a day late, so the start
+       -- twelve hours earlier counts too; still only one session may match.
+       and p.proposed_date in (coalesce(s.started_at::date, s.played_on),
+                               coalesce((s.started_at - interval '12 hours')::date, s.played_on))
+  ) m on m.n = 1
+ where p.session_id is null
+   and p.status <> 'cancelled'
+   and p.proposed_date < current_date
+   and not exists (select 1 from proposal_target t where t.session_id = m.session_id)
+ order by m.session_id, p.updated_at desc, p.id;
+
+-- The plan joins its session. Where two proposals point at one session (a
+-- merge), the newest wins.
 update public.campaign_sessions s
    set scheduled_on     = p.proposed_date,
        scheduled_time   = p.proposed_time,
@@ -97,12 +137,12 @@ update public.campaign_sessions s
        schedule_note    = p.notes,
        title            = coalesce(nullif(btrim(s.title), ''),
                                    case when p.title in ('Session', coalesce(c.title, 'Session')) then null else p.title end)
-  from (select distinct on (sp.session_id) sp.*
-          from public.session_proposals sp
-         where sp.session_id is not null and sp.status <> 'cancelled'
-         order by sp.session_id, sp.updated_at desc, sp.id) p
+  from (select distinct on (t.session_id) t.session_id as target, sp.*
+          from proposal_target t
+          join public.session_proposals sp on sp.id = t.proposal_id
+         order by t.session_id, sp.updated_at desc, sp.id) p
   left join public.session_cadences c on c.campaign_id = p.campaign_id
- where s.id = p.session_id;
+ where s.id = p.target;
 
 -- Unlinked plans still ahead become planned sessions, keeping their id.
 insert into public.campaign_sessions
@@ -120,15 +160,26 @@ select p.id, p.campaign_id, p.user_id,
    and p.status <> 'cancelled'
    and p.proposed_date >= current_date;
 
+insert into proposal_target (proposal_id, session_id)
+select p.id, p.id
+  from public.session_proposals p
+ where p.session_id is null
+   and p.status <> 'cancelled'
+   and p.proposed_date >= current_date;
+
 -- Cancelled regular evenings still ahead become skipped dates on the rule, and
--- so does one moved to a day that has passed without being played: the
--- evening it replaced is still gone.
+-- so does any other evening a proposal moved away that no session row now
+-- stands for (a move to a day that passed without being played, or the losing
+-- one of two proposals on one merged session): the evening it replaced is
+-- still gone.
 update public.session_cadences c
    set skipped_dates = x.dates
   from (select p.campaign_id, array_agg(distinct p.replaces_date order by p.replaces_date) as dates
           from public.session_proposals p
          where p.replaces_date >= current_date
-           and (p.status = 'cancelled' or (p.session_id is null and p.proposed_date < current_date))
+           and (p.status = 'cancelled'
+                or not exists (select 1 from public.campaign_sessions s
+                                where s.campaign_id = p.campaign_id and s.replaces_date = p.replaces_date))
          group by p.campaign_id) x
  where c.campaign_id = x.campaign_id;
 
@@ -144,11 +195,9 @@ alter table public.session_availability
 alter table public.session_availability disable trigger session_availability_updated_at;
 
 update public.session_availability a
-   set session_id = s.id
-  from public.session_proposals p
-  join public.campaign_sessions s on s.id = coalesce(p.session_id, p.id)
- where p.id = a.session_proposal_id
-   and p.status <> 'cancelled';
+   set session_id = t.session_id
+  from proposal_target t
+ where t.proposal_id = a.session_proposal_id;
 
 delete from public.session_availability where session_id is null;
 
@@ -187,11 +236,9 @@ alter table public.session_rsvp_invites
 alter table public.session_rsvp_invites disable trigger session_rsvp_invites_updated_at;
 
 update public.session_rsvp_invites i
-   set session_id = s.id
-  from public.session_proposals p
-  join public.campaign_sessions s on s.id = coalesce(p.session_id, p.id)
- where p.id = i.session_proposal_id
-   and p.status <> 'cancelled';
+   set session_id = t.session_id
+  from proposal_target t
+ where t.proposal_id = i.session_proposal_id;
 
 delete from public.session_rsvp_invites where session_id is null;
 
@@ -202,6 +249,8 @@ delete from public.session_rsvp_invites a
    and (a.updated_at, a.id) < (b.updated_at, b.id);
 
 alter table public.session_rsvp_invites enable trigger session_rsvp_invites_updated_at;
+
+drop table proposal_target;
 
 drop trigger zz_same_campaign_refs on public.session_rsvp_invites;
 alter table public.session_rsvp_invites drop column session_proposal_id;
@@ -220,6 +269,16 @@ comment on table public.session_rsvp_invites is
 -- the grants it inherited from the old default are taken back.
 revoke all on table public.session_rsvp_invites from anon, authenticated;
 grant select, insert, update, delete on table public.session_rsvp_invites to service_role;
+
+-- Any DM of the campaign could cancel a proposal; a plan is now a session row,
+-- whose delete was its author's or the owner's. Any DM may delete a session
+-- that never started and was never played (a plan, or an empty row), so a
+-- co-DM's cancel does not silently do nothing. ORed into the one policy.
+alter policy campaign_sessions_delete on public.campaign_sessions using (
+  (((select auth.uid()) = user_id) and private.is_campaign_dm(campaign_id))
+  or private.is_campaign_owner(campaign_id)
+  or (private.is_campaign_dm(campaign_id) and started_at is null and played_on is null)
+);
 
 -- ---------------------------------------------------------------------------
 -- The proposals table goes
@@ -258,6 +317,10 @@ begin
   if auth.uid() is null or not coalesce(private.is_campaign_dm(p_campaign_id), false) then
     raise exception 'Not authorized';
   end if;
+
+  -- Two DMs pressing Start at once: the second waits here, then finds the
+  -- first one's session open and is handed it, rather than an error.
+  perform pg_advisory_xact_lock(hashtextextended('start_campaign_session:' || p_campaign_id::text, 0));
 
   select * into v_row from public.campaign_sessions
    where campaign_id = p_campaign_id and started_at is not null and ended_at is null;

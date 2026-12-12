@@ -96,8 +96,11 @@ export function useDeleteCampaignSession() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string): Promise<string> => {
-      const { error } = await supabase.from("campaign_sessions").delete().eq("id", id);
+      // RLS turns a delete the caller may not make into "0 rows", not an error. Read back what went, so a refused
+      // cancel says so instead of looking done and leaving the session on everyone's schedule (#1437 review).
+      const { data, error } = await supabase.from("campaign_sessions").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (data.length === 0) throw new Error("That session could not be removed. Ask the campaign's owner.");
       return id;
     },
     onSuccess: (id) => {

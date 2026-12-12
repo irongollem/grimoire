@@ -238,4 +238,59 @@ describe("restoreSessions: a file from before one session record (#1437 t8)", ()
     expect(cadences[0].skipped_dates).toEqual(["2026-12-24"]);
     expect(sessions).toEqual([]);
   });
+
+  // Bug (#1437 review): a past plan that was never linked was dropped, though t8 had played it under a second row;
+  // its RSVPs, quorum and note were lost. Where one session was held that day, the plan joins it.
+  it("lays a past unlinked plan on the one session held that day, with its answers", () => {
+    const { sessions, availability } = fold({
+      campaign_sessions: [played], notes: [],
+      session_proposals: [proposal({ id: "past", proposed_date: "2026-12-05", title: "The Heist", notes: "bring maps" })],
+      session_availability: [{ id: "a1", session_proposal_id: "past", status: "yes", updated_at: "2026-12-01" }],
+    });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ id: "s1", scheduled_on: "2026-12-05", schedule_note: "bring maps", title: "The Heist" });
+    expect(availability.map((a) => a.session_id)).toEqual(["s1"]);
+  });
+
+  it("does not guess between two sessions held that day, nor take one a linked plan names", () => {
+    const twice = fold({
+      campaign_sessions: [played, { ...played, id: "s2" }], notes: [],
+      session_proposals: [proposal({ id: "past", proposed_date: "2026-12-05" })],
+    });
+    expect(twice.sessions.every((x) => x.scheduled_on === undefined)).toBe(true);
+    const claimed = fold({
+      campaign_sessions: [played], notes: [],
+      session_proposals: [
+        proposal({ id: "past", proposed_date: "2026-12-05", notes: "unlinked", updated_at: "2026-12-09T00:00:00Z" }),
+        proposal({ id: "linked", session_id: "s1", proposed_date: "2026-12-05", notes: "linked" }),
+      ],
+      session_availability: [
+        { id: "a1", session_proposal_id: "past", status: "no", updated_at: "2026-12-09" },
+        { id: "a2", session_proposal_id: "linked", status: "yes", updated_at: "2026-12-01" },
+      ],
+    });
+    expect(claimed.sessions[0].schedule_note).toBe("linked");
+    // The unlinked plan's answers are not the linked evening's: the session keeps its own plan's.
+    expect(claimed.availability.map((a) => a.status)).toEqual(["yes"]);
+  });
+
+  // Bug (#1437 review): an evening started west of UTC has the next day's UTC date, so its plan matched nothing.
+  it("finds the session of an evening started west of UTC", () => {
+    const west = { id: "s9", title: "", started_at: "2026-12-05T02:00:00Z", ended_at: "2026-12-05T04:00:00Z" };
+    const { sessions } = fold({ campaign_sessions: [west], notes: [], session_proposals: [proposal({ id: "w", proposed_date: "2026-12-04" })] });
+    expect(sessions[0]).toMatchObject({ id: "s9", scheduled_on: "2026-12-04" });
+  });
+
+  // Bug (#1437 review): the losing one of two proposals on a merged session dropped its moved evening, which came back.
+  it("skips the evening a losing proposal moved away", () => {
+    const { cadences } = fold({
+      campaign_sessions: [played], notes: [], session_cadences: [{ id: "c" }],
+      session_proposals: [
+        proposal({ id: "win", session_id: "s1", updated_at: "2026-12-09T00:00:00Z" }),
+        proposal({ id: "lose", session_id: "s1", replaces_date: "2026-12-31" }),
+      ],
+    });
+    expect(cadences[0].skipped_dates).toEqual(["2026-12-31"]);
+  });
 });
+

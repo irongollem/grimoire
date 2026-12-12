@@ -61,16 +61,25 @@ describe("pickStartTarget", () => {
     expect(pick([plan("x", "2026-12-18", "confirmed")]).default.kind).toBe("new");
   });
 
+  // Bug (#1437 review): a plan further than a week ahead had no Start at all, so a table meeting early made a
+  // second record. It is offered, never the default.
+  it("offers a plan more than a week ahead, after the rest, never as default", () => {
+    const t = pick([plan("far", "2026-12-23", "proposed"), plan("w", "2026-12-12", "confirmed")]);
+    expect(t.default.key).toBe("w");
+    expect(t.candidates.map((c) => c.key)).toEqual(["w", "far", "new"]);
+  });
+
   it("a regular-status row (a renamed evening) is a default too", () => {
     expect(pick([plan("r", "2026-12-10", "regular", { replaces_date: "2026-12-10", title: "The Heist" })], thursdays).default).toMatchObject({
       kind: "session", sessionId: "r", title: "The Heist",
     });
   });
 
-  // Bug: a proposal nobody has confirmed hijacked Start for an evening that was never on.
-  it("only a proposed row in the window: default is a new session, the proposal stays on offer", () => {
+  // Bug (#1437 review): a plan scheduled with the default Propose was never Start's default, so starting the
+  // evening made a second, blank record beside it: t8's double record.
+  it("only a proposed row in the window: it is the default, so starting it confirms that plan", () => {
     const t = pick([plan("p", "2026-12-12", "proposed")]);
-    expect(t.default.kind).toBe("new");
+    expect(t.default).toMatchObject({ kind: "session", sessionId: "p" });
     expect(t.candidates.map((c) => c.key)).toEqual(["p", "new"]);
   });
 

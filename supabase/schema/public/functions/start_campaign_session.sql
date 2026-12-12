@@ -16,6 +16,10 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  -- Two DMs pressing Start at once: the second waits here, then finds the
+  -- first one's session open and is handed it, rather than an error.
+  perform pg_advisory_xact_lock(hashtextextended('start_campaign_session:' || p_campaign_id::text, 0));
+
   select * into v_row from public.campaign_sessions
    where campaign_id = p_campaign_id and started_at is not null and ended_at is null;
   if found then

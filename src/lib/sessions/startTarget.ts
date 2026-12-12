@@ -11,8 +11,9 @@ import { addDays, handledRegularDates, isPlanned } from "./sessionSchedule";
  * | Case                                                                    | Default                     |
  * | ----------------------------------------------------------------------- | --------------------------- |
  * | planned row, confirmed or regular, from yesterday to today + 7          | the earliest such           |
- * | only a 'proposed' row in that window                                    | a new session (it is offered; starting it confirms it) |
+ * | only a 'proposed' row in that window                                    | the earliest such (starting it confirms it) |
  * | planned row before yesterday, never played                              | offered, never the default  |
+ * | planned row more than 7 days ahead (a table that meets early)           | offered, never the default  |
  * | computed regular evening, no row, not skipped, today or yesterday       | that evening (p_cadence_date) |
  * | none                                                                    | a new session               |
  *
@@ -88,6 +89,7 @@ export function pickStartTarget(input: {
     .sort((a, b) => a.scheduled_on.localeCompare(b.scheduled_on) || (a.scheduled_time ?? "").localeCompare(b.scheduled_time ?? ""));
   const inWindow = planned.filter((r) => r.scheduled_on >= yesterday && r.scheduled_on <= horizon);
   const past = planned.filter((r) => r.scheduled_on < yesterday);
+  const ahead = planned.filter((r) => r.scheduled_on > horizon);
 
   const handled = handledRegularDates(rows);
   const skipped = new Set(cadence?.skipped_dates ?? []);
@@ -115,8 +117,10 @@ export function pickStartTarget(input: {
   const proposed = inWindow.filter((r) => r.schedule_status === "proposed").map(sessionCandidate);
   const late = past.map(sessionCandidate);
 
-  const first = eligible[0];
-  const offered = [...eligible, ...proposed, ...late];
+  // A settled evening first; else the evening the DM asked the party about. A plan the DM made and then starts
+  // is that plan: defaulting to a fresh session here was t8's double record all over again (#1437 review).
+  const first = eligible[0] ?? proposed[0];
+  const offered = [...eligible, ...proposed, ...late, ...ahead.map(sessionCandidate)];
   return { candidates: [...offered, fresh], default: first ?? fresh };
 }
 

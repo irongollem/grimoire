@@ -225,15 +225,6 @@ export function pickNextSession(
   return scheduledEvenings(cadence, rows, today, null, 1)[0] ?? null;
 }
 
-/** The evening the table is settled on for today (a regular one, or a confirmed date), if any. */
-export function todaysScheduledSession(
-  cadence: SessionCadence | null | undefined,
-  rows: readonly SessionPlanRow[],
-  today: string,
-): ScheduledEvening | null {
-  return scheduledEvenings(cadence, rows, today, today).find((e) => e.status !== "proposed") ?? null;
-}
-
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
