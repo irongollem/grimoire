@@ -32,6 +32,7 @@ const ALLOWED: Record<string, string> = {
   "src/components/world/WorldWebTopBar.vue": "page-edge top bar of the World web view",
   "src/components/common/list/ListPageLayout.vue": "sticky page header of a list page",
   "src/components/common/list/PageHeader.vue": "page header chrome",
+  "src/views/player/PlayerCharacterView.vue": "the sheet's sticky tab band is page chrome: the page's own paper, so what scrolls under it goes under all of it (#1437 y9)",
   "src/components/common/feedback/RouteSkeleton.vue": "stands in for the page while a route loads",
   "src/scriptorium/public/components/ScriptoriumReader.vue": "the reader fills the whole page pane",
   "src/scriptorium/components/ScriptoriumBookEditor.vue": "the book editor replaces the app shell (editorFocus): it is the page",
