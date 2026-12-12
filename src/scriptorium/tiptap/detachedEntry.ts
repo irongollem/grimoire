@@ -23,6 +23,7 @@
 
 import { Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { parseSettings, recipeForHtml } from "@/scriptorium/illuminator/lib/treatment";
 
 /** Classes that other nodes own (drop cap) or that only the editor's own page flow draws. */
 function isEntryClass(token: string): boolean {
@@ -200,6 +201,25 @@ export const EntryArt = Node.create({
         parseHTML: (el: HTMLElement) => el.getAttribute("data-art-kind"),
         renderHTML: (attrs: { artKind?: string | null }) =>
           attrs.artKind ? { "data-art-kind": attrs.artKind } : {},
+      },
+      // The picture recipe, the same three attrs the editor's image node keeps (scriptoriumImage.ts), so the
+      // Illuminator can treat an entry's picture and print and the live previews find it by data-original.
+      // Without them here ProseMirror would drop the recipe on the first write.
+      original: {
+        default: null as string | null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-original"),
+        renderHTML: (attrs: { original?: string | null }) => (attrs.original ? { "data-original": attrs.original } : {}),
+      },
+      illuminate: {
+        default: null,
+        parseHTML: (el: HTMLElement) => parseSettings(el.getAttribute("data-illuminate")),
+        renderHTML: (attrs: { illuminate?: Parameters<typeof recipeForHtml>[0] | null }) =>
+          attrs.illuminate ? { "data-illuminate": recipeForHtml(attrs.illuminate) } : {},
+      },
+      bakedFor: {
+        default: null as string | null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-baked-for"),
+        renderHTML: (attrs: { bakedFor?: string | null }) => (attrs.bakedFor ? { "data-baked-for": attrs.bakedFor } : {}),
       },
     };
   },

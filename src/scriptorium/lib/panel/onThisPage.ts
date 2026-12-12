@@ -7,6 +7,7 @@
  */
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";
+import { isEntryArt, isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
 import { pageAt, type PageBox } from "@/scriptorium/tiptap/pageFlow";
 import { pageForAnchor } from "@/scriptorium/lib/furniture/editorPages";
 
@@ -31,7 +32,7 @@ export function onThisPage(input: {
 }): PageEntry[] {
   const out: PageEntry[] = [];
   input.doc.descendants((node, pos) => {
-    if (node.type.name !== "image") return true;
+    if (!isPictureNode(node.type.name)) return true;
     if (pageAt(input.pages, pos)?.page !== input.page) return false;
     const src: unknown = node.attrs.src;
     out.push({
@@ -39,7 +40,7 @@ export function onThisPage(input: {
       kind: "picture",
       source: "node",
       pos,
-      label: "Picture in the text",
+      label: isEntryArt(node.type.name) ? "Picture in an entry" : "Picture in the text",
       src: typeof src === "string" ? src : null,
     });
     return false;

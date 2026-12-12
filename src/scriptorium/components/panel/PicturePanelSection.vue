@@ -12,12 +12,17 @@
       </div>
     </PanelSection>
 
-    <PanelSection title="Layer">
+    <PanelSection v-if="!inEntry" title="Layer">
       <SegmentedControl :model-value="layer" :options="layerOptions" size="xs" block @update:model-value="emit('layer', $event)" />
     </PanelSection>
 
-    <!-- In the text: the options the toolbar used to carry. -->
-    <PanelSection v-if="layer === 'text' && nodeAttrs" title="In the text">
+    <!-- A detached entry's picture is laid out by the entry. Otherwise, in the text: the options the toolbar used to carry. -->
+    <PanelSection v-if="inEntry" title="In the entry">
+      <p class="text-caption italic text-muted-foreground" data-testid="panel-picture-in-entry">
+        The entry lays this picture out; its layout is not set here.
+      </p>
+    </PanelSection>
+    <PanelSection v-else-if="layer === 'text' && nodeAttrs" title="In the text">
       <PanelField label="Size">
         <SegmentedControl :model-value="sizeValue" :options="sizeOptions" size="xs" block @update:model-value="emit('nodeAttrs', { width: $event })" />
       </PanelField>
@@ -59,7 +64,7 @@
     </PanelSection>
 
     <!-- Paper: how the picture sits on the page, for a picture in the text and for art on it (frame 11). -->
-    <PanelSection v-if="nodeAttrs || item" title="Paper">
+    <PanelSection v-if="!inEntry && (nodeAttrs || item)" title="Paper">
       <SegmentedControl :model-value="blendValue" :options="BLEND_OPTIONS" size="xs" wrap data-testid="panel-picture-blend" @update:model-value="setBlend" />
     </PanelSection>
 
@@ -71,7 +76,7 @@
         <AppButton variant="subtle" size="sm" :icon="IconLibrary" label="Replace…" @click="emit('pick')" />
         <AppButton variant="link" size="sm" :icon="IconAddImage" label="Upload a file" :active="showUpload" @click="showUpload = !showUpload" />
         <AppButton
-          v-if="canDescribe"
+          v-if="canDescribe && !inEntry"
           variant="subtle"
           size="sm"
           :icon="IconGenerate"
@@ -147,11 +152,13 @@ export type PictureLayer = "under" | "over" | "text";
 // Hide AI art (#1178): the thumbnail of an AI picture is left out; the panel and its badge stay.
 const { shownArt } = useHideAiArt();
 
-const { layer, nodeAttrs = null, item = null, anchor = null, canDescribe = false } = defineProps<{
+const { layer, nodeAttrs = null, item = null, anchor = null, canDescribe = false, inEntry = false } = defineProps<{
   src: string | null;
   layer: PictureLayer;
   /** "Placed on page 16" or "In the text". */
   where: string;
+  /** The picture is a detached entry's: the entry's grid lays it out, so it has no layer, size, wrap or paper blend. */
+  inEntry?: boolean;
   /** The image node's attrs, when the picture is in the text. */
   nodeAttrs?: Record<string, unknown> | null;
   /** The art item, when it is placed on the page. */

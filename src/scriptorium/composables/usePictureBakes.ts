@@ -20,6 +20,7 @@
 import { getCurrentScope, onScopeDispose, ref } from "vue";
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
 import { markForSweep } from "@/scriptorium/composables/illuminatorSweep";
 import { bakeAndUpload, type BakeResult } from "@/scriptorium/illuminator/lib/bakeUpload";
 import { hashSettings, hasSteps, parseSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
@@ -42,11 +43,11 @@ function stale(original: unknown, illuminate: unknown, bakedFor: unknown): Stale
   return hash === bakedFor ? null : { original, settings, hash };
 }
 
-/** Image nodes in `doc` whose bake is out of date. */
+/** Picture nodes (image and entry art) in `doc` whose bake is out of date. */
 export function staleImageNodes(doc: ProseMirrorNode): StalePicture[] {
   const found: StalePicture[] = [];
   doc.descendants((node) => {
-    if (node.type.name !== "image") return;
+    if (!isPictureNode(node.type.name)) return;
     const s = stale(node.attrs.original, node.attrs.illuminate, node.attrs.bakedFor);
     if (s) found.push(s);
   });
@@ -99,14 +100,14 @@ export function usePictureBakes(options: PictureBakesOptions) {
     return [...unique.values()];
   }
 
-  /** Set src + bakedFor on every image node still holding this recipe. Returns how many. */
+  /** Set src + bakedFor on every picture node still holding this recipe. Returns how many. */
   function applyToNodes(p: StalePicture, url: string): number {
     const ed = options.editor();
     if (!ed || ed.isDestroyed) return 0;
     const tr = ed.state.tr;
     let count = 0;
     ed.state.doc.descendants((node, pos) => {
-      if (node.type.name !== "image") return;
+      if (!isPictureNode(node.type.name)) return;
       const s = stale(node.attrs.original, node.attrs.illuminate, node.attrs.bakedFor);
       if (!s || keyOf(s) !== keyOf(p)) return;
       tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: url, bakedFor: p.hash });

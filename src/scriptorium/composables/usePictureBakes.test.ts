@@ -54,6 +54,16 @@ describe("finding stale bakes", () => {
     expect(staleImageNodes(ed.state.doc)).toHaveLength(1);
   });
 
+  // Fails on: an entry's treated picture never being rebaked, so print and players keep the untreated file.
+  it("finds a stale detached-entry picture too", () => {
+    const ed = new Editor({
+      extensions: createScriptoriumExtensions(),
+      content: { type: "doc", content: [{ type: "entryArt", attrs: { src: "https://cdn/orig.webp", original: "https://cdn/orig.webp", illuminate: recipe, bakedFor: "old" } }] },
+    });
+    editors.push(ed);
+    expect(staleImageNodes(ed.state.doc)).toHaveLength(1);
+  });
+
   it("is current when bakedFor is the recipe's hash", () => {
     const ed = editorWith({ original: "https://cdn/orig.webp", illuminate: recipe, bakedFor: hash });
     expect(staleImageNodes(ed.state.doc)).toEqual([]);
@@ -77,6 +87,18 @@ describe("baking stale pictures", () => {
     await api.bakeStale();
     expect(bake).toHaveBeenCalledWith("https://cdn/orig.webp", expect.objectContaining({ v: 1 }), "u1");
     expect(imageAttrs(ed)).toMatchObject({ src: "https://cdn/bake.webp", bakedFor: hash, original: "https://cdn/orig.webp" });
+  });
+
+  // Fails on: the bake finishing but never being written onto the entry's picture.
+  it("sets src and bakedFor on a detached-entry picture", async () => {
+    const ed = new Editor({
+      extensions: createScriptoriumExtensions(),
+      content: { type: "doc", content: [{ type: "entryArt", attrs: { src: "https://cdn/orig.webp", original: "https://cdn/orig.webp", illuminate: recipe } }] },
+    });
+    editors.push(ed);
+    const { api } = setup({ editor: ed });
+    await api.bakeStale();
+    expect(imageAttrs(ed)).toMatchObject({ src: "https://cdn/bake.webp", bakedFor: hash });
   });
 
   it("writes the result outside undo history, so Undo steps over the author's edits and not the cache refresh", async () => {

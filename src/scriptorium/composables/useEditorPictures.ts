@@ -13,6 +13,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { offsetWithin, pageAt, type PageBox, type PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
+import { isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
 import { createFurnitureItem, FURNITURE_CORNERS, freeCoordinates } from "@/scriptorium/lib/furniture/model";
 import { blockTopPct, neighbourBlockId, placementFromBox, type SheetGeometry } from "@/scriptorium/lib/furniture/editorPages";
 import { offsetFromDrawnTop } from "@/scriptorium/lib/furniture/anchorOffset";
@@ -212,7 +213,7 @@ export function useEditorPictures(opts: Options): PictureActions {
     if (target.source === "node") {
       const ed = live();
       const node = ed?.state.doc.nodeAt(target.pos);
-      return node && node.type.name === "image" ? { ...node.attrs } : null;
+      return node && isPictureNode(node.type.name) ? { ...node.attrs } : null;
     }
     const item = opts.furniture().find((f) => f.id === target.id);
     return item ? { ...item.props } : null;
@@ -224,7 +225,7 @@ export function useEditorPictures(opts: Options): PictureActions {
     let found: number | null = null;
     ed.state.doc.descendants((node, pos) => {
       if (found !== null) return false;
-      if (node.type.name === "image" && node.attrs.blockId === blockId) found = pos;
+      if (isPictureNode(node.type.name) && node.attrs.blockId === blockId) found = pos;
       return true;
     });
     return found;

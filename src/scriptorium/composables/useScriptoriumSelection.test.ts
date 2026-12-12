@@ -31,6 +31,8 @@ describe("deriveSelection", () => {
 
   it("names the node kinds the text can select", () => {
     expect(deriveSelection({ ...none, node: { name: "image", pos: 4 } })).toEqual({ kind: "picture", source: "node", pos: 4 });
+    // Fails on: a detached entry's picture selecting nothing, so it has no picture options and no way into the Illuminator.
+    expect(deriveSelection({ ...none, node: { name: "entryArt", pos: 12 } })).toEqual({ kind: "picture", source: "node", pos: 12 });
     expect(deriveSelection({ ...none, node: { name: "entityEmbed", pos: 9 } })).toEqual({ kind: "embed", pos: 9 });
     expect(deriveSelection({ ...none, node: { name: "coverPage", pos: 0 } })).toEqual({ kind: "cover", pos: 0 });
     expect(deriveSelection({ ...none, node: { name: "tocBlock", pos: 6 } })).toEqual({ kind: "contents", pos: 6 });
