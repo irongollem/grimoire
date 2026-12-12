@@ -84,7 +84,8 @@
           <p class="text-body text-foreground">
             <strong>{{ offered.name }}</strong> is set here.<span v-if="morePrepared > 0" class="text-muted-foreground"> +{{ morePrepared }} more</span>
           </p>
-          <AppButton variant="live" size="sm" label="Start it" @click="startPrepared(offered.id)" />
+          <!-- Keyed, so a sheet left open never starts the fight of the room walked into since. -->
+          <StartFightButton :key="offered.id" :encounter-id="offered.id" :encounter-name="offered.name" size="sm" />
           <AppButton variant="ghost" size="sm" label="Not now" @click="notNow" />
         </div>
       </ExploreMap>
@@ -148,6 +149,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import PlayShell from "@/components/encounters/play/PlayShell.vue";
+import StartFightButton from "@/components/encounters/StartFightButton.vue";
 import PlayViewMenu from "@/components/encounters/play/PlayViewMenu.vue";
 import { DEFAULT_PLAY_VIEW, type PlayViewState } from "@/components/encounters/play/playTypes";
 import ExploreMap from "@/components/locations/explore/ExploreMap.vue";
@@ -352,9 +354,6 @@ const offered = computed(() => (prepared.value.length > 0 && notNowRoomId.value 
 const morePrepared = computed(() => Math.max(prepared.value.length - 1, 0));
 function notNow() {
   notNowRoomId.value = currentRoomId.value;
-}
-function startPrepared(encounterId: string) {
-  void router.push({ path: `/encounters/${encounterId}/run`, query: { live: "1" } });
 }
 
 // ── What the map paints ─────────────────────────────────────────────────────

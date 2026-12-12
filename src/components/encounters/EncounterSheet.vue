@@ -70,17 +70,15 @@
             size="md"
             :icon="IconPlay"
             label="Resume"
-            @click="handleRunEncounter"
+            @click="openRunner"
           />
         </template>
 
-        <AppButton
-          v-else
-          variant="primary"
+        <StartFightButton
+          v-else-if="!encounter.is_finished"
+          :encounter-id="encounter.id"
+          :encounter-name="encounter.name"
           size="md"
-          :icon="IconPlay"
-          label="Run Encounter"
-          @click="handleRunEncounter"
         />
       </div>
     </div>
@@ -269,6 +267,7 @@ import type { Encounter } from "@/types/encounter.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import EncounterDifficulty from "@/components/encounters/EncounterDifficulty.vue";
+import StartFightButton from "@/components/encounters/StartFightButton.vue";
 
 const props = defineProps<{ encounter: Encounter }>();
 const route  = useRoute();
@@ -452,9 +451,7 @@ async function handleDelete() {
   }
 }
 
-// Running another encounter needs nothing of its own: the campaign shows one fight to its players, and Go Live in
-// the new one stops the other (the server does it), so the old one is not touched from here.
-function handleRunEncounter() {
+function openRunner() {
   router.push(`/encounters/${props.encounter.id}/run`);
 }
 
@@ -475,6 +472,6 @@ async function handleRestart() {
     toast.error(toast.fromError(error, "Couldn't restart the encounter."));
     return;
   }
-  router.push(`/encounters/${props.encounter.id}/run`);
+  openRunner();
 }
 </script>

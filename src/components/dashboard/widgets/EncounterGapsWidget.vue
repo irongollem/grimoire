@@ -10,28 +10,36 @@
     empty-text="Every encounter is ready to run."
   >
     <div class="divide-y divide-border">
-      <RouterLink
+      <div
         v-for="row in rows"
         :key="row.encounterId"
-        :to="`/encounters/${row.encounterId}`"
-        class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors group"
+        class="flex items-center gap-3 pr-4 hover:bg-muted/30 transition-colors"
       >
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-heading-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-            {{ row.encounterName }}
-          </p>
-          <p class="text-caption text-muted-foreground italic">Missing {{ reasonText(row.gaps) }}</p>
+        <!-- The button sits beside the link, not in it, so starting a fight never also opens the encounter. -->
+        <RouterLink
+          :to="`/encounters/${row.encounterId}`"
+          class="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 group"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-heading-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+              {{ row.encounterName }}
+            </p>
+            <p class="text-caption text-muted-foreground italic">Missing {{ reasonText(row.gaps) }}</p>
+          </div>
+          <AppButton
+            as="span"
+            variant="tinted"
+            tone="caution"
+            emphasis="soft"
+            size="xs"
+            class="shrink-0"
+            :label="String(row.gaps.length)"
+          />
+        </RouterLink>
+        <div v-if="canStart(row.encounterId)" class="shrink-0">
+          <StartFightButton :encounter-id="row.encounterId" :encounter-name="row.encounterName" size="xs" />
         </div>
-        <AppButton
-          as="span"
-          variant="tinted"
-          tone="caution"
-          emphasis="soft"
-          size="xs"
-          class="shrink-0"
-          :label="String(row.gaps.length)"
-        />
-      </RouterLink>
+      </div>
     </div>
   </DashboardWidget>
 </template>
@@ -40,8 +48,12 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import StartFightButton from "@/components/encounters/StartFightButton.vue";
+import { useQuota } from "@/composables/billing/useQuota";
+import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useEncounters } from "@/composables/encounters/useEncounters";
 import { deriveEncounterGapRows, ENCOUNTER_GAP_LABELS, type EncounterGapKind } from "@/lib/dashboard/encounterGaps";
+import { lockedEncounterIds } from "@/lib/encounters/lockedEncounters";
 import DashboardWidget from "../DashboardWidget.vue";
 
 /**
@@ -71,6 +83,15 @@ const rows = computed(() => {
   if (encounters.value === undefined) return [];
   return deriveEncounterGapRows(encounters.value);
 });
+
+const { quota } = useQuota("encounters");
+const locked = computed(() => lockedEncounterIds(encounters.value ?? [], quota.value));
+const { isEncounterRunning, runningLoaded } = useRunningEncounters();
+
+// Finished encounters are already left out of the rows. Until the running fights are read, a live one looks idle.
+function canStart(id: string): boolean {
+  return runningLoaded.value && !isEncounterRunning(id) && !locked.value.has(id);
+}
 
 function reasonText(gaps: EncounterGapKind[]): string {
   return gaps.map((gap) => ENCOUNTER_GAP_LABELS[gap]).join(", ");

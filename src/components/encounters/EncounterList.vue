@@ -3,7 +3,7 @@
     <ListSkeleton
       v-if="isLoading"
       :variant="layout === 'rows' ? 'tiles' : 'text'"
-      :columns="layout === 'rows' ? 1 : 3"
+      :columns="layout === 'rows' ? 1 : 2"
       :count="6"
     />
 
@@ -37,97 +37,87 @@
         <EntityListRow
           :to="`/encounters/${encounter.id}`"
           :title="encounter.name"
-          :subtitle="encounterSubtitle(encounter)"
+          :subtitle="namesPending(encounter) ? null : encounterRoster(encounter)"
           :fallback-icon="IconNavEncounters"
           :tags="[encounterStatusLabel(encounter)]"
-          :locked="lockedEncounterIds.has(encounter.id)"
-        />
+          :locked="lockedIds.has(encounter.id)"
+        >
+          <template v-if="!lockedIds.has(encounter.id)" #actions>
+            <EncounterListActions
+              compact
+              :encounter-id="encounter.id"
+              :encounter-name="encounter.name"
+              :running="isEncounterRunning(encounter.id)"
+              :finished="!!encounter.is_finished"
+            />
+          </template>
+        </EntityListRow>
       </template>
       <template #card="{ item: encounter }">
-      <div
-        class="group relative flex flex-col rounded-lg border border-border bg-card hover:border-primary/50 transition-colors overflow-hidden"
-      >
-        <!-- Card link overlay (disabled for locked items) -->
-        <RouterLink v-if="!lockedEncounterIds.has(encounter.id)" :to="`/encounters/${encounter.id}`" class="absolute inset-0 z-2" />
-
-        <!-- Locked overlay for over-quota items -->
-        <div
-          v-if="lockedEncounterIds.has(encounter.id)"
-          class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 bg-background/80 backdrop-blur-sm"
+        <article
+          class="group relative flex flex-col gap-2.5 rounded-lg border border-border bg-card px-4.5 py-4 transition-colors hover:border-primary/50"
         >
-          <IconLock class="h-4 w-4 text-muted-foreground" />
-          <p class="text-label font-semibold text-muted-foreground">Locked</p>
-          <RouterLink to="/billing" class="text-label text-primary/80 hover:text-primary transition-colors">
-            Upgrade to access
-          </RouterLink>
-        </div>
+          <!-- Card link overlay (disabled for locked items) -->
+          <RouterLink
+            v-if="!lockedIds.has(encounter.id)"
+            :to="`/encounters/${encounter.id}`"
+            :aria-label="encounter.name"
+            class="absolute inset-0 z-2"
+          />
 
-        <!-- Difficulty colour bar -->
-        <div
-          class="h-1.5 w-full shrink-0"
-          :style="{ backgroundColor: encounterDifficultyColor(encounter) }"
-        />
+          <!-- Locked overlay for over-quota items -->
+          <div
+            v-if="lockedIds.has(encounter.id)"
+            class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-lg bg-background/80 backdrop-blur-sm"
+          >
+            <IconLock class="h-4 w-4 text-muted-foreground" />
+            <p class="text-label font-semibold text-muted-foreground">Locked</p>
+            <RouterLink to="/billing" class="text-label text-primary/80 hover:text-primary transition-colors">
+              Upgrade to access
+            </RouterLink>
+          </div>
 
-        <div class="p-4 flex flex-col gap-3 flex-1">
-          <!-- Name -->
-          <div class="flex items-start justify-between gap-2">
-            <h3
-              class="text-heading-xs font-bold text-foreground leading-tight flex-1 line-clamp-1"
-            >
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="line-clamp-1 flex-1 text-heading-xs font-bold leading-tight text-foreground">
               {{ encounter.name }}
             </h3>
             <span
               v-if="encounter.is_finished"
-              class="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded text-label font-bold text-muted-foreground bg-muted/60 border border-border"
+              class="flex shrink-0 items-center gap-1 text-eyebrow font-bold uppercase text-muted-foreground"
             >
               <IconCheckDouble class="h-3 w-3" />
               Done
             </span>
             <span
               v-else-if="isEncounterRunning(encounter.id)"
-              class="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded text-label font-bold text-ink-success bg-tone-success/15 border border-tone-success/30"
+              class="flex shrink-0 items-center gap-1.5 text-eyebrow font-bold uppercase text-ink-success"
             >
-              <span
-                class="h-1.5 w-1.5 rounded-full bg-tone-success animate-pulse"
-              />
+              <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-tone-success" />
               Live
             </span>
             <span
               v-else
-              class="shrink-0 px-2 py-0.5 rounded text-label font-bold text-white"
-              :style="{ backgroundColor: encounterDifficultyColor(encounter) }"
+              class="shrink-0 text-eyebrow font-bold uppercase"
+              :class="DIFFICULTY_INK[encounterDifficultyLabel(encounter)]"
             >
               {{ encounterDifficultyLabel(encounter) }}
             </span>
           </div>
 
-          <!-- Description -->
-          <p
-            v-if="descriptionText(encounter.description)"
-            class="text-caption text-muted-foreground italic line-clamp-2"
-          >
-            {{ descriptionText(encounter.description) }}
+          <SkeletonBlock v-if="namesPending(encounter)" class="h-4 w-2/3" />
+          <p v-else-if="encounterRoster(encounter)" class="line-clamp-2 text-body text-muted-foreground">
+            {{ encounterRoster(encounter) }}
           </p>
 
-          <!-- Stats row -->
-          <div
-            class="flex gap-4 mt-auto text-label-lg text-muted-foreground"
-          >
-            <span class="flex items-center gap-1">
-              <IconMonster class="h-3 w-3" />
-              {{ totalMonsterCount(encounter) }} monster{{
-                totalMonsterCount(encounter) !== 1 ? "s" : ""
-              }}
-            </span>
-            <span class="flex items-center gap-1">
-              <IconParty class="h-3 w-3" />
-              {{ encounter.party_member_ids.length }} player{{
-                encounter.party_member_ids.length !== 1 ? "s" : ""
-              }}
-            </span>
+          <div v-if="!lockedIds.has(encounter.id)" class="relative z-10 mt-auto self-start">
+            <EncounterListActions
+              :encounter-id="encounter.id"
+              :encounter-name="encounter.name"
+              :running="isEncounterRunning(encounter.id)"
+              :finished="!!encounter.is_finished"
+            />
           </div>
-        </div>
-      </div>
+        </article>
       </template>
     </EntityCollection>
 
@@ -145,13 +135,16 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
-import { IconCheckDouble, IconLock, IconMonster, IconNavEncounters, IconParty } from '@/lib/icons';
+import { IconCheckDouble, IconLock, IconNavEncounters } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useEncounters } from "@/composables/encounters/useEncounters";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
-import { DIFFICULTY_COLORS } from "@/types/encounter.types";
 import { difficultyLookups, encounterDifficulty } from "@/lib/encounters/difficulty";
-import type { EncounterListRow } from "@/types/encounter.types";
+import type { DifficultyLabel, EncounterListRow } from "@/types/encounter.types";
+import { lockedEncounterIds } from "@/lib/encounters/lockedEncounters";
+import { rosterLine } from "@/lib/encounters/rosterLine";
+import EncounterListActions from "@/components/encounters/EncounterListActions.vue";
+import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { encounterMonsterIds } from "@/lib/encounters/monsterIds";
 import { useNpcs } from "@/composables/npcs/useNpcs";
@@ -182,30 +175,28 @@ function handleNew() {
 
 const encountersUi = useEncountersUiStore();
 
-// Mirrors the `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3` this grid used to carry.
-const columns = useBreakpointColumns({ base: 1, sm: 2, lg: 3 });
+// Two across at most, so a card has room for its roster line and both buttons.
+const columns = useBreakpointColumns({ base: 1, sm: 2 });
 // The page header's toggle writes the same key.
 const layout = useListLayout("encounters", "grid");
 const encounterKey = (encounter: EncounterListRow) => encounter.id;
 
-// Row height before a row is measured (px): 81-127px across 35 encounters, 127 the median, measured at a 390px
-// phone on 8 Oct 2026 over the dev:campaigns fixture. It decides where a
-// restored scroll lands, since coming back from a detail re-renders every
-// unmeasured row above the viewport.
-const ENCOUNTER_ROW_PX = 127;
+// Card height before it is measured (px): a name, one line and a 44px button on a phone. It decides where a
+// restored scroll lands, since coming back from a detail re-renders every unmeasured row above the viewport.
+const ENCOUNTER_ROW_PX = 144;
 const search = computed(() => encountersUi.encountersSearch);
 const hideFinished = computed(() => encountersUi.encountersHideFinished);
 const questFilter = computed(() => encountersUi.encountersFilterQuestId);
 
 const { data: encounters, isLoading } = useEncounters();
-const { data: npcs } = useNpcs();
+const { data: npcs, isLoading: npcsLoading } = useNpcs();
 const { data: party } = useActiveParty();
 const { data: characterClasses } = useAllCampaignCharacterClasses();
 const { data: companions } = useCompanions();
 // Difficulty labels resolve each listed encounter's stored combatant.monster_id
 // (and its companions' source monsters): exactly those rows, in one read, with no
 // scope filter so a monster scoped elsewhere still counts.
-const { data: monsters } = useMonstersByIds(() => {
+const { data: monsters, isLoading: monstersLoading } = useMonstersByIds(() => {
   const list = encounters.value ?? [];
   const fielded = new Set(list.flatMap((e) => e.companion_ids));
   return encounterMonsterIds(
@@ -257,34 +248,22 @@ const filtered = computed(() => {
   return list;
 });
 
-const lockedEncounterIds = computed((): Set<string> => {
-  const q = encounterQuota.value;
-  if (!q || q.unlimited || q.current <= q.limit) return new Set();
-  const overCount = q.current - q.limit;
-  const sorted = [...(encounters.value ?? [])].sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-  );
-  return new Set(sorted.slice(-overCount).map((e) => e.id));
-});
+const lockedIds = computed(() => lockedEncounterIds(encounters.value ?? [], encounterQuota.value));
 
-function descriptionText(raw: string | null | undefined): string {
-  if (!raw) return "";
-  try {
-    const doc = JSON.parse(raw);
-    const texts: string[] = [];
-    function extract(node: { text?: string; content?: unknown[] }) {
-      if (node.text) texts.push(node.text);
-      node.content?.forEach((child) => extract(child as typeof node));
-    }
-    extract(doc);
-    return texts.join(" ").trim();
-  } catch {
-    return raw;
-  }
+const npcsById = computed(() => new Map((npcs.value ?? []).map((n) => [n.id, n])));
+
+function encounterRoster(encounter: EncounterListRow): string {
+  return rosterLine(encounter.combatants, encounter.party_member_ids.length, (slot) => {
+    if (slot.npc_id) return npcsById.value.get(slot.npc_id)?.name;
+    return slot.monster_id ? monsters.value.get(slot.monster_id)?.name : undefined;
+  });
 }
 
-function totalMonsterCount(encounter: EncounterListRow): number {
-  return encounter.combatants.reduce((s, c) => s + c.count, 0);
+// A line missing half its creatures reads as the whole roster, so wait for the names it needs.
+function namesPending(encounter: EncounterListRow): boolean {
+  return encounter.combatants.some(
+    (c) => !c.custom_name && ((!!c.monster_id && monstersLoading.value) || (!!c.npc_id && npcsLoading.value)),
+  );
 }
 
 // The same calculation the encounter's own page uses, so the two never
@@ -300,7 +279,16 @@ const difficultyRows = computed(() =>
   }),
 );
 
-function encounterDifficultyLabel(encounter: EncounterListRow): string {
+const DIFFICULTY_INK: Record<DifficultyLabel, string> = {
+  Trivial: "text-muted-foreground",
+  Easy: "text-muted-foreground",
+  Medium: "text-ink-success",
+  Hard: "text-ink-caution",
+  Deadly: "text-destructive",
+  Legendary: "text-destructive",
+};
+
+function encounterDifficultyLabel(encounter: EncounterListRow): DifficultyLabel {
   return encounterDifficulty(encounter, difficultyRows.value).label;
 }
 
@@ -309,18 +297,5 @@ function encounterStatusLabel(encounter: EncounterListRow): string {
   if (encounter.is_finished) return "Done";
   if (isEncounterRunning(encounter.id)) return "Live";
   return encounterDifficultyLabel(encounter);
-}
-
-function encounterSubtitle(encounter: EncounterListRow): string {
-  const monsters = totalMonsterCount(encounter);
-  const players = encounter.party_member_ids.length;
-  return `${monsters} monster${monsters !== 1 ? "s" : ""}, ${players} player${players !== 1 ? "s" : ""}`;
-}
-
-function encounterDifficultyColor(encounter: EncounterListRow): string {
-  const label = encounterDifficultyLabel(encounter);
-  return (
-    DIFFICULTY_COLORS[label as keyof typeof DIFFICULTY_COLORS] ?? "#6B7280"
-  );
 }
 </script>
