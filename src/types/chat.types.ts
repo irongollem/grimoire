@@ -17,6 +17,8 @@ export type RollMetadata = {
   critNeedsHit?: true;
   /** What was thrown, so a DM can correct the roll afterwards (#1437 t11). Absent on cards from before. */
   thrown?: Thrown;
+  /** The lines that decided the d20's mode, as the roll was made ("Disadvantage: Exhaustion 1"); never rewritten by a correction, whose own line is derived from `correction.applies`. */
+  reasons?: string[];
   /** A DM's correction of the roll; the card's own fields hold the corrected score, `was` the first one. `applies` is a roll option key, or "normal" for a straight roll. */
   correction?: {
     applies: RollModeKey;

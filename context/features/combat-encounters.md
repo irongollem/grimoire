@@ -433,7 +433,7 @@ Per combatant row:
 - *Apply when known, offer otherwise* (the maintainer, 30 Nov 2026): an effect that waits on a part the roll does not state (advantage on saves against being frightened) comes back in `offers` and is a tick in the roll prompt, the runner's attack panel and the AI table's card. A roll with offers asks first, in digital mode too.
 - *Dodging is a special case*: its disadvantage reads the attacker too, which no effect on the bearer can say, so `attackRollMode` and `saveRollMode` work it out and hand it in as a fact of the roll.
 - *Where a roll's creature comes from*: `useCharacterRolls` / `characterRolls` on the sheet, `runnerD20` in the DM's runner, `useTableCheck` / `useSoloAttack` at the AI table. A roll awaits the character's granted features first. The fight server judges a player by conditions only: it loads no features per command, and `ResolutionContext.creatureFor` is the seam wave 8 fills.
-- *Reasons stay off the chat*: they show in the prompt, the panel and the banner, because a DM's reason could tell players something.
+- *Reasons reach the chat card*: they show in the prompt, the panel and the banner, and the roll stores them (`RollMetadata.reasons`) for its chat card, the corrected card included (#1437 t11, `ChatRollReasons`); the DM's own reason for a ruling is part of the line the players see ("Advantage: DM's ruling (High ground on the cart)" in the Advantage frame).
 
 - **Surprised badge** — can be set pre-combat or during round 1; auto-cleared when the combatant ends their first turn. A subtle "✦?" button appears on non-surprised combatants during the setup window
 

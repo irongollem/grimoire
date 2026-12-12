@@ -14,4 +14,16 @@ describe("ChatRollMessage server mark", () => {
     expect(typed.find("[data-testid=server-rolled-mark]").exists()).toBe(false);
     expect(typed.text()).not.toContain("Rolled by Grimoire");
   });
+
+  it("drops the 'Rolled by Grimoire' mark once the DM corrected the card (the mark would vouch for a total Grimoire did not make)", () => {
+    const corrected = { ...roll, correction: { applies: "advantage", by: "dm", at: "x", was: { label: "x", total: 9, breakdown: [], isCrit: false, isFumble: false } } } as RollMetadata;
+    const w = mount(ChatRollMessage, { props: { ...base, roll: corrected, serverRolled: true } });
+    expect(w.find("[data-testid=server-rolled-mark]").exists()).toBe(false);
+  });
+
+  it("shows the reason lines once on the card", () => {
+    const w = mount(ChatRollMessage, { props: { ...base, roll: { ...roll, reasons: ["Disadvantage: Exhaustion 1"] } as RollMetadata } });
+    expect(w.findAll("[data-testid=roll-reasons]")).toHaveLength(1);
+    expect(w.text()).toContain("Disadvantage: Exhaustion 1");
+  });
 });
