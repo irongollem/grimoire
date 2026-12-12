@@ -2,7 +2,7 @@
   <div ref="containerRef" class="relative flex w-fit">
     <AppButton
       variant="subtle"
-      size="sm"
+      size="xs"
       label="Ruling"
       :icon-right="IconChevronDown"
       :aria-label="`Ruling for ${member.name}`"
@@ -15,7 +15,7 @@
         v-if="open && !isMobile"
         ref="floatingRef"
         data-slip
-        class="z-300 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg"
+        class="z-300 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg"
         :style="floatingStyle"
         role="dialog"
         :aria-label="title"
