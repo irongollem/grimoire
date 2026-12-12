@@ -156,12 +156,13 @@ export const ytCombat: Episode = {
       id: "live-golive",
       chapter: "Going live and initiative",
       startAt: RUN_PATH,
-      caption: "Go Live shares the fight with players",
+      caption: "Share the fight with your players",
       narration:
-        "Before you start, go live. That shares the fight with your players, and starts a session if one is not already running. Each player is told on their phone to roll their own initiative.",
+        "Before you start, open More and choose Share with players. That shows them the fight, and starts a session if one is not already running. Each player is told on their phone to roll their own initiative.",
       async run({ page, tap, focus, hold }) {
         await hold(2000);
-        await tap(page.getByRole("button", { name: "Go Live", exact: true }), 800);
+        await tap(page.getByRole("button", { name: "More combat actions" }), 800);
+        await tap(page.getByRole("button", { name: /^Share with players/ }), 800);
         await page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
         await hold(3000);
         await focus(page.locator(".go-live-btn"), { padding: 140 });
@@ -450,7 +451,7 @@ export const ytCombat: Episode = {
       chapter: "Ending the fight",
       caption: "End Combat saves the results",
       narration:
-        "When the last monster falls, press End Combat and confirm. Grimoire writes each hero's hit points, conditions and death saves back to their character sheet, so the next fight starts where this one ended. Abandon, beside it, ends the fight without saving anything, for when it never really happened. That is a whole fight, from the builder to the last turn.",
+        "When the last monster falls, press End Combat and confirm. Grimoire writes each hero's hit points, conditions and death saves back to their character sheet, so the next fight starts where this one ended. Abandon, under More, ends the fight without saving anything, for when it never really happened. That is a whole fight, from the builder to the last turn.",
       startAt: RUN_PATH,
       async run({ page, tap, hold, focus }) {
         await page.getByText(/Round \d/).first().waitFor({ timeout: 20_000 });

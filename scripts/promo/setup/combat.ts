@@ -2,9 +2,9 @@
  * The combat episodes' scene, in the local demo copy only.
  *
  * Both episodes film "The Working Kitchen" in the DM fixture's demo campaign. A take leaves a running fight
- * (an `encounter_state` row), an unnumbered open session (Go Live starts one), chat lines and wounded heroes, so
+ * (an `encounter_state` row), an unnumbered open session (sharing the fight starts one), chat lines and wounded heroes, so
  * `setupCombat` clears all of that before a take and `teardownCombat` after it. The runner's own lobby
- * (Go Live, initiatives, reveals, Start fight) is driven in a browser by the helpers below, because a fight only
+ * (sharing the fight, initiatives, reveals, Start fight) is driven in a browser by the helpers below, because a fight only
  * exists once somebody has clicked through it; the episodes call them from `prepare` or from a shot.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -90,8 +90,15 @@ const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The DM's own page (never filmed) on the runner, in the lobby. */
 export async function openRunner(dm: Offstage): Promise<void> {
   await dm.page.goto(`${dm.base}${RUN_PATH}`);
-  await dm.page.getByRole("button", { name: "Go Live" }).waitFor({ timeout: 30_000 });
+  await dm.page.getByRole("button", { name: "More combat actions" }).waitFor({ timeout: 30_000 });
   await dm.page.waitForTimeout(1500);
+}
+
+/** Shares the lobby with the players, from the header's More menu. The entry also says when it starts the session. */
+export async function shareFight(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "More combat actions" }).click();
+  await page.getByRole("button", { name: /^Share with players/ }).click();
+  await page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
 }
 
 /** Start fight in the lobby, through its sheet, to round 1. `iRoll` has the DM roll for the heroes too. */

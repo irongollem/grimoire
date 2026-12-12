@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { closeSoundboard, combatantWrap, listColumn, openRunner, RUN_PATH, setInitiatives, setupCombat, startFromLobby, teardownCombat } from "../setup/combat.ts";
+import { closeSoundboard, combatantWrap, listColumn, openRunner, RUN_PATH, setInitiatives, setupCombat, shareFight, startFromLobby, teardownCombat } from "../setup/combat.ts";
 import type { Episode } from "../types.ts";
 
 /** Turn order the Reel reads well with: the Toffee Maw leads, a hero follows, and the hounds trail. */
@@ -50,8 +50,7 @@ export const combatDm: Episode = {
     // starts the fight, and leaves the runner so the filmed page picks the live fight up from the database.
     const dm = await offstage("dm");
     await openRunner(dm);
-    await dm.page.getByRole("button", { name: "Go Live" }).click();
-    await dm.page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
+    await shareFight(dm.page);
     await dm.page.waitForTimeout(1500);
     await setInitiatives(dm.page, ORDER);
     await startFromLobby(dm.page);

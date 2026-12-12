@@ -91,7 +91,7 @@ The docked DM scratchpad lists every entity the DM wrote a note on since the run
 
 Two signals, no controls.
 
-- **"⚔️ The session begins."** — posted by `announceSessionStart` on start, from the chrome control or from the runner's Go Live. Not repeated when an already-running session is re-started, and never allowed to fail the start.
+- **"⚔️ The session begins."** — posted by `announceSessionStart` on start, from the chrome control or from sharing a fight in the runner. Not repeated when an already-running session is re-started, and never allowed to fail the start.
 - **`get_player_session_state(uuid)`** — the open session's `is_running`, `started_at`, `session_id`, `number` and `title`. Never `user_id` (which DM started it is not a player's business, and it is a join key into `auth.users`) and never `ended_at` (a closed session projects nothing at all — a player asks one question). The DM-only policy on the table is unchanged; this sits beside it, as `get_player_encounter_state` does for combat.
 
 Read by `usePlayerSessionState`, refreshed by the campaign doorbell. Every write to the table rings it (`20260928225909`, re-created for `campaign_sessions` in `20261006072708`), which names the table and nothing else, so a start or end reaches players as it happens. This replaced a 60s poll.

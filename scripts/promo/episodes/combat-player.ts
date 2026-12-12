@@ -1,4 +1,4 @@
-import { closeSoundboard, damage, nextTurn, openRunner, RUN_PATH, revealMonster, setInitiatives, setupCombat, startFromLobby, teardownCombat } from "../setup/combat.ts";
+import { closeSoundboard, damage, nextTurn, openRunner, RUN_PATH, revealMonster, setInitiatives, setupCombat, shareFight, startFromLobby, teardownCombat } from "../setup/combat.ts";
 import type { Episode } from "../types.ts";
 
 const MONSTERS = ["Marzipan Sentry", "Toffee Maw", "Spun Glass Hound 1", "Spun Glass Hound 2"];
@@ -29,8 +29,7 @@ export const combatPlayer: Episode = {
     // The DM's other browser opens the lobby: live, the monsters revealed, everyone's roll in but Chicory's.
     const dm = await offstage("dm");
     await openRunner(dm);
-    await dm.page.getByRole("button", { name: "Go Live" }).click();
-    await dm.page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
+    await shareFight(dm.page);
     await dm.page.waitForTimeout(1500);
     for (const name of MONSTERS) await revealMonster(dm.page, name);
     await setInitiatives(dm.page, ORDER);

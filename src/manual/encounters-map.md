@@ -60,7 +60,7 @@ The counts follow the book:
 
 ## The turn card
 
-On someone's turn the right-hand card reads top to bottom: **1 Move** (how far, as a bar two speeds long, or "Speed unknown" when no speed is on the board), **2 Act** (tap Action, Bonus action and Reaction as they are spent; who the token is next to; the attacks to roll, characters' included, with the same rolls as the full sheet; and the Size menu) and **3 Next turn**. It always shows whose turn it is; select anyone else and their sheet opens in its place. **Open the full sheet** is one click away.
+On someone's turn the right-hand card reads top to bottom: **1 Move** (how far, as a bar two speeds long, or "Speed unknown" when no speed is on the board), **2 Act** (tap Action, Bonus action and Reaction as they are spent; who the token is next to; the attacks to roll, characters' included, with the same rolls as the full sheet; and the Size menu) and **3 Next turn**. It shows whose turn it is; select anyone else and their sheet opens in its place, with **Back to (name)'s turn** above it. **Pin** on the card or the sheet keeps that creature open when the turn moves on. **Open the full sheet** is one click away.
 
 ## Table tools
 

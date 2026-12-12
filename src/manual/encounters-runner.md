@@ -4,7 +4,7 @@ section: Encounters & Bestiary
 section_order: 5
 order: 4
 summary: Run live combat with initiative tracking, HP management, conditions, AI complications, and player sync.
-keywords: encounter, runner, combat, fight, initiative, hp, conditions, turn, round, live, go live, sync, player, wildshape, complication, twist, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
+keywords: encounter, runner, combat, fight, initiative, hp, conditions, turn, round, live, go live, share with players, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
 ---
 
 Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or **Resume** for a fight you have started or shared and not ended) (`/encounters/:id/run`).
@@ -17,6 +17,12 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 | **Reveal state** | Hidden / Unseen / Revealed: what a monster combatant shows a player, and whether it's added to their Bestiary (see [Monster Discovery](#monster-discovery)). |
 | **Going Live** | Starts syncing this fight to players' own devices in real time. |
 | **Faction** | A combatant's team, set in the builder: decides the coloured stripe on its row. |
+
+## The header
+
+The header leads with the next step: **Start fight** before round 1, then the turn controls. Without a battle map these are **‹**, the round and **Next Turn**; on the Play screen, **‹**, the round and **Next turn**. The rare and the destructive actions are in **More**: **Share with players** or **Stop sharing with players** (with no session running the entry reads **Share with players (starts the session)**), the two AI generators, and **Abandon fight…**. Without a battle map **More** also holds **Autopilot for monsters** and says why there is no **Battle map**. Ending the fight and saving the results has its own button, **End Combat** (**End fight** on the Play screen); on a phone it is the last entry under **More**. While the fight is shared the header shows **● Live**. That is a marker, not a button: stop sharing from **More**.
+
+If sharing, stopping, ending or abandoning does not reach the server, the message says what did not happen and why, and offers **Try again**.
 
 ## Starting combat
 
@@ -80,7 +86,7 @@ A creature that has a way out uses it when it breaks, before it runs or gives up
 
 Under the button you see what it did, one line on why it chose that, and a line for each roll (hit or miss, damage, a save made or failed). The result stays for that creature until you run it again, even if you close the panel and open it later.
 
-**Autopilot** does this for every creature in turn. Tick **Autopilot** in the runner's top bar (on a phone and on the Play screen it is in **Combat tools**) and the app plays each creature's turn and passes it on after a short pause. It stops at a player's turn, at a creature it cannot play, when a turn could not be run (the reason shows on that creature's panel) and when a creature walks out of a player's reach, so you can settle that opportunity attack first. It stops by itself when you leave the runner or untick it. The switch is remembered on this device.
+**Autopilot** does this for every creature in turn. Without a battle map, tick **Autopilot for monsters** under **More**; the header then says **Autopilot on**. On a phone and on the Play screen, tick **Autopilot** in the combat tools. The app plays each creature's turn and passes it on after a short pause. It stops at a player's turn, at a creature it cannot play, when a turn could not be run (the reason shows on that creature's panel) and when a creature walks out of a player's reach, so you can settle that opportunity attack first. It stops by itself when you leave the runner or untick it. The switch is remembered on this device.
 
 - A creature that is badly hurt flees. If a way off the map is within reach (a **Way in or out** zone, or the edge of open country) it leaves by it and is gone from the fight: it is not counted as slain and drops no loot.
 - A monster's note, set on the monster form under **How it fights**, can rule turns out when AI is on for the campaign. The result then says "Its note ruled out" and names the turns it skipped. Without a note, or with AI off, the app uses its rules alone.
@@ -103,7 +109,7 @@ If the encounter has scripted events or linked traps, they sit in one slim strip
 
 ## AI complications and reinforcements
 
-The **Twist** menu in the top bar (on a phone, the **⋯** menu) holds two generators, **Complication** and **Reinforcements**, for the two things that go wrong mid-fight:
+**More** holds two generators, **Generate a complication** and **Generate reinforcements**, for the two things that go wrong mid-fight:
 
 - **Complication**: the fight has gone flat and needs a turn, not more hit points: a collapsing exit, a hostage, a rival faction arriving with its own agenda.
 - **Reinforcements**: the fight is ending too fast, and you want to put some pressure back.
@@ -132,9 +138,13 @@ A few honest limits:
 
 ## Stat block detail panel
 
-Click any combatant to open its stat block on the right (drag the left edge to resize). What's shown depends on the type: full stat block with attack/damage roll buttons for monsters and NPCs with one; ability scores, saves, skills, and attacks for players; type, stats and traits for companions.
+The panel on the right shows whoever is acting: once the fight has started it follows the turn, so **Next Turn** opens the next creature. Click any other combatant to look at it instead; **Back to (name)'s turn** returns, and so does the next turn. **Pin** keeps a creature open across turns until you press **Pin** again, go back to the turn or pick someone else. Before round 1 the panel opens only when you click someone. On a phone it opens when you ask for it and stays on that creature. Without a battle map you can drag its left edge to resize it.
 
-A player's panel also shows a **Defenses** line when the character has any: what it resists, is immune to or is vulnerable to, and the conditions it cannot be given, from its species, class features, worn items and conditions (a raging Barbarian resists bludgeoning, piercing and slashing unless wearing heavy armor; a petrified creature resists all damage). Hover an item to see what gives it. Damage you apply from the runner is halved, doubled or removed by these automatically, the same way it is for a monster, and a save that would impose a condition the target cannot be given leaves it off. A condition you add by hand is never refused.
+At the top are the thumbnail (click it for the full picture), the name and what the creature is. Under that, one line with **AC**, **HP** (with **−** and **+**), **Speed** and, once the fight has started, the **Reaction** chip, all as they stand in the fight now. Then come the actions, with attack and damage roll buttons. **Abilities, saves, skills and senses** folds out the rest: ability scores and saves; a monster's or NPC's skills, senses, languages and defenses; and a player's skills, defenses and notes.
+
+On the Play screen the creature whose turn it is gets the turn card instead, with its own **Pin**; see [Encounter Map](#encounter-map-battle-map-fog-of-war).
+
+Inside that fold a player's panel also shows a **Defenses** line when the character has any: what it resists, is immune to or is vulnerable to, and the conditions it cannot be given, from its species, class features, worn items and conditions (a raging Barbarian resists bludgeoning, piercing and slashing unless wearing heavy armor; a petrified creature resists all damage). Hover an item to see what gives it. Damage you apply from the runner is halved, doubled or removed by these automatically, the same way it is for a monster, and a save that would impose a condition the target cannot be given leaves it off. A condition you add by hand is never refused.
 
 - **Roll mode**: a three-way toggle (**DIS** / Normal / **ADV**) applies to every roll button in the panel. What the creature suffers is added for you: a Poisoned goblin rolls its checks and attacks at disadvantage without the toggle, and the result says why. Any advantage together with any disadvantage is a normal roll. When an effect depends on something Grimoire cannot see, it is offered as a tick before the roll.
 - **Chat mode**: a two-way toggle between **📢 Public** and **🔇 Silent**, controlling whether rolls post to the campaign chat.
@@ -154,7 +164,7 @@ Three more rules from the same list put cards on the same waiting strip as **Put
 
 ## Going Live (player sync)
 
-Once a campaign is active, tick **Share with players** when you start the fight, or click **Go Live** in the runner. Players subscribed to the campaign see, in real time:
+Once a campaign is active, tick **Share with players** when you start the fight, or choose it under **More** in the runner. Players subscribed to the campaign see, in real time:
 
 - The combatant list, filtered to what you've revealed.
 - The current round and active combatant, with a pulsing "YOUR TURN!" banner on theirs.
@@ -164,8 +174,8 @@ HP syncs both ways: your changes in the runner reach the party's character sheet
 
 ## Ending combat
 
-- **End Combat**: syncs every player's HP, conditions, death saves and curses back to their record, then returns you to the encounter sheet. Companion HP and conditions are written back the same way.
-- **Abandon**: ends the live session without writing any of that back. Use it for a test combat or a false start.
+- **End Combat** (**End fight** on the Play screen): syncs every player's HP, conditions, death saves and curses back to their record, then returns you to the encounter sheet. Companion HP and conditions are written back the same way.
+- **Abandon fight…** (under **More**): ends the fight without writing any of that back. Use it for a test combat or a false start.
 
 Rooms the party walked into during the fight were already marked explored as they went, so ending combat asks nothing about them. It leaves the party standing where the fight left them on the site's explore screen: see [Encounter Map](#encounter-map-battle-map-fog-of-war).
 

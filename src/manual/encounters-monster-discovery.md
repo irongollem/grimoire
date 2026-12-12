@@ -13,7 +13,7 @@ Discovery is what connects a live fight to your players' own Bestiary tab: the m
 
 A monster is added to a player's Bestiary the moment you click the reveal toggle (eye icon) on its combatant row and cycle it to the **Revealed** state. It appears in their Bestiary tab immediately.
 
-If any monsters were already in the **Revealed** state when you first click **Go Live**, they're also discovered at that point, as a one-off batch.
+If any monsters were already in the **Revealed** state when you first share the fight with your players, they're also discovered at that point, as a one-off batch.
 
 ## The hidden and unseen exceptions
 

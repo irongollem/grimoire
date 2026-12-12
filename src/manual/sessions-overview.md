@@ -37,7 +37,7 @@ The number is yours. Grimoire suggests the next one, but never insists: you can 
 
 ### Starting one without meaning to
 
-Sharing a fight with your players (**Share with players** when you start it, or **Go Live** in the runner) starts a session automatically if one isn't already running, without asking for a number. You are at the table if you are running combat, and being made to say so twice is bookkeeping nobody thanks an app for. The session shows up in the log as unnumbered, so you can number it afterwards.
+Sharing a fight with your players (**Share with players** when you start it, or under **More** in the runner) starts a session automatically if one isn't already running, without asking for a number. You are at the table if you are running combat, and being made to say so twice is bookkeeping nobody thanks an app for. The session shows up in the log as unnumbered, so you can number it afterwards.
 
 ## What changes while a session runs
 
