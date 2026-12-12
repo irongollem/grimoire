@@ -4,8 +4,8 @@
  * the screen and a hardware driver all read the same answers.
  */
 
-import type { DeckFeed, DeckLane, LaunchMode, Sound, SoundCategory, SoundboardPad } from "@/types/sound.types";
-import type { DeckCellView, DeckPadKind } from "./deckSurface";
+import type { AudioEffectPreset, DeckFeed, DeckLane, LaunchMode, PadEffect, Sound, SoundCategory, SoundboardPad } from "@/types/sound.types";
+import type { DeckCellView, DeckModeWord, DeckPadKind } from "./deckSurface";
 import { DECK_LANES } from "./deckSurface";
 
 /** The highest grid_row the database allows is 255. */
@@ -158,12 +158,33 @@ export function effectiveLaunchMode(
   return pad.launch_mode ?? defaultLaunchMode(category, kind);
 }
 
-export function isDefaultLaunchMode(
-  pad: Pick<SoundboardPad, "launch_mode">,
-  category: SoundCategory,
-  kind: DeckPadKind,
+/** The word a pad face shows for how it plays: a toggle says whether it loops. */
+export function modeWordOf(mode: LaunchMode, loop: boolean): DeckModeWord {
+  switch (mode) {
+    case "toggle":
+      return loop ? "Loops" : "Plays through";
+    case "trigger":
+      return "Once";
+    case "gate":
+      return "While held";
+    case "repeat":
+      return "Repeats";
+  }
+}
+
+/** Closer than this, two levels are the same one: a float4 keeps about seven digits. */
+export const VOLUME_MATCH = 1e-4;
+
+/**
+ * Whether what a pad sounds like now differs from what it is saved with. `live` is null while the pad is not
+ * playing (nothing to differ from). An unset saved effect means "as recorded", which is the live "none".
+ */
+export function mixDiffers(
+  saved: { volume: number; effect: PadEffect | null },
+  live: { volume: number; effect: AudioEffectPreset } | null,
 ): boolean {
-  return pad.launch_mode === null || pad.launch_mode === defaultLaunchMode(category, kind);
+  if (live === null) return false;
+  return Math.abs(live.volume - saved.volume) > VOLUME_MATCH || live.effect !== (saved.effect === null ? "none" : saved.effect);
 }
 
 export function defaultLoop(category: SoundCategory, kind: DeckPadKind): boolean {
@@ -287,7 +308,7 @@ export function emptyDeckCell(lane: number, row: number): DeckCellView {
     light: "off",
     loop: false,
     mode: "trigger",
-    modeIsDefault: true,
+    modeWord: "Once",
     takes: 0,
     nextTake: 0,
     progress: 0,
@@ -296,6 +317,9 @@ export function emptyDeckCell(lane: number, row: number): DeckCellView {
     blockedReason: null,
     art: null,
     count: null,
+    sceneLayers: null,
+    trackName: null,
+    mixDiffers: false,
     meta: null,
     keyLabel: null,
   };

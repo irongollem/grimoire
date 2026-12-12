@@ -11,7 +11,7 @@
  *
  * Hold-versus-tap is the rule the MIDI driver uses (`lib/audio/deck/holdTap.ts`).
  * Bound on the global layer, so they work on every page; /soundboard adds only
- * a page-layer Space (pause all) while its Play mode is showing.
+ * a page-layer Space (pause all) while the deck is locked for play.
  *
  * No Space here, on purpose: the registry claims a key the moment a binding
  * matches, so a global Space would stop Space pressing buttons and scrolling

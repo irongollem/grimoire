@@ -23,6 +23,8 @@ CREATE TABLE public.soundboard_pads (
     repeat_ms integer DEFAULT 500 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    effect text,
+    CONSTRAINT soundboard_pads_effect_check CHECK (((effect IS NULL) OR (effect = ANY (ARRAY['through_door'::text, 'through_wall'::text, 'distant'::text, 'underwater'::text, 'cave'::text, 'sewer'::text, 'kettle'::text])))),
     CONSTRAINT soundboard_pads_fade_in_ms_check CHECK (((fade_in_ms IS NULL) OR ((fade_in_ms >= 0) AND (fade_in_ms <= 20000)))),
     CONSTRAINT soundboard_pads_fade_out_ms_check CHECK (((fade_out_ms IS NULL) OR ((fade_out_ms >= 0) AND (fade_out_ms <= 20000)))),
     CONSTRAINT soundboard_pads_grid_row_check CHECK (((grid_row >= 0) AND (grid_row <= 255))),
@@ -148,6 +150,11 @@ CREATE POLICY soundboard_pads_select ON public.soundboard_pads FOR SELECT USING 
 -- Name: soundboard_pads soundboard_pads_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY soundboard_pads_update ON public.soundboard_pads FOR UPDATE USING (((( SELECT auth.uid() AS uid) = user_id) OR private.is_campaign_dm(campaign_id))) WITH CHECK (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN soundboard_pads.effect; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.soundboard_pads.effect IS 'The effect preset the pad plays through (AudioEffectPreset without none); null is as recorded.';
 
 --
 -- Name: TABLE soundboard_pads; Type: ACL; Schema: public; Owner: -

@@ -1,6 +1,5 @@
 import type { DeckCellView, DeckTool } from "@/lib/audio/deck/deckSurface";
 import { SOUND_KIND_LABEL, soundKindOf, type SoundKind } from "@/lib/audio/soundKinds";
-import type { LaunchMode } from "@/types/sound.types";
 
 /**
  * What a pad looks like and says, derived from its cell. Kept out of the
@@ -46,17 +45,6 @@ export function toolChipFor(cell: DeckCellView, tool: DeckTool): ToolChip | null
   }
 }
 
-const LAUNCH_WORDS: Record<LaunchMode, string> = {
-  trigger: "Trigger: plays once, every press fires again",
-  toggle: "Toggle: press to start, press to stop",
-  gate: "Gate: plays while held",
-  repeat: "Repeat: fires again and again while held",
-};
-
-export function launchModeWords(mode: LaunchMode): string {
-  return LAUNCH_WORDS[mode];
-}
-
 const TOOL_WORDS: Record<Exclude<DeckTool, "play">, string> = {
   loop: "Press to turn looping on or off",
   stop: "Press to stop it",
@@ -79,10 +67,11 @@ const STATE_WORDS: Record<DeckCellView["light"], string> = {
 
 /** The pad's name, what a press does, and its state: the one label a screen reader gets. */
 export function padAccessibleName(cell: DeckCellView, tool: DeckTool): string {
-  const action = tool === "play" ? launchModeWords(cell.mode) : TOOL_WORDS[tool];
+  const action = tool === "play" ? cell.modeWord : TOOL_WORDS[tool];
   const state = [STATE_WORDS[cell.light]];
   if (cell.light === "blocked" && cell.blockedReason !== null) state.push(cell.blockedReason);
   if (cell.soloed) state.push("soloed");
+  if (cell.mixDiffers) state.push("settings differ from the saved pad");
   const kind = SOUND_KIND_LABEL[padKindOf(cell)];
   if (cell.guest !== null) return `${cell.name}, ${kind}. Started by ${cell.guest.label}. Pressing stops it. ${state.join(", ")}.`;
   return `${cell.name}, ${kind}. ${action}. ${state.join(", ")}.`;

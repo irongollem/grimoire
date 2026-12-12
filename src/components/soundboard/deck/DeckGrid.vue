@@ -8,14 +8,14 @@
       role="row"
     >
       <component
-        :is="mode === 'build' ? AppButton : 'div'"
+        :is="editing ? AppButton : 'div'"
         v-for="index in visibleLanes"
         :key="`h-${index}`"
-        v-bind="mode === 'build' ? { variant: 'ghost', size: 'inline-xs', block: true, class: 'justify-start' } : {}"
+        v-bind="editing ? { variant: 'ghost', size: 'inline-xs', block: true, class: 'justify-start' } : {}"
         class="flex min-w-0 items-center gap-1.5 border-b-2 pb-1 text-eyebrow font-bold text-foreground"
         :class="LANE_RULE[laneAt(index).category]"
-        :aria-label="mode === 'build' ? `Edit ${laneName(index)}` : undefined"
-        @click="mode === 'build' ? emit('laneActivate', index) : undefined"
+        :aria-label="editing ? `Edit ${laneName(index)}` : undefined"
+        @click="editing ? emit('laneActivate', index) : undefined"
       >
         <span class="truncate">{{ laneName(index) }}</span>
         <!-- One dot = one at a time, two = together. The words are for assistive tech. -->
@@ -40,15 +40,19 @@
         <DeckPad
           :cell="cell"
           :size="size"
-          :controls="controls"
           :tool="tool"
-          :mode="mode"
+          :editing="editing"
+          :hold-to-edit="holdToEdit"
           :selected="selectedPadId !== undefined && cell.padId !== null && cell.padId === selectedPadId"
           :drop-over="overKey === keyOf(cell)"
           @press="(p) => emit('press', { lane: cell.lane, row: cell.row, ...p })"
           @release="emit('release', { lane: cell.lane, row: cell.row })"
           @pad-volume="(value) => emit('padVolume', { lane: cell.lane, row: cell.row, value })"
           @select="emit('select', { lane: cell.lane, row: cell.row, padId: cell.padId })"
+          @edit="(anchor) => cell.padId !== null && emit('edit', { padId: cell.padId, anchor })"
+          @hold="cell.padId !== null && emit('hold', { lane: cell.lane, row: cell.row, padId: cell.padId })"
+          @next-track="emit('nextTrack', { lane: cell.lane, row: cell.row })"
+          @keep-mix="cell.padId !== null && emit('keepMix', { padId: cell.padId })"
         />
         <!-- A sibling of the pad, not a child: a button cannot sit inside a button. -->
         <AppButton
@@ -72,7 +76,7 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconPin } from "@/lib/icons";
 import DeckPad from "./DeckPad.vue";
-import type { DeckCellView, DeckControls, DeckLaneView, DeckTool } from "@/lib/audio/deck/deckSurface";
+import type { DeckCellView, DeckLaneView, DeckTool } from "@/lib/audio/deck/deckSurface";
 import type { DeckLaneRule, SoundCategory } from "@/types/sound.types";
 
 /**
@@ -91,9 +95,9 @@ const {
   laneStart = 0,
   laneCount,
   size,
-  controls,
   tool,
-  mode,
+  editing = false,
+  holdToEdit = false,
   selectedPadId,
   headers = "shown",
 } = defineProps<{
@@ -106,10 +110,13 @@ const {
   laneStart?: number;
   /** How many lanes are shown; every lane when absent. */
   laneCount?: number;
-  size: "sm" | "md";
-  controls: DeckControls;
+  /** `lg` is the /soundboard page's own deck: the design's 120px rows, with room for a scene's or playlist's second line. */
+  size: "sm" | "md" | "lg";
   tool: DeckTool;
-  mode: "play" | "build";
+  /** The deck is unlocked: lane headers are buttons, pads can be dragged, empty slots are "+" buttons. */
+  editing?: boolean;
+  /** A long touch hold on a pad opens its sheet (the soundboard page; the dock has none). */
+  holdToEdit?: boolean;
   selectedPadId?: string;
   /** Lane names above the grid: shown, kept in view while the grid scrolls, or left off (the one-row bar). */
   headers?: "shown" | "sticky" | "hidden";
@@ -122,9 +129,17 @@ const emit = defineEmits<{
   select: [payload: { lane: number; row: number; padId: string | null }];
   /** A guest pad's Keep was pressed. */
   keep: [payload: { lane: number; row: number }];
-  /** Build mode: a header was pressed, to edit that lane. */
+  /** The pad's quill was pressed: open the quick editor on that pad. */
+  edit: [payload: { padId: string; anchor: HTMLElement }];
+  /** A long touch hold on a pad: open its sheet. */
+  hold: [payload: { lane: number; row: number; padId: string }];
+  /** A playlist pad's next-track button. */
+  nextTrack: [payload: { lane: number; row: number }];
+  /** A pad's mix dot: write the live mix to the pad. */
+  keepMix: [payload: { padId: string }];
+  /** Editing: a header was pressed, to edit that lane. */
   laneActivate: [index: number];
-  /** Build mode: something was dropped on a slot. */
+  /** Editing: something was dropped on a slot. */
   drop: [payload: { lane: number; row: number; event: DragEvent }];
 }>();
 
@@ -165,13 +180,13 @@ function laneName(index: number): string {
   return name === "" ? `Lane ${index + 1}` : name;
 }
 
-// ── Build mode: every slot is a drop target ─────────────────────────────
+// ── Editing: every slot is a drop target ─────────────────────────────
 
 const keyOf = (cell: DeckCellView): string => `${cell.lane}:${cell.row}`;
 const overKey = ref<string | null>(null);
 
 function onDragOver(event: DragEvent, cell: DeckCellView): void {
-  if (mode !== "build") return;
+  if (!editing) return;
   event.preventDefault();
   overKey.value = keyOf(cell);
 }
@@ -179,7 +194,7 @@ function onDragLeave(cell: DeckCellView): void {
   if (overKey.value === keyOf(cell)) overKey.value = null;
 }
 function onDrop(event: DragEvent, cell: DeckCellView): void {
-  if (mode !== "build") return;
+  if (!editing) return;
   event.preventDefault();
   overKey.value = null;
   emit("drop", { lane: cell.lane, row: cell.row, event });

@@ -44,7 +44,7 @@ import AppRange from "@/components/common/controls/AppRange.vue";
 // `purple` went too: they existed for a per-category fader that was never built.
 //
 // `green` earns its place twice: Spotify's own branding, and the generator-vs-file
-// distinction in `SceneMixer` / `PlaylistTrackRow`. It maps to AppRange's `success` accent.
+// distinction in `PlaylistTrackRow`. It maps to AppRange's `success` accent.
 
 const {
   modelValue,

@@ -224,6 +224,10 @@
   --color-pad-playlist-fg: var(--pad-playlist-fg);
   --color-pad-scene: var(--pad-scene);
   --color-pad-scene-fg: var(--pad-scene-fg);
+  --color-deck-locked: var(--deck-locked);
+  --color-deck-locked-fg: var(--deck-locked-fg);
+  --color-deck-editing: var(--deck-editing);
+  --color-deck-editing-fg: var(--deck-editing-fg);
 
   /* Border radius */
   --radius-lg: var(--radius);
@@ -468,6 +472,11 @@
   --pad-scene: #57c4cf;
   --pad-playlist-fg: #16100c;
   --pad-scene-fg: #16100c;
+  /* The deck's frame says its state, in every theme: oxblood is locked for play, gilt (dashed) is editing. */
+  --deck-locked: #6e1f1a;
+  --deck-locked-fg: #faf6ee;
+  --deck-editing: #c9962e;
+  --deck-editing-fg: #2b2019;
 
   /* MONSTER_TYPE_BG */
   --monstertype-aberration: #7c3aed;

@@ -22,6 +22,7 @@
         class="z-300 w-80 rounded-md border border-border bg-popover p-4 text-foreground shadow-lg"
         :style="floatingStyle"
       >
+        <NowPlayingMix compact class="mb-3 border-b border-border/50 pb-3" />
         <SoundboardMixer />
       </div>
     </Teleport>
@@ -29,17 +30,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useTemplateRef, watchEffect } from "vue";
+import { defineAsyncComponent, ref, useTemplateRef, watchEffect } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { IconMixer } from "@/lib/icons";
-import SoundboardMixer from "../SoundboardMixer.vue";
 
 /**
- * The mixer from the deck's header (#1136): the same SoundboardMixer the
- * /soundboard page shows in its drawer, so the two surfaces cannot drift. It
- * replaces the mixer the floating widget used to carry.
+ * The mixer from the deck's header (#1136): the compact "Now playing · the mix"
+ * the /soundboard page shows under its deck, then the master and bus faders, so
+ * the two surfaces cannot drift. It replaces the mixer the floating widget used
+ * to carry.
+ *
+ * The dock carries this header under every DM page, so what the popover holds
+ * loads when it first opens, not at boot (the dm-cold jsBytes budget).
  */
+const NowPlayingMix = defineAsyncComponent(() => import("../NowPlayingMix.vue"));
+const SoundboardMixer = defineAsyncComponent(() => import("../SoundboardMixer.vue"));
 
 const open = ref(false);
 const mixerButton = useTemplateRef<InstanceType<typeof AppButton>>("mixer");

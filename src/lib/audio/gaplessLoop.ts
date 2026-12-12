@@ -1,4 +1,5 @@
 import type { AudioBus, AudioEngine } from "@/lib/audio/audioEngine";
+import type { AudioEffectPreset } from "@/types/sound.types";
 import { type PlayMeta, setRate } from "@/lib/audio/playOptions";
 import { bumpGeneration, getInstance, isCurrentGeneration, loopShadowId } from "@/lib/audio/soundTransport";
 
@@ -33,6 +34,8 @@ export interface GaplessLoopDeps {
   getLevel: (logicalId: string) => number | undefined;
   /** Re-apply the solo dim to an element id (the partner must sound like the half it replaces). */
   applyDim: (id: string, rampMs: number) => void;
+  /** The logical sound's "Sounds like" preset; the partner must sound through it too. */
+  getEffect: (logicalId: string) => AudioEffectPreset;
 }
 
 /**
@@ -40,7 +43,7 @@ export interface GaplessLoopDeps {
  * keeps the reactive flags; this keeps the elements honest.
  */
 export function createGaplessLoops(deps: GaplessLoopDeps) {
-  const { engine, getOrCreate, attachHandlers, getLevel, applyDim } = deps;
+  const { engine, getOrCreate, attachHandlers, getLevel, applyDim, getEffect } = deps;
   /** Logical soundId → its pair state. Non-reactive; the UI only ever sees the logical id. */
   const loops = new Map<string, GaplessLoop>();
 
@@ -94,6 +97,7 @@ export function createGaplessLoops(deps: GaplessLoopDeps) {
     engine.setSoundPlayGain(incomingId, loop.playGain);
     setRate(incoming, loop.rate);
     applyDim(incomingId, 0);
+    engine.setEffect(incomingId, getEffect(logicalId), 0);
 
     incoming.loop = false;
     incoming.currentTime = 0;
