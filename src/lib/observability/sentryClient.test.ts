@@ -8,6 +8,8 @@ const sentry = vi.hoisted(() => ({
   init: vi.fn(),
   setUser: vi.fn(),
   captureException: vi.fn(),
+  makeFetchTransport: vi.fn(),
+  makeBrowserOfflineTransport: vi.fn((inner: unknown) => ({ offline: inner })),
 }));
 vi.mock("@sentry/vue", () => sentry);
 
@@ -17,6 +19,8 @@ type InitOptions = {
   integrations?: { name: string }[];
   ignoreErrors: (string | RegExp)[];
   denyUrls: RegExp[];
+  transport: unknown;
+  transportOptions: { flushAtStartup?: boolean };
   beforeSend: (event: ErrorEvent, hint: EventHint) => ErrorEvent | null;
   beforeBreadcrumb: (crumb: Breadcrumb) => Breadcrumb | null;
 };
@@ -46,6 +50,15 @@ function start() {
 function errorEvent(message: string): ErrorEvent {
   return { type: undefined, message };
 }
+
+describe("delivery", () => {
+  // DUNGEON-GRIMOIRE-1H/1J/1K: the render error behind them fired while a phone was offline and was lost.
+  it("queues events while the device is offline and sends what a killed tab left queued", () => {
+    const { transport, transportOptions } = start().options;
+    expect(transport).toEqual({ offline: sentry.makeFetchTransport });
+    expect(transportOptions.flushAtStartup).toBe(true);
+  });
+});
 
 describe("data collection (the privacy-policy claim, #644)", () => {
   // Passing any dataCollection object makes the SDK baseline permissive, so a
