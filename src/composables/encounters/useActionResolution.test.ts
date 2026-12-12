@@ -112,6 +112,29 @@ describe("useActionResolution", () => {
   });
 
   describe("resolveAttack", () => {
+    // Bug caught: a DM's ruling for a character's next roll left out of the attack (the extras read without `nextRoll`), or kept in `modes`
+    // so the prompt never claims it: the ruling is then applied for good, or not at all.
+    it("hands a character's next-roll ruling to the prompt as a one-shot to claim, and not as a standing mode", async () => {
+      promptRoll.mockResolvedValue(d20(10, 5));
+      const ruling = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm", reason: "High ground", once_for: "pm-1" };
+      Object.assign(party.value[0], { rule_effects: [ruling] });
+      try {
+        await useActionResolution().resolveAttack({
+          attacker: combatant("pc", { type: "player", party_member_id: "pm-1" }),
+          entry: bite,
+          target: combatant("wolf", { ac: "15" }),
+          withinFiveFeet: true,
+        });
+      } finally {
+        Object.assign(party.value[0], { rule_effects: undefined });
+      }
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({
+        modes: [],
+        modeReasons: [],
+        oneShots: [{ mode: "advantage", reason: "Advantage: DM's ruling (High ground)", claim: { member: "pm-1", effect: "e1" } }],
+      }));
+    });
+
     it("hits on the total, passes the bonus and mode, and offers the damage parts", async () => {
       promptRoll.mockResolvedValue(d20(10, 5));
       const { resolveAttack } = useActionResolution();

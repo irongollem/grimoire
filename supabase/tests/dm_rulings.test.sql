@@ -4,7 +4,7 @@
 --   1 DM of c1   2 player in c1 (owns pm1)   3 player in c1 (owns pm2)   4 DM of c2 (a DM of another table)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(37);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('14370000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -142,6 +142,44 @@ set local role authenticated;
 select pg_temp.act(4);
 select public.detach_party_member_from_campaign('14370000-0000-4000-8000-0000000000e3');
 select is(pg_temp.held('14370000-0000-4000-8000-0000000000e3'), 'none', 'a player who takes their character out of the campaign leaves the ruling behind');
+
+-- One trigger guards the column, the definers' rule first: a signed-in write that moves the character and rewrites the column
+-- in the same statement has its column write put back, and only then are the rulings dropped. Bug caught: the two guards as
+-- separate triggers ran alphabetically, the drop first, so putting back the old column brought the dropped ruling back.
+reset role;
+select set_config('grimoire.pm_campaign_transition', 'on', true);
+update public.party_members set campaign_id = '14370000-0000-4000-8000-0000000000c1' where id = '14370000-0000-4000-8000-0000000000e3';
+update public.party_members set active_effects = '[{"id":"14370000-0000-4000-8000-0000000000ba","label":"DM''s ruling","source":"dm","ends":"dismissed","effects":[{"mode":"advantage"}]}]' where id = '14370000-0000-4000-8000-0000000000e3';
+set local role authenticated;
+select pg_temp.act(4);
+select set_config('grimoire.pm_campaign_transition', 'on', true);
+update public.party_members
+   set campaign_id = '14370000-0000-4000-8000-0000000000c2',
+       active_effects = '[{"id":"14370000-0000-4000-8000-0000000000bb","label":"DM''s ruling","source":"dm","ends":"dismissed","effects":[{"mode":"advantage"}]}]'
+ where id = '14370000-0000-4000-8000-0000000000e3';
+reset role;
+select is((select campaign_id from public.party_members where id = '14370000-0000-4000-8000-0000000000e3'), '14370000-0000-4000-8000-0000000000c2'::uuid, 'the owner moved the character');
+select is(pg_temp.held('14370000-0000-4000-8000-0000000000e3'), 'none', 'and neither the old ruling nor the one written beside the move came with it');
+
+-- spend_next_roll_effects: the fight server's door, service role only
+select pg_temp.act(1);
+set local role authenticated;
+select public.grant_roll_ruling('14370000-0000-4000-8000-0000000000e2', 'disadvantage', 'next_roll', 'Mud');
+reset role;
+create temporary table served as select pg_temp.one_id('14370000-0000-4000-8000-0000000000e2') as id;
+grant select on served to authenticated, service_role;
+set local role authenticated;
+select pg_temp.act(1);
+select throws_ok($$ select public.spend_next_roll_effects('14370000-0000-4000-8000-0000000000e2', array[(select id from served)]) $$,
+  '42501', null, 'a signed-in caller, even the DM, cannot use the server''s door');
+reset role;
+set local role service_role;
+select is(public.spend_next_roll_effects('14370000-0000-4000-8000-0000000000e2', array[(select id from served)]), array[(select id from served)],
+  'the fight server spends the ruling its roll counted');
+select is(public.spend_next_roll_effects('14370000-0000-4000-8000-0000000000e2', array[(select id from served)]), '{}'::uuid[],
+  'and a retried write spends nothing twice');
+reset role;
+select is(pg_temp.held('14370000-0000-4000-8000-0000000000e2'), 'none', 'the ruling is gone from the character');
 
 select * from finish();
 rollback;

@@ -285,6 +285,11 @@ serve(withCors(async (req: Request) => {
         });
         if (error) throw new Error(`spend_from_sheet: ${error.message}`);
       },
+      async spendNextRoll(memberId, effectIds) {
+        // The DM's next-roll rulings a roll counted, taken off the sheet; an id already gone is a no-op, so a retry changes nothing (#1437 t11).
+        const { error } = await admin.rpc("spend_next_roll_effects", { p_member_id: memberId, p_effect_ids: effectIds });
+        if (error) throw new Error(`spend_next_roll_effects: ${error.message}`);
+      },
       async judgeNote(noteQuestions, alreadyThisBatch) {
         // The same rule as campaign search's rerank: AI on for the campaign and a platform key, else the rules pick alone.
         // Nothing in here may fail the turn: any problem reads as "no answer".

@@ -51,6 +51,7 @@ import { hideResult, searchable, watchersOf } from "../../../src/rules/fight/hid
 import { isHostileTo } from "../../../src/rules/fight/sides.ts";
 import { isOnBoard } from "../../../src/rules/fight/terrain/options/scene.ts";
 import { playerSkillBonus } from "../../../src/rules/fight/playerSheet.ts";
+import { keptD20 } from "../../../src/rules/fight/resolution/context.ts";
 import { statBlockSkillBonus } from "../../../src/rules/skillCheck.ts";
 import type { AppliedCondition } from "../../../src/types/condition.types.ts";
 import type { SkillProficiencies } from "../../../src/types/party.types.ts";
@@ -69,7 +70,7 @@ import { FightCommandError } from "./commandError.ts";
 import { strikeOnLeaving } from "./opportunity.ts";
 import { playerPlayedByRules } from "../../../src/rules/fight/spells/reactionCast.ts";
 import { creatureKindOf } from "../../../src/rules/fight/spells/creatureKind.ts";
-import { applyResolvingCommand, creatureExtrasOf, knownArmorClass, whoPlaysIn, type ResolveEnv } from "./resolve.ts";
+import { applyResolvingCommand, creatureExtrasOf, knownArmorClass, rollOwnD20, whoPlaysIn, type ResolveEnv } from "./resolve.ts";
 
 /** `optionId` left out: the server picks by the rules. Named: it must be one of the options on offer right now. */
 export type TakeTurnCommand = {
@@ -131,12 +132,12 @@ function skillBonusOf(c: RunCombatant, skill: keyof SkillProficiencies, env: Res
 /** PHB 2014 ch. 7 "Passive Perception": 10 plus the Perception bonus. A creature the server cannot read watches with 10, the score of a creature with no bonus. */
 const passivePerceptionOf = (c: RunCombatant, env: ResolveEnv): number => 10 + (skillBonusOf(c, "perception", env) ?? 0);
 
-/** Rolls a d20 plus a bonus as the server's own roll, posted to the campaign log like any other; returns the total. */
-function rollSkill(label: string, bonus: number, speaker: string, env: ResolveEnv): number {
-  const roll = rollWithRules(dnd5eDiceRules, { 20: 1 }, bonus, NORMAL_ROLL, env.rollDie);
-  roll.label = dnd5eDiceRules.tagLabel(label, NORMAL_ROLL, { 20: 1 });
-  env.posted.push({ result: roll, speaker, serverRolled: true });
-  return roll.total;
+/**
+ * A creature's skill check (Stealth to hide, Perception to search) as the server's own roll, posted to the campaign log like any other; returns
+ * the total. Judged like every d20 it rolls (`rollOwnD20`): its conditions, a character's features and a DM's ruling for its next roll.
+ */
+async function rollSkill(skill: "stealth" | "perception", label: string, bonus: number, who: RunCombatant, state: FightState, env: ResolveEnv): Promise<number> {
+  return (await rollOwnD20(env, who, state.ruleset, { roll: "check", skill }, label, bonus)).total;
 }
 
 /** A turn goes against the note when the model puts its probability at or above this (the threshold `optionsAllowedByNote` rules out at). */
@@ -154,15 +155,14 @@ export const noteReason = (ruledOut: readonly TurnOption[], pickerReason: string
  * success, below 10 a failure, a natural 1 two failures, a natural 20 back up at 1 hit point), thrown with the server's
  * die. Written onto the combatant; the end of the fight writes the tally and the conditions to the character's sheet.
  */
-function takeDeathSave(state: FightState, mover: RunCombatant, command: TakeTurnCommand, env: ResolveEnv): FightResult {
+async function takeDeathSave(state: FightState, mover: RunCombatant, command: TakeTurnCommand, env: ResolveEnv): Promise<FightResult> {
   // A stable or dead character has no turn: only one still dying rolls.
   if (dyingStatus(mover.hp, mover.death_saves) !== "dying") return refuse(`${mover.name} is at 0 hit points and cannot take a turn.`);
   if (command.optionId !== undefined && command.optionId !== "death_save") return refuse("That option is not on offer.");
   // A roll like any other the server throws: posted to the campaign log, stamped as the server's.
-  const roll = rollWithRules(dnd5eDiceRules, { 20: 1 }, 0, NORMAL_ROLL, env.rollDie);
-  roll.label = dnd5eDiceRules.tagLabel("Death save", NORMAL_ROLL, { 20: 1 });
-  env.posted.push({ result: roll, speaker: mover.name, serverRolled: true });
-  const d20 = roll.total;
+  // Judged like every d20 (`rollOwnD20`): its conditions, the character's features and a DM's ruling for its next roll.
+  const { roll, total } = await rollOwnD20(env, mover, state.ruleset, { roll: "death_save" }, "Death save", 0);
+  const d20 = keptD20(roll);
   // PHB "Bless": a death saving throw is a saving throw, so a boon's die is rolled after the d20 and added. A natural 1 or 20 decides
   // on the d20 alone, so then nothing more is rolled.
   const boons = d20 === 1 || d20 === 20 ? [] : boonDice(mover.conditions, "save").map((die) => {
@@ -171,7 +171,8 @@ function takeDeathSave(state: FightState, mover: RunCombatant, command: TakeTurn
     env.posted.push({ result: rolled, speaker: mover.name, serverRolled: true });
     return { name: die.name, total: die.sign * rolled.total + die.flat };
   });
-  const bonus = boons.reduce((sum, b) => sum + b.total, 0);
+  // What the rules add to the d20 itself (a feature's bonus) joins the boons' dice.
+  const bonus = boons.reduce((sum, b) => sum + b.total, 0) + (total - d20);
   const outcome = deathSaveRollOutcome(mover.death_saves, mover.conditions, d20, bonus);
   const shown = boons.length === 0 ? `${d20}` : `${d20} ${boons.map((b) => `${b.total < 0 ? "-" : "+"} ${Math.abs(b.total)} (${b.name})`).join(" ")}`;
   const hp = outcome.current_hp === null ? mover.hp : outcome.current_hp;
@@ -221,7 +222,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   if (ally && command.playedMemberId === undefined && !playerPlayedByRules(mover.party_member_id, whoPlaysIn(callEnv))) {
     return refuse(`${mover.name}'s player has not let the AI play them.`);
   }
-  if (mover.hp <= 0) return ally ? takeDeathSave(state, mover, command, callEnv) : refuse(`${mover.name} is at 0 hit points and cannot take a turn.`);
+  if (mover.hp <= 0) return ally ? await takeDeathSave(state, mover, command, callEnv) : refuse(`${mover.name} is at 0 hit points and cannot take a turn.`);
   // A party member is played through the block their sheet makes; the block rides on the env so every step below (reach,
   // the swing, an opportunity attack) reads the same one. Anyone else's block is read as it always was.
   // With a played member named, every other party member with a sheet is an ally too: they strike by the rules when a
@@ -260,7 +261,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const listed = listedSpellNames(block);
   const spellRecords = listed.length === 0 ? [] : await env.spellsListed(listed);
   const { options, attacks, spells } = assembleTurnOptions({
-    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round, flanking: env.rules.flanking,
+    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], extras: creatureExtrasOf(mover, env.players, env.claimed), map: env.map, spellRecords, factions: env.factions, round: state.round, flanking: env.rules.flanking,
   });
   if (options.length === 0) {
     // PHB 2014 ch. 9 "Surprise": a surprised creature cannot move or act on its first turn. Said for what it is.
@@ -279,7 +280,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       : saveBonusFromBlock(statBlockOf(target, env.sources), ability);
   const numbersFor = (from: RunCombatant, roster: readonly RunCombatant[], offered: readonly TurnOption[], attacksOf: typeof attacks, spellsOf: typeof spells): TurnOption[] => withNumbers(gateOptions(offered, profile, from, roster), {
     attacks: attacksOf, combatants: roster, moverId: from.instance_id, armorClassOf, ruleset: state.ruleset, spells: spellsOf, saveBonusOf, factions: env.factions,
-    creatureFor: (c: RunCombatant) => creatureExtrasOf(c, env.players),
+    creatureFor: (c: RunCombatant) => creatureExtrasOf(c, env.players, env.claimed),
     kindOf: (c: RunCombatant) => creatureKindOf(c, env.sources),
     // RULE sneak-attack (the tactics weigh it as `resolve_attack` will apply it): an ally Rogue's dice on an attack it rides, until the turn's one use is spent.
     ...(ally ? { sneakDiceOf: (name: string) => {
@@ -305,7 +306,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const tired: RunCombatant = { ...mover, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
       const after = afterFirstCast(state.combatants, tired, state.ruleset);
       const later = assembleTurnOptions({
-        combatants: after.combatants, mover: after.mover, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round, flanking: env.rules.flanking,
+        combatants: after.combatants, mover: after.mover, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players, env.claimed), map: env.map, spellRecords, factions: env.factions, round: state.round, flanking: env.rules.flanking,
       });
       return numbersFor(after.seenMover, after.seen, later.options, later.attacks, later.spells);
     }, (action) => allyEntryFeature(env.players, mover.party_member_id as string, action) !== null)
@@ -520,7 +521,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
         // RULE hide (PHB 2014 ch. 7 "Hiding", SRD 5.2 "Hide"): a Dexterity (Stealth) check, made where the creature ended its walk. Armour that
         // gives disadvantage on Stealth is not modelled, so the die is rolled straight.
         const hider = next.combatants.find((c) => c.instance_id === mover.instance_id) as RunCombatant;
-        const total = rollSkill("Stealth", skillBonusOf(hider, "stealth", env) ?? 0, mover.name, env);
+        const total = await rollSkill("stealth", "Stealth", skillBonusOf(hider, "stealth", env) ?? 0, hider, state, env);
         const foes = next.combatants.filter((c) => c.instance_id !== mover.instance_id && c.hp > 0 && isHostileTo(mover, c, env.factions));
         const watchers = watchersOf(hider, foes, next.combatants.filter(isOnBoard), env.map);
         const result = hideResult(mover.name, total, state.ruleset, watchers.map((w) => ({ name: w.name, passive: passivePerceptionOf(w, env) })));
@@ -541,7 +542,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
           turnTaken.outcome = `${mover.name} searches and finds no one.`;
           break;
         }
-        const total = rollSkill("Perception", skillBonusOf(searcher, "perception", env) ?? 0, mover.name, env);
+        const total = await rollSkill("perception", "Perception", skillBonusOf(searcher, "perception", env) ?? 0, searcher, state, env);
         const found = reached.filter((t) => searchFinds(total, t.conditions.find((c) => c.name === HIDDEN) as AppliedCondition, state.ruleset));
         for (const t of found) apply({ type: "remove_condition", instanceId: t.instance_id, name: HIDDEN });
         turnTaken.outcome = found.length === 0 ? `${mover.name} searches (Perception ${total}) and finds no one.` : `${mover.name} searches (Perception ${total}) and finds ${found.map((t) => t.name).join(" and ")}.`;

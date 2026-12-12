@@ -99,12 +99,24 @@ create or replace function public.take_next_roll_effects(p_member_id uuid, p_eff
   language plpgsql security definer
   set search_path = ''
 as $$
-declare
-  v_taken uuid[];
 begin
   if not private.plays_or_runs(p_member_id) then
     raise exception 'Access denied' using errcode = '42501';
   end if;
+  return private.take_next_roll_effects_core(p_member_id, p_effect_ids);
+end;
+$$;
+
+-- The spending itself, shared by the player's claim above and the fight server's below. In private, so nothing reaches it
+-- except through one of the two doors.
+create or replace function private.take_next_roll_effects_core(p_member_id uuid, p_effect_ids uuid[])
+  returns uuid[]
+  language plpgsql
+  set search_path = ''
+as $$
+declare
+  v_taken uuid[];
+begin
   perform 1 from public.party_members pm where pm.id = p_member_id for update;
   select coalesce(array_agg((e.entry ->> 'id')::uuid), '{}') into v_taken
     from public.party_members pm, jsonb_array_elements(pm.active_effects) as e(entry)
@@ -120,6 +132,16 @@ begin
   return v_taken;
 end;
 $$;
+
+-- The fight server's door (encounter-command, service role): a roll Grimoire made on the server for a character spends the
+-- next-roll rulings it counted, after the fight is saved. Invoker and granted to service_role only, like spend_from_sheet: the
+-- edge function has no auth.uid() for plays_or_runs to judge, and it has already checked the caller is the fight's DM. Spending
+-- an id that is gone is a no-op, so a retried write spends nothing twice.
+create or replace function public.spend_next_roll_effects(p_member_id uuid, p_effect_ids uuid[])
+  returns uuid[]
+  language sql security invoker
+  set search_path = ''
+as $$ select private.take_next_roll_effects_core(p_member_id, p_effect_ids) $$;
 
 -- As before, plus: a ruling is the DM's, so its player cannot end it.
 create or replace function public.end_active_effect(p_member_id uuid, p_effect_id uuid) returns void
@@ -147,9 +169,13 @@ begin
 end;
 $$;
 
--- The definers are the only writers of what lasts on a character. Not security definer, so current_user is the caller's
--- role; the definers' own updates run as their owner and pass.
-create or replace function private.party_members_effects_are_the_definers() returns trigger
+-- Two guards on what lasts on a character, in one trigger so their order is written down rather than alphabetical:
+-- 1. The definers are the only writers. Not security definer, so current_user is the caller's role; the definers' own updates
+--    run as their owner and pass. A signed-in role's write to the column is put back.
+-- 2. A standing ruling is the DM's word at one table: it does not follow a character out of the campaign (a move, or the
+--    campaign's deletion, whose ON DELETE SET NULL is an update of campaign_id and fires this too). It runs after 1, so a
+--    signed-in PATCH of campaign_id and active_effects together cannot put back the ruling this drops.
+create or replace function private.party_members_guard_active_effects() returns trigger
   language plpgsql
   set search_path = ''
 as $$
@@ -157,44 +183,29 @@ begin
   if current_user in ('authenticated', 'anon') then
     new.active_effects := old.active_effects;
   end if;
+  if new.campaign_id is distinct from old.campaign_id then
+    new.active_effects := coalesce((select jsonb_agg(e.entry order by e.n)
+                                      from jsonb_array_elements(new.active_effects) with ordinality as e(entry, n)
+                                     where e.entry ->> 'source' is distinct from 'dm'), '[]'::jsonb);
+  end if;
   return new;
 end;
 $$;
 
-drop trigger if exists party_members_effects_are_the_definers on public.party_members;
-create trigger party_members_effects_are_the_definers
-  before update of active_effects on public.party_members
-  for each row execute function private.party_members_effects_are_the_definers();
+drop trigger if exists party_members_guard_active_effects on public.party_members;
+create trigger party_members_guard_active_effects
+  before update of active_effects, campaign_id on public.party_members
+  for each row execute function private.party_members_guard_active_effects();
 
--- A standing ruling is the DM's word at one table: it does not follow a character out of the campaign (a move, or the
--- campaign's deletion, whose ON DELETE SET NULL is an update of campaign_id and fires this too). The column is changed
--- from this trigger, not from the statement's SET list, so party_members_effects_are_the_definers (UPDATE OF
--- active_effects) does not fire for it and cannot undo it.
-create or replace function private.party_members_drop_dm_rulings() returns trigger
-  language plpgsql
-  set search_path = ''
-as $$
-begin
-  new.active_effects := coalesce((select jsonb_agg(e.entry order by e.n)
-                                    from jsonb_array_elements(new.active_effects) with ordinality as e(entry, n)
-                                   where e.entry ->> 'source' is distinct from 'dm'), '[]'::jsonb);
-  return new;
-end;
-$$;
-
-drop trigger if exists party_members_drop_dm_rulings on public.party_members;
-create trigger party_members_drop_dm_rulings
-  before update of campaign_id on public.party_members
-  for each row when (new.campaign_id is distinct from old.campaign_id)
-  execute function private.party_members_drop_dm_rulings();
-
-revoke execute on function private.party_members_drop_dm_rulings() from public, anon, authenticated;
-
-revoke execute on function private.party_members_effects_are_the_definers() from public, anon, authenticated;
+revoke execute on function private.party_members_guard_active_effects() from public, anon, authenticated;
+revoke execute on function private.take_next_roll_effects_core(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function private.take_next_roll_effects_core(uuid, uuid[]) to service_role;
 
 revoke execute on function public.grant_roll_ruling(uuid, text, text, text) from public, anon;
 grant execute on function public.grant_roll_ruling(uuid, text, text, text) to authenticated, service_role;
 revoke execute on function public.take_next_roll_effects(uuid, uuid[]) from public, anon;
-grant execute on function public.take_next_roll_effects(uuid, uuid[]) to authenticated, service_role;
+grant execute on function public.take_next_roll_effects(uuid, uuid[]) to authenticated;
+revoke execute on function public.spend_next_roll_effects(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function public.spend_next_roll_effects(uuid, uuid[]) to service_role;
 
-comment on column public.party_members.active_effects is 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest): a direct update from a signed-in role is ignored by party_members_effects_are_the_definers.';
+comment on column public.party_members.active_effects is 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest) and the fight server (spend_next_roll_effects): a direct update from a signed-in role is ignored by party_members_guard_active_effects, which also drops the DM''s rulings when the character leaves the campaign.';

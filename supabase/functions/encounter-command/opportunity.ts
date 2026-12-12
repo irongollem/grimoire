@@ -127,7 +127,7 @@ function chooseStrike(state: FightState, attacker: RunCombatant, mover: RunComba
   const numbered = withNumbers(options, {
     attacks: usable, combatants: state.combatants, moverId: attacker.instance_id,
     armorClassOf: (t) => knownArmorClass(t, env.players), ruleset: state.ruleset, factions: env.factions,
-    creatureFor: (c) => creatureExtrasOf(c, env.players),
+    creatureFor: (c) => creatureExtrasOf(c, env.players, env.claimed),
     kindOf: (c) => creatureKindOf(c, env.sources),
     // RULE sneak-attack-once-per-turn: an ally Rogue's Reaction in a foe's turn has its own use, weighed as `resolve_attack` will apply it.
     ...(attacker.type === "player" && attacker.party_member_id !== undefined ? { sneakDiceOf: (name: string) => {

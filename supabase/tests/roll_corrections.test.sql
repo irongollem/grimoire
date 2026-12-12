@@ -4,7 +4,7 @@
 --   1 DM of c1   2 player in c1   3 DM of c2 (a DM of another table)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(48);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('14380000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -131,6 +131,18 @@ select public.correct_roll('14380000-0000-4000-8000-0000000000a1', 'advantage', 
 select is(pg_temp.meta('14380000-0000-4000-8000-0000000000a1') #> '{thrown,modes}', '["advantage"]'::jsonb, 'the corrected card holds the corrected sources');
 select public.undo_roll_correction('14380000-0000-4000-8000-0000000000a1');
 select is(pg_temp.meta('14380000-0000-4000-8000-0000000000a1') #> '{thrown,modes}', '[]'::jsonb, 'Undo gives the card back the sources it was rolled with');
+
+-- The reasons a roll was made with are the roll's record: a correction cannot rewrite them (the card derives its own
+-- "DM's correction" line from `applies`). Bug caught: copying the client's rescored roll wholesale, so a DM's client could
+-- put words on a player's card.
+reset role;
+update public.campaign_messages set metadata = metadata || '{"reasons":["Disadvantage: Mud"]}' where id = '14380000-0000-4000-8000-0000000000a1';
+set local role authenticated;
+select pg_temp.act(1);
+select public.correct_roll('14380000-0000-4000-8000-0000000000a1', 'advantage', pg_temp.roll(14, '{"20":[14,7]}', '{"reasons":["Advantage: whatever I say"]}'));
+select is(pg_temp.meta('14380000-0000-4000-8000-0000000000a1') -> 'reasons', '["Disadvantage: Mud"]'::jsonb, 'a correction keeps the reasons the roll was made with');
+select public.undo_roll_correction('14380000-0000-4000-8000-0000000000a1');
+select is(pg_temp.meta('14380000-0000-4000-8000-0000000000a1') -> 'reasons', '["Disadvantage: Mud"]'::jsonb, 'and so does Undo');
 
 -- who may do what to the card, and what a planted correction can do
 select throws_ok($$ select public.correct_roll('14380000-0000-4000-8000-0000000000a7', 'normal', pg_temp.roll(3, '{"20":[3]}')) $$,

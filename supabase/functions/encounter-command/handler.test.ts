@@ -97,6 +97,10 @@ interface Harness {
   gearWrites: GearWrite[][];
   /** The batches (member and batch id) that have spent from a sheet: the database's ledger, so a spend sent again changes nothing. */
   spendsApplied: Set<string>;
+  /** The next-roll rulings each `spendNextRoll` took off a sheet, in order. */
+  nextRollSpends: Array<{ memberId: string; effectIds: string[] }>;
+  /** The next `spendNextRoll` fails. */
+  failNextRollSpend: boolean;
   /** The spell slot list each spend left on an ally's sheet, in order (the harness's sheet is `players`, and a spend changes it). */
   slotWrites: Array<{ memberId: string; slots: SpellSlotEntry[] }>;
   /** The uses each spend left on an ally's innate spell row, in order. */
@@ -199,6 +203,8 @@ function harness(
     drops: [],
     gearWrites: [],
     spendsApplied: new Set(),
+    nextRollSpends: [],
+    failNextRollSpend: false,
     slotWrites: [],
     resourceWrites: [],
     innateWrites: [],
@@ -348,6 +354,11 @@ function harness(
     async writeGear(writes) {
       h.log.push("gear");
       h.gearWrites.push(structuredClone(writes));
+    },
+    async spendNextRoll(memberId, effectIds) {
+      if (h.failNextRollSpend) throw new Error("sheet is down");
+      h.log.push("next_roll");
+      h.nextRollSpends.push({ memberId, effectIds: [...effectIds] });
     },
     async spendFromSheet(spend, batchId) {
       // The database's own rules (`public.spend_from_sheet`): one spend per batch and member, taken off the sheet as it is now.
@@ -6850,5 +6861,102 @@ describe("settle_rule_event", () => {
     await expect(runBatch(batch("b", settle("gas:0")), h.deps)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/not a rule's/) });
     await expect(runBatch(batch("c", settle("rule:massive:nobody:0")), h.deps)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/No waiting event/) });
     expect(stored(h).pending_events.map((p) => p.id)).toEqual(["gas:0"]);
+  });
+});
+
+// ── a DM's ruling for a character's next roll, on the server's own d20s (#1437 t11) ──────────────────────────
+describe("a DM's ruling for a player's next roll", () => {
+  const HELD: AppliedCondition = { name: "Restrained", source: { id: "mage", spell: "Black Tentacles" }, breakFree: { abilities: ["str", "dex"], dc: 14 } };
+  const STRONG: StatBlockSources = { monsters: [monster("m-wolf", { str: 16, dex: 10 }), monster("m-ox")], npcs: [], companions: [] };
+  const free = () => ({ type: "break_free", instanceId: "nessa", name: "Restrained" }) as CommandRequest["commands"][number];
+  const ADVANTAGE = { kind: "d20_mode", mode: "advantage", test: { roll: "any" } };
+  const ruling = (id = "e1", memberId = "pm-nessa") => ({ rule_id: id, label: "DM's ruling", value: null, effects: [ADVANTAGE], source: "dm" as const, reason: "High ground", once_for: memberId });
+  const LINE = "Advantage: DM's ruling (High ground)";
+  /** Nessa's sheet with the rulings on her. */
+  const sheetsWith = (rulings: unknown[]): PlayerSheets => ({ ...NESSA_IN_PLATE, members: NESSA_IN_PLATE.members.map((m) => ({ ...m, rule_effects: rulings as typeof m.rule_effects })) });
+  const held = () => row({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, conditions: [HELD], concentration: { spellId: null, spellName: "Bless", castAtLevel: 1, startedRound: 1, appliedEffectIds: [] } })] });
+  /** A second d20 for the same character in the same attempt: her concentration save, after the check to break free. */
+  const keep = () => ({ type: "resolve_concentration", instanceId: "nessa", damage: 24 }) as CommandRequest["commands"][number];
+  const downed = () => row({ combatants_live: [
+    pc("nessa", { faction_id: "p", hp: 0, max_hp: 20, initiative: 12, position: { x: 1, y: 1 }, death_saves: { successes: 0, failures: 0 }, conditions: [{ name: "Unconscious" }] }),
+    combatant("victim", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 2, y: 1 } }),
+  ] });
+
+  // Bug caught: the ruling counted by every d20 the PC rolls in the attempt: the second check would ask for two faces and the
+  // scripted dice run out, or roll with advantage again.
+  it("counts the ruling on the first d20 of an attempt only, and spends it once after the save", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5, 4] });
+    await runBatch(batch("b", free(), keep()), h.deps);
+    expect(h.posted).toHaveLength(2);
+    expect(h.posted[0].result.breakdown).toHaveLength(2);
+    expect(h.posted[1].result.breakdown).toHaveLength(1);
+    expect(h.posted[1].result.reasons).toBeUndefined();
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
+  });
+
+  // Bug caught: the claims carried over a version conflict: the retried attempt would find the ruling already counted and roll straight,
+  // or spend it twice.
+  it("counts the ruling again in an attempt retried after a version conflict, and spends it once", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5, 3, 6] });
+    h.rival.run = rivalEdit(h, () => {});
+    await runBatch(batch("b", free()), h.deps);
+    expect(h.saves).toBe(2);
+    expect(h.posted).toHaveLength(1);
+    expect(h.posted[0].result.breakdown).toHaveLength(2);
+    expect(h.posted[0].result.reasons).toEqual([LINE]);
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
+  });
+
+  // Bug caught: the spend sent before the save (a ruling lost for a roll that was never kept), or sent when the save failed for good.
+  it("spends after the save, and never when the save fails", async () => {
+    const ok = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5] });
+    await runBatch(batch("b", free()), ok.deps);
+    expect(ok.log.indexOf("next_roll")).toBeGreaterThan(ok.log.indexOf("save"));
+    const lost = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5, 2, 5, 2, 5, 2, 5, 2, 5] });
+    lost.rival.run = rivalEdit(lost, () => {});
+    lost.rival.always = true;
+    await expect(runBatch(batch("b", free()), lost.deps)).rejects.toMatchObject({ status: 409 });
+    expect(lost.nextRollSpends).toEqual([]);
+  });
+
+  // Bug caught: a failed spend failing the batch (the fight is saved; the failure is reported, the ruling only counts again).
+  it("reports a failed spend without failing the saved fight", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5] });
+    h.failNextRollSpend = true;
+    const result = await runBatch(batch("b", free()), h.deps);
+    expect(result.applied).toBe(true);
+    expect(result.effectFailures).toEqual([expect.stringMatching(/next_roll: sheet is down/)]);
+  });
+
+  // Bug caught: a death save thrown with no effects at all, so neither the ruling nor a condition applies to it.
+  it("rolls a downed character's death save with the ruling, and with a condition", async () => {
+    const ruled = harness(downed(), { sources: SOURCES, players: sheetsWith([ruling()]), map: mapOf(), dieFaces: [3, 15] });
+    const result = await runBatch(batch("b", takeTurn({ instanceId: "nessa" })), ruled.deps);
+    expect(result.effects[0]).toMatchObject({ turn: { deathSave: { d20: 15, status: "dying" } } });
+    expect(combatantOf(stored(ruled), "nessa").death_saves).toEqual({ successes: 1, failures: 0 });
+    expect(ruled.posted[0].result.reasons).toEqual([LINE]);
+    expect(ruled.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
+    // A condition that gives disadvantage on saves (Exhaustion 3) reaches it the same way: two faces, the lower kept.
+    const poisoned = row({ combatants_live: [
+      pc("nessa", { faction_id: "p", hp: 0, max_hp: 20, initiative: 12, position: { x: 1, y: 1 }, death_saves: { successes: 0, failures: 0 }, conditions: [{ name: "Unconscious" }, { name: "Exhaustion", level: 3 }] }),
+      combatant("victim", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 2, y: 1 } }),
+    ] });
+    const sick = harness(poisoned, { sources: SOURCES, players: sheetsWith([]), map: mapOf(), dieFaces: [15, 4] });
+    await runBatch(batch("b", takeTurn({ instanceId: "nessa" })), sick.deps);
+    expect(sick.posted[0].result.breakdown).toHaveLength(2);
+  });
+
+  // Bug caught: a claim for a member whose sheet this fight did not read being spent. The RPC does no campaign scoping of its own, so
+  // the function must never hand it an id the fight's own sheets (read scoped to the campaign) do not hold.
+  it("spends only for members whose sheets the fight read", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5] });
+    const read = h.deps.loadPlayerSheets;
+    h.deps.loadPlayerSheets = async (ids) => {
+      const sheets = await read(ids);
+      // Another member's ruling claims a member the sheets do not hold.
+      return { ...sheets, members: sheets.members.map((m) => ({ ...m, rule_effects: [...m.rule_effects, ruling("e9", "pm-stranger")] as typeof m.rule_effects })) };
+    };
+    await runBatch(batch("b", free()), h.deps);
+    expect(h.nextRollSpends.map((s) => s.memberId)).toEqual(["pm-nessa"]);
   });
 });

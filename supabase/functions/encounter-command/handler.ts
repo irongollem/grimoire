@@ -403,6 +403,11 @@ export interface BatchDeps {
    * edit the player made since the fight read it stands (#1264). Applied once per batch id and member: a retry changes nothing.
    */
   spendFromSheet(spend: SheetSpend, batchId: string): Promise<void>;
+  /**
+   * Takes the DM's next-roll rulings a member's rolls counted off their sheet (`spend_next_roll_effects`). An id already gone is a no-op, so a
+   * retry changes nothing; a ruling still on the sheet only counts again, which a failed spend risks and no more (#1437 t11).
+   */
+  spendNextRoll(memberId: string, effectIds: string[]): Promise<void>;
   /** Takes the owed record of `batchId` off the fight row once its writes landed (a no-op when another record is there). Raises the row's version like any update. */
   clearOwedWrites(rowId: string, batchId: string): Promise<void>;
   /** One die of any size, from the server's secure source: what a resolving command rolls with. */
@@ -514,7 +519,7 @@ async function attempt(
   notes: NoteJudgments,
   /** A turn the person's own Reaction may pause (`playedReaction.ts`): its dice and judgments are taped, and a moment of theirs asks them. Null: the DM's own fight and every other command. */
   played: PlayedRun | null = null,
-): Promise<{ state: FightState; effects: FightEffect[]; rolls: PostedRoll[]; spent: ResolveEnv["spent"]; sheetSpends: SheetSpend[]; noteTokens: number[] | null }> {
+): Promise<{ state: FightState; effects: FightEffect[]; rolls: PostedRoll[]; claimed: ResolveEnv["claimed"]; spent: ResolveEnv["spent"]; sheetSpends: SheetSpend[]; noteTokens: number[] | null }> {
   // Every die of the attempt comes from these three: a played turn draws them through its tape, so a replay throws the same dice.
   const dice = played === null ? { rollD20: deps.rollD20, rollD6: deps.rollD6, rollDie: deps.rollDie } : played.tape.wrap(deps);
   const fightDeps: FightDeps = {
@@ -538,6 +543,8 @@ async function attempt(
   }
 
   const rolls: PostedRoll[] = [];
+  // The next-roll rulings this attempt's rolls took up: fresh each attempt, so a retried one counts them again and the save spends them once.
+  const claimed: ResolveEnv["claimed"] = new Map();
   const spent: ResolveEnv["spent"] = [];
   // The stat blocks and the player sheets are read once per attempt, and only when the batch has an action to resolve.
   let sources: StatBlockSources | null = null;
@@ -605,7 +612,7 @@ async function attempt(
     if (map === undefined) map = await deps.loadFightMap(request.encounterId);
     if (standIns === null) standIns = await deps.loadStandIns();
     return {
-      fightDeps, sources, players, map, standIns, factions: loaded.factions, rules: loaded.rules, rollDie: dice.rollDie, spells, spellsListed, posted: rolls, spent,
+      fightDeps, sources, players, map, standIns, factions: loaded.factions, rules: loaded.rules, rollDie: dice.rollDie, spells, spellsListed, posted: rolls, claimed, spent,
       judgeNote: played === null ? notes.ask : (key, request) => played.tape.note(key, () => notes.ask(key, request)),
       ...(played === null ? {} : { askPlayed: played.ask }),
     };
@@ -653,7 +660,10 @@ async function attempt(
     effects.push(...result.effects);
   }
   // A played turn bills the judgments its tape holds (the ones a pause carried over included, once); any other bills what was asked (`notes.answered`).
-  return { state, effects, rolls, spent, sheetSpends: read.flatMap(({ sheets, now }) => sheetSpends(sheets, now)), noteTokens: played === null ? null : played.tape.billedTokens() };
+  // The RPC does no campaign scoping of its own: only members whose sheets this fight read (scoped to its campaign) are ever spent, whatever a claim named.
+  const sheetMembers = new Set<string>((players === null ? [] : (players as PlayerSheets).members).map((m) => m.id));
+  const spendable: ResolveEnv["claimed"] = new Map([...claimed].filter(([memberId]) => sheetMembers.has(memberId)));
+  return { state, effects, rolls, claimed: spendable, spent, sheetSpends: read.flatMap(({ sheets, now }) => sheetSpends(sheets, now)), noteTokens: played === null ? null : played.tape.billedTokens() };
 }
 
 /** Whether a write would leave the fight exactly as the row has it (the batch id aside). */
@@ -1049,7 +1059,7 @@ async function runBatchOnce(request: CommandRequest, deps: BatchDeps, settleFail
       if (!paused) continue;
       return resultOf(false, paused.version, row, row, [{ type: "reaction_offered", offer: e.offer, offerId: request.batchId }], []);
     }
-    const { state, effects, rolls, spent, sheetSpends: spends } = outcome;
+    const { state, effects, rolls, claimed, spent, sheetSpends: spends } = outcome;
     // The answer that finishes the turn also takes the pending Reaction off the row, and records what it still owes the sheets in the same update,
     // so a cost write that fails after the save is finished by the next batch instead of lost (`owedWrites.ts`).
     const owed = answering === null ? null : owedOf(request.batchId, spends);
@@ -1067,6 +1077,8 @@ async function runBatchOnce(request: CommandRequest, deps: BatchDeps, settleFail
     const effectFailures = await perform(effects, deps);
     // The rolls are the log's record of what the fight now holds, so they are posted only for the attempt that was saved.
     effectFailures.push(...(await performAll(rolls.map((roll) => ({ name: "roll", run: () => deps.postRoll(roll) })))));
+    // The rulings those rolls took up are spent with them, once per member: a ruling the DM gave for the character's next roll is used by this one.
+    effectFailures.push(...(await performAll([...claimed].map(([memberId, ids]) => ({ name: "next_roll", run: () => deps.spendNextRoll(memberId, [...ids]) })))));
     // What the allies' attacks used up, after the save like the rolls. The weapon is put on the ground before the stack is
     // written, and a drop that failed leaves the stack alone (a weapon is not lost for a post that never happened), as the browser does it.
     for (const { spend, speaker } of spent) {

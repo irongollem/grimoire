@@ -29,7 +29,8 @@ import type { WeaponDiceRules } from "../../features/resolve.ts";
 import type { StatBlockEntry } from "../../../types/statBlock.types.ts";
 import type { RollMode } from "../../../systems/dnd5e/dice/rollMode.ts";
 import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
-import { sourceModes } from "../../../systems/dnd5e/engine/reasons.ts";
+import { reasonLines } from "../../../systems/dnd5e/engine/reasons.ts";
+import type { RollPromptArgs } from "../../rollPrompt.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { Defenses, SaveAbility } from "../../../types/statBlock.types.ts";
@@ -55,6 +56,14 @@ export interface DiceAsk {
    * against one disadvantage and one condition's advantage is not read as a third cancelling pair. Absent on a roll with no d20 answer.
    */
   modes?: readonly RollMode[];
+  /** The lines among those sources that decided the d20's mode, worded as the card shows them ("Advantage: Bless"), for the roll to keep (#1437 t11). Absent on a roll with no d20 answer. */
+  reasons?: string[];
+  /**
+   * Sources that count only if their claim succeeds (a DM's ruling for the character's next roll): not in `modes` or `reasons`, and
+   * already inside `mode`. The one who throws the dice claims them: the DM's browser through the prompt, the server by recording them
+   * and spending them once the fight is saved. Absent on a roll no ruling touches.
+   */
+  oneShots?: RollPromptArgs["oneShots"];
   /** Whose roll it is, for the log. */
   senderName?: string;
   /** The instance id of the creature making the roll, when it is one creature's (a save), so a source can hold a person's faces for exactly that creature. */
@@ -172,6 +181,38 @@ export function d20CreatureOf(ctx: ResolutionContext, c: RunCombatant): D20Creat
   return withFightEffects({ ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions }, c);
 }
 
+/**
+ * The ask for one d20 from an engine answer: what is to be rolled, with the sources split as `rollPromptArgs` splits them for the
+ * prompt. Sources that count only on a claim (a DM's next-roll ruling) leave `modes` and `reasons` and ride as `oneShots`, which
+ * whoever throws the dice claims; `mode` stays the fully decided value.
+ */
+export function d20Ask(
+  label: string,
+  modifier: number,
+  d20: { mode: RollMode; reasons?: readonly Sourced[]; modes?: readonly RollMode[] },
+  roller: RunCombatant,
+  opts: RollOptions = {},
+): DiceAsk {
+  const persistent = d20.reasons === undefined ? undefined : d20.reasons.filter((s) => s.source.once === undefined);
+  const modes = d20.modes !== undefined ? d20.modes : persistent === undefined ? undefined : persistent.flatMap((s) => (s.effect.kind === "d20_mode" ? [s.effect.mode] : []));
+  const modeReasons = persistent === undefined ? undefined : reasonLines(persistent.filter((s) => s.effect.kind === "d20_mode"));
+  const oneShots: NonNullable<DiceAsk["oneShots"]> = (d20.reasons ?? []).flatMap((s) =>
+    s.source.once !== undefined && s.effect.kind === "d20_mode" ? [{ mode: s.effect.mode, reason: reasonLines([s]).join(" "), claim: s.source.once }] : [],
+  );
+  return {
+    counts: { 20: 1 },
+    modifier,
+    label,
+    mode: d20.mode,
+    ...(modes === undefined ? {} : { modes }),
+    ...(modeReasons === undefined ? {} : { reasons: modeReasons }),
+    ...(oneShots.length === 0 ? {} : { oneShots }),
+    senderName: roller.name,
+    rollerId: roller.instance_id,
+    silent: opts.silent,
+  };
+}
+
 export async function rollD20(
   ctx: ResolutionContext,
   label: string,
@@ -180,8 +221,7 @@ export async function rollD20(
   roller: RunCombatant,
   opts: RollOptions,
 ): Promise<RollResult | null> {
-  const modes = d20.modes !== undefined ? d20.modes : d20.reasons === undefined ? undefined : sourceModes(d20.reasons);
-  const rolled = await ctx.dice({ counts: { 20: 1 }, modifier, label, mode: d20.mode, ...(modes === undefined ? {} : { modes }), senderName: roller.name, rollerId: roller.instance_id, silent: opts.silent });
+  const rolled = await ctx.dice(d20Ask(label, modifier, d20, roller, opts));
   return rolled ? rolled.result : null;
 }
 

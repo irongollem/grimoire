@@ -225,9 +225,10 @@ export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: 
 /**
  * What a player's features do to their d20 rolls (#911 wave 4 seam, filled in wave 5a): the features they hold, their level, proficiency
  * bonus and scores, with a Wild Shape form's STR, DEX and CON in place of their own, as the table's browser reads them
- * (`memberD20Extras`). Nothing for a character whose row was not read.
+ * (`memberD20Extras`). Nothing for a character whose row was not read. `nextRoll`: the extras are for a roll the server makes for the
+ * character now, so a DM's ruling for their next roll counts (the roll claims it; #1437 t11); every other reader leaves it off.
  */
-export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extras {
+export function playerD20Extras(sheets: PlayerSheets, memberId: string, options: { nextRoll?: boolean } = {}): D20Extras {
   const member = memberRow(sheets, memberId);
   if (!member) return {};
   const form = member.wildshape_state;
@@ -236,7 +237,7 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
   return {
     features: memberFeatures(sheets, memberId),
     items: gearEffects(gear).effects,
-    ...ruleExtrasOf(member.rule_effects),
+    ...ruleExtrasOf(member.rule_effects, options.nextRoll === true ? { nextRoll: true } : {}),
     // How burdened they are, under the Encumbrance variant: on the person, so a Wild Shape form keeps it.
     ...(sheets.burdens === undefined || sheets.burdens[member.id] === undefined ? {} : { burden: sheets.burdens[member.id] }),
     // What they wear, so an effect that asks about armour or a shield is judged true to life; nothing while Wild Shaped (the form wears none).
