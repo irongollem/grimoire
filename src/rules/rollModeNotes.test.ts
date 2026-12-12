@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disadvantageNote } from "@/rules/rollModeNotes";
+import { disadvantageNote, imposesDisadvantage, modesCancelOut } from "@/rules/rollModeNotes";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 
@@ -71,5 +71,23 @@ describe("disadvantageNote from the engine's effects", () => {
 
   it("still takes a bare list of conditions", () => {
     expect(disadvantageNote([{ name: "Frightened" }], "2014", ["ability checks"])).toBe("Frightened: disadvantage on ability checks.");
+  });
+});
+
+describe("whether advantage meets disadvantage", () => {
+  // Bug caught: the Roll with row claiming "they cancel out" for a disadvantage that does not touch the rolls it shows.
+  it("sees a disadvantage source only on the kinds of roll shown", () => {
+    expect(imposesDisadvantage([{ name: "Poisoned" }], "2024", ["ability checks"])).toBe(true);
+    expect(imposesDisadvantage([{ name: "Restrained" }], "2024", ["ability checks"])).toBe(false);
+    expect(imposesDisadvantage([{ name: "Frightened" }], "2014", ["saving throws"])).toBe(false);
+    expect(imposesDisadvantage([], "2024", ["ability checks"])).toBe(false);
+  });
+
+  // Bug caught: two advantages, or a lone disadvantage, announced as cancelling out.
+  it("cancels out only when both directions are present", () => {
+    expect(modesCancelOut(["advantage", "disadvantage"])).toBe(true);
+    expect(modesCancelOut(["advantage", "advantage", null, "disadvantage"])).toBe(true);
+    expect(modesCancelOut(["advantage", "advantage"])).toBe(false);
+    expect(modesCancelOut(["disadvantage", undefined])).toBe(false);
   });
 });

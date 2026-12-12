@@ -62,10 +62,21 @@ export type SpellSlotEntry = {
 };
 
 /** One custom rule's current effects on a character, as `public.rule_effects` answers them. */
-export type RuleEffectsRow = { rule_id: string; label: string | null; value: number | null; effects: unknown };
+export type RuleEffectsRow = {
+  rule_id: string;
+  label: string | null;
+  value: number | null;
+  effects: unknown;
+  /** "dm" for the DM's ruling on this character (an `active_effects` entry), absent for a rule or a spell. */
+  source?: "dm" | null;
+  /** The DM's reason for a ruling, shown beside it. */
+  reason?: string | null;
+  /** The member whose next d20 roll uses this up (a ruling that ends at `next_roll`); null for one that stays. */
+  once_for?: string | null;
+};
 
 /** When a thing that lasts on a character ends of itself: with the caster's concentration, at a rest, or only when somebody ends it. No clock. */
-export const ACTIVE_EFFECT_ENDS = ["concentration", "short_rest", "long_rest", "dismissed"] as const;
+export const ACTIVE_EFFECT_ENDS = ["concentration", "short_rest", "long_rest", "dismissed", "next_roll"] as const;
 export type ActiveEffectEnds = (typeof ACTIVE_EFFECT_ENDS)[number];
 
 /**
@@ -73,7 +84,12 @@ export type ActiveEffectEnds = (typeof ACTIVE_EFFECT_ENDS)[number];
  * `effects` is the spell's `while_active` as it was when cast, a snapshot a later edit of the spell does not change; it is served to every roll
  * through `rule_effects`, so read it with `parsePassive`, never by hand. `by_member` is the caster, a character of the same table.
  */
-export type ActiveEffect = { id: string; label: string; spell_id: string | null; by_member: string | null; ends: ActiveEffectEnds; effects: unknown };
+export type ActiveEffect = { id: string; label: string; spell_id: string | null; by_member: string | null; ends: ActiveEffectEnds; effects: unknown;
+  /** "dm" for the DM's ruling (advantage or disadvantage they gave this character); absent for a spell. Only the campaign's DM may end one. */
+  source?: "dm" | null;
+  /** Why the DM gave it, in their words; shown to the player. */
+  reason?: string | null;
+};
 
 /** What is spent of one feature pool, and how it comes back: all on a short or long rest, `short_rest_regain` of a long-rest pool on a short one. */
 export type ResourceUse = { used: number; rest: "short" | "long"; short_rest_regain?: number };

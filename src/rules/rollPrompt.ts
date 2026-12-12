@@ -1,5 +1,5 @@
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
-import type { RollOffer } from "../lib/dice/diceRules.ts";
+import type { RollModeKey, RollOffer } from "../lib/dice/diceRules.ts";
 import { sourceKey, sumAmounts } from "../systems/dnd5e/engine/compose.ts";
 import type { D20Test, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import { reasonLines } from "../systems/dnd5e/engine/reasons.ts";
@@ -10,6 +10,8 @@ import { d20Subject, type D20Creature } from "./d20.ts";
 export interface RollPromptArgs {
   modes: RollMode[];
   reasons: string[];
+  /** Sources that count only if their claim succeeds (a DM's ruling for the next roll): not in `modes` or `reasons`, the roll adds them once it holds the claim. */
+  oneShots: { mode: RollModeKey; reason: string; claim: { member: string; effect: string } }[];
   offers: RollOffer[];
   bonusDice: string[];
   floor: number | null;
@@ -57,9 +59,14 @@ function offerOf(s: Sourced, creature: D20Creature): RollOffer | null {
  * decided. The answer's `bonus` is not here: it belongs in the caller's `modifier`.
  */
 export function rollPromptArgs(answer: D20Answer, creature: D20Creature): RollPromptArgs {
+  const persistent = answer.reasons.filter((s) => s.source.once === undefined);
+  const oneShots = answer.reasons.flatMap((s) =>
+    s.source.once !== undefined && s.effect.kind === "d20_mode" ? [{ mode: s.effect.mode, reason: reasonLines([s]).join(" "), claim: s.source.once }] : [],
+  );
   return {
-    modes: answer.reasons.flatMap((s) => (s.effect.kind === "d20_mode" ? [s.effect.mode] : [])),
-    reasons: reasonLines(answer.reasons),
+    modes: persistent.flatMap((s) => (s.effect.kind === "d20_mode" ? [s.effect.mode] : [])),
+    reasons: reasonLines(persistent),
+    oneShots,
     offers: answer.offers.flatMap((s) => offerOf(s, creature) ?? []),
     bonusDice: answer.dice,
     floor: answer.floor,

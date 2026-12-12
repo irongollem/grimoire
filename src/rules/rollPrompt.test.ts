@@ -54,3 +54,26 @@ describe("rollPromptArgs", () => {
     expect(args).toMatchObject({ floor: 10, bonusDice: ["1d4"], offers: [] });
   });
 });
+
+describe("rollPromptArgs one-shots", () => {
+  const once = { member: "m1", effect: "e1" };
+  const answerWithRuling = () => {
+    const c = creature([], ["Poisoned"]);
+    const ruling = { effect: { kind: "d20_mode", test: { roll: "any" }, mode: "advantage" } as const, source: { kind: "dm" as const, id: "e1", label: "DM's ruling (High ground)", once } };
+    return { c, answer: askD20(d20Subject(c), { ruleset: "2014", test: { roll: "attack" }, situation: [ruling] }) };
+  };
+
+  // Bug caught: a next-roll ruling left in `modes`, so it counted even when its claim was lost (spent on another roll).
+  it("keeps a claim-bound source out of modes and reasons, and hands it on with its claim", () => {
+    const { c, answer } = answerWithRuling();
+    const args = rollPromptArgs(answer, c);
+    expect(args.modes).toEqual(["disadvantage"]);
+    expect(args.reasons).toEqual(["Disadvantage: Poisoned"]);
+    expect(args.oneShots).toEqual([{ mode: "advantage", reason: "Advantage: DM's ruling (High ground)", claim: once }]);
+  });
+
+  it("has no one-shots when nothing is claim-bound", () => {
+    const c = creature([], ["Poisoned"]);
+    expect(rollPromptArgs(askD20(d20Subject(c), { ruleset: "2014", test: { roll: "attack" } }), c).oneShots).toEqual([]);
+  });
+});

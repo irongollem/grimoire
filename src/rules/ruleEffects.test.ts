@@ -34,3 +34,27 @@ describe("ruleExtrasOf", () => {
     expect(ruleExtrasOf(undefined)).toEqual({});
   });
 });
+
+describe("a DM's ruling", () => {
+  const advantage = { kind: "d20_mode", mode: "advantage", test: { roll: "any" } };
+  const ruling = { rule_id: "e1", label: "DM's ruling", value: null, effects: [advantage], source: "dm" as const, reason: "High ground on the cart", once_for: "m1" };
+
+  // Bug caught: a ruling sourced as a table rule, so the roll cannot tell the player it was the DM's doing.
+  it("is sourced to the DM with its reason, and claimable by the member whose roll uses it", () => {
+    const { effects } = parseRuleEffects([ruling], { nextRoll: true });
+    expect(effects).toEqual([{ effect: advantage, source: { kind: "dm", id: "e1", label: "DM's ruling (High ground on the cart)", once: { member: "m1", effect: "e1" } } }]);
+  });
+
+  // Bug caught: a blank reason printing "DM's ruling ()".
+  it("has no parentheses without a reason, and no claim when it stays until removed", () => {
+    const { effects } = parseRuleEffects([{ ...ruling, reason: null, once_for: null }]);
+    expect(effects[0].source).toEqual({ kind: "dm", id: "e1", label: "DM's ruling" });
+  });
+
+  // Bug caught: a caller that never claims applying a next-roll ruling, so it would last forever.
+  it("is left out unless the caller asks for next-roll rulings", () => {
+    expect(parseRuleEffects([ruling]).effects).toEqual([]);
+    expect(ruleExtrasOf([ruling])).toEqual({ rules: [], trackers: {} });
+    expect(ruleExtrasOf([ruling], { nextRoll: true }).rules).toHaveLength(1);
+  });
+});

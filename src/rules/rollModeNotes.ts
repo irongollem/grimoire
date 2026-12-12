@@ -84,3 +84,20 @@ export function disadvantageNote(
     .map((g) => `${joinWords(g.names)}: disadvantage on ${joinWords(g.targets)}.`)
     .join(" ");
 }
+
+/**
+ * Whether anything imposes disadvantage on the kinds of roll shown (the same sources `disadvantageNote` words), so the
+ * "Roll with" row can tell whether an advantage (the player's pick or a DM's ruling) meets one.
+ */
+export function imposesDisadvantage(
+  creature: D20Creature | readonly AppliedCondition[],
+  ruleset: RulesetKey,
+  shown: readonly DisadvantageTarget[],
+): boolean {
+  return sources("conditions" in creature ? creature : { conditions: creature }, ruleset).some(({ targets }) => shown.some((t) => targets.has(t)));
+}
+
+/** Whether these modes cancel out (PHB 2014 "Advantage and Disadvantage"): any advantage with any disadvantage, however many of either. */
+export function modesCancelOut(modes: readonly (string | null | undefined)[]): boolean {
+  return modes.includes("advantage") && modes.includes("disadvantage");
+}
