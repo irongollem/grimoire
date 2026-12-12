@@ -6,9 +6,10 @@
       <h2 class="text-heading-sm font-bold text-foreground">{{ ask.label }}</h2>
       <span class="font-stat text-label-lg text-muted-foreground">{{ formula }}</span>
     </div>
-    <ul v-if="reasons.length > 0" class="flex flex-col gap-0.5 text-caption text-muted-foreground" data-testid="solo-roll-reasons">
-      <li v-for="reason in reasons" :key="reason">{{ reason }}</li>
+    <ul v-if="shownReasons.length > 0" class="flex flex-col gap-0.5 text-caption text-muted-foreground" data-testid="solo-roll-reasons">
+      <li v-for="reason in shownReasons" :key="reason">{{ reason }}</li>
     </ul>
+    <p v-if="cancelled" class="text-caption text-muted-foreground" data-testid="solo-roll-cancelled">{{ cancelled }}</p>
     <!-- "Apply when known, offer otherwise": an effect that waits on a fact the table did not state is the player's to claim. -->
     <div v-if="offers.length > 0" class="flex flex-col gap-1" data-testid="solo-roll-offers">
       <AppCheckbox v-for="offer in offers" :key="offer.id" v-model="ticked" :value="offer.id" :label="offer.label" size="sm" :disabled="busy" />
@@ -30,6 +31,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { nextRollMode, restorePickedMode, setNextRollMode, takePickedMode } from "@/composables/dice/useNextRollMode";
+import { claimOneShots } from "@/composables/party/useNextRollEffects";
+import type { RollPromptArgs } from "@/rules/rollPrompt";
+import { parseBonusDice } from "@/lib/dice/bonusDice";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -37,8 +42,8 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import { rollDie } from "@/lib/dice/dice";
 import type { RollAnswer, RollAsk, RollMode, RollPick } from "@/aiTable/lib/soloTypes";
 import type { RollOffer } from "@/lib/dice/diceRules";
-import { toRollMode } from "@/systems/dnd5e/dice/rollMode";
-import { effectiveMode, facesToRoll, isFace, rollBody, rollBonusDice } from "@/aiTable/lib/tableRoll";
+import { explainModes, toRollMode } from "@/systems/dnd5e/dice/rollMode";
+import { effectiveMode, facesToRoll, isFace, rollBody, rollBonusDice, type RollChoice } from "@/aiTable/lib/tableRoll";
 
 const MODES = [
   { value: "normal", label: "Normal" },
@@ -46,7 +51,7 @@ const MODES = [
   { value: "disadvantage", label: "Disadvantage" },
 ] as const;
 
-const { ask, bonus, modes = [], reasons = [], offers = [], dice = [], floor = null, engineScored = false, busy = false } = defineProps<{
+const { ask, bonus, modes = [], reasons = [], oneShots = [], offers = [], dice = [], floor = null, engineScored = false, busy = false } = defineProps<{
   ask: RollAsk;
   /** What the character adds, flat; null while it is not known yet, when nothing can be rolled. */
   bonus: number | null;
@@ -54,6 +59,8 @@ const { ask, bonus, modes = [], reasons = [], offers = [], dice = [], floor = nu
   modes?: readonly RollMode[];
   /** Why the roll is what it is, one line each ("Disadvantage: Poisoned"). */
   reasons?: readonly string[];
+  /** A DM's rulings for the next roll: shown as if they held, claimed on the server when the player rolls, and counted only if won. */
+  oneShots?: RollPromptArgs["oneShots"];
   /** Effects the player may claim before rolling; a ticked one joins the modes, the bonus and the dice. */
   offers?: readonly RollOffer[];
   /** Bonus dice ("1d4"): rolled here and folded into the bonus sent, since the server scores `kept + bonus`. */
@@ -71,7 +78,12 @@ const { ask, bonus, modes = [], reasons = [], offers = [], dice = [], floor = nu
 // with the rest of the fight (the attack), which composes every source once itself.
 const emit = defineEmits<{ roll: [roll: RollAnswer, pick: RollPick] }>();
 
-const chosen = ref<RollMode>("normal");
+// The player's own pick is the one they set everywhere else (the sheet, the shell chip): this control reads and writes it, and a roll takes it.
+const chosen = computed<RollMode>({
+  get: () => toRollMode(nextRollMode.value),
+  set: (value) => setNextRollMode(value),
+});
+const claiming = ref(false);
 const typed = ref<number | null>(null);
 
 const ticked = ref<string[]>([]);
@@ -81,15 +93,21 @@ const claimed = computed(() => offers.filter((o) => ticked.value.includes(o.id))
 const allDice = computed(() => [...dice, ...claimed.value.flatMap((o) => (o.dice === undefined ? [] : [o.dice]))]);
 const flat = computed(() => (bonus === null ? null : bonus + claimed.value.reduce((sum, o) => sum + (o.modifier === undefined ? 0 : o.modifier), 0)));
 
-const blocked = computed(() => busy || flat.value === null);
-// The mode the dice are rolled in: the pick, the sheet's sources and the ticked offers, decided once (PHB 2014).
-const mode = computed(() => effectiveMode(chosen.value, [...modes, ...claimed.value.flatMap((o) => (o.mode === undefined ? [] : [toRollMode(o.mode)]))]));
+const blocked = computed(() => busy || claiming.value || flat.value === null);
+// A ruling is shown as if it held (as the prompt does); a claim lost on the roll only takes it away.
+const offerModes = computed(() => claimed.value.flatMap((o) => (o.mode === undefined ? [] : [toRollMode(o.mode)])));
+const sources = computed<RollMode[]>(() => [...modes, ...offerModes.value, ...oneShots.map((o) => toRollMode(o.mode))]);
+const shownReasons = computed(() => [...reasons, ...oneShots.map((o) => o.reason)]);
+// Said when advantage and disadvantage meet, so a straight roll is not a mystery.
+const cancelled = computed(() => {
+  const all = [chosen.value, ...sources.value];
+  return all.includes("advantage") && all.includes("disadvantage") ? explainModes(all) : "";
+});
 // The die a total uses is raised to the highest floor in play: the sheet's own and any a ticked offer brings.
 const floorNow = computed(() => {
   const floors = [...(floor === null ? [] : [floor]), ...claimed.value.flatMap((o) => (o.floor === undefined ? [] : [o.floor]))];
   return floors.length === 0 ? null : Math.max(...floors);
 });
-const pick = computed<RollPick>(() => ({ chosen: chosen.value, accepted: claimed.value.map((o) => o.id) }));
 const typedOk = computed(() => isFace(typed.value));
 const formula = computed(() => {
   if (flat.value === null || flat.value === 0) return ["d20", ...allDice.value.map(termText)].join(" ");
@@ -109,20 +127,42 @@ function bonusToSend(): number | null {
   return rolledDice === null ? null : flat.value + rolledDice;
 }
 
-function rollHere(): void {
+/**
+ * Makes the roll in the order the rulings need: take the pick, claim the rulings on the server, and only then decide the mode from
+ * the ones won and throw (or ask for) as many faces as that mode takes. A pick not used is given back.
+ */
+async function roll(throwFaces: ((mode: RollMode) => RollChoice | null)): Promise<void> {
   if (blocked.value) return;
-  const faces = Array.from({ length: facesToRoll(mode.value) }, () => rollDie(20));
-  const sent = bonusToSend();
-  if (sent === null) return;
-  const answer = rollBody({ source: "screen", faces }, mode.value, sent, floorNow.value);
-  if (answer) emit("roll", answer, pick.value);
+  // Bonus dice that cannot be read are refused before anything is claimed: a ruling is spent only by a roll that can be made.
+  if (!engineScored && parseBonusDice(allDice.value).unreadable.length > 0) return;
+  const accepted = claimed.value.map((o) => o.id);
+  const standing = [...modes, ...offerModes.value];
+  const floored = floorNow.value;
+  const picked = toRollMode(takePickedMode());
+  claiming.value = true;
+  try {
+    const won = oneShots.length === 0 ? [] : await claimOneShots(oneShots);
+    const decided = effectiveMode(picked, [...standing, ...won.map((o) => toRollMode(o.mode))]);
+    const choice = throwFaces(decided);
+    const sent = choice === null ? null : bonusToSend();
+    const answer = choice === null || sent === null ? null : rollBody(choice, decided, sent, floored);
+    if (answer === null) {
+      restorePickedMode(picked);
+      return;
+    }
+    emit("roll", answer, { chosen: picked, accepted, won: won.map((o) => o.claim.effect) });
+  } catch (error) {
+    restorePickedMode(picked);
+    throw error;
+  } finally {
+    claiming.value = false;
+  }
 }
 
-function sendTyped(): void {
-  if (blocked.value || typed.value === null) return;
-  const sent = bonusToSend();
-  if (sent === null) return;
-  const answer = rollBody({ source: "table", face: typed.value }, mode.value, sent, floorNow.value);
-  if (answer) emit("roll", answer, pick.value);
-}
+const rollHere = () => roll((decided) => ({ source: "screen", faces: Array.from({ length: facesToRoll(decided) }, () => rollDie(20)) }));
+
+const sendTyped = () => {
+  const face = typed.value;
+  return face === null ? undefined : roll(() => ({ source: "table", face }));
+};
 </script>
