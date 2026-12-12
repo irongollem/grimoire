@@ -4,7 +4,7 @@ section: Encounters & Bestiary
 section_order: 5
 order: 4
 summary: Run live combat with initiative tracking, HP management, conditions, AI complications, and player sync.
-keywords: encounter, runner, combat, fight, initiative, hp, conditions, turn, round, live, go live, share with players, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
+keywords: encounter, runner, combat, fight, initiative, roll initiative again, reroll, hp, conditions, turn, round, live, go live, share with players, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
 ---
 
 Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or **Resume** for a fight you have started or shared and not ended) (`/encounters/:id/run`).
@@ -20,7 +20,7 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 
 ## The header
 
-The header leads with the next step: **Start fight** before round 1, then the turn controls. Without a battle map these are **‹**, the round and **Next Turn**; on the Play screen, **‹**, the round and **Next turn**. The rare and the destructive actions are in **More**: **Share with players** or **Stop sharing with players** (with no session running the entry reads **Share with players (starts the session)**), the two AI generators, and **Abandon fight…**. Without a battle map **More** also holds **Autopilot for monsters** and says why there is no **Battle map**. Ending the fight and saving the results has its own button, **End Combat** (**End fight** on the Play screen); on a phone it is the last entry under **More**. While the fight is shared the header shows **● Live**. That is a marker, not a button: stop sharing from **More**.
+The header leads with the next step: **Start fight** before round 1, then the turn controls. Without a battle map these are **‹**, the round and **Next Turn**; on the Play screen, **‹**, the round and **Next turn**. The rare and the destructive actions are in **More**: **Roll initiative again** (once the fight has started), **Share with players** or **Stop sharing with players** (with no session running the entry reads **Share with players (starts the session)**), the two AI generators, and **Abandon fight…**. Without a battle map **More** also holds **Autopilot for monsters** and says why there is no **Battle map**. Ending the fight and saving the results has its own button, **End Combat** (**End fight** on the Play screen); on a phone it is the last entry under **More**. While the fight is shared the header shows **● Live**. That is a marker, not a button: stop sharing from **More**.
 
 If sharing, stopping, ending or abandoning does not reach the server, the message says what did not happen and why, and offers **Try again**.
 
@@ -56,6 +56,8 @@ Each row is one combatant; the active combatant gets a highlighted row and gold 
 - **Next Turn ›** advances to the next combatant, automatically skipping dead monsters (players are never skipped). It goes to the highest in the initiative order who has not had a turn this round, so nobody acts twice and a hero who rolls late above the current turn goes next. When everyone has had a turn, the next round starts at the top. A creature that joins mid-round above the current turn waits for the next round.
 - **‹** (Previous Turn) steps back, also into the previous round, so that **Next Turn** brings you to where you were. It does nothing on the first turn of the fight.
 - At the start of each combatant's turn, its reaction is restored and, if it has legendary actions, its pool refills.
+
+**Roll initiative again**, under **More**, re-rolls a fight that is under way, after a question to confirm it. Grimoire rolls for everyone, heroes included, with no prompts even in physical-dice mode, and the numbers players typed or rolled are replaced. If someone has not had a turn this round, the current turn ends (with whatever happens at the end of it) and the highest of them goes next; otherwise the turn stays where it is. Nobody gets a second turn in the round.
 
 ## HP and temp HP rules
 
@@ -103,7 +105,7 @@ The spawn panel at the bottom of the combatant list adds monsters or NPCs during
 If the encounter has scripted events or linked traps, they sit in one slim strip above the initiative list; a fight with neither shows no strip at all, so the list keeps the whole width. On a phone the same strip is in **Combat tools**.
 
 - **Events**: each one waiting to go off is a chip with a ▶ and its trigger ("Round 3", "On death", "Manual"). Click it to fire it now, whatever its trigger. Auto-triggered events also fire on their own as combat state changes. Once a fire-once event has gone off its chip turns into a plain ✓ and its name; a repeatable event keeps its ▶.
-- **Traps**: a chip per trap with its save DC and damage. Click it to open the trap's detail beside the list; click it again to close it.
+- **Traps**: a chip per trap with its save DC and damage. Click it to open the trap's detail beside the list; click it again to close it. A pinned creature stays pinned while you look and is back when you close the trap.
 - **Hazards in play**: a hazard an event left behind is written out in full under the chips for the rest of the fight.
 - **Rules on creatures**: an event with the **Put rules on creatures** action does nothing when it fires. It waits as a card under the top bar (and on a phone it adds to the **Combat tools** badge) showing its name, what it does and who it is meant for, each with a checkbox to leave one out. Without a save the card has **Skip** and **Apply**. With a save, **Ask for saves** sends it to the ticked creatures; then each row shows who has rolled. A player rolls their own on their phone and the total arrives by itself ("waiting for Mira" until it does). The **Passed** and **Failed** buttons are always there, for a player at the table with no phone. A monster, or a character nobody plays, has a **Roll** button for you. **Apply to N who failed** puts the rules on exactly those creatures; anyone with no result yet is left out, and the card says how many. Applied effects show as a label on the creature's row, and the strip lists each one with an **End** button, which takes it off everyone at once. They also end when the fight does.
 
@@ -138,7 +140,7 @@ A few honest limits:
 
 ## Stat block detail panel
 
-The panel on the right shows whoever is acting: once the fight has started it follows the turn, so **Next Turn** opens the next creature. Click any other combatant to look at it instead; **Back to (name)'s turn** returns, and so does the next turn. **Pin** keeps a creature open across turns until you press **Pin** again, go back to the turn or pick someone else. Before round 1 the panel opens only when you click someone. On a phone it opens when you ask for it and stays on that creature. Without a battle map you can drag its left edge to resize it.
+The panel on the right shows whoever is acting: once the fight has started it follows the turn, so **Next Turn** opens the next creature. Click any other combatant to look at it instead; **Back to (name)'s turn** returns, and so does the next turn. **Pin** keeps a creature open across turns until you press **Pin** again, go back to the turn or pick someone else. Looking at a trap does not release it: closing the trap brings it back. Before round 1 the panel opens only when you click someone. On a phone it opens when you ask for it and stays on that creature. Without a battle map you can drag its left edge to resize it.
 
 At the top are the thumbnail (click it for the full picture), the name and what the creature is. Under that, one line with **AC**, **HP** (with **−** and **+**), **Speed** and, once the fight has started, the **Reaction** chip, all as they stand in the fight now. Then come the actions, with attack and damage roll buttons. **Abilities, saves, skills and senses** folds out the rest: ability scores and saves; a monster's or NPC's skills, senses, languages and defenses; and a player's skills, defenses and notes.
 
