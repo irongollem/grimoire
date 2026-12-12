@@ -4,12 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   campaign: { isAiEnabled: true, activeCampaignId: "c1" as string | null },
+  auth: { isDM: true },
   run: vi.fn(),
   confirm: vi.fn(),
   toast: { error: vi.fn() },
 }));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => mocks.auth }));
 vi.mock("@/illuminator/composables/useIlluminatePicture", async () => {
   const { ref } = await import("vue");
   return {
@@ -39,6 +41,7 @@ const mountIt = (over: Partial<typeof props> = {}) => mount(IlluminateAskSection
 beforeEach(() => {
   mocks.campaign.isAiEnabled = true;
   mocks.campaign.activeCampaignId = "c1";
+  mocks.auth.isDM = true;
   mocks.run.mockReset().mockResolvedValue("https://cdn/ai.webp");
   mocks.confirm.mockReset();
   mocks.toast.error.mockReset();
@@ -48,6 +51,12 @@ describe("Ask the Illuminator", () => {
   // Bug: AI-off campaigns still showed paid actions (frame 12: with AI off this whole section is not there).
   it("is absent when AI is off for the campaign", () => {
     mocks.campaign.isAiEnabled = false;
+    expect(mountIt().find("[data-testid='ask-the-illuminator']").exists()).toBe(false);
+  });
+
+  // Bug: a player editing their own portrait saw paid actions that `illuminate-picture` refuses to anyone but the DM.
+  it("is absent for a player", () => {
+    mocks.auth.isDM = false;
     expect(mountIt().find("[data-testid='ask-the-illuminator']").exists()).toBe(false);
   });
 

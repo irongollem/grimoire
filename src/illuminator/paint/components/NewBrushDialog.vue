@@ -98,6 +98,7 @@ import PanelField from "@/components/common/controls/PanelField.vue";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { IconBrush, IconGenerate } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
 import { pixelsFromBlob } from "@/illuminator/paint/brushes/decodeMark";
 import { tipFromImage, type RgbaPixels } from "@/illuminator/paint/brushes/tipFromImage";
 import { checkDescription, DESCRIPTION_MAX, DESCRIPTION_MIN, useDescribedTips, useDescribedTipsCost, type DescribedTip, type DescribedTipsDeps } from "@/illuminator/paint/useDescribedTips";
@@ -125,12 +126,13 @@ const emit = defineEmits<{
 }>();
 
 const campaign = useCampaignStore();
+const auth = useAuthStore();
 const { affordable } = useAiCredits();
 const { credits } = useDescribedTipsCost();
 const described = useDescribedTips(tipDeps);
 
 /** AI is per campaign: Describe exists only for a book of the active campaign with AI on there. */
-const canDescribe = computed(() => aiOffered(campaignId, campaign));
+const canDescribe = computed(() => aiOffered(campaignId, campaign, auth.isDM));
 const canPay = computed(() => canPayFor(credits.value, affordable));
 
 const step = ref<"ways" | "tip" | "describe" | "pick">("ways");

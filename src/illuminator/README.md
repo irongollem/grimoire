@@ -23,7 +23,7 @@ The Illuminator is Grimoire's picture editor. A picture carries a recipe (a vers
 - `lib/canIlluminate.ts`: whether a picture can be opened in the Illuminator (only our own stored pictures). Read by the Scriptorium's picture editing.
 - `types.ts`: `WorkbenchTool` and `PictureTool`. Read by the picture chips, the panel and picture editing.
 - `components/IlluminatorWorkbench.vue`: the full-screen workbench the book opens over the page and `PictureIlluminator` wraps.
-- `components/PictureIlluminator.vue`: the Illuminator on a stored picture outside any book (props `src`, `name`, `campaignId`; Done bakes the recipe and emits `done(url)`, a recipe with no steps emits `cancel`). Its consumers are `src/components/common/entity/EntityImageBlock.vue` (the Illuminate button on every entity editor's picture; Done writes the new URL through `update:modelValue`) and `views/IlluminatorView.vue`.
+- `components/PictureIlluminator.vue`: the Illuminator on a stored picture outside any book (props `src`, `name`, `campaignId`; Done bakes the recipe and emits `done(url)`, a recipe with no steps emits `cancel`). Its consumers are `src/components/common/entity/EntityImageBlock.vue` (the Illuminate button on every entity editor's picture, except canonical library art in `srd/`, since a bake is stored under the editor's own id; Done writes the new URL through `update:modelValue`) and `views/IlluminatorView.vue`.
 - `components/RecipeQuickEdits.vue`: the quick edits (edges, colour, vignette, paper wash) as controls over a recipe (props `settings`, emit `change`). The Scriptorium's panel section wraps it with its shell, "More tools" and Reset.
 
 ## Rules

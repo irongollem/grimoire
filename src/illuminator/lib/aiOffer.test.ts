@@ -4,12 +4,13 @@ import { aiOffered, canPayFor } from "@/illuminator/lib/aiOffer";
 describe("aiOffered", () => {
   const on = { activeCampaignId: "c1", isAiEnabled: true };
   // Fails on: an AI action offered for a book of another campaign (charged against the wrong campaign's setting),
-  // for a book with no campaign, or with AI off.
-  it("offers AI only for a book of the active campaign with AI on", () => {
-    expect(aiOffered("c1", on)).toBe(true);
-    expect(aiOffered("c2", on)).toBe(false);
-    expect(aiOffered(null, on)).toBe(false);
-    expect(aiOffered("c1", { ...on, isAiEnabled: false })).toBe(false);
+  // for a book with no campaign, with AI off, or to a player, whom the server always refuses.
+  it("offers AI only to the DM, for a book of the active campaign with AI on", () => {
+    expect(aiOffered("c1", on, true)).toBe(true);
+    expect(aiOffered("c2", on, true)).toBe(false);
+    expect(aiOffered(null, on, true)).toBe(false);
+    expect(aiOffered("c1", { ...on, isAiEnabled: false }, true)).toBe(false);
+    expect(aiOffered("c1", on, false)).toBe(false);
   });
 });
 

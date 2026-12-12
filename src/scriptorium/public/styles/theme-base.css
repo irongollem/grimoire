@@ -1616,7 +1616,7 @@
 
 /* ── Paper (#1176, #1181) ──────────────────────────────────────────────────
    A document's own paper, for books and handouts, laid over its look's. The
-   papers are the painting tool's stock papers (src/scriptorium/papers), served
+   papers are the painting tool's stock papers (src/lib/papers/papers.ts), served
    from the art CDN, which a stylesheet cannot name: `bookSurfaceStyle` sets
    the picture, the white veil, the tile size and the page colour as inline
    custom properties beside the `sc-paper` class (bookSurfaceClasses), and

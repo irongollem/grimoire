@@ -388,6 +388,10 @@ describe("EntityImageBlock: Illuminate (#1435)", () => {
     expect(illuminateButton(mountBlock({ modelValue: OWN, disabled: true }))).toBeUndefined();
   });
 
+  it("is absent on canonical library art, whose bake would be stored in the editor's own folder", () => {
+    expect(illuminateButton(mountBlock({ modelValue: OWN, folderPrefix: "srd" }))).toBeUndefined();
+  });
+
   it("writes the baked picture, not the old one, on Done, and closes", async () => {
     const w = mountBlock({ modelValue: OWN });
     await illuminateButton(w)!.vm.$emit("click");

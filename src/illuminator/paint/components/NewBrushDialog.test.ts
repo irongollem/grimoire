@@ -8,6 +8,7 @@ import NewBrushDialog from "@/illuminator/paint/components/NewBrushDialog.vue";
 
 const store = reactive({ activeCampaignId: "camp-1" as string | null, isAiEnabled: true });
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => store }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 50, affordable: () => true, balance: { value: 500 } }) }));
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ openOutOfCredits: vi.fn() }) }));
