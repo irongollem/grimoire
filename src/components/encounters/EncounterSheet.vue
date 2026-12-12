@@ -240,6 +240,7 @@ import { useRoute, useRouter, RouterLink } from "vue-router";
 import { IconCheckDouble, IconChevronLeft, IconClose, IconEdit, IconLocation, IconMonster, IconPackage, IconPlay, IconReset, IconScrollText, IconStop, IconTrap, IconUserRound } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import { abandonFight } from "@/composables/encounters/abandonFight";
+import { failureLine } from "@/lib/encounters/fightWire";
 import { useToast } from "@/composables/useToast";
 import {
   useUpdateEncounter,
@@ -460,7 +461,7 @@ async function handleStop() {
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't stop the encounter."));
+    toast.error(failureLine("Couldn't stop the encounter.", error));
   }
 }
 
@@ -469,7 +470,7 @@ async function handleRestart() {
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't restart the encounter."));
+    toast.error(failureLine("Couldn't restart the encounter.", error));
     return;
   }
   openRunner();

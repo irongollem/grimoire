@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { shallowMount } from "@vue/test-utils";
+import { flushPromises, shallowMount } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FightRequestError } from "@/lib/encounters/fightWire";
 import type { Encounter } from "@/types/encounter.types";
 import EncounterSheet from "./EncounterSheet.vue";
 
-const h = vi.hoisted(() => ({ running: false, unshared: false }));
+const h = vi.hoisted(() => ({ running: false, unshared: false, abandon: vi.fn(), toastError: vi.fn() }));
+vi.mock("@/composables/encounters/abandonFight", () => ({ abandonFight: h.abandon }));
+vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: () => Promise.resolve(true) }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: h.toastError, fromError: (_e: unknown, fallback: string) => fallback }) }));
 function empty() {
   return { data: ref([]) };
 }
@@ -64,5 +68,20 @@ describe("EncounterSheet Start fight", () => {
     expect(start(w).exists()).toBe(false);
     const labels = w.findAllComponents({ name: "AppButton" }).map((b) => b.props("label"));
     expect(labels).toEqual(expect.arrayContaining(["Resume", "Restart", "Stop"]));
+  });
+});
+
+describe("EncounterSheet Stop and Restart", () => {
+  // #1437: a refused command showed only "Couldn't stop the encounter.", never the server's reason.
+  it.each([
+    ["Stop", "Couldn't stop the encounter."],
+    ["Restart", "Couldn't restart the encounter."],
+  ])("fails if a refused %s does not say why", async (label, what) => {
+    h.running = true;
+    h.abandon.mockRejectedValue(new FightRequestError("This fight has ended.", 409));
+    const w = sheet(false);
+    w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === label)!.vm.$emit("click");
+    await flushPromises();
+    expect(h.toastError).toHaveBeenLastCalledWith(`${what} This fight has ended.`);
   });
 });
