@@ -1,140 +1,132 @@
 <template>
-  <div class="rounded-lg border border-border bg-card overflow-hidden">
-    <div class="px-3 py-2 border-b border-border bg-muted/20">
-      <span class="text-label-lg font-semibold text-muted-foreground">
-        Loot
-        <span v-if="totalCount" class="font-fell font-normal">({{ totalCount }})</span>
-      </span>
+  <div class="flex flex-col gap-1">
+    <!-- Empty state -->
+    <p v-if="!totalCount" class="text-caption text-muted-foreground italic px-2 py-1">
+      No loot added yet.
+    </p>
+
+    <!-- Linked items (grouped with qty) -->
+    <div
+      v-for="{ item, qty } in linkedItemGroups"
+      :key="item.id"
+      class="flex items-center gap-2 group rounded px-2 py-1.5 hover:bg-muted/40 transition-colors"
+    >
+      <IconPackage class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+      <AppButton
+        :to="`/vault/${entryIdOf(item.id)}`"
+        variant="ghost"
+        tone="primary"
+        size="inline-body"
+        class="flex-1 justify-start text-left text-foreground truncate"
+        :label="item.name"
+      />
+
+      <!-- Qty controls -->
+      <div class="flex items-center gap-1 shrink-0">
+        <AppButton variant="ghost" fill="muted" size="icon-xs" :icon="IconMinus" icon-size="xs" aria-label="Decrease quantity" @click="decrementItem(item.id)" />
+        <span class="text-label-lg font-bold text-foreground w-5 text-center">{{ qty }}</span>
+        <AppButton variant="ghost" fill="muted" size="icon-xs" :icon="IconAdd" icon-size="xs" aria-label="Increase quantity" @click="incrementItem(item.id)" />
+      </div>
+
+      <AppButton
+        variant="ghost"
+        size="icon-xs"
+        :icon="IconLoot"
+        tooltip="Drop to chat"
+        class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+        @click="emit('drop-item', { item, qty })"
+      />
+      <AppButton
+        variant="ghost"
+        tone="danger"
+        size="icon-xs"
+        :icon="IconClose"
+        tooltip="Remove all"
+        class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+        @click="removeAllOfItem(item.id)"
+      />
     </div>
-    <div class="p-2 flex flex-col gap-1">
-      <!-- Empty state -->
-      <p v-if="!totalCount" class="text-caption text-muted-foreground italic px-2 py-1">
-        No loot added yet.
-      </p>
 
-      <!-- Linked items (grouped with qty) -->
-      <div
-        v-for="{ item, qty } in linkedItemGroups"
-        :key="item.id"
-        class="flex items-center gap-2 group rounded px-2 py-1.5 hover:bg-muted/40 transition-colors"
-      >
-        <IconPackage class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        <AppButton
-          :to="`/vault/${entryIdOf(item.id)}`"
-          variant="ghost"
-          tone="primary"
-          size="inline-body"
-          class="flex-1 justify-start text-left text-foreground truncate"
-          :label="item.name"
+    <!-- Currency pools -->
+    <div
+      v-for="pool in currencyPools"
+      :key="pool.id"
+      class="rounded border border-border bg-muted/10 px-2 py-2 flex flex-col gap-1.5"
+    >
+      <div class="flex items-center gap-2">
+        <AppInput
+          :model-value="pool.label"
+          tone="underline"
+          size="caption"
+          :block="false"
+          class="flex-1"
+          placeholder="Label (e.g. Iron Chest)…"
+          @update:model-value="(v) => updatePool(pool.id, 'label', v)"
         />
-
-        <!-- Qty controls -->
-        <div class="flex items-center gap-1 shrink-0">
-          <AppButton variant="ghost" fill="muted" size="icon-xs" :icon="IconMinus" icon-size="xs" aria-label="Decrease quantity" @click="decrementItem(item.id)" />
-          <span class="text-label-lg font-bold text-foreground w-5 text-center">{{ qty }}</span>
-          <AppButton variant="ghost" fill="muted" size="icon-xs" :icon="IconAdd" icon-size="xs" aria-label="Increase quantity" @click="incrementItem(item.id)" />
-        </div>
-
         <AppButton
-          variant="ghost"
-          size="icon-xs"
-          :icon="IconLoot"
-          tooltip="Drop to chat"
-          class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-          @click="emit('drop-item', { item, qty })"
+          variant="link"
+          tone="caution"
+          size="inline-xs"
+          :icon="IconCoins"
+          icon-size="xs"
+          label="Drop"
+          class="shrink-0"
+          :disabled="!hasCoins(pool.coins)"
+          :tooltip="`Drop '${pool.label || 'Pool'}' to chat`"
+          @click="emit('drop-pool', pool)"
         />
         <AppButton
           variant="ghost"
           tone="danger"
           size="icon-xs"
           :icon="IconClose"
-          tooltip="Remove all"
-          class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-          @click="removeAllOfItem(item.id)"
+          class="shrink-0"
+          aria-label="Remove pool"
+          @click="removePool(pool.id)"
         />
       </div>
+      <CoinInput
+        :model-value="pool.coins"
+        size="caption"
+        @update:model-value="(v) => updatePool(pool.id, 'coins', v ?? {})"
+      />
+    </div>
 
-      <!-- Currency pools -->
-      <div
-        v-for="pool in currencyPools"
-        :key="pool.id"
-        class="rounded border border-border bg-muted/10 px-2 py-2 flex flex-col gap-1.5"
-      >
-        <div class="flex items-center gap-2">
-          <AppInput
-            :model-value="pool.label"
-            tone="underline"
-            size="caption"
-            :block="false"
-            class="flex-1"
-            placeholder="Label (e.g. Iron Chest)…"
-            @update:model-value="(v) => updatePool(pool.id, 'label', v)"
-          />
-          <AppButton
-            variant="link"
-            tone="caution"
-            size="inline-xs"
-            :icon="IconCoins"
-            icon-size="xs"
-            label="Drop"
-            class="shrink-0"
-            :disabled="!hasCoins(pool.coins)"
-            :tooltip="`Drop '${pool.label || 'Pool'}' to chat`"
-            @click="emit('drop-pool', pool)"
-          />
-          <AppButton
-            variant="ghost"
-            tone="danger"
-            size="icon-xs"
-            :icon="IconClose"
-            class="shrink-0"
-            aria-label="Remove pool"
-            @click="removePool(pool.id)"
-          />
-        </div>
-        <CoinInput
-          :model-value="pool.coins"
-          size="caption"
-          @update:model-value="(v) => updatePool(pool.id, 'coins', v ?? {})"
+    <!-- Add controls -->
+    <div
+      class="flex flex-col gap-1.5"
+      :class="totalCount ? 'border-t border-border/50 pt-2 mt-1' : 'pt-1'"
+    >
+      <!-- Add item -->
+      <div v-if="allItems.length" class="flex items-center gap-2">
+        <EntityCombobox
+          v-model="selectedItemId"
+          :options="allItems"
+          placeholder="Add loot item…"
         />
-      </div>
-
-      <!-- Add controls -->
-      <div
-        class="flex flex-col gap-1.5"
-        :class="totalCount ? 'border-t border-border/50 pt-2 mt-1' : 'pt-1'"
-      >
-        <!-- Add item -->
-        <div v-if="allItems.length" class="flex items-center gap-2">
-          <EntityCombobox
-            v-model="selectedItemId"
-            :options="allItems"
-            placeholder="Add loot item…"
-          />
-          <AppButton
-            variant="ghost"
-            tone="primary"
-            size="inline"
-            :icon="IconAdd"
-            icon-size="md"
-            :disabled="!reference"
-            aria-label="Add loot item"
-            class="shrink-0"
-            @click="addItem"
-          />
-        </div>
-        <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
-        <!-- Add currency pool -->
         <AppButton
-          variant="subtle"
-          size="md"
-          block
+          variant="ghost"
+          tone="primary"
+          size="inline"
           :icon="IconAdd"
-          label="Add currency pool"
-          class="justify-start gap-2 text-body"
-          @click="addPool"
+          icon-size="md"
+          :disabled="!reference"
+          aria-label="Add loot item"
+          class="shrink-0"
+          @click="addItem"
         />
       </div>
+      <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
+      <!-- Add currency pool -->
+      <AppButton
+        variant="subtle"
+        size="md"
+        block
+        :icon="IconAdd"
+        label="Add currency pool"
+        class="justify-start gap-2 text-body"
+        @click="addPool"
+      />
     </div>
   </div>
 </template>

@@ -1,109 +1,99 @@
 <template>
-  <details class="rounded-lg border border-border bg-card" open>
-    <summary class="cursor-pointer px-5 py-4 flex items-center justify-between gap-3">
-      <div>
-        <h2 class="text-heading-sm font-bold text-foreground tracking-wider uppercase">Battlefield Setup</h2>
-        <p class="text-caption text-muted-foreground mt-1">
-          Place enemy tokens on the battle map ahead of time. Their starting cells are saved with
-          the encounter and seeded into the runner when combat starts.
-        </p>
-      </div>
-      <span v-if="!isReady" class="text-caption text-ink-caution/80 italic">
-        {{ readinessHint }}
-      </span>
-    </summary>
+  <div class="flex flex-col gap-2">
+    <p class="text-caption text-muted-foreground">
+      Place enemy tokens on the battle map ahead of time. Their starting cells are saved with
+      the encounter and seeded into the runner when combat starts.
+    </p>
 
-    <div class="px-5 pb-5">
-      <p v-if="!isReady" class="text-body text-muted-foreground italic">
-        {{ readinessHint }}
-      </p>
+    <p v-if="!isReady" class="text-body text-muted-foreground italic">
+      {{ readinessHint }}
+    </p>
 
-      <div v-else class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-caption text-muted-foreground">
-          <span>{{ tokenCount }} token{{ tokenCount === 1 ? "" : "s" }}</span>
-          <span class="text-muted-foreground/40">·</span>
-          <button
-            type="button"
-            class="text-label text-muted-foreground hover:text-foreground transition-colors"
-            @click="clearPositions"
-          >
-            Clear all placements
-          </button>
-        </div>
-
-        <div
-          ref="canvasHost"
-          class="relative w-full bg-muted rounded-md overflow-hidden select-none"
-          style="aspect-ratio: 16 / 9; min-height: 24rem;"
-          @wheel.prevent="onWheel"
-          @pointerdown="startPan"
-          @pointermove="continuePan"
-          @pointerup="endPan"
-          @pointercancel="endPan"
-          @pointerleave="endPan"
+    <div v-else class="flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-caption text-muted-foreground">
+        <span>{{ tokenCount }} token{{ tokenCount === 1 ? "" : "s" }}</span>
+        <span class="text-muted-foreground/40">·</span>
+        <button
+          type="button"
+          class="text-label text-muted-foreground hover:text-foreground transition-colors"
+          @click="clearPositions"
         >
-          <svg
-            v-if="imageReady"
-            class="map-svg absolute inset-0 w-full h-full"
-            :viewBox="`0 0 ${hostW} ${hostH}`"
-            preserveAspectRatio="none"
-          >
-            <image
-              v-if="shownImageUrl"
-              :href="shownImageUrl"
-              :x="panX"
-              :y="panY"
-              :width="imageNaturalW * scale"
-              :height="imageNaturalH * scale"
-            />
-            <line
-              v-for="(x, i) in gridVerticals"
-              :key="`v-${i}`"
-              :x1="x"
-              :y1="0"
-              :x2="x"
-              :y2="hostH"
-              stroke="#000"
-              :stroke-opacity="gridStrokeOpacity"
-              stroke-width="1"
-            />
-            <line
-              v-for="(y, i) in gridHorizontals"
-              :key="`h-${i}`"
-              :x1="0"
-              :y1="y"
-              :x2="hostW"
-              :y2="y"
-              stroke="#000"
-              :stroke-opacity="gridStrokeOpacity"
-              stroke-width="1"
-            />
-          </svg>
+          Clear all placements
+        </button>
+      </div>
 
-          <BattleMapTokenLayer
-            v-if="imageReady && cellPx > 0"
-            :host-w="hostW"
-            :host-h="hostH"
-            :cell-px="cellPx"
-            :origin-x="gridOrigin.x"
-            :origin-y="gridOrigin.y"
-            :combatants="previewCombatants"
-            :factions="factions"
-            :monsters="monsters"
-            :npcs="npcs"
-            :on-position-change="onTokenMoved"
+      <div
+        ref="canvasHost"
+        class="relative w-full bg-muted rounded-md overflow-hidden select-none"
+        style="aspect-ratio: 16 / 9; min-height: 24rem;"
+        @wheel.prevent="onWheel"
+        @pointerdown="startPan"
+        @pointermove="continuePan"
+        @pointerup="endPan"
+        @pointercancel="endPan"
+        @pointerleave="endPan"
+      >
+        <svg
+          v-if="imageReady"
+          class="map-svg absolute inset-0 w-full h-full"
+          :viewBox="`0 0 ${hostW} ${hostH}`"
+          preserveAspectRatio="none"
+        >
+          <image
+            v-if="shownImageUrl"
+            :href="shownImageUrl"
+            :x="panX"
+            :y="panY"
+            :width="imageNaturalW * scale"
+            :height="imageNaturalH * scale"
           />
+          <line
+            v-for="(x, i) in gridVerticals"
+            :key="`v-${i}`"
+            :x1="x"
+            :y1="0"
+            :x2="x"
+            :y2="hostH"
+            stroke="#000"
+            :stroke-opacity="gridStrokeOpacity"
+            stroke-width="1"
+          />
+          <line
+            v-for="(y, i) in gridHorizontals"
+            :key="`h-${i}`"
+            :x1="0"
+            :y1="y"
+            :x2="hostW"
+            :y2="y"
+            stroke="#000"
+            :stroke-opacity="gridStrokeOpacity"
+            stroke-width="1"
+          />
+        </svg>
 
-          <img
-            v-if="surface?.imageUrl && !imageReady"
-            :src="surface.imageUrl"
-            class="hidden-loader"
-            @load="onImageLoad"
-          />
-        </div>
+        <BattleMapTokenLayer
+          v-if="imageReady && cellPx > 0"
+          :host-w="hostW"
+          :host-h="hostH"
+          :cell-px="cellPx"
+          :origin-x="gridOrigin.x"
+          :origin-y="gridOrigin.y"
+          :combatants="previewCombatants"
+          :factions="factions"
+          :monsters="monsters"
+          :npcs="npcs"
+          :on-position-change="onTokenMoved"
+        />
+
+        <img
+          v-if="surface?.imageUrl && !imageReady"
+          :src="surface.imageUrl"
+          class="hidden-loader"
+          @load="onImageLoad"
+        />
       </div>
     </div>
-  </details>
+  </div>
 </template>
 
 <script setup lang="ts">

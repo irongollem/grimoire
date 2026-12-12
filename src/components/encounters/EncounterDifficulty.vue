@@ -1,6 +1,6 @@
 <template>
-  <div class="rounded-lg border border-border bg-card p-5 flex flex-col gap-4">
-    <h2 class="text-heading-sm font-bold text-foreground tracking-wider uppercase">
+  <div :class="['flex flex-col gap-4', bare ? '' : 'rounded-lg border border-border bg-card p-5']">
+    <h2 v-if="!bare" class="text-heading-sm font-bold text-foreground tracking-wider uppercase">
       Difficulty Analysis
     </h2>
 
@@ -92,7 +92,7 @@
           {{ entry.name }}{{ entry.count > 1 ? ` ×${entry.count}` : "" }}
         </span>
         <span class="text-muted-foreground shrink-0 ml-2">
-          CR {{ entry.cr }} · {{ (entry.xpEach * entry.count).toLocaleString() }} XP
+          CR {{ crText(entry.cr) }} · {{ (entry.xpEach * entry.count).toLocaleString() }} XP
         </span>
       </div>
     </div>
@@ -100,6 +100,7 @@
 </template>
 
 <script setup lang="ts">
+import { crText } from "@/lib/monsterDisplay";
 import { computed } from "vue";
 import { DIFFICULTY_COLORS } from "@/types/encounter.types";
 import type { DifficultyResult } from "@/types/encounter.types";
@@ -108,6 +109,8 @@ const props = defineProps<{
   difficulty: DifficultyResult;
   thresholdTiers: { label: string; value: number; color: string; pct: number }[];
   enemyEntries: { id: string; name: string; cr: string; count: number; xpEach: number }[];
+  /** No card and no heading, for a host that already frames and names it (the builder's fold). */
+  bare?: boolean;
 }>();
 
 const markerPct = computed(() => {

@@ -1,15 +1,7 @@
 <template>
-  <div
-    v-if="quests.length"
-    class="rounded-lg border border-border bg-card overflow-hidden"
-  >
-    <div class="px-3 py-2 border-b border-border bg-muted/20">
-      <span class="text-label-lg font-semibold text-muted-foreground">
-        Part of Quest
-        <span class="font-fell font-normal">({{ quests.length }})</span>
-      </span>
-    </div>
-    <div class="p-2 flex flex-col gap-1">
+  <div v-if="quests.length">
+    <p class="mb-1 text-label-lg font-semibold text-muted-foreground">Part of quest</p>
+    <div class="flex flex-col gap-1">
       <RouterLink
         v-for="q in quests"
         :key="q.id"

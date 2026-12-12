@@ -1,228 +1,192 @@
 <template>
   <div>
-    <!-- Top action bar -->
-    <div class="flex flex-wrap items-center gap-2 mb-6">
-      <AppButton
-        to="/encounters"
-        variant="ghost"
-        size="inline"
-        :icon="IconChevronLeft"
-        label="All Encounters"
-      />
+    <AppButton to="/encounters" variant="ghost" size="inline" :icon="IconChevronLeft" label="All Encounters" />
 
-      <div class="ml-auto flex items-center gap-2">
-        <!-- In-progress badge -->
+    <header class="mt-2 mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div class="min-w-48 flex-1">
+        <p class="text-eyebrow text-muted-foreground">{{ props.encounter ? "Encounter" : "New encounter" }}</p>
+        <h1>
+          <AppInput
+            v-model="form.name"
+            tone="underline"
+            size="heading"
+            aria-label="Encounter name"
+            placeholder="Name your encounter…"
+          />
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
         <span
           v-if="thisIsLive"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-tone-success/15 border border-tone-success/30 text-label-lg font-semibold text-ink-success animate-pulse"
+          class="inline-flex items-center gap-1.5 rounded-md border border-tone-success/30 bg-tone-success/15 px-2.5 py-1.5 text-label-lg font-semibold text-ink-success animate-pulse"
         >
           ● In Progress
         </span>
 
-        <!-- Mark finished / reopen -->
-        <AppButton
-          v-if="props.encounter"
-          size="md"
-          :variant="props.encounter.is_finished ? 'subtle' : 'tinted'"
-          :tone="props.encounter.is_finished ? undefined : 'primary'"
-          :emphasis="props.encounter.is_finished ? undefined : 'outline'"
-          :disabled="updateEncounterMutation.isPending.value"
-          :icon="IconCheckDouble"
-          :label="props.encounter.is_finished ? 'Reopen' : 'Mark Done'"
-          @click="toggleFinished"
-        />
-
-        <AppButton
-          v-if="props.encounter"
-          size="md"
-          variant="destructive"
-          :disabled="deleting"
-          :icon="IconClose"
-          label="Delete"
-          @click="handleDelete"
-        />
-        <AppButton
-          v-if="props.encounter"
-          size="md"
-          variant="subtle"
-          label="Cancel"
-          @click="onCancel"
-        />
-        <AppButton
-          size="md"
-          variant="outline"
-          :disabled="isSaving"
-          :label="isSaving ? 'Saving…' : 'Save'"
-          @click="handleSaveAndReturn"
-        />
-
-        <!-- This encounter is live: Resume / Restart / Stop -->
-        <template v-if="thisIsLive">
-          <AppButton
-            size="md"
-            variant="outline"
-            :icon="IconReset"
-            label="Restart"
-            @click="handleRestart"
+        <template v-if="autosave">
+          <AutosaveStatus
+            :status="autosave.status.value"
+            :error="autosave.saveError.value"
+            paused-label="Name the encounter to save"
           />
-          <AppButton
-            size="md"
-            variant="destructive"
-            :icon="IconStop"
-            label="Stop"
-            @click="handleStop"
-          />
-          <AppButton
-            variant="primary"
-            size="md"
-            :icon="IconPlay"
-            label="Resume"
-            @click="handleRunEncounter"
-          />
+          <AppButton size="md" variant="subtle" label="Done" @click="onDone" />
         </template>
-
-        <!-- No encounter running or another is running -->
         <AppButton
           v-else
-          variant="primary"
           size="md"
-          :disabled="isSaving"
-          :icon="IconPlay"
-          label="Run Encounter"
-          @click="handleRunEncounter"
+          variant="outline"
+          :loading="isCreating"
+          label="Create encounter"
+          @click="handleCreate"
+        />
+
+        <template v-if="thisIsLive">
+          <AppButton size="md" variant="outline" :icon="IconReset" label="Restart" @click="handleRestart" />
+          <AppButton size="md" variant="destructive" :icon="IconStop" label="Stop" @click="handleStop" />
+          <AppButton variant="primary" size="md" :icon="IconPlay" label="Resume" @click="handleResume" />
+        </template>
+        <StartFightButton
+          v-else
+          :encounter-id="props.encounter?.id ?? ''"
+          :encounter-name="form.name"
+          size="md"
+          :prepare="save"
+        />
+
+        <OverflowMenu
+          v-if="props.encounter"
+          label="More encounter actions"
+          :items="menuItems"
+          @select="onMenu"
         />
       </div>
-    </div>
+    </header>
 
     <DraftConflictNotice class="mb-4" :fields="conflictLabels" :on-discard="reset" />
 
-    <!-- Main grid -->
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-      <!-- Left column (col-span-2) -->
-      <div class="xl:col-span-2 flex flex-col gap-6">
-        <!-- Name + Description + Location -->
-        <EncounterMetadata
-          :name="form.name"
-          :description="form.description"
-          :location-id="form.location_id"
-          :all-locations="allLocations ?? []"
-          @update:name="form.name = $event"
-          @update:description="form.description = $event"
-          @update:location-id="form.location_id = $event"
-        />
-
-        <!-- Party Members -->
-        <EncounterPartyRoster
-          :party="party"
-          :party-loading="partyLoading"
-          :companions="fieldableCompanions"
-          :party-member-ids="form.party_member_ids"
-          :companion-ids="form.companion_ids"
-          :party-member-factions="form.party_member_factions"
-          :factions="form.factions"
-          @toggle-party-member="togglePartyMember"
-          @toggle-companion="toggleCompanion"
-          @set-member-faction="setMemberFaction"
-        />
-
-        <!-- Combatants -->
-        <EncounterCombatants
-          v-model:combatants="form.combatants"
-          :factions="form.factions"
-          :monsters="monsters"
-          :pickable-monsters="pickableMonsters ?? []"
-          :npcs="npcs ?? []"
-          :excluded-monster-ids="excludedMonsterIds"
-          @hide-monster="toggleHideMonster"
-        />
-
-        <!-- Battlefield Setup — pre-place monster tokens on the battle map -->
-        <EncounterBattlefieldSetup
-          :location-id="form.location_id"
-          :combatants="form.combatants"
-          :factions="form.factions"
-          :monsters="monsters"
-          :npcs="npcs ?? []"
-          @update:combatants="form.combatants = $event"
-        />
-
-        <!-- Battle music, by theme rather than by track -->
-        <div class="flex flex-col gap-1.5">
-          <label class="text-label-lg font-semibold text-foreground">
-            Battle music theme
-          </label>
-          <ThemeInput
-            v-model="form.audio_theme"
-            :suggestions="audioThemeOptions"
-            placeholder="battle, boss…"
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21.25rem]">
+      <EncounterCombatants
+        v-model:combatants="form.combatants"
+        :factions="form.factions"
+        :monsters="monsters"
+        :pickable-monsters="pickableMonsters"
+        :npcs="npcs ?? []"
+        :excluded-monster-ids="excludedMonsterIds"
+        :difficulty="difficulty"
+        @hide-monster="toggleHideMonster"
+      >
+        <template #party>
+          <EncounterPartyLine
+            :party="party"
+            :party-loading="partyLoading"
+            :companions="fieldableCompanions"
+            :party-member-ids="form.party_member_ids"
+            :companion-ids="form.companion_ids"
+            :party-member-factions="form.party_member_factions"
+            :factions="form.factions"
+            @toggle-party-member="togglePartyMember"
+            @toggle-companion="toggleCompanion"
+            @set-member-faction="setMemberFaction"
           />
-          <p class="text-caption text-muted-foreground italic">
-            Starting combat asks the soundboard for a music playlist tagged with this theme.
-            Tag several and each fight picks one at random. Nothing matching means the audio is left alone.
-          </p>
-        </div>
+        </template>
+      </EncounterCombatants>
 
-        <!-- Boss Mechanics (legendary/lair) -->
-        <EncounterBossMechanics
-          :lair-enabled="form.lair_enabled"
-          :lair-owner-def-id="form.lair_owner_def_id"
-          :lair-owner-options="lairOwnerOptions"
-          @update:lair-enabled="form.lair_enabled = $event"
-          @update:lair-owner-def-id="form.lair_owner_def_id = $event"
-        />
-      </div>
+      <aside class="flex flex-col gap-3">
+        <EncounterFold title="Details" :summary="detailsSummary">
+          <EncounterMetadata
+            :description="form.description"
+            :location-id="form.location_id"
+            :all-locations="allLocations ?? []"
+            @update:description="form.description = $event"
+            @update:location-id="form.location_id = $event"
+          />
+          <EncounterLinkedQuests :quests="linkedQuests ?? []" />
+          <EntityCalendarSection
+            entity-type="encounter"
+            :entity-id="props.encounter?.id ?? null"
+            :entity-name="form.name || 'Untitled Encounter'"
+            compact
+          />
+        </EncounterFold>
 
-      <!-- Right column -->
-      <div class="flex flex-col gap-6">
-        <!-- Linked Quests (back-reference) -->
-        <EncounterLinkedQuests :quests="linkedQuests ?? []" />
-        <!-- Difficulty Analysis -->
-        <EncounterDifficulty
-          :difficulty="difficulty"
-          :threshold-tiers="thresholdTiers"
-          :enemy-entries="enemyEntries"
-        />
+        <EncounterFold title="Difficulty" :summary="form.combatants.length ? difficulty.label : null">
+          <EncounterDifficulty
+            bare
+            :difficulty="difficulty"
+            :threshold-tiers="thresholdTiers"
+            :enemy-entries="enemyEntries"
+          />
+        </EncounterFold>
 
-        <!-- Events -->
-        <EncounterEvents
-          v-model:events="form.events"
-          :combatants="form.combatants"
-          :monsters="monsters"
-          :pickable-monsters="pickableMonsters ?? []"
-          :npcs="npcs ?? []"
-          :factions="form.factions"
-        />
+        <EncounterFold title="Battlefield" :summary="battlefieldSummary">
+          <EncounterBattlefieldSetup
+            :location-id="form.location_id"
+            :combatants="form.combatants"
+            :factions="form.factions"
+            :monsters="monsters"
+            :npcs="npcs ?? []"
+            @update:combatants="form.combatants = $event"
+          />
+        </EncounterFold>
 
-        <!-- Loot -->
-        <EncounterLoot
-          :item-ids="form.item_ids"
-          :all-items="allItems ?? []"
-          :stored-items="storedItems"
-          :currency-pools="form.reward_currency_pools"
-          @update:item-ids="form.item_ids = $event"
-          @update:currency-pools="form.reward_currency_pools = $event"
-          @drop-pool="handleDropLootPool($event)"
-          @drop-item="handleDropLootItem($event.item, $event.qty)"
-        />
+        <EncounterFold title="Events" :summary="countSummary(form.events.length)">
+          <EncounterEvents
+            v-model:events="form.events"
+            :combatants="form.combatants"
+            :monsters="monsters"
+            :pickable-monsters="pickableMonsters ?? []"
+            :npcs="npcs ?? []"
+            :factions="form.factions"
+          />
+        </EncounterFold>
 
-        <!-- Traps & Hazards -->
-        <EncounterTraps
-          :trap-ids="form.trapRefs"
-          :all-traps="allTraps"
-          :pickable-traps="pickableTraps ?? []"
-          @update:trap-ids="form.trapRefs = $event"
-        />
+        <EncounterFold title="Traps" :summary="countSummary(form.trapRefs.length)">
+          <EncounterTraps
+            :trap-ids="form.trapRefs"
+            :all-traps="allTraps"
+            :pickable-traps="pickableTraps ?? []"
+            @update:trap-ids="form.trapRefs = $event"
+          />
+        </EncounterFold>
 
-        <!-- Calendar Pins -->
-        <EntityCalendarSection
-          entity-type="encounter"
-          :entity-id="props.encounter?.id ?? null"
-          :entity-name="form.name || 'Untitled Encounter'"
-        />
+        <EncounterFold title="Loot" :summary="countSummary(form.item_ids.length + form.reward_currency_pools.length)">
+          <EncounterLoot
+            :item-ids="form.item_ids"
+            :all-items="allItems ?? []"
+            :stored-items="storedItems"
+            :currency-pools="form.reward_currency_pools"
+            @update:item-ids="form.item_ids = $event"
+            @update:currency-pools="form.reward_currency_pools = $event"
+            @drop-pool="handleDropLootPool($event)"
+            @drop-item="handleDropLootItem($event.item, $event.qty)"
+          />
+        </EncounterFold>
 
-        <!-- Factions -->
-        <EncounterFactions v-model:factions="form.factions" />
-      </div>
+        <EncounterFold title="Battle music" :summary="form.audio_theme || null">
+          <div class="flex flex-col gap-1.5">
+            <ThemeInput v-model="form.audio_theme" :suggestions="audioThemeOptions" placeholder="battle, boss…" />
+            <p class="text-caption text-muted-foreground italic">
+              Starting combat asks the soundboard for a music playlist tagged with this theme.
+              Tag several and each fight picks one at random. Nothing matching means the audio is left alone.
+            </p>
+          </div>
+        </EncounterFold>
+
+        <EncounterFold title="Lair and legendary" :summary="form.lair_enabled ? 'Lair actions' : null">
+          <EncounterBossMechanics
+            :lair-enabled="form.lair_enabled"
+            :lair-owner-def-id="form.lair_owner_def_id"
+            :lair-owner-options="lairOwnerOptions"
+            @update:lair-enabled="form.lair_enabled = $event"
+            @update:lair-owner-def-id="form.lair_owner_def_id = $event"
+          />
+        </EncounterFold>
+
+        <EncounterFold title="Factions" :summary="factionsSummary">
+          <EncounterFactions v-model:factions="form.factions" />
+        </EncounterFold>
+      </aside>
     </div>
   </div>
 
@@ -234,7 +198,7 @@ import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
 import { ref, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { IconCheckDouble, IconChevronLeft, IconClose, IconPlay, IconReset, IconStop } from '@/lib/icons';
+import { IconChevronLeft, IconPlay, IconReset, IconStop } from '@/lib/icons';
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { encounterMonsterIds } from "@/lib/encounters/monsterIds";
@@ -245,16 +209,13 @@ import { useNpcs } from "@/composables/npcs/useNpcs";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { useTrapIndex, useTrapResolver } from "@/composables/dungeon-features/useTraps";
-import { encounterTrapRefs, splitTrapRefs } from "@/lib/dungeon-features/library";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useSounds } from "@/composables/soundboard/useSounds";
 import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
 import { collectThemes } from "@/lib/audio/audioThemes";
-import {
-  useCreateEncounter,
-  useUpdateEncounter,
-  useDeleteEncounter,
-} from "@/composables/encounters/useEncounters";
+import { useDeleteEncounter } from "@/composables/encounters/useEncounters";
+import { useEncounterEditor } from "@/composables/encounters/useEncounterEditor";
+import { useEntityCalendarEvents } from "@/composables/calendar/useCalendarEvents";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useQuestsForEncounter } from "@/composables/quests/useQuests";
 import { useUpdateCampaign } from "@/composables/campaign/useCampaigns";
@@ -264,20 +225,17 @@ import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { abandonFight } from "@/composables/encounters/abandonFight";
 import { useToast } from "@/composables/useToast";
-import {
-  DEFAULT_FACTIONS,
-} from "@/types/encounter.types";
-import type {
-  Encounter,
-  CombatantDef,
-  EncounterEvent,
-} from "@/types/encounter.types";
-import { markEdited, type AiProvenance } from "@/ai/provenance";
-import { deepEqual } from "@/lib/utils";
-import { useRecordDraft, cloneDraftValue } from "@/composables/useRecordDraft";
+import type { Encounter } from "@/types/encounter.types";
+import { DEFAULT_FACTIONS } from "@/types/encounter.types";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
 import type { RewardCurrencyPool } from "@/types/quest.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppInput from "@/components/common/controls/AppInput.vue";
+import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
+import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
+import StartFightButton from "@/components/encounters/StartFightButton.vue";
+import EncounterFold from "@/components/encounters/EncounterFold.vue";
+import EncounterPartyLine from "@/components/encounters/EncounterPartyLine.vue";
 import EntityCalendarSection from "@/components/calendar/EntityCalendarSection.vue";
 import EncounterMetadata from "@/components/encounters/EncounterMetadata.vue";
 import EncounterCombatants from "@/components/encounters/EncounterCombatants.vue";
@@ -287,15 +245,12 @@ import EncounterEvents from "@/components/encounters/EncounterEvents.vue";
 import EncounterFactions from "@/components/encounters/EncounterFactions.vue";
 import EncounterLoot from "@/components/encounters/EncounterLoot.vue";
 import EncounterTraps from "@/components/encounters/EncounterTraps.vue";
-import EncounterPartyRoster from "@/components/encounters/EncounterPartyRoster.vue";
 import EncounterBossMechanics from "@/components/encounters/EncounterBossMechanics.vue";
 import ThemeInput from "@/components/common/controls/ThemeInput.vue";
 import EncounterLinkedQuests from "@/components/encounters/EncounterLinkedQuests.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { isQuotaExceeded } from "@/lib/quotaError";
 import { takesPartInCombat } from "@/lib/encounters/companionCombat";
 
-const showPaywall = ref(false);
 const deleting = ref(false);
 
 const props = defineProps<{
@@ -305,12 +260,6 @@ const props = defineProps<{
 const router = useRouter();
 const route  = useRoute();
 
-// Cancel strips ?edit=true to flip back to the sheet; preserves other
-// query params.
-function onCancel() {
-  const { edit: _edit, ...rest } = route.query;
-  router.push({ query: rest });
-}
 const campaign = useCampaignStore();
 // Two reads per entity, deliberately not one: `monsters`/`allTraps` resolve
 // combatants and trap refs the encounter already stores, which must survive
@@ -319,21 +268,6 @@ const campaign = useCampaignStore();
 // "add new" search panels, which should only ever offer this campaign's own
 // creatures, and are the slim index.
 const { data: pickableMonsters } = useMonsterIndex();
-
-/** Combatants eligible as lair owners — any monster/NPC slot in this encounter.
- *  Shows an indicator next to entries whose stat block already has lair_actions. */
-const lairOwnerOptions = computed(() => {
-  return form.combatants.map((c) => {
-    const monster = c.monster_id ? monsters.value.find((m) => m.id === c.monster_id) : null;
-    const npc = c.npc_id ? (npcs.value ?? []).find((n) => n.id === c.npc_id) : null;
-    const hasLairActions = !!(monster?.stat_block?.lair_actions?.length);
-    const baseName = c.custom_name ?? monster?.name ?? npc?.name ?? "Combatant";
-    return {
-      id: c.id,
-      name: hasLairActions ? `★ ${baseName}` : baseName,
-    };
-  });
-});
 
 const { data: party, isLoading: partyLoading } = useActiveParty();
 const { data: companions } = useCompanions();
@@ -370,8 +304,6 @@ async function toggleHideMonster(monsterId: string) {
   };
 }
 
-const createEncounter = useCreateEncounter();
-const updateEncounterMutation = useUpdateEncounter();
 const deleteEncounter = useDeleteEncounter();
 
 const { isEncounterRunning } = useRunningEncounters();
@@ -380,60 +312,9 @@ const toast = useToast();
 const thisIsLive = computed(
   () => !!props.encounter && isEncounterRunning(props.encounter.id),
 );
-// Form state. The draft merges fresh server data into every field the DM has
-// not touched and lets the save send only what changed (#946).
-function toDraft(enc: Encounter | null) {
-  return {
-    name: enc?.name ?? "New Encounter",
-    description: enc?.description ?? "",
-    location_id: (enc?.location_id ?? null) as string | null,
-    party_member_ids: [...(enc?.party_member_ids ?? [])],
-    companion_ids: [...(enc?.companion_ids ?? [])],
-    party_member_factions: { ...enc?.party_member_factions } as Record<string, string>,
-    combatants: cloneDraftValue(enc?.combatants ?? []) as CombatantDef[],
-    factions: enc?.factions?.length
-      ? cloneDraftValue(enc.factions)
-      : cloneDraftValue(DEFAULT_FACTIONS),
-    item_ids: [...(enc?.item_ids ?? [])],
-    // Own and library traps are one list in the form; save splits them again.
-    trapRefs: enc ? encounterTrapRefs(enc) : [],
-    reward_currency_pools: cloneDraftValue(
-      enc?.reward_currency_pools ?? [],
-    ) as RewardCurrencyPool[],
-    events: cloneDraftValue(enc?.events ?? []) as EncounterEvent[],
-    lair_enabled: enc?.lair_enabled ?? false,
-    lair_owner_def_id: (enc?.lair_owner_def_id ?? null) as string | null,
-    audio_theme: (enc?.audio_theme ?? null) as string | null,
-    ai_provenance: (enc?.ai_provenance ?? null) as AiProvenance | null,
-  };
-}
-type EncounterDraft = ReturnType<typeof toDraft>;
-
-const { draft: form, conflicts, changes, commit, reset } = useRecordDraft({
-  source: () => props.encounter,
-  identity: (enc) => enc.id,
-  toDraft,
-});
-
-const CONFLICT_LABELS: Record<keyof EncounterDraft, string> = {
-  name: "Name",
-  description: "Description",
-  location_id: "Location",
-  party_member_ids: "Party",
-  companion_ids: "Companions",
-  party_member_factions: "Party factions",
-  combatants: "Combatants",
-  factions: "Factions",
-  item_ids: "Loot",
-  trapRefs: "Traps",
-  reward_currency_pools: "Loot",
-  events: "Events",
-  lair_enabled: "Lair",
-  lair_owner_def_id: "Lair",
-  audio_theme: "Audio theme",
-  ai_provenance: "AI provenance",
-};
-const conflictLabels = computed(() => [...new Set(conflicts.value.map((k) => CONFLICT_LABELS[k]))]);
+// The draft, and how it is saved: existing encounters save themselves.
+const { form, conflictLabels, reset, autosave, save, isCreating, showPaywall, updateMutation } =
+  useEncounterEditor(() => props.encounter);
 
 // The monsters this encounter stores (combatants, and companions' source
 // monsters for difficulty), read by id. Art is merged for the battlefield tokens.
@@ -450,6 +331,21 @@ const monsters = computed(() => [...monsterMap.value.values()]);
 // Loot ids may be library ids from a book the campaign has since disabled; the
 // picker (allItems) respects enablement, the stored references must not.
 const { items: storedItems } = useStoredItemRefs(() => form.item_ids);
+
+/** Combatants eligible as lair owners — any monster/NPC slot in this encounter.
+ *  Shows an indicator next to entries whose stat block already has lair_actions. */
+const lairOwnerOptions = computed(() => {
+  return form.combatants.map((c) => {
+    const monster = c.monster_id ? monsters.value.find((m) => m.id === c.monster_id) : null;
+    const npc = c.npc_id ? (npcs.value ?? []).find((n) => n.id === c.npc_id) : null;
+    const hasLairActions = !!(monster?.stat_block?.lair_actions?.length);
+    const baseName = c.custom_name ?? monster?.name ?? npc?.name ?? "Combatant";
+    return {
+      id: c.id,
+      name: hasLairActions ? `★ ${baseName}` : baseName,
+    };
+  });
+});
 
 // Theme suggestions come from what the DM has already labelled, but the field
 // stays free text: labelling the encounter before building the playlist is a
@@ -537,87 +433,74 @@ const { difficulty, thresholdTiers, enemyEntries } = useEncounterDifficulty({
   allTraps,
 });
 
-// Loot
-const isSaving = computed(
-  () =>
-    createEncounter.isPending.value || updateEncounterMutation.isPending.value,
+// What each folded section says while closed.
+const countSummary = (n: number) => (n > 0 ? String(n) : null);
+const { data: calendarPins } = useEntityCalendarEvents(
+  computed(() => "encounter" as const),
+  computed(() => props.encounter?.id ?? null),
 );
+const detailsSummary = computed(() => {
+  const parts = [
+    allLocations.value?.find((l) => l.id === form.location_id)?.name,
+    form.description ? "described" : null,
+    linkedQuests.value?.length ? `${linkedQuests.value.length} quest${linkedQuests.value.length === 1 ? "" : "s"}` : null,
+    calendarPins.value?.length ? `${calendarPins.value.length} date${calendarPins.value.length === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
+});
+const battlefieldSummary = computed(() => {
+  const placed = form.combatants.reduce(
+    (sum, c) => sum + (c.starting_positions?.slice(0, c.count).filter(Boolean).length ?? 0),
+    0,
+  );
+  return placed > 0 ? `${placed} placed` : null;
+});
+const factionsSummary = computed(() => {
+  const custom = form.factions.filter((f) => !DEFAULT_FACTIONS.some((d) => d.id === f.id)).length;
+  return custom > 0 ? `${custom} custom` : null;
+});
 
-// Save / Delete / Run
-function buildPayload(d: EncounterDraft) {
-  return {
-    name: d.name || "New Encounter",
-    description: d.description || null,
-    location_id: d.location_id || null,
-    party_member_ids: d.party_member_ids,
-    companion_ids: d.companion_ids,
-    party_member_factions: d.party_member_factions,
-    combatants: d.combatants,
-    factions: d.factions,
-    item_ids: d.item_ids,
-    ...splitTrapRefs(d.trapRefs),
-    reward_currency_pools: d.reward_currency_pools,
-    events: d.events,
-    lair_enabled: d.lair_enabled,
-    lair_owner_def_id: d.lair_enabled ? d.lair_owner_def_id : null,
-    // Empty means "ask for nothing", which is null rather than an empty string —
-    // the resolver treats a blank theme as no request at all either way, but the
-    // column should say what it means.
-    audio_theme: d.audio_theme === null || d.audio_theme.trim() === "" ? null : d.audio_theme.trim(),
-    ai_provenance: d.ai_provenance,
-  };
+// Actions
+const menuItems = computed<OverflowMenuEntry[]>(() => [
+  {
+    key: "finished",
+    label: props.encounter?.is_finished ? "Reopen" : "Mark Done",
+    disabled: updateMutation.isPending.value,
+  },
+  { key: "delete", label: "Delete", danger: true, disabled: deleting.value },
+]);
+
+function onMenu(key: string) {
+  if (key === "finished") void toggleFinished();
+  else if (key === "delete") void handleDelete();
 }
 
-async function handleSave(): Promise<string | null> {
-  if (props.encounter) {
-    // Material edit detection (#606): only the fields the AI encounter
-    // generator actually writes — logistics (roster, location, loot, audio
-    // theme, lair mechanics) are DM configuration, not generated content.
-    const contentChanged =
-      form.name !== props.encounter.name ||
-      !deepEqual(form.description || null, props.encounter.description) ||
-      !deepEqual(form.combatants, props.encounter.combatants);
-    if (contentChanged) form.ai_provenance = markEdited(form.ai_provenance);
-  }
-  if (props.encounter) {
-    try {
-      // Only the columns this edit changed, so a stale cached copy cannot write
-      // untouched fields back at old values (#946).
-      const changed = changes(buildPayload);
-      if (Object.keys(changed).length > 0) {
-        await updateEncounterMutation.mutateAsync({
-          id: props.encounter.id,
-          update: changed,
-        });
-        commit();
-      }
-      return props.encounter.id;
-    } catch (e: unknown) {
-      if (isQuotaExceeded(e)) { showPaywall.value = true; return null; }
-      throw e;
-    }
-  } else {
-    try {
-      const created = await createEncounter.mutateAsync({ ...buildPayload(form), is_finished: false });
-      router.replace(`/encounters/${created.id}`);
-      return created.id;
-    } catch (e: unknown) {
-      if (isQuotaExceeded(e)) { showPaywall.value = true; return null; }
-      throw e;
-    }
-  }
+/** The first save of a new encounter lands on the list; Start fight takes its own way to the runner. */
+async function handleCreate() {
+  if (await save()) router.push("/encounters");
 }
 
-// Save button: save then return to view mode (strip ?edit=true)
-async function handleSaveAndReturn() {
-  const id = await handleSave();
-  if (props.encounter && id) onCancel();
+/** Back to the sheet once every edit has been written. */
+async function onDone() {
+  if (autosave && !(await save())) {
+    const reason = autosave.status.value === "paused"
+      ? "An encounter needs a name before its edits can be saved."
+      : "The last save failed.";
+    const leave = await confirm(`${reason} Leave anyway and lose your unsaved edits?`, {
+      title: "Unsaved edits",
+      confirmLabel: "Leave",
+    });
+    if (!leave) return;
+    await autosave.hold();
+  }
+  const { edit: _edit, ...rest } = route.query;
+  router.push({ query: rest });
 }
 
 // Running another encounter needs nothing of its own: the campaign shows one fight to its players, and Go Live
 // in the new one stops the other (the server does it), so the old one is not touched from here.
-async function handleRunEncounter() {
-  const id = await handleSave();
+async function handleResume() {
+  const id = await save();
   if (id) router.push(`/encounters/${id}/run`);
 }
 
@@ -635,6 +518,7 @@ async function handleStop() {
 async function handleRestart() {
   if (!props.encounter) return;
   if (!(await confirm("Restart this encounter from scratch?"))) return;
+  if (!(await save())) return;
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
@@ -646,7 +530,7 @@ async function handleRestart() {
 
 async function toggleFinished() {
   if (!props.encounter) return;
-  await updateEncounterMutation.mutateAsync({
+  await updateMutation.mutateAsync({
     id: props.encounter.id,
     update: { is_finished: !props.encounter.is_finished },
   });
@@ -673,7 +557,8 @@ async function handleDropLootItem(
     return;
   }
   removeAllOfItem(item.id);
-  await handleSave();
+  // At once, not on the debounce: the item is already in the chat. A new encounter has no row to write yet.
+  if (autosave) await save();
 }
 
 function removeAllOfItem(id: string) {
@@ -690,10 +575,13 @@ async function handleDelete() {
   )
     return;
   deleting.value = true;
+  // Nothing pending may land on a row being deleted.
+  await autosave?.hold();
   try {
     await deleteEncounter.mutateAsync(props.encounter.id);
     router.push("/encounters");
   } catch {
+    autosave?.release();
     // failure is surfaced to the user by the mutation's onError toast
   } finally {
     deleting.value = false;
