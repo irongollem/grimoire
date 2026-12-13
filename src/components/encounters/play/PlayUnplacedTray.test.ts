@@ -51,3 +51,20 @@ describe("PlayUnplacedTray scatter", () => {
     expect(scatterButton(mountTray([who("pc", "player")], [{ id: "r1", name: "Crypt" }]))).toBeUndefined();
   });
 });
+
+describe("PlayUnplacedTray drag", () => {
+  afterEach(() => {
+    while (mounted.length) mounted.pop()?.unmount();
+    document.body.innerHTML = "";
+  });
+
+  // Bug caught: the map cannot read a drag's payload until the drop, so with nothing armed it had no ghost to draw.
+  it("arms the portrait when its drag starts and puts it down when the drag ends", async () => {
+    const w = mountTray([who("orc")], []);
+    const portrait = w.findAll("button")[0];
+    await portrait.trigger("dragstart");
+    expect(w.emitted("arm")).toEqual([["orc"]]);
+    await portrait.trigger("dragend");
+    expect(w.emitted("arm")).toEqual([["orc"], [null]]);
+  });
+});

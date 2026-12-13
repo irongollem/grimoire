@@ -14,6 +14,7 @@
           :tooltip="`Drag ${c.name} onto the map, or click and then click a square`"
           draggable="true"
           @dragstart="onDragStart($event, c.instance_id)"
+          @dragend="emit('arm', null)"
           @click="emit('arm', armedId === c.instance_id ? null : c.instance_id)"
         >
           <span class="flex w-full items-center gap-2">
@@ -97,5 +98,7 @@ function onScatter(roomId: string, close: (refocus: boolean) => void) {
 
 function onDragStart(e: DragEvent, instanceId: string) {
   e.dataTransfer?.setData(PLAY_DRAG_TYPE, instanceId);
+  // The map cannot read the payload while the pointer is over it, so it learns who is in hand from the arm.
+  emit("arm", instanceId);
 }
 </script>
