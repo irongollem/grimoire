@@ -5,6 +5,10 @@ import SessionLogCard from "@/components/sessions/SessionLogCard.vue";
 import type { CampaignSession } from "@/types/session.types";
 import { NO_PLAN } from "@/test/sessionPlan";
 
+vi.mock("@/composables/ask/useCanAsk", async () => {
+  const { ref } = await import("vue");
+  return { useCanAsk: () => ref(true) };
+});
 // The chronicle line reads the party, the canon and the learned list; its own test covers it.
 vi.mock("@/components/sessions/SessionChronicleLine.vue", () => ({ default: { template: "<div />" } }));
 const NOTE = { id: "n1" } as Note;

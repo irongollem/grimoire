@@ -67,7 +67,6 @@
 
     <!-- Asked once per load, and only of a DM: a session left running for days
          is still broadcasting reveals at players who are not at the table. -->
-    <StaleSessionPrompt v-if="isDm" />
 
     <!-- Add Sound hosts music generation; mounted the first time it opens, then kept, so a dismissed generation outlives it. -->
     <AddSoundDialog v-if="mountedAddSoundDialog" />
@@ -120,7 +119,6 @@ import { useIsMobile } from "@/composables/useBreakpoint";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopBar from "@/components/layout/AppTopBar.vue";
 import DmBottomNav from "@/components/layout/DmBottomNav.vue";
-import StaleSessionPrompt from "@/components/layout/StaleSessionPrompt.vue";
 import DmCampaignGate from "@/components/campaign/DmCampaignGate.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";

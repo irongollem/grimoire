@@ -5,6 +5,11 @@ import SessionLogRow from "@/components/sessions/SessionLogRow.vue";
 import type { CampaignSession } from "@/types/session.types";
 import { NO_PLAN } from "@/test/sessionPlan";
 
+vi.mock("@/composables/ask/useCanAsk", async () => {
+  const { ref } = await import("vue");
+  return { useCanAsk: () => ref(true) };
+});
+
 // AppButton and the title link render real RouterLinks, which need an injected
 // router; a stub keeps the test about the row.
 // The chronicle line reads the party, the canon and the learned list; its own test covers it.

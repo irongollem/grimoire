@@ -5,6 +5,7 @@ import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroadcast";
+import { isStaleSession, STALE_SESSION_HOURS } from "@/lib/sessions/staleSession";
 import { SESSION_LEARNED_KEY } from "@/lib/sessions/learned";
 import type { CampaignSession, PlayerSessionState } from "@/types/session.types";
 
@@ -27,11 +28,8 @@ const session = ref<CampaignSession | null>(null);
 const loaded = ref(false);
 const pending = ref(false);
 
-/** How long a session may run before the app stops believing in it. Six hours
- *  is past a long evening and well short of "the DM closed the laptop on
- *  Thursday": the failure this catches is a session nobody ended, which then
- *  keeps broadcasting reveals at players who are not at the table. */
-export const STALE_SESSION_HOURS = 6;
+// The threshold lives in lib/sessions/staleSession.ts, with the reason for it.
+export { STALE_SESSION_HOURS };
 
 /** Running means started and not yet ended. */
 function isOpen(row: CampaignSession | null): boolean {
@@ -256,9 +254,7 @@ export function isSessionStale(
   now: number = Date.now(),
 ): boolean {
   if (!row || !isOpen(row) || !row.started_at) return false;
-  const started = Date.parse(row.started_at);
-  if (Number.isNaN(started)) return false;
-  return now - started > STALE_SESSION_HOURS * 60 * 60 * 1000;
+  return isStaleSession(row.started_at, now);
 }
 
 /**

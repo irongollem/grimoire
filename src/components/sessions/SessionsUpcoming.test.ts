@@ -21,7 +21,7 @@ const m = vi.hoisted(() => ({
   start: vi.fn(),
   calls: [] as string[],
 }));
-const state = vi.hoisted(() => ({ rows: [] as unknown[], cadence: null as unknown, absences: [] as unknown[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], cadence: null as unknown, absences: [] as unknown[], running: null as { id: string } | null }));
 
 vi.mock("@/composables/sessions/useCampaignSessions", async () => {
   const { ref: r } = await import("vue");
@@ -46,7 +46,14 @@ vi.mock("@/composables/sessions/useSessionSchedule", async () => {
 });
 vi.mock("@/composables/sessions/useSessionActions", async () => {
   const { ref: r } = await import("vue");
-  return { useSessionActions: () => ({ pending: r(false), startSession: m.start }) };
+  return {
+    useSessionActions: () => ({
+      pending: r(false),
+      startSession: m.start,
+      session: r(state.running),
+      isRunning: r(state.running !== null),
+    }),
+  };
 });
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({
   useCampaignMembers: () => ({
@@ -128,6 +135,7 @@ beforeEach(() => {
   state.rows = [];
   state.cadence = cadence;
   state.absences = [];
+  state.running = null;
 });
 
 describe("Start on the timeline", () => {
@@ -155,6 +163,28 @@ describe("Start on the timeline", () => {
     const dialog = w.findComponent({ name: "SessionStartDialog" });
     expect(dialog.props("open")).toBe(true);
     expect(dialog.props("preselect")).toBe("sat");
+  });
+});
+
+describe("Start while a session is running", () => {
+  // Bug (#1437): Start on a second row opened the dialog and the server answered with the session already running,
+  // so nothing seemed to happen. While one runs, upcoming rows offer neither Start nor a way "into" the running one
+  // (that is the Now card's job), and keep their own actions.
+  it("renders no start or continue control on any upcoming row", () => {
+    state.running = { id: "live1" };
+    state.rows = [plan({ id: "wed", scheduled_on: "2026-11-18" }), plan({ id: "sat", scheduled_on: "2026-11-21" })];
+    const w = mountUpcoming();
+    expect(w.findAllComponents(SessionPlanRow)).toHaveLength(2);
+    const labels = w.findAll("button, a").map((b) => b.text());
+    expect(labels.some((t) => t === "Start" || t.includes("Continue"))).toBe(false);
+    expect(w.findAllComponents(SessionPlanRow).every((r) => r.props("canStart") === false)).toBe(true);
+    expect(w.findAllComponents(RegularEveningRow).every((r) => r.props("canStart") === false)).toBe(true);
+  });
+
+  it("starts as before when nothing runs", () => {
+    state.rows = [plan({ id: "wed", scheduled_on: "2026-11-18" })];
+    const w = mountUpcoming();
+    expect(w.findAllComponents(SessionPlanRow)[0].props("canStart")).toBe(true);
   });
 });
 

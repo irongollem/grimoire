@@ -58,11 +58,13 @@
         tooltip="End session"
         aria-label="End session"
         :disabled="pending"
-        @click="onEnd"
+        @click="endOpen = true"
       >
         <IconClose class="h-3 w-3" />
       </AppButton>
     </div>
+    <!-- One quiet line, never a modal: a session forgotten overnight buries the next one. -->
+    <StaleSessionNotice v-if="isRunning && stale && startedAt" class="mt-1 px-1" :started-at="startedAt" @end="endOpen = true" />
   </div>
 
   <SessionSheet
@@ -70,6 +72,15 @@
     v-model:open="sheetOpen"
     :title="liveLabel"
     :elapsed="elapsed"
+  />
+
+  <SessionEndDialog
+    v-if="isRunning"
+    :open="endOpen"
+    :pending="pending"
+    @recap="endWithRecap"
+    @plain="endPlain"
+    @keep="endOpen = false"
   />
 
   <SessionStartDialog
@@ -85,9 +96,13 @@ import { useCampaignStore } from "@/stores/campaign";
 import { formatSessionElapsed, type StartSessionOptions } from "@/composables/campaign/useCampaignSession";
 import { useSessionActions } from "@/composables/sessions/useSessionActions";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
+import { isStaleSession } from "@/lib/sessions/staleSession";
+import { useEndRunningSession } from "@/composables/sessions/useEndRunningSession";
 import { prefersReducedMotion } from "@/lib/motion";
 import { IconClose } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import StaleSessionNotice from "@/components/sessions/live/StaleSessionNotice.vue";
+import SessionEndDialog from "@/components/sessions/live/SessionEndDialog.vue";
 import SessionStartDialog from "@/components/layout/SessionStartDialog.vue";
 
 // Loaded on the first tap: the sheet carries the note editor, which a DM's cold load has no room for.
@@ -99,7 +114,7 @@ const { size = "sm" } = defineProps<{
 }>();
 
 const campaign = useCampaignStore();
-const { session, isRunning, startedAt, pending, startSession, endSession } = useSessionActions();
+const { session, isRunning, startedAt, pending, startSession } = useSessionActions();
 
 const reduced = prefersReducedMotion();
 const confirmOpen = ref(false);
@@ -137,6 +152,8 @@ async function confirmStart(options: StartSessionOptions) {
   if (await startSession(options)) now.value = Date.now();
 }
 
-// Ending closes the session row and nothing else: combat and quests carry on.
-const onEnd = endSession;
+// Ending closes the session row and nothing else: combat and quests carry on. The X only asks (#1437): the
+// choice in the dialog is what ends it.
+const { endOpen, endPlain, endWithRecap } = useEndRunningSession();
+const stale = computed(() => isStaleSession(startedAt.value, now.value));
 </script>

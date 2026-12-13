@@ -159,7 +159,7 @@ import {
   type SessionFacts,
   type SharedNumber,
 } from "@/lib/sessions/sessionLog";
-import { sessionNoteRoute } from "@/lib/sessions/sessionRoutes";
+import { sessionWriteRoute } from "@/lib/sessions/sessionRoutes";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 
@@ -251,7 +251,7 @@ function factsFor(id: string): SessionFacts {
 }
 
 function writeNotes(row: CampaignSession, chronicler = false) {
-  void router.push(sessionNoteRoute(row.id, { chronicler }));
+  void router.push(sessionWriteRoute(row.id, row.recap_note_id, { chronicler }));
 }
 
 async function numberIt(row: CampaignSession, value: number) {

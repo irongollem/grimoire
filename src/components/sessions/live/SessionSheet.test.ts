@@ -63,11 +63,11 @@ describe("End session with recap", () => {
     expect(h.push).not.toHaveBeenCalled();
   });
 
-  it("opens a new note with the Chronicler when the session has none", async () => {
+  it("opens a new note, not the Chronicler's card, when the session has none", async () => {
     h.flush.mockResolvedValue({ saved: true, noteId: null });
     h.endSession.mockResolvedValue(true);
     await endWithRecap();
-    expect(h.push).toHaveBeenCalledWith({ path: "/notes/new", query: { session: "s1", recap: "1", chronicler: "1" } });
+    expect(h.push).toHaveBeenCalledWith({ path: "/notes/new", query: { session: "s1", recap: "1" } });
   });
 
   it("keeps the session running and says why when the note cannot be saved", async () => {

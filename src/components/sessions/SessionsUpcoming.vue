@@ -132,7 +132,7 @@ const updating = useUpdateCampaignSession();
 const deleting = useDeleteCampaignSession();
 const marking = useMarkSessionPlayed();
 const skipping = useSetEveningSkipped();
-const { pending, startSession } = useSessionActions();
+const { pending, startSession, isRunning } = useSessionActions();
 
 const isLoading = computed(() => rowsLoading.value || cadenceLoading.value);
 const busy = computed(
@@ -164,6 +164,9 @@ function keyOf(evening: ScheduledEvening): string {
  * regular evening of today or yesterday. Starting a proposed one confirms it.
  */
 function canStart(evening: ScheduledEvening): boolean {
+  // The database holds one open session per campaign and Start would only answer with it: no row offers Start
+  // while one runs. The Now card is the way back to the running session.
+  if (isRunning.value) return false;
   return startKeys.value.has(keyOf(evening));
 }
 

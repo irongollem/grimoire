@@ -8,6 +8,11 @@ vi.mock("@/composables/notes/useNotes", async () => {
   const { ref } = await import("vue");
   return { useNotes: () => ({ data: ref(h.notes) }), useUpdateNote: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }) };
 });
+const ai = vi.hoisted(() => ({ on: true }));
+vi.mock("@/composables/ask/useCanAsk", async () => {
+  const { computed } = await import("vue");
+  return { useCanAsk: () => computed(() => ai.on) };
+});
 vi.mock("@/composables/sessions/useRecapNote", () => ({ useClaimRecapNote: () => vi.fn() }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
 
@@ -33,5 +38,25 @@ describe("SessionNotePanel", () => {
     });
     expect(wrapper.get("p").text()).toBe("the recap");
     expect(wrapper.findAll(".also").map((row) => row.text())).toEqual(["shop list"]);
+  });
+
+  // Bug (#1437): the Chronicler draft link showed with AI off.
+  it.each([
+    [false, ["Write the notes"]],
+    [true, ["Write the notes", "Draft with the Chronicler"]],
+  ])("with AI %s the panel offers %j", (on, expected) => {
+    ai.on = on;
+    h.notes = [];
+    const session = { id: "s1", number: 7, title: null, ...NO_PLAN, recap_note_id: null } as never;
+    const wrapper = mount(SessionNotePanel, {
+      props: { session },
+      global: {
+        stubs: {
+          HearthSection: { template: "<section><slot /></section>" },
+          AppButton: { props: ["label"], template: "<a class='btn'>{{ label }}</a>" },
+        },
+      },
+    });
+    expect(wrapper.findAll(".btn").map((b) => b.text()).filter((t) => t.startsWith("Write") || t.startsWith("Draft"))).toEqual(expected);
   });
 });

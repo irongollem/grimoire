@@ -4,6 +4,8 @@ import { ref } from "vue";
 import type { SessionCadence } from "@/types/scheduling.types";
 import type { CampaignSession } from "@/types/session.types";
 
+vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: vi.fn() }) }));
+
 const rows = ref<CampaignSession[]>([]);
 const cadence = ref<SessionCadence | null>(null);
 const held = (all: CampaignSession[]) => all.filter((r) => r.played_on !== null || r.started_at !== null);
@@ -65,5 +67,23 @@ describe("SessionsWidget start label", () => {
 
   it("offers the next numbered session when nothing is planned", () => {
     expect(startButton(mountWidget())).toBe("Start session 7");
+  });
+});
+
+describe("SessionsWidget running past the stale threshold", () => {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+  // Bug: a session left running overnight read as any other, so the next week's session could not start and
+  // nothing said why.
+  it("says since when it has run, and offers to end it, once it is stale", () => {
+    rows.value = [row("old", { number: 5, started_at: hoursAgo(30) })];
+    const w = mountWidget();
+    expect(w.get('[data-test="stale-session-notice"]').text()).toContain("Running since");
+    expect(w.findAll("button").some((b) => b.text() === "End it")).toBe(true);
+  });
+
+  it("says nothing about a session within the threshold", () => {
+    rows.value = [row("fresh", { number: 5, started_at: hoursAgo(2) })];
+    expect(mountWidget().find('[data-test="stale-session-notice"]').exists()).toBe(false);
   });
 });

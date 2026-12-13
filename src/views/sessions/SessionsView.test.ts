@@ -6,7 +6,9 @@ import SessionRunningCard from "@/components/sessions/SessionRunningCard.vue";
 import { NO_PLAN } from "@/test/sessionPlan";
 import type { CampaignSession } from "@/types/session.types";
 
-const state = vi.hoisted(() => ({ held: [] as unknown[], all: [] as unknown[] }));
+const state = vi.hoisted(() => ({ held: [] as unknown[], all: [] as unknown[], push: vi.fn() }));
+
+vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: state.push }) }));
 
 vi.mock("@/composables/sessions/useCampaignSessions", async () => {
   const { ref: r } = await import("vue");
@@ -72,8 +74,9 @@ function mountView() {
         ListSkeleton: true,
         EntityCollection: {
           props: ["items"],
-          template: '<ul data-testid="played"><li v-for="i in items" :key="i.id" data-row>{{ i.id }}</li></ul>',
+          template: '<ul data-testid="played"><li v-for="i in items" :key="i.id" data-row>{{ i.id }}<slot name="row" :item="i" /></li></ul>',
         },
+        SessionLogRow: { name: "SessionLogRow", emits: ["write", "draft"], template: "<i />" },
       },
     },
   });
@@ -82,6 +85,7 @@ function mountView() {
 beforeEach(() => {
   state.held = [];
   state.all = [];
+  state.push.mockReset();
 });
 
 describe("SessionsView timeline", () => {
@@ -125,5 +129,24 @@ describe("SessionsView timeline", () => {
     expect(buttons.some((b) => b.props("label") === "Schedule a session")).toBe(true);
     expect(buttons.some((b) => b.props("to") === "/sessions/rhythm")).toBe(true);
     expect(buttons.some((b) => b.props("label") === "Add a past session")).toBe(true);
+  });
+});
+
+describe("writing a session's notes", () => {
+  // Bug (#1437): "Write notes" opened the AI card (or a second new note beside an existing recap); only "Draft with the
+  // Chronicler" may ask for the card, and a session with a recap opens that note.
+  it("Write opens the session's note without the Chronicler, Draft asks for it", () => {
+    state.held = [held({ id: "s1", recap_note_id: null })];
+    const row = mountView().findComponent({ name: "SessionLogRow" });
+    row.vm.$emit("write");
+    row.vm.$emit("draft");
+    expect(state.push).toHaveBeenNthCalledWith(1, { path: "/notes/new", query: { session: "s1", recap: "1" } });
+    expect(state.push).toHaveBeenNthCalledWith(2, { path: "/notes/new", query: { session: "s1", recap: "1", chronicler: "1" } });
+  });
+
+  it("Write opens the existing recap note to edit, not a second new note", () => {
+    state.held = [held({ id: "s1", recap_note_id: "n9" })];
+    mountView().findComponent({ name: "SessionLogRow" }).vm.$emit("write");
+    expect(state.push).toHaveBeenCalledWith({ path: "/notes/n9", query: { edit: "true" } });
   });
 });
