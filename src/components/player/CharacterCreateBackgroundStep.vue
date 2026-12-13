@@ -100,9 +100,9 @@
       </template>
 
       <!-- Starting equipment: granted when this step saves the character, so it is chosen here -->
-      <div v-if="selectedBg?.equipment" class="rounded-lg border border-primary/20 bg-primary/3 p-3 space-y-2">
+      <div v-if="selectedBg?.equipment || selectedBg?.equipment_grants" class="rounded-lg border border-primary/20 bg-primary/3 p-3 space-y-2">
         <p class="text-label-lg font-semibold text-primary/80">STARTING EQUIPMENT</p>
-        <RichTextViewer :content="selectedBg.equipment" class="text-body text-foreground/80" />
+        <RichTextViewer v-if="selectedBg.equipment" :content="selectedBg.equipment" class="text-body text-foreground/80" />
         <SegmentedControl
           v-if="backgroundEquipmentOptions.b"
           v-model="backgroundEquipmentChoice"

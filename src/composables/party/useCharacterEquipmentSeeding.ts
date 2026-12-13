@@ -1,17 +1,15 @@
-import { ref, computed } from "vue";
+import { useItemsByIds } from "@/composables/items/useItemsByIds";
+import { ref, computed, type Ref } from "vue";
 import type { QueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
-import { CLASS_EQUIPMENT, type EquipmentEntry } from "@/data/classEquipment";
-import { backgroundEquipmentChoices, type BackgroundEquipmentChoices } from "@/rules/characterCreation";
-import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
+import { CLASS_EQUIPMENT, classGear, type ClassEquipmentPack } from "@/data/classEquipment";
+import type { GearGrant, BackgroundGrants } from "@/types/background.types";
 import { addCoins, parsePrice, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
 import type { BundleItemEntry } from "@/types/item.types";
 import type { PartyInventoryInsert } from "@/types/inventory.types";
 import { itemRefColumns } from "@/lib/itemRef";
 import { randomBaseRef } from "@/rules/items/randomBase";
 import type { ItemBases } from "@/types/itemRules.types";
-import { itemCatalogueNames } from "@/lib/items/itemCatalogueNames";
-import { likeLiteral, orFilterValue } from "@/lib/postgrestFilter";
 import { isRulesetKey, type RulesetKey } from "@/types/ruleset.types";
 import type { Json } from "@/types/database.generated";
 import { reportHandledError } from "@/lib/observability/sentry";
@@ -20,14 +18,13 @@ interface LibraryGear {
   id: string;
   name: string;
   bundle_items: BundleItemEntry[] | null;
-  ruleset: RulesetKey | null;
   /** An entry that comes on bases is granted on a random one (#1359). */
   bases: ItemBases | null;
 }
 
 type InventoryRow = Omit<PartyInventoryInsert, "campaign_id">;
 
-function equipmentRow(item: LibraryGear, quantity: number, carrierId: string): InventoryRow {
+function equipmentRow(item: LibraryGear, quantity: number, carrierId: string | null): InventoryRow {
   return {
     ...itemRefColumns(randomBaseRef(item)), name: item.name, quantity,
     carried_by: carrierId, location: "backpack",
@@ -56,16 +53,15 @@ export type StartingEquipmentPlan = {
   class_name: string | null;
   /** Which of the class's two bundles. */
   class_choice: "a" | "b" | null;
-  /** The background's items, already split into names. */
-  background_items: string[];
+  /** The selected background loadout, frozen when the character is saved. */
+  background_items: GearGrant[];
 };
 
 export function buildStartingEquipmentPlan(input: {
   className: string;
   classChoice: "a" | "b";
   importClass: boolean;
-  /** The background loadout the player chose, already split into names ({@link backgroundLoadouts}). */
-  backgroundItems: readonly string[];
+  backgroundItems: readonly GearGrant[];
   importBackground: boolean;
 }): StartingEquipmentPlan | null {
   const classPart = input.importClass && CLASS_EQUIPMENT[input.className] ? input.className : null;
@@ -85,7 +81,7 @@ export function parseStartingEquipmentPlan(value: unknown): StartingEquipmentPla
   const className = typeof v.class_name === "string" ? v.class_name : null;
   const choice = v.class_choice === "a" || v.class_choice === "b" ? v.class_choice : null;
   const items = Array.isArray(v.background_items)
-    ? v.background_items.filter((i): i is string => typeof i === "string")
+    ? v.background_items.filter(isGearGrant)
     : [];
   if (!className && items.length === 0) return null;
   return {
@@ -94,44 +90,19 @@ export function parseStartingEquipmentPlan(value: unknown): StartingEquipmentPla
   };
 }
 
-/**
- * The loadouts a background's stored equipment offers. A library background stores plain text; one a DM
- * wrote in the app stores the editor's document as JSON, which read as text made some forty "items" of
- * its markup (DUNGEON-GRIMOIRE-1G).
- */
-export function backgroundLoadouts(stored: string | null | undefined): BackgroundEquipmentChoices {
-  return backgroundEquipmentChoices(tiptapToPlainText(stored));
+function isGearGrant(value: unknown): value is GearGrant {
+  return typeof value === "object" && value !== null &&
+    "library_item_id" in value && typeof value.library_item_id === "string" && value.library_item_id.length > 0 &&
+    "quantity" in value && typeof value.quantity === "number" && Number.isSafeInteger(value.quantity) && value.quantity > 0;
 }
 
-// ── Writing the rows ─────────────────────────────────────────────────────────
-
-function equipmentName(name: string): string {
-  return itemCatalogueNames(name.trim().replace(/[‘’]/g, "'").replace(/^(?:a set of |an? )/i, "").replace(/\.$/, ""))[0];
-}
-
-async function lookupLibraryGear(names: string[], ruleset: RulesetKey): Promise<Map<string, LibraryGear>> {
-  const keys = [...new Set(names.map(equipmentName).filter(Boolean).flatMap(itemCatalogueNames))];
-  if (keys.length === 0) return new Map();
-  const filter = keys.map((key) => `name.ilike.${orFilterValue(likeLiteral(key))}`).join(",");
+async function lookupLibraryGear(ids: string[]): Promise<Map<string, LibraryGear>> {
+  if (!ids.length) return new Map();
   const { data, error } = await supabase.from("library_items")
-    .select("id, name, bundle_items, ruleset, bases")
-    .in("source_document_key", [`srd-${ruleset}`, "grimoire-bundled"])
-    .or(`ruleset.is.null,ruleset.eq.${ruleset}`)
-    .or(filter)
-    .order("id");
+    .select("id, name, bundle_items, bases")
+    .in("id", [...new Set(ids)]);
   if (error) throw error;
-
-  const matches = new Map<string, LibraryGear>();
-  for (const row of (data ?? []) as LibraryGear[]) {
-    const key = equipmentName(row.name);
-    const previous = matches.get(key);
-    // Keep a pack's expandable contents. For ordinary gear use the edition's record.
-    if (!previous || (!previous.bundle_items?.length && row.bundle_items?.length)
-      || (!previous.bundle_items?.length && !row.bundle_items?.length && previous.ruleset === null && row.ruleset === ruleset)) {
-      matches.set(key, row);
-    }
-  }
-  return matches;
+  return new Map(((data ?? []) as LibraryGear[]).map((item) => [item.id, item]));
 }
 
 /**
@@ -175,31 +146,41 @@ async function insertRows(rows: InventoryRow[], campaignId: string, written: Wri
   return ids;
 }
 
-async function writePlan(
-  plan: StartingEquipmentPlan,
-  characterId: string,
+/** Both the background sheet and character creation expand the referenced packs. */
+export async function grantEquipmentItems(
+  entries: readonly GearGrant[],
+  characterId: string | null,
   campaignId: string,
-  ruleset: RulesetKey,
+): Promise<void> {
+  const written: Written = [];
+  try {
+    await writeItems(entries, characterId, campaignId, written);
+  } catch (error) {
+    if (written.length) {
+      const { error: cleanupError } = await supabase.from("party_inventory").delete().in("id", written);
+      if (cleanupError) reportHandledError(cleanupError, "grantEquipmentItems.cleanup");
+    }
+    throw error;
+  }
+}
+
+async function writeItems(
+  entries: readonly GearGrant[],
+  characterId: string | null,
+  campaignId: string,
   written: Written,
 ): Promise<void> {
-  const classPack = plan.class_name ? CLASS_EQUIPMENT[plan.class_name] : undefined;
-  const entries: EquipmentEntry[] = [
-    ...(classPack && plan.class_choice ? classPack[plan.class_choice].items : []),
-    ...plan.background_items.map((name) => ({ name })),
-  ];
-  const library = await lookupLibraryGear(entries.map((entry) => entry.name), ruleset);
+  const library = await lookupLibraryGear(entries.map((entry) => entry.library_item_id));
   const childLibrary = await lookupLibraryGear(
-    [...library.values()].flatMap((item) => (item.bundle_items ?? []).map((entry) => entry.name)),
-    ruleset,
+    [...library.values()].flatMap((item) => (item.bundle_items ?? []).map((entry) => entry.library_item_id)),
   );
   const rows: InventoryRow[] = [];
   const packs: { item: LibraryGear; quantity: number }[] = [];
-  let missingCount = 0;
   for (const entry of entries) {
-    const item = library.get(equipmentName(entry.name));
-    if (!item) missingCount++;
-    else if (item.bundle_items?.length) packs.push({ item, quantity: entry.quantity ?? 1 });
-    else rows.push(equipmentRow(item, entry.quantity ?? 1, characterId));
+    const item = library.get(entry.library_item_id);
+    if (!item || !isGearGrant(entry)) throw new Error("Invalid starting equipment reference");
+    if (item.bundle_items?.length) packs.push({ item, quantity: entry.quantity });
+    else rows.push(equipmentRow(item, entry.quantity, characterId));
   }
 
   await insertRows(rows, campaignId, written);
@@ -213,18 +194,15 @@ async function writePlan(
       );
       const contents: InventoryRow[] = [];
       for (const entry of item.bundle_items ?? []) {
-        const child = childLibrary.get(equipmentName(entry.name));
-        if (!child) missingCount++;
-        else contents.push({
+        const child = childLibrary.get(entry.library_item_id);
+        if (!child) throw new Error("Invalid starting pack reference");
+        contents.push({
           ...equipmentRow(child, entry.quantity ?? 1, characterId),
           location: "container", container_id: containerId,
         });
       }
       await insertRows(contents, campaignId, written);
     }
-  }
-  if (missingCount > 0) {
-    reportHandledError(new Error("Starting equipment missing from the library"), "replayStartingGrants", { ruleset, missingCount });
   }
 }
 
@@ -278,10 +256,15 @@ export async function replayStartingGrants(
   if (claimError) throw claimError;
   if (!claimed || claimed.length === 0) return false; // another caller took it
 
-  const written: Written = [];
   try {
     if (!isRulesetKey(row.ruleset)) throw new Error(`Unknown ruleset: ${row.ruleset}`);
-    await writePlan(plan, characterId, campaignId, row.ruleset, written);
+    const pack = plan.class_name ? CLASS_EQUIPMENT[plan.class_name] : undefined;
+    const ruleset = row.ruleset;
+    const classItems = pack && plan.class_choice ? pack[plan.class_choice].items : [];
+    await grantEquipmentItems([
+      ...classItems.map((item) => classGear(item, ruleset)),
+      ...plan.background_items,
+    ], characterId, campaignId);
   } catch (writeError) {
     // Put the marker back on top of the choices as they are NOW. A failed read
     // must not become an empty object here: writing `{ starting_grants }` alone
@@ -296,9 +279,6 @@ export async function replayStartingGrants(
         .from("party_members").update({ class_choices: restored }).eq("id", characterId);
       if (restoreError) reportHandledError(restoreError, "replayStartingGrants.restoreMarker", { characterId });
     }
-    // Rows that did land before the failure would be granted twice on the
-    // retry, so exactly those go (sub-items first: they point at their pack).
-    if (written.length > 0) await supabase.from("party_inventory").delete().in("id", written);
     throw writeError;
   }
   void queryClient.invalidateQueries({ queryKey: ["party-inventory"] });
@@ -316,7 +296,7 @@ export async function replayStartingGrants(
  */
 export function useCharacterEquipmentSeeding(
   className: () => string,
-  backgroundEquipment: () => string | null,
+  backgroundEquipment: () => BackgroundGrants | null,
   currency: () => CurrencyConfig,
 ) {
   // Whether to import the chosen background's equipment into inventory on
@@ -325,7 +305,7 @@ export function useCharacterEquipmentSeeding(
   const importBackgroundEquipment = ref(true);
 
   // The background's loadouts, and which one the player takes when it offers two (the 2024 books do).
-  const backgroundEquipmentOptions = computed(() => backgroundLoadouts(backgroundEquipment()));
+  const backgroundEquipmentOptions = computed<BackgroundGrants>(() => backgroundEquipment() ?? { a: { items: [], coins: [] }, b: null });
   const backgroundEquipmentChoice = ref<"a" | "b">("a");
   const backgroundLoadout = computed(() => {
     const { a, b } = backgroundEquipmentOptions.value;
@@ -347,4 +327,36 @@ export function useCharacterEquipmentSeeding(
     importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
     backgroundEquipmentCoins, classEquipmentChoice, importClassEquipment, classEquipmentPack,
   };
+}
+
+/** Labels are read for display only. Saving a grant never waits on these queries. */
+export function useEquipmentPreview(
+  classEquipmentPack: Ref<ClassEquipmentPack | null>,
+  chosenRuleset: Ref<RulesetKey | null>,
+  backgroundEquipmentItems: Ref<GearGrant[]>,
+  backgroundEquipmentCoins: Ref<Coins>,
+  formatCoins: (coins: Coins) => string,
+) {
+  const classLoadouts = computed(() => {
+    const pack = classEquipmentPack.value;
+    const edition = chosenRuleset.value;
+    if (!pack || !edition) return null;
+    const resolve = (bundle: typeof pack.a) => ({
+      label: bundle.label,
+      items: bundle.items.map((entry) => classGear(entry, edition)),
+    });
+    return { a: resolve(pack.a), b: resolve(pack.b) };
+  });
+  const { data: gearById, isLoading } = useItemsByIds(() => [
+    ...backgroundEquipmentItems.value,
+    ...(classLoadouts.value?.a.items ?? []),
+    ...(classLoadouts.value?.b.items ?? []),
+  ].map((item) => item.library_item_id));
+  /** The chosen loadout in words, gear then coins ("Dagger, Rope, 20 gp"); "" when it hands out nothing. */
+  const backgroundLoadoutText = computed(() =>
+    [...backgroundEquipmentItems.value.map(({ quantity, library_item_id }) => {
+      const name = gearById.value.get(library_item_id)?.name ?? (isLoading.value ? "…" : "Unavailable item");
+      return quantity > 1 ? `${quantity}× ${name}` : name;
+    }), formatCoins(backgroundEquipmentCoins.value)].filter(Boolean).join(", "));
+  return { classLoadouts, gearById, backgroundLoadoutText };
 }

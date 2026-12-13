@@ -3,10 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { PartyMember } from "@/types/party.types";
 
+const { fake } = await vi.hoisted(async () => {
+  const { createSupabaseFake } = await import("@/test/supabaseFake");
+  return { fake: createSupabaseFake() };
+});
+vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
+
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   confirm: vi.fn(),
   add: vi.fn(),
+  addMany: vi.fn(),
   remove: vi.fn(),
   reorder: vi.fn(),
   sendItemDrop: vi.fn(),
@@ -16,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/items/usePartyInventory", () => ({
   useAddInventoryItem: () => ({ mutateAsync: mocks.add }),
-  useAddInventoryItems: () => ({ mutateAsync: vi.fn() }),
+  useAddInventoryItems: () => ({ mutateAsync: mocks.addMany }),
   useUpdateInventoryItem: () => ({ mutateAsync: mocks.update }),
   useRemoveInventoryItem: () => ({ mutateAsync: mocks.remove }),
   useReorderInventoryItems: () => ({ mutate: mocks.reorder }),
@@ -40,11 +47,51 @@ function setup(items: PartyInventoryItem[], partyMembers: PartyMember[] = []) {
     member: computed(() => null),
     myItems: computed(() => items),
     allItems: computed(() => []),
-    catalogue: computed(() => []),
     partyMembers: computed(() => partyMembers),
     selectedInv: ref(null),
   });
 }
+
+describe("adding a pack", () => {
+  beforeEach(() => {
+    fake.reset();
+    mocks.add.mockReset().mockResolvedValue({ id: "container" });
+    mocks.addMany.mockReset();
+    fake.seed("library_items", [{
+      id: "pack", name: "Travelling pack", tags: [], bundle_items: [
+        { library_item_id: "rope", quantity: 2 },
+        { library_item_id: "box" },
+      ],
+    }]);
+  });
+
+  // App convention: a saved reference still resolves outside the current picker's books.
+  it("keeps the exact referenced edition and quantities even after a rename, in pack order", async () => {
+    fake.seed("library_items", [
+      { id: "other", name: "Cord", tags: [] },
+      { id: "box", name: "Box", tags: ["container"] },
+      { id: "rope", name: "Cord", tags: [] },
+    ]);
+    await setup([]).addItem("pack", "Travelling pack", 1);
+    expect(mocks.addMany.mock.calls[0][0]).toMatchObject([
+      { library_item_id: "rope", name: "Cord", quantity: 2, container_id: "container", is_container: false },
+      { library_item_id: "box", name: "Box", quantity: 1, container_id: "container", is_container: true },
+    ]);
+  });
+
+  it("refuses a pack that substitutes a private vault id for a shared item", async () => {
+    const id = "493ba880-200e-4d51-88ac-943d5b5f6701";
+    fake.seed("items", [{ id, name: "Secret", tags: [] }]);
+    fake.seed("library_items", [{ id: "bad", name: "Pack", bundle_items: [{ library_item_id: id }] }]);
+    await expect(setup([]).addItem("bad", "Pack", 1)).rejects.toThrow("A pack item is unavailable.");
+    expect(mocks.add).not.toHaveBeenCalled();
+  });
+
+  it("leaves no empty pack behind if a referenced item disappeared", async () => {
+    await expect(setup([]).addItem("pack", "Travelling pack", 1)).rejects.toThrow("A pack item is unavailable.");
+    expect(mocks.add).not.toHaveBeenCalled();
+  });
+});
 
 describe("makePlainItem", () => {
   beforeEach(() => {
@@ -196,7 +243,7 @@ describe("the everyday inventory writes", () => {
     const blade = inv({ id: "blade", name: "Flame Tongue", library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" });
     const m = useInventoryMutations({
       resolvedMemberId: computed(() => "m1"), member: computed(() => ({ id: "m1" }) as PartyMember), myItems: computed(() => [blade]),
-      allItems: computed(() => []), catalogue: computed(() => []), partyMembers: computed(() => []), selectedInv: ref(blade),
+      allItems: computed(() => []), partyMembers: computed(() => []), selectedInv: ref(blade),
     });
     await m.handleSell({ gp: 5 });
     expect(mocks.sendPlayerOffer.mock.calls[0][1]).toBe("srd_flame_tongue@srd_greatsword");

@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { resolveItemArt, withoutStoredPictures } from "./seed-library-items";
+import { loadBundledDatasets, resolveItemArt, withoutStoredPictures } from "./seed-library-items";
+
+// 2024 Basic Rules, Equipment, Arcane Focus. The bundled importer used to clear every focus flag.
+it("keeps the Far Traveller and Arcane Apprentice focuses usable for casting after import", async () => {
+  const rows = await loadBundledDatasets();
+  for (const name of ["Crystal", "Arcane Focus (Wand)"]) {
+    expect(rows.find((row) => row.name === name)).toMatchObject({ is_arcane_focus: true, ruleset: null });
+  }
+  expect(rows.find((row) => row.name === "Merchant's Scale")).toMatchObject({ is_arcane_focus: false });
+});
+
+it("keeps every pack child linked to a seeded item that can be granted without another expansion", async () => {
+  const catalogue = new Map((await loadBundledDatasets()).map((item) => [item.id, item]));
+  for (const pack of catalogue.values()) {
+    for (const child of pack.bundle_items ?? []) {
+      const row = catalogue.get(child.library_item_id);
+      expect(row, pack.name).toBeDefined();
+      expect(row?.bundle_items?.length ?? 0, pack.name).toBe(0);
+    }
+  }
+});
 
 const item = (id: string, name: string, image_url: string | null = null, image_focal_point: { x: number; y: number } | null = null) => ({
   id,

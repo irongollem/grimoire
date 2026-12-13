@@ -151,7 +151,7 @@ function mapBundledRows(items: readonly StaticItemData[]): SeededItem[] {
       ...rest,
       worn_slot: deriveWornSlot(item),
       curse_description: null,
-      is_arcane_focus: false,
+      is_arcane_focus: item.is_arcane_focus ?? false,
       ruleset: item.ruleset ?? null,
       conceptual_key: slug,
       source_document_key: BUNDLED_SOURCE_DOCUMENT_KEY,
@@ -164,7 +164,7 @@ function mapBundledRows(items: readonly StaticItemData[]): SeededItem[] {
   });
 }
 
-async function loadBundledDatasets(): Promise<SeededItem[]> {
+export async function loadBundledDatasets(): Promise<SeededItem[]> {
   const [{ GEAR }, { PROVISIONS }, { SERVICES }, { AMMUNITION }] = await Promise.all([
     import("@/data/gear"),
     import("@/data/provisions"),

@@ -16,9 +16,9 @@ import type {
   InventoryLocation,
 } from "@/types/inventory.types";
 import { isUuid } from "@/lib/library/contentIdentity";
-import { fetchItemsByIds } from "@/composables/items/useItemsByIds";
+import { fetchItemsByIds, splitItemIds } from "@/composables/items/useItemsByIds";
 import type { Coins } from "@/lib/currency/currency";
-import type { Item, ItemIndexEntry } from "@/types/item.types";
+import type { Item } from "@/types/item.types";
 import type { PartyMember } from "@/types/party.types";
 
 /** How the confirm names the place a container's contents land. */
@@ -36,9 +36,6 @@ interface UseInventoryMutationsOptions {
   myItems: ComputedRef<PartyInventoryItem[]>;
   /** Resolves a row the character already carries (#961). */
   allItems: ComputedRef<Item[] | undefined>;
-  /** What may be added, slim: the edition and enabled books narrow this, not `allItems`.
-   *  A pick is read in full by id before it is written (#972). */
-  catalogue: ComputedRef<ItemIndexEntry[] | undefined>;
   partyMembers: ComputedRef<PartyMember[] | undefined>;
   selectedInv: Ref<PartyInventoryItem | null>;
 }
@@ -48,7 +45,6 @@ export function useInventoryMutations({
   member,
   myItems,
   allItems,
-  catalogue,
   partyMembers,
   selectedInv,
 }: UseInventoryMutationsOptions) {
@@ -296,11 +292,20 @@ export function useInventoryMutations({
     const vaultItem = await loadItem(selectedId || null);
     const bundleItems = vaultItem?.bundle_items;
 
-    if (bundleItems && bundleItems.length > 0) {
+    if (vaultItem && bundleItems?.length) {
+      // Read the complete pack before creating its container. Its stored references
+      // still resolve when a book is disabled or a same-named vault item shadows it.
+      const { libraryIds } = splitItemIds(bundleItems.map((part) => part.library_item_id));
+      const byId = new Map((await fetchItemsByIds(libraryIds)).map((item) => [item.id, item]));
+      const parts = bundleItems.map((part) => {
+        const item = byId.get(part.library_item_id);
+        if (!item) throw new Error("A pack item is unavailable.");
+        return { item, quantity: part.quantity ?? 1 };
+      });
       const packRow = await addInventoryItem({
         name,
         quantity: qty,
-        ...itemRefColumns(vaultItem!.id),
+        ...itemRefColumns(vaultItem.id),
         carried_by: resolvedMemberId.value ?? null,
         location: "backpack",
         slot: null,
@@ -311,33 +316,21 @@ export function useInventoryMutations({
         notes: null,
         is_identified: true,
       });
-      // Each bundle part is matched by name in the slim list, then read in full.
-      const subVaults = await Promise.all(
-        bundleItems.map((sub) => {
-          const entry = (catalogue.value ?? []).find(
-            (i) => i.name.toLowerCase() === sub.name.toLowerCase(),
-          );
-          return loadItem(entry?.id ?? null);
-        }),
-      );
       await addInventoryItems(
-        bundleItems.map((sub, i) => {
-          const subVault = subVaults[i];
-          return {
-            name: sub.name,
-            quantity: sub.quantity ?? 1,
-            ...itemRefColumns(subVault?.id ?? null),
-            carried_by: resolvedMemberId.value ?? null,
-            location: "container" as const,
-            slot: null,
-            is_container: subVault?.tags.includes("container") ?? false,
-            container_id: packRow.id,
-            is_attuned: false,
-            is_equipped: false,
-            notes: null,
-            is_identified: true,
-          };
-        }),
+        parts.map(({ item, quantity }) => ({
+          name: item.name,
+          quantity,
+          ...itemRefColumns(item.id),
+          carried_by: resolvedMemberId.value ?? null,
+          location: "container" as const,
+          slot: null,
+          is_container: isContainerVaultItem(item),
+          container_id: packRow.id,
+          is_attuned: false,
+          is_equipped: false,
+          notes: null,
+          is_identified: true,
+        })),
       );
     } else {
       await addInventoryItem({

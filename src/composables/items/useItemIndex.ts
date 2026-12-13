@@ -59,6 +59,26 @@ async function fetchCustomIndex(
   return ((data ?? []) as CustomIndexRow[]).map((row) => ({ ...row, is_shared: false }));
 }
 
+/** Shared-only choices for a grant that must still work when a player cannot read the DM's own items.
+ * A private copy must never shadow the shared original here. */
+export function useLibraryItemIndex(getOptions?: () => { enabled?: boolean }) {
+  const { ruleset } = useTableRuleset();
+  const { slugs: enabledSlugs, isLoading: sourcesLoading } = useLibrarySourceSlugs();
+
+  const libraryQuery = useQuery({
+    queryKey: computed(() => [LIBRARY_INDEX_KEY, INDEX_SHAPE, enabledSlugs.value, ruleset.value] as const),
+    queryFn: ({ queryKey: [, , slugs, rs] }) => {
+      if (slugs === null) throw new Error("useItemIndex library fetch ran without enabled sources");
+      return fetchLibraryIndex(slugs, rs);
+    },
+    enabled: () => getOptions?.().enabled !== false && enabledSlugs.value !== null,
+    staleTime: Infinity,
+  });
+
+  const isLoading = computed(() => sourcesLoading.value || libraryQuery.isLoading.value);
+  return { data: libraryQuery.data, isLoading };
+}
+
 /**
  * What an item picker may offer, slim: the membership of the Vault page
  * (own rows of the table's edition in the active campaign scope, plus the library
@@ -71,17 +91,7 @@ export function useItemIndex(getOptions?: () => { enabled?: boolean }) {
   const isEnabled = () => getOptions?.().enabled !== false;
   const { activeCampaignId, activeCampaign } = storeToRefs(useCampaignStore());
   const { ruleset } = useTableRuleset();
-  const { slugs: enabledSlugs, isLoading: sourcesLoading } = useLibrarySourceSlugs();
-
-  const libraryQuery = useQuery({
-    queryKey: computed(() => [LIBRARY_INDEX_KEY, INDEX_SHAPE, enabledSlugs.value, ruleset.value] as const),
-    queryFn: ({ queryKey: [, , slugs, rs] }) => {
-      if (slugs === null) throw new Error("useItemIndex library fetch ran without enabled sources");
-      return fetchLibraryIndex(slugs, rs);
-    },
-    enabled: () => isEnabled() && enabledSlugs.value !== null,
-    staleTime: Infinity,
-  });
+  const libraryQuery = useLibraryItemIndex(getOptions);
 
   const customQuery = useQuery({
     queryKey: computed(() => ["items", "index", activeCampaignId.value, activeCampaign.value?.user_id ?? null, ruleset.value] as const),
@@ -107,7 +117,7 @@ export function useItemIndex(getOptions?: () => { enabled?: boolean }) {
     return mergeLibraryWithCustom(library, custom).map((row) => (hasBases(row) ? { ...row, match_text: heldNames(row, (id) => nameOf.get(id)) } : row));
   });
   const isLoading = computed(
-    () => customQuery.isLoading.value || sourcesLoading.value || libraryQuery.isLoading.value,
+    () => customQuery.isLoading.value || libraryQuery.isLoading.value,
   );
 
   return { data, isLoading };

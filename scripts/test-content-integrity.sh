@@ -103,6 +103,11 @@ values ('$S', '$U', 'Guard Test Trait', 'species_trait',
   jsonb_build_object('grants', jsonb_build_object('spells',
     jsonb_build_array(jsonb_build_object('spell_id', 'srd_guard_test_missing_spell')))));
 
+-- A missing shared item inside a pack, even on a migrations-only database.
+insert into library_items (id, name, source_document_key, source_record_key, bundle_items)
+values ('srd_guard_test_pack', 'Guard Test Pack', 'srd-2014', 'guard_test_pack',
+  jsonb_build_array(jsonb_build_object('library_item_id', 'srd_guard_test_missing', 'quantity', 2)));
+
 -- A note hanging off a shared monster that is no longer there.
 insert into entity_notes (user_id, entity_type, entity_id, is_private, shared_with_dm)
 values ('$U', 'monster', 'srd_guard_test_missing', false, false);
@@ -117,6 +122,7 @@ for expected in \
   'encounter_state.combatants_live\[\].monster_id' \
   'encounters.events\[\].actions\[\].spawns\[\].monster_id' \
   'entity_notes.entity_id' \
+  'pending grants and pack contents' \
   'encounters.item_ids' \
   'class_features.mechanics.grants.spells\[\].spell_id'
 do

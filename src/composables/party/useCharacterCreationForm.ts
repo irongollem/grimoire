@@ -40,7 +40,7 @@ import {
   type CharacterFormState, type AbilityKey, type AsiMode, type ScoreMode,
 } from "@/rules/characterCreation";
 import {
-  useCharacterEquipmentSeeding, buildStartingEquipmentPlan, recordStartingGrants, replayStartingGrants, StartingEquipmentError,
+  useCharacterEquipmentSeeding, useEquipmentPreview, buildStartingEquipmentPlan, recordStartingGrants, replayStartingGrants, StartingEquipmentError,
 } from "@/composables/party/useCharacterEquipmentSeeding";
 import { useCharacterBackgroundSelection } from "@/composables/party/useCharacterBackgroundSelection";
 
@@ -401,12 +401,12 @@ export function useCharacterCreationForm() {
     backgroundEquipmentCoins, classEquipmentChoice, importClassEquipment, classEquipmentPack,
   } = useCharacterEquipmentSeeding(
     () => (isEditMode.value ? f.class : savedClassName.value),
-    () => selectedBg.value?.equipment ?? null,
+    () => selectedBg.value?.equipment_grants ?? null,
     () => currency.value,
   );
-  /** The chosen loadout in words, gear then coins ("Dagger, Rope, 20 gp"); "" when it hands out nothing. */
-  const backgroundLoadoutText = computed(() =>
-    [...backgroundEquipmentItems.value, formatCoins(backgroundEquipmentCoins.value)].filter(Boolean).join(", "));
+  const { classLoadouts, gearById, backgroundLoadoutText } = useEquipmentPreview(
+    classEquipmentPack, chosenRuleset, backgroundEquipmentItems, backgroundEquipmentCoins, formatCoins,
+  );
 
   const { data: allFeatures } = useAllFeatures();
   const {
@@ -882,7 +882,7 @@ export function useCharacterCreationForm() {
     portraitUrl, focalPoint,
     importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
     backgroundLoadoutText,
-    classEquipmentChoice, importClassEquipment, classEquipmentPack, startingEquipmentDeferred,
+    classEquipmentChoice, importClassEquipment, classEquipmentPack: classLoadouts, gearById, startingEquipmentDeferred,
     // the saved character: classless until the level-up wizard gives it a class
     savedMember, classApplied, firstOpenStep, savedClassName, savedClassLabel,
     // ASI (new chars)

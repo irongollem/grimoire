@@ -541,7 +541,6 @@ const {
   member,
   myItems,
   allItems,
-  catalogue: computed(() => catalogue.value),
   partyMembers: computed(() => partyMembers.value),
   selectedInv,
 });

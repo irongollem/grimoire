@@ -213,41 +213,7 @@
             Bundle Contents
             <span class="normal-case font-fell font-normal text-muted-foreground/60">(items added when this pack is opened)</span>
           </h3>
-          <div class="flex flex-col gap-1.5">
-            <div
-              v-for="(entry, idx) in bundleItems"
-              :key="idx"
-              class="flex items-center gap-2"
-            >
-              <AppInput
-                v-model.number="entry.quantity"
-                type="number" min="1"
-                size="sm"
-                tone="muted"
-                align="center"
-                class="w-14"
-              />
-              <span class="text-body text-foreground flex-1">{{ entry.name }}</span>
-              <AppButton
-                variant="ghost"
-                tone="danger"
-                size="inline-xs"
-                :icon="IconClose"
-                @click="removeBundleItem(idx)"
-              />
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <AppInput
-              v-model="bundleItemInput"
-              placeholder="Item name…"
-              tone="muted"
-              size="body"
-              class="flex-1"
-              @keydown.enter.prevent="addBundleItem"
-            />
-            <AppButton variant="subtle" size="sm" label="Add" @click="addBundleItem" />
-          </div>
+          <LibraryGearPicker v-model="bundleItems" exclude-packs />
         </div>
 
         <!-- The spells it casts, each for a number of charges -->
@@ -351,14 +317,13 @@
 </template>
 
 <script setup lang="ts">
-import { IconClose } from '@/lib/icons';
+import LibraryGearPicker from "@/components/items/LibraryGearPicker.vue";
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm, notify } = useConfirm();
 import { isQuotaExceeded } from "@/lib/quotaError";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import { ref, computed, toRefs, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
@@ -468,7 +433,7 @@ function toDraft(item: Item | null) {
     bases: cloneDraftValue(item?.bases ?? null) as ItemBases | null,
     isArcaneFocus: item?.is_arcane_focus ?? false,
     isRation: item?.is_ration ?? false,
-    bundleItems: (item?.bundle_items ?? []).map((e) => ({ name: e.name, quantity: e.quantity ?? 1 })),
+    bundleItems: (item?.bundle_items ?? []).map((e) => ({ library_item_id: e.library_item_id, quantity: e.quantity ?? 1 })),
     isCursed: !!item?.curse_description,
     curseDescription: item?.curse_description ?? "",
     campaignId: (item?.campaign_id ?? activeCampaignId.value ?? null) as string | null,
@@ -580,17 +545,6 @@ watch(
 
 // ── Pack / bundle fields ───────────────────────────────────────────────────────
 const isPack = computed(() => itemType.value === "pack");
-const bundleItemInput = ref("");
-
-function addBundleItem() {
-  const name = bundleItemInput.value.trim();
-  if (!name) return;
-  bundleItems.value = [...bundleItems.value, { name, quantity: 1 }];
-  bundleItemInput.value = "";
-}
-function removeBundleItem(idx: number) {
-  bundleItems.value = bundleItems.value.filter((_, i) => i !== idx);
-}
 
 // ── Spells it casts ───────────────────────────────────────────────────────────
 // The ids are in the item's rules (`mechanics.spells`); the picker is ItemSpellsBlock. Rows are read here for the summary beside the form.
@@ -699,7 +653,7 @@ function buildPayload(d: ItemDraft) {
     is_ration: d.itemType === "provision" && d.isRation,
     curse_description: d.isCursed ? d.curseDescription || null : null,
     bundle_items: d.itemType === "pack" && d.bundleItems.length
-      ? d.bundleItems.map(e => ({ name: e.name, quantity: e.quantity }))
+      ? d.bundleItems
       : null,
     campaign_id: d.campaignId,
     ai_provenance: d.aiProvenance,

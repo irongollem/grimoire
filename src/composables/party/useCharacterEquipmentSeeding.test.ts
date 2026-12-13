@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { QueryClient } from "@tanstack/vue-query";
-import { CLASS_EQUIPMENT } from "@/data/classEquipment";
+import { classGear, CLASS_EQUIPMENT } from "@/data/classEquipment";
 
 const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
@@ -20,32 +20,32 @@ import {
 import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 
 describe("buildStartingEquipmentPlan", () => {
-  it("keeps the class bundle choice and the background's item names", () => {
+  it("keeps the class bundle choice and the background's item references", () => {
     expect(buildStartingEquipmentPlan({
       className: "Cleric", classChoice: "b", importClass: true,
-      backgroundItems: ["A holy symbol", "a prayer book"], importBackground: true,
+      backgroundItems: [{ library_item_id: "symbol", quantity: 2 }], importBackground: true,
     })).toEqual({
-      class_name: "Cleric", class_choice: "b", background_items: ["A holy symbol", "a prayer book"],
+      class_name: "Cleric", class_choice: "b", background_items: [{ library_item_id: "symbol", quantity: 2 }],
     });
   });
 
   it("leaves out what the player unticked, and is null when nothing is left", () => {
     expect(buildStartingEquipmentPlan({
       className: "Cleric", classChoice: "a", importClass: false,
-      backgroundItems: ["A holy symbol"], importBackground: false,
+      backgroundItems: [{ library_item_id: "symbol", quantity: 1 }], importBackground: false,
     })).toBeNull();
   });
 });
 
 describe("parseStartingEquipmentPlan", () => {
   it("round-trips what the wizard wrote", () => {
-    const plan = { class_name: "Rogue", class_choice: "a" as const, background_items: ["A lockpick"] };
+    const plan = { class_name: "Rogue", class_choice: "a" as const, background_items: [{ library_item_id: "pick", quantity: 1 }] };
     expect(parseStartingEquipmentPlan(plan)).toEqual(plan);
   });
 
   it("ignores a bundle choice when no class was kept", () => {
-    expect(parseStartingEquipmentPlan({ class_name: null, class_choice: "a", background_items: ["A lockpick"] })).toEqual({
-      class_name: null, class_choice: null, background_items: ["A lockpick"],
+    expect(parseStartingEquipmentPlan({ class_name: null, class_choice: "a", background_items: [{ library_item_id: "pick", quantity: 1 }] })).toEqual({
+      class_name: null, class_choice: null, background_items: [{ library_item_id: "pick", quantity: 1 }],
     });
   });
 
@@ -62,7 +62,7 @@ describe("replayStartingGrants", () => {
 const keysOf = () =>
   invalidate.mock.calls.map(([filters]) => (filters !== undefined && typeof filters !== "function" ? filters.queryKey : undefined));
 
-  const marker = { class_name: null, class_choice: null, background_items: ["A dagger", "A map"] };
+  const marker = { class_name: null, class_choice: null, background_items: [{ library_item_id: "dagger", quantity: 1 }, { library_item_id: "map", quantity: 1 }] };
 
   beforeEach(() => {
     fake.reset();
@@ -70,7 +70,7 @@ const keysOf = () =>
     invalidate.mockClear();
   });
 
-  function seedLibrary(items: { name: string; id?: string; ruleset?: "2014" | "2024"; bundle_items?: { name: string; quantity?: number }[] }[]) {
+  function seedLibrary(items: { name: string; id?: string; ruleset?: "2014" | "2024"; bundle_items?: { library_item_id: string; quantity?: number }[] }[]) {
     fake.seed("library_items", items.map(({ name, id, ruleset, bundle_items }) => ({
       id: id ?? name.toLowerCase().replaceAll(" ", "-"), name, ruleset: ruleset ?? null,
       source_document_key: ruleset ? `srd-${ruleset}` : "grimoire-bundled",
@@ -109,39 +109,39 @@ const keysOf = () =>
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it("a class bundle is the one chosen, a or b", async () => {
-    const [name] = Object.keys(CLASS_EQUIPMENT);
-    const bundle = CLASS_EQUIPMENT[name!]!;
-    for (const choice of ["a", "b"] as const) {
-      fake.reset();
-      seedLibrary(bundle[choice].items);
-      seatCharacter({ starting_grants: { class_name: name, class_choice: choice, background_items: [] } });
-      await replayStartingGrants("pm1", "camp-1", client);
-      expect(fake.rows("party_inventory").map((r) => r.name).sort()).toEqual(bundle[choice].items.map((e) => e.name).sort());
-    }
+  // DUNGEON-GRIMOIRE-1G: spelling and edition used to decide whether an item was granted.
+  it.each(["2014", "2024"] as const)("uses the %s Bard armour ID even after a rename", async (ruleset) => {
+    const entries = CLASS_EQUIPMENT.Bard!.b.items.map((entry) => classGear(entry, ruleset));
+    seedLibrary(entries.map(({ library_item_id }) => ({ id: library_item_id, name: "Renamed" })));
+    fake.seed("party_members", [{ id: "pm1", ruleset, class_choices: {
+      starting_grants: { class_name: "Bard", class_choice: "b", background_items: [] },
+    } }]);
+    await replayStartingGrants("pm1", "camp-1", client);
+    expect(fake.rows("party_inventory")).toContainEqual(expect.objectContaining({
+      name: "Renamed", library_item_id: ruleset === "2014" ? "srd_srd_leather" : "srd_srd_2024_leather_armor",
+    }));
   });
 
-  it("links the character's edition of gear, alternate catalogue names, and pack contents", async () => {
-    seatCharacter({ starting_grants: { class_name: "Cleric", class_choice: "a", background_items: ["A note from home"] } });
+  it("expands the selected pack and links its children by ID even when names collide", async () => {
     seedLibrary([
-      { name: "Scale Mail", id: "scale-2014", ruleset: "2014" },
-      { name: "Scale Mail", id: "scale-2024", ruleset: "2024" },
-      { name: "Crossbow, Light", id: "light-crossbow-2024", ruleset: "2024" },
-      { name: "Priest's Pack", bundle_items: [{ name: "Candle", quantity: 10 }, { name: "Missing item" }] },
-      { name: "Candle" },
+      { id: "pack", name: "Travel kit", bundle_items: [{ library_item_id: "second", quantity: 10 }] },
+      { id: "second", name: "Dagger" },
     ]);
-
+    seatCharacter({ starting_grants: { ...marker, background_items: [{ library_item_id: "pack", quantity: 1 }] } });
     await replayStartingGrants("pm1", "camp-1", client);
-
     const rows = fake.rows("party_inventory");
-    expect(rows).toHaveLength(4);
-    const pack = rows.find((row) => row.is_container);
-    expect(pack).toMatchObject({ name: "Priest's Pack", library_item_id: "priest's-pack" });
-    expect(rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: "Scale Mail", library_item_id: "scale-2024" }),
-      expect.objectContaining({ name: "Crossbow, Light", library_item_id: "light-crossbow-2024" }),
-      expect.objectContaining({ name: "Candle", library_item_id: "candle", quantity: 10, container_id: pack?.id }),
-    ]));
+    expect(rows).toMatchObject([
+      { library_item_id: "pack", is_container: true },
+      { library_item_id: "second", quantity: 10, container_id: rows[0]?.id, location: "container" },
+    ]);
+  });
+
+  it("retains a broken reference for retry instead of consuming a partial grant", async () => {
+    const plan = { ...marker, background_items: [...marker.background_items, { library_item_id: "lost", quantity: 1 }] };
+    seatCharacter({ starting_grants: plan });
+    await expect(replayStartingGrants("pm1", "camp-1", client)).rejects.toThrow();
+    expect(choicesOf()).toEqual({ starting_grants: plan });
+    expect(fake.rows("party_inventory")).toEqual([]);
   });
 
   it("a failed write puts the marker back beside the other choices and leaves no half-granted rows, then throws", async () => {
@@ -183,18 +183,15 @@ const keysOf = () =>
   });
 
   it("takes back the rows that did land when a later write fails, so the retry does not grant them twice", async () => {
-    // Rogue's first bundle holds a pack that is written on its own, after the plain rows.
-    seedLibrary([...CLASS_EQUIPMENT.Rogue!.a.items.filter((item) => item.name !== "Burglar's Pack"),
-      { name: "Burglar's Pack", bundle_items: [{ name: "Bedroll", quantity: 1 }] },
-      { name: "Bedroll" },
-    ]);
-    seatCharacter({ starting_grants: { class_name: "Rogue", class_choice: "a", background_items: [] } });
+    seedLibrary([{ id: "kit", name: "Kit", bundle_items: [{ library_item_id: "map" }] }]);
+    const plan = { ...marker, background_items: [...marker.background_items, { library_item_id: "kit", quantity: 1 }] };
+    seatCharacter({ starting_grants: plan });
     fake.failNext("party_inventory", { message: "quota" }, { after: 1 });
 
     await expect(replayStartingGrants("pm1", "camp-1", client)).rejects.toMatchObject({ message: "quota" });
 
     expect(fake.rows("party_inventory")).toEqual([]);
-    expect(choicesOf()).toMatchObject({ starting_grants: { class_name: "Rogue" } });
+    expect(choicesOf()).toMatchObject({ starting_grants: plan });
   });
 
   it("a failed read of the character is an error, not 'nothing to grant'", async () => {
@@ -205,7 +202,7 @@ const keysOf = () =>
 
 describe("the loadout of a saved character", () => {
   beforeEach(() => fake.reset());
-  const plan = { class_name: null, class_choice: null, background_items: ["A dagger"] };
+  const plan = { class_name: null, class_choice: null, background_items: [{ library_item_id: "dagger", quantity: 1 }] };
 
   it("is put beside the choices the character already holds, never over them", async () => {
     fake.seed("party_members", [{ id: "pm1", class_choices: { fighting_style: ["defense"] } }]);
@@ -227,26 +224,13 @@ describe("the loadout of a saved character", () => {
     expect(classEquipmentPack.value).toBe(CLASS_EQUIPMENT[name!]);
   });
 
-  // DUNGEON-GRIMOIRE-1G: a background written in the app stores the editor's JSON, and the seeding split
-  // that JSON into some forty "items", one of which happened to match.
-  it("grants the loadout the player chose from a background written in the rich editor", () => {
-    const text = (t: string) => ({ type: "text", text: t });
-    const para = (t: string) => ({ type: "paragraph", content: [text(t)] });
-    const stored = JSON.stringify({
-      type: "doc",
-      content: [
-        para("Choose Option A or Option B:"),
-        { type: "bulletList", content: [
-          { type: "listItem", content: [para("Option A: Dagger, Navigator's Tools, Rope, Traveler's Clothes, and 20 GP")] },
-          { type: "listItem", content: [para("Option B: 50 GP")] },
-        ] },
-      ],
-    });
+  it("switches from counted items to just coins when the player chooses B", () => {
+    const items = [{ library_item_id: "dagger", quantity: 2 }];
+    const grants = { a: { items, coins: ["20 GP"] }, b: { items: [], coins: ["50 GP"] } };
     const { backgroundEquipmentItems, backgroundEquipmentCoins, backgroundEquipmentChoice } =
-      useCharacterEquipmentSeeding(() => "", () => stored, () => DND5E_CURRENCY);
-    expect(backgroundEquipmentItems.value).toEqual(["Dagger", "Navigator's Tools", "Rope", "Traveler's Clothes"]);
+      useCharacterEquipmentSeeding(() => "", () => grants, () => DND5E_CURRENCY);
+    expect(backgroundEquipmentItems.value).toEqual(items);
     expect(backgroundEquipmentCoins.value).toEqual({ gp: 20 });
-    // The gold loadout is coins and nothing else: they go to the purse, so choosing it is never a choice of nothing.
     backgroundEquipmentChoice.value = "b";
     expect(backgroundEquipmentItems.value).toEqual([]);
     expect(backgroundEquipmentCoins.value).toEqual({ gp: 50 });

@@ -63,7 +63,7 @@ Click **New Background**. Fields:
 - **Languages**: searchable picker.
 - **Tags**: freeform.
 - **Description**: rich text, the narrative hook.
-- **Starting equipment**: rich text, items plus any starting coin.
+- **Starting equipment** lets you pick items, set quantities and coins, and offer a second choice. Use the notes for keepsakes or instructions. Only the selected items and coins are added automatically.
 - **Background feature**: a name and a rich-text description of the signature feature (e.g. "Shelter of the Faithful"), with the same effects editor a class feature has, so what the feature does at the table can be set on it.
 - **Origin feat** *(2024 PHB, optional)*: pick the feat from the origin feats of the background's edition (see the [Feats Compendium](#feats-compendium)), and a variant if the feat has one (a class for Magic Initiate). The feat's name and text are the feat's own. If an older background named a feat Grimoire could not find, the grant is empty and the editor says which feat it named: pick the feat again.
 - **Ability score trio** *(2024 PHB, optional)*: click exactly three of the six abilities. This is the set a 2024-ruleset character can spend their background ASI on; leave it empty for a background that grants no 2024 ASI. Picking one or two and leaving it there is an invalid half-state: pick a third or clear back to zero.
