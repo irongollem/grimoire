@@ -74,6 +74,10 @@ Each row is one combatant; the active combatant gets a highlighted row and gold 
 
 **Roll initiative again**, under **More**, re-rolls a fight that is under way, after a question to confirm it. Grimoire rolls for everyone, heroes included, with no prompts even in physical-dice mode, and the numbers players typed or rolled are replaced. If someone has not had a turn this round, the current turn ends (with whatever happens at the end of it) and the highest of them goes next; otherwise the turn stays where it is. Nobody gets a second turn in the round.
 
+## Acting on several combatants
+
+Press **Select** above the list and tick combatants (on a phone, tap the cards). The bar at the top damages or heals all of them by the amount you type, or adds one condition to each. With an amount typed, mark who made the save and they take half, rounded down. Critical hits and resistances are not applied in bulk. A concentrating character who is hurt is asked for their save afterwards, one at a time. **Done** goes back to picking one combatant.
+
 ## HP and temp HP rules
 
 - Damage hits temp HP first; anything left over carries through to real HP.

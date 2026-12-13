@@ -521,6 +521,8 @@ The arithmetic (temp → beast HP → real HP, with overflow on revert) lives in
 
 Concentration on player characters is tracked via `party_members.concentration`. When a concentration-breaking condition is applied via the runner, concentration is automatically ended. When the Dmg button is used against a concentrating PC, a concentration saving throw is prompted (auto-calculates DC as max(10, damage/2)).
 
+**Several at once (#1437).** **Select** in `RunnerCombatantList` picks combatants (`useBulkSelection`, apart from the panel's selection) and shows `components/party/GroupActionBar.vue`; `useRunnerGroupActions` does the writing. All fight writes happen in one synchronous loop, so they reach the server as one batch, and concentration saves are asked afterwards, one at a time. A combatant marked as having saved takes half, rounded down; no critical hits or resistances in bulk; healing skips the dead; a condition already present is left as it is, except Exhaustion, which gains a level.
+
 **Boss mechanics panel (`RunnerBossMechanics.vue`):**
 
 Appears above the combatant list when relevant.

@@ -4,7 +4,7 @@ section: Running the Table
 section_order: 1
 order: 4
 summary: Track your heroes' and companions' HP, conditions, and passive skills, roll death saves, and keep a shared group portrait.
-keywords: party, party tracker, tracker, hp, health, damage, heal, temp hp, initiative, passive, passive perception, companion, familiar, pet, mount, hero, add character, death saves, dead, revive, conditions, curse, inspiration, level up, milestone, xp, experience, deeds, portrait, group portrait, awareness, approval
+keywords: party, party tracker, long rest, short rest, rest call, select, group damage, tracker, hp, health, damage, heal, temp hp, initiative, passive, passive perception, companion, familiar, pet, mount, hero, add character, death saves, dead, revive, conditions, curse, inspiration, level up, milestone, xp, experience, deeds, portrait, group portrait, awareness, approval
 ---
 
 Use the Party Tracker to keep an eye on your players' characters at the table: who is hurt, who is poisoned, who has the best passive Perception, and who is ready to level up. It is your roster of player characters and companions, with the running HP, conditions and passive-skill numbers you need between and during sessions. Find it under **Campaign → Party** in the sidebar. It is hidden in a Generic campaign, which has no characters.
@@ -33,6 +33,21 @@ The Party page has two layouts, switched with the **List view** / **Grid view** 
 - **Compact rows** show one line per hero, so the whole party fits on screen: hit points, **−** (damage), **+** (heal), **Temp**, AC, passive Perception (**PP**) and conditions. **−** and **+** change one point, or the amount you typed. A hero at 0 HP shows their death saves under the row. This is what you get while a session runs.
 
 Each choice is remembered on its own: changing the layout during a session leaves your preparation layout as it was. Companions, the shared journal, inspiration and location are shown on the cards.
+
+## Rests and experience for the whole party
+
+The buttons above the roster (and on the Dashboard while a session runs) act on several heroes at once. Each opens a list of heroes: the ones you picked with **Select**, or everyone.
+
+- **Long rest** applies straight away to every ticked hero, exactly as if they had slept from their own sheet. Under the **Slow Natural Healing** rule it is called instead, because the hero has hit dice to spend.
+- **Short rest** calls it: each hero's sheet says so and they spend their own hit dice. **Take it now, no dice** skips that and applies the rest at once.
+- While a call is open you see who is still waiting. **Take it for them** rests that hero yourself, hit dice included, and **Cancel** withdraws the call. Use these for a hero with no player, or one whose player is away.
+- **Award XP** (only with the Experience Points rule) gives the number to **Each** ticked hero, or **Split** between them.
+
+If a rest fails for someone, the message says whether to try again (nothing happened) or to set their hit points on the sheet (the rest was taken). Dead heroes are not rested.
+
+## Acting on several heroes
+
+Press **Select** above the roster, tick the heroes, and type an amount to **Damage** or **Heal** them together. With an amount typed you can mark who saved, and they take half. You can also add one condition to all of them. Critical hits and resistances are not worked out here; change those one hero at a time. **Done** leaves the selection.
 
 ## Tracking HP and conditions
 
@@ -68,7 +83,7 @@ When the count is reached the milestone shows **reached**, the **party level** r
 
 **You hand out levels.** Open **Level up** at the top of the page, or the **Level up** card on your dashboard: **Give a level** to one character, **Bring to level** for one that is behind, or **Level up everyone**. Each character's line says what state it is in: a level to spend, a level earned by experience, or below the party's level. The player then spends it through **Level up** on their own sheet, choosing what it gives. **Take back** removes a level that is not spent yet; a spent one stays.
 
-With the **Experience Points** rule on instead, there is no Levels card: when you end a fight the party won, the XP of the foes brought down is shared equally among the characters who were in it, and the table hears it in chat. A quest with a **Worth** set pays it by itself the first time it is completed, shared the same way. Use **Award** at the top of the roster only for XP nothing else gives: a quest with no Worth, a clever escape, good roleplay. Passing a threshold does not level a character by itself: **Level up** shows who has earned a level, and you give it.
+With the **Experience Points** rule on instead, there is no Levels card: when you end a fight the party won, the XP of the foes brought down is shared equally among the characters who were in it, and the table hears it in chat. A quest with a **Worth** set pays it by itself the first time it is completed, shared the same way. Use **Award XP** above the roster only for XP nothing else gives: a quest with no Worth, a clever escape, good roleplay. Passing a threshold does not level a character by itself: **Level up** shows who has earned a level, and you give it.
 
 **Deeds** are separate: what the party has earned along the way, such as renown, a title or a promise. A quest's **Deed** payoff adds one, or you add one by hand.
 
