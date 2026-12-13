@@ -74,10 +74,12 @@ async function resume(paused: Extract<FightCardState, { kind: "paused" }>) {
   if (busy.value) return;
   busy.value = true;
   try {
-    if (paused.confirm !== null && !(await confirm(paused.confirm, { title: "Switch the live fight?", confirmLabel: "Pause and resume", danger: false }))) return;
-    // With no session open nothing can be shared, so there is no live flag to move: the fight just opens.
+    // With no session open nothing can be shared (the same rule `start` follows: no session is a private run), so there is no live flag
+    // to move: the fight just opens, and nothing else is paused, so nothing is asked either.
     const sessionId = session.value?.id;
-    if (paused.makesLive && sessionId !== undefined) {
+    const movesTheLiveFlag = paused.makesLive && sessionId !== undefined;
+    if (movesTheLiveFlag && paused.confirm !== null && !(await confirm(paused.confirm, { title: "Switch the live fight?", confirmLabel: "Pause and resume", danger: false }))) return;
+    if (movesTheLiveFlag) {
       try {
         await sendAlone(props.encounterId, { type: "make_live", sessionId });
       } catch (cause) {

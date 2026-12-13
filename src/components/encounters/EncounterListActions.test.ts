@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import EncounterListActions from "./EncounterListActions.vue";
+import { FightRequestError } from "@/lib/encounters/fightWire";
 
 const h = vi.hoisted(() => ({
   answer: true,
@@ -10,6 +11,8 @@ const h = vi.hoisted(() => ({
   sent: [] as Array<{ id: string; command: unknown }>,
   order: [] as string[],
   sendFails: false,
+  sendError: null as Error | null,
+  toasts: [] as string[],
   sessionId: "sess-1" as string | null,
 }));
 
@@ -22,10 +25,13 @@ vi.mock("@/composables/useConfirm", () => ({
     },
   }),
 }));
-vi.mock("@/lib/encounters/fightWire", () => ({
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: (m: string) => h.toasts.push(m) }) }));
+vi.mock("@/lib/encounters/fightWire", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/encounters/fightWire")>()),
   sendAlone: async (id: string, command: unknown) => {
     h.order.push("send");
     h.sent.push({ id, command });
+    if (h.sendError) throw h.sendError;
     if (h.sendFails) throw new Error("refused");
     return {};
   },
@@ -41,6 +47,8 @@ beforeEach(() => {
   h.sent.length = 0;
   h.order.length = 0;
   h.sendFails = false;
+  h.sendError = null;
+  h.toasts.length = 0;
   h.sessionId = "sess-1";
 });
 
@@ -100,6 +108,28 @@ describe("EncounterListActions", () => {
     const { find, router } = await actions({ otherLiveName: "Ford" });
     await find("Resume")!.trigger("click");
     await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/");
+  });
+
+  // Bug caught: telling the DM "Pause X and resume this one?" when no session is open, so make_live never runs, X stays live and
+  // the DM was told otherwise. With no session nothing can be shared, so the fight just opens and nothing is asked.
+  it("fails if resuming with no open session asks to pause another fight or sends make_live", async () => {
+    h.sessionId = null;
+    const { find, router } = await actions({ otherLiveName: "Ambush at the ford" });
+    await find("Resume")!.trigger("click");
+    await flushPromises();
+    expect(h.asked).toEqual([]);
+    expect(h.sent).toEqual([]);
+    expect(router.currentRoute.value.fullPath).toBe("/encounters/enc-b/run");
+  });
+
+  // Bug caught: two fights going live at once reaching the DM as a generic failure, and the runner opening anyway.
+  it("fails if the server's 'another fight just went live' is not toasted in its own words and the runner still opens", async () => {
+    h.sendError = new FightRequestError("Another fight just went live. Reload and try again.", 409);
+    const { find, router } = await actions({ otherLiveName: "Ford" });
+    await find("Resume")!.trigger("click");
+    await flushPromises();
+    expect(h.toasts).toEqual(["Another fight just went live. Reload and try again."]);
     expect(router.currentRoute.value.fullPath).toBe("/");
   });
 

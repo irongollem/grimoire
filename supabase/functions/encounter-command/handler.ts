@@ -60,6 +60,16 @@ import {
 } from "./resolve.ts";
 
 export { FightCommandError };
+
+/**
+ * What a failed `encounter_state` save becomes. Two fights going live at the same moment each pass the trigger that stops the other
+ * (neither sees the other's uncommitted row), and the second commit meets the one-live index (`encounter_state_one_live`, unique violation
+ * 23505): that is a 409 the DM can act on, not a 500.
+ */
+export function fightSaveError(error: { code?: string; message: string }): Error {
+  if (error.code === "23505") return new FightCommandError(409, "Another fight just went live. Reload and try again.");
+  return new Error(`encounter_state update: ${error.message}`);
+}
 export type { TakeTurnCommand };
 export type { AnswerReactionCommand, PendingReaction };
 export type { OwedWrites };

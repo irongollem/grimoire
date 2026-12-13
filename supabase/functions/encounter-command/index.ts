@@ -31,6 +31,7 @@ import { idClock } from "../../../src/rules/fight/fightSpawn.ts";
 import { TABLE_RULE_KEYS, tableRulesOf } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import {
   FightCommandError,
+  fightSaveError,
   MAX_BODY_CHARACTERS,
   runBatch,
   validateRequest,
@@ -156,7 +157,7 @@ serve(withCors(async (req: Request) => {
           .eq("id", rowId)
           .eq("version", expectedVersion)
           .select("version");
-        if (error) throw new Error(`encounter_state update: ${error.message}`);
+        if (error) throw fightSaveError(error);
         return data.length > 0 ? { version: data[0].version as number } : null;
       },
       async clearOwedWrites(rowId, batchId) {

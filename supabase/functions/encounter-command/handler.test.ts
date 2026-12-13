@@ -32,6 +32,7 @@ import {
   ALL_RESOLVING_COMMANDS_LISTED,
   APPLIED_IDS_KEPT,
   FightCommandError,
+  fightSaveError,
   runBatch,
   validateRequest,
   type BatchDeps,
@@ -847,6 +848,21 @@ describe("fight lifecycle", () => {
     const h = harness(unbegun(), { sessions: ["sess-1"] });
     await expect(runBatch(batch("s1", { type: "start", sessionId: "sess-ended", surprised: [] }), h.deps)).rejects.toMatchObject({ status: 400 });
     expect(h.saves).toBe(0);
+  });
+
+  describe("fightSaveError", () => {
+    // Bug caught: two fights going live at the same moment answering 500 "duplicate key" instead of a 409 the DM can act on.
+    it("fails if a unique violation on the live index is not a 409 in plain words", () => {
+      const error = fightSaveError({ code: "23505", message: 'duplicate key value violates unique constraint "encounter_state_one_live"' });
+      expect(error).toBeInstanceOf(FightCommandError);
+      expect(error).toMatchObject({ status: 409, message: "Another fight just went live. Reload and try again." });
+    });
+
+    it("keeps every other save failure an ordinary error", () => {
+      const error = fightSaveError({ code: "42501", message: "permission denied" });
+      expect(error).not.toBeInstanceOf(FightCommandError);
+      expect(error.message).toBe("encounter_state update: permission denied");
+    });
   });
 
   describe("make_live", () => {
