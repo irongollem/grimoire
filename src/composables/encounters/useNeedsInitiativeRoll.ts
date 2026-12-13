@@ -4,7 +4,7 @@ import type { RunCombatant } from "@/types/encounter.types";
 /**
  * The same question PlayerEncounterPanel asks before it shows its "Roll for
  * initiative" card: the player has a combatant in the live encounter and that
- * combatant has no initiative yet. The header and the go-live toast use it to
+ * combatant has no initiative yet. The header and the toast for a fight that has started use it to
  * point a phone player at /play/encounter, where the card lives.
  */
 export function needsInitiativeRoll(

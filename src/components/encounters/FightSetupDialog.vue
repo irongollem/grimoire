@@ -1,9 +1,9 @@
 <template>
   <!-- A fixed height: the creature list opens and shuts in flow, and a panel that shrank with it would move Start fight
        away from under the pointer before the click landed. -->
-  <AppModal :open="open" size="lg" panel-class="h-[85dvh]" @close="emit('close')">
-    <ModalHeader title="Who's in this fight?" :subtitle="shown?.name" closeable @close="emit('close')" />
-    <FightSetupBody v-if="shown" :key="shown.id" :encounter="shown" @done="emit('close')" />
+  <AppModal :open="open" size="lg" panel-class="h-[85dvh]" @close="close">
+    <ModalHeader title="Who's in this fight?" :subtitle="shown?.name" closeable @close="close" />
+    <FightSetupBody v-if="shown" ref="body" :key="shown.id" :encounter="shown" @done="close" />
     <p v-else-if="isError" class="p-5 text-body text-destructive" role="alert">Couldn't load this fight. Close and try again.</p>
     <div v-else class="p-5"><ListSkeleton variant="rows" /></div>
   </AppModal>
@@ -21,12 +21,14 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import FightSetupBody from "@/components/encounters/FightSetupBody.vue";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
-import { useEncounter } from "@/composables/encounters/useEncounters";
+import { useDeleteEncounter, useEncounter } from "@/composables/encounters/useEncounters";
 import { useCampaignStore } from "@/stores/campaign";
 
-const { encounterId } = defineProps<{
+const { encounterId, discardIfEmpty = false } = defineProps<{
   /** The fight to set up; null while closed. */
   encounterId: string | null;
+  /** The fight was made for this dialog: closed with no creatures picked, it is deleted again. */
+  discardIfEmpty?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -68,4 +70,17 @@ const shown = computed(() => {
   const loaded = encounter.value;
   return loaded && loaded.id === lastId.value && (setupId.value === loaded.id || !encounterId) ? loaded : null;
 });
+
+const { mutateAsync: remove } = useDeleteEncounter();
+const body = ref<InstanceType<typeof FightSetupBody> | null>(null);
+
+async function close() {
+  const id = shown.value?.id;
+  const setup = body.value;
+  const discard = discardIfEmpty && id !== undefined && setup?.empty === true;
+  // An autosave still to be written would otherwise land on a row already deleted.
+  if (discard) await setup.flush();
+  emit("close");
+  if (discard) await remove(id);
+}
 </script>

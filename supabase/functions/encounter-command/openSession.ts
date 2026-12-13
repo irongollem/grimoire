@@ -19,3 +19,8 @@ export async function isOpenCampaignSession(admin: SupabaseClient, campaignId: s
   if (error) throw new Error(`campaign_sessions: ${error.message}`);
   return data !== null;
 }
+
+/** The session question as the fight's handler asks it, bound to the campaign the caller was authorised for. */
+export function sessionDeps(admin: SupabaseClient, campaignId: string) {
+  return { isOpenCampaignSession: (sessionId: string) => isOpenCampaignSession(admin, campaignId, sessionId) };
+}

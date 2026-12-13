@@ -207,13 +207,15 @@ async function announceSessionStart(campaignId: string, message = "⚔️ The se
 }
 
 /**
- * Make sure a session is running, and say whether this call is what started it.
+ * Make sure a session is running, and say whether this call is what started it. The log is read first when
+ * this tab knows of none: a second tab, or a first read still in flight, would otherwise announce the open
+ * session the RPC hands back as a new one.
  *
- * A DM who hits **Run** on an encounter is unambiguously at the table, so
- * requiring them to have started a session first would be pure bookkeeping —
- * exactly the kind that makes people resent a modal app. Going live starts the
- * session instead, and the caller reports it rather than letting the change
- * happen silently.
+ * A DM who starts a fight is unambiguously at the table, so requiring them to
+ * have started a session first would be pure bookkeeping — exactly the kind that
+ * makes people resent a modal app. Starting the fight starts the session
+ * instead (the sheet says so), and the caller reports it rather than letting the
+ * change happen silently.
  *
  * `options` is what "Start session" would propose (`useSessionStartTarget().options`), so an implicit start
  * starts the scheduled row instead of adding an unnumbered session beside it. Throws when the start fails:
@@ -227,14 +229,15 @@ export async function ensureCampaignSession(
   campaignId: string,
   options: Omit<StartSessionOptions, "continueId"> = {},
 ): Promise<{ id: string; started: boolean }> {
-  if (session.value && isOpen(session.value) && session.value.campaign_id === campaignId) {
-    return { id: session.value.id, started: false };
-  }
+  const known = () => (session.value && isOpen(session.value) && session.value.campaign_id === campaignId ? session.value : null);
+  if (!known()) await fetchSession(campaignId);
+  const open = known();
+  if (open) return { id: open.id, started: false };
   const { data, error } = await startSessionRpc(campaignId, options);
   if (error) throw error;
   const row = data as CampaignSession;
   adopt(row);
-  // Going live on an encounter starts the session, so the table hears about it
+  // Starting a fight starts the session, so the table hears about it
   // the same way it would have from the chrome control.
   void announceSessionStart(campaignId);
   return { id: row.id, started: true };

@@ -58,7 +58,7 @@ export type CombatantDef = {
  * - `lair_owner_def_id`: references a `CombatantDef.id` in `combatants[]`.
  *   Null means no owner chosen yet.
  * - `audio_theme`: theme label requested from the soundboard when this
- *   encounter goes live, matched against music playlists tagged with it. Null
+ *   fight is on the runner, matched against music playlists tagged with it. Null
  *   leaves audio alone.
  *
  * What the columns mean beyond their type:

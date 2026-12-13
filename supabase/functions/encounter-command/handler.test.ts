@@ -804,6 +804,13 @@ describe("fight lifecycle", () => {
     ],
   });
 
+  // Bug caught: the events that fire as combat begins are worked out, saved as fired, and never carried out.
+  it("fails if start does not perform what combat beginning sets off", async () => {
+    const h = harness(unbegun(), { events: [broadcastEvent("r1", { type: "round_start", round: 1 }, "Steel is drawn.")] });
+    await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: [] }), h.deps);
+    expect(h.broadcasts).toEqual(["Steel is drawn."]);
+  });
+
   it("fails if start does not mark the surprised, begin combat and share the fight in one save", async () => {
     const h = harness(unbegun());
     h.others = { "enc-other": true, "enc-idle": false };

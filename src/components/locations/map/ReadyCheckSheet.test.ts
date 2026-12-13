@@ -72,6 +72,8 @@ describe("ReadyCheckSheet", () => {
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ location_id: "site-1", is_finished: false }));
     expect(settingUp()).toBe("enc-new");
     expect(mocks.push).not.toHaveBeenCalled();
+    // The dialog deletes an empty fight made here; one the DM chose must never be flagged.
+    expect(wrapper.findComponent({ name: "FightSetupDialog" }).props("discardIfEmpty")).toBe(true);
   });
 
   it("a fight already staged here is set up, not duplicated", async () => {
@@ -83,6 +85,8 @@ describe("ReadyCheckSheet", () => {
     expect(mocks.create).not.toHaveBeenCalled();
     expect(settingUp()).toBe("enc-1");
     expect(mocks.push).not.toHaveBeenCalled();
+    // The dialog deletes an empty fight made here; one the DM chose must never be flagged.
+    expect(wrapper.findComponent({ name: "FightSetupDialog" }).props("discardIfEmpty")).toBe(false);
   });
 
   it("a finished fight or one elsewhere is not offered", () => {

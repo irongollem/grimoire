@@ -531,7 +531,7 @@ function startEncounterResizeTouch(e: TouchEvent) {
   document.addEventListener("touchend", onEnd);
 }
 
-// Auto-open the encounter panel when an encounter goes live.
+// Auto-open the encounter panel when a fight reaches the players.
 // On the initial page load (oldVals undefined/falsy) just open the panel silently.
 // Mid-session transitions also show the toast so the player is notified.
 watch([runningLoaded, anyRunning], ([loaded, isRunning], oldVals) => {

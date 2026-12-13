@@ -50,6 +50,7 @@
  * The inside of `FightSetupDialog`: the builder's creature list and picker over one saved encounter, which saves
  * itself. Mounted per encounter, since the editor takes its record at setup.
  */
+import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
@@ -72,4 +73,10 @@ const {
   party, partyLoading, rosterReady, fieldableCompanions, npcs, pickableMonsters, monsters, excludedMonsterIds,
   toggleHideMonster, togglePartyMember, toggleCompanion, setMemberFaction, difficulty,
 } = useEncounterRoster(form, { fillParty: blank });
+
+defineExpose({
+  /** No creatures; the party is filled in by itself, so it does not count. */
+  empty: computed(() => form.combatants.length === 0),
+  flush: () => autosave?.saveNow(),
+});
 </script>

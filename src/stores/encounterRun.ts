@@ -523,11 +523,6 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     if (!kept) endConcentration(check.instanceId);
   }
 
-  /** Removes a combatant from the roster entirely. */
-  function removeCombatant(instanceId: string) {
-    dispatch({ type: "remove_combatant", instanceId });
-  }
-
   function fireEvent(eventId: string) {
     dispatch({ type: "fire_event", eventId });
   }
@@ -732,7 +727,6 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     addNpc,
     adoptStatBlocks,
     join,
-    removeCombatant,
     fireEvent,
     addGeneratedEvent,
     checkEvents,

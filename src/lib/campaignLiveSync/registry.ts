@@ -440,7 +440,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // projection — refresh both, or a shop stocked mid-session lists "Unknown item".
   ["store_items", ["store-items", "items", CONNECTIONS_KEY]],
   // A fight's session label feeds the session log's facts and learned moments.
-  // A fight going live or ending changes which prepared encounters the Explore screen may offer (#1133).
+  // A fight starting or ending changes which prepared encounters the Explore screen may offer (#1133).
   ["encounter_state", ["session-facts", "session-learned", "prepared-encounters"]],
   // A shared handout (#970). Documents ring instead of subscribing: they are
   // large, most are DM-only drafts, and the editor autosaves, so the trigger

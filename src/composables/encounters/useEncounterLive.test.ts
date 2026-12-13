@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, nextTick, ref, watch } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
-import type { EncounterState, RunCombatant } from "@/types/encounter.types";
+import type { RunCombatant } from "@/types/encounter.types";
 
 const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
@@ -120,24 +120,13 @@ describe("useEncounterLive loading", () => {
   it("clears state when the id goes away, rather than showing a stale one as running", async () => {
     fake.seed("encounter_state", [stateRow("encounter-1")]);
     const id = ref<string | null>("encounter-1");
-    const { isLive } = useEncounterLive(() => id.value);
+    useEncounterLive(() => id.value);
     await flushPromises();
-    expect(isLive.value).toBe(true);
+    expect(liveState.value?.encounter_id).toBe("encounter-1");
 
     id.value = null;
     await flushPromises();
     expect(liveState.value).toBeNull();
-    expect(isLive.value).toBe(false);
-  });
-
-  it("is not live when the row on screen belongs to another encounter or has ended", async () => {
-    fake.seed("encounter_state", [stateRow("encounter-1", { is_running: false })]);
-    const ended = useEncounterLive(() => "encounter-1");
-    await flushPromises();
-    expect(ended.isLive.value).toBe(false);
-
-    liveState.value = stateRow("encounter-2") as unknown as EncounterState;
-    expect(ended.isLive.value).toBe(false);
   });
 });
 

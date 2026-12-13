@@ -40,7 +40,7 @@
           />
         </div>
       </header>
-      <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
+      <FightSetupDialog :encounter-id="setupFightId" discard-if-empty @close="setupFightId = null" />
     </template>
 
     <template #left>

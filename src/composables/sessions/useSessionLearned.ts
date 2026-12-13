@@ -169,7 +169,7 @@ interface CombatDbRow {
   encounters: unknown;
 }
 
-/** Combat is filed by the runner when it goes live, and is not moved from here. */
+/** Combat is filed under the session its fight was started in, and is not moved from here. */
 async function fetchCombat(campaignId: string, sessionId: string): Promise<CombatRow[]> {
   const { data, error } = await supabase
     .from("encounter_state")

@@ -80,11 +80,11 @@ describe("BattleMapVeil", () => {
   });
 
   // Bug caught: a breathing veil on a map column of no width re-laid a 0-wide canvas, and drawImage threw.
-  it("paints nothing on a host of no width, and draws again once it has one", async () => {
-    const w = mount(BattleMapVeil, { props: { ...props, hostW: 0, live: snapshot({ lights: [torch] }) } });
+  it.each([["width", { hostW: 0 }], ["height", { hostH: 0 }]])("paints nothing on a host of no %s, and draws again once it has one", async (_side, empty) => {
+    const w = mount(BattleMapVeil, { props: { ...props, ...empty, live: snapshot({ lights: [torch] }) } });
     expect(ctx.drawImage).not.toHaveBeenCalled();
     expect(frames).toHaveLength(0);
-    await w.setProps({ hostW: 400 });
+    await w.setProps({ hostW: 400, hostH: 300 });
     expect(ctx.drawImage).toHaveBeenCalled();
   });
 

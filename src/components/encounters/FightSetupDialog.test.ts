@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FightSetupDialog from "./FightSetupDialog.vue";
 import StartFightButton from "./StartFightButton.vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Encounter } from "@/types/encounter.types";
 
@@ -12,6 +13,7 @@ const h = await vi.hoisted(async () => {
   return {
     push: vi.fn(),
     update: vi.fn(),
+    remove: vi.fn(),
     underway: false,
     runningLoaded: vueRef(true),
     encounter: vueRef<unknown>(undefined),
@@ -28,6 +30,7 @@ vi.mock("@/composables/encounters/useEncounters", () => ({
   useEncounter: () => ({ data: h.encounter, isError: ref(false) }),
   useCreateEncounter: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
   useUpdateEncounter: () => ({ mutateAsync: h.update, isPending: ref(false) }),
+  useDeleteEncounter: () => ({ mutateAsync: h.remove }),
 }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => none() }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: ref(new Map()) }) }));
@@ -47,10 +50,10 @@ const stored = (patch: Partial<Encounter> = {}) => ({
 }) as unknown as Encounter;
 
 let wrapper: VueWrapper;
-async function open(patch: Partial<Encounter> = {}) {
+async function open(patch: Partial<Encounter> = {}, madeForThis = false) {
   h.encounter.value = stored(patch);
   wrapper = mount(FightSetupDialog, {
-    props: { encounterId: "e1" },
+    props: { encounterId: "e1", discardIfEmpty: madeForThis },
     global: {
       stubs: {
         AppModal: { props: ["open"], template: "<div v-if='open'><slot /></div>" },
@@ -125,5 +128,32 @@ describe("FightSetupDialog", () => {
     h.party.value = undefined;
     await open();
     expect(startFight().exists()).toBe(false);
+  });
+
+  const close = async () => {
+    await wrapper.findAllComponents(AppButton).find((b) => b.props("label") === "Done")!.trigger("click");
+    await flushPromises();
+  };
+  const goblin = { def_id: "d1", monster_id: "goblin", quantity: 1, faction_id: "enemy" };
+
+  // "Start a fight" makes the encounter before the picker opens; left behind it reads "… fight is set here" and counts
+  // against the plan's limit.
+  it("deletes a fight made for this dialog when it is closed with no creatures", async () => {
+    await open({}, true);
+    await close();
+    expect(h.remove).toHaveBeenCalledWith("e1");
+    expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
+  it("keeps a new fight that has creatures", async () => {
+    await open({ combatants: [goblin] as unknown as Encounter["combatants"] }, true);
+    await close();
+    expect(h.remove).not.toHaveBeenCalled();
+  });
+
+  it("keeps an empty fight the DM had made before", async () => {
+    await open();
+    await close();
+    expect(h.remove).not.toHaveBeenCalled();
   });
 });

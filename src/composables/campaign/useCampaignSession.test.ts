@@ -185,6 +185,14 @@ describe("ensureCampaignSession", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  // A second tab, or a start before the first read landed: the RPC answers with the open session, unchanged.
+  it("announces nothing for an open session this tab had not read yet", async () => {
+    openRow = row({ id: "s15" });
+    answerRpcs({ start_campaign_session: row({ id: "s15" }) });
+    expect(await ensureCampaignSession("campaign-1")).toEqual({ id: "s15", started: false });
+    expect(announce).not.toHaveBeenCalled();
+  });
+
   it("starts a session when none is open, and says it did", async () => {
     answerRpcs({ start_campaign_session: row({ id: "new" }) });
     expect(await ensureCampaignSession("campaign-1")).toEqual({ id: "new", started: true });

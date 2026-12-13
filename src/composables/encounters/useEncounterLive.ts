@@ -122,7 +122,7 @@ const liveStateLoaded = ref(false);
 let stopPlayerRings: (() => void) | null = null;
 
 // ── DM writes ──────────────────────────────────────────────────────────────────
-// The fight itself (roster, turn, fired events, going live, ending) is never written from here: the
+// The fight itself (roster, turn, fired events, starting, ending) is never written from here: the
 // runner sends commands to the server, which saves the row (`useFightCommands`, #1201). What is left
 // are the two writes that are not commands:
 //   - token positions, written one combatant at a time by `update_combatant_position` from any
@@ -280,8 +280,6 @@ export function useEncounterLive(
 ) {
   const campaign = useCampaignStore();
 
-  const isLive = computed(() => liveState.value?.encounter_id === toValue(encounterId) && liveState.value?.is_running === true);
-
   /**
    * The battle map's own state, debounced: only the columns given are written, and
    * patches inside one burst merge, so one burst of pushes is one write.
@@ -385,7 +383,7 @@ export function useEncounterLive(
     mapPush.flush();
   });
 
-  return { isLive, liveState, liveStateLoaded, scheduleMapPush, moveToken };
+  return { liveState, liveStateLoaded, scheduleMapPush, moveToken };
 }
 
 /** Reads the followed row again now (after the DM's own lifecycle command), without waiting for its ring. A no-op when nothing follows it. */

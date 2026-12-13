@@ -89,7 +89,7 @@
       </div>
     </Transition>
   </Teleport>
-  <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
+  <FightSetupDialog :encounter-id="setupFightId" :discard-if-empty="madeFight" @close="setupFightId = null" />
 </template>
 
 <script setup lang="ts">
@@ -157,6 +157,8 @@ const NEW_ENCOUNTER = "new";
 const router = useRouter();
 const { startFightAt, starting } = useStartFight();
 const setupFightId = ref<string | null>(null);
+/** The fight being set up was made here, not chosen. */
+const madeFight = ref(false);
 const zIndex = useModalStack(() => open.value);
 
 // Teleported to body, so Tab is kept inside by hand, focus moves in on open and goes back to what opened it on close.
@@ -232,7 +234,9 @@ function onFix(action: ReadyFixAction): void {
 async function start(): Promise<void> {
   if (choice.value === "explore") return void router.push(`/locations/${siteId}/explore`);
   if (choice.value === "show") return void router.push(`/locations/${siteId}/table`);
-  setupFightId.value = chosenEncounter.value?.id ?? (await startFightAt(siteId, `${siteName} fight`));
+  const chosen = chosenEncounter.value?.id;
+  madeFight.value = !chosen;
+  setupFightId.value = chosen ?? (await startFightAt(siteId, `${siteName} fight`));
 }
 </script>
 
