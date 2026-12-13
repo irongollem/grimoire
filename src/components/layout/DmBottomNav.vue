@@ -245,32 +245,4 @@ function onCreate() {
 .dm-nav-dice :deep(.dice-trigger svg) {
   @apply h-6 w-6;
 }
-/* The roller's foldout defaults to an absolute, right-anchored w-72 panel.
-   Anchored to the centered FAB that runs off-screen on a phone, so dock it as a
-   full-width foldout above the bar instead (matching the More sheet's feel).
-   This block applies whenever the bar is showing (barnav — touch devices and
-   narrow windows), not just on phones; the media query below narrows it back
-   down for tablet-width barnav viewports. */
-.dm-nav-dice :deep(.dice-panel) {
-  position: fixed;
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  top: auto;
-  width: auto;
-  margin: 0;
-  max-height: calc(100dvh - 9rem);
-  overflow-y: auto;
-}
-
-/* A full-bleed foldout is right on a phone but wrong on a 1366px tablet —
-   center a fixed-width panel above the FAB instead. */
-@media (width >= 48rem) {
-  .dm-nav-dice :deep(.dice-panel) {
-    left: 50%;
-    right: auto;
-    width: 24rem;
-    transform: translateX(-50%);
-  }
-}
 </style>
