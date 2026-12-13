@@ -6,3 +6,14 @@ export function sessionNoteRoute(sessionId: string, options: { chronicler?: bool
   if (options.chronicler) query.chronicler = "1";
   return { path: "/notes/new", query };
 }
+
+/**
+ * Where "End session with recap" lands. A session that already has a note opens
+ * that note: the new-note route would start a second one. `noteId` is undefined
+ * when the notes could not be read, so the session's own page is the safe answer.
+ */
+export function sessionRecapRoute(sessionId: string, noteId: string | null | undefined): RouteLocationRaw {
+  if (noteId === undefined) return { path: `/sessions/${sessionId}` };
+  if (noteId === null) return sessionNoteRoute(sessionId, { chronicler: true });
+  return { path: `/notes/${noteId}`, query: { edit: "true" } };
+}

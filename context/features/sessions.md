@@ -75,6 +75,14 @@ The prefill is recomputed on each open, so a number set last week never outlives
 
 **Stale** — `StaleSessionPrompt` asks once per app load past six hours, and ends through `useSessionActions`, so a wrong answer has the same **Undo**. An alertdialog, because a toast that times out defaults to "keep broadcasting"; once per load rather than on a timer, because a dialog that fires at 3am is waiting on top of the app in the morning.
 
+## The live session sheet (#1437 t9)
+
+The running chip is a button: it opens `SessionSheet` (`src/components/sessions/live/`), an `AppModal` sheet loaded on the first tap (the note editor must stay out of the DM's cold load). On a phone's top bar the chip is only the dot and the clock, so the sheet is where a session is ended there; at other sizes the chip keeps its ✕.
+
+- **Quick note** writes the session's own note, the `notes` row with `session_id`, created on first input through `newSessionNote` (`lib/sessions/sessionNoteDraft.ts`, shared with `useAppendSessionLine`). A legacy HTML note gets **Open the note** instead of an editor. When the note is already open in the editor behind the sheet, a line says so and there is no second editor.
+- **Who is here** (`WhoIsHereList` + `useWhoIsHereRows`, shared with the fight runner) and **Scene music** (names only, with a link to the soundboard).
+- **End session with recap** ends through `useSessionActions().endSession` and, only if that succeeded, opens `sessionRecapRoute`: the session's note in the editor when it has one, else the new-note route with `?chronicler=1`, which `NoteEditor` answers by opening the Chronicler's card once a provider is ready (as does **Draft with the Chronicler** on the session page).
+
 ## The live rail
 
 `SessionRail` is one region for everything running, replacing three pills that had grown separately in `AppSidebar`'s brand row (dice roller, AI spinner, encounter `Live` pill) plus the soundboard's count badge in the top bar.

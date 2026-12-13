@@ -337,7 +337,7 @@ The runner is a full-screen layout at `/encounters/:id/run`. It loads from the P
 - `RunnerDmTools.vue` — events + traps sidebar
 - `RunnerBossMechanics.vue` — surprise panel, lair actions, legendary actions
 - `RunnerSpawnPanel.vue` — mid-encounter spawn form
-- `RunnerWhoIsHere.vue` with `lib/encounters/whoIsHere.ts` and `composables/party/useHeroPresence.ts`: who is at the table, in all three headers (see "Header" below)
+- `RunnerWhoIsHere.vue` with `lib/encounters/whoIsHere.ts`, `composables/party/useWhoIsHereRows.ts` (over `useHeroPresence.ts`) and `components/party/WhoIsHereList.vue`, both shared with the live session sheet: who is at the table, in all three headers (see "Header" below)
 - `FightSetupDialog.vue` + `FightSetupBody.vue`: pick who is in a fight over the page it is started from (see "Start fight" below)
 - `StartFightButton.vue` + `StartFightSheet.vue` with `lib/encounters/startFight.ts`: the one way to start a fight (see "Start fight" below)
 - Phone only: `RunnerPhoneHeader.vue`, `RunnerTurnBar.vue`, `RunnerToolsSheet.vue`, `RunnerCombatantSheet.vue` (see "The runner on a phone" below)

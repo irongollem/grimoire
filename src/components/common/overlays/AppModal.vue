@@ -11,7 +11,7 @@
       <div
         v-if="open"
         :class="cn('fixed inset-0 flex justify-center', ALIGN[align].container)"
-        :style="{ zIndex: zIndex ?? undefined, right: 'var(--dock-right, 0px)' }"
+        :style="[{ zIndex: zIndex ?? undefined, right: 'var(--dock-right, 0px)' }, align === 'sheet' ? keyboard.sheetStyle.value : undefined]"
         @mousedown.self="onBackdropClick"
       >
         <!--
@@ -71,6 +71,7 @@
  */
 import { computed, effectScope, ref, watch } from "vue";
 import { useHotkeys } from "@/composables/useHotkeys";
+import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
 import { cn } from "@/lib/utils";
 import { takeModalOrigin } from "@/lib/modalOrigin";
 import { canAnimate, originTransform, REST_TRANSFORM, whenSettled } from "@/lib/motion";
@@ -197,6 +198,9 @@ const emit = defineEmits<{
 }>();
 
 const panelRef = ref<HTMLElement | null>(null);
+
+/** A sheet with a text box stays above a phone's on-screen keyboard. */
+const keyboard = useKeyboardSheet();
 
 /**
  * A `ModalHeader` in the slot registers its heading and subtitle ids here, so a

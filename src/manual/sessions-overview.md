@@ -48,9 +48,20 @@ The four things the start dialog lists for you:
 - **Quests open on the beat the party is standing on**, in the drawer beside the flow, instead of on the quest as a whole.
 - **The bottom bar reshuffles** on touch devices: table-side sections come first, and the centre button becomes the dice roller instead of ＋.
 
+## While the session is running
+
+Tap the **Session live** pill to open the session sheet:
+
+- **Quick note**: jot something down; it saves itself into this session's note.
+- **Who is here**: each hero, their player and whether they are connected.
+- **Scene music**: what is playing, with a link to the [Soundboard](#soundboard), where you play and pause it.
+- **End session with recap**: ends the session and opens its note so you can write the recap.
+
+On a phone the pill in the top bar shows only a dot and the clock. Tap it for the sheet.
+
 ## Ending a session
 
-1. Click the **✕** at the right of the **Session live** pill (its tooltip reads **End session**).
+1. Click the **✕** at the right of the **Session live** pill (its tooltip reads **End session**), or open the sheet and tap **End session with recap**. A phone's top bar has no ✕: use the sheet, or the pill in **All sections**.
 
 Ending a session closes it in your log and nothing else: quest threads stay where the party left them, and a fight in progress stays live, so next session you open it and carry on from the same round.
 

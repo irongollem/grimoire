@@ -1,7 +1,6 @@
 import { useCreateNote, useNotes, useUpdateNote } from "@/composables/notes/useNotes";
-import { nobodyAudience } from "@/lib/reveal";
 import { appendParagraph } from "@/lib/sessions/sessionLog";
-import { sessionLabel } from "@/lib/sessions/sessionLabel";
+import { newSessionNote } from "@/lib/sessions/sessionNoteDraft";
 import type { CampaignSession } from "@/types/session.types";
 
 /**
@@ -31,22 +30,7 @@ export function useAppendSessionLine() {
     }
     const content = appendParagraph(null, text);
     if (content === null) throw new Error("The line could not be added");
-    await create.mutateAsync({
-      title: sessionLabel(session),
-      content,
-      tags: [],
-      session_id: session.id,
-      is_pinned: false,
-      ...nobodyAudience(),
-      session_start_year: null,
-      session_start_month: null,
-      session_start_day: null,
-      session_end_year: null,
-      session_end_month: null,
-      session_end_day: null,
-      session_real_date: session.played_on,
-      linked_calendar_event_id: null,
-    });
+    await create.mutateAsync(newSessionNote(session, content));
   }
 
   return { append, pending: () => create.isPending.value || update.isPending.value };

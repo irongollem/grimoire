@@ -91,7 +91,7 @@
 
 <script setup lang="ts">
 import { useTableAccess } from "@/composables/campaign/useTableAccess";
-import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   IconMore,
@@ -119,6 +119,11 @@ const { offers } = useGameSystem();
 const isDm = computed(() => auth.currentRole === "dm");
 
 const moreOpen = ref(false);
+// A link inside the sheet (the live rail, the session sheet's recap) leads away from it.
+watch(
+  () => route.path,
+  () => (moreOpen.value = false),
+);
 
 // The bar's height depends on its font and the safe area, so it is measured
 // and published as `--bar-nav-height` on <html> for the layers that sit on it
