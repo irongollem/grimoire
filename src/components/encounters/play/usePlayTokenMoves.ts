@@ -46,6 +46,11 @@ export function usePlayTokenMoves(input: {
   store: MoveTurnBook;
   selectedId: MaybeRefOrGetter<string | null>;
   groupIds: MaybeRefOrGetter<readonly string[]>;
+  /**
+   * Who a click, an arrow key or a waypoint moves when nothing is picked (the turn-taker). It never rings as selected:
+   * the ring is the DM's own pick.
+   */
+  fallbackId?: MaybeRefOrGetter<string | null>;
   /** A combatant's walking speed in feet (`useCombatantSpeeds`), or null when nothing says: the counter then shows feet only. */
   speedOf: (c: RunCombatant) => number | null;
   canEdit: Ref<boolean>;
@@ -67,6 +72,7 @@ export function usePlayTokenMoves(input: {
     const one = toValue(input.selectedId);
     return new Set(group.length > 1 ? group : one ? [one] : []);
   });
+  const actingId = () => toValue(input.selectedId) ?? (input.fallbackId ? toValue(input.fallbackId) : null);
   const placedById = (id: string) => state.placed.value.find((c) => c.instance_id === id);
   const footprintFor = (c: RunCombatant) => footprintOf(c, state.monsters.value);
 
@@ -118,7 +124,7 @@ export function usePlayTokenMoves(input: {
   // Waypoints bend the path of the next move (Shift-click); they are the lone token's, never a group's.
   const waypoints = ref<Cell[]>([]);
   function addWaypoint(at: { x: number; y: number } | null) {
-    const one = toValue(input.selectedId);
+    const one = actingId();
     const leader = one ? placedById(one) : undefined;
     if (!at || !leader || selection.value.size > 1) return;
     waypoints.value = [...waypoints.value, snapAnchor(at, footprintFor(leader))];
@@ -191,7 +197,7 @@ export function usePlayTokenMoves(input: {
 
   const preview = computed<MovePreview | null>(() => {
     if (!canEdit.value || tool.value !== "move" || toValue(input.placing)) return null;
-    const leaderId = dragPreview.value?.id ?? toValue(input.selectedId);
+    const leaderId = dragPreview.value?.id ?? actingId();
     const leader = leaderId ? placedById(leaderId) : undefined;
     if (!leader) return null;
     const target = dragPreview.value ? dragPreview.value.to : hover.value ? snapAnchor(hover.value, footprintFor(leader)) : null;
@@ -224,14 +230,14 @@ export function usePlayTokenMoves(input: {
 
   /** A click on a bare square of the map moves the selected token there. */
   function clickSquare(at: { x: number; y: number } | null) {
-    const one = toValue(input.selectedId);
+    const one = actingId();
     if (!at || !canEdit.value || tool.value !== "move" || toValue(input.placing) || !one) return;
     const leader = placedById(one);
     if (leader) commitMove(one, snapAnchor(at, footprintFor(leader)));
   }
 
   function stepSelected(dx: number, dy: number) {
-    const one = toValue(input.selectedId);
+    const one = actingId();
     const leader = one ? placedById(one) : undefined;
     if (!leader?.position || tool.value !== "move") return;
     commitMove(leader.instance_id, { x: leader.position.x + dx, y: leader.position.y + dy });

@@ -380,6 +380,7 @@ const moves = usePlayTokenMoves({
   store,
   selectedId: () => selectedId,
   groupIds: () => groupIds,
+  fallbackId: () => state.activeInstanceId.value,
   speedOf: walkingFeetOf,
   canEdit,
   tool,
@@ -420,7 +421,7 @@ const area = useAreaTool({
   shape: areaShape,
   feet: areaFeet,
   token: () => {
-    const one = selectedId;
+    const one = selectedId ?? state.activeInstanceId.value;
     const c = one ? areaCreatures.value.find((a) => a.id === one) : undefined;
     return c ? { position: c.position, footprint: c.footprint } : null;
   },

@@ -86,6 +86,12 @@ describe("PlayTurnCard", () => {
     mocks.turn.roll.mockReset();
   });
 
+  // #1437: an inline-flex portrait inside a plain span stretched the ring into an ellipse.
+  it("keeps the portrait's ring a circle", () => {
+    const { w } = setup();
+    expect(w.get("[data-testid=turn-card-portrait-ring]").classes()).toEqual(expect.arrayContaining(["aspect-square", "inline-flex", "rounded-full"]));
+  });
+
   it("names whose turn it is with their AC, hit points and conditions", () => {
     const { w } = setup({ conditions: [{ name: "Raging" }] });
     expect(w.text()).toContain("Whose turn");

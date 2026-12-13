@@ -1,6 +1,6 @@
 <template>
   <span
-    class="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-secondary text-label font-bold text-muted-foreground"
+    class="relative inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-secondary text-label font-bold text-muted-foreground"
     :class="sizeClass"
     :style="{ borderColor: ringColor }"
     aria-hidden="true"

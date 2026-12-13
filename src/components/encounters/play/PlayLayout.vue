@@ -22,18 +22,48 @@
       <RunnerPendingEvents />
     </template>
 
-    <!-- Initiative, and whoever the map has no square for. -->
+    <!-- Initiative, and whoever the map has no square for. The divider between them is the DM's to drag. -->
     <template #left>
-      <h2 class="px-3 pt-3 text-eyebrow uppercase text-muted-foreground">Initiative</h2>
-      <PlayInitiativeList :selected-id="shownId" @select="onSelect" />
-      <PlayUnplacedTray
-        :combatants="unplaced"
-        :factions="store.factions"
-        :armed-id="placingId"
-        :rooms="rooms"
-        @arm="placingId = $event"
-        @scatter="map?.scatterInRoom($event)"
-      />
+      <div ref="column" class="flex min-h-0 flex-1 flex-col">
+        <div
+          class="flex min-h-0 flex-col"
+          :class="hasTray ? 'shrink-0' : 'flex-1'"
+          :style="hasTray ? { height: `${split.height.value}px` } : undefined"
+          data-testid="play-initiative-pane"
+        >
+          <h2 class="px-3 pt-3 text-eyebrow uppercase text-muted-foreground">Initiative</h2>
+          <PlayInitiativeList :selected-id="shownId" @select="onSelect" />
+        </div>
+        <div
+          v-if="hasTray"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize the initiative list"
+          :aria-valuenow="split.height.value"
+          :aria-valuemin="split.min"
+          :aria-valuemax="Number.isFinite(split.max.value) ? split.max.value : undefined"
+          tabindex="0"
+          class="group relative z-10 flex h-3 shrink-0 cursor-row-resize items-center outline-none"
+          data-testid="play-list-divider"
+          @pointerdown="split.startDrag"
+          @dblclick="split.reset()"
+          @keydown.up.prevent="split.nudge(-1)"
+          @keydown.down.prevent="split.nudge(1)"
+        >
+          <span
+            class="h-0.5 w-full transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary"
+            :class="split.dragging.value ? 'bg-primary' : 'bg-border'"
+          ></span>
+        </div>
+        <PlayUnplacedTray
+          :combatants="unplaced"
+          :factions="store.factions"
+          :armed-id="placingId"
+          :rooms="rooms"
+          @arm="placingId = $event"
+          @scatter="map?.scatterInRoom($event)"
+        />
+      </div>
     </template>
 
     <template #map>
@@ -42,7 +72,7 @@
         :encounter-id="encounterId"
         :view="view"
         :placing-id="placingId"
-        :selected-id="shownId"
+        :selected-id="selectedTrapId === null ? selectedId : null"
         :group-ids="groupIds"
         :party-members="partyMembers"
         @select="onMapSelect"
@@ -95,6 +125,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useElementSize } from "@vueuse/core";
+import { usePlayListSplit } from "@/composables/encounters/usePlayListSplit";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import { statusOf } from "@/lib/encounters/panelFollow";
@@ -148,6 +180,12 @@ const unplaced = ref<RunCombatant[]>([]);
 const rooms = ref<{ id: string; name: string }[]>([]);
 const placingId = ref<string | null>(null);
 const map = ref<InstanceType<typeof PlayMap> | null>(null);
+
+// The divider sizes the list only while the tray has someone in it; with nobody unplaced the list has the column.
+const column = ref<HTMLElement | null>(null);
+const { height: columnHeight } = useElementSize(column);
+const split = usePlayListSplit(() => columnHeight.value);
+const hasTray = computed(() => unplaced.value.length > 0);
 
 // Nobody picked: the sheet is whose turn it is, and follows the turn. A trap in view replaces it.
 const shownId = computed(() => {

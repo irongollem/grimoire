@@ -2,7 +2,7 @@
   <div v-if="c" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="play-turn-card">
     <header class="flex items-center gap-3">
       <!-- The oxblood ring is the turn, as the bookmark edge is in the initiative column. -->
-      <span class="shrink-0 rounded-full p-0.5 ring-2" style="--tw-ring-color: var(--live-ink, var(--color-primary))">
+      <span class="inline-flex aspect-square shrink-0 items-center justify-center rounded-full p-0.5 ring-2" data-testid="turn-card-portrait-ring" style="--tw-ring-color: var(--live-ink, var(--color-primary))">
         <PlayPortrait :combatant="c" :factions="store.factions" />
       </span>
       <div class="min-w-0 flex-1">

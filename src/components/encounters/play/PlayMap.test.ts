@@ -306,7 +306,8 @@ describe("PlayMap", () => {
     expect(store.combatants[0].movement_used).toBe(20);
   });
 
-  it("a click moves nothing when no token is selected", async () => {
+  it("a click moves nothing when no token is selected and nobody has the turn", async () => {
+    s.active!.value = null;
     const w = mountMap();
     await click(w, 55, 35);
     expect(s.moveCombatant).not.toHaveBeenCalled();
@@ -347,6 +348,21 @@ describe("PlayMap", () => {
     keydown("ArrowUp");
     expect(s.moveCombatant).toHaveBeenLastCalledWith("a", { x: 1, y: 0 });
     expect(store.combatants[0].movement_used).toBe(10);
+  });
+
+  // #1437: the map is handed the DM's own pick, so with nobody picked the turn-taker is still the one the keys move.
+  it("an arrow key steps the turn-taker when nobody is picked, and Esc is still left for whoever is beneath", async () => {
+    startFight();
+    const beneath = vi.fn();
+    const scope = effectScope();
+    scope.run(() => useHotkeys([{ combo: "escape", description: "Beneath", dismiss: true, handler: beneath }]));
+    const w = mountMap();
+    keydown("ArrowRight");
+    await w.vm.$nextTick();
+    expect(s.moveCombatant).toHaveBeenCalledWith("a", { x: 2, y: 1 });
+    keydown("Escape");
+    expect(beneath).toHaveBeenCalledTimes(1);
+    scope.stop();
   });
 
   it("an arrow key typed into a field does not move the token", async () => {
