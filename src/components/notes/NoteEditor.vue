@@ -142,7 +142,7 @@
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, watchEffect } from "vue";
 import { useRecordDraft } from "@/composables/useRecordDraft";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
 import { useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
@@ -315,6 +315,17 @@ function openChroniclerWrite() {
   if (!campaignStore.isAiEnabled) return;
   openGenerator("chronicle", noteTarget());
 }
+
+// `?chronicler=1` ("Draft with the Chronicler", and a recap with no note yet) opens the card on arrival, once. The
+// provider resolves after mount, so this waits for it; setup has finished by then, so `noteTarget()` is complete.
+let chroniclerAsked = queryString("chronicler") === "1";
+onMounted(() => {
+  watchEffect(() => {
+    if (!chroniclerAsked || !showWriteChronicle.value) return;
+    chroniclerAsked = false;
+    openChroniclerWrite();
+  });
+});
 
 function onChroniclerStarted(job: { jobId: string; prompt: string; size: string }) {
   rteRef.value?.insertPendingImage(job, illustrationTarget.value);

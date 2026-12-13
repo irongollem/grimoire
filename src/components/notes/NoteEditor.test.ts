@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn() }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn(), query: {} as Record<string, string> }));
 const state = vi.hoisted(() => ({ aiEnabled: true }));
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ query: mocks.query }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/composables/useUnsavedGuard", () => ({ useUnsavedGuard: () => ({ allowLeave: vi.fn() }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: mocks.open }) }));
@@ -109,6 +109,14 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
   });
 
   // Bug caught: the AI switched off but the cards still opening from a stray trigger.
+  it("opens the chronicle card on arrival when the link asked the Chronicler to draft", async () => {
+    mocks.query = { chronicler: "1" };
+    mountEditor(null);
+    await flushPromises();
+    expect(mocks.open).toHaveBeenCalledWith("chronicle", expect.anything());
+    mocks.query = {};
+  });
+
   it("opens nothing while AI is off", async () => {
     state.aiEnabled = false;
     const wrapper = mountEditor(note());
