@@ -503,6 +503,13 @@ describe("useActionResolution condition saves (#1018)", () => {
     expect(pass).toEqual({ total: 15, success: true });
   });
 
+  // Bug caught: a made-up creature's block (#1437) is not found, so its save is left to "the player" and never rolled.
+  it("rolls a made-up creature's save from the block it carries", async () => {
+    promptRoll.mockResolvedValue(d20(15));
+    const thug = combatant("thug", { stat_block: monsterSource("x").stat_block });
+    expect(await useActionResolution().rollConditionSave({ target: thug, ability: "wis", dc: 14, label: "Paralyzed" })).toEqual({ total: 15, success: true });
+  });
+
   it("fails automatically, without a die, a paralyzed creature's Strength or Dexterity save", async () => {
     const store = useEncounterRunStore();
     store.combatants = [combatant("g", { monster_id: "m-goblin", conditions: [{ name: "Paralyzed" }] })];

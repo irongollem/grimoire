@@ -214,6 +214,7 @@ import RunnerPcPanel from "@/components/encounters/RunnerPcPanel.vue";
 import RunnerPanelHead from "@/components/encounters/RunnerPanelHead.vue";
 import RunnerVitalsLine from "@/components/encounters/RunnerVitalsLine.vue";
 import { combatantDescriptor } from "@/lib/encounters/combatantDescriptor";
+import { monsterBehind } from "@/rules/fight/madeUpCreature";
 import type { PanelFollowStatus } from "@/lib/encounters/panelFollow";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { COMPANION_TYPE_LABELS } from "@/types/companion.types";
@@ -346,10 +347,8 @@ const selectedCombatant = computed(() =>
   store.sortedCombatants.find((c) => c.instance_id === selectedId) ?? null,
 );
 
-const selectedMonster = computed(() => {
-  if (!selectedCombatant.value?.monster_id) return null;
-  return monsters.find((m) => m.id === selectedCombatant.value!.monster_id) ?? null;
-});
+// A made-up creature (#1437) has no bestiary row: its monster is built from the block it carries.
+const selectedMonster = computed(() => (selectedCombatant.value ? monsterBehind(selectedCombatant.value, monsters) : null));
 
 const selectedNpc = computed(() => {
   if (!selectedCombatant.value?.npc_id) return null;

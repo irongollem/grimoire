@@ -103,6 +103,7 @@ import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { nextTurnIndex } from "@/rules/turnOrder";
+import { monsterBehind } from "@/rules/fight/madeUpCreature";
 import { MONSTER_SIZES } from "@/types/monster.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { PartyMember } from "@/types/party.types";
@@ -138,7 +139,7 @@ const hp = computed(() => (c.value ? hpOf(c.value) : { hp: 0, max: 0 }));
 // The action list rolls with the DM's mode and chat setting; the card has no toggles of its own, so it rolls plain and public.
 provide(RUNNER_ROLL_CONTEXT, { rollMode: ref<RollMode>("normal"), silent: computed(() => false) });
 
-const monster = computed(() => store.availableMonsters.find((m) => m.id === c.value?.monster_id) ?? null);
+const monster = computed(() => (c.value ? monsterBehind(c.value, store.availableMonsters) : null));
 const npc = computed(() => store.availableNpcs.find((n) => n.id === c.value?.npc_id) ?? null);
 const member = computed(() => partyMembers.find((m) => m.id === c.value?.party_member_id) ?? null);
 const classLabels = useMemberClassLabels(() => partyMembers);

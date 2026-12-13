@@ -33,7 +33,7 @@ function baseOf(c: RunCombatant, sources: SpeedSources): BaseSpeeds | null {
   if (c.monster_id) return printedSpeeds(sources.monsters.find((m) => m.id === c.monster_id)?.stat_block?.speed);
   if (c.npc_id) return printedSpeeds(sources.npcs.find((n) => n.id === c.npc_id)?.stat_block?.speed);
   if (c.companion_id) return printedSpeeds(sources.companions?.find((x) => x.id === c.companion_id)?.stat_block?.speed);
-  return null;
+  return c.stat_block ? printedSpeeds(c.stat_block.speed) : null;
 }
 
 /**

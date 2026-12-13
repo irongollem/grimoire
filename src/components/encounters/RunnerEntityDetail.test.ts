@@ -96,6 +96,14 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
     expect(w.find("[data-testid=resolve]").exists()).toBe(false);
   });
 
+  // Bug: selecting a creature the DM made up says "No stat block available" and offers no attack.
+  it("fails if a made-up creature shows no actions", async () => {
+    const w = mountPanel();
+    useEncounterRunStore().combatants = [{ ...combatant("thug"), monster_id: undefined, stat_block: monster("thug", "Cudgel").stat_block }];
+    await w.setProps({ selectedId: "thug" });
+    expect(w.find("[data-testid=use-Cudgel-Attack]").exists()).toBe(true);
+  });
+
   // Bug: the open Scimitar panel stayed up over the next creature, and its first roll spent the Captain's entry.
   it("fails if a resolve panel opened on one creature survives onto the next", async () => {
     const w = mountPanel();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { madeUpStatBlock, monsterBehind, typicalForCr, draftFromMonster } from "./madeUpCreature.ts";
 import { combatant } from "./fightTestKit.ts";
+import { combatantSpeeds } from "./combatantSpeeds.ts";
 
 describe("made-up creatures (#1437)", () => {
   // Bug: the prose and the structure drifting apart, so the DM reads one attack and the runner rolls another (or none).
@@ -30,5 +31,11 @@ describe("made-up creatures (#1437)", () => {
     expect(monsterBehind(combatant("thug", { stat_block: block }), [])?.stat_block).toBe(block);
     expect(monsterBehind(combatant("gone", { monster_id: "missing", stat_block: block }), [])).toBeNull();
     expect(monsterBehind(combatant("plain"), [])).toBeNull();
+  });
+
+  // Bug: a made-up creature's turn reads "Speed unknown", with no move bar.
+  it("moves at the speed its block prints", () => {
+    const thug = combatant("thug", { stat_block: madeUpStatBlock({ name: "Thug", ...typicalForCr("1") }) });
+    expect(combatantSpeeds(thug, { monsters: [], npcs: [], members: [] }, { extras: {}, ruleset: "2014" })?.speeds.walk).toBe(30);
   });
 });

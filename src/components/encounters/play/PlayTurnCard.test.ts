@@ -98,6 +98,12 @@ describe("PlayTurnCard", () => {
     expect(w.text()).toContain("Gilt: moved · then speed · dashed: a Dash");
   });
 
+  // Bug: a creature the DM made up (#1437) has no bestiary row, so its turn offered no attack.
+  it("offers the attack of a made-up creature", () => {
+    const { w } = setup({ monster_id: undefined, stat_block: ogre.stat_block });
+    expect(w.get("[data-testid=actions]").text()).toBe("Actions");
+  });
+
   it("with no speed on the board it still counts the feet, and draws no bar", () => {
     const { w } = setup({ movement_used: 10, monster_id: undefined });
     expect(w.get("[data-testid=turn-card-moving]").text()).toBe("Moved 10 ft · Speed unknown");

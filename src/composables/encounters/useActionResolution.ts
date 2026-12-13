@@ -100,7 +100,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
     if (c.monster_id) return sources.monsters.find((m) => m.id === c.monster_id)?.stat_block ?? null;
     if (c.npc_id) return sources.npcs.find((n) => n.id === c.npc_id)?.stat_block ?? null;
     if (c.companion_id) return sources.companions.find((x) => x.id === c.companion_id)?.stat_block ?? null;
-    return null;
+    return c.stat_block ?? null;
   }
 
   /** A save bonus from the stat block, or null when the combatant has none (the player rolls their own). */
