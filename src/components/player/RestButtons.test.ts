@@ -5,7 +5,7 @@ import RestButtons from "./RestButtons.vue";
 import { testRolls } from "@/test/characterRolls";
 import type { PartyMember } from "@/types/party.types";
 
-const calls = vi.hoisted(() => ({ log: [] as unknown[], restFails: false, updateFails: false, savesFail: false, afterRest: null as null | (() => void), dialog: [{}, { c1: 1 }, 5] as unknown[], hpKnown: true, errors: [] as unknown[], rolled: [] as unknown[], total: 12, restResult: undefined as unknown }));
+const calls = vi.hoisted(() => ({ log: [] as unknown[], restFails: false, updateFails: false, savesFail: false, afterRest: null as null | (() => void), dialog: [{ c1: 1 }, 5] as unknown[], hpKnown: true, errors: [] as unknown[], rolled: [] as unknown[], total: 12, restResult: undefined as unknown }));
 
 // The character's own save roll: the real engine over the member's rules, and a prompt that answers with `calls.total`.
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
@@ -34,6 +34,9 @@ vi.mock("@/composables/party/useParty", () => ({
     },
   }),
 }));
+vi.mock("@tanstack/vue-query", () => ({ useQueryClient: () => ({ getQueriesData: () => [] }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
+vi.mock("@/composables/rules/useOptionalRules", async () => ({ useOptionalRules: () => ({ data: { value: [] } }), isRuleEffectivelyEnabled: () => false }));
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ error: (m: unknown) => calls.errors.push(m), fromError: (e: Error) => e.message }),
 }));
@@ -49,12 +52,12 @@ const Dialog = defineComponent({
 
 function mountButtons(member: Partial<PartyMember> = {}) {
   return mount(RestButtons, {
-    props: { member: { id: "pm1", rule_effects: [], saving_throw_proficiencies: [], max_hp: 30, current_hp: 10, conditions: [], ...member } as unknown as PartyMember },
+    props: { member: { id: "pm1", rule_effects: [], saving_throw_proficiencies: [], max_hp: 30, current_hp: 10, conditions: [], rest_called: null, ...member } as unknown as PartyMember },
     global: { stubs: { RestDialog: Dialog } },
   });
 }
 
-beforeEach(() => { calls.updateFails = false; calls.savesFail = false; calls.afterRest = null; calls.hpKnown = true; calls.dialog = [{}, { c1: 1 }, 5]; calls.log = []; calls.errors = []; calls.restFails = false; calls.rolled = []; calls.total = 12; calls.restResult = undefined; });
+beforeEach(() => { calls.updateFails = false; calls.savesFail = false; calls.afterRest = null; calls.hpKnown = true; calls.dialog = [{ c1: 1 }, 5]; calls.log = []; calls.errors = []; calls.restFails = false; calls.rolled = []; calls.total = 12; calls.restResult = undefined; });
 
 describe("RestButtons confirming a rest", () => {
   async function shortRest(w: ReturnType<typeof mountButtons>) {
@@ -68,7 +71,7 @@ describe("RestButtons confirming a rest", () => {
     await shortRest(mountButtons());
     expect(calls.log).toEqual([
       { rest: { partyMemberId: "pm1", rest: "short", hitDice: { c1: 1 } } },
-      { update: { id: "pm1", update: { current_hp: 15 } } },
+      { update: { id: "pm1", update: { wildshapes_used: 0, current_hp: 15 } } },
     ]);
   });
 
@@ -83,27 +86,31 @@ describe("RestButtons confirming a rest", () => {
 
   // Bug caught: the number worked out from the character as it was before the rest, so a tracker that moved left it too low or too high.
   it("heals to the maximum the rest leaves, not the one before it", async () => {
-    calls.dialog = [{}, {}, "full"];
+    calls.dialog = [{}, "full"];
     const w = mountButtons({ conditions: [{ name: "Exhaustion", level: 4 }] as never });
     calls.afterRest = () => { void w.setProps({ member: { ...w.props("member"), conditions: [] } as unknown as PartyMember }); };
     await shortRest(w);
     expect(written()).toMatchObject({ current_hp: 30 });
   });
 
-  it("counts the conditions the rest itself writes", async () => {
-    calls.dialog = [{ conditions: [{ name: "Exhaustion", level: 4 }] }, {}, "full"];
-    await shortRest(mountButtons());
-    expect(written()).toMatchObject({ current_hp: 15 });
+  // Bug caught: a long rest healing to the maximum from before it eased Exhaustion, or past the one it leaves.
+  it("writes the maximum the character has once Exhaustion has eased", async () => {
+    calls.dialog = [{}, "full"];
+    const w = mountButtons({ conditions: [{ name: "Exhaustion", level: 5 }] as never });
+    await w.find('button[aria-label="Sleep"]').trigger("click");
+    await w.find(".confirm").trigger("click");
+    await flushPromises();
+    expect(written()).toMatchObject({ current_hp: 15, conditions: [expect.objectContaining({ level: 4 })] });
   });
 
   it("never heals a short rest past the maximum, and writes no hit points when nothing was healed", async () => {
-    calls.dialog = [{}, { c1: 1 }, 50];
+    calls.dialog = [{ c1: 1 }, 50];
     await shortRest(mountButtons());
     expect(written()).toMatchObject({ current_hp: 30 });
     calls.log = [];
-    calls.dialog = [{}, {}, 0];
+    calls.dialog = [{}, 0];
     await shortRest(mountButtons());
-    expect(written()).toEqual({});
+    expect(written()).toEqual({ wildshapes_used: 0 });
   });
 
   it("writes nothing from a maximum that is not known, and says the rest is done", async () => {
@@ -177,6 +184,17 @@ describe("RestButtons after a rest, when a custom rule calls for a save", () => 
 });
 
 // Bug caught: the server's `items_recharged` dropped on the floor, so the dialog never hears what a rest gave back.
+// Bug caught: the DM's call shown on the sheet with a button that opens nothing, or the other rest.
+describe("RestButtons with a rest the DM called", () => {
+  it("opens the dialog in the called mode and takes that rest", async () => {
+    const w = mountButtons({ rest_called: "long" });
+    await w.findAll("button").find((b) => b.text() === "Take long rest")?.trigger("click");
+    await w.find(".confirm").trigger("click");
+    await flushPromises();
+    expect(calls.log[0]).toMatchObject({ rest: { rest: "long" } });
+  });
+});
+
 describe("RestButtons handing on what the rest recharged", () => {
   it("passes the items the rest recharged to the dialog, and clears them when read", async () => {
     calls.restResult = { items_recharged: [{ id: "i1", name: "Wand", regained: 4, left: 6, max: 7 }, { id: 5 }] };

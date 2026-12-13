@@ -314,8 +314,10 @@ export function useRestoreSorceryPoints() { return useSorcererRpc("restore_sorce
  */
 export function useTakeSpellcastingRest() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({ partyMemberId, rest, hitDice = {} }: { partyMemberId: string; rest: "short" | "long"; hitDice?: Record<string, number> }) => {
+      if (run.active()) return;
       const { data, error } = await supabase.rpc("take_spellcasting_rest", {
         p_party_member_id: partyMemberId,
         p_rest: rest,
