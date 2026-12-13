@@ -56,3 +56,17 @@ describe("EntityMobileCard low art", () => {
     expect(w.findComponent(FocalImage).attributes("record")).toBeDefined();
   });
 });
+
+describe("EntityMobileCard over quota", () => {
+  it("shows the lock and no way into the record", () => {
+    for (const layout of ["grid", "rows"]) {
+      const w = mountCard({ layout, locked: true });
+      expect(w.text()).toContain("Locked");
+      expect(w.find("a[to='/npcs/1']").exists()).toBe(false);
+      expect(w.find("h3").exists()).toBe(true);
+    }
+    const open = mountCard({ layout: "grid" });
+    expect(open.text()).not.toContain("Locked");
+    expect(open.find("a").exists()).toBe(true);
+  });
+});

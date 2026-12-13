@@ -10,14 +10,19 @@
   <!-- Grid is a column whose plate and body are the card's direct children: the vellum
        theme's wanted-poster rules (inset framed plate, centred engraved name) key on exactly
        the desktop card's shape, `> .relative.shrink-0.overflow-hidden` and `> .flex.flex-1.flex-col.p-3`. -->
-  <RouterLink
-    :to="to"
+  <!-- Locked, the card is no link at all, so an over-quota entity cannot be opened. -->
+  <component
+    :is="locked ? 'div' : RouterLink"
+    :to="locked ? undefined : to"
     class="rounded-xl border border-border bg-card transition-colors active:border-primary/50"
     :class="[
       layout === 'grid' ? 'flex flex-col overflow-hidden' : 'block',
-      lowArt && layout === 'grid' && 'relative h-22 gap-px px-2.5 pt-2 pb-2',
+      (locked || (lowArt && layout === 'grid')) && 'relative',
+      lowArt && layout === 'grid' && 'h-22 gap-px px-2.5 pt-2 pb-2',
     ]"
   >
+    <CardLockOverlay v-if="locked" />
+
     <!-- ── Low art (#1179, frame 05): a text catalogue entry, no picture drawn or fetched ── -->
     <template v-if="lowArt">
       <div v-if="layout === 'rows'" class="flex items-center gap-2 pt-2 pr-2 pb-2.5 pl-3.5">
@@ -192,11 +197,13 @@
         </p>
       </div>
     </template>
-  </RouterLink>
+  </component>
 </template>
 
 <script setup lang="ts">
+import { RouterLink } from "vue-router";
 import BookmarkTab from "@/components/common/entity/BookmarkTab.vue";
+import CardLockOverlay from "@/components/common/entity/CardLockOverlay.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import type { ListLayout } from "@/composables/useListLayout";
 import { useLowArt } from "@/composables/useLowArt";
@@ -220,6 +227,8 @@ const {
   statusClass?: string;
   location?: string;
   shared?: boolean;
+  /** Over quota: the lock covers the card and the link is gone. */
+  locked?: boolean;
   /** Grid card's eyebrow in low art: a type or category, in spaced capitals. */
   eyebrow?: string | null;
   /** Grid card's one stat line in low art ("AC 15 · HP 110"); the subtitle stands in when absent. */

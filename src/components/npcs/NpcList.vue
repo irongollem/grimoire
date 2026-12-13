@@ -95,6 +95,7 @@
               npc.location_id ? locationName(npc.location_id) : undefined
             "
             :shared="isShared(npc)"
+            :locked="lockedNpcIds.has(npc.id)"
             v-prefetch="`/npcs/${npc.id}`"
           />
         </BulkSelectableCard>

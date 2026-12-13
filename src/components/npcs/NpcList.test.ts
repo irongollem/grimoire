@@ -151,7 +151,7 @@ useVirtualGridViewport();
 
 const stubs = {
   NpcGridCard: { template: '<div class="stub-card" :data-id="npc.id" :data-locked="String(!!locked)" />', props: ["npc", "locationName", "locked"] },
-  EntityMobileCard: { template: '<div class="stub-mobile-card" />' },
+  EntityMobileCard: { template: '<div class="stub-mobile-card" :data-to="to" :data-locked="String(!!locked)" />', props: ["to", "locked"] },
   RouterLink: true,
   // Unrelated to bulk selection; it independently needs a real VueQueryPlugin
   // context (`usePlan`), which this test does not set up.
@@ -486,6 +486,21 @@ describe("NpcList at the table (#1437)", () => {
     const wrapper = await mounted();
     expect(wrapper.findAll(".stub-mobile-card")).toHaveLength(2);
     expect(wrapper.find("[data-ledger-head]").exists()).toBe(false);
+    useNpcListLayout().value = "rows";
+  });
+
+  // Bug: the phone gallery opens an NPC the plan no longer covers.
+  it("locks the phone gallery's cards as it locks the lines", async () => {
+    phone.value = true;
+    npcsData.value = [
+      npc({ id: "old", name: "Old", created_at: "2026-01-01T00:00:00Z" }),
+      npc({ id: "new", name: "New", created_at: "2026-03-01T00:00:00Z" }),
+    ];
+    npcQuota.value = { unlimited: false, current: 2, limit: 1 };
+    useNpcListLayout().value = "grid";
+    const wrapper = await mounted();
+    const locked = wrapper.findAll(".stub-mobile-card").filter((c) => c.attributes("data-locked") === "true");
+    expect(locked.map((c) => c.attributes("data-to"))).toEqual(["/npcs/new"]);
     useNpcListLayout().value = "rows";
   });
 
