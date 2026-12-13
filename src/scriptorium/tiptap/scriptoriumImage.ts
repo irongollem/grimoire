@@ -14,7 +14,7 @@
  */
 
 import Image from "@tiptap/extension-image";
-import { parseSettings, recipeForHtml } from "@/scriptorium/illuminator/lib/treatment";
+import { parseSettings, recipeForHtml } from "@/illuminator/public/lib/treatment";
 import { asBlend } from "@/scriptorium/lib/furniture/blend";
 
 /**

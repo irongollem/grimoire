@@ -52,8 +52,6 @@
           />
         </div>
 
-        <SceneMixer v-if="showScene" class="border-t border-border/50 pt-1.5" />
-
         <!-- Each bus can sit in a space of its own ("the music is through a door"),
              under the master's. Filter only: the reverb send is the master's and
              each sound's, so a Cave here muffles and the master adds the echo. -->
@@ -122,7 +120,6 @@
 // and /soundboard shows it in a drawer (#1136), and the two must not drift. A
 // control in one and not the other is worse than none, because the DM learns it
 // is there and then cannot find it. Anything new belongs here.
-import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { IconSettings, IconWarning } from "@/lib/icons";
 import { useCast } from "@/composables/soundboard/useCast";
@@ -134,7 +131,6 @@ import { useSoundboardBroadcast } from "@/composables/soundboard/useSoundboardBr
 import type { AudioBus } from "@/lib/audio/audioEngine";
 import VolumeSlider from "./VolumeSlider.vue";
 import SoundEffectPicker from "./SoundEffectPicker.vue";
-import SceneMixer from "./SceneMixer.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 
 const OUTPUT_OPTIONS = [
@@ -158,8 +154,6 @@ const { audioTriggersEnabled } = useAudioTriggerPrefs();
 const { broadcasting, broadcastError } = useSoundboardBroadcast();
 
 
-// Only worth the space when a scene is actually running.
-const showScene = computed(() => store.activeAmbientPlaylists.length > 0);
 const { isCastAvailable } = useCast();
 
 // Board settings is mounted on /soundboard only, so from the deck's mixer on

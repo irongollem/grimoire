@@ -42,4 +42,6 @@ export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlight[] = [
   { releasedAt: "2026-11-14", line: "A soundboard deck under every page, and painting with real brushes in the Scriptorium" },
   { releasedAt: "2026-11-25", line: "The Familiar, an assistant beside search that knows your campaign and makes NPCs, monsters and more on request" },
   { releasedAt: "2026-11-25", line: "NPCs can speak their lines aloud in their own voice" },
+  { releasedAt: "2026-12-11", line: "The DM hands out levels, and players see each level, reveal and presented handout arrive at the table" },
+  { releasedAt: "2026-12-11", line: "Build your world with the Familiar: tell it your campaign and it turns your words into canon" },
 ];

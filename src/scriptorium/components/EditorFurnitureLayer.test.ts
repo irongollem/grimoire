@@ -240,4 +240,16 @@ describe("EditorFurnitureLayer page dressing", () => {
     expect(storage.furnitureUnderlay.element.querySelector(".sc-dressing")).toBeNull();
     w.unmount();
   });
+
+  it("double-clicking placed art asks the shell to open it, and a decoration does nothing", async () => {
+    const { editor } = fakeEditor([page1, page2], []);
+    const art = createFurnitureItem("art", { type: "page", chapterId: "c1", page: 1 }, { props: { src: "a.png" } });
+    const deco = createFurnitureItem("watermark", { type: "page", chapterId: "c1", page: 1 }, { z: "over", props: {} });
+    const w = mountLayer(editor, [art, deco]);
+    await w.find(`[data-furniture-id="${deco.id}"]`).trigger("dblclick");
+    expect(w.emitted("open")).toBeUndefined();
+    await w.find(`[data-furniture-id="${art.id}"]`).trigger("dblclick");
+    expect(w.emitted("open")).toEqual([[art.id]]);
+    w.unmount();
+  });
 });

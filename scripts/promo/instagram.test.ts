@@ -49,11 +49,11 @@ describe("reelContainerParams", () => {
     expect(p).not.toHaveProperty("thumb_offset");
   });
 
-  // Reach: a Reel posted to followers first reached a handful of 25 followers and few strangers (9 Dec 2026).
-  it("posts as a trial Reel that Instagram shares to followers when it does well, and not straight to the feed", () => {
+  // Fails on: sending trial_params, which Instagram refuses from this app, so nothing posts (9 to 11 Dec 2026).
+  it("posts an ordinary Reel to the feed, never a trial", () => {
     const p = reelContainerParams({ caption: OK, cover: { atMs: 0 } });
-    expect(JSON.parse(p.trial_params)).toEqual({ graduation_strategy: "SS_PERFORMANCE" });
-    expect(p).not.toHaveProperty("share_to_feed");
+    expect(p).not.toHaveProperty("trial_params");
+    expect(p.share_to_feed).toBe("true");
   });
 
   it("falls back to the frame at the cover time, in whole milliseconds", () => {

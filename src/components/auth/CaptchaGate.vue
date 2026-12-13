@@ -34,6 +34,8 @@ let widgetId: string | null = null;
 let starting = false;
 let unmounted = false;
 let token: string | null = null;
+// Set once a token went to a submit: the challenge after it only refills.
+let handedOut = false;
 let waiters: { resolve: (token: string) => void; reject: (err: Error) => void }[] = [];
 
 // A submit can also wait on a check that never answers at all, neither token
@@ -75,6 +77,7 @@ function rejectWaiters() {
 // already waiting, not after another round trip.
 function handOut(fresh: string, resolve: (token: string) => void) {
   token = null;
+  handedOut = true;
   resolve(fresh);
   if (api && widgetId !== null) api.reset(widgetId);
 }
@@ -90,6 +93,11 @@ function onToken(fresh: string) {
 
 function onError(code: string): boolean {
   token = null;
+  // The refill after a token went out stops nobody: the visitor already got
+  // through (DUNGEON-GRIMOIRE-K came from a refill ten seconds after a new
+  // account signed in). Should they submit again, they wait on the next
+  // challenge, and its failure or stall is reported then.
+  const blocking = !handedOut || waiters.length > 0;
   // A failed check stays on screen ("Verification failed", with Turnstile's
   // Troubleshoot link) after the interaction that preceded it has ended, so
   // the host goes back into the flow; out of it, the failure box sat on top
@@ -97,7 +105,7 @@ function onError(code: string): boolean {
   interactive.value = false;
   failed.value = true;
   rejectWaiters();
-  report(code.startsWith("110") ? `Turnstile configuration error ${code}` : `Turnstile error ${code}`, code);
+  if (blocking) report(code.startsWith("110") ? `Turnstile configuration error ${code}` : `Turnstile error ${code}`, code);
   return true;
 }
 

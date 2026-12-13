@@ -68,12 +68,19 @@ describe("judge", () => {
   const at = [{ step: "dm-cold/dm-cold", codeRequests: 83, files: [], unknownRoots: [] }];
 
   it.each([
-    [82, "over"],
-    [83, "within"],
+    [79, "over"],
+    [80, "within"],
+    [82, "within"],
+    [83, "exact"],
     [84, "under"],
   ])("83 files against a budget of %i is %s", (budget, verdict) => {
-    const { over, under } = judge(at, budgets(budget));
-    expect({ over: over.length, under: under.length }).toEqual({ over: Number(verdict === "over"), under: Number(verdict === "under") });
+    // Bug caught: a shared chunk crossing the inline threshold failed the check; over by up to 3 warns and passes, 4 fails.
+    const { over, within, under } = judge(at, budgets(budget));
+    expect({ over: over.length, within: within.length, under: under.length }).toEqual({
+      over: Number(verdict === "over"),
+      within: Number(verdict === "within"),
+      under: Number(verdict === "under"),
+    });
   });
 
   it("reports a step with no budget instead of passing it", () => {

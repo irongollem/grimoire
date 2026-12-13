@@ -20,7 +20,7 @@ import {
   Keyboard, KeyRound, Lamp, Landmark, Layers, LayoutGrid, LayoutList,
   Shrink,
   Library, LibraryBig, Lightbulb, Link, Link2, List, ListOrdered, ListTodo,
-  Lock, LogOut, Pipette, Pointer, ArrowDownToLine,
+  Lock, LockOpen, LogOut, Pipette, Pointer, ArrowDownToLine,
   Map, MapPin, Maximize2, Megaphone, Menu, MessageCircle, MessageCircleQuestion, MessageSquare, Minimize2, Minus, Monitor, MoreHorizontal,
   Moon, MousePointer2, MoveHorizontal, MoveVertical, Music, Music2,
   Navigation, Network,
@@ -77,6 +77,7 @@ export { Pin as IconPin }
 export { Archive as IconArchive }
 export { Printer as IconPrint }
 export { Lock as IconLock }
+export { LockOpen as IconUnlock }
 export { LogOut as IconLogOut }
 export { Check as IconCheck }
 export { CheckCheck as IconCheckDouble }

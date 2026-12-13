@@ -443,6 +443,7 @@ const { bind: bindDraft } = useAskFormFill<CalendarEventDraft, EventFormContext>
   "event_description",
   { context: () => ({ dateLabel: dateLabel.value, eventType: form.event_type }), apply: applyDraft },
   () => open.value,
+  () => props.editEvent?.id ?? null,
 );
 
 /** Opens the card bound to THIS form instance: its draft fills this event, never one opened later. */

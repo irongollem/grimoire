@@ -4,12 +4,13 @@
  * has to name the files. Pure.
  */
 import type { JSONContent } from "@tiptap/core";
+import { isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
 
 /** Distinct picture URLs in a chapter's content and its placed art, in reading order. */
 export function chapterPictureUrls(content: JSONContent, art: readonly { src: string }[]): string[] {
   const found = new Set<string>();
   const walk = (node: JSONContent) => {
-    const src = node.type === "image" ? node.attrs?.src : undefined;
+    const src = isPictureNode(node.type ?? "") ? node.attrs?.src : undefined;
     if (typeof src === "string" && src) found.add(src);
     node.content?.forEach(walk);
   };

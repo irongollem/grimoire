@@ -31,7 +31,8 @@ export function needsLikenessAck(action: IlluminateAction): boolean {
 
 export interface IlluminateRequest {
   campaign_id: string;
-  document_id: string;
+  /** Present when the picture lives in a Scriptorium book; a picture edited on its own has none. */
+  document_id?: string;
   action: IlluminateAction;
   size: IlluminateSize;
   image_b64: string;
@@ -51,7 +52,8 @@ export function validateIlluminateRequest(body: unknown): IlluminateValidation {
   const { campaign_id, document_id, action, size, image_b64, mask_b64, look } = body as Record<string, unknown>;
 
   if (typeof campaign_id !== "string" || !UUID.test(campaign_id)) return { ok: false, error: "invalid_body" };
-  if (typeof document_id !== "string" || !UUID.test(document_id)) return { ok: false, error: "invalid_body" };
+  const hasDocument = document_id !== undefined && document_id !== null;
+  if (hasDocument && (typeof document_id !== "string" || !UUID.test(document_id))) return { ok: false, error: "invalid_body" };
   if (typeof action !== "string" || !(ILLUMINATE_ACTIONS as readonly string[]).includes(action)) {
     return { ok: false, error: "invalid_action" };
   }
@@ -62,8 +64,9 @@ export function validateIlluminateRequest(body: unknown): IlluminateValidation {
   const image = checkPng(image_b64);
   if ("error" in image) return { ok: false, error: image.error };
   const request: IlluminateRequest = {
-    campaign_id, document_id, action: action as IlluminateAction, size: size as IlluminateSize, image_b64: image_b64 as string,
+    campaign_id, action: action as IlluminateAction, size: size as IlluminateSize, image_b64: image_b64 as string,
   };
+  if (hasDocument) request.document_id = document_id as string;
 
   if (action === "extend") {
     if (mask_b64 === undefined || mask_b64 === null || mask_b64 === "") return { ok: false, error: "mask_required" };

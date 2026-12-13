@@ -1,4 +1,5 @@
 import type { AudioEngine } from "@/lib/audio/audioEngine";
+import type { AudioEffectPreset } from "@/types/sound.types";
 
 /**
  * Scene layers that fire one-shots at random intervals rather than looping.
@@ -25,6 +26,12 @@ export interface SceneGeneratorConfig {
   panSpread: number;
   /** Level of the owning layer, folded into every firing. */
   layerVolume: number;
+  /**
+   * The scene's "Sounds like" preset. Re-applied on every firing because a
+   * one-shot is a fresh playback: if the element was rebuilt since the effect
+   * was set, a firing without this would come out dry beside muffled loops.
+   */
+  effect?: AudioEffectPreset;
 }
 
 interface RunningGenerator extends SceneGeneratorConfig {
@@ -32,7 +39,7 @@ interface RunningGenerator extends SceneGeneratorConfig {
 }
 
 export interface SceneGeneratorDeps {
-  engine: Pick<AudioEngine, "attach" | "setSoundTrim" | "setPan" | "setSoundVolume">;
+  engine: Pick<AudioEngine, "attach" | "setSoundTrim" | "setPan" | "setSoundVolume" | "setEffect">;
   /** Hand back the element for this sound, creating and registering it if absent. */
   getAudio: (soundId: string, fileUrl: string) => HTMLAudioElement;
   /**
@@ -63,6 +70,14 @@ export interface SceneGeneratorPool {
    * fall back to ordinary per-sound volume.
    */
   setLayerVolume(soundId: string, volume: number): boolean;
+  /** Change the preset every later firing sounds through. False when not a generator. */
+  setEffect(soundId: string, preset: AudioEffectPreset): boolean;
+  /**
+   * Fire one one-shot right now ("Fire now" in the mix). Returns false when the
+   * id is not a running generator or its scene is paused (no schedule, so a
+   * firing would play into a silenced scene).
+   */
+  fireNow(soundId: string): boolean;
   activeIds(): string[];
 }
 
@@ -96,6 +111,7 @@ export function createSceneGeneratorPool(deps: SceneGeneratorDeps): SceneGenerat
     const level = drawBetween(random, gen.minGain, gen.maxGain) * gen.layerVolume;
     engine.setPan(gen.soundId, drawBetween(random, -gen.panSpread, gen.panSpread));
     engine.setSoundVolume(gen.soundId, level, 0);
+    if (gen.effect !== undefined && gen.effect !== "none") engine.setEffect(gen.soundId, gen.effect);
 
     audio.loop = false;
     audio.currentTime = 0;
@@ -159,6 +175,25 @@ export function createSceneGeneratorPool(deps: SceneGeneratorDeps): SceneGenerat
       const gen = running.get(soundId);
       if (!gen) return false;
       gen.layerVolume = Math.max(0, Math.min(1, volume));
+      return true;
+    },
+
+    setEffect(soundId, preset) {
+      const gen = running.get(soundId);
+      if (!gen) return false;
+      gen.effect = preset;
+      return true;
+    },
+
+    fireNow(soundId) {
+      const gen = running.get(soundId);
+      // A paused layer has timer === null; firing it would also reschedule it,
+      // restarting a scene the DM paused.
+      if (!gen || gen.timer === null) return false;
+      // Chose to go through fire() and so reschedule from now: the next natural
+      // firing is then a full fresh interval away, so Fire now never stacks a
+      // second one-shot right behind the pressed one.
+      fire(gen);
       return true;
     },
 

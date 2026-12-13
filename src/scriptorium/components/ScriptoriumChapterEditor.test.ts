@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useScriptoriumUiStore } from "@/scriptorium/stores/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ScriptoriumChapterEditor from "./ScriptoriumChapterEditor.vue";
-import type { ScriptoriumChapter } from "@/scriptorium/public/types";
+import type { PageFurnitureItem, ScriptoriumChapter } from "@/scriptorium/public/types";
 
 enableAutoUnmount(afterEach);
 
@@ -197,5 +197,55 @@ describe("the painting canvas count", () => {
     await exposed.saveNow();
     expect(mocks.save).toHaveBeenCalledTimes(1);
     expect(mocks.invalidateQuota).not.toHaveBeenCalled();
+  });
+});
+
+describe("double-clicking art placed on the page", () => {
+  const art: PageFurnitureItem = {
+    id: "f1", kind: "art", anchor: { type: "block", blockId: "b1" }, x: 20, y: 10, width: 50, z: "over",
+    props: { src: "https://x.supabase.co/storage/v1/object/public/asset-images/u1/a.webp" },
+  };
+  const withBlock: ScriptoriumChapter = {
+    ...chapter,
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { blockId: "b1" }, content: [{ type: "text", text: "One" }] }] },
+  };
+  function mountWithArt(onSelect?: (id: string | null) => void) {
+    const wrapper = mount(ScriptoriumChapterEditor, {
+      props: {
+        paperTone: null, footerStyle: "plain", chapter: withBlock, documentId: "d1", campaignId: "c1", theme: "onednd2024",
+        docType: "custom", pageSize: "A4", isTwoColumn: false, inkFriendly: false, furniture: [art], selectedFurnitureId: null,
+        pageContext: { paperLabel: "", chapterNumber: 1, chapterTitle: "", isHandout: false, firstPageLabel: null, bookPageCount: null },
+        "onUpdate:selectedFurnitureId": (id: string | null) => onSelect?.(id),
+      },
+      global: {
+        stubs: {
+          ScriptoriumEditorToolbar: true, ScriptoriumPanel: true, TextEnhanceBubble: true,
+          EditorFurnitureLayer: { name: "EditorFurnitureLayer", emits: ["open"], template: "<div />" },
+          IlluminatorWorkbench: { name: "IlluminatorWorkbench", template: "<div data-testid='workbench' />" },
+        },
+      },
+    });
+    return wrapper;
+  }
+  const layer = (w: ReturnType<typeof mountWithArt>) => w.findComponent({ name: "EditorFurnitureLayer" });
+
+  it("selects the art and opens the Illuminator on it once the selection lands", async () => {
+    const w = mountWithArt((id) => void w.setProps({ selectedFurnitureId: id }));
+    await flushPromises();
+    layer(w).vm.$emit("open", "f1");
+    await flushPromises();
+    expect(w.find("[data-testid=workbench]").exists()).toBe(true);
+  });
+
+  // Fails on: the "open" left waiting when the selection did not follow, which then fired on a later single click.
+  it("forgets the open when the selection does not follow, so a later single click only selects", async () => {
+    const w = mountWithArt();
+    await flushPromises();
+    layer(w).vm.$emit("open", "f1");
+    await flushPromises();
+    expect(w.find("[data-testid=workbench]").exists()).toBe(false);
+    await w.setProps({ selectedFurnitureId: "f1" });
+    await flushPromises();
+    expect(w.find("[data-testid=workbench]").exists()).toBe(false);
   });
 });

@@ -50,7 +50,7 @@ describe("usePlayerUnread", () => {
   it("lights the Journal and the section a shared handout arrives in", () => {
     state.unread = [{ kind: "handout", entity_id: "h1", revealed_at: "2026-10-01T00:00:00Z", read_at: null, title: "Map" }];
     const { sections, journal, unreadPaths } = usePlayerUnread();
-    expect(sections.value).toEqual({ quests: false, puzzles: false, handouts: true, dmNotes: false, noticeBoards: false, world: false, story: false });
+    expect(sections.value).toEqual({ quests: false, puzzles: false, handouts: true, dmNotes: false, noticeBoards: false, sessions: false, world: false, story: false });
     expect(journal.value).toBe(true);
     expect(unreadPaths.value).toEqual(["/play/journal"]);
   });
@@ -107,16 +107,18 @@ describe("usePlayerUnread", () => {
     expect(unreadPaths.value).toEqual(["/play/journal"]);
   });
 
-  // Fails if one 'note' row set is not split by the note's session: a Chronicle entry lighting DM Notes, or the reverse.
-  it("lights The World, not DM Notes, for a shared session note in the unread set, and the reverse for a plain note", () => {
+  // Fails if one 'note' row set is not split by the note's session: a Chronicle entry lighting DM Notes, or the reverse; or
+  // a session note lighting The World, where it no longer is (players never found the Chronicle there).
+  it("lights Sessions, not DM Notes or The World, for a shared session note in the unread set, and DM Notes for a plain note", () => {
     state.notes = [{ id: "n1", updated_at: "2026-11-02", session_id: "s1" }, { id: "n2", updated_at: "2026-11-02", session_id: null }];
     state.unread = [row("note", "n1", "2026-11-02T10:00:00Z", "Session 1")];
     let { sections } = usePlayerUnread();
-    expect(sections.value.world).toBe(true);
+    expect(sections.value.sessions).toBe(true);
+    expect(sections.value.world).toBe(false);
     expect(sections.value.dmNotes).toBe(false);
     state.unread = [row("note", "n2", "2026-11-02T10:00:00Z", "Rumour")];
     ({ sections } = usePlayerUnread());
-    expect(sections.value.world).toBe(false);
+    expect(sections.value.sessions).toBe(false);
     expect(sections.value.dmNotes).toBe(true);
   });
 
@@ -201,7 +203,7 @@ describe("unread items", () => {
     expect(items.value[0]).toMatchObject({ kind: "truth", title: "A told truth", to: { name: "play-journal", query: { tab: "world" } } });
     expect(items.value[1]).toMatchObject({ kind: "story", title: "Your story", to: { name: "play-journal", query: { tab: "story" } } });
     expect(items.value[3]).toMatchObject({ kind: "lore", title: "The Fall of the Bakers' Guild", to: { name: "play-journal", query: { tab: "world" } } });
-    expect(items.value[2]).toMatchObject({ kind: "chronicle", to: { name: "play-journal", query: { tab: "world" } } });
+    expect(items.value[2]).toMatchObject({ kind: "chronicle", to: { name: "play-journal", query: { tab: "sessions" } } });
     expect(items.value[4].to).toEqual({ name: "play-handout", params: { id: "h1" } });
     expect(items.value[6]).toMatchObject({ title: "Quest", to: { name: "play-quest-detail", params: { id: "q1" } } });
     expect(items.value[5].to).toEqual({ name: "play-journal", query: { tab: "puzzles" } });

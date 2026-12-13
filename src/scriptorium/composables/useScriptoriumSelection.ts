@@ -12,6 +12,7 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { pageAt, type PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
+import { isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
 import { KEEPABLE_BLOCKS } from "@/scriptorium/tiptap/blockKeep";
 import type { FurnitureKind } from "@/scriptorium/public/types";
 
@@ -55,7 +56,7 @@ export function deriveSelection(input: SelectionInputs): PanelSelection {
       : { kind: "decoration", id: furniture.id };
   }
   if (input.footer !== null) return { kind: "footer", page: input.footer };
-  if (node?.name === "image") return { kind: "picture", source: "node", pos: node.pos };
+  if (node && isPictureNode(node.name)) return { kind: "picture", source: "node", pos: node.pos };
   if (node?.name === "entityEmbed") return { kind: "embed", pos: node.pos };
   if (node?.name === "coverPage") return { kind: "cover", pos: node.pos };
   if (node?.name === "tocBlock") return { kind: "contents", pos: node.pos };

@@ -13,6 +13,7 @@
       :src="picture.src"
       :layer="picture.layer"
       :where="picture.where"
+      :in-entry="picture.inEntry"
       :node-attrs="picture.nodeAttrs"
       :item="picture.item"
       :anchor="picture.anchor"
@@ -107,6 +108,7 @@ import { computed, inject, ref, toRaw } from "vue";
 import type { Editor } from "@tiptap/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ArtPickerModal from "@/components/common/overlays/ArtPickerModal.vue";
+import { isEntryArt, isPictureNode } from "@/scriptorium/tiptap/pictureNodes";
 import BlockPanelSection from "@/scriptorium/components/panel/BlockPanelSection.vue";
 import ContentsPanelSection from "@/scriptorium/components/panel/ContentsPanelSection.vue";
 import CoverPanelSection from "@/scriptorium/components/panel/CoverPanelSection.vue";
@@ -115,9 +117,9 @@ import DividerPanelSection from "@/scriptorium/components/panel/DividerPanelSect
 import EmbedPanelSection from "@/scriptorium/components/panel/EmbedPanelSection.vue";
 import FooterPanelSection from "@/scriptorium/components/panel/FooterPanelSection.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/scriptorium/illuminator/lib/paintQuota";
+import { PAINT_CANVAS_LIMIT_MESSAGE } from "@/illuminator/public/lib/paintQuota";
 import { usePagePainting } from "@/scriptorium/composables/usePagePainting";
-import type { PaperId } from "@/scriptorium/papers/papers";
+import type { PaperId } from "@/lib/papers/papers";
 import NewSheetDialog from "@/scriptorium/components/panel/NewSheetDialog.vue";
 import PagePanelSection from "@/scriptorium/components/panel/PagePanelSection.vue";
 import PicturePanelSection, { type PictureLayer } from "@/scriptorium/components/panel/PicturePanelSection.vue";
@@ -136,8 +138,8 @@ import { onThisPage, type PageEntry } from "@/scriptorium/lib/panel/onThisPage";
 import { bookPageNumber, describePage, type PanelPageContext } from "@/scriptorium/lib/panel/pageInfo";
 import type { PageBox, PageFlowStorage } from "@/scriptorium/tiptap/pageFlow";
 import type { FurnitureKind, PageFurnitureItem } from "@/scriptorium/public/types";
-import { hashSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
-import type { WorkbenchTool } from "@/scriptorium/illuminator/useIlluminateWorkbench";
+import { hashSettings, type IlluminateSettings } from "@/illuminator/public/lib/treatment";
+import type { WorkbenchTool } from "@/illuminator/public/types";
 import { IconClose } from "@/lib/icons";
 import { tableRowsOf, withTableRows } from "@/scriptorium/lib/tableRows";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
@@ -255,13 +257,15 @@ const picture = computed(() => {
   if (sel.kind !== "picture") return null;
   if (sel.source === "node") {
     const n = node.value;
-    if (!n || n.type.name !== "image") return null;
+    if (!n || !isPictureNode(n.type.name)) return null;
     const src: unknown = n.attrs.src;
+    const inEntry = isEntryArt(n.type.name);
     return {
       target: { source: "node", pos: sel.pos } as PictureTarget,
       src: typeof src === "string" ? src : null,
       layer: "text" as PictureLayer,
-      where: "In the text",
+      where: inEntry ? "In the entry" : "In the text",
+      inEntry,
       nodeAttrs: n.attrs as Record<string, unknown>,
       item: null,
       anchor: null,
@@ -277,6 +281,7 @@ const picture = computed(() => {
     src: typeof src === "string" && src !== "" ? src : null,
     layer: item.z as PictureLayer,
     where: page === null ? "Placed on a page" : `Placed on page ${inBook ?? page}`,
+    inEntry: false,
     nodeAttrs: null,
     item,
     anchor: anchorFor(item),

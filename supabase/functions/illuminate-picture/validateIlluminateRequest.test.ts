@@ -36,10 +36,17 @@ describe("validateIlluminateRequest", () => {
 
   it.each([
     ["a campaign that is not a uuid", { ...base, campaign_id: "c1", action: "ink" }],
-    ["a missing document", { campaign_id: CAMPAIGN, size: base.size, image_b64: base.image_b64, action: "ink" }],
+    ["a document that is a number", { ...base, document_id: 7, action: "ink" }],
     ["a document path", { ...base, document_id: "../docs", action: "ink" }],
   ])("rejects %s", (_l, body) => {
     expect(validateIlluminateRequest(body)).toEqual({ ok: false, error: "invalid_body" });
+  });
+
+  // Bug: a picture edited on its own (an entity portrait) has no book, and a required document_id refused it.
+  it.each([["absent", undefined], ["null", null]])("accepts a picture with no document (%s) and carries none forward", (_l, document_id) => {
+    const { document_id: _drop, ...rest } = base;
+    const r = validateIlluminateRequest({ ...rest, document_id, action: "ink" });
+    expect(r).toEqual({ ok: true, request: { ...rest, action: "ink" } });
   });
 
   it.each(["draw", "", undefined, 3])("rejects the unknown action %p", (action) => {

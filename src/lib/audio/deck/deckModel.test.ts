@@ -6,10 +6,11 @@ import {
   effectiveLaunchMode,
   effectiveLoop,
   firstFreeSlot,
-  isDefaultLaunchMode,
   isValidLanes,
   laneForFeed,
   laneCategory,
+  mixDiffers,
+  modeWordOf,
   nextTakeIndex,
   padAt,
   padArt,
@@ -146,9 +147,6 @@ describe("category and defaults", () => {
   it("a set launch mode wins over the default, and null means default", () => {
     expect(effectiveLaunchMode({ launch_mode: "gate" }, "effects", "sound")).toBe("gate");
     expect(effectiveLaunchMode({ launch_mode: null }, "effects", "sound")).toBe("trigger");
-    expect(isDefaultLaunchMode({ launch_mode: null }, "effects", "sound")).toBe(true);
-    expect(isDefaultLaunchMode({ launch_mode: "trigger" }, "effects", "sound")).toBe(true);
-    expect(isDefaultLaunchMode({ launch_mode: "gate" }, "effects", "sound")).toBe(false);
   });
 
   it("loops music and ambient sounds and scenes, not effects or playlists", () => {
@@ -329,5 +327,38 @@ describe("padArt", () => {
   it("shows nothing when no sound has art", () => {
     expect(padArt([a], "a")).toBeNull();
     expect(padArt([], null)).toBeNull();
+  });
+});
+
+describe("modeWordOf", () => {
+  it("a toggle says whether it loops, the others are one word each", () => {
+    expect(modeWordOf("toggle", true)).toBe("Loops");
+    expect(modeWordOf("toggle", false)).toBe("Plays through");
+    expect(modeWordOf("trigger", true)).toBe("Once");
+    expect(modeWordOf("gate", false)).toBe("While held");
+    expect(modeWordOf("repeat", false)).toBe("Repeats");
+  });
+});
+
+describe("mixDiffers", () => {
+  const saved = { volume: 0, effect: null } as const;
+
+  it("is false while nothing plays", () => {
+    expect(mixDiffers(saved, null)).toBe(false);
+  });
+
+  // Fails if the tolerance were wrong either way: a float4 read-back would show a dot, or a real nudge would hide.
+  it("treats a volume within 1e-4 as the same and just past it as different", () => {
+    expect(mixDiffers(saved, { volume: 1e-4, effect: "none" })).toBe(false);
+    expect(mixDiffers(saved, { volume: 1.1e-4, effect: "none" })).toBe(true);
+    expect(mixDiffers({ volume: 1, effect: null }, { volume: 1 - 1.1e-4, effect: "none" })).toBe(true);
+  });
+
+  // Fails if "as recorded" (null) were compared against the live "none" as different.
+  it("a saved null effect equals a live 'none', and a different effect differs", () => {
+    expect(mixDiffers(saved, { volume: 0, effect: "none" })).toBe(false);
+    expect(mixDiffers(saved, { volume: 0, effect: "through_door" })).toBe(true);
+    expect(mixDiffers({ volume: 0.5, effect: "through_door" }, { volume: 0.5, effect: "none" })).toBe(true);
+    expect(mixDiffers({ volume: 0.5, effect: "through_door" }, { volume: 0.5, effect: "through_door" })).toBe(false);
   });
 });

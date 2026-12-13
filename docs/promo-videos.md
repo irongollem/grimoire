@@ -95,12 +95,8 @@ the shot and the crop per episode). When the file is there, `promo:post` puts
 it on the CDN and sends it as the Reel's `cover_url` instead of the frame
 offset. For a Reel already posted, set it in the Instagram app.
 
-Every Reel goes out as a **trial Reel** (since 9 Dec 2026): Instagram shows it
-to people who do not follow the account first and shares it to the followers
-by itself when it does well (`trial_params` with `graduation_strategy:
-SS_PERFORMANCE`, set in `reelContainerParams`). It is not also shared to the
-feed. A trial sits under the profile's trial Reels until it graduates, so a
-new post may not show on the grid at once.
+Reels are not posted as **trial Reels**: Instagram refuses `trial_params` from
+this app (code 10/2207081), which stopped every post from 9 to 11 Dec 2026.
 
 A post's **first comment** is `scripts/promo/comments/<id>.txt`, approved like
 its caption: a question with easy answers. After the post goes up the job

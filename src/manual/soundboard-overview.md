@@ -45,7 +45,7 @@ A fight can start its own music, a quest beat can cue a sound, and the party arr
 - **Keep** turns it into a real pad in that slot, so it is there next time.
 - The lane's rule applies. A fight's music fades out the Music pad you had playing, and pressing a Music pad takes over from the fight.
 
-Once you change or stop the music yourself, it is yours: when the fight ends, the deck leaves your choice alone. To pick which lane takes what, click a lane's name in the builder and set **Plays here by itself**.
+Once you change or stop the music yourself, it is yours: when the fight ends, the deck leaves your choice alone. To pick which lane takes what, click a lane's name on the Soundboard page while the deck is editing, and set **Plays here by itself**.
 
 A **pad** is one of three things:
 
@@ -93,18 +93,21 @@ Always within reach on the deck:
 
 ## Building the deck
 
-Open the **Soundboard** page. On the left is a side panel with two sides, **Library** and **Pad**. The library is your sounds, scenes and playlists, plus the shared Grimoire sounds, with search and a category filter; picking a pad turns the panel to that pad's settings, and the switch at its top turns it back. Beside it is the deck you are building, and the **Build / Play** switch lets you try it out right there. While a session is running the page opens in Play.
+Open the **Soundboard** page. There is one deck, and it plays whether you are changing it or not. Beside it is the **library**: your sounds, scenes and playlists, plus the shared Grimoire sounds, with search, one row of filters (**All**, **Tracks**, **Ambience**, **Effects**, **Scenes**, **Playlists**) and the sounds you added in the last few days under **New** at the top.
+
+The deck is either **editing** or **locked**. Editing, it has a dashed gold frame: you can place, move and change pads, and they still play. Locked, it has a solid dark red frame: pads, keys and a controller play, but nothing can be dragged or added. The button in the page header switches between them (**Lock for play**, **Locked · tap to edit**), and the deck locks itself when a session starts.
 
 - **Add a sound.** Click **Add sound**, then choose a source: **URL**, **Upload** (Pro), **Spotify**, **Generate** (AI, which opens a music card in the Familiar: describe the track, pick a length, and see the price before you press the gilt button; needs the campaign's AI Assistant on, and works on every plan, billed to credits), or browse **Grimoire Sounds** (free, curated, doesn't count against your quota) or Freesound's CC0/CC-BY clips.
-- **Place it.** Drag a row onto a slot, or select an empty slot and click the row. On a phone, tap an empty slot and the library opens on it: tap a sound to put it there.
-- **Add a take.** Drop a sound onto a pad that already has one and it becomes another take of that pad. With the pad's settings open, switch the panel to **Library** to drag one in.
+- **Place it.** Drag a row onto a slot, or press **+** on the row: it fills the slot you selected, or the next free one. On a phone, tap an empty slot and the library opens on it: tap a sound to put it there.
+- **Add a take.** Drop a sound onto a pad that already has one and it becomes another take of that pad.
 - **Move pads.** Drag a pad to another slot. If a pad is already there, the two swap. Drop a pad on a page tab to send it to that page.
 - **Edit a sound.** Press the pencil on its library row to rename it, set the artist and artwork your lock screen shows, change its kind (music track, ambience track or effect), correct its loudness, or delete it. Deleting a sound also takes it off every pad, scene and playlist it is on. A pad's own name in its settings only changes what that pad shows.
 - **Telling them apart.** Each kind has its own colour and icon: gold and a note for a music track, coral and a numbered list for a playlist, mint and wind for an ambience track, teal and stacked layers for a scene, blue and a lightning bolt for an effect. The icon is on every library row and at the start of every pad's bottom line, and a scene's or playlist's icon carries a small number: how many layers or tracks it has. A Launchpad lights them in the same five colours.
 - **Artwork.** A sound with artwork shows it on its pad, tinted in the pad's colour. A playlist or scene shows its tracks' artwork.
 - **Scenes and playlists.** Use **New scene** or **New playlist** in the library. The type is fixed when you create it. Free plans have a quota on these. A scene or playlist goes on an empty slot.
 - **Lanes.** Click a lane's name to rename it and choose how it plays.
-- **Pad settings.** Select a pad and the side panel shows its settings: name, loop, volume, launch mode, fade in and out (leave empty for the usual fade), whether each hit varies a little, and whether a controller's harder hit plays louder. Changes save by themselves; **Done** hands the panel back to the library.
+- **Change a pad.** Press the quill at a pad's corner and a small editor opens beside it: **How it plays** (Loops, Once, While held, Repeats), **Volume**, **Sounds like** (As recorded, Through a door, Through a wall, Far away, Underwater, In a cave, In the sewers, Inside a kettle) and **Remove**. **Takes, fades, name…** opens everything else: the name, fade in and out (leave empty for the usual fade), whether each hit varies a little, and whether a controller's harder hit plays louder. Changes save by themselves. On a phone, hold a pad for the same editor as a sheet; while the deck is locked the sheet shows only Volume and Sounds like.
+- **How a pad looks.** Every pad says how it plays in a word beside its icon: **Loops**, **Plays through**, **Once**, **While held** or **Repeats**. A scene pad has a double border, says how many of its layers fire at random, and shows a small bar per layer (dashed for a random one). A playlist pad looks like a little stack of cards, shows the track that is playing and how far in it is, and has a button for the next track.
 
 If you start with nothing, a starter-scenes offer adds a handful of ready-made ambient scenes in one click.
 
@@ -114,7 +117,11 @@ Sounds from different sources arrive at wildly different levels. **Trim**, in a 
 
 ### The mixer and effects
 
-The **mixer** (in the deck, and as a drawer on the Soundboard page) has a master fader plus one each for Music, Ambience and Effects. Pulling Ambience down quiets every ambient layer at once without touching your music. The button beside the master fader puts the whole mix through a filter: **Off**, **Door**, **Wall**, **Distant**, **Water**, **Cave**, **Sewer** or **Kettle**. Each of the Music, Ambience and Effects faders has the same button, so "the music is through a door" while the effects stay clear. To put one pad's sound through a filter instead (a voice behind the door, the rest of the room clear), open the pad's settings in Full: **Effect** sits under the fades, and holds for the rest of the session. **Kettle** makes a voice sound as if it speaks from inside something hollow and metal, such as a kettle, a helm or a suit of armour.
+Under the deck, **Now playing · the mix** lists everything you can hear, one row each: its name, a fader, **Sounds like** and a stop button. A playing scene opens into its layers, and a layer that fires at random says how often (for example "Fires every 20–40 s") and has **Fire now**. At the top are **Save as scene**, which turns what is playing into a new scene, **Fade all** and **Stop all**. The mix works whether the deck is locked or not.
+
+The mix changes what is playing now, not the pad. When a pad's sound no longer matches how the pad is saved, the pad shows a small dot: tap the dot, or **Keep** on its row, to save the new level and sound to the pad. The quill's editor and the phone sheet change the pad itself, and what is playing follows.
+
+The **mixer** (behind the mixer button in the page header and on the deck) has a master fader plus one each for Music, Ambience and Effects. Pulling Ambience down quiets every ambient layer at once without touching your music. The button beside the master fader puts the whole mix through a filter: **Off**, **Door**, **Wall**, **Distant**, **Water**, **Cave**, **Sewer** or **Kettle**. Each of the Music, Ambience and Effects faders has the same button, so "the music is through a door" while the effects stay clear. To put one pad's sound through a filter instead (a voice behind the door, the rest of the room clear), set the pad's **Sounds like**; the pad keeps it. **Kettle** makes a voice sound as if it speaks from inside something hollow and metal, such as a kettle, a helm or a suit of armour.
 
 ### Output, sharing and triggers
 
@@ -122,7 +129,7 @@ At the foot of the mixer, **Output** switches between **Mixer** (faders, fades a
 
 ## Simple and Full
 
-The deck has two modes, set behind the settings pip in its header. **Simple** is a tap to play, plus Loop, Stop, Pause all, Hush and Fade all. **Full** adds every tool, the launch-mode glyphs, lanes and controllers. New DMs start on Simple; anyone who already had sounds starts on Full. The switch only shows or hides controls. It never changes how a pad sounds, and a pad shows a small glyph whenever its mode is not the usual one for its kind.
+The deck has two modes, set behind the settings pip in its header. **Simple** is a tap to play, plus Loop, Stop, Pause all, Hush and Fade all. **Full** adds every tool, the launch-mode glyphs, lanes and controllers. New DMs start on Simple; anyone who already had sounds starts on Full. The switch only shows or hides controls. It never changes how a pad sounds.
 
 ## Keys
 
@@ -135,7 +142,7 @@ The deck has two modes, set behind the settings pip in its header. **Simple** is
 | **X** | Stop everything. |
 | **Shift+F** | Fade everything out. |
 | **D** | Change the deck size. |
-| **Space** | Pause or resume everything, on the Soundboard page while playing. Elsewhere Space keeps its usual job. |
+| **Space** | Pause or resume everything, on the Soundboard page while the deck is locked. Elsewhere Space keeps its usual job. |
 | **Ctrl/Cmd+Shift+K** | Search all your sounds and scenes and fire one. |
 
 ## On a phone

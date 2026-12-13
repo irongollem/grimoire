@@ -164,3 +164,35 @@ describe("detachedEntryBreakAt", () => {
     afterBreak.ed.destroy();
   });
 });
+
+describe("an entry's picture keeps its recipe", () => {
+  const recipe = { v: 1, seed: 1, steps: [{ type: "mask", url: "https://cdn/m.png" }] };
+  const IMG = `<p>Before</p><img src="https://x.test/a.webp" class="sc-entity-art" data-original="https://x.test/o.webp" data-baked-for="h1" data-illuminate='${JSON.stringify(recipe)}' />`;
+
+  // Fails on: the recipe being dropped when the entry art node is rewritten, so a treated entry picture reverts.
+  it("reads the recipe from the HTML and writes it back to data attributes", () => {
+    const ed = new Editor({ element: document.createElement("div"), content: IMG, extensions: createScriptoriumExtensions() });
+    const art = ed.state.doc.child(1);
+    expect(art.type.name).toBe("entryArt");
+    expect(art.attrs).toMatchObject({ original: "https://x.test/o.webp", bakedFor: "h1", illuminate: recipe });
+    const html = ed.getHTML();
+    expect(html).toContain('data-original="https://x.test/o.webp"');
+    expect(html).toContain("data-illuminate=");
+    expect(html).toContain('data-baked-for="h1"');
+    ed.destroy();
+  });
+
+  // Fails on: a treatment patch on entry art vanishing because the node spec does not declare the attrs.
+  it("keeps a treatment written with setNodeMarkup, and gives the picture a block id", () => {
+    const ed = new Editor({ element: document.createElement("div"), content: "<p>Before</p><img src=\"https://x.test/a.webp\" class=\"sc-entity-art\" />", extensions: createScriptoriumExtensions() });
+    // Ids are assigned on creation (a timer) and on every edit; one edit makes it deterministic here.
+    ed.view.dispatch(ed.state.tr.insertText("!", 1));
+    const pos = ed.state.doc.child(0).nodeSize;
+    const node = ed.state.doc.nodeAt(pos)!;
+    expect(typeof node.attrs.blockId).toBe("string");
+    ed.view.dispatch(ed.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, original: "https://x.test/o.webp", illuminate: recipe }));
+    expect(ed.state.doc.nodeAt(pos)!.attrs).toMatchObject({ original: "https://x.test/o.webp", illuminate: recipe });
+    expect(ed.getHTML()).toContain("data-original");
+    ed.destroy();
+  });
+});

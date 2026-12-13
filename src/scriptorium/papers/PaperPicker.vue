@@ -36,7 +36,7 @@
 import { computed, nextTick, useTemplateRef } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { artUrl } from "@/lib/assets/artUrl";
-import { STOCK_PAPERS, type PaperId, type StockPaper } from "@/scriptorium/papers/papers";
+import { STOCK_PAPERS, type PaperId, type StockPaper } from "@/lib/papers/papers";
 
 const { modelValue, allowNone = false, noneLabel = "None", veiled = false, label = "Paper" } = defineProps<{
   modelValue: PaperId | null;

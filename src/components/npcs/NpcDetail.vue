@@ -339,7 +339,7 @@ const isAiEnabled = computed(() => campaign.isAiEnabled)
 
 // Generate is a card in the Familiar that fills this form (#1270): nothing is saved, the DM reviews the sheet.
 const { open: openGenerator } = useOpenGenerator()
-const { bind: bindSheet } = useAskFormFill<NpcAiGenerated>('npc_sheet', { context: () => undefined, apply: onAiGenerated })
+const { bind: bindSheet } = useAskFormFill<NpcAiGenerated>('npc_sheet', { context: () => undefined, apply: onAiGenerated }, () => true, () => props.npc?.id ?? null)
 
 /** Opens the card bound to THIS form: its result fills this sheet, never another NPC's. */
 function generateSheet() {

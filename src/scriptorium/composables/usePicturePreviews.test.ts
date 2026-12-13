@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { usePicturePreviews } from "./usePicturePreviews";
-import { hashSettings, type IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import { hashSettings, type IlluminateSettings } from "@/illuminator/public/lib/treatment";
 import { createFurnitureItem } from "@/scriptorium/lib/furniture/model";
 
 const recipe: IlluminateSettings = { v: 1, seed: 1, steps: [{ type: "mask", url: "https://cdn/m.png" }] };

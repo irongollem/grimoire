@@ -185,6 +185,9 @@
     <!-- My story: the character's backstory, written together with the DM (#1226 story 10) -->
     <PlayerJournalStoryTab v-else-if="activeTab === 'story'" />
 
+    <!-- Sessions: the Chronicle, the DM's shared write-up of each session -->
+    <PlayerJournalSessionsTab v-else-if="activeTab === 'sessions'" />
+
     <!-- The World tab: truths and the lore the party has been told (#1226) -->
     <PlayerJournalWorldTab v-else-if="activeTab === 'world'" />
 
@@ -277,6 +280,7 @@ import PlayerJournalPartyTab from "./PlayerJournalPartyTab.vue";
 import PlayerJournalDmNotesTab from "./PlayerJournalDmNotesTab.vue";
 import PlayerJournalStoryTab from "./PlayerJournalStoryTab.vue";
 import PlayerJournalWorldTab from "./PlayerJournalWorldTab.vue";
+import PlayerJournalSessionsTab from "./PlayerJournalSessionsTab.vue";
 import PlayerJournalHandoutsTab from "./PlayerJournalHandoutsTab.vue";
 import PlayerJournalNoticeBoardsTab from "./PlayerJournalNoticeBoardsTab.vue";
 import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
@@ -377,7 +381,7 @@ const showClear = computed(
 );
 // A tome tab and the DM's, handout, board, quest and puzzle tabs hold nothing the player writes.
 const showNewEntry = computed(
-  () => !activeTome.value && !["dm-notes", "handouts", "notice-boards", "quest-log", "puzzles", "world", "story"].includes(activeTab.value),
+  () => !activeTome.value && !["dm-notes", "handouts", "notice-boards", "quest-log", "puzzles", "world", "story", "sessions"].includes(activeTab.value),
 );
 const sortOptions = computed(() =>
   activeTab.value === "party" ? SORT_OPTIONS_NO_MANUAL : SORT_OPTIONS_FULL,
@@ -405,7 +409,7 @@ function categoryIcon(cat: string): Component {
 // sees exactly that member's notes.
 const { data: notesRaw, isLoading: loadingNotes } = usePlayerVisibleNotes();
 const dmNotes = computed(() => {
-  // Session notes are read in The World's Chronicle, so DM Notes lists the rest.
+  // Session notes are read on the Sessions tab, so DM Notes lists the rest.
   const list = listedNotes(notesRaw.value ?? []);
   // Pinned float to the top (except in manual mode, which is a pure user order);
   // within each group apply the chosen sort.
@@ -442,8 +446,8 @@ const router = useRouter();
 // admitting an arbitrary tome item id — TabBar's own T stays inferred as
 // this widened type wherever activeTab feeds it, so the static tabs simply
 // show none-active while a tome tab is open.
-type TabId = "mine" | "party" | "quest-log" | "puzzles" | "dm-notes" | "handouts" | "notice-boards" | "world" | "story" | (string & {});
-const VALID_TABS: TabId[] = ["mine", "story", "party", "world", "quest-log", "puzzles", "dm-notes", "handouts", "notice-boards"];
+type TabId = "mine" | "party" | "quest-log" | "puzzles" | "dm-notes" | "handouts" | "notice-boards" | "world" | "story" | "sessions" | (string & {});
+const VALID_TABS: TabId[] = ["mine", "sessions", "story", "party", "world", "quest-log", "puzzles", "dm-notes", "handouts", "notice-boards"];
 
 // One tab per document item currently in the party's inventory — derived
 // from the inventory + player-visible-items queries rather than stored
@@ -473,6 +477,7 @@ function setTab(id: TabId) {
 
 const TABS = computed(() => [
   { id: "mine"      as const, label: "My Journal",    count: myEntries.value?.length ?? 0 },
+  { id: "sessions"  as const, label: "Sessions",      count: sessionCount.value, dot: unread.value.sessions },
   { id: "story"     as const, label: "My story",      dot: unread.value.story },
   { id: "party"     as const, label: "Party Journal", count: sharedEntries.value?.length ?? 0 },
   { id: "world"     as const, label: "The World",     count: worldCount.value, dot: unread.value.world },
@@ -491,9 +496,10 @@ const { sections: unread } = usePlayerUnread();
 const { world: playerWorld } = usePlayerCanon();
 const worldCount = computed(() => {
   const w = playerWorld.value;
-  const chronicle = (notesRaw.value ?? []).filter((n) => n.session_id !== null).length;
-  return (w ? w.onlyMine.length + w.known.length + w.lore.length + w.premise.length + w.revealed.length : 0) + chronicle;
+  return w ? w.onlyMine.length + w.known.length + w.lore.length + w.premise.length + w.revealed.length : 0;
 });
+/** The Chronicle: the shared notes linked to a session, read on the Sessions tab. */
+const sessionCount = computed(() => (notesRaw.value ?? []).filter((n) => n.session_id !== null).length);
 
 const questGroups = computed<[string, Quest[]][]>(() => [
   ["Active",    (playerQuests.value ?? []).filter((q) => q.status === "active")],

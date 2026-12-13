@@ -41,6 +41,28 @@ export const GATES: Record<GatedMetric, { combine: "median" | "min"; headroom: n
   jsBytes: { combine: "median", headroom: 8_000 },
 };
 
+/**
+ * How many code files a step may fetch over its `codeRequests` budget before the check fails (the one place this lives;
+ * `perf:code` reads it too). Within it the check warns and passes. Why: a new file is often only a shared chunk crossing the
+ * 8 kB inline threshold, and over HTTP/2 a few small files cost little next to bytes and API round trips. Every other
+ * metric is strict: bytes, API requests, serial depth and times get no tolerance.
+ */
+export const CODE_REQUESTS_TOLERANCE = 3;
+
+/** The tolerance over budget a metric gets before it fails: only `codeRequests` has one. */
+export function toleranceFor(metric: GatedMetric): number {
+  return metric === "codeRequests" ? CODE_REQUESTS_TOLERANCE : 0;
+}
+
+/**
+ * The ceiling to write when a byte metric lands under budget: the measured value plus about 2%, rounded up to a kilobyte, so the
+ * next harmless change (a rename, a dependency patch) does not trip it. Counts suggest the measured value as it is.
+ */
+export function suggestedCeiling(metric: GatedMetric, actual: number): number {
+  if (metric === "jsBytes") return Math.ceil((actual * 1.02) / 1_000) * 1_000;
+  return actual + GATES[metric].headroom;
+}
+
 /** Each run's value of a metric, leaving out runs that did not record it (a file written before the metric existed). */
 function runValues(step: StepResult, metric: GatedMetric): number[] {
   return step.runs.map((run): unknown => run[metric]).filter((value): value is number => typeof value === "number");
@@ -78,6 +100,8 @@ export interface Breach {
 
 export interface BudgetReport {
   breaches: Breach[];
+  /** Over budget by no more than the metric's tolerance (`codeRequests` only): warned about, never a failure. */
+  warnings: Breach[];
   /** Measured further below budget than the metric's headroom: the budget should be lowered in the same change. */
   improvements: Breach[];
   /** Budgeted but not measured (skipped, not selected, or never ran): no data, never a failure. */
@@ -98,7 +122,7 @@ export interface BudgetReport {
  * behind the gate's back) and counts as a failure, reported in `missingSteps`.
  */
 export function checkBudgets(results: ResultsFile, budgets: Budgets): BudgetReport {
-  const report: BudgetReport = { breaches: [], improvements: [], noData: [], unbudgeted: [], missingSteps: [] };
+  const report: BudgetReport = { breaches: [], warnings: [], improvements: [], noData: [], unbudgeted: [], missingSteps: [] };
   for (const [journeyName, steps] of Object.entries(budgets.journeys)) {
     const journey = results.journeys.find((j) => j.journey === journeyName);
     if (journey === undefined) {
@@ -129,8 +153,9 @@ export function checkBudgets(results: ResultsFile, budgets: Budgets): BudgetRepo
           continue;
         }
         const { headroom } = GATES[metric];
-        const row = { journey: journeyName, step: stepLabel, metric, budget, actual, runs: runValues(step, metric), suggested: actual + headroom };
-        if (actual > budget) report.breaches.push(row);
+        const row = { journey: journeyName, step: stepLabel, metric, budget, actual, runs: runValues(step, metric), suggested: suggestedCeiling(metric, actual) };
+        if (actual > budget + toleranceFor(metric)) report.breaches.push(row);
+        else if (actual > budget) report.warnings.push(row);
         else if (actual + headroom < budget) report.improvements.push(row);
       }
     }
@@ -169,6 +194,13 @@ const SUGGESTED_COLUMN = { header: "new budget", pick: (r: Breach) => String(r.s
 export function formatBudgetReport(report: BudgetReport): string {
   const lines: string[] = [];
   if (report.breaches.length > 0) lines.push("OVER BUDGET", ...table(report.breaches, RUNS_COLUMN), "");
+  if (report.warnings.length > 0) {
+    lines.push(
+      `WARNING: code files over budget, within the +${CODE_REQUESTS_TOLERANCE} tolerance (not a failure; run npm run perf:code to name the new files)`,
+      ...table(report.warnings, RUNS_COLUMN),
+      "",
+    );
+  }
   if (report.missingSteps.length > 0) lines.push("BUDGETED BUT NOT PRODUCED (the journey changed shape; update budgets.json)", ...report.missingSteps.map((m) => `  ${m}`), "");
   if (report.improvements.length > 0) {
     lines.push("BELOW BUDGET: lower budgets.json to the new value in this same change", ...table(report.improvements, SUGGESTED_COLUMN), "");

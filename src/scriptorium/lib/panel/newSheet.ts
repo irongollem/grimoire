@@ -3,8 +3,8 @@
  * A sheet is the stock paper tiled to a chosen size, stored as the picture's original, with a paint step in
  * its recipe that names the paper and the sheet's exact size.
  */
-import { MAX_BAKE_EDGE } from "@/scriptorium/illuminator/lib/renderBake";
-import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import { MAX_BAKE_EDGE } from "@/illuminator/public/lib/bakeLimits";
+import type { IlluminateSettings } from "@/illuminator/public/lib/treatment";
 
 export interface SheetSize {
   width: number;

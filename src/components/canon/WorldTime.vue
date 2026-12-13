@@ -28,7 +28,7 @@
       <AutosaveStatus :status="status" :error="saveError" paused-label="Fix the calendar to save it" />
     </div>
 
-    <WorldPopulate :calendar-id="campaign?.calendar_id ?? null" />
+    <WorldPopulate v-if="populate" :calendar-id="campaign?.calendar_id ?? null" />
   </div>
 </template>
 
@@ -55,6 +55,9 @@ import { useCampaignStore } from "@/stores/campaign";
 import type { Campaign, CampaignUpdate } from "@/types/campaign.types";
 import { CLIMATES } from "@/types/calendar.types";
 import type { WorldDate } from "@/lib/canon/canonLore";
+
+// Campaign settings shows the same fields without the Populate panel, which stays a Canon-only walk.
+const { populate = true } = defineProps<{ populate?: boolean }>();
 
 const campaignStore = useCampaignStore();
 const { mutateAsync: updateCampaign } = useUpdateCampaign();

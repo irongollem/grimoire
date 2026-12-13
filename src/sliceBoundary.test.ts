@@ -49,7 +49,7 @@ function sliceBreaches(file: string, text: string, slice: string): string[] {
 describe("the vertical slice boundary (#1327)", () => {
   it("finds the slices by their public/ folder", () => {
     // Bug caught: a discovery that finds nothing, which would let the scan below pass vacuously.
-    expect(SLICES).toEqual(expect.arrayContaining(["aiTable", "scriptorium"]));
+    expect(SLICES).toEqual(expect.arrayContaining(["aiTable", "illuminator", "scriptorium"]));
   });
 
   it("tells a path past public/ from one through it", () => {

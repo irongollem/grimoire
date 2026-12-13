@@ -165,6 +165,18 @@ describe("ScriptoriumPanel", () => {
     expect(pictures.placeOnPage).toHaveBeenCalledWith(5, "under");
   });
 
+  // Fails on: a detached entry's picture offering Layer, size, wrap or Paper (its grid lays it out), or losing the quick edits.
+  it("shows an entry's picture its quick edits and no layout controls", () => {
+    const { wrapper } = open({ kind: "picture", source: "node", pos: 5 }, [para("b1"), { type: "entryArt", attrs: { src: "p.webp" } }], [], { campaignId: "camp-1" });
+    expect(wrapper.find("[data-testid=panel-picture-where]").text()).toBe("In the entry");
+    expect(wrapper.find("[data-testid=panel-picture-edit]").exists()).toBe(true);
+    expect(wrapper.text()).toContain("Edit picture…");
+    expect(wrapper.text()).toContain("Crop");
+    expect(wrapper.text()).toContain("Remove picture");
+    for (const gone of ["Layer", "Behind the text", "Printed into the paper", "Wrap text", "Align"]) expect(wrapper.text()).not.toContain(gone);
+    expect(wrapper.find("[data-testid=panel-describe]").exists()).toBe(false);
+  });
+
   it("moves placed art back into the text, or between behind and in front", async () => {
     const art: PageFurnitureItem = { id: "f1", kind: "art", anchor: { type: "block", blockId: "b1" }, x: 0, y: 0, width: 40, z: "over", props: { src: "a.webp" } };
     const { wrapper, pictures } = open({ kind: "picture", source: "furniture", id: "f1" }, [para("b1")], [art]);
