@@ -28,6 +28,12 @@
 
         <div class="flex flex-col gap-0.5 px-3 py-2.5">
           <div class="flex items-center gap-1">
+            <AppCheckbox
+              v-if="selectable"
+              :model-value="selected"
+              :aria-label="`Select ${member.name}`"
+              @update:model-value="emit('toggle-select')"
+            />
             <RouterLink
               :to="`/party/${member.id}`"
               class="text-heading-sm font-bold text-foreground leading-tight underline-offset-2 hover:text-primary hover:underline transition-colors flex-1"
@@ -201,6 +207,7 @@
 import { ref, computed } from "vue";
 import { IconGenerate, IconLocation, IconScrollText } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { provideCharacterRuleset, useTableRuleset } from "@/composables/rules/useRuleset";
 import { useHeroAc } from "@/composables/party/useHeroAc";
@@ -248,6 +255,8 @@ const {
   companions,
   dmSharedJournal = [],
   dmPlayerName = "",
+  selectable = false,
+  selected = false,
 } = defineProps<{
   member: PartyMember;
   speciesName: string | null;
@@ -259,6 +268,9 @@ const {
   dmPlayerName?: string;
   /** Who is playing this character for its owner right now (#1059). */
   caretakerName?: string | null;
+  /** The list is picking heroes for a group action: show this one's box. */
+  selectable?: boolean;
+  selected?: boolean;
 }>();
 
 // One row per member: conditions and anything else below resolve per character.
@@ -267,6 +279,7 @@ provideCharacterRuleset(() => member);
 const emit = defineEmits<{
   'open-companion-form': [companion: Companion | null, ownerId?: string];
   'delete-companion': [companion: Companion];
+  'toggle-select': [];
 }>();
 
 const { lowArt } = useLowArt();

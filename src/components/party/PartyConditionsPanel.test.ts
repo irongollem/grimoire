@@ -18,6 +18,9 @@ vi.mock("@/composables/party/useParty", async () => {
   return { useUpdatePartyMember: () => ({ mutateAsync: update }), useEndActiveEffect: () => ({ mutateAsync: endEffect, isPending: ref(false) }) };
 });
 
+// Ending concentration is `useHeroCondition`'s, tested there; here it only has to mount without the chat behind it.
+vi.mock("@/composables/party/useConcentration", async (orig) => ({ ...(await orig<object>()), useConcentration: () => ({ endConcentration: vi.fn() }) }));
+
 const CAMPAIGN_ID = "c1";
 
 // A condition whose rules text differs between editions, so the title proves which one was read.

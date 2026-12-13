@@ -70,6 +70,8 @@
     <!-- Shown above the grid in both modes: not part of the arrangeable
          board, and customizing it is not a reason to hide it. -->
     <CampaignLensNotice class="mb-4" />
+    <!-- Rests and experience while the table is playing: a fixed block, not a widget a DM can arrange away (#1437). -->
+    <PartyBar v-if="view === 'session'" class="mb-4" />
     <!-- The demo campaign's storefront teaser (#912) -- same reasoning as the
          two notices above: not part of the arrangeable board, shown in both
          modes, and self-hiding (no demo campaign, or no storefront URL yet). -->
@@ -189,6 +191,7 @@ import DashboardCustomizeFrame from "@/components/dashboard/DashboardCustomizeFr
 import DashboardShelf from "@/components/dashboard/DashboardShelf.vue";
 import DashboardWidgetSettingsModal from "@/components/dashboard/DashboardWidgetSettingsModal.vue";
 import CampaignLensNotice from "@/components/campaign/CampaignLensNotice.vue";
+import PartyBar from "@/components/party/PartyBar.vue";
 import DemoTeaserBanner from "@/components/dashboard/DemoTeaserBanner.vue";
 import { WIDGET_COMPONENTS } from "@/components/dashboard/widgetComponents";
 import { useDashboardLayout } from "@/composables/dashboard/useDashboardLayout";

@@ -3,11 +3,10 @@ import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { HP_MAX_UNKNOWN, useHpMax } from "@/composables/party/useHpMax";
 import { useToast } from "@/composables/useToast";
-import { sameConditions } from "@/rules/conditions";
-import { damageOutcome, describeDamageOutcome, healingOutcome } from "@/rules/dying";
-import { betterTempHp, formHpPools } from "@/rules/hitPoints";
-import { ownPools } from "@/rules/hpMax";
-import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
+import { describeDamageOutcome } from "@/rules/dying";
+import { heroDamage, heroHealing } from "@/rules/heroHp";
+import { betterTempHp } from "@/rules/hitPoints";
+import type { PartyMember } from "@/types/party.types";
 
 /** One hero's hit points as the DM's party screens print them: the beast's while wild-shaped. */
 export function useHeroHpShown(member: MaybeRefOrGetter<PartyMember>) {
@@ -46,16 +45,6 @@ export function useHeroHp(member: MaybeRefOrGetter<PartyMember>) {
     return typed === null || typed === "" ? step : Math.max(0, Math.trunc(typed));
   }
 
-  function dyingInput() {
-    const m = toValue(member);
-    return {
-      // The pools as the shared arithmetic sees them, beast form included.
-      pools: formHpPools(ownPools(m, memberHp.value.max), m.wildshape_state),
-      saves: { successes: m.death_save_successes, failures: m.death_save_failures },
-      conditions: m.conditions,
-    };
-  }
-
   /** Whether the maximum is known, saying so when it is not: the typed amount stays in the box for another try. */
   async function canWriteHp(): Promise<boolean> {
     if (await readyToWrite()) return true;
@@ -71,47 +60,22 @@ export function useHeroHp(member: MaybeRefOrGetter<PartyMember>) {
     const hit = typedAmount(step);
     if (!hit || !(await canWriteHp())) return;
     const m = toValue(member);
-    const out = damageOutcome(dyingInput(), { amount: hit, critical: hitsDyingBody.value && criticalHit.value });
-    const update: PartyMemberUpdate = { current_hp: out.current_hp, temp_hp: out.temp_hp };
-    if (m.wildshape_state) {
-      // A 2024 form has no beast pool: it stays until the character drops to 0.
-      if (out.reverted) update.wildshape_state = null;
-      else if (out.beast_hp !== null) update.wildshape_state = { ...m.wildshape_state, beast_hp: out.beast_hp };
-    }
-    if (out.saves.successes !== m.death_save_successes) update.death_save_successes = out.saves.successes;
-    if (out.saves.failures !== m.death_save_failures) update.death_save_failures = out.saves.failures;
-    if (!sameConditions(out.conditions, m.conditions)) update.conditions = out.conditions;
+    const { update, outcome, hpLeft } = heroDamage(m, memberHp.value.max, { amount: hit, critical: hitsDyingBody.value && criticalHit.value });
     await updateMember({ id: m.id, update });
     amount.value = null;
     criticalHit.value = false;
-    const message = describeDamageOutcome(m.name, hit, out.outcome);
+    const message = describeDamageOutcome(m.name, hit, outcome);
     if (message) toast.info(message);
-    await concentrationAfterDamage(m, hit, out.current_hp);
+    await concentrationAfterDamage(m, hit, hpLeft);
   }
 
   async function heal(step?: number) {
     const healed = typedAmount(step);
     if (!healed || !(await canWriteHp())) return;
     const m = toValue(member);
-    const out = healingOutcome(dyingInput(), healed);
-    if (out.outcome === "healing-refused-dead") {
-      toast.info(`${m.name} is dead. Healing cannot bring them back. Use Revive.`);
-      amount.value = null;
-      return;
-    }
-    if (m.wildshape_state && out.beast_hp !== null) {
-      await updateMember({ id: m.id, update: { wildshape_state: { ...m.wildshape_state, beast_hp: out.beast_hp } } });
-      amount.value = null;
-      return;
-    }
-    const update: PartyMemberUpdate = { current_hp: out.current_hp };
-    // Only healing from 0 ends the dying state; healing a standing character leaves the saves alone.
-    if (out.outcome === "revived-by-healing") {
-      update.death_save_successes = 0;
-      update.death_save_failures = 0;
-      update.conditions = out.conditions;
-    }
-    await updateMember({ id: m.id, update });
+    const { update, outcome } = heroHealing(m, memberHp.value.max, healed);
+    if (outcome === "healing-refused-dead") toast.info(`${m.name} is dead. Healing cannot bring them back. Use Revive.`);
+    if (update) await updateMember({ id: m.id, update });
     amount.value = null;
   }
 

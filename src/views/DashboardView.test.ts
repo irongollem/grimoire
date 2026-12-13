@@ -3,6 +3,7 @@ import { shallowMount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import DashboardView from "./DashboardView.vue";
+import PartyBar from "@/components/party/PartyBar.vue";
 import PrepGapsWidget from "@/components/dashboard/widgets/PrepGapsWidget.vue";
 import SessionWidget from "@/components/dashboard/widgets/SessionWidget.vue";
 import NextSessionWidget from "@/components/dashboard/widgets/NextSessionWidget.vue";
@@ -121,6 +122,13 @@ describe("DashboardView", () => {
     expect(wrapper.findComponent(SessionWidget).exists()).toBe(true);
     expect(wrapper.findComponent(LiveEncounterBanner).exists()).toBe(true);
     expect(wrapper.findComponent(PrepGapsWidget).exists()).toBe(false);
+  });
+
+  // Bug caught: the party's rests and XP missing at the table, or offered while preparing.
+  it("shows the party bar on the session surface only", () => {
+    expect(mountView().findComponent(PartyBar).exists()).toBe(false);
+    appUi.sessionRunning = true;
+    expect(mountView().findComponent(PartyBar).exists()).toBe(true);
   });
 
   // A DM mid-session must be able to check the gaps without ending the table.

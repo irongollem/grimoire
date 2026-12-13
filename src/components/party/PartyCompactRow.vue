@@ -5,12 +5,20 @@
     <div
       class="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 lg:grid lg:gap-x-3 lg:px-3 lg:grid-cols-[9rem_7rem_16rem_3rem_4rem_minmax(0,1fr)]"
     >
-      <RouterLink
-        :to="`/party/${member.id}`"
-        class="order-1 min-w-0 flex-1 truncate text-heading-sm font-bold text-foreground underline-offset-2 hover:text-primary hover:underline transition-colors lg:order-0"
-      >
-        {{ member.name }}
-      </RouterLink>
+      <span class="order-1 flex min-w-0 flex-1 items-center gap-2 lg:order-0">
+        <AppCheckbox
+          v-if="selectable"
+          :model-value="selected"
+          :aria-label="`Select ${member.name}`"
+          @update:model-value="emit('toggle-select')"
+        />
+        <RouterLink
+          :to="`/party/${member.id}`"
+          class="min-w-0 flex-1 truncate text-heading-sm font-bold text-foreground underline-offset-2 hover:text-primary hover:underline transition-colors"
+        >
+          {{ member.name }}
+        </RouterLink>
+      </span>
       <HeroHpReadout :member="member" density="compact" class="order-4 w-20 lg:order-0 lg:w-auto" />
       <HeroHpControls :member="member" density="compact" class="order-6 lg:order-0" />
       <span class="order-2 whitespace-nowrap text-label text-muted-foreground lg:order-0" :title="acTitle">
@@ -41,6 +49,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { useHeroAc } from "@/composables/party/useHeroAc";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -54,7 +63,13 @@ import HeroHpReadout from "./HeroHpReadout.vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
 
-const { member } = defineProps<{ member: PartyMember }>();
+const { member, selectable = false, selected = false } = defineProps<{
+  member: PartyMember;
+  /** The list is picking heroes for a group action: show this one's box. */
+  selectable?: boolean;
+  selected?: boolean;
+}>();
+const emit = defineEmits<{ "toggle-select": [] }>();
 
 // One row per member: conditions and anything else below resolve per character.
 provideCharacterRuleset(() => member);

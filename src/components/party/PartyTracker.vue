@@ -46,15 +46,50 @@
 
     <!-- The roster: compact rows or full cards -->
     <div v-else class="flex flex-col" :class="layout === 'rows' ? 'gap-2' : 'gap-3'">
-      <!-- DM XP award control (only when the campaign uses XP levelling) -->
-      <PartyXpAward v-if="xpLevellingEnabled" :party="party ?? []" />
-      <!-- DM awareness rolls (only when the rule is on): use every character's waiting roll at once -->
-      <div v-if="awarenessOn" class="flex justify-end">
-        <UseAllAwarenessButton />
+      <!-- Rests and experience for the party, ticked from the picked heroes -->
+      <PartyBar :selected-ids="selectedMembers.map((m) => m.id)" />
+      <div class="flex flex-wrap items-center gap-2">
+        <AppButton
+          variant="subtle"
+          size="sm"
+          label="Select"
+          :active="selection.selecting.value"
+          :aria-pressed="selection.selecting.value"
+          @click="toggleSelecting"
+        />
+        <AppButton
+          v-if="selection.selecting.value"
+          variant="ghost"
+          size="sm"
+          label="Select all"
+          @click="selection.selectAll(sortedMembers.map((m) => m.id))"
+        />
+        <!-- DM awareness rolls (only when the rule is on): use every character's waiting roll at once -->
+        <div v-if="awarenessOn" class="ml-auto">
+          <UseAllAwarenessButton />
+        </div>
       </div>
+      <GroupActionBar
+        v-if="selection.selecting.value"
+        :targets="selectedMembers"
+        :busy="group.busy.value"
+        :disabled-reason="testRun.active() ? 'A test run is on. Nothing is written to sheets.' : undefined"
+        @damage="group.damage(selectedMembers, $event)"
+        @heal="group.heal(selectedMembers, $event)"
+        @condition="group.condition(selectedMembers, $event)"
+        @clear="selection.clear()"
+        @stop="selection.stop()"
+      />
 
       <template v-if="layout === 'rows'">
-        <PartyCompactRow v-for="member in sortedMembers" :key="member.id" :member="member" />
+        <PartyCompactRow
+          v-for="member in sortedMembers"
+          :key="member.id"
+          :member="member"
+          :selectable="selection.selecting.value"
+          :selected="selection.isSelected(member.id)"
+          @toggle-select="selection.toggle(member.id)"
+        />
       </template>
       <template v-else>
         <PartyTrackerRow
@@ -69,6 +104,9 @@
           :dm-shared-journal="dmSharedEntriesFor(member.id)"
           :dm-player-name="dmPlayerNameFor(member.id)"
           :caretaker-name="caretakerNameOf(member.id)"
+          :selectable="selection.selecting.value"
+          :selected="selection.isSelected(member.id)"
+          @toggle-select="selection.toggle(member.id)"
           @open-companion-form="openCompanionForm"
           @delete-companion="deleteCompanion"
         />
@@ -111,7 +149,11 @@
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
+import { useBulkSelection } from "@/composables/useBulkSelection";
+import { usePartyGroupActions } from "@/composables/party/usePartyGroupActions";
+import { useTestRun } from "@/composables/encounters/useTestRun";
+import GroupActionBar from "./GroupActionBar.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useCompanions, useDeleteCompanion } from "@/composables/encounters/useCompanions";
@@ -135,16 +177,14 @@ import type { ListLayout } from "@/composables/useListLayout";
 import PartyPacks from "./PartyPacks.vue";
 import { useAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import UseAllAwarenessButton from "./UseAllAwarenessButton.vue";
-import PartyXpAward from "./PartyXpAward.vue";
+import PartyBar from "./PartyBar.vue";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
-import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import type { Companion } from "@/types/companion.types";
 // "rows" is the compact one-line-per-hero view, "grid" the full cards.
 const { layout = "grid" } = defineProps<{ layout?: ListLayout }>();
 const { data: party, isError, refetch } = useActiveParty();
 // Who is playing a character handed over for the session (#1059).
 const { caretakerNameOf } = useSpeaker();
-const xpLevellingEnabled = useIsRuleEnabled("xp_levelling");
 const { enabled: awarenessOn } = useAwarenessRolls();
 const { data: allLocations } = useAllLocations();
 const locationNameMap = computed(() => {
@@ -167,6 +207,18 @@ const sortedMembers = computed(() => {
   }
   return [...members].sort((a, b) => a.sort_order - b.sort_order);
 });
+
+// Picking heroes for a group action. A hero who leaves the roster leaves the selection with them.
+const selection = useBulkSelection();
+const selectedMembers = computed(() => sortedMembers.value.filter((m) => selection.isSelected(m.id)));
+watch(sortedMembers, (members) => selection.pruneTo(members.map((m) => m.id)));
+const group = usePartyGroupActions();
+const testRun = useTestRun();
+
+function toggleSelecting() {
+  if (selection.selecting.value) selection.stop();
+  else selection.selecting.value = true;
+}
 
 // DM journal access
 const { data: campaignMembers } = useCampaignMembers();
