@@ -21,7 +21,7 @@ This page covers the tabs you'll use most: **Details**, **Members & Invites**, *
 The **Details** tab holds the campaign's core identity and table-wide toggles.
 
 1. **Name**: the campaign's display name.
-2. **Calendar, today's date and populating from a setting**: these live in **Canon**, in the **How the world works** part, not on this tab. See [Calendar System](#calendar-system).
+2. **World and calendar**: the world's name (Greyhawk, Eberron, your own), how it keeps time, today's date and its weather. They save themselves, and they are the same fields you find in **Canon** (the world under **Premise and tone**, the rest under **How the world works**): change one and it changes in both places. Populating from a setting is in **Canon** only. See [Calendar System](#calendar-system).
 3. **Theme**: pick one of the available visual themes; each option previews its background, primary, and card colors as three swatches.
 4. **Health Visibility**: controls how HP is shown to players:
    - **Strategic**: HP bars and labels for everyone; exact numbers for player characters only.

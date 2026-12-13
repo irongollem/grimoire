@@ -62,6 +62,37 @@ describe("checkBudgets", () => {
     expect(checkBudgets(file([ok("dm-cold", "dm-cold", 41, 5)]), { journeys: { "dm-cold": budgets.journeys["dm-cold"]! } }).breaches).toEqual([]);
   });
 
+  it("tolerates up to 3 code files over budget with a warning, and fails the fourth over", () => {
+    // Bug caught: a shared chunk crossing the 8 kB inline threshold failed the run for a file that costs little over HTTP/2.
+    const withCode = (code: number) => {
+      const run = file([ok("dm-cold", "dm-cold", 41, 5)]);
+      run.journeys[0]!.steps[0]!.median.codeRequests = code;
+      return checkBudgets(run, budgets);
+    };
+    const near = withCode(43);
+    expect(near.breaches).toEqual([]);
+    expect(near.warnings.map((w) => `${w.journey} ${w.metric}`)).toEqual(["dm-cold codeRequests"]);
+    expect(isFailure(near)).toBe(false);
+    expect(formatBudgetReport(near)).toContain("WARNING");
+    expect(withCode(44).breaches).toEqual([]);
+    expect(isFailure(withCode(45))).toBe(true);
+    expect(withCode(45).breaches.map((b) => b.metric)).toEqual(["codeRequests"]);
+  });
+
+  it("gives no tolerance to bytes or API requests: one over fails", () => {
+    const run = file([ok("dm-cold", "dm-cold", 42, 5)]);
+    run.journeys[0]!.steps[0]!.median.jsBytes = 900_001;
+    const sized: Budgets = { journeys: { "dm-cold": { "dm-cold": { apiRequests: 41, codeRequests: 41, serialDepth: 5, jsBytes: 900_000 } } } };
+    expect(checkBudgets(run, sized).breaches.map((b) => b.metric)).toEqual(["apiRequests", "jsBytes"]);
+  });
+
+  it("suggests a byte ceiling of the measured value plus 2%, rounded up to a kilobyte", () => {
+    const run = file([ok("dm-cold", "dm-cold", 41, 5)]);
+    run.journeys[0]!.steps[0]!.median.jsBytes = 880_000;
+    const sized: Budgets = { journeys: { "dm-cold": { "dm-cold": { apiRequests: 41, codeRequests: 41, serialDepth: 5, jsBytes: 900_000 } } } };
+    expect(checkBudgets(run, sized).improvements.map((i) => i.suggested)).toEqual([898_000]);
+  });
+
   it("passes at exactly the budget", () => {
     const report = checkBudgets(file([ok("dm-cold", "dm-cold", 41, 5)]), budgets);
     expect(report.breaches).toEqual([]);
@@ -69,7 +100,9 @@ describe("checkBudgets", () => {
   });
 
   it("fails on any metric going over", () => {
-    const report = checkBudgets(file([ok("dm-cold", "dm-cold", 42, 6)]), budgets);
+    const run = file([ok("dm-cold", "dm-cold", 42, 6)]);
+    run.journeys[0]!.steps[0]!.median.codeRequests = 45;
+    const report = checkBudgets(run, budgets);
     expect(report.breaches.map((b) => b.metric)).toEqual(["apiRequests", "codeRequests", "serialDepth"]);
     expect(isFailure(report)).toBe(true);
     const text = formatBudgetReport(report);

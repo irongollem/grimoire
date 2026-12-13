@@ -51,6 +51,7 @@
             <option value="Mystara" />
             <option value="Homebrew" />
           </datalist>
+          <p class="text-caption text-muted-foreground mt-1">You can change this any time in Campaign settings.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-3">

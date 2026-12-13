@@ -13951,6 +13951,7 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
+          effect: string | null
           fade_in_ms: number | null
           fade_out_ms: number | null
           grid_row: number
@@ -13971,6 +13972,7 @@ export type Database = {
         Insert: {
           campaign_id: string
           created_at?: string
+          effect?: string | null
           fade_in_ms?: number | null
           fade_out_ms?: number | null
           grid_row: number
@@ -13991,6 +13993,7 @@ export type Database = {
         Update: {
           campaign_id?: string
           created_at?: string
+          effect?: string | null
           fade_in_ms?: number | null
           fade_out_ms?: number | null
           grid_row?: number

@@ -6,6 +6,7 @@ import { checkDescription, readableRefusal, tipsFromSheet, useDescribedTips, typ
 
 const store = reactive({ activeCampaignId: "camp-1" as string | null, isAiEnabled: true });
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => store }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 50 }) }));
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: vi.fn() } } }));

@@ -615,6 +615,27 @@ describe("gapless looping", () => {
     expect(engineCalls.fadeOut).toHaveBeenCalledWith("a1::loop", expect.any(Number));
   });
 
+  // Fails if the effect stops at the first half of the pair: a bed set to "in
+  // the sewers" came back dry every other pass, and a change made while the
+  // shadow half was the one sounding was not heard at all.
+  it("carries the sound's effect across the wrap and to the half that is sounding", async () => {
+    const store = await loadStore();
+    store.playAmbientPlaylist({ id: "p", name: "Scene" }, ambientTracks);
+    await flush();
+    store.setEffect("a1", "https://example.test/bed.mp3", "sewer", "ambient");
+
+    const primary = created[0];
+    primary.duration = 60;
+    primary.currentTime = 59.9;
+    primary.ontimeupdate?.();
+    await flush();
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("a1::loop", "sewer", 0);
+
+    engineCalls.setEffect.mockClear();
+    store.setEffect("a1", "https://example.test/bed.mp3", "cave", "ambient");
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("a1::loop", "cave");
+  });
+
   // Fails if the outgoing half's natural end marks the sound stopped: the
   // partner carries on, but the deck shows the pad idle, a Toggle press starts
   // it again instead of stopping it, and a Solo on it lifts.
@@ -1762,5 +1783,131 @@ describe("which loops are a gapless pair", () => {
     store.setLooping("s", true);
     expect(created).toHaveLength(1);
     expect(created[0].loop).toBe(true);
+  });
+});
+
+describe("one-deck mix: playlist volume and scene level/effect", () => {
+  const musicTracks = [
+    { id: "t1", playlist_id: "p", sound_id: "s1", sort_order: 0, created_at: "", sound: { id: "s1", file_url: "https://example.test/1.mp3", name: "One", artist: null, thumbnail_url: null, gain_trim: 1 } },
+    { id: "t2", playlist_id: "p", sound_id: "s2", sort_order: 1, created_at: "", sound: { id: "s2", file_url: "https://example.test/2.mp3", name: "Two", artist: null, thumbnail_url: null, gain_trim: 1 } },
+  ] as unknown as Parameters<Awaited<ReturnType<typeof loadStore>>["playMusicPlaylist"]>[1];
+
+  function layer(id: string, over: Record<string, unknown> = {}) {
+    return {
+      id: `t-${id}`, playlist_id: "sc", sound_id: id, sort_order: 0, created_at: "",
+      layer_volume: 1, is_generator: false,
+      min_interval_s: 10, max_interval_s: 10, min_gain: 1, max_gain: 1, pan_spread: 0,
+      sound: { id, file_url: `https://example.test/${id}.mp3`, name: id, artist: null, thumbnail_url: null, gain_trim: 1 },
+      ...over,
+    };
+  }
+  function scene(tracks: unknown[]) {
+    return tracks as unknown as Parameters<Awaited<ReturnType<typeof loadStore>>["playAmbientPlaylist"]>[1];
+  }
+  const P = { id: "p", name: "P", shuffle: false, repeat: false };
+  const SC = { id: "sc", name: "Scene" };
+
+  it("the next track keeps the playlist's volume and effect (a skip must not jump back to full and dry)", async () => {
+    const store = await loadStore();
+    store.playMusicPlaylist(P, musicTracks, { volume: 0.3, effect: "cave" });
+    await flush();
+    store.musicPlaylistNext();
+    await flush();
+    expect(store.getState("s2").volume).toBeCloseTo(0.3);
+    expect(engineCalls.setSoundVolume).toHaveBeenCalledWith("s2", expect.closeTo(0.3), 0);
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("s2", "cave");
+  });
+
+  it("setMusicPlaylistVolume changes the playing track now and the next one later, clamped", async () => {
+    const store = await loadStore();
+    store.playMusicPlaylist(P, musicTracks);
+    await flush();
+    store.setMusicPlaylistVolume(0.4);
+    expect(store.getState("s1").volume).toBeCloseTo(0.4);
+    store.setMusicPlaylistVolume(7);
+    expect(store.getState("s1").volume).toBe(1);
+    store.setMusicPlaylistVolume(0.4);
+    store.musicPlaylistNext();
+    await flush();
+    expect(store.getState("s2").volume).toBeCloseTo(0.4);
+  });
+
+  it("a playlist and a scene started without options sound as before: volume 1, no effect (existing callers must not change)", async () => {
+    const store = await loadStore();
+    store.playMusicPlaylist(P, musicTracks);
+    store.playAmbientPlaylist(SC, scene([layer("a1", { layer_volume: 0.6 })]));
+    await flush();
+    expect(store.getState("s1").volume).toBe(1);
+    expect(store.getState("a1").volume).toBeCloseTo(0.6);
+    expect(engineCalls.setEffect).not.toHaveBeenCalled();
+  });
+
+  it("scene level 0.5 over a layer at 0.4 sounds at 0.2, and a later layer edit to 0.8 sounds at 0.4 (the level must keep multiplying)", async () => {
+    const store = await loadStore();
+    store.playAmbientPlaylist(SC, scene([layer("a1", { layer_volume: 0.4 })]), { level: 0.5 });
+    await flush();
+    expect(store.getState("a1").volume).toBeCloseTo(0.2);
+    store.setLayerVolume("a1", 0.8);
+    expect(store.getState("a1").volume).toBeCloseTo(0.4);
+    store.setSceneVolume("sc", 1);
+    expect(store.getState("a1").volume).toBeCloseTo(0.8);
+  });
+
+  it("a paused scene resumes at layer * level, not at the raw layer level", async () => {
+    const store = await loadStore();
+    store.playAmbientPlaylist(SC, scene([layer("a1", { layer_volume: 0.4 })]), { level: 0.5 });
+    await flush();
+    store.pauseAmbientPlaylist("sc");
+    store.resumeAmbientPlaylist("sc");
+    await flush();
+    expect(store.getState("a1").volume).toBeCloseTo(0.2);
+  });
+
+  it("a generator's ceiling follows the scene level (its next one-shot, not only loops)", async () => {
+    vi.useFakeTimers();
+    const store = await loadStore();
+    store.playAmbientPlaylist(SC, scene([layer("g1", { is_generator: true, layer_volume: 0.8 })]), { level: 0.5 });
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(engineCalls.setSoundVolume).toHaveBeenLastCalledWith("g1", expect.closeTo(0.4), 0);
+    store.setSceneVolume("sc", 0.25);
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(engineCalls.setSoundVolume).toHaveBeenLastCalledWith("g1", expect.closeTo(0.2), 0);
+    vi.useRealTimers();
+  });
+
+  it("setSceneEffect reaches every layer, and a generator's next one-shot keeps it (no half-muffled scene)", async () => {
+    vi.useFakeTimers();
+    const store = await loadStore();
+    store.playAmbientPlaylist(SC, scene([layer("a1"), layer("g1", { is_generator: true })]));
+    await flush();
+    store.setSceneEffect("sc", "underwater");
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("a1", "underwater");
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("g1", "underwater");
+    engineCalls.setEffect.mockClear();
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("g1", "underwater");
+    expect(store.activeAmbientPlaylists[0].effect).toBe("underwater");
+    vi.useRealTimers();
+  });
+
+  it("a scene started with an effect applies it to its loop layers as they start", async () => {
+    const store = await loadStore();
+    store.playAmbientPlaylist(SC, scene([layer("a1")]), { effect: "cave" });
+    await flush();
+    expect(engineCalls.setEffect).toHaveBeenCalledWith("a1", "cave");
+  });
+
+  it("fireSceneLayer fires one one-shot immediately for a running generator and ignores a loop", async () => {
+    vi.useFakeTimers();
+    const store = await loadStore();
+    store.playAmbientPlaylist(SC, scene([layer("a1"), layer("g1", { is_generator: true })]));
+    await flush();
+    const before = created.length;
+    store.fireSceneLayer("a1");
+    expect(engineCalls.setPan).not.toHaveBeenCalled();
+    store.fireSceneLayer("g1");
+    expect(engineCalls.setPan).toHaveBeenCalledTimes(1);
+    expect(created.length).toBe(before + 1);
+    vi.useRealTimers();
   });
 });

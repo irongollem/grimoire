@@ -101,7 +101,7 @@ export const MARK_FAN_STEP_CELLS = 0.3;
 
 /**
  * One glyph per `HazardGlyph` (#804) for the plan marker. There is no SVG
- * hazard-glyph set (`src/cartographer/glyphs.ts` maps to canvas tile
+ * hazard-glyph set (`src/cartographer/lib/glyphs.ts` maps to canvas tile
  * categories, not icons) — these are the app's own icon set standing in, per
  * the frame's own rule: the glyph says what the trap IS, the icon is only how
  * the renderer draws that.

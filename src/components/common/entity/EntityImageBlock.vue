@@ -264,7 +264,9 @@ const illuminable = computed(() => {
   const url = modelValue || null;
   return canIlluminate(url) ? url : null;
 });
-const showIlluminateButton = computed(() => !!illuminable.value && !disabled);
+// A bake is stored under the editor's own id (`{userId}/ill-…`), so canonical art (`srd/`) is never illuminated
+// here: the library's picture would then live in one account's folder, and break when that account changes.
+const showIlluminateButton = computed(() => !!illuminable.value && !disabled && folderPrefix !== "srd");
 
 function onIlluminated(url: string) {
   illuminateOpen.value = false;

@@ -10,7 +10,7 @@ import { useBlockedCheck } from "@/composables/soundboard/useSoundPlayback";
 import type { DeckPadInfo } from "@/composables/soundboard/useDeckResolved";
 import { useSoundboardStore } from "@/stores/soundboard";
 import { useSpotifyStore } from "@/stores/spotify";
-import type { Sound, SoundboardPad } from "@/types/sound.types";
+import type { AudioEffectPreset, Sound, SoundboardPad } from "@/types/sound.types";
 
 export interface DeckReadoutState {
   /** The take each pad plays next. */
@@ -88,6 +88,38 @@ export function useDeckReadout({ cursors, volumeOverrides }: DeckReadoutState) {
     return Math.min(1, Math.max(0, state.currentTime / state.duration));
   }
 
+  /**
+   * What the pad sounds like right now (the mix's volume and effect), or null while it is not running.
+   * A Spotify take has neither, and a per-play velocity or variation rides in gain, never in this volume.
+   */
+  function playsForAPlaylist(soundId: string): boolean {
+    if (store.activeAmbientPlaylists.some((scene) => scene.soundIds.includes(soundId))) return true;
+    const music = store.activeMusicPlaylist;
+    return music !== null && music.trackSoundIds.includes(soundId);
+  }
+
+  function liveMixOf(info: DeckPadInfo): { volume: number; effect: AudioEffectPreset } | null {
+    if (info.kind === "sound") {
+      const playing = info.sounds.find(soundPlaying);
+      if (playing === undefined || playing.source_type === "spotify") return null;
+      // Sounding as a scene's layer or a playlist's track, it is that scene's or playlist's mix, not this pad's: its
+      // level there is the layer's, and comparing it with the pad's saved volume lit a dot nothing could clear.
+      if (playsForAPlaylist(playing.id)) return null;
+      const state = store.playbackStates[playing.id];
+      if (!state) return null;
+      const effect = store.soundEffects[playing.id];
+      return { volume: state.volume, effect: effect === undefined ? "none" : effect };
+    }
+    const playlist = info.playlist;
+    if (!playlist) return null;
+    if (info.kind === "scene") {
+      const scene = store.activeAmbientPlaylists.find((s) => s.playlistId === playlist.id);
+      return scene ? { volume: scene.level, effect: scene.effect } : null;
+    }
+    const music = store.activeMusicPlaylist;
+    return music && music.playlistId === playlist.id ? { volume: music.volume, effect: music.effect } : null;
+  }
+
   function volumeOf(pad: SoundboardPad): number {
     const dragged = volumeOverrides.value[pad.id];
     return dragged === undefined ? pad.volume : dragged;
@@ -115,6 +147,7 @@ export function useDeckReadout({ cursors, volumeOverrides }: DeckReadoutState) {
     isSoloed,
     progressOf,
     volumeOf,
+    liveMixOf,
     nextSound,
     blockedFor,
   };

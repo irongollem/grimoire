@@ -20,7 +20,7 @@ The Calendar tracks your campaign's in-world dates (festivals, session markers, 
 
 ## Choosing a calendar
 
-Pick your calendar in **Canon**, in the **How the world works** part, under **How the world keeps time**: Faerûn (Calendar of Harptos), Eberron, Greyhawk, Dragonlance, Ravenloft, Planescape, Spelljammer, Dark Sun, Mystara, or Gregorian: nine D&D settings plus the real-world calendar. Faerûn's Harptos calendar is 12 months of 30 days, grouped into three 10-day tendays, plus 5–6 intercalary festival days a year (a sixth, Shieldmeet, only on leap years) that sit between months rather than inside them. Each adapter knows its own month names, day counts, festival days and date format.
+Pick your calendar in **Canon**, in the **How the world works** part, under **How the world keeps time** (or in **Campaign Settings → Details**, under **World and calendar**, which shows the same field): Faerûn (Calendar of Harptos), Eberron, Greyhawk, Dragonlance, Ravenloft, Planescape, Spelljammer, Dark Sun, Mystara, or Gregorian: nine D&D settings plus the real-world calendar. Faerûn's Harptos calendar is 12 months of 30 days, grouped into three 10-day tendays, plus 5–6 intercalary festival days a year (a sixth, Shieldmeet, only on leap years) that sit between months rather than inside them. Each adapter knows its own month names, day counts, festival days and date format.
 
 Pick **Blank calendar (make your own)…** instead to build your own from scratch with the calendar editor that appears beneath the picker: your own month names, lengths and festival days.
 

@@ -22,14 +22,14 @@
 // picture already shows the water. The top layer then draws ONE still frame (sprites at rest, leaves) and redraws it
 // when the doors, the pan, the size or the snapshot change, because its standing image has already dropped them.
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { paintDoorLeaf, edgeTileOrigin } from "@/cartographer/doorLeaf";
+import { paintDoorLeaf, edgeTileOrigin } from "@/cartographer/public/lib/doorLeaf";
 import { effectiveDoors } from "@/lib/battlemap/doors";
 import { segmentAxis } from "@/lib/battlemap/walls";
 import { NO_DOOR_STATES } from "@/lib/battlemap/occlusion";
 import { clipGroundMotion } from "@/lib/battlemap/groundMotionClip";
 import { boostMask, groupsIn, hasMotion, lightBoost, lightRadiusScale, lightsIn, overlayFrame, spritesIn, swayAngle, type Stratum } from "@/lib/battlemap/liveLayer";
-import { LIGHT_BOOST_GAIN, lightMotion, lightReachCells, lightStops } from "@/cartographer/lights";
-import { DEFAULT_LIGHT_INTENSITY } from "@/cartographer/packSchema";
+import { LIGHT_BOOST_GAIN, lightMotion, lightReachCells, lightStops } from "@/cartographer/public/lib/lights";
+import { DEFAULT_LIGHT_INTENSITY } from "@/cartographer/public/lib/packSchema";
 import { maskCanvasOf } from "@/lib/battlemap/veilBreath";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { MapLive, MapLiveDoor, MapLiveDoorState, MapLiveLight, MapLiveSprite, MotionOverlay } from "@/types/mapLive.types";

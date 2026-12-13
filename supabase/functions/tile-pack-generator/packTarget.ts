@@ -16,7 +16,7 @@
  * Deno's `serve`/`createClient` runtime, the same reasoning as
  * `tileProvenance.ts`.
  */
-import type { TilePackManifest } from "../../../src/cartographer/packSchema.ts";
+import type { TilePackManifest } from "../../../src/cartographer/public/lib/packSchema.ts";
 import { tilePackSlug } from "../_shared/tilePackGeneration.ts";
 
 export type PackLane = "user" | "library";

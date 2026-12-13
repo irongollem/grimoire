@@ -1,70 +1,84 @@
 <template>
   <div class="flex h-full min-h-0 flex-col gap-3">
     <div class="space-y-2">
+      <div class="flex items-baseline justify-between gap-2">
+        <!-- On a phone the sheet's own title says it. -->
+        <h2 v-if="canDrag" class="text-heading-sm text-foreground">Library</h2>
+        <span class="text-caption text-muted-foreground">{{ countLabel }}</span>
+      </div>
       <ListSearchInput v-model="soundboardUi.soundboardSearchQuery" :inline="false" placeholder="Search sounds and scenes…" />
-      <SoundCategoryFilter v-model="soundboardUi.soundboardFilterCategory" />
-      <AppButton
-        v-if="soundboardUi.soundboardHasActiveFilters"
-        variant="link"
-        size="inline"
-        label="Clear"
-        @click="soundboardUi.resetSoundboardFilters()"
-      />
+      <!-- One filter row: it replaces the old category filter and the Sounds/Scenes/Playlists switch. Scrolls sideways on a phone. -->
+      <div class="flex items-center gap-1.5">
+        <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1" role="group" aria-label="What to list">
+          <AppButton
+            v-for="opt in KINDS"
+            :key="opt.value"
+            variant="chip"
+            size="sm"
+            class="shrink-0 pointer-coarse:min-h-11"
+            :label="opt.label"
+            :active="soundboardUi.soundboardLibraryKind === opt.value"
+            @click="soundboardUi.soundboardLibraryKind = opt.value"
+          />
+        </div>
+        <AppButton
+          v-if="soundboardUi.soundboardHasActiveFilters"
+          variant="link"
+          size="inline"
+          label="Clear"
+          class="shrink-0"
+          @click="soundboardUi.resetSoundboardFilters()"
+        />
+      </div>
     </div>
 
-    <SegmentedControl v-model="list" :options="LISTS" block />
+    <p v-if="targetLabel !== null && !canDrag" class="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-caption text-foreground">
+      Filling <strong>{{ targetLabel }}</strong>. Pick a sound to put it there.
+    </p>
+    <p v-else class="text-caption text-muted-foreground">{{ hint }}</p>
 
-    <div class="flex flex-wrap gap-2">
-      <AppButton
-        v-if="list === 'sounds'"
-        variant="tinted"
-        tone="primary"
-        size="sm"
-        :icon="IconAdd"
-        label="Add sound"
-        @click="openAddSound"
-      />
-      <AppButton
-        v-else
-        variant="tinted"
-        tone="primary"
-        size="sm"
-        :icon="IconAdd"
-        :label="list === 'scenes' ? 'New scene' : 'New playlist'"
-        @click="openNewPlaylist"
-      />
+    <StarterScenesCard v-if="soundboardUi.soundboardLibraryKind === 'scene' && scenesEmpty" compact />
+
+    <div v-if="rows.length > 0" ref="listEl" class="min-h-0 flex-1 space-y-2 overflow-y-auto" aria-label="Library">
+      <section v-if="fresh.length > 0" aria-label="New">
+        <h3 class="px-2 pb-1 text-label-lg text-primary">New</h3>
+        <ul class="space-y-0.5">
+          <DeckLibraryRow v-for="row in fresh" :key="row.key" v-bind="rowProps(row)" fresh @place="emit('place', row.placement)" @preview="preview(row)" @edit="openEdit(row)" />
+        </ul>
+      </section>
+      <section aria-label="All, A to Z">
+        <h3 v-if="fresh.length > 0" class="px-2 pb-1 text-label-lg text-muted-foreground">All, A to Z</h3>
+        <ul class="space-y-0.5">
+          <DeckLibraryRow v-for="row in shown" :key="row.key" v-bind="rowProps(row)" @place="emit('place', row.placement)" @preview="preview(row)" @edit="openEdit(row)" />
+          <li v-if="rest.length > shown.length" class="px-2 py-2 text-caption text-muted-foreground">
+            Showing {{ shown.length }} of {{ rest.length }}. Search to narrow the list.
+          </li>
+        </ul>
+      </section>
     </div>
-
-    <StarterScenesCard v-if="list === 'scenes' && scenesEmpty" compact />
-
-    <p class="text-caption text-muted-foreground">{{ hint }}</p>
-
-    <ul v-if="rows.length > 0" ref="listEl" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto" :aria-label="`${list} library`">
-      <DeckLibraryRow
-        v-for="row in shown"
-        :key="row.key"
-        :row="row"
-        :on-page="isOnPage(row)"
-        :can-place="canPlace"
-        :playing="isPlaying(row)"
-        :highlighted="row.key === highlightKey"
-        @place="emit('place', row.placement)"
-        @preview="preview(row)"
-        @edit="openEdit(row)"
-      />
-      <li v-if="rows.length > shown.length" class="px-2 py-2 text-caption text-muted-foreground">
-        Showing {{ shown.length }} of {{ rows.length }}. Search to narrow the list.
-      </li>
-    </ul>
     <p v-else-if="filtersActive" class="py-6 text-center text-body italic text-muted-foreground">
       Nothing here matches your filters.
     </p>
     <p v-else class="py-6 text-center text-body italic text-muted-foreground">{{ emptyText }}</p>
 
+    <div class="flex flex-wrap gap-2">
+      <AppButton variant="primary" size="sm" :icon="IconAdd" label="Add sound" @click="openAddSound" />
+      <AppButton variant="outline" size="sm" :icon="IconMusicNote" label="Compose a track" @click="composeTrack" />
+      <AppButton
+        v-if="soundboardUi.soundboardLibraryKind === 'scene' || soundboardUi.soundboardLibraryKind === 'playlist'"
+        variant="tinted"
+        tone="primary"
+        size="sm"
+        :icon="IconAdd"
+        :label="soundboardUi.soundboardLibraryKind === 'scene' ? 'New scene' : 'New playlist'"
+        @click="openNewPlaylist"
+      />
+    </div>
+
     <PlaylistEditorDialog
       :open="editorOpen"
       :playlist="editTarget"
-      :default-type="list === 'scenes' ? 'ambient' : 'music'"
+      :default-type="soundboardUi.soundboardLibraryKind === 'scene' ? 'ambient' : 'music'"
       @close="closeEditor"
     />
     <SoundEditDialog :sound="editSound" @close="editSoundId = null" />
@@ -75,31 +89,32 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { IconAdd } from "@/lib/icons";
+import { IconAdd, IconMusicNote } from "@/lib/icons";
+import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import { useSounds } from "@/composables/soundboard/useSounds";
 import { usePlaylists, usePlaylistsTracks, useFetchPlaylistTracks } from "@/composables/soundboard/useSoundboardPlaylists";
 import { useAudibleCheck, useSoundToggle } from "@/composables/soundboard/useSoundPlayback";
 import { useQuota } from "@/composables/billing/useQuota";
 import { useSoundboardStore } from "@/stores/soundboard";
-import { useSoundboardUiStore } from "@/stores/ui/soundboard";
+import { useSoundboardUiStore, type LibraryKind } from "@/stores/ui/soundboard";
 import type { SoundboardPlaylist } from "@/types/sound.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import SoundCategoryFilter from "../SoundCategoryFilter.vue";
 import StarterScenesCard from "../StarterScenesCard.vue";
 import PlaylistEditorDialog from "../PlaylistEditorDialog.vue";
 import SoundEditDialog from "../SoundEditDialog.vue";
 import DeckLibraryRow from "./DeckLibraryRow.vue";
-import { libraryRows, type LibraryList, type LibraryPlacement, type LibraryRow } from "./libraryRows";
+import { libraryRows, splitNew, type LibraryPlacement, type LibraryRow } from "./libraryRows";
 
-const { usedSoundIds, usedPlaylistIds, canPlace, canDrag = true, focusSoundId = null } = defineProps<{
+const { usedSoundIds, usedPlaylistIds, locked, targetLabel, canDrag = true, focusSoundId = null } = defineProps<{
   /** Sounds already on the current page. */
   usedSoundIds: ReadonlySet<string>;
   usedPlaylistIds: ReadonlySet<string>;
-  /** An empty slot is selected, so a click places. */
-  canPlace: boolean;
+  /** The deck is locked: nothing can be added or dragged. Preview and Edit still work. */
+  locked: boolean;
+  /** What an add would fill, e.g. "Music, row 4", when an empty slot is selected; else null (the next free slot). */
+  targetLabel: string | null;
   /** False in the phone's sheet, which covers the deck: there is nothing to drag onto, so the hint must not say to. */
   canDrag?: boolean;
   /** A sound to bring into view and mark (a track just made), once it is in the list. */
@@ -107,18 +122,21 @@ const { usedSoundIds, usedPlaylistIds, canPlace, canDrag = true, focusSoundId = 
 }>();
 const emit = defineEmits<{ place: [placement: LibraryPlacement]; focused: [] }>();
 
-const LISTS = [
-  { value: "sounds", label: "Sounds" },
-  { value: "scenes", label: "Scenes" },
-  { value: "playlists", label: "Playlists" },
-] as const;
+const KINDS: readonly { value: LibraryKind; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "music", label: "Tracks" },
+  { value: "ambient", label: "Ambience" },
+  { value: "effects", label: "Effects" },
+  { value: "scene", label: "Scenes" },
+  { value: "playlist", label: "Playlists" },
+];
 
 // Long enough for any real library; past it the DM searches instead of scrolling.
 const ROW_CAP = 300;
 
 const soundboardUi = useSoundboardUiStore();
 const store = useSoundboardStore();
-const list = ref<LibraryList>("sounds");
+const { open: openGenerator } = useOpenGenerator();
 
 const { data: sounds } = useSounds();
 const { data: playlists } = usePlaylists();
@@ -136,24 +154,44 @@ const trackCounts = computed(() => {
 const filtersActive = computed(() => soundboardUi.soundboardHasActiveFilters);
 
 const rows = computed(() =>
-  libraryRows(list.value, sounds.value ?? [], playlists.value ?? [], trackCounts.value, {
+  libraryRows(sounds.value ?? [], playlists.value ?? [], trackCounts.value, {
     query: soundboardUi.soundboardSearchQuery,
-    category: soundboardUi.soundboardFilterCategory,
+    kind: soundboardUi.soundboardLibraryKind,
   }),
 );
-const shown = computed(() => rows.value.slice(0, ROW_CAP));
+// What was added in the last few days goes on top and is not repeated below.
+const split = computed(() => splitNew(rows.value, Date.now()));
+const fresh = computed(() => split.value.fresh);
+const rest = computed(() => split.value.rest);
+const shown = computed(() => rest.value.slice(0, ROW_CAP));
 const scenesEmpty = computed(() => !(playlists.value ?? []).some((pl) => pl.playlist_type === "ambient"));
+const countLabel = computed(() => {
+  const n = (sounds.value ?? []).length;
+  return `${n} ${n === 1 ? "sound" : "sounds"}`;
+});
+
+function rowProps(row: LibraryRow) {
+  return {
+    row,
+    onPage: isOnPage(row),
+    playing: isPlaying(row),
+    locked,
+    canDrag,
+    targetLabel,
+    highlighted: row.key === highlightKey.value,
+  };
+}
 
 const hint = computed(() => {
-  if (canPlace) return canDrag ? "Pick a row to put it in the selected slot, or drag it onto the deck." : "Tap a row to put it in the slot you picked.";
+  if (locked) return "The deck is locked. Unlock it to add, or preview and edit a row from here.";
   return canDrag
-    ? "Drag a row onto the deck, or select an empty slot first."
-    : "To put a row on the deck, close this and tap an empty slot, then tap the row. The play button previews it.";
+    ? "Drag a row onto the deck, or press + to fill the selected slot or the next free one."
+    : "Tap + on a row to put it on the deck. The play button previews it.";
 });
 
 // ── Focusing a sound ──────────────────────────────────────────────────────
 // A track the Familiar just made lands here with no page of its own, so the board sends the DM to this row: the
-// Sounds list, nothing filtering it out, scrolled to and marked for a moment so the eye finds it.
+// library with nothing filtering it out, scrolled to and marked for a moment so the eye finds it.
 
 const HIGHLIGHT_MS = 4000;
 const listEl = ref<HTMLElement | null>(null);
@@ -163,12 +201,13 @@ let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
   [() => focusSoundId, sounds],
   async ([id, all]) => {
-    if (id === null || !(all ?? []).some((s) => s.id === id)) return;
+    const sound = id === null ? undefined : (all ?? []).find((s) => s.id === id);
+    if (id === null || sound === undefined) return;
     const key = `sound:${id}`;
-    list.value = "sounds";
+    // A filter that would hide it (the kind, or a search it does not match) is cleared first.
     if (!rows.value.some((row) => row.key === key)) soundboardUi.resetSoundboardFilters();
     // Past the row cap the row is not drawn at all: its name narrows the list to it.
-    if (!shown.value.some((row) => row.key === key)) soundboardUi.soundboardSearchQuery = (all ?? []).find((s) => s.id === id)?.name ?? "";
+    if (!fresh.value.some((row) => row.key === key) && !shown.value.some((row) => row.key === key)) soundboardUi.soundboardSearchQuery = sound.name;
     highlightKey.value = key;
     clearTimeout(highlightTimer);
     highlightTimer = setTimeout(() => (highlightKey.value = null), HIGHLIGHT_MS);
@@ -180,11 +219,15 @@ watch(
 );
 onBeforeUnmount(() => clearTimeout(highlightTimer));
 
-const emptyText = computed(() => {
-  if (list.value === "sounds") return "No sounds yet. Add one to build your deck.";
-  if (list.value === "scenes") return "No scenes yet. A scene layers ambient sounds into a room.";
-  return "No playlists yet. A playlist is a running order of music.";
-});
+const EMPTY_TEXT: Record<LibraryKind, string> = {
+  all: "Nothing in the library yet. Add a sound to build your deck.",
+  music: "No tracks yet. Add one or compose one.",
+  ambient: "No ambience yet. Add a looping background sound.",
+  effects: "No effects yet. Add a short sound.",
+  scene: "No scenes yet. A scene layers ambient sounds into a room.",
+  playlist: "No playlists yet. A playlist is a running order of music.",
+};
+const emptyText = computed(() => EMPTY_TEXT[soundboardUi.soundboardLibraryKind]);
 
 function isOnPage(row: LibraryRow): boolean {
   return row.placement.kind === "sound" ? usedSoundIds.has(row.placement.id) : usedPlaylistIds.has(row.placement.id);
@@ -227,6 +270,10 @@ function openAddSound() {
     return;
   }
   soundboardUi.addSoundDialogOpen = true;
+}
+
+function composeTrack() {
+  openGenerator("music_track");
 }
 
 function openNewPlaylist() {

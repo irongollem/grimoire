@@ -25,7 +25,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isCliEntry } from "../../lib/cli";
-import type { Budgets } from "../budgets";
+import { type Budgets, CODE_REQUESTS_TOLERANCE } from "../budgets";
 import type { ResultsFile } from "../results";
 
 const SPEC_PATH = path.join(import.meta.dirname, "..", "journey-code.json");
@@ -172,9 +172,16 @@ export function nameDiff(then: string[], now: string[]): { added: string[]; remo
   return { added: extra(b, a), removed: extra(a, b) };
 }
 
-/** Steps predicted over their codeRequests ceiling (the CI gate's failure), and under it (lower the budget). */
-export function judge(predictions: Prediction[], budgets: Budgets): { over: Verdict[]; under: Verdict[]; unbudgeted: string[] } {
+/**
+ * Steps predicted over their codeRequests ceiling by more than the tolerance (the CI gate's failure), over it by no more than
+ * the tolerance (a warning), and under it (lower the budget). The same tolerance as check-budgets.ts, so both agree.
+ */
+export function judge(
+  predictions: Prediction[],
+  budgets: Budgets,
+): { over: Verdict[]; within: Verdict[]; under: Verdict[]; unbudgeted: string[] } {
   const over: Verdict[] = [];
+  const within: Verdict[] = [];
   const under: Verdict[] = [];
   const unbudgeted: string[] = [];
   for (const { step, codeRequests } of predictions) {
@@ -184,10 +191,11 @@ export function judge(predictions: Prediction[], budgets: Budgets): { over: Verd
       unbudgeted.push(step);
       continue;
     }
-    if (codeRequests > budget) over.push({ step, predicted: codeRequests, budget });
+    if (codeRequests > budget + CODE_REQUESTS_TOLERANCE) over.push({ step, predicted: codeRequests, budget });
+    else if (codeRequests > budget) within.push({ step, predicted: codeRequests, budget });
     else if (codeRequests < budget) under.push({ step, predicted: codeRequests, budget });
   }
-  return { over, under, unbudgeted };
+  return { over, within, under, unbudgeted };
 }
 
 /**
@@ -279,18 +287,25 @@ function main(argv: string[]): number {
     return 0;
   }
 
-  const { over, under, unbudgeted } = judge(predictions, readJson<Budgets>(BUDGETS_PATH));
+  const { over, within, under, unbudgeted } = judge(predictions, readJson<Budgets>(BUDGETS_PATH));
   for (const p of predictions) {
     if (p.unknownRoots.length > 0) console.log(`  ${p.step}: no lazy chunk named ${p.unknownRoots.join(", ")} any more; refresh journey-code.json from the next CI run`);
   }
   for (const s of unbudgeted) console.log(`  ${s}: no codeRequests budget`);
   for (const v of under) console.log(`  ${v.step}: ${v.predicted} code files, budget ${v.budget}; lower codeRequests in scripts/perf/budgets.json`);
+  for (const v of within) {
+    console.log(`::warning::${v.step}: ${v.predicted} code files, budget ${v.budget}, within the +${CODE_REQUESTS_TOLERANCE} tolerance (passes)`);
+    const now = predictions.find((p) => p.step === v.step)?.files ?? [];
+    const { added, removed } = nameDiff(spec[v.step].files, now);
+    if (added.length > 0) console.log(`  new since the measured run: ${added.join(", ")}`);
+    if (removed.length > 0) console.log(`  gone since the measured run: ${removed.join(", ")}`);
+  }
   if (over.length === 0) {
     console.log(`journey-code: every journey within its codeRequests budget (${predictions.length} steps)`);
     return 0;
   }
   for (const v of over) {
-    console.log(`OVER BUDGET ${v.step}: ${v.predicted} code files, budget ${v.budget}`);
+    console.log(`OVER BUDGET ${v.step}: ${v.predicted} code files, budget ${v.budget} (+${CODE_REQUESTS_TOLERANCE} tolerance)`);
     const now = predictions.find((p) => p.step === v.step)?.files ?? [];
     const { added, removed } = nameDiff(spec[v.step].files, now);
     if (added.length > 0) console.log(`  new since the measured run: ${added.join(", ")}`);

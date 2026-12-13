@@ -482,7 +482,10 @@ custom calendar editor and the "Populate from <setting>" panel that hangs off th
 `WorldTime.vue`, `WorldPopulate.vue` and `WorldCoins.vue` (the old Currency tab, moved). Calendar, today and climate save
 as each is changed; the custom calendar saves after a pause and not while the editor flags a problem; the coins keep
 their explicit Save because removing a coin converts what players hold. Settings lost the Currency tab (a
-`?tab=currency` link falls back to Details) and Details lost calendar, year, climate and Populate.
+`?tab=currency` link falls back to Details). Since 13 Dec 2026 the world's name (`PremiseWorld.vue`) and `WorldTime.vue` (calendar, today,
+climate, without Populate: `:populate="false"`) are also shown at the top of Settings → Details by
+`campaign/WorldAndCalendarSection.vue`, because a new DM looks there first (the New Campaign dialog says so). They are the
+same components with the same write, not a copy; coins and Populate stay in Canon only.
 
 **Who lives in it**, now the chapter Peoples (below). It was a block of this part until
 #1255 item 31 moved it, so both halves of "who and what lives here" are read together; nothing about it changed.

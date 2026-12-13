@@ -83,8 +83,8 @@ const SITES: Record<string, Site> = {
   "src/composables/canon/useDescribeLook.ts": { gatedBy: ["src/components/canon/PremiseLook.vue"], why: "The premise look's button." },
   "src/composables/crafting/useCraftInventions.ts": { gatedBy: ["src/components/crafting/invention/InventorNotebook.vue", "src/components/crafting/workbench/ExperimentBench.vue"], why: "The notebook and the experiment bench." },
   "src/composables/simulacrum/useMinis.ts": { background: "Deletes a mini's files (`forge-mini` delete); not a generation." },
-  "src/composables/cartographer/tilePackGenerator.ts": { gatedBy: ["src/views/cartographer/TilePackManagerView.vue"], why: "Generation runs from the tile pack manager; the library panels are the admin's." },
-  "src/composables/cartographer/useMapExport.ts": { gatedBy: ["src/components/cartographer/CartographerAiStyleModal.vue"], why: "The style render is the modal's Render button." },
+  "src/cartographer/composables/tilePackGenerator.ts": { gatedBy: ["src/cartographer/views/TilePackManagerView.vue"], why: "Generation runs from the tile pack manager; the library panels are the admin's." },
+  "src/cartographer/composables/useMapExport.ts": { gatedBy: ["src/cartographer/components/CartographerAiStyleModal.vue"], why: "The style render is the modal's Render button." },
   "src/composables/campaign/useDocumentImport.ts": {
     gatedBy: ["src/components/campaign/DocumentImportTab.vue", "src/components/campaign/ArchiveAiExtract.vue", "src/components/quests/overview/QuestPasteImportPanel.vue"],
     why: "`useStartExtraction` is called by these three panels only.",

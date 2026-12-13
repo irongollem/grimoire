@@ -11,6 +11,7 @@ const store = reactive({ activeCampaignId: "camp-1" as string | null, isAiEnable
 const notice = vi.hoisted(() => ({ answer: true }));
 vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => store }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 50, affordable: () => true, balance: { value: 500 } }) }));
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ openOutOfCredits: vi.fn() }) }));

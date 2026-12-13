@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { cellsRects, centroid, outlinePath, planViewBox, textureCells, waySegment } from "./planSvg";
-import { gridEdgeSegment } from "./doors";
+import { gridEdgeSegment } from "@/lib/map/edges";
 import type { CellKey } from "@/types/dungeonMap.types";
 
 describe("cellsRects", () => {

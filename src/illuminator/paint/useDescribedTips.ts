@@ -11,6 +11,7 @@ import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useProviderConfig } from "@/composables/ai/useProviderConfig";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
 import { pixelsFromBase64Png } from "@/illuminator/paint/brushes/decodeMark";
 import { quadrantOf, tipFromImage, type RgbaPixels } from "@/illuminator/paint/brushes/tipFromImage";
 import type { TipImage } from "@/illuminator/paint/engine/types";
@@ -64,6 +65,7 @@ export function tipsFromSheet(sheet: RgbaPixels): DescribedTip[] {
 
 export function useDescribedTips(deps: DescribedTipsDeps = browserDeps) {
   const campaign = useCampaignStore();
+  const auth = useAuthStore();
   const busy = ref(false);
   const error = ref<string | null>(null);
 
@@ -77,7 +79,7 @@ export function useDescribedTips(deps: DescribedTipsDeps = browserDeps) {
       return null;
     }
     // AI is per campaign: the book's campaign must be the active one, with AI on.
-    if (!aiOffered(campaignId, campaign)) {
+    if (!aiOffered(campaignId, campaign, auth.isDM)) {
       error.value = REFUSALS.ai_disabled;
       return null;
     }

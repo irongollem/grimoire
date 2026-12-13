@@ -31,6 +31,17 @@ vi.mock("@/lib/supabase", async () => {
   return { getCurrentUser: () => null, supabase: createSupabaseFake().client };
 });
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+// The 3D mini test mounts the real overlay to read its props; its mini lookup must not reach the local Supabase.
+vi.mock("@/composables/simulacrum/useMiniForSource", async () => {
+  const { ref } = await import("vue");
+  return { useMiniForSource: () => ({ data: ref(null) }) };
+});
+// The company strip reads hit points through the campaign's grants, gear and ruleset; these tests hide HP, so those
+// reads must not start against the local Supabase.
+vi.mock("@/composables/party/useHpMax", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/party/useHpMax")>()),
+  useHpMax: () => ({ hpFor: vi.fn() }),
+}));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({}) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
 vi.mock("@/composables/party/useCharacterPool", () => ({

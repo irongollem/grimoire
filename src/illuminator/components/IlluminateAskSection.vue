@@ -72,6 +72,7 @@ import { useToast } from "@/composables/useToast";
 import { IconGenerate, IconUndo } from "@/lib/icons";
 import type { ScriptoriumArtLook } from "@edge-shared/scriptoriumLookStyles.ts";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
 import { extendLayout, nearestAiSize, sendDimensions, type AiSize, type PageEdge } from "@/ai/picture/aiPicture";
 
 const { baseUrl, natural, documentId, campaignId, userId, look, hasAiResult } = defineProps<{
@@ -96,6 +97,7 @@ const emit = defineEmits<{
 }>();
 
 const campaign = useCampaignStore();
+const auth = useAuthStore();
 const toast = useToast();
 const { confirm } = useConfirm();
 const { affordable } = useAiCredits();
@@ -111,7 +113,7 @@ const EDGE_OPTIONS: SegmentedOption<PageEdge>[] = [
 ];
 const edge = ref<PageEdge>("right");
 /** AI is per campaign, so the actions exist only for a book of the active campaign with AI on there. */
-const offered = computed(() => aiOffered(campaignId, campaign));
+const offered = computed(() => aiOffered(campaignId, campaign, auth.isDM));
 const running = ref<IlluminateAction | null>(null);
 
 /** The oblong the picture is sent in; null until it has loaded, so no price is shown that would then jump. */

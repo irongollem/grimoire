@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
-import { BASE_TILE_SIZE, TILE_PACK_SCHEMA, type AssetSlot, type TilePackManifest } from "../../src/cartographer/packSchema";
+import { BASE_TILE_SIZE, TILE_PACK_SCHEMA, type AssetSlot, type TilePackManifest } from "../../src/cartographer/public/lib/packSchema";
 import { seededVariantGrid } from "./qa";
 import { defaultArtBible, importJob, initWorkspace, loadWorkspace, rebuildPlan } from "./workspace";
 import { generateQa, validateAuthoredPack } from "./qa";

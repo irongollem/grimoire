@@ -204,7 +204,7 @@ import { doorSegment } from "@/lib/locations/doors";
 import { cellsRects, centroid, outlinePath, planViewBox, textureCells as pickTextureCells, waySegment } from "@/lib/locations/planSvg";
 import type { PlayerSitePlan } from "@/composables/locations/usePlayerVisibleSiteState";
 import type { CellKey } from "@/types/dungeonMap.types";
-import { ringPathD, usableRing } from "@/lib/locations/regionShape";
+import { ringPathD, usableRing } from "@/lib/map/regionShape";
 import type { ZoneKind } from "@/types/locationMapRegion.types";
 
 const { plan, opaque = true } = defineProps<{

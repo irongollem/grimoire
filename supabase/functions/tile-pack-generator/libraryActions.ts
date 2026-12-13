@@ -9,8 +9,8 @@
  * can be unit-tested directly. Everything below is pure — no `Deno`, no
  * network, no DB — and is imported by `index.ts` rather than duplicated.
  */
-import { slotId, type SlotIdentity } from "../../../src/cartographer/authoringPlan.ts";
-import type { PackCategory } from "../../../src/cartographer/packSchema.ts";
+import { slotId, type SlotIdentity } from "../../../src/cartographer/public/lib/authoringPlan.ts";
+import type { PackCategory } from "../../../src/cartographer/public/lib/packSchema.ts";
 
 /**
  * The three tiles a proof phase is built from. Kept as a structured list

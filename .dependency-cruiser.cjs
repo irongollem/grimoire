@@ -54,6 +54,14 @@ module.exports = {
       to: { path: "^src/stores/" },
     },
     {
+      name: "map-kernel-pure",
+      severity: "error",
+      comment:
+        "src/lib/map is the grid kernel (#1327): cells, edges, outlines and gestures that the Atlas, the Cartographer and the battle map all stand on. It imports only itself and src/types, so none of those features can pull the others in through it. This rule sees runtime imports only (tsPreCompilationDeps is off); src/lib/map/kernelBoundary.test.ts holds type imports to the same line.",
+      from: { path: "^src/lib/map/" },
+      to: { path: "^src/", pathNot: ["^src/lib/map/", "^src/types/"] },
+    },
+    {
       name: "scriptorium-lib-no-upper-layers",
       severity: "error",
       comment:
@@ -108,6 +116,21 @@ module.exports = {
         path: "^src/components/",
         pathNot: "^src/components/(common|brand|layout)/",
       },
+    },
+    {
+      name: "slice-lib-no-upper-layers",
+      severity: "error",
+      comment:
+        "Inside a slice (#1327), lib/ (and public/lib/) is pure logic below the slice's composables, components, views and store, and below the app's composables and stores, as src/lib is.",
+      from: { path: `^src/(${SLICES})/(public/)?lib/` },
+      to: { path: ["^src/$1/(public/)?(composables|components|views|stores)/", "^src/(composables|stores)/"] },
+    },
+    {
+      name: "slice-stores-no-composables",
+      severity: "error",
+      comment: "A slice's UI store sits below composables, as every store does (#1327).",
+      from: { path: `^src/(${SLICES})/stores/` },
+      to: { path: ["^src/$1/(public/)?composables/", "^src/composables/"] },
     },
     {
       name: "slice-boundary",
