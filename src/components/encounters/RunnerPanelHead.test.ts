@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import LookupName from "@/components/common/entity/LookupName.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import type { PanelFollowStatus } from "@/lib/encounters/panelFollow";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -42,5 +43,18 @@ describe("RunnerPanelHead", () => {
     expect(pinned.find("[data-testid=panel-pin]").attributes("aria-pressed")).toBe("true");
     expect(pinned.find("[data-testid=panel-status]").text()).toBe("Pinned");
     expect(mountHead("follows").find("[data-testid=panel-status]").text()).toBe("Follows the turn");
+  });
+
+  // Bug caught: a hero's name (or a made-up creature's) drawn as a link to a record that does not exist.
+  it("links the name of a creature with a record, and leaves a hero's plain", () => {
+    const named = (extra: Partial<RunCombatant>) =>
+      mount(RunnerPanelHead, {
+        props: { combatant: { ...goblin, ...extra } as RunCombatant, descriptor: "", status: null, closable: false },
+        global: { stubs: { FocalImage: true } },
+      });
+    expect(named({ type: "player" }).find("h2 button").exists()).toBe(false);
+    expect(named({ type: "player" }).find("h2").text()).toBe("Goblin");
+    expect(named({ monster_id: "srd_goblin" }).findComponent(LookupName).props("subject")).toEqual({ kind: "monster", id: "srd_goblin", name: "Goblin" });
+    expect(named({ npc_id: "n1" }).findComponent(LookupName).props("subject")).toEqual({ kind: "npc", id: "n1", name: "Goblin" });
   });
 });

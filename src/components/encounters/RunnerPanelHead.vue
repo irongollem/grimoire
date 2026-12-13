@@ -12,7 +12,10 @@
       />
     </div>
     <div class="min-w-0 flex-1">
-      <h2 class="truncate text-heading-sm font-bold text-foreground">{{ combatant.name }}</h2>
+      <h2 class="truncate text-heading-sm font-bold text-foreground">
+        <LookupName v-if="subject" :subject="subject" class="text-heading-sm font-bold text-foreground">{{ combatant.name }}</LookupName>
+        <template v-else>{{ combatant.name }}</template>
+      </h2>
       <p v-if="descriptor" class="text-caption italic text-muted-foreground" data-testid="panel-descriptor">{{ descriptor }}</p>
       <div v-if="status !== null || returnTo" class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         <template v-if="status !== null">
@@ -59,11 +62,13 @@
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import LookupName from "@/components/common/entity/LookupName.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import type { PanelFollowStatus } from "@/lib/encounters/panelFollow";
 import { IconClose, IconPin } from "@/lib/icons";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
+import type { LookupSubject } from "@/lib/search/lookupSubject";
 import { placeholderKind } from "@/lib/wildshapePortrait";
 import type { RunCombatant } from "@/types/encounter.types";
 
@@ -77,6 +82,14 @@ const { combatant, descriptor, status, returnTo, closable } = defineProps<{
 }>();
 
 const emit = defineEmits<{ "toggle-pin": []; "back-to-turn": []; close: [] }>();
+
+/** The record behind the name. A hero or a made-up creature has none to read. */
+const subject = computed<LookupSubject | null>(() => {
+  const { monster_id, npc_id, name } = combatant;
+  if (monster_id) return { kind: "monster", id: monster_id, name };
+  if (npc_id) return { kind: "npc", id: npc_id, name };
+  return null;
+});
 
 const portraitOf = useFormPortraits(() => [combatant.wildshape]);
 const portrait = computed(() => portraitOf(combatant, combatant.wildshape));

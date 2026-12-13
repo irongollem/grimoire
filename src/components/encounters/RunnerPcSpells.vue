@@ -4,7 +4,7 @@
   <div v-for="entry in spells" :key="entry.id" class="detail-spell">
     <div class="spell-info">
       <span class="spell-level-badge">{{ entry.spell.level === 0 ? 'C' : entry.spell.level }}</span>
-      <span class="spell-name">{{ entry.spell.name }}</span>
+      <LookupName :subject="{ kind: 'spell', id: entry.spell.id, name: entry.spell.name }" class="text-caption text-foreground">{{ entry.spell.name }}</LookupName>
     </div>
     <div class="spell-rolls">
       <button
@@ -83,6 +83,7 @@ import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages"
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useToast } from "@/composables/useToast";
 import { ROLL_BY_HAND_HINT, ROLL_BY_HAND_NOTICE } from "@/rules/spellcastingPolicy";
+import LookupName from "@/components/common/entity/LookupName.vue";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
 import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
@@ -256,10 +257,6 @@ const emit = defineEmits<{
 
 .spell-info {
   @apply flex items-center gap-1.5 min-w-0 flex-1;
-}
-
-.spell-name {
-  @apply text-caption text-foreground truncate;
 }
 
 .spell-level-badge {

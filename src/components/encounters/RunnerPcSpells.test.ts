@@ -8,10 +8,13 @@ import type { CharacterFeatures } from "@/composables/features/useCharacterFeatu
 import type { CharacterSpellEntry } from "@/types/spell.types";
 import type { PartyMember } from "@/types/party.types";
 import { underTestRun } from "@/test/testRunProvide";
+import { createPinia, setActivePinia } from "pinia";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/party/useMemberScores", () => ({ useMemberScores: () => ({ castingOf: () => ({}) }) }));
-vi.mock("@/composables/party/useParty", () => ({ useCastCharacterSpell: () => ({ mutateAsync: vi.fn() }) }));
+const commitCast = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useParty", () => ({ useCastCharacterSpell: () => ({ mutateAsync: commitCast }) }));
 vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ prepareConcentration: vi.fn() }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: async () => {} }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
@@ -100,5 +103,18 @@ describe("RunnerPcSpells casting in a test run (#1437)", () => {
     await w.find(".spell-cast-btn").trigger("click");
     await flushPromises();
     expect(afterCast).toHaveBeenCalledTimes(offers);
+  });
+});
+
+describe("RunnerPcSpells names (#1437)", () => {
+  // Bug caught: reading what a spell does spending its slot, or leaving the fight for the spell's page.
+  it("opens the spell in Look up from its name, casting nothing", async () => {
+    setActivePinia(createPinia());
+    const w = mountSpells(entry({}), features([]));
+    await w.find("[data-testid=lookup-name]").trigger("click");
+    await flushPromises();
+    expect(useLookupUiStore().subject).toEqual({ kind: "spell", id: "s1", name: "Fire Bolt" });
+    expect(commitCast).not.toHaveBeenCalled();
+    expect(w.emitted()).not.toHaveProperty("roll-spell");
   });
 });
