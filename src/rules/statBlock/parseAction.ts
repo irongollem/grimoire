@@ -97,6 +97,19 @@ function parseAttack(text: string, header: RegExpExecArray): Outcome {
   return { structure: { ...shape, hit: damage.parts }, end: damage.end };
 }
 
+/**
+ * Where the attack line of an entry ends in its match text (`entryMatchText`): the index just past the
+ * damage the structure reads, or past "Hit:" when the hit has no damage of its own. Null unless the entry
+ * is one attack whose header opens the text and that the parser reads in full, so a caller that cuts the
+ * prose here cuts exactly what the structure already says.
+ */
+export function attackLineEnd(text: string): number | null {
+  const headers = [...text.matchAll(ATTACK_HEADER)];
+  if (headers.length !== 1 || headers[0].index !== 0) return null;
+  const outcome = parseAttack(text, headers[0]);
+  return "review" in outcome ? null : outcome.end;
+}
+
 function plain(markers: ReturnType<typeof parseNameMarkers>, review?: string): ActionStructure {
   return { kind: "other", ...markers, source: "parsed", ...(review === undefined ? {} : { review }) };
 }

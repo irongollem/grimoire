@@ -1,16 +1,14 @@
 <template>
   <header class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-2">
-    <!-- A fight started from exploring a site goes back to that site (frame 09), else to the encounters list. -->
+    <!-- One press leaves the fight: where the DM came from, else the site it is fought in, else the list (never the builder). -->
     <AppButton
-      v-if="site"
       variant="ghost"
       size="sm"
       :icon="IconChevronLeft"
-      :label="site.name"
-      :to="exploreRoute(site.id)"
-      data-testid="play-back-to-site"
+      :label="back.label"
+      :to="back.to"
+      data-testid="play-back"
     />
-    <AppButton v-else variant="ghost" size="sm" :icon="IconChevronLeft" label="Encounters" to="/encounters" />
     <h1 class="max-w-[16rem] truncate text-heading-sm font-bold text-foreground">{{ store.encounterName }}</h1>
 
     <div class="flex items-center gap-2">
@@ -19,7 +17,8 @@
         size="sm"
         :icon="IconChevronLeft"
         aria-label="Previous turn"
-        :disabled="store.busy"
+        :tooltip="store.canPrevTurn ? undefined : FIRST_TURN_NOTE"
+        :disabled="store.busy || !store.canPrevTurn"
         @click="store.prevTurn()"
       />
       <span
@@ -42,6 +41,7 @@
     <ManualHelpLink page="encounter-runner" />
 
     <div class="ml-auto flex flex-wrap items-center gap-2">
+      <LookUpButton testid="play-lookup" />
       <RunnerWhoIsHere :heroes="heroes" :test-run="testRun" />
       <AppButton
         variant="outline"
@@ -84,8 +84,9 @@ import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
 import { IconChevronLeft, IconChevronRight, IconFlag, IconMonitor, IconTool } from "@/lib/icons";
-import { useEncounterSite } from "@/composables/locations/useEncounterSite";
-import { exploreRoute } from "@/lib/locations/placeRoute";
+import LookUpButton from "@/components/lookup/LookUpButton.vue";
+import { useRunnerBack } from "@/composables/encounters/useRunnerBack";
+import { FIRST_TURN_NOTE } from "@/lib/encounters/runnerBack";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import TurnTimer from "../TurnTimer.vue";
@@ -122,7 +123,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useEncounterRunStore();
-const site = useEncounterSite(() => encounterId);
+const back = useRunnerBack(() => encounterId);
 
 /** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the Tools sheet. */
 const toolsBadge = computed(

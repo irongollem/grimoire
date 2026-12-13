@@ -10,6 +10,7 @@ const h = await vi.hoisted(async () => {
   const { ref: vueRef } = await import("vue");
   return {
     underway: new Set<string>(),
+    live: new Set<string>(),
     runningLoaded: vueRef(true),
     quota: vueRef<{ unlimited: boolean; current: number; limit: number } | null>(null),
   };
@@ -26,7 +27,7 @@ vi.mock("@/composables/encounters/useEncounters", () => ({
   }),
 }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({
-  useRunningEncounters: () => ({ isEncounterUnderway: (id: string) => h.underway.has(id), runningLoaded: h.runningLoaded }),
+  useRunningEncounters: () => ({ isEncounterUnderway: (id: string) => h.underway.has(id), isEncounterRunning: (id: string) => h.live.has(id), runningLoaded: h.runningLoaded }),
 }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ quota: h.quota }) }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null) }) }));
@@ -36,6 +37,7 @@ enableAutoUnmount(afterEach);
 beforeEach(() => {
   setActivePinia(createPinia());
   h.underway = new Set();
+  h.live = new Set();
   h.runningLoaded.value = true;
   h.quota.value = null;
 });
@@ -76,6 +78,14 @@ describe("EncounterGapsWidget Start fight", () => {
     expect(await startable()).toEqual(["Bandits"]);
     const { wrapper } = await mountWidget();
     expect(wrapper.findAll("a").filter((a) => a.text() === "Resume").map((a) => a.attributes("href"))).toEqual(["/encounters/old/run"]);
+  });
+
+  it("calls the live fight Open, never Resume, since only a paused one is resumed", async () => {
+    h.underway = new Set(["old"]);
+    h.live = new Set(["old"]);
+    const { wrapper } = await mountWidget();
+    expect(wrapper.findAll("a").filter((a) => a.text() === "Open").map((a) => a.attributes("href"))).toEqual(["/encounters/old/run"]);
+    expect(wrapper.text()).not.toContain("Resume");
   });
 
   it("offers none before the running fights are read", async () => {

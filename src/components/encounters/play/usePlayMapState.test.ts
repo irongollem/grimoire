@@ -104,8 +104,8 @@ function combatant(id: string, position?: { x: number; y: number }): RunCombatan
 
 const door: MapLiveDoor = { id: "3,2:N", a: [3, 2], b: [4, 2], open: false, leaf: null };
 
-function setup(mode: "dm" | "follower" = "dm") {
-  return usePlayMapState(ref("e1"), mode);
+function setup(mode: "dm" | "follower" = "dm", imageSize: { w: number; h: number } | null = null) {
+  return usePlayMapState(ref("e1"), mode, imageSize);
 }
 
 describe("usePlayMapState", () => {
@@ -430,6 +430,61 @@ describe("usePlayMapState", () => {
       h.moveToken.mockClear();
       s.scatterInRoom("elsewhere");
       expect(h.moveToken).not.toHaveBeenCalled();
+    });
+  });
+
+  // The placement prompt's "Place all": foes only, the fight's room first, else outward from the map's middle.
+  describe("place all", () => {
+    const IMAGE = { w: 100, h: 100 };
+    function liveWith(tokens: RunCombatant[], focus: string | null, mode: "dm" | "follower" = "dm") {
+      h.regions.value = [{ region_role: "space", space_location_id: "r2", cells: ["5,5", "6,5", "5,6", "6,6"] }];
+      h.surface.value = { ...(h.surface.value as object), focusRoomId: focus };
+      h.liveState.value = { encounter_id: "e1", combatants_live: tokens, current_round: 1, active_combatant_index: 0, started_at: "2026-01-01T00:00:00Z" };
+      h.moveToken.mockClear();
+      return setup(mode, IMAGE);
+    }
+    const moved = () => h.moveToken.mock.calls as unknown as [string, { x: number; y: number }][];
+
+    // Bug caught: Place all seating a hero the players move themselves.
+    it("seats the foes and never a player", () => {
+      const s = liveWith([combatant("orc"), { ...combatant("pc"), type: "player" }], null);
+      s.placeAll();
+      expect(moved().map(([id]) => id)).toEqual(["orc"]);
+    });
+
+    // Bug caught: ignoring the room the fight was set in and seating foes at the map's middle.
+    it("uses the fight's own room when there is one", () => {
+      const s = liveWith([combatant("orc")], "r2");
+      s.placeAll();
+      const [id, at] = moved()[0];
+      expect(id).toBe("orc");
+      expect(at.x).toBeGreaterThanOrEqual(5);
+      expect(at.y).toBeGreaterThanOrEqual(5);
+    });
+
+    // Bug caught: with no room, foes stacked on one square or left in the tray.
+    it("without a room sets foes down outward from the map's middle, none on another", () => {
+      const s = liveWith([combatant("orc"), combatant("imp"), combatant("bat", { x: 4, y: 4 })], null);
+      s.placeAll();
+      const spots = moved();
+      expect(spots.map(([id]) => id).sort()).toEqual(["imp", "orc"]);
+      const keys = spots.map(([, at]) => `${at.x},${at.y}`);
+      expect(new Set(keys).size).toBe(2);
+      expect(keys).not.toContain("4,4");
+      for (const [, at] of spots) expect(Math.hypot(at.x - 4.5, at.y - 4.5)).toBeLessThan(3);
+    });
+
+    // Bug caught: a follower window writing positions.
+    it("does nothing in a follower window", () => {
+      const s = liveWith([combatant("orc")], null, "follower");
+      s.placeAll();
+      expect(moved()).toEqual([]);
+    });
+
+    // Bug caught: the prompt asking again for a fight begun afresh, or never telling fights apart.
+    it("keys the question to the fight's start", () => {
+      const s = liveWith([combatant("orc")], null);
+      expect(s.fightKey.value).toBe("e1:2026-01-01T00:00:00Z");
     });
   });
 });

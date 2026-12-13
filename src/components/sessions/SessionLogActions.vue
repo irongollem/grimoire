@@ -3,7 +3,7 @@
   <AppButton v-if="recap === 'running'" variant="outline" size="xs" label="End" @click="emit('end')" />
   <template v-if="recap === 'none'">
     <AppButton variant="primary" size="xs" label="Write notes" @click="emit('write')" />
-    <AppButton variant="outline" size="xs" label="Draft with the Chronicler" @click="emit('draft')" />
+    <AppButton v-if="canAsk" variant="outline" size="xs" label="Draft with the Chronicler" @click="emit('draft')" />
   </template>
   <template v-if="session.number === null">
     <form v-if="numbering" class="flex items-center gap-1.5" @submit.prevent="submitNumber">
@@ -33,6 +33,7 @@
 import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import { useCanAsk } from "@/composables/ask/useCanAsk";
 import SessionRecapChip from "@/components/sessions/SessionRecapChip.vue";
 import { sessionRecap } from "@/lib/sessions/sessionLog";
 import type { CampaignSession } from "@/types/session.types";
@@ -50,6 +51,8 @@ const emit = defineEmits<{
   number: [value: number];
 }>();
 
+// With AI off the campaign shows no Chronicler anywhere: the same rule as the Familiar.
+const canAsk = useCanAsk();
 const numbering = ref(false);
 const draftNumber = ref<number | null>(null);
 

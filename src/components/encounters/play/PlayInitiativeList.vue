@@ -6,18 +6,26 @@
         size="well"
         block
         class="relative"
+        :class="isTurn(c) ? 'bg-primary/15 hover:bg-primary/20' : ''"
         :active="c.instance_id === selectedId"
         :aria-current="isTurn(c) ? 'true' : undefined"
         :data-turn="isTurn(c) ? 'true' : undefined"
         @click="emit('select', c.instance_id)"
       >
-        <!-- The bookmark edge marks whose turn it is. -->
-        <span v-if="isTurn(c)" class="absolute inset-y-1 left-0 w-1 rounded-r bg-primary" aria-hidden="true"></span>
+        <!-- Whose turn it is: a tinted row, the bookmark edge, a bolder name and a "Now" pill, so it reads at a glance in any theme. -->
+        <span v-if="isTurn(c)" class="absolute inset-y-1 left-0 w-1.5 rounded-r bg-(--live-ink,var(--primary))" aria-hidden="true"></span>
         <span class="flex w-full items-center gap-2">
           <span class="w-6 shrink-0 text-right font-mono text-label text-muted-foreground">{{ initiativeOf(c) }}</span>
           <PlayPortrait :combatant="c" :factions="store.factions" />
           <span class="flex min-w-0 flex-1 flex-col gap-1 text-left">
-            <span class="truncate text-label-lg" :class="c.hp <= 0 ? 'text-muted-foreground line-through' : ''">{{ c.name }}</span>
+            <span class="flex items-center gap-1.5">
+              <span class="truncate text-label-lg" :class="[c.hp <= 0 ? 'text-muted-foreground line-through' : '', isTurn(c) ? 'font-bold text-foreground' : '']">{{ c.name }}</span>
+              <span
+                v-if="isTurn(c)"
+                class="shrink-0 rounded-full bg-(--live-ink,var(--primary)) px-1.5 text-eyebrow font-bold uppercase text-primary-foreground"
+                data-testid="initiative-now"
+              >Now</span>
+            </span>
             <span class="h-1 overflow-hidden rounded-full bg-secondary" role="img" :aria-label="`${shown(c).hp} of ${shown(c).max_hp} hit points`">
               <span class="block h-full rounded-full" :class="hpTone(c)" :style="{ width: hpPercent(shown(c)) + '%' }"></span>
             </span>

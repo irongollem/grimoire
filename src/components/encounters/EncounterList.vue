@@ -47,8 +47,7 @@
               compact
               :encounter-id="encounter.id"
               :encounter-name="encounter.name"
-              :underway="isEncounterUnderway(encounter.id)"
-              :finished="!!encounter.is_finished"
+              v-bind="fightProps(encounter)"
             />
           </template>
         </EntityListRow>
@@ -89,17 +88,17 @@
               Done
             </span>
             <span
-              v-else-if="isEncounterRunning(encounter.id)"
+              v-else-if="cardState(encounter).kind === 'live'"
               class="flex shrink-0 items-center gap-1.5 text-eyebrow font-bold uppercase text-ink-success"
             >
               <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-tone-success" />
               Live
             </span>
             <span
-              v-else-if="isEncounterUnderway(encounter.id)"
-              class="shrink-0 text-eyebrow font-bold uppercase text-ink-success"
+              v-else-if="cardState(encounter).kind === 'paused'"
+              class="shrink-0 text-eyebrow font-bold uppercase text-muted-foreground"
             >
-              In progress
+              {{ pausedLabel(encounter) }}
             </span>
             <span
               v-else
@@ -119,8 +118,7 @@
             <EncounterListActions
               :encounter-id="encounter.id"
               :encounter-name="encounter.name"
-              :underway="isEncounterUnderway(encounter.id)"
-              :finished="!!encounter.is_finished"
+              v-bind="fightProps(encounter)"
             />
           </div>
         </article>
@@ -149,6 +147,7 @@ import { difficultyLookups, encounterDifficulty } from "@/lib/encounters/difficu
 import type { DifficultyLabel, EncounterListRow } from "@/types/encounter.types";
 import { lockedEncounterIds } from "@/lib/encounters/lockedEncounters";
 import { rosterLine } from "@/lib/encounters/rosterLine";
+import { fightCardState } from "@/lib/encounters/liveFight";
 import EncounterListActions from "@/components/encounters/EncounterListActions.vue";
 import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
@@ -216,7 +215,7 @@ const { byId: trapsById } = useTrapResolver(
   () => (encounters.value ?? []).flatMap((e) => e.library_trap_ids),
 );
 const { data: questLinks } = useEncounterQuestLinks();
-const { isEncounterRunning, isEncounterUnderway } = useRunningEncounters();
+const { isEncounterRunning, underwayRound, isEncounterTestRun, firstRunning } = useRunningEncounters();
 const rollTableEncounterIds = useEncountersInRollTables();
 
 // "Assigned" = linked to at least one quest OR cited by at least one roll table.
@@ -301,8 +300,33 @@ function encounterDifficultyLabel(encounter: EncounterListRow): DifficultyLabel 
 // The card's corner badge as a row tag: finished, live, in progress, or the difficulty.
 function encounterStatusLabel(encounter: EncounterListRow): string {
   if (encounter.is_finished) return "Done";
-  if (isEncounterRunning(encounter.id)) return "Live";
-  if (isEncounterUnderway(encounter.id)) return "In progress";
+  const state = cardState(encounter);
+  if (state.kind === "live" || state.kind === "paused") return state.chip;
   return encounterDifficultyLabel(encounter);
+}
+
+// One fight is live at a time (#1437): the live one is "Live", every other one past round 0 is paused.
+const liveEncounterId = computed(() => firstRunning.value?.encounter_id ?? null);
+
+function fightProps(encounter: EncounterListRow) {
+  const otherLive = liveEncounterId.value !== null && liveEncounterId.value !== encounter.id
+    ? (encounters.value ?? []).find((e) => e.id === liveEncounterId.value)
+    : undefined;
+  return {
+    round: underwayRound(encounter.id),
+    live: isEncounterRunning(encounter.id),
+    testRun: isEncounterTestRun(encounter.id),
+    otherLiveName: otherLive?.name ?? null,
+    finished: !!encounter.is_finished,
+  };
+}
+
+function cardState(encounter: EncounterListRow) {
+  return fightCardState(fightProps(encounter));
+}
+
+function pausedLabel(encounter: EncounterListRow): string {
+  const state = cardState(encounter);
+  return state.kind === "paused" ? state.chip : "";
 }
 </script>

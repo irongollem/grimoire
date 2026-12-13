@@ -19,7 +19,9 @@ const h = vi.hoisted(() => ({
 vi.mock("@/composables/encounters/useEncounters", () => ({ useEncounters: () => ({ data: ref(h.encounters), isLoading: ref(false) }) }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({ useRunningEncounters: () => ({
     isEncounterRunning: (id: string) => h.running.has(id),
-    isEncounterUnderway: (id: string) => h.running.has(id) || h.unshared.has(id),
+    underwayRound: (id: string) => (h.running.has(id) || h.unshared.has(id) ? 3 : null),
+    isEncounterTestRun: () => false,
+    firstRunning: ref([...h.running][0] === undefined ? null : { encounter_id: [...h.running][0] }),
   }),
 }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: ref(true), quota: ref(h.quota) }) }));
@@ -105,19 +107,23 @@ describe.each(["grid", "rows"] as const)("EncounterList actions, %s layout", (la
     expect(router.currentRoute.value.fullPath).toBe("/encounters/enc-1?edit=true");
   });
 
-  it("offers a running fight its way back instead of a second start", async () => {
+  // Bug caught: the live fight said "Resume" like every paused one, so two fights looked like they ran at once.
+  it("opens the live fight, and calls it live", async () => {
     h.running.add("enc-1");
-    const { find } = await list(layout, encounter());
+    const { wrapper, find } = await list(layout, encounter());
     expect(find("Start fight")).toBeUndefined();
-    expect(find("Resume")!.attributes("href")).toBe("/encounters/enc-1/run");
+    expect(find("Resume")).toBeUndefined();
+    expect(find("Open")!.attributes("href")).toBe("/encounters/enc-1/run");
+    expect(wrapper.text()).toContain("Live");
   });
 
-  it("offers a fight started in private its way back too, and does not call it live", async () => {
+  it("calls an unfinished fight that is not live paused, with its round, and offers Resume", async () => {
     h.unshared.add("enc-1");
     const { wrapper, find } = await list(layout, encounter());
     expect(find("Start fight")).toBeUndefined();
-    expect(find("Resume")!.attributes("href")).toBe("/encounters/enc-1/run");
-    expect(wrapper.text()).toContain("In progress");
+    expect(find("Open")).toBeUndefined();
+    expect(find("Resume")).toBeDefined();
+    expect(wrapper.text()).toContain("Paused · round 3");
     expect(wrapper.text()).not.toContain("Live");
   });
 

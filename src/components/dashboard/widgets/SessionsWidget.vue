@@ -14,6 +14,7 @@
             <p class="truncate text-heading-xs font-semibold text-foreground">
               {{ sessionShortLabel(running) }} · {{ elapsed }}
             </p>
+            <StaleSessionNotice v-if="stale && running.started_at" :started-at="running.started_at" @end="endOpen = true" />
           </template>
           <template v-else-if="next">
             <p class="truncate text-heading-xs font-semibold text-foreground">{{ next.title ?? "No title" }}</p>
@@ -50,6 +51,8 @@
 
     <SessionQuickLine v-if="target" :session="target" />
 
+    <SessionEndDialog :open="endOpen" :pending="pending" @recap="endWithRecap" @plain="endPlain" @keep="endOpen = false" />
+
     <!-- Inside the widget so the template has one root: the grid's `lg:row-span-2` class lands on the card. -->
     <SessionStartDialog v-model:open="startOpen" :pending="pending" @confirm="confirmStart" />
   </DashboardWidget>
@@ -61,9 +64,13 @@ import { RouterLink } from "vue-router";
 import { useIntervalFn, useNow } from "@vueuse/core";
 import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import SessionQuickLine from "@/components/dashboard/widgets/SessionQuickLine.vue";
+import SessionEndDialog from "@/components/sessions/live/SessionEndDialog.vue";
+import StaleSessionNotice from "@/components/sessions/live/StaleSessionNotice.vue";
 import SessionStartDialog from "@/components/layout/SessionStartDialog.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { formatSessionElapsed, type StartSessionOptions } from "@/composables/campaign/useCampaignSession";
+import { useEndRunningSession } from "@/composables/sessions/useEndRunningSession";
+import { isStaleSession } from "@/lib/sessions/staleSession";
 import { useSessionActions } from "@/composables/sessions/useSessionActions";
 import { useAllCampaignSessions, useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
 import { useUnsortedCount } from "@/composables/sessions/useSessionFacts";
@@ -103,8 +110,10 @@ const today = useLocalToday();
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
 
 const startOpen = ref(false);
+const { endOpen, endPlain, endWithRecap } = useEndRunningSession();
 
 const running = computed(() => (log.value ?? []).find(isRunningSession) ?? null);
+const stale = computed(() => isStaleSession(running.value?.started_at ?? null, now.value.getTime()));
 const last = computed(() => lastPlayedSession(log.value ?? []));
 const target = computed(() => quickNoteTarget(log.value ?? []));
 const next = computed(() => pickNextSession(cadence.value, allRows.value ?? [], today.value));

@@ -86,6 +86,12 @@ describe("PlayTurnCard", () => {
     mocks.turn.roll.mockReset();
   });
 
+  // #1437: an inline-flex portrait inside a plain span stretched the ring into an ellipse.
+  it("keeps the portrait's ring a circle", () => {
+    const { w } = setup();
+    expect(w.get("[data-testid=turn-card-portrait-ring]").classes()).toEqual(expect.arrayContaining(["aspect-square", "inline-flex", "rounded-full"]));
+  });
+
   it("names whose turn it is with their AC, hit points and conditions", () => {
     const { w } = setup({ conditions: [{ name: "Raging" }] });
     expect(w.text()).toContain("Whose turn");
@@ -136,7 +142,7 @@ describe("PlayTurnCard", () => {
 
   it("taps mark the action, bonus action and reaction spent, and tap again takes them back", async () => {
     const { store, w } = setup();
-    const chip = (label: string) => w.findAll("button").find((b) => b.text() === label)!;
+    const chip = (label: string) => w.findAll("button").find((b) => b.text() === label || b.text() === `${label} used`)!;
     await chip("Action").trigger("click");
     await chip("Bonus action").trigger("click");
     await chip("Reaction").trigger("click");

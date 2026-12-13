@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { mount, type VueWrapper } from "@vue/test-utils";
+const back = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: () => ({ value: null }) }));
+vi.mock("vue-router", async (orig) => ({
+  ...(await orig<object>()),
+  useRouter: () => ({ options: { history: { state: { back: back.value } } } }),
+}));
 import RunnerTopBar from "./RunnerTopBar.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 
@@ -47,6 +53,7 @@ describe("RunnerTopBar", () => {
     expect(headerButtons(mountBar())).toEqual([
       "Previous turn",
       "Next Turn",
+      "Look up",
       "More combat actions",
       "End Combat",
     ]);
@@ -69,6 +76,26 @@ describe("RunnerTopBar", () => {
     const w = mountBar();
     expect(button(w, "Next Turn")!.attributes("disabled")).toBeDefined();
     expect(button(w, "Previous turn")!.attributes("disabled")).toBeDefined();
+  });
+
+  // Bug: "Back to builder" led to /encounters/:id, so leaving a running fight took two presses.
+  it("goes back to where the DM came from and never to the builder", () => {
+    back.value = "/";
+    const w = mountBar();
+    expect(w.get("[data-testid=runner-back]").attributes("href")).toBe("/");
+    expect(w.get("[data-testid=runner-back]").text()).toContain("Dashboard");
+    back.value = "/encounters/enc1";
+    expect(mountBar().get("[data-testid=runner-back]").attributes("href")).toBe("/encounters");
+  });
+
+  // Bug: Previous turn was live on the first turn of the fight and did nothing.
+  it("disables Previous turn on the first turn and enables it after one", () => {
+    const store = useEncounterRunStore();
+    store.round = 1;
+    store.combatants = [{ instance_id: "a", type: "monster", name: "a", faction_id: "f", initiative: 10, hp: 1, max_hp: 1, ac: "1", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 0 }];
+    expect(button(mountBar(), "Previous turn")!.attributes("disabled")).toBeDefined();
+    store.round = 2;
+    expect(button(mountBar(), "Previous turn")!.attributes("disabled")).toBeUndefined();
   });
 
   // Bug: autopilot, only ticked inside More, ran every creature's turn with nothing on screen saying so.

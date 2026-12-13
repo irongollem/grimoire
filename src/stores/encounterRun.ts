@@ -11,7 +11,7 @@ import { DEFAULT_RULESET, type RulesetKey } from "@/types/ruleset.types";
 import type { DyingOutcome } from "@/rules/dying";
 import type { AppliedCondition } from "@/types/condition.types";
 import { holdsConcentration, type ConditionEndReason } from "@/rules/conditionDurations";
-import type { ActionLimit, EncounterTurnEvent } from "@/rules/encounterTurn";
+import { canStepBack, type ActionLimit, type EncounterTurnEvent } from "@/rules/encounterTurn";
 import { rollInitiativeValue, adoptedStatsFor } from "@/rules/encounterCombatLogic";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
@@ -389,6 +389,9 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     dispatch({ type: "next_turn" });
   }
 
+  /** False on the first turn of the fight, where Previous turn would do nothing (the reducer's own test). */
+  const canPrevTurn = computed(() => canStepBack(snapshot()));
+
   function prevTurn() {
     dispatch({ type: "prev_turn" });
   }
@@ -719,6 +722,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     setInitiative,
     nextTurn,
     prevTurn,
+    canPrevTurn,
     adjustHp,
     setHp,
     setMaxHp,

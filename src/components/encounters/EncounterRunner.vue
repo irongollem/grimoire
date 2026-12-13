@@ -165,6 +165,7 @@
 
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
+import { useHotkeys } from "@/composables/useHotkeys";
 import { useEncounterSite } from "@/composables/locations/useEncounterSite";
 import { afterFightRoute } from "@/lib/locations/explore";
 const { confirm } = useConfirm();
@@ -336,6 +337,11 @@ function closeDetail() {
   if (selectedTrapId.value !== null) selectedTrapId.value = null;
   else selectedId.value = null;
 }
+// Escape puts a picked combatant or trap away, the way the map's Play screen does; it is live only while one is picked.
+useHotkeys(
+  [{ combo: "escape", description: "Close the combatant on show", hidden: true, dismiss: true, handler: closeDetail }],
+  { layer: "overlay", enabled: () => selectedId.value !== null || selectedTrapId.value !== null },
+);
 const toolsOpen = ref(false);
 // Phone with a battle map: the list, or the same map as the Play screen.
 type PhoneTab = "list" | "map";

@@ -27,12 +27,6 @@ const session = ref<CampaignSession | null>(null);
 const loaded = ref(false);
 const pending = ref(false);
 
-/** How long a session may run before the app stops believing in it. Six hours
- *  is past a long evening and well short of "the DM closed the laptop on
- *  Thursday": the failure this catches is a session nobody ended, which then
- *  keeps broadcasting reveals at players who are not at the table. */
-export const STALE_SESSION_HOURS = 6;
-
 /** Running means started and not yet ended. */
 function isOpen(row: CampaignSession | null): boolean {
   return !!row && row.started_at !== null && row.ended_at === null;
@@ -241,24 +235,6 @@ export async function ensureCampaignSession(
   // the same way it would have from the chrome control.
   void announceSessionStart(campaignId);
   return { id: row.id, started: true };
-}
-
-/**
- * Whether a running session has been running longer than anyone plays.
- *
- * Deliberately a pure function of the row and a clock rather than a timer: the
- * question is only ever asked on load and when the rail re-renders, and a
- * `setInterval` that fires at 3am to ask "still playing?" is worse than not
- * asking at all.
- */
-export function isSessionStale(
-  row: CampaignSession | null,
-  now: number = Date.now(),
-): boolean {
-  if (!row || !isOpen(row) || !row.started_at) return false;
-  const started = Date.parse(row.started_at);
-  if (Number.isNaN(started)) return false;
-  return now - started > STALE_SESSION_HOURS * 60 * 60 * 1000;
 }
 
 /**

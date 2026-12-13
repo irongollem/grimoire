@@ -49,6 +49,11 @@ ALTER TABLE ONLY public.encounter_state
 CREATE INDEX encounter_state_campaign_id_idx ON public.encounter_state USING btree (campaign_id);
 
 --
+-- Name: encounter_state_one_live; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX encounter_state_one_live ON public.encounter_state USING btree (campaign_id) WHERE is_running;
+
+--
 -- Name: encounter_state_session_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX encounter_state_session_id_idx ON public.encounter_state USING btree (session_id);
@@ -111,6 +116,11 @@ CREATE TRIGGER encounter_state_signal_insert AFTER INSERT ON public.encounter_st
 -- Name: encounter_state encounter_state_signal_update; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER encounter_state_signal_update AFTER UPDATE ON public.encounter_state REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
+
+--
+-- Name: encounter_state encounter_state_stop_other_live_fights; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER encounter_state_stop_other_live_fights BEFORE INSERT OR UPDATE OF is_running ON public.encounter_state FOR EACH ROW EXECUTE FUNCTION private.stop_other_live_fights();
 
 --
 -- Name: encounter_state encounter_state_updated_at; Type: TRIGGER; Schema: public; Owner: -

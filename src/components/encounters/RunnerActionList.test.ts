@@ -257,4 +257,35 @@ describe("RunnerActionList", () => {
     expect(w.find("[data-testid='step-Keen Smell']").exists()).toBe(false);
     expect(w.find("[data-testid='multiattack-steps']").text()).toContain("1× Keen Smell");
   });
+
+  describe("attack prose", () => {
+    it("shows the summary and only the rider, not the repeated attack line", () => {
+      const description = "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 5 (1d4 + 3) piercing damage. The target is poisoned.";
+      const e: StatBlockEntry = {
+        name: "Sting",
+        description,
+        structured: { kind: "attack", source: "parsed", attack: { delivery: "melee", bonus: 5, reach: 5, hit: [{ dice: "1d4+3", type: "piercing" }] } },
+      };
+      const wrapper = mountSections(combatant(), [{ label: "Actions", list: "actions", entries: [e] }]);
+      const card = wrapper.get('[data-testid="action-Sting"]');
+      expect(card.text()).not.toContain("Melee Weapon Attack");
+      expect(card.text()).not.toContain("Hit:");
+      expect(card.get('[data-testid="attack-rider"]').text()).toBe("The target is poisoned.");
+    });
+
+    it("renders no prose block when nothing follows the damage", () => {
+      const e: StatBlockEntry = {
+        name: "Nip",
+        description: "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 5 (1d4 + 3) piercing damage.",
+        structured: { kind: "attack", source: "parsed", attack: { delivery: "melee", bonus: 5, reach: 5, hit: [{ dice: "1d4+3", type: "piercing" }] } },
+      };
+      const wrapper = mountSections(combatant(), [{ label: "Actions", list: "actions", entries: [e] }]);
+      expect(wrapper.find(".action-prose").exists()).toBe(false);
+    });
+
+    it("keeps the full prose of an entry that is not a readable attack", () => {
+      const wrapper = mountSections(combatant(), [{ label: "Traits", list: "special_abilities", entries: [trait] }]);
+      expect(wrapper.get(".action-prose").text()).toContain("Keen Smell prose");
+    });
+  });
 });

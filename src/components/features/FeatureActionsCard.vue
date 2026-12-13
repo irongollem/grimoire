@@ -1,5 +1,5 @@
 <template>
-  <div v-if="groups.length" class="rounded-lg border border-border bg-card overflow-hidden">
+  <div v-if="groups.length" class="min-w-0 max-w-full rounded-lg border border-border bg-card overflow-hidden">
     <div class="px-4 py-2.5 border-b border-border">
       <p class="text-label-lg font-semibold text-muted-foreground">Feature actions</p>
     </div>
@@ -10,10 +10,10 @@
           <li
             v-for="entry in group.entries"
             :key="`${entry.featureId}:${entry.name}`"
-            class="flex items-center gap-x-3 gap-y-1 px-4 py-2 flex-wrap"
+            class="flex min-w-0 max-w-full items-center gap-x-3 gap-y-1 px-4 py-2 flex-wrap"
           >
             <div class="min-w-0 flex-1 basis-40">
-              <p class="text-body text-foreground leading-snug">{{ rowName(entry) }}</p>
+              <p class="text-body text-foreground leading-snug break-words">{{ rowName(entry) }}</p>
               <p v-if="effectLine(entry)" class="text-caption leading-snug" :class="effectLine(entry)?.ok ? 'text-foreground' : 'text-muted-foreground'">
                 {{ effectLine(entry)?.text }}
               </p>
@@ -23,7 +23,7 @@
               </p>
             </div>
 
-            <div v-if="!readonly && rollOf(entry)" class="flex flex-wrap items-center gap-2 shrink-0">
+            <div v-if="!readonly && rollOf(entry)" class="flex max-w-full flex-wrap items-center gap-2">
               <template v-if="rollOf(entry)?.toHit !== null">
                 <AppButton
                   v-roll-mode="(mode: RollMode | null) => rollAttack(entry, mode)"
@@ -69,7 +69,7 @@
             </div>
 
             <template v-if="entry.toggleKey">
-              <span v-if="readonly" class="text-label-lg shrink-0" :class="uses.isOn(entry.toggleKey) ? 'text-primary' : 'text-muted-foreground'">
+              <span v-if="readonly" class="text-label-lg" :class="uses.isOn(entry.toggleKey) ? 'text-primary' : 'text-muted-foreground'">
                 {{ uses.isOn(entry.toggleKey) ? "On" : "Off" }}
               </span>
               <AppButton
@@ -77,7 +77,7 @@
                 variant="subtle"
                 fill="muted"
                 size="md"
-                class="shrink-0 min-w-16"
+                class="max-w-full min-w-16"
                 :active="uses.isOn(entry.toggleKey)"
                 :aria-pressed="uses.isOn(entry.toggleKey)"
                 :aria-label="`${entry.name}: ${uses.isOn(entry.toggleKey) ? 'on' : 'off'}`"
@@ -91,7 +91,7 @@
               variant="subtle"
               fill="muted"
               size="md"
-              class="shrink-0"
+              class="max-w-full"
               :disabled="uses.isSaving.value || reasonFor(entry) !== null"
               label="Use"
               :aria-label="`Use ${entry.name}`"

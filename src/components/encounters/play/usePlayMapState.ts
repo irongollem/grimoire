@@ -16,7 +16,8 @@ import { scatterInRoom as scatterInCells } from "@/lib/battlemap/scatter";
 import { useLocationNames } from "@/composables/locations/useLocations";
 import type { FogCellKey } from "@/lib/battlemap/fogMask";
 import type { CellKey } from "@/types/dungeonMap.types";
-import { gridFromRatio } from "@/lib/battlemap/imageGrid";
+import { gridFromRatio, imageGrid } from "@/lib/battlemap/imageGrid";
+import { nearestFree } from "@/lib/battlemap/nearestFree";
 import { useFightMapSight } from "@/composables/encounters/useFightMapSight";
 import { useAssertLocationState, useLocationStateForRooms } from "@/composables/locations/useLocationState";
 import { zoneIdAt } from "@/lib/battlemap/darkness";
@@ -277,7 +278,38 @@ export function usePlayMapState(
     if (!cells || !canWrite.value) return;
     const spots = scatterInCells(combatants.value, cells, { footprintOf: (c) => footprintOf(c, monsters.value) });
     for (const [instanceId, position] of spots) moveCombatant(instanceId, position);
+    return spots;
   }
+
+  /**
+   * "Place all" on the placement prompt: seats every foe with no square, and never a hero (the players move those
+   * themselves). The fight's own room first, through the same scatter; whoever it has no space for, and everyone when
+   * the fight has no room, is set down outward from the middle of the map on the nearest free squares.
+   */
+  function placeAll() {
+    if (!canWrite.value) return;
+    const focus = surface.value?.focusRoomId ?? null;
+    const scattered = focus && cellsByRoom.value.has(focus) ? scatterInRoom(focus) : undefined;
+    const grid = imageGrid(surface.value?.calibration.cells_per_image_width, toValue(imageSize));
+    if (!grid) return;
+    const taken = combatants.value.flatMap((c) => (c.position ? [{ position: c.position, footprint: footprintOf(c, monsters.value) }] : []));
+    for (const [id, position] of scattered ?? []) {
+      const c = combatants.value.find((x) => x.instance_id === id);
+      if (c) taken.push({ position, footprint: footprintOf(c, monsters.value) });
+    }
+    const left = unplaced.value.filter((c) => c.type !== "player" && !scattered?.has(c.instance_id));
+    // Big ones first: they need the clear block.
+    for (const c of [...left].sort((a, b) => footprintOf(b, monsters.value) - footprintOf(a, monsters.value))) {
+      const footprint = footprintOf(c, monsters.value);
+      const middle = { x: Math.floor((grid.cols - footprint) / 2), y: Math.floor((grid.rows - footprint) / 2) };
+      const position = nearestFree({ target: middle, footprint, others: taken, bounds: grid });
+      taken.push({ position, footprint });
+      moveCombatant(c.instance_id, position);
+    }
+  }
+
+  /** Which fight this is for a question asked once per fight: its encounter and when it started. Null until the row says. */
+  const fightKey = computed(() => (row.value ? `${encounterId.value}:${row.value.started_at ?? "unstarted"}` : null));
 
   /** Why there is no map to draw yet, or null when there is one. */
   const loadingState = computed(() => {
@@ -322,6 +354,8 @@ export function usePlayMapState(
     moveCombatant,
     rooms,
     scatterInRoom,
+    placeAll,
+    fightKey,
     memory: memory.memory,
     sight,
     viewers,

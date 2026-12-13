@@ -18,6 +18,8 @@ export type FightLifecycleCommand =
   | { type: "open"; playedMemberId?: string }
   /** Begins combat in one save. `sessionId` (the open session) shares it with the players; null is a test run. */
   | { type: "start"; sessionId: string | null; surprised: SurpriseSide[] }
+  /** Makes a paused fight the live one: the server stops the campaign's other running fights, then shares this one in `sessionId` (the open session). */
+  | { type: "make_live"; sessionId: string }
   | { type: "end_combat"; siteId?: string | null }
   | { type: "abandon" }
   /** Asks the server to play a creature's turn (#1203). Never ends the turn; the creature need not be the active one. */

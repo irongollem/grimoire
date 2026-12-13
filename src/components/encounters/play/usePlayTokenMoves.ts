@@ -10,6 +10,7 @@ import {
   type SpeedState,
 } from "@/lib/battlemap/movement";
 import type { useEncounterRunStore } from "@/stores/encounterRun";
+import { nearestFree } from "@/lib/battlemap/nearestFree";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PathLine } from "./PlayMovePath.vue";
 import type { usePlayMapState } from "./usePlayMapState";
@@ -46,9 +47,16 @@ export function usePlayTokenMoves(input: {
   store: MoveTurnBook;
   selectedId: MaybeRefOrGetter<string | null>;
   groupIds: MaybeRefOrGetter<readonly string[]>;
+  /**
+   * Who an arrow key steps when nothing is picked (the turn-taker). It never rings as selected: the ring is the DM's
+   * own pick. A click, a hover line and a waypoint need the pick itself, so Escape leaves no move behind.
+   */
+  fallbackId?: MaybeRefOrGetter<string | null>;
   /** A combatant's walking speed in feet (`useCombatantSpeeds`), or null when nothing says: the counter then shows feet only. */
   speedOf: (c: RunCombatant) => number | null;
   canEdit: Ref<boolean>;
+  /** The map's size in squares, so a drop that lands beside an occupied square stays on the picture; null when unknown. */
+  bounds?: () => { cols: number; rows: number } | null;
   tool: Ref<PlayTool>;
   placing: MaybeRefOrGetter<boolean>;
   select: (instanceId: string | null) => void;
@@ -67,6 +75,10 @@ export function usePlayTokenMoves(input: {
     const one = toValue(input.selectedId);
     return new Set(group.length > 1 ? group : one ? [one] : []);
   });
+  /** Who an arrow key steps: the pick, else the turn-taker. */
+  const actingId = () => toValue(input.selectedId) ?? (input.fallbackId ? toValue(input.fallbackId) : null);
+  /** Who a click, a hover line or a waypoint is for: the DM's own pick, or the token being dragged. */
+  const pickedId = () => toValue(input.selectedId);
   const placedById = (id: string) => state.placed.value.find((c) => c.instance_id === id);
   const footprintFor = (c: RunCombatant) => footprintOf(c, state.monsters.value);
 
@@ -111,6 +123,8 @@ export function usePlayTokenMoves(input: {
 
   function clearSelection() {
     waypoints.value = [];
+    hover.value = null;
+    dragPreview.value = null;
     input.selectGroup([]);
     input.select(null);
   }
@@ -118,7 +132,7 @@ export function usePlayTokenMoves(input: {
   // Waypoints bend the path of the next move (Shift-click); they are the lone token's, never a group's.
   const waypoints = ref<Cell[]>([]);
   function addWaypoint(at: { x: number; y: number } | null) {
-    const one = toValue(input.selectedId);
+    const one = pickedId();
     const leader = one ? placedById(one) : undefined;
     if (!at || !leader || selection.value.size > 1) return;
     waypoints.value = [...waypoints.value, snapAnchor(at, footprintFor(leader))];
@@ -134,6 +148,17 @@ export function usePlayTokenMoves(input: {
 
   function onDragPreview(instanceId: string, to: Cell | null) {
     dragPreview.value = to ? { id: instanceId, to } : null;
+  }
+
+  /**
+   * Where a token dropped at `to` lands: there, or on the nearest free square when someone stands in the way, so two
+   * tokens never share a square (a Tiny token still shares one). The token's own space does not count.
+   */
+  function landingFor(c: RunCombatant, to: Cell): Cell {
+    const others = state.placed.value.flatMap((o) =>
+      o.instance_id !== c.instance_id && o.position ? [{ position: o.position, footprint: footprintFor(o) }] : [],
+    );
+    return nearestFree({ target: to, footprint: footprintFor(c), others, bounds: input.bounds?.() ?? null });
   }
 
   /** Feet this token has already moved this turn: only the one whose turn it is has a turn to count against. */
@@ -183,15 +208,16 @@ export function usePlayTokenMoves(input: {
       const lead = lines.find((l) => l.id === leader.instance_id);
       return { lines, text: `${movers.length} tokens · ${g.feet} ft each`, state: lead?.states[lead.states.length - 1] ?? "within", labelAt };
     }
-    const plan = planFor(leader, target, waypoints.value);
+    const landing = landingFor(leader, target);
+    const plan = planFor(leader, landing, waypoints.value);
     if (!plan || plan.steps.length === 0) return null;
     const line = lineOf(leader, plan);
-    return { lines: [line], text: moveLabel(plan, usedFeet(leader), input.speedOf(leader)), state: line.states[line.states.length - 1], labelAt };
+    return { lines: [line], text: moveLabel(plan, usedFeet(leader), input.speedOf(leader)), state: line.states[line.states.length - 1], labelAt: { ...landing, footprint: labelAt.footprint } };
   }
 
   const preview = computed<MovePreview | null>(() => {
     if (!canEdit.value || tool.value !== "move" || toValue(input.placing)) return null;
-    const leaderId = dragPreview.value?.id ?? toValue(input.selectedId);
+    const leaderId = dragPreview.value?.id ?? pickedId();
     const leader = leaderId ? placedById(leaderId) : undefined;
     if (!leader) return null;
     const target = dragPreview.value ? dragPreview.value.to : hover.value ? snapAnchor(hover.value, footprintFor(leader)) : null;
@@ -205,8 +231,12 @@ export function usePlayTokenMoves(input: {
     if (store.started && instanceId === state.activeInstanceId.value) store.recordMove(instanceId, plan.from, plan.feet);
   }
 
-  /** Moves a token (and its group) to `to`, charging the active token's feet. */
-  function commitMove(instanceId: string, to: Cell) {
+  /**
+   * Moves a token (and its group) to `to`, charging the active token's feet. A lone token dropped on an occupied square
+   * lands on the nearest free one; `exact` (an arrow key's single step) goes where it says, so the DM can still step
+   * past a neighbour.
+   */
+  function commitMove(instanceId: string, to: Cell, exact = false) {
     const leader = placedById(instanceId);
     if (!leader?.position) {
       state.moveCombatant(instanceId, to);
@@ -216,7 +246,7 @@ export function usePlayTokenMoves(input: {
     if (movers.length > 1) {
       for (const m of groupPlan(movers, instanceId, to).moves) applyPlan(m.id, m.plan);
     } else {
-      const plan = planFor(leader, to, waypoints.value);
+      const plan = planFor(leader, exact ? to : landingFor(leader, to), waypoints.value);
       if (plan) applyPlan(instanceId, plan);
     }
     waypoints.value = [];
@@ -224,17 +254,17 @@ export function usePlayTokenMoves(input: {
 
   /** A click on a bare square of the map moves the selected token there. */
   function clickSquare(at: { x: number; y: number } | null) {
-    const one = toValue(input.selectedId);
+    const one = pickedId();
     if (!at || !canEdit.value || tool.value !== "move" || toValue(input.placing) || !one) return;
     const leader = placedById(one);
     if (leader) commitMove(one, snapAnchor(at, footprintFor(leader)));
   }
 
   function stepSelected(dx: number, dy: number) {
-    const one = toValue(input.selectedId);
+    const one = actingId();
     const leader = one ? placedById(one) : undefined;
     if (!leader?.position || tool.value !== "move") return;
-    commitMove(leader.instance_id, { x: leader.position.x + dx, y: leader.position.y + dy });
+    commitMove(leader.instance_id, { x: leader.position.x + dx, y: leader.position.y + dy }, true);
   }
 
   /** Takes back this turn's last move, or all of them (Back to start): the token goes back and the feet come back off the turn. */
@@ -255,6 +285,7 @@ export function usePlayTokenMoves(input: {
     clearSelection,
     addWaypoint,
     onDragPreview,
+    landingFor,
     commitMove,
     clickSquare,
     stepSelected,

@@ -11,7 +11,8 @@
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
       @pointerleave="onPointerLeave"
-      @dragover.prevent
+      @dragover.prevent="onDragOver"
+      @dragleave="placeAtPointer = null"
       @drop.prevent="onDrop"
     >
       <div
@@ -136,6 +137,9 @@
         :drawings="table.drawings.value"
       />
 
+      <!-- Where the armed or dragged portrait would land: its footprint snapped to the grid, as a token drag shows it. -->
+      <div v-if="placeGhost" class="place-ghost" :style="placeGhost" data-testid="play-place-ghost" aria-hidden="true"></div>
+
       <div v-if="boxStyle" class="select-box" :style="boxStyle" data-testid="play-select-box" aria-hidden="true"></div>
 
       <!-- Where the fog brush paints, and how wide: the cursor is hidden over the map while it shows. -->
@@ -153,6 +157,14 @@
 
     <!-- In the corner, not under the toolbelt: nothing else floats there. Shown from the View menu. -->
     <BattleMapLegend v-if="view.showLegend" :zones="state.terrainZones.value" class="absolute left-3 top-3 max-w-[30rem] overflow-hidden rounded-md" />
+
+    <PlayPlacementPrompt
+      v-if="canEdit && imageReady"
+      :count="state.unplaced.value.length"
+      :foes="state.unplaced.value.filter((c) => c.type !== 'player').length"
+      :ask-key="state.fightKey.value"
+      @place-all="state.placeAll()"
+    />
 
     <p
       v-if="hint"
@@ -210,6 +222,7 @@ import PlayToolbelt from "./PlayToolbelt.vue";
 import PlayMovePath from "./PlayMovePath.vue";
 import PlayAreaLayer from "./PlayAreaLayer.vue";
 import PlayTableMarks from "./PlayTableMarks.vue";
+import PlayPlacementPrompt from "./PlayPlacementPrompt.vue";
 import { useAreaTool } from "./useAreaTool";
 import { usePlayTableTools } from "./usePlayTableTools";
 import { damageAll } from "./playArea";
@@ -219,7 +232,9 @@ import { usePlayTokenMoves } from "./usePlayTokenMoves";
 import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
 import { useCompanions } from "@/composables/encounters/useCompanions";
 import { isClick, resolvePointerAction } from "./playPointer";
-import { cellOnMap, dropCell } from "./playRoster";
+import { cellOnMap } from "./playRoster";
+import { snapAnchor } from "@/lib/battlemap/movement";
+import { cellToPixel } from "@/lib/battlemap/tokenSnap";
 import {
   DEFAULT_PLAY_VIEW,
   PLAY_DRAG_TYPE,
@@ -380,8 +395,10 @@ const moves = usePlayTokenMoves({
   store,
   selectedId: () => selectedId,
   groupIds: () => groupIds,
+  fallbackId: () => state.activeInstanceId.value,
   speedOf: walkingFeetOf,
   canEdit,
+  bounds: () => imageGrid(surface.value?.calibration.cells_per_image_width, { w: imageNaturalW.value, h: imageNaturalH.value }),
   tool,
   placing: () => placingId !== null,
   select: (id) => emit("select", id),
@@ -420,7 +437,7 @@ const area = useAreaTool({
   shape: areaShape,
   feet: areaFeet,
   token: () => {
-    const one = selectedId;
+    const one = selectedId ?? state.activeInstanceId.value;
     const c = one ? areaCreatures.value.find((a) => a.id === one) : undefined;
     return c ? { position: c.position, footprint: c.footprint } : null;
   },
@@ -604,6 +621,7 @@ function onPointerMove(e: PointerEvent) {
     boxEnd.value = { x: e.clientX, y: e.clientY };
     return;
   }
+  if (placingId !== null && canEdit.value) placeAtPointer.value = imageCellAt(e.clientX, e.clientY);
   if (e.buttons === 0) {
     moves.hover.value = canEdit.value ? imageCellAt(e.clientX, e.clientY) : null;
     return;
@@ -636,6 +654,7 @@ function onPointerUp(e: PointerEvent) {
 
 function onPointerLeave(e: PointerEvent) {
   pointerAt.value = null;
+  placeAtPointer.value = null;
   tableTools.release();
   area.hover(null);
   moves.hover.value = null;
@@ -662,23 +681,54 @@ const boxStyle = computed(() => {
 
 // ── Placing a combatant that has no square ────────────────────────────────
 
+/** Where the pointer is over the map while a portrait is armed or dragged in (image cells): the ghost follows it. */
+const placeAtPointer = ref<{ x: number; y: number } | null>(null);
+watch(
+  () => placingId,
+  (id) => {
+    if (id === null) placeAtPointer.value = null;
+  },
+);
+
+/** The square a portrait would take for a pointer at `at`: centred like a token drag, then clear of whoever stands there. */
+function placementFor(c: RunCombatant, at: { x: number; y: number }) {
+  return moves.landingFor(c, snapAnchor(at, footprintOf(c, state.monsters.value)));
+}
+
 function placeAt(instanceId: string, at: { x: number; y: number }) {
   const s = surface.value;
-  if (!s || imageNaturalW.value <= 0) return;
+  const c = state.combatants.value.find((x) => x.instance_id === instanceId);
+  if (!s || !c || imageNaturalW.value <= 0) return;
   const cellsAcross = s.calibration.cells_per_image_width;
-  const cell = dropCell(at);
   const covered = imageGrid(cellsAcross, { w: imageNaturalW.value, h: imageNaturalH.value });
-  if (!covered || !cellOnMap(cell, cellsAcross, covered.rows)) return;
-  state.moveCombatant(instanceId, cell);
+  // The pointer must be on the picture; where the token then lands is the nearest free square to it.
+  if (!covered || !cellOnMap({ x: Math.floor(at.x), y: Math.floor(at.y) }, cellsAcross, covered.rows)) return;
+  state.moveCombatant(instanceId, placementFor(c, at));
   emit("placed", instanceId);
 }
 
+function onDragOver(e: DragEvent) {
+  if (!canEdit.value) return;
+  placeAtPointer.value = imageCellAt(e.clientX, e.clientY);
+}
+
 function onDrop(e: DragEvent) {
+  placeAtPointer.value = null;
   const id = e.dataTransfer?.getData(PLAY_DRAG_TYPE);
   const at = imageCellAt(e.clientX, e.clientY);
   if (!canEdit.value || !id || !at) return;
   placeAt(id, at);
 }
+
+const placeGhost = computed(() => {
+  const at = placeAtPointer.value;
+  const c = placingId ? state.combatants.value.find((x) => x.instance_id === placingId) : undefined;
+  if (!at || !c || cellPx.value <= 0) return null;
+  const anchor = placementFor(c, at);
+  const px = cellToPixel({ cellX: anchor.x, cellY: anchor.y, cellPx: cellPx.value, originX: gridOrigin.value.x, originY: gridOrigin.value.y });
+  const side = footprintOf(c, state.monsters.value) * cellPx.value;
+  return { left: `${px.x}px`, top: `${px.y}px`, width: `${side}px`, height: `${side}px` };
+});
 
 watch(state.unplaced, (list) => emit("unplaced", list), { immediate: true });
 watch(state.rooms, (list) => emit("rooms", list), { immediate: true });
@@ -689,6 +739,7 @@ const hint = computed(() => {
   if (armed) return `Click a square to place ${armed.name}. Esc to cancel.`;
   if (state.unplaced.value.length > 0) return "Drag a portrait onto the map to place it.";
   const undoKey = isMacPlatform() ? "Cmd Z" : "Ctrl Z";
+  if (selectedId === null) return `Click a token to pick it, then a square to move it. Arrow keys step whose turn it is one square. ${undoKey} takes it back until the turn ends.`;
   return `Click a square to move there, or drag. Arrow keys step one square. ${undoKey} takes it back until the turn ends.`;
 });
 
@@ -725,6 +776,13 @@ defineExpose({ resetView, backToStart: () => moves.undoMove("all"), scatterInRoo
 }
 .fog-brush.hiding {
   border-style: dashed;
+}
+.place-ghost {
+  position: absolute;
+  pointer-events: none;
+  border: 2px dashed var(--color-primary);
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, var(--color-primary), transparent 80%);
 }
 .select-box {
   position: absolute;

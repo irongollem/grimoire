@@ -53,7 +53,10 @@ function mountLayout() {
 }
 
 describe("PlayLayout", () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
 
   // #1125 decision 9: the Play screen is the whole window.
   it("takes the whole window while it is on screen and gives the app shell back when it goes", () => {
@@ -64,11 +67,33 @@ describe("PlayLayout", () => {
     expect(ui.editorFocus).toBe(false);
   });
 
-  it("shows the turn card on whose turn it is and selects that token on the map", () => {
+  // #1437: ringing the turn-taker at open made Escape a no-op (it fell straight back) and read as a selection nobody made.
+  it("shows the turn card on whose turn it is and leaves the map's selection empty until the DM picks", () => {
     const { w } = mountLayout();
     expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
     expect(w.find("[data-testid=sheet]").exists()).toBe(false);
-    expect(w.findComponent(PlayMapStub).props("selectedId")).toBe("a");
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBeNull();
+  });
+
+  it("a pick on the map goes through, and Esc's clearing it returns the map to no selection while the card follows the turn", async () => {
+    const { w } = mountLayout();
+    w.findComponent(PlayMapStub).vm.$emit("select", "b");
+    await w.vm.$nextTick();
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBe("b");
+    w.findComponent(PlayMapStub).vm.$emit("select", null);
+    await w.vm.$nextTick();
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBeNull();
+    expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
+  });
+
+  it("sizes the initiative list only while someone is waiting in the tray, and shows a divider then", async () => {
+    const { w } = mountLayout();
+    expect(w.get("[data-testid=play-initiative-pane]").attributes("style")).toBeUndefined();
+    expect(w.find("[data-testid=play-list-divider]").exists()).toBe(false);
+    w.findComponent(PlayMapStub).vm.$emit("unplaced", [c("z", 1)]);
+    await w.vm.$nextTick();
+    expect(w.get("[data-testid=play-initiative-pane]").attributes("style")).toContain("height");
+    expect(w.get("[role=separator]").attributes("aria-orientation")).toBe("horizontal");
   });
 
   it("picking someone else shows their sheet with a way back to the turn", async () => {
@@ -103,7 +128,7 @@ describe("PlayLayout", () => {
     store.nextTurn();
     await w.vm.$nextTick();
     expect(w.findComponent(PlayMapStub).props("groupIds")).toEqual([]);
-    expect(w.findComponent(PlayMapStub).props("selectedId")).toBe("b");
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBeNull();
     expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
   });
 
@@ -153,5 +178,36 @@ describe("PlayLayout", () => {
     w.findComponent({ name: "PlayToolsSheet" }).vm.$emit("update:selectedTrapId", "t1");
     await w.vm.$nextTick();
     expect(w.props("selectedId")).toBeNull();
+  });
+
+  // #1437 item 15: a pin on the turn-taker is held in `selectedId`, and the map read that as the DM ringing a token.
+  it("fails if pinning the turn-taker rings its token on the map, or unpinning drops the card", async () => {
+    const { w } = mountLayout();
+    await w.setProps({ selectedId: "a", pinned: true });
+    expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBeNull();
+    await w.setProps({ selectedId: null, pinned: false });
+    expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBeNull();
+  });
+
+  it("fails if, after a turn change, unpinning leaves no card or rings the new turn-taker", async () => {
+    const { store, w } = mountLayout();
+    await w.setProps({ selectedId: "a", pinned: true });
+    store.nextTurn();
+    await w.vm.$nextTick();
+    expect(w.get("[data-testid=sheet]").text()).toContain("a");
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBe("a");
+    await w.setProps({ selectedId: null, pinned: false });
+    expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
+    expect(w.findComponent(PlayMapStub).props("selectedId")).toBeNull();
+  });
+
+  it("fails if unpinning another combatant does not go back to following the turn", async () => {
+    const { w } = mountLayout();
+    await w.setProps({ selectedId: "b", pinned: true });
+    expect(w.get("[data-testid=sheet]").text()).toContain("b");
+    await w.setProps({ selectedId: null, pinned: false });
+    expect(w.find("[data-testid=turn-card]").exists()).toBe(true);
   });
 });

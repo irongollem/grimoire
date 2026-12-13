@@ -19,6 +19,9 @@ const s = vi.hoisted(() => ({
   clearUnpinned: vi.fn(),
   clearAll: vi.fn(),
   moveCombatant: vi.fn(),
+  placeAll: vi.fn(),
+  unplaced: null as { value: RunCombatant[] } | null,
+  fightKey: null as { value: string | null } | null,
   active: null as { value: string | null } | null,
   second: true,
   surface: null as { value: { focusRoomId: string | null; focusCells: string[] } } | null,
@@ -34,6 +37,10 @@ vi.mock("./usePlayMapState", async () => {
   });
   const active = r<string | null>(null);
   s.active = active;
+  const unplaced = r<RunCombatant[]>([]);
+  const fightKey = r<string | null>(null);
+  s.unplaced = unplaced;
+  s.fightKey = fightKey;
   s.surface = surface;
   const combatant = {
     instance_id: "a", type: "monster", name: "Ash", faction_id: "f", initiative: 1, hp: 1, max_hp: 1, ac: "10",
@@ -44,7 +51,7 @@ vi.mock("./usePlayMapState", async () => {
   return {
     usePlayMapState: () => ({
       surface, location: r({ id: "l1" }), focusRoom: r(null), terrainZones: r([]), isLive: r(true), following: r(false),
-      combatants: r([combatant, buddy, lurker]), round: r(1), placed: r([combatant, buddy, lurker]), unplaced: r([]), rooms: r([]), scatterInRoom: vi.fn(), activeInstanceId: active,
+      combatants: r([combatant, buddy, lurker]), round: r(1), placed: r([combatant, buddy, lurker]), unplaced, fightKey, placeAll: s.placeAll, rooms: r([]), scatterInRoom: vi.fn(), activeInstanceId: active,
       moveTerrain: r({ difficult: new Set<string>(), walls: [] }),
       factions: r([]), monsters: r([]), moveCombatant: s.moveCombatant, memory: r(new Set<string>(s.memory)), sight: r(new Set<string>(s.sight)), viewers: r([]), paintFog: s.paintFog,
       revealAll: vi.fn(), hideAll: vi.fn(), revealRoomAt: s.revealRoomAt, darknessZones: r([]), toggleDarknessAt: s.toggleDarknessAt, doorStates: r([]),
@@ -124,6 +131,8 @@ describe("PlayMap", () => {
     vi.clearAllMocks();
     s.memory = [];
     s.sight = [];
+    if (s.unplaced) s.unplaced.value = [];
+    if (s.fightKey) s.fightKey.value = null;
     if (s.surface) Object.assign(s.surface.value, { focusRoomId: null, focusCells: [] });
   });
 
@@ -306,7 +315,27 @@ describe("PlayMap", () => {
     expect(store.combatants[0].movement_used).toBe(20);
   });
 
-  it("a click moves nothing when no token is selected", async () => {
+  // Bug caught (batch 1's turn-taker fallback): Escape cleared the pick, yet the dashed line stayed and the next
+  // click moved the turn-taker ("Moving 50 of 30 ft").
+  it("Escape puts the move away: no line, and the next click moves nobody", async () => {
+    startFight();
+    const w = mountMap({ selectedId: "a" });
+    const host = w.find("[data-testid=play-map-host]");
+    host.element.dispatchEvent(new MouseEvent("pointermove", { clientX: 55, clientY: 35, bubbles: true }));
+    await w.vm.$nextTick();
+    expect(w.find("[data-testid=play-move-path]").exists()).toBe(true);
+    keydown("Escape");
+    await w.setProps({ selectedId: null });
+    expect(w.find("[data-testid=play-move-path]").exists()).toBe(false);
+    host.element.dispatchEvent(new MouseEvent("pointermove", { clientX: 65, clientY: 35, bubbles: true }));
+    await w.vm.$nextTick();
+    expect(w.find("[data-testid=play-move-path]").exists()).toBe(false);
+    await click(w, 65, 35);
+    expect(s.moveCombatant).not.toHaveBeenCalled();
+  });
+
+  it("a click moves nothing when no token is selected and nobody has the turn", async () => {
+    s.active!.value = null;
     const w = mountMap();
     await click(w, 55, 35);
     expect(s.moveCombatant).not.toHaveBeenCalled();
@@ -347,6 +376,21 @@ describe("PlayMap", () => {
     keydown("ArrowUp");
     expect(s.moveCombatant).toHaveBeenLastCalledWith("a", { x: 1, y: 0 });
     expect(store.combatants[0].movement_used).toBe(10);
+  });
+
+  // #1437: the map is handed the DM's own pick, so with nobody picked the turn-taker is still the one the keys move.
+  it("an arrow key steps the turn-taker when nobody is picked, and Esc is still left for whoever is beneath", async () => {
+    startFight();
+    const beneath = vi.fn();
+    const scope = effectScope();
+    scope.run(() => useHotkeys([{ combo: "escape", description: "Beneath", dismiss: true, handler: beneath }]));
+    const w = mountMap();
+    keydown("ArrowRight");
+    await w.vm.$nextTick();
+    expect(s.moveCombatant).toHaveBeenCalledWith("a", { x: 2, y: 1 });
+    keydown("Escape");
+    expect(beneath).toHaveBeenCalledTimes(1);
+    scope.stop();
   });
 
   it("an arrow key typed into a field does not move the token", async () => {
@@ -472,8 +516,66 @@ describe("PlayMap", () => {
     expect(on.findComponent({ name: "BattleMapLegend" }).exists()).toBe(true);
   });
 
+  // The tray arms a portrait on dragstart; the map cannot read the dragged payload until the drop.
+  describe("placing a portrait", () => {
+    const drag = (w: ReturnType<typeof mountMap>, type: string, clientX: number, clientY: number, id?: string) => {
+      const e = new MouseEvent(type, { clientX, clientY, bubbles: true, cancelable: true });
+      Object.defineProperty(e, "dataTransfer", { value: { getData: () => id ?? "" } });
+      w.find("[data-testid=play-map-host]").element.dispatchEvent(e);
+      return w.vm.$nextTick();
+    };
+
+    // Bug caught: the drop gave no preview of where the token would sit.
+    it("draws the footprint snapped to the grid under a dragged portrait, and none once it leaves", async () => {
+      const w = mountMap({ placingId: "c" });
+      await drag(w, "dragover", 63, 41);
+      const ghost = w.find("[data-testid=play-place-ghost]");
+      expect(ghost.attributes("style")).toContain("left: 60px");
+      expect(ghost.attributes("style")).toContain("top: 40px");
+      await drag(w, "dragleave", 63, 41);
+      expect(w.find("[data-testid=play-place-ghost]").exists()).toBe(false);
+    });
+
+    it("shows no ghost when nothing is in hand", async () => {
+      const w = mountMap();
+      await drag(w, "dragover", 63, 41);
+      expect(w.find("[data-testid=play-place-ghost]").exists()).toBe(false);
+    });
+
+    // Bug caught: a portrait dropped on a token stacked on it.
+    it("a drop on an occupied square lands on the nearest free one, and the ghost shows that square", async () => {
+      const w = mountMap({ placingId: "c" });
+      await drag(w, "dragover", 15, 15);
+      expect(w.find("[data-testid=play-place-ghost]").attributes("style")).toContain("top: 0px");
+      await drag(w, "drop", 15, 15, "c");
+      expect(s.moveCombatant).toHaveBeenCalledWith("c", { x: 1, y: 0 });
+      expect(w.emitted("placed")).toEqual([["c"]]);
+    });
+  });
+
+  describe("the placement prompt", () => {
+    const foe = { instance_id: "x", type: "monster", name: "Orc", faction_id: "f", initiative: 1, hp: 1, max_hp: 1, ac: "10", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 0 } satisfies RunCombatant;
+    beforeEach(() => localStorage.clear());
+
+    it("asks when foes have no square and Place all seats them through the map's state", async () => {
+      s.unplaced!.value = [foe];
+      s.fightKey!.value = "e1:start";
+      const w = mountMap();
+      expect(w.get("[data-testid=play-placement-prompt]").text()).toContain("1 not on the map yet");
+      await w.findAll("[data-testid=play-placement-prompt] button").find((b) => b.text() === "Place all")!.trigger("click");
+      expect(s.placeAll).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not shown when everyone is on the map", () => {
+      s.fightKey!.value = "e1:start";
+      expect(mountMap().find("[data-testid=play-placement-prompt]").exists()).toBe(false);
+    });
+  });
+
   it("teaches the move on the hint line", () => {
-    expect(mountMap().get("[data-testid=play-map-hint]").text()).toMatch(/^Click a square to move there, or drag\. Arrow keys step one square\. (Ctrl|Cmd) Z takes it back until the turn ends\.$/);
+    expect(mountMap({ selectedId: "a" }).get("[data-testid=play-map-hint]").text()).toMatch(/^Click a square to move there, or drag\. Arrow keys step one square\. (Ctrl|Cmd) Z takes it back until the turn ends\.$/);
+    // With nothing picked a click moves nobody (Escape), so the line says to pick first.
+    expect(mountMap().get("[data-testid=play-map-hint]").text()).toMatch(/^Click a token to pick it, then a square to move it\./);
   });
 
   it("dropping a token back on its own square moves nothing and costs nothing", () => {

@@ -114,6 +114,21 @@ describe("useRunningEncounters", () => {
     expect(api.firstRunning.value?.encounter_id).toBe("shared");
   });
 
+  // Bug caught: a paused fight with no round on its card, and a rehearsal taken for a real fight that could be paused or made live.
+  it("fails if a paused fight does not report its round, or a test run is not told from a shared fight", async () => {
+    fake.seed("encounter_state", [
+      row("test-run", { is_running: false, current_round: 4, started_at: "2026-01-01T00:00:00Z", session_id: null }),
+      row("paused", { is_running: false, current_round: 3, started_at: "2026-01-01T00:00:00Z", session_id: "s1" }),
+      row("not-begun", { is_running: false, current_round: 0 }),
+    ]);
+    const api = mountIt();
+    await flushPromises();
+    expect(api.underwayRound("paused")).toBe(3);
+    expect(api.underwayRound("not-begun")).toBeNull();
+    expect(api.isEncounterTestRun("test-run")).toBe(true);
+    expect(api.isEncounterTestRun("paused")).toBe(false);
+  });
+
   it("reads only the columns the running-list surfaces use, never the fog mask", async () => {
     mountIt();
     await flushPromises();

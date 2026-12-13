@@ -42,10 +42,24 @@ describe("RunnerTurnBar", () => {
     expect(w.emitted("open-active")).toHaveLength(1);
   });
 
+  // Bug: Previous turn was live on the first turn of the fight and did nothing.
+  it("disables Previous on the first turn of the fight and explains why", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [combatant("a", 18), combatant("b", 12)];
+    store.started = true;
+    store.round = 1;
+    store.activeIndex = 0;
+    const prev = mountBar().get("[aria-label='Previous turn']");
+    expect(prev.attributes("disabled")).toBeDefined();
+    expect(prev.attributes("title")).toMatch(/first turn/);
+    store.activeIndex = 1;
+    expect(mountBar().get("[aria-label='Previous turn']").attributes("disabled")).toBeUndefined();
+  });
+
   it("Next and Previous emit their own events, not each other's", async () => {
     const store = useEncounterRunStore();
     store.combatants = [combatant("a", 18)];
-    store.round = 1;
+    store.round = 2;
     const w = mountBar();
     await button(w, "Next")!.trigger("click");
     await w.find("[aria-label='Previous turn']").trigger("click");

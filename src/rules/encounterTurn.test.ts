@@ -4,6 +4,7 @@ import {
   actionAvailability,
   actionUseKey,
   actionLimit,
+  canStepBack,
   reduceEncounterTurn,
   type EncounterTurnCommand,
   type EncounterTurnEvent,
@@ -1004,5 +1005,29 @@ describe("a late initiative roll, and the round each creature last had a turn (#
     const stays = [20, 10, 5];
     const t = reduceEncounterTurn(all, { type: "reshuffle_initiative" }, { rollD20: () => stays.shift() as number }).state;
     expect([t.round, acting(t)]).toEqual([1, "c"]);
+  });
+});
+
+describe("canStepBack", () => {
+  const trio = () => [combatant("a", { initiative: 18 }), combatant("b", { initiative: 12 }), combatant("c", { initiative: 5 })];
+
+  // Bug: Previous turn looked live on the very first turn and did nothing when pressed.
+  it("is false on the first turn of the fight and true once a turn has passed or a round has", () => {
+    expect(canStepBack(stateOf(trio(), { round: 1, activeIndex: 0 }))).toBe(false);
+    expect(canStepBack(stateOf(trio(), { round: 1, activeIndex: 1 }))).toBe(true);
+    expect(canStepBack(stateOf(trio(), { round: 2, activeIndex: 0 }))).toBe(true);
+  });
+
+  // Bug: testing `activeIndex === 0` disabled Previous for a late roller who tops the order but acts after others.
+  it("is true for a late roller at the top of the order after others have acted", () => {
+    const late = [combatant("late", { initiative: 20 }), combatant("a", { initiative: 18, acted_round: 1 }), combatant("b", { initiative: 12 })];
+    expect(canStepBack(stateOf(late, { round: 1, activeIndex: 0 }))).toBe(true);
+  });
+
+  it("agrees with the reducer: stepping back changes the state exactly when it says it can", () => {
+    for (const state of [stateOf(trio()), stateOf(trio(), { activeIndex: 2 }), stateOf(trio(), { round: 4 })]) {
+      const moved = reduceEncounterTurn(state, { type: "prev_turn" }).state !== state;
+      expect(canStepBack(state)).toBe(moved);
+    }
   });
 });

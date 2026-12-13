@@ -563,7 +563,7 @@ function nextMultiplierTier(m: number, dir: 1 | -1): number {
  *  read (banner, session rail, encounter lists, initiative widget). */
 export type RunningEncounterState = Pick<
   EncounterState,
-  "encounter_id" | "is_running" | "current_round" | "active_combatant_index" | "combatants_live"
+  "encounter_id" | "is_running" | "current_round" | "active_combatant_index" | "combatants_live" | "started_at" | "session_id"
 >;
 
 /** A sphere of magical darkness the DM placed (story 10 of #1073): centre in battle-map image cells (fractional, the

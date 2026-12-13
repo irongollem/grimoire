@@ -308,7 +308,7 @@ async function handleWildshape(monster: Monster) {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply flex-1 min-w-0 max-w-full overflow-x-hidden overflow-y-auto p-3 flex flex-col gap-2;
 }
 
 .detail-meta {

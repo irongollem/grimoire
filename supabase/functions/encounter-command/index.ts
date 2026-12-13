@@ -31,6 +31,7 @@ import { idClock } from "../../../src/rules/fight/fightSpawn.ts";
 import { TABLE_RULE_KEYS, tableRulesOf } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import {
   FightCommandError,
+  fightSaveError,
   MAX_BODY_CHARACTERS,
   runBatch,
   validateRequest,
@@ -156,7 +157,7 @@ serve(withCors(async (req: Request) => {
           .eq("id", rowId)
           .eq("version", expectedVersion)
           .select("version");
-        if (error) throw new Error(`encounter_state update: ${error.message}`);
+        if (error) throw fightSaveError(error);
         return data.length > 0 ? { version: data[0].version as number } : null;
       },
       async clearOwedWrites(rowId, batchId) {
@@ -171,16 +172,6 @@ serve(withCors(async (req: Request) => {
       async persistCompanion(id, patch) {
         const { error } = await admin.from("companions").update(patch).eq("id", id).eq("campaign_id", campaignId);
         if (error) throw new Error(`companions update: ${error.message}`);
-      },
-      async stopOtherRunningFights(encounterId) {
-        // One live fight per campaign, so a player's single-live-row view cannot flip between two.
-        const { error } = await admin
-          .from("encounter_state")
-          .update({ is_running: false })
-          .eq("campaign_id", campaignId)
-          .eq("is_running", true)
-          .neq("encounter_id", encounterId);
-        if (error) throw new Error(`encounter_state stop: ${error.message}`);
       },
       async loadEndContext(siteId) {
         const { data, error } = await admin.from("campaigns").select("explore_party").eq("id", campaignId).maybeSingle();

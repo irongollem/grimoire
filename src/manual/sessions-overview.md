@@ -73,11 +73,11 @@ A toast says "Session ended." The session stays in your log. The toast has an **
 
 While a session runs, your reveals reach your players. A session you forgot to end is still broadcasting on Wednesday afternoon, so the reveal you make while prepping next week's dungeon lands in the party's chat.
 
-The live rail (under the session control) shows how long the session has been running, which is usually enough to notice. If one has been running for more than six hours, Grimoire asks **Still playing?** the next time you open the app: a dialog, not a toast, because the question has real consequences and a toast that times out would default to "keep broadcasting." Answer **Still playing** to keep it running or **End session** to close it.
+The live rail (under the session control) shows how long the session has been running, which is usually enough to notice. If one has been running for more than eight hours, a short line says so ("Running since Sun 11:03") under the session control and on the dashboard's Sessions widget, with an **End it** button. **End it** opens the same question as the ✕ on the session control: **End and write the recap**, **End without notes** or **Keep it running**. There is no pop-up on opening the app; the line stays until you end the session.
 
 ### Continuing a session
 
-An evening sometimes ends before the table does: a mis-tap on **End**, the wrong answer to **Still playing?**, or a long dinner break. Pick it back up rather than starting a new one, so the whole evening stays one session in the log.
+An evening sometimes ends before the table does: a mis-tap on **End**, a session ended from the **End it** line by mistake, or a long dinner break. Pick it back up rather than starting a new one, so the whole evening stays one session in the log.
 
 When the last session you ran has ended, the **Start session** dialog offers a choice at the top: **Continue session 14** or **Start session 15**. Continue reopens that session with its number, title and clock. Anything you shared with the players during the break is filed under it too. Its length in the log runs from when it first started to when it last ended, break included.
 

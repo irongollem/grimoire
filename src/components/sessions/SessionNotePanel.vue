@@ -13,9 +13,10 @@
       <div v-else class="space-y-3 rounded-lg border bg-card p-4">
         <p class="text-body italic text-muted-foreground">{{ heading }} has no session note yet.</p>
         <div class="flex flex-wrap gap-2">
-          <AppButton :to="sessionNoteRoute(session.id)" variant="primary" size="sm" label="Write the notes" />
+          <AppButton :to="sessionWriteRoute(session.id, session.recap_note_id)" variant="primary" size="sm" label="Write the notes" />
           <AppButton
-            :to="sessionNoteRoute(session.id, { chronicler: true })"
+            v-if="canAsk"
+            :to="sessionWriteRoute(session.id, session.recap_note_id, { chronicler: true })"
             variant="outline"
             size="sm"
             label="Draft with the Chronicler"
@@ -63,17 +64,19 @@ import HearthSection from "@/components/player/hearth/HearthSection.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
+import { useCanAsk } from "@/composables/ask/useCanAsk";
 import { useNotes, useUpdateNote } from "@/composables/notes/useNotes";
 import { useClaimRecapNote } from "@/composables/sessions/useRecapNote";
 import { useToast } from "@/composables/useToast";
 import { IconNavNotes } from "@/lib/icons";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
-import { sessionNoteRoute } from "@/lib/sessions/sessionRoutes";
+import { sessionWriteRoute } from "@/lib/sessions/sessionRoutes";
 import type { CampaignSession } from "@/types/session.types";
 
 const { session } = defineProps<{ session: CampaignSession }>();
 
 const toast = useToast();
+const canAsk = useCanAsk();
 const { data: notes } = useNotes();
 const linking = useUpdateNote();
 const claim = useClaimRecapNote();
