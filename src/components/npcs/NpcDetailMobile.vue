@@ -90,7 +90,7 @@
     <AccordionSection v-model:open="openSections.combat" title="Combat">
       <!-- AccordionSection hides its body with v-show, so it is mounted at once: the body is only built once Combat has been opened (and stays, so
            closing it does not empty the panel before its collapse animation ends). Until then neither async chunk is asked for. -->
-      <NpcStatBlockSections v-if="npc.stat_block && combatSeen" :stat-block="npc.stat_block" :name="npc.name" />
+      <NpcStatBlockSections v-if="npc.stat_block && combatSeen" :npc="npc" />
       <p v-else-if="!npc.stat_block" class="text-body italic text-muted-foreground">No stat block defined for this NPC.</p>
     </AccordionSection>
 

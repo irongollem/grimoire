@@ -32,7 +32,7 @@
 
     <!-- Combat tab -->
     <div v-else-if="activeTab === 'combat'" class="space-y-4">
-      <NpcStatBlockSections v-if="npc.stat_block" :stat-block="npc.stat_block" :name="npc.name" />
+      <NpcStatBlockSections v-if="npc.stat_block" :npc="npc" />
       <p v-else class="text-body text-muted-foreground italic">No stat block defined for this NPC.</p>
     </div>
 

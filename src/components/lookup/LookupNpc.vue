@@ -9,6 +9,7 @@
     @navigate="emit('navigate')"
   >
     <template v-if="preview">
+      <p v-if="disguise" class="text-label-lg text-muted-foreground" data-testid="lookup-disguise">{{ disguise }}</p>
       <PortraitOnRequest v-if="lowArt" :src="portrait" :alt="title" class="self-start" />
       <div v-else class="aspect-3/4 w-32 overflow-hidden rounded-lg">
         <FocalImage
@@ -23,7 +24,7 @@
         />
       </div>
       <NpcLoreSections :full="npc" />
-      <NpcStatBlockSections v-if="preview.stat_block" :stat-block="preview.stat_block" :name="preview.name" />
+      <NpcStatBlockSections v-if="preview.stat_block" :npc="preview" />
     </template>
   </LookupShell>
 </template>
@@ -38,7 +39,7 @@ import { lookupSheetLoading } from "@/components/lookup/lookupSheetLoading";
 import NpcLoreSections from "@/components/npcs/NpcLoreSections.vue";
 import { useNpcOpening } from "@/composables/npcs/useNpcs";
 import { useLowArt } from "@/composables/useLowArt";
-import { getNpcDisplayFocalPoint, getNpcDisplayName, getNpcDisplayPortrait } from "@/lib/npcDisplay";
+import { getNpcDisplayFocalPoint, getNpcDisplayPortrait } from "@/lib/npcDisplay";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { LOOKUP_KIND_LABELS, lookupPageRoute, type LookupSubject } from "@/lib/search/lookupSubject";
 
@@ -51,6 +52,11 @@ const { npc, preview, isLoading, failed } = useNpcOpening(computed(() => subject
 const { lowArt } = useLowArt();
 
 const portrait = computed(() => (preview.value ? getNpcDisplayPortrait(preview.value) : null));
-const title = computed(() => (preview.value ? (getNpcDisplayName(preview.value) ?? "???") : (subject.name ?? LOOKUP_KIND_LABELS.npc)));
+// The DM reads here, so the title is who they are and the cover is named under it, as on the sheets.
+const title = computed(() => preview.value?.name ?? subject.name ?? LOOKUP_KIND_LABELS.npc);
+const disguise = computed(() => {
+  const n = preview.value;
+  return n && !n.is_revealed && n.disguise_name ? `Disguised as ${n.disguise_name}` : null;
+});
 const kindLine = computed(() => [LOOKUP_KIND_LABELS.npc, preview.value?.race, preview.value?.occupation].filter(Boolean).join(" · "));
 </script>

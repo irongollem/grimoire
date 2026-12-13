@@ -22,7 +22,13 @@ vi.mock("@/composables/spells/useSpellWithArt", () => ({
 // The other readers' data layers reach the database; no case here mounts them.
 vi.mock("@/composables/monsters/useMonsters", () => ({ useMonsterWithArt: vi.fn() }));
 vi.mock("@/composables/items/useItems", () => ({ useResolvedItem: vi.fn() }));
-vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcOpening: vi.fn() }));
+vi.mock("@/composables/npcs/useNpcs", () => {
+  const preview = { name: "Johnny Reed", disguise_name: "Old Tam", disguise_portrait_url: null, is_revealed: false, stat_block: null };
+  return { useNpcOpening: () => ({ npc: ref(null), preview: ref(preview), isLoading: ref(false), failed: ref(false) }) };
+});
+vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(true) }) }));
+vi.mock("@/components/common/media/PortraitOnRequest.vue", () => ({ default: { template: "<i />" } }));
+vi.mock("@/components/npcs/NpcLoreSections.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/spells/SpellSheet.vue", () => ({ __esModule: true, default: { template: "<div />" } }));
 
 async function read(subject: LookupSubject) {
@@ -67,5 +73,12 @@ describe("LookupDetail", () => {
     expect(link?.props("to")).toBe("/quests/q1");
     await link?.trigger("click");
     expect(wrapper.emitted("navigate")).toHaveLength(1);
+  });
+
+  // Bug: a disguised NPC read by their cover alone, so the DM cannot tell who they have opened.
+  it("names a disguised NPC and the cover they wear", async () => {
+    const wrapper = await read({ kind: "npc", id: "n1" });
+    expect(wrapper.text()).toContain("Johnny Reed");
+    expect(wrapper.text()).toContain("Disguised as Old Tam");
   });
 });
