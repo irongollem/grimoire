@@ -110,12 +110,64 @@ export function roll4d6DropLowest(): number {
  * Split a free-text equipment list into individual entries. Open5e ships
  * background equipment as prose: "a holy symbol, a prayer book, vestments,
  * a set of common clothes, and a belt pouch containing 15 gp".
- * We split on commas + " and " (case-insensitive), trim, and drop empties.
+ * We split on commas, " and " (case-insensitive) and line breaks (one item to a line or bullet, as the editor
+ * writes a list), trim, and drop empties.
  */
 export function parseEquipmentList(prose: string): string[] {
   if (!prose.trim()) return [];
   return prose
-    .split(/,| and /i)
+    .split(/,| and |\n/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
+}
+
+/** One loadout a background hands out: gear for the pack, and coin entries ("20 GP") for the purse. */
+export interface BackgroundLoadout {
+  items: string[];
+  /** As written; the campaign's currency reads them, since the rules do not know its coins. */
+  coins: string[];
+}
+
+/** What a background hands out: its first loadout, and the second one when it offers a choice. */
+export interface BackgroundEquipmentChoices {
+  a: BackgroundLoadout;
+  /** Null when the background offers one loadout and no choice. */
+  b: BackgroundLoadout | null;
+}
+
+/** A coin entry is purse, not pack: it is credited as coins, never granted as an item. */
+const COIN_ENTRY = /^\d[\d,]*\s*(?:cp|sp|ep|gp|pp)$/i;
+/** "(A)" in the library's 2024 text, "Option A:" as people write it in their own backgrounds. */
+const OPTION_MARK = /\(\s*([AB])\s*\)|\bOption\s+([AB])\s*:/gi;
+
+function loadoutOf(text: string): BackgroundLoadout {
+  // A trailing "; or" joins this loadout to the next. Only "or" as a word: "Leather Armor" keeps its letters.
+  const entries = parseEquipmentList(text.replace(/(?:[;,.]\s*|\s+)or\s*$/i, "").replace(/[;.]\s*$/, ""));
+  return {
+    items: entries.filter((entry) => !COIN_ENTRY.test(entry)),
+    coins: entries.filter((entry) => COIN_ENTRY.test(entry)),
+  };
+}
+
+/**
+ * A background's equipment, as plain text, split into the loadouts it offers. The 2024 books give two:
+ * "*Choose A or B:* (A) Navigator's Tools, Rope, Dagger, 20 GP; or (B) 50 GP". Read as one list, that text
+ * made items called "*Choose A or B:* (A) Navigator's Tools" and "20 GP; or (B) 50 GP" (DUNGEON-GRIMOIRE-1G).
+ * A loadout starts at its mark and runs to the next one; a "Choose Option A or Option B:" line before the
+ * first A mark is not one, so B is the first B mark after A.
+ */
+export function backgroundEquipmentChoices(prose: string): BackgroundEquipmentChoices {
+  const marks = [...prose.matchAll(OPTION_MARK)].map((m) => ({
+    letter: (m[1] ?? m[2]).toUpperCase(),
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  const a = marks.findIndex((m) => m.letter === "A");
+  const b = marks.findIndex((m, i) => i > a && m.letter === "B");
+  if (a === -1 || b === -1) return { a: loadoutOf(prose), b: null };
+  const until = (i: number) => marks[i + 1]?.start ?? prose.length;
+  return {
+    a: loadoutOf(prose.slice(marks[a].end, until(a))),
+    b: loadoutOf(prose.slice(marks[b].end, until(b))),
+  };
 }

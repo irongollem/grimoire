@@ -57,7 +57,7 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
         const session = sessionOfNote.get(d.entity_id);
         if (session === undefined) return [];
         const chronicle = session !== null;
-        return [{ kind: chronicle ? "chronicle" : "note", id: d.entity_id, title: d.title ?? "A note", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: chronicle ? "world" : "dm-notes" } } }];
+        return [{ kind: chronicle ? "chronicle" : "note", id: d.entity_id, title: d.title ?? "A note", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: chronicle ? "sessions" : "dm-notes" } } }];
       }
     }
   });
@@ -97,7 +97,7 @@ export function usePlayerUnread() {
   const newPeople = computed(() => (unread.value ?? []).some((d) => d.kind === "npc"));
   const newPlaces = computed(() => (unread.value ?? []).some((d) => d.kind === "location"));
   const newHandouts = computed(() => (unread.value ?? []).some((d) => d.kind === "handout"));
-  // A 'note' row is a Chronicle entry (The World) or a DM note, by whether the note is linked to a session.
+  // A 'note' row is a Chronicle entry (the Sessions tab) or a DM note, by whether the note is linked to a session.
   const noteIds = computed(() => unreadIdsOf(unread.value, "note"));
   const newChronicle = computed(() => (allNotes.value ?? []).some((n) => n.session_id !== null && noteIds.value.has(n.id)));
   const newDmNotes = computed(() => (allNotes.value ?? []).some((n) => n.session_id === null && noteIds.value.has(n.id)));
@@ -108,7 +108,8 @@ export function usePlayerUnread() {
     handouts: newHandouts.value,
     dmNotes: newDmNotes.value,
     noticeBoards: (unread.value ?? []).some((d) => d.kind === "notice_board"),
-    world: newChronicle.value || (unread.value ?? []).some((d) => d.kind === "canon_lore" || d.kind === "canon_told"),
+    sessions: newChronicle.value,
+    world: (unread.value ?? []).some((d) => d.kind === "canon_lore" || d.kind === "canon_told"),
     story: (unread.value ?? []).some((d) => d.kind === "canon_backstory"),
   }));
 

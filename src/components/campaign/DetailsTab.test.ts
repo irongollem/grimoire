@@ -18,7 +18,7 @@ vi.mock("@/stores/campaign", () => ({
 vi.mock("@/composables/useTheme", () => ({ useTheme: () => ({ themes: [], setTheme: vi.fn() }) }));
 
 function mountTab() {
-  return mount(DetailsTab, { global: { stubs: { DemoCampaignPanel: true, RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" } } } });
+  return mount(DetailsTab, { global: { stubs: { DemoCampaignPanel: true, WorldAndCalendarSection: true, RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" } } } });
 }
 
 function option(wrapper: ReturnType<typeof mountTab>, caption: string) {
@@ -105,9 +105,9 @@ describe("DetailsTab and the canon's lines", () => {
 });
 
 describe("DetailsTab and the world's time", () => {
-  // Bug: the calendar, today's year, the climate and the populate panel stayed in Settings after they moved to Canon's
-  // "How the world works", so the same column could be edited in two places.
-  it("holds none of what moved to Canon: no calendar, year, climate or populate panel, and saving writes none of them", async () => {
+  // Bug: the world and calendar columns were edited by two write paths. They are shown here through the shared
+  // World and calendar section (which saves them itself), so this form must show it and never write them.
+  it("shows the world and calendar section, and its own save writes none of those columns", async () => {
     mocks.update.mockReset();
     mocks.update.mockResolvedValue({ id: "c1" });
     mocks.row = {
@@ -116,7 +116,7 @@ describe("DetailsTab and the world's time", () => {
       battle_map_show_tokens: true, custom_calendar: null, map_memory: "remembered", player_sight: "shared",
     };
     const w = mountTab();
-    expect(w.text()).not.toMatch(/CALENDAR|CURRENT YEAR|CLIMATE|POPULATE/);
+    expect(w.findComponent({ name: "WorldAndCalendarSection" }).exists()).toBe(true);
     expect(w.find("select").exists()).toBe(false);
     await w.find("input").setValue("Renamed");
     await w.find("form").trigger("submit");

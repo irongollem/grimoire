@@ -7,7 +7,7 @@ import { artUrl } from "@/lib/assets/artUrl";
 import { uploadToBucket } from "@/lib/storage";
 import { loadPicture } from "@/lib/loadPicture";
 import { encodeWebp } from "@/lib/webpEncode";
-import type { Paper } from "@/scriptorium/papers/papers";
+import type { Paper } from "@/lib/papers/papers";
 import { tileSurface, type SheetSize } from "@/scriptorium/lib/panel/newSheet";
 
 export function sheetPath(userId: string, random: string = crypto.randomUUID().slice(0, 8)): string {

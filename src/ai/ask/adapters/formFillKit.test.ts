@@ -36,8 +36,8 @@ describe("formFillKit", () => {
     expect(ended.parts).toEqual([{ label: "Sheet filled in", ok: true, credits: 4 }]);
   });
 
-  // Bug caught: the editor closed mid-run and the credits were spent for nothing; and the result was parked for the next form.
-  it("shows the values on the card when its form closed, and gives them to no other form", () => {
+  // Bug caught: a new-record editor closed mid-run and its result was parked for the next new form, which is another NPC.
+  it("shows the values on the card when a new record's form closed, and gives them to no other form", () => {
     const first = store().register("npc_sheet", { context: () => undefined, apply: vi.fn() });
     store().unregister(first);
     const other = vi.fn();
@@ -45,8 +45,34 @@ describe("formFillKit", () => {
     const ended = land(bound(first), { name: "Mira" });
     expect(other).not.toHaveBeenCalled();
     expect(ended.parts[0]).toMatchObject({ ok: true, credits: 4 });
-    expect(ended.parts[0].label).toContain("is closed");
+    expect(ended.parts[0].label).toContain("nothing was filled in");
     expect(ended.parts.map((p) => p.label)).toContain("Name: Mira");
+  });
+
+  // Bug caught: the DM left the Maverick's editor while the sheet was being written (11 Dec 2026), and the paid sheet
+  // survived only as text to copy. It now waits for that NPC's editor, and for no other NPC's.
+  it("keeps a closed record's result for that record's form only, and fills it once", () => {
+    const first = store().register("npc_sheet", { context: () => undefined, apply: vi.fn() }, "npc-maverick");
+    store().unregister(first);
+    const otherNpc = vi.fn();
+    store().register("npc_sheet", { context: () => undefined, apply: otherNpc }, "npc-kintyre");
+    const ended = land(bound(first), { name: "Marek" });
+    expect(otherNpc).not.toHaveBeenCalled();
+    expect(ended.parts[0].label).toContain("fills in the next time you open it");
+    expect(store().takeHeld("monster_sheet", "npc-maverick")).toBeUndefined();
+    expect(store().takeHeld("npc_sheet", "npc-maverick")).toEqual({ name: "Marek" });
+    expect(store().takeHeld("npc_sheet", "npc-maverick")).toBeUndefined();
+  });
+
+  // Bug caught: the DM reopened the same NPC before the run ended and the result waited for a third opening.
+  it("fills the record's form at once when it is open again under a new instance", () => {
+    const first = store().register("npc_sheet", { context: () => undefined, apply: vi.fn() }, "npc-maverick");
+    store().unregister(first);
+    const reopened = vi.fn();
+    store().register("npc_sheet", { context: () => undefined, apply: reopened }, "npc-maverick");
+    const ended = land(bound(first), { name: "Marek" });
+    expect(reopened).toHaveBeenCalledExactlyOnceWith({ name: "Marek" });
+    expect(ended.parts).toEqual([{ label: "Sheet filled in", ok: true, credits: 4 }]);
   });
 
   it("lists only the fields that hold something, in words", () => {

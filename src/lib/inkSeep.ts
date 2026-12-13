@@ -1,4 +1,5 @@
 import { WATERCOLOR_COUNT, watercolorSrc } from "@/data/watercolorAssets";
+import { createRng } from "@/lib/rng";
 
 /**
  * Placement for the Vellum themes' ink seep (`.ink-seep` in vellum.css): which
@@ -14,7 +15,7 @@ import { WATERCOLOR_COUNT, watercolorSrc } from "@/data/watercolorAssets";
  * them under `[data-theme^="vellum"]`, so other themes ignore them.
  */
 export function inkSeepStyle(seed: string): Record<string, string> {
-  const rand = mulberry32(fnv1a(seed));
+  const rand = createRng(fnv1a(seed));
   const variant = 1 + Math.floor(rand() * WATERCOLOR_COUNT);
   const x = 15 + rand() * 70; // % across, kept off the extreme edges
   const y = 10 + rand() * 60; // % down
@@ -41,15 +42,4 @@ function fnv1a(input: string): number {
     h = Math.imul(h, 0x01000193);
   }
   return h >>> 0;
-}
-
-/** mulberry32: a tiny seeded PRNG, uniform in [0, 1). */
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

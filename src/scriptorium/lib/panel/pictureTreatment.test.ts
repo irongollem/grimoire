@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clearTreatmentPatch, mergeTreatmentPatch, pickTreatment, resetPatch, treatmentPatch, withoutTreatment } from "./pictureTreatment";
-import type { IlluminateSettings } from "@/scriptorium/illuminator/lib/treatment";
+import type { IlluminateSettings } from "@/illuminator/public/lib/treatment";
 
 describe("pictureTreatment", () => {
   // Fails on: a conversion that copies src and size but drops the recipe, so a treated picture falls back to its raw file.

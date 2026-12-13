@@ -35,7 +35,13 @@
       <AppCheckbox v-model="draft.loop" label="Loop" />
       <div class="space-y-1">
         <p class="text-label-lg text-muted-foreground">Volume</p>
-        <VolumeSlider v-model="draft.volume" wide show-percent />
+        <VolumeSlider :model-value="draft.volume" wide show-percent @update:model-value="setVolume" />
+      </div>
+      <div class="space-y-1">
+        <label class="text-label-lg text-muted-foreground" :for="effectId">Sounds like</label>
+        <AppSelect :id="effectId" :model-value="draft.effect" block @update:model-value="setEffect">
+          <option v-for="option in SOUNDS_LIKE" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </AppSelect>
       </div>
     </div>
 
@@ -77,13 +83,6 @@
           hint="Most useful with two or more takes, so a repeated sound does not machine-gun."
         />
         <AppCheckbox v-model="draft.velocity" label="Louder the harder you hit, on a controller that feels it" />
-        <!-- Heard through a door, a wall, underwater: live for this session,
-             as it always was, and for every take of the pad. Direct output
-             bypasses the effect chain, so it is not offered there. -->
-        <div v-if="kind === 'sound' && !soundboardStore.directOutput && effectSounds.length > 0" class="flex items-center gap-2">
-          <span class="text-caption text-muted-foreground">Effect</span>
-          <SoundEffectPicker :model-value="currentEffect" @update:model-value="applyEffect" />
-        </div>
       </div>
 
       <div v-if="sound" class="space-y-2 border-t border-border/50 pt-3">
@@ -108,6 +107,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, useId, watch } from "vue";
 import { IconDelete, IconEdit } from "@/lib/icons";
+import { useDeck } from "@/composables/soundboard/useDeck";
+import { SOUNDS_LIKE } from "@/components/soundboard/soundsLike";
+import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { useDeckPads, useDeletePad, useRemoveTake, useReorderTakes, useUpdatePad } from "@/composables/soundboard/useDeckPads";
 import { useSounds, useUpdateSound } from "@/composables/soundboard/useSounds";
 import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
@@ -118,8 +120,6 @@ import { padCategory, padKind } from "@/lib/audio/deck/deckModel";
 import { SOUND_KIND_OPTIONS } from "@/lib/audio/soundKinds";
 import type { DeckControls } from "@/lib/audio/deck/deckSurface";
 import type { AudioEffectPreset, LaunchMode, SoundCategory } from "@/types/sound.types";
-import { useSoundboardStore } from "@/stores/soundboard";
-import SoundEffectPicker from "../SoundEffectPicker.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -145,6 +145,7 @@ const MODES: { value: LaunchMode; label: string }[] = [
 const uid = useId();
 const editorOpen = ref(false);
 const nameId = `${uid}-name`;
+const effectId = `${uid}-effect`;
 const repeatId = `${uid}-repeat`;
 const fadeInId = `${uid}-fade-in`;
 const fadeOutId = `${uid}-fade-out`;
@@ -158,7 +159,7 @@ const { mutate: removeTake } = useRemoveTake();
 const { mutate: reorderTakes } = useReorderTakes();
 const { mutate: updateSound } = useUpdateSound();
 const { confirm } = useConfirm();
-const soundboardStore = useSoundboardStore();
+const deck = useDeck();
 const isAudible = useAudibleCheck();
 const toggleSound = useSoundToggle();
 
@@ -176,18 +177,13 @@ const category = computed(() => (kind.value ? padCategory(kind.value, firstSound
 // The single sound a one-take pad is made of; a pad of several takes has no one sound to edit.
 const sound = computed(() => (kind.value === "sound" && pad.value?.takes.length === 1 ? firstSound.value : null));
 
-// The pad's playable takes for the effect picker; Spotify plays outside the effect chain.
-const effectSounds = computed(() =>
-  (pad.value?.takes ?? [])
-    .map((take) => soundsById.value.get(take.sound_id))
-    .filter((s): s is NonNullable<typeof s> => s !== undefined && s.source_type !== "spotify"),
-);
-const currentEffect = computed<AudioEffectPreset>(() => {
-  const first = effectSounds.value[0];
-  return first === undefined ? "none" : (soundboardStore.soundEffects[first.id] ?? "none");
-});
-function applyEffect(preset: AudioEffectPreset): void {
-  for (const s of effectSounds.value) soundboardStore.setEffect(s.id, s.file_url, preset, s.category);
+function setVolume(volume: number) {
+  draft.volume = volume;
+  deck.applyPadMix(padId, { volume });
+}
+function setEffect(effect: AudioEffectPreset) {
+  draft.effect = effect;
+  deck.applyPadMix(padId, { effect });
 }
 
 const ownName = computed(() => (kind.value === "sound" ? firstSound.value?.name : playlist.value?.name) ?? "Name");
@@ -221,6 +217,7 @@ const draft = reactive<PadDraft>({
   loop: false,
   volume: 1,
   mode: "trigger",
+  effect: "none",
   repeatMs: 500,
   fadeIn: "",
   fadeOut: "",

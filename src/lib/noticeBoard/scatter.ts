@@ -2,6 +2,7 @@
 // freshly hung. The DM asks for it with a button once the board is arranged, so it is worked out from the space the
 // pins leave at that moment and stored on the board (migration 20261016174906); a pin dragged later never reshuffles
 // it. A board that is mostly empty gets the most, a crowded one next to none.
+import { createRng } from "@/lib/rng";
 import type { NoticeScatterPiece } from "@/types/noticeBoard.types";
 import { BOARD_H, BOARD_W, POSTER_SCRAPS, SCRAPS, TACKS, hash, pinSize, type PinSlot } from "./geometry";
 
@@ -17,16 +18,9 @@ const INSET = 140;
 /** A scrap's centre stays this far from a pin's paper, so most of it shows. */
 const PIN_PAD = 30;
 
-/** mulberry32: a few lines, and enough for decoration. Seeded so a test, or a second device, gets the same board. */
+/** Seeded so a test, or a second device, gets the same board. The generator is the shared kernel in `lib/rng`. */
 function random(seed: string): () => number {
-  let a = hash(seed);
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
-  };
+  return createRng(hash(seed));
 }
 
 interface Cell {

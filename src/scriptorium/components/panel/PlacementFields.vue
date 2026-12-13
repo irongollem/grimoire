@@ -50,8 +50,8 @@
 import { computed, nextTick } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
-import PanelRange from "@/scriptorium/components/panel/PanelRange.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
+import PanelRange from "@/components/common/controls/PanelRange.vue";
 import { FURNITURE_CORNERS, canPinToCorner, fillsPage, withoutFill } from "@/scriptorium/lib/furniture/model";
 import type { AnchorState } from "@/scriptorium/composables/useEditorPictures";
 import type { FurnitureCorner, PageFurnitureItem } from "@/scriptorium/public/types";

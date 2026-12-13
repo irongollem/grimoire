@@ -2,7 +2,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import PaperPicker from "./PaperPicker.vue";
-import { STOCK_PAPERS } from "./papers";
+import { STOCK_PAPERS } from "@/lib/papers/papers";
 
 function mountPicker(props: { modelValue: string | null; allowNone?: boolean; veiled?: boolean }) {
   return mount(PaperPicker, { props: props as never, attachTo: document.body });

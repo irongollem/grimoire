@@ -34,6 +34,7 @@ export const BLOCK_ID_TYPES = [
   "codeBlock",
   "table",
   "image",
+  "entryArt",
   "wideBlock",
   "noteBlock",
   "descriptiveBlock",

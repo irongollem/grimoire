@@ -70,7 +70,7 @@ defineEmits<{
 // (px): 2 border + 2 category rule (h-0.5) + 24 padding (py-3) + 20 title
 // (text-heading-xs) + 6 (mt-1.5) + 16 meta line (text-caption "by DM") = 70.
 const NOTE_ROW_PX = 70;
-// A note linked to a session is that session's chronicle entry, read in The World; only plain notes are listed here.
+// A note linked to a session is that session's chronicle entry, read on the Sessions tab; only plain notes are listed here.
 const NOTE_COLOR = '#6b7280';
 const noteKey = (note: Note) => note.id;
 

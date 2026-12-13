@@ -99,3 +99,29 @@ describe("buildMirrorSql (#953)", () => {
     );
   });
 });
+
+describe("buildMirrorSql, items built on a base", () => {
+  it("writes the base items before the entries made from them, so an empty library accepts both", () => {
+    const sql = buildMirrorSql(
+      [
+        {
+          table: "library_items",
+          key: "id",
+          prune: false,
+          rows: [
+            { id: "srd_srd_flame_tongue", name: "Flame Tongue", bases: { items: [{ item: "srd_srd_battleaxe" }] } },
+            { id: "srd_srd_battleaxe", name: "Battleaxe", bases: null },
+          ],
+          columns: ["id", "name", "bases"],
+        },
+      ],
+      "t",
+    );
+    const inserts = sql.split("\n").filter((l) => l.startsWith("insert into public.library_items"));
+    // Bug: one statement in production's order; validate_item_bases refused Flame Tongue before Battleaxe existed.
+    expect(inserts).toHaveLength(2);
+    expect(inserts[0]).toContain('"srd_srd_battleaxe","name":"Battleaxe"');
+    expect(inserts[0]).not.toContain("Flame Tongue");
+    expect(inserts[1]).toContain("Flame Tongue");
+  });
+});

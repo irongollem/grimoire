@@ -1,6 +1,6 @@
 import { effectiveFades, effectiveLaunchMode, effectiveLoop } from "@/lib/audio/deck/deckModel";
 import type { DeckPadKind } from "@/lib/audio/deck/deckSurface";
-import type { LaunchMode, SoundCategory, SoundboardPad, SoundboardPadUpdate } from "@/types/sound.types";
+import type { AudioEffectPreset, LaunchMode, SoundCategory, SoundboardPad, SoundboardPadUpdate } from "@/types/sound.types";
 
 /** What the form edits. Fades are seconds typed as text; empty means "the kind's default". */
 export interface PadDraft {
@@ -8,6 +8,8 @@ export interface PadDraft {
   loop: boolean;
   volume: number;
   mode: LaunchMode;
+  /** The pad's "Sounds like"; `none` is as recorded and is stored as null. */
+  effect: AudioEffectPreset;
   repeatMs: number;
   fadeIn: string;
   fadeOut: string;
@@ -30,6 +32,7 @@ export function draftFromPad(pad: SoundboardPad, category: SoundCategory, kind: 
     loop: effectiveLoop(pad, category, kind),
     volume: pad.volume,
     mode: effectiveLaunchMode(pad, category, kind),
+    effect: pad.effect ?? "none",
     repeatMs: pad.repeat_ms,
     fadeIn: secondsText(pad.fade_in_ms),
     fadeOut: secondsText(pad.fade_out_ms),
@@ -64,6 +67,8 @@ export function padPatch(
   if (draft.loop !== effectiveLoop(pad, category, kind)) patch.loop = draft.loop;
   if (draft.volume !== pad.volume) patch.volume = draft.volume;
   if (draft.mode !== effectiveLaunchMode(pad, category, kind)) patch.launch_mode = draft.mode;
+  const nextEffect = draft.effect === "none" ? null : draft.effect;
+  if (nextEffect !== pad.effect) patch.effect = nextEffect;
   const repeat = Math.min(REPEAT_MAX, Math.max(REPEAT_MIN, Math.round(draft.repeatMs)));
   if (repeat !== pad.repeat_ms) patch.repeat_ms = repeat;
   const fadeIn = fadeMsFromText(draft.fadeIn);

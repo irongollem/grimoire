@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/vue";
+import type { OfflineTransportOptions } from "@sentry/core";
 import type { App } from "vue";
 import { scrubEvent } from "@edge-shared/observability/scrub.ts";
 import { isStaleChunkError } from "../staleChunkRecovery";
@@ -80,12 +81,32 @@ export interface CaptureHint {
  * errorHandler wrapper and the global `error` / `unhandledrejection` handlers,
  * so the facade must have removed its own stand-ins first (see `sentry.ts`).
  */
+// `init` types its transport options as the plain browser ones, so the offline
+// transport's own option goes in through a typed constant.
+const OFFLINE_QUEUE: NonNullable<Sentry.BrowserOptions["transportOptions"]> & Pick<OfflineTransportOptions, "flushAtStartup"> = {
+  flushAtStartup: true,
+};
+
 export function startErrorTracking(app: App, dsn: string): ErrorTrackingClient {
   Sentry.init({
     app,
     dsn,
     release: __SENTRY_RELEASE__ || undefined,
     environment: __SENTRY_ENVIRONMENT__,
+
+    /**
+     * Queue events in IndexedDB while the device is offline, and send them when
+     * it is back. Players are on phones that drop off the network mid-session,
+     * and the error that breaks a screen is often thrown in exactly that moment:
+     * on 11 Dec 2026 a render error on /play/inventory fired offline and was
+     * lost, and only the Vue-internal crashes it left behind reached Sentry
+     * (DUNGEON-GRIMOIRE-1H/1J/1K), with no trace of the cause. What is queued
+     * has already been through `beforeSend`, so it is scrubbed before it is
+     * stored on the user's own device. `flushAtStartup` sends what a phone
+     * queued before the tab was killed.
+     */
+    transport: Sentry.makeBrowserOfflineTransport(Sentry.makeFetchTransport),
+    transportOptions: OFFLINE_QUEUE,
 
     /**
      * CAREFUL — this object must stay exhaustive.

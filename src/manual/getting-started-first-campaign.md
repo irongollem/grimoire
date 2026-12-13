@@ -34,7 +34,7 @@ Open **Campaign Settings** (the gear in the sidebar's Campaign group, or the set
 
 | Tab | What it controls |
 | --- | --- |
-| **Details** | Name, theme, health visibility, map memory, sight, immersive rolls and VTT token visibility. The calendar, the current date, the climate, the coins and Populate from Setting live in **Canon**, under *How the world works*. |
+| **Details** | Name, the world and its calendar, theme, health visibility, map memory, sight, immersive rolls and VTT token visibility. The world and calendar are also in **Canon**; the coins and Populate from Setting live only there, under *How the world works*. |
 | **Members & Invites** | The member list and invite-link management: see [Inviting Players](#inviting-players). |
 | **Scheduling** | Session scheduling and player availability. |
 | **Rules** | The game system (switch between the 5e editions) and every optional rule toggle, including the ones that unlock Workshop and Interlude in the sidebar. |

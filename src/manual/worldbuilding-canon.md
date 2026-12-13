@@ -11,7 +11,7 @@ The Canon page (in the menu after Notes) holds the shape of your world. Every AI
 
 ## The parts
 
-- **Premise and tone.** The pitch, the themes, how play feels at the table, the voice and the look of the world, and the lines and veils your group agreed. Generators read all of it. Lines become "never include, in any form" and veils "only off the page". Players see what you share, never the voice or the look.
+- **Premise and tone.** The pitch, the themes, how play feels at the table, the voice and the look of the world, and the lines and veils your group agreed. Generators read all of it. Lines become "never include, in any form" and veils "only off the page". Players see what you share, never the voice or the look. The world's name is the first line; it can also be changed in **Campaign Settings → Details**.
 - **Truths.** Facts about the world, each marked **known to all**, **known to some** or **secret**. A truth known to all also reaches the generators.
 - **What is moving.** Forces at work in the world, with their steps. Players never see them.
 - **How the world works.** The calendar, today's date, the climate and the coins.

@@ -2,7 +2,9 @@ import { ref, computed } from "vue";
 import type { QueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { CLASS_EQUIPMENT, type EquipmentEntry } from "@/data/classEquipment";
-import { parseEquipmentList } from "@/rules/characterCreation";
+import { backgroundEquipmentChoices, type BackgroundEquipmentChoices } from "@/rules/characterCreation";
+import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
+import { addCoins, parsePrice, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
 import type { BundleItemEntry } from "@/types/item.types";
 import type { PartyInventoryInsert } from "@/types/inventory.types";
 import { itemRefColumns } from "@/lib/itemRef";
@@ -62,13 +64,12 @@ export function buildStartingEquipmentPlan(input: {
   className: string;
   classChoice: "a" | "b";
   importClass: boolean;
-  backgroundText: string | null;
+  /** The background loadout the player chose, already split into names ({@link backgroundLoadouts}). */
+  backgroundItems: readonly string[];
   importBackground: boolean;
 }): StartingEquipmentPlan | null {
   const classPart = input.importClass && CLASS_EQUIPMENT[input.className] ? input.className : null;
-  const backgroundItems = input.importBackground && input.backgroundText
-    ? parseEquipmentList(input.backgroundText)
-    : [];
+  const backgroundItems = input.importBackground ? [...input.backgroundItems] : [];
   if (!classPart && backgroundItems.length === 0) return null;
   return {
     class_name: classPart,
@@ -91,6 +92,15 @@ export function parseStartingEquipmentPlan(value: unknown): StartingEquipmentPla
     class_name: className, class_choice: className ? choice : null,
     background_items: items,
   };
+}
+
+/**
+ * The loadouts a background's stored equipment offers. A library background stores plain text; one a DM
+ * wrote in the app stores the editor's document as JSON, which read as text made some forty "items" of
+ * its markup (DUNGEON-GRIMOIRE-1G).
+ */
+export function backgroundLoadouts(stored: string | null | undefined): BackgroundEquipmentChoices {
+  return backgroundEquipmentChoices(tiptapToPlainText(stored));
 }
 
 // ── Writing the rows ─────────────────────────────────────────────────────────
@@ -304,11 +314,27 @@ export async function replayStartingGrants(
  * background's) on creation. The loadout itself is written by
  * `replayStartingGrants` once the character sits in a campaign.
  */
-export function useCharacterEquipmentSeeding(className: () => string) {
-  // Whether to import the chosen background's equipment text into inventory
-  // on creation. Defaults to true so new characters don't end up empty-handed;
-  // the player can untick it on the Background step.
+export function useCharacterEquipmentSeeding(
+  className: () => string,
+  backgroundEquipment: () => string | null,
+  currency: () => CurrencyConfig,
+) {
+  // Whether to import the chosen background's equipment into inventory on
+  // creation. Defaults to true so new characters don't end up empty-handed;
+  // the player can untick it on the Background step, whose save grants it.
   const importBackgroundEquipment = ref(true);
+
+  // The background's loadouts, and which one the player takes when it offers two (the 2024 books do).
+  const backgroundEquipmentOptions = computed(() => backgroundLoadouts(backgroundEquipment()));
+  const backgroundEquipmentChoice = ref<"a" | "b">("a");
+  const backgroundLoadout = computed(() => {
+    const { a, b } = backgroundEquipmentOptions.value;
+    return backgroundEquipmentChoice.value === "b" && b ? b : a;
+  });
+  const backgroundEquipmentItems = computed(() => backgroundLoadout.value.items);
+  /** The loadout's coins in the campaign's currency, for the purse; an amount it has no coin for is left out. */
+  const backgroundEquipmentCoins = computed<Coins>(() => backgroundLoadout.value.coins
+    .reduce<Coins>((purse, entry) => addCoins(purse, parsePrice(entry, currency()) ?? {}), {}));
 
   // Class starting equipment: choice A or B, and whether to seed inventory.
   const classEquipmentChoice = ref<"a" | "b">("a");
@@ -318,7 +344,7 @@ export function useCharacterEquipmentSeeding(className: () => string) {
   const classEquipmentPack = computed(() => (className() ? (CLASS_EQUIPMENT[className()] ?? null) : null));
 
   return {
-    importBackgroundEquipment,
-    classEquipmentChoice, importClassEquipment, classEquipmentPack,
+    importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
+    backgroundEquipmentCoins, classEquipmentChoice, importClassEquipment, classEquipmentPack,
   };
 }

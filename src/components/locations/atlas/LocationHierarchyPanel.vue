@@ -71,7 +71,9 @@
           size="sm"
           :block="false"
           placeholder="Add child…"
-          class="placeholder:text-muted-foreground/50 w-24 focus:w-36 transition-all"
+          title="Several at once: separate the names with commas"
+          class="placeholder:text-muted-foreground/50 transition-all"
+          :class="childPlans ? 'w-72' : 'w-24 focus:w-36'"
           @focus="childDropdownOpen = true"
           @blur="onChildBlur"
           @keydown.escape="childDropdownOpen = false"
@@ -79,6 +81,7 @@
         <div
           v-if="
             childDropdownOpen &&
+            !childPlans &&
             (childOptions.length || childSearch.trim())
           "
           data-slip class="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-border bg-popover shadow-lg overflow-hidden"
@@ -124,6 +127,15 @@
           </AppButton>
         </div>
       </div>
+      <!-- Several names typed: every one shown with what it will do, before anything is made -->
+      <ChildBatchReview
+        v-if="childPlans && locationId"
+        class="basis-full"
+        :place-id="locationId"
+        :plans="childPlans"
+        :all-locations="allLocations"
+        @added="childSearch = ''"
+      />
     </div>
   </div>
 
@@ -202,6 +214,8 @@ import { IconAdd, IconChevronUp, IconClose, IconLink, IconLocation } from '@/lib
 import AppButton from '@/components/common/controls/AppButton.vue';
 import AppInput from '@/components/common/controls/AppInput.vue';
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue';
+import ChildBatchReview from '@/components/locations/atlas/ChildBatchReview.vue';
+import { planChildren, selfAndAncestors, splitChildNames } from '@/lib/locations/childBatch';
 import { useLocations, useUpdateLocation } from '@/composables/locations/useLocations';
 import { placeRoute } from '@/lib/locations/placeRoute';
 import {
@@ -249,15 +263,24 @@ const childDropdownOpen = ref(false);
 const childOptions = computed(() => {
   const q = childSearch.value.toLowerCase().trim();
   const childIds = new Set((children.value ?? []).map((c: LocationSummary) => c.id));
+  // Not this place, and not one above it: moving an ancestor under its own descendant makes a loop.
+  const above = locationId ? selfAndAncestors(locationId, allLocations) : new Set<string>();
   return allLocations
     .filter(
       (l) =>
-        l.id !== locationId &&
+        !above.has(l.id) &&
         !childIds.has(l.id) &&
         (q === '' || l.name.toLowerCase().includes(q)),
     )
     .slice(0, 8);
 });
+
+/** Two or more names, separated by commas: the batch to review, else null and the box searches as before. */
+const childPlans = computed(() =>
+  locationId && splitChildNames(childSearch.value).length > 1
+    ? planChildren(childSearch.value, locationId, allLocations)
+    : null,
+);
 
 async function addChild(loc: LocationSummary) {
   childSearch.value = '';

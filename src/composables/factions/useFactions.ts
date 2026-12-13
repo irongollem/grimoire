@@ -206,7 +206,25 @@ export function useFactionNpcs(factionId: MaybeRefOrGetter<string | null>) {
   });
 }
 
-/** Player-accessible version — returns all PC members of a faction the player belongs to. */
+type FactionMateCharacter = Pick<
+  PartyMember,
+  "id" | "name" | "species_id" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id"
+>;
+
+/**
+ * The faction's link rows whose character the reader may see. A player reads every link row of
+ * a faction they belong to, but `party_members_select` shows them only campaign characters that
+ * sit in a seat or are DM-managed, so a character with an owner and no seat (a player's benched
+ * second character) embeds as null. That is the policy working, not a missing row: drop the link,
+ * since the reader may not learn who it is.
+ */
+export function visibleFactionMates<T extends { party_member: FactionMateCharacter | null }>(
+  rows: readonly T[],
+): (T & { party_member: FactionMateCharacter })[] {
+  return rows.filter((row): row is T & { party_member: FactionMateCharacter } => row.party_member !== null);
+}
+
+/** Player-accessible version — returns the PC members of a faction the player belongs to. */
 export function usePlayerFactionPartyMembers(factionId: Ref<string>, enabled: Ref<boolean>) {
   return useQuery({
     queryKey: computed(() => ["player-faction-party-members", factionId.value] as const),
@@ -217,9 +235,7 @@ export function usePlayerFactionPartyMembers(factionId: Ref<string>, enabled: Re
         .eq("faction_id", fid)
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return data as (FactionPartyMember & {
-        party_member: Pick<PartyMember, "id" | "name" | "species_id" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
-      })[];
+      return visibleFactionMates(data as (FactionPartyMember & { party_member: FactionMateCharacter | null })[]);
     },
     enabled: computed(() => !!factionId.value && enabled.value),
   });

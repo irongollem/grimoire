@@ -4,7 +4,7 @@
  * "16 of 28", "3 · The Understage, page 3 of 4", and the paper line. Pure, so
  * the wording is tested without a laid-out book.
  */
-import { paperById } from "@/scriptorium/papers/papers";
+import { paperById } from "@/lib/papers/papers";
 import type { ScriptoriumPageSize, ScriptoriumPaperTone } from "@/scriptorium/public/types";
 
 /** What the shell knows about the open chapter and the book's layout. */

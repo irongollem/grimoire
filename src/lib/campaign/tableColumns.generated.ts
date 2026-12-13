@@ -219,7 +219,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   sound_library: "attribution author category collection created_at duration_seconds file_url gain_trim id is_loopable license license_url slug sort_order source source_page storage_path tags title updated_at",
   soundboard_broadcast: "artist campaign_id created_at id is_live is_paused paused_at playlist_name sound_id started_at thumbnail_url track_name track_url updated_at user_id",
   soundboard_pad_takes: "created_at id pad_id position sound_id updated_at",
-  soundboard_pads: "campaign_id created_at fade_in_ms fade_out_ms grid_row id lane launch_mode loop name page_id playlist_id repeat_ms updated_at user_id vary velocity volume",
+  soundboard_pads: "campaign_id created_at effect fade_in_ms fade_out_ms grid_row id lane launch_mode loop name page_id playlist_id repeat_ms updated_at user_id vary velocity volume",
   soundboard_pages: "campaign_id created_at demo_source id lanes name sort_order updated_at user_id",
   soundboard_playlist_tracks: "created_at id is_generator layer_volume max_gain max_interval_s min_gain min_interval_s pan_spread playlist_id sort_order sound_id",
   soundboard_playlists: "campaign_id created_at demo_source id library_scene_slug name players_can_listen playlist_type repeat shuffle sort_order tags updated_at user_id",

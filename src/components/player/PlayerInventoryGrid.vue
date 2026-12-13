@@ -54,8 +54,9 @@
       />
     </div>
 
-    <!-- Default backpack always shown -->
+    <!-- The backpack and belt always show, except while a search finds nothing in them -->
     <ContainerSection
+      v-if="!searching || backpackItems.length"
       label="Backpack"
       location="backpack"
       :sellable="true"
@@ -81,6 +82,7 @@
 
     <!-- Belt -->
     <ContainerSection
+      v-if="!searching || beltItems.length"
       label="Belt"
       location="belt"
       :sellable="true"
@@ -139,7 +141,7 @@
   </div>
 
   <!-- ═══ STORED (owned but not on person) ═══ -->
-  <div>
+  <div v-if="!searching || storedItems.length">
     <p class="text-label-lg font-semibold text-muted-foreground mb-2">
       Stored Elsewhere
     </p>
@@ -179,7 +181,7 @@
   </div>
 
   <!-- ═══ PARTY STASH ═══ -->
-  <div v-if="showStash">
+  <div v-if="showStash && (!searching || partyStash.length)">
     <p class="text-label-lg font-semibold text-muted-foreground mb-2">
       Party Stash
     </p>
@@ -239,6 +241,7 @@ const {
   storedItems,
   partyStash,
   showStash,
+  searching = false,
   partyMembers,
   giveRecipients,
   allContainers,
@@ -261,6 +264,8 @@ const {
   partyStash: PartyInventoryItem[];
   /** False on the DM's character tab: the stash is the party's and lives on the Party page. */
   showStash: boolean;
+  /** A search is narrowing the lists: a section with nothing on screen hides rather than reading as empty. */
+  searching?: boolean;
   partyMembers: PartyMember[];
   /** Who can be handed an item: the party as it sits at the table, without the fallen and retired (#1289). */
   giveRecipients: PartyMember[];

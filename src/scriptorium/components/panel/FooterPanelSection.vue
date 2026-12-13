@@ -95,7 +95,7 @@
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
-import PanelField from "@/scriptorium/components/panel/PanelField.vue";
+import PanelField from "@/components/common/controls/PanelField.vue";
 import PanelSection from "@/scriptorium/components/panel/PanelSection.vue";
 import { FOOTER_STYLE_CHOICES } from "@/scriptorium/public/lib/looks";
 import type { FooterChoices } from "@/scriptorium/lib/footerTitle";

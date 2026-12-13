@@ -4,7 +4,7 @@
       <p class="mb-2 text-caption text-muted-foreground">Pad states, one per category at rest, then each light</p>
       <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr))">
         <div v-for="item in stateCells" :key="item.label" class="flex flex-col gap-1">
-          <DeckPad :cell="item.cell" size="md" controls="full" tool="play" :mode="item.mode ?? 'play'" :selected="item.selected" />
+          <DeckPad :cell="item.cell" size="md" tool="play" :editing="item.editing ?? false" :selected="item.selected" :hold-to-edit="item.holdToEdit ?? false" />
           <span class="text-label text-muted-foreground">{{ item.label }}</span>
         </div>
       </div>
@@ -16,26 +16,26 @@
         <div v-for="t in chipTools" :key="t" class="flex items-center gap-2">
           <span class="w-14 shrink-0 text-label text-muted-foreground">{{ t }}</span>
           <div class="grid flex-1 grid-cols-4 gap-2">
-            <DeckPad v-for="item in chipCells" :key="item.name" :cell="item" size="md" controls="full" :tool="t" mode="play" />
+            <DeckPad v-for="item in chipCells" :key="item.name" :cell="item" size="md" :tool="t" />
           </div>
         </div>
       </div>
     </div>
 
     <div>
-      <p class="mb-2 text-caption text-muted-foreground">Simple hides a default launch glyph and shows a non-default one; Full shows all. Small size is the folded row.</p>
-      <div class="grid max-w-3xl grid-cols-4 gap-2">
-        <DeckPad :cell="simpleDefault" size="sm" controls="simple" tool="play" mode="play" />
-        <DeckPad :cell="simpleGate" size="sm" controls="simple" tool="play" mode="play" />
-        <DeckPad :cell="simpleDefault" size="sm" controls="full" tool="play" mode="play" />
-        <DeckPad :cell="simpleGate" size="sm" controls="full" tool="play" mode="play" />
+      <p class="mb-2 text-caption text-muted-foreground">How it plays: every pad names its mode in a glyph and a word, always. Small size is the folded row.</p>
+      <div class="grid max-w-3xl grid-cols-5 gap-2">
+        <DeckPad v-for="item in modeCells" :key="item.name" :cell="item" size="sm" tool="play" />
+      </div>
+      <div class="mt-2 grid max-w-3xl grid-cols-5 gap-2">
+        <DeckPad v-for="item in modeCells" :key="item.name" :cell="item" size="md" tool="play" />
       </div>
     </div>
 
     <div>
       <p class="mb-2 text-caption text-muted-foreground">The grid with lane headers; the tool strip drives the chips</p>
       <div class="flex gap-3">
-        <DeckGrid class="min-w-0 flex-1" :lanes="lanes" :cells="gridCells" :rows="3" size="md" controls="full" :tool="tool" mode="play" />
+        <DeckGrid class="min-w-0 flex-1" :lanes="lanes" :cells="gridCells" :rows="3" size="md" :tool="tool" />
         <DeckToolStrip class="w-24 shrink-0" :tool="tool" :locked-tool="tool" controls="full" layout="column" :show-keys="true" @tool="onTool" />
         <DeckToolStrip class="w-44 shrink-0 self-start" :tool="tool" :locked-tool="tool" controls="full" layout="grid" :show-keys="true" @tool="onTool" />
       </div>
@@ -45,13 +45,13 @@
       <div>
         <p class="mb-2 text-caption text-muted-foreground">Phone: four lanes at a time (lanes 5 to 8), tool row beneath</p>
         <div class="flex max-w-sm flex-col gap-2 rounded-md border border-border p-2">
-          <DeckGrid :lanes="lanes" :cells="gridCells" :rows="3" :lane-start="4" :lane-count="4" size="sm" controls="simple" :tool="tool" mode="play" />
+          <DeckGrid :lanes="lanes" :cells="gridCells" :rows="3" :lane-start="4" :lane-count="4" size="sm" :tool="tool" />
           <DeckToolStrip :tool="tool" :locked-tool="tool" controls="simple" layout="row" :show-keys="false" @tool="onTool" />
         </div>
       </div>
       <div>
-        <p class="mb-2 text-caption text-muted-foreground">Build mode: dashed empty slots, lane headers are buttons</p>
-        <DeckGrid :lanes="lanes" :cells="gridCells" :rows="3" :lane-start="0" :lane-count="4" size="sm" controls="full" tool="play" mode="build" selected-pad-id="g-2-1" />
+        <p class="mb-2 text-caption text-muted-foreground">Editing (unlocked): "+" slots, lane headers are buttons, the quill on every pad</p>
+        <DeckGrid :lanes="lanes" :cells="gridCells" :rows="3" :lane-start="0" :lane-count="4" size="sm" tool="play" editing selected-pad-id="g-2-1" />
       </div>
     </div>
 
@@ -78,7 +78,7 @@ import DeckPad from "./DeckPad.vue";
 import DeckToolStrip from "./DeckToolStrip.vue";
 import DeckTransport from "./DeckTransport.vue";
 import { fixtureCell, fixtureEmpty, fixtureLanes } from "./deckFixtures";
-import type { DeckCellView, DeckPhase, DeckTool } from "@/lib/audio/deck/deckSurface";
+import type { DeckCellView, DeckPhase, DeckSceneLayer, DeckTool } from "@/lib/audio/deck/deckSurface";
 import type { SoundCategory } from "@/types/sound.types";
 
 /**
@@ -106,13 +106,15 @@ function pad(category: SoundCategory, over: Partial<DeckCellView> = {}): DeckCel
     category,
     name: CATEGORY_NAMES[category],
     mode: category === "effects" ? "trigger" : "toggle",
-    modeIsDefault: true,
+    modeWord: category === "effects" ? "Once" : "Loops",
     keyLabel: "3",
     ...over,
   });
 }
 
-interface StateCell { label: string; cell: DeckCellView; mode?: "play" | "build"; selected?: boolean }
+const SCENE_LAYERS: readonly DeckSceneLayer[] = ["loop", "loop", "random", "random"];
+
+interface StateCell { label: string; cell: DeckCellView; editing?: boolean; selected?: boolean; holdToEdit?: boolean }
 
 const stateCells: StateCell[] = [
   ...categories.map((c) => ({ label: `${c} at rest`, cell: pad(c, { meta: c === "music" ? "3/12" : null }) })),
@@ -121,20 +123,25 @@ const stateCells: StateCell[] = [
   { label: "effect playing", cell: pad("effects", { light: "playing", progress: 0.2, takes: 4, nextTake: 2 }) },
   { label: "fading", cell: pad("ambient", { light: "fading", loop: true }) },
   { label: "ducked (another soloed)", cell: pad("music", { light: "ducked" }) },
-  { label: "held (gate under a finger)", cell: pad("effects", { light: "held", mode: "gate", modeIsDefault: false }) },
+  { label: "held (gate under a finger)", cell: pad("effects", { light: "held", mode: "gate", modeWord: "While held" }) },
   { label: "blocked", cell: pad("music", { light: "blocked", blockedReason: "Spotify: this device only" }) },
   { label: "soloed", cell: pad("ambient", { light: "playing", soloed: true, loop: true }) },
-  { label: "scene", cell: pad("ambient", { kind: "scene", name: "Tavern", count: 3, mode: "toggle" }) },
-  { label: "scene playing", cell: pad("ambient", { kind: "scene", name: "Tavern", count: 3, light: "looping", loop: true, mode: "toggle" }) },
+  { label: "scene (2 of 4 layers random)", cell: pad("ambient", { kind: "scene", name: "Tavern", count: 4, sceneLayers: SCENE_LAYERS, mode: "toggle" }) },
+  { label: "scene playing", cell: pad("ambient", { kind: "scene", name: "Tavern", count: 4, sceneLayers: SCENE_LAYERS, light: "looping", loop: true, mode: "toggle" }) },
+  { label: "scene, layers still loading", cell: pad("ambient", { kind: "scene", name: "Tavern", count: 4 }) },
   { label: "playlist", cell: pad("music", { kind: "playlist", name: "Exploration", count: 12 }) },
-  { label: "playlist playing", cell: pad("music", { kind: "playlist", name: "Exploration", count: 12, meta: "3/12", light: "playing", progress: 0.3 }) },
+  { label: "playlist playing (track, progress, next)", cell: pad("music", { kind: "playlist", name: "Exploration", count: 12, meta: "3/12", trackName: "The road south", light: "playing", progress: 0.3 }) },
+  { label: "mix differs (tap the dot to keep)", cell: pad("ambient", { name: "Rain, light", light: "looping", loop: true, mixDiffers: true }) },
+  { label: "touch and hold 0.6 s: the ring grows, then the sheet opens", cell: pad("music"), holdToEdit: true },
   { label: "with art", cell: pad("music", { name: "The stranger", art: ART }) },
   { label: "with art, playing", cell: pad("music", { name: "The stranger", art: ART, light: "playing", progress: 0.5 }) },
   { label: "scene with art", cell: pad("ambient", { kind: "scene", name: "Old mill", count: 4, art: ART }) },
   { label: "guest (started by a fight)", cell: pad("music", { padId: null, light: "playing", loop: true, keyLabel: null, meta: "From Goblin ambush", guest: { sourceId: "fight:1", label: "Goblin ambush", target: "playlist-1" } }) },
-  { label: "void (play mode)", cell: fixtureEmpty() },
-  { label: "empty (build mode)", cell: fixtureEmpty(), mode: "build" as const },
-  { label: "selected (build mode)", cell: pad("effects"), mode: "build" as const, selected: true },
+  { label: "void (locked)", cell: fixtureEmpty() },
+  { label: "empty (editing)", cell: fixtureEmpty(), editing: true },
+  { label: "editing: the quill", cell: pad("effects"), editing: true },
+  { label: "editing: selected", cell: pad("effects"), editing: true, selected: true },
+  { label: "editing: playlist, scene", cell: pad("ambient", { kind: "scene", name: "Old mill", count: 3, sceneLayers: SCENE_LAYERS }), editing: true },
 ];
 
 const chipTools: readonly DeckTool[] = ["loop", "stop", "fade", "solo", "volume", "edit"];
@@ -145,8 +152,13 @@ const chipCells: DeckCellView[] = [
   pad("effects", { name: "Quiet", volume: 0.2 }),
 ];
 
-const simpleDefault = pad("effects", { name: "Default mode" });
-const simpleGate = pad("effects", { name: "Gate mode", mode: "gate", modeIsDefault: false });
+const modeCells: DeckCellView[] = [
+  pad("ambient", { name: "Rain on stone", mode: "toggle", loop: true, modeWord: "Loops" }),
+  pad("music", { name: "Fanfare", mode: "toggle", modeWord: "Plays through" }),
+  pad("effects", { name: "Door slam", mode: "trigger", modeWord: "Once" }),
+  pad("effects", { name: "Torch fire", mode: "gate", modeWord: "While held" }),
+  pad("effects", { name: "Machine gun", mode: "repeat", modeWord: "Repeats" }),
+];
 
 const GRID_LIGHTS: DeckCellView["light"][] = ["ready", "playing", "ready", "fading", "ready", "ducked"];
 const gridCells: DeckCellView[] = [];

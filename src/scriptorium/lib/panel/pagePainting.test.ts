@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fillsPage } from "@/scriptorium/lib/furniture/model";
 import { artBlend } from "@/scriptorium/lib/furniture/blend";
-import { MAX_BAKE_EDGE } from "@/scriptorium/illuminator/lib/renderBake";
+import { MAX_BAKE_EDGE } from "@/illuminator/public/lib/bakeLimits";
 import { LOOK_PAGE_COLOURS, PAGE_PAINTING_PLACEMENT, pagePaintingPaper, pagePaintingProps, pagePaintingRecipe, pagePaintingSize } from "./pagePainting";
 import { sheetPresets } from "./newSheet";
 import type { PageFurnitureItem } from "@/scriptorium/public/types";

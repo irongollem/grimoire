@@ -8,7 +8,7 @@ import { MissingRowError } from "@/lib/queryRetry";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useToast } from "@/composables/useToast";
-import type { GridCalibration, Location, LocationInsert, LocationSummary, LocationUpdate, MapScale } from "@/types/location.types";
+import type { GridCalibration, Location, LocationInsert, LocationSummary, LocationType, LocationUpdate, MapScale } from "@/types/location.types";
 import type { MapLive } from "@/types/mapLive.types";
 import { LOCATION_SUMMARY_SELECT, VAGUE_LOCATION_TYPES } from "@/types/location.types";
 import { PLANAR_LOCATIONS, type LocationPreset } from "@/data/settingLocations";
@@ -457,6 +457,39 @@ export function useCreateLocation() {
     onSuccess: (loc) => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queueLocationEmbedding(loc.id);
+    },
+  });
+}
+
+/**
+ * Several places put under one at once (the Child box's batch, `lib/locations/childBatch.ts`). The new places go in
+ * ONE insert first, so a quota trigger rejects them all and nothing moves; then the existing places the DM chose are
+ * moved under the parent. New places belong to the active campaign, as the new-place form opened from a parent does.
+ */
+export function useAddChildLocations() {
+  const queryClient = useQueryClient();
+  const campaign = useCampaignStore();
+  return useMutation({
+    mutationFn: async (args: {
+      parentId: string;
+      create: readonly string[];
+      move: readonly string[];
+      locationType: LocationType;
+    }): Promise<string[]> => {
+      const created = args.create.map((name) => ({
+        id: crypto.randomUUID(),
+        name,
+        parent_id: args.parentId,
+        location_type: args.locationType,
+        campaign_id: campaign.activeCampaignId ?? null,
+      }));
+      await insertLocations(created);
+      for (const id of args.move) await updateLocation(id, { parent_id: args.parentId });
+      return [...created.map((row) => row.id), ...args.move];
+    },
+    onSuccess: (ids) => {
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+      for (const id of ids) queueLocationEmbedding(id);
     },
   });
 }

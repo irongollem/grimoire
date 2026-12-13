@@ -60,6 +60,39 @@ export function matchesText(row: Pick<PartyInventoryItem, "name" | "notes">, que
   return row.name.toLowerCase().includes(q) || tiptapToPlainText(row.notes).toLowerCase().includes(q);
 }
 
+/**
+ * The rows of one character's Inventory page that stay on screen for a search, or null
+ * when there is no query. A match keeps every container it sits in, so it is shown
+ * under its heading; a container that matches by name keeps everything inside it,
+ * however deep, so "bag of holding" shows what the bag holds.
+ */
+export function visiblePackRows(rows: readonly PartyInventoryItem[], query: string): ReadonlySet<string> | null {
+  if (query.trim() === "") return null;
+  const byId = new Map(rows.map((r) => [r.id, r] as const));
+  const visible = new Set<string>();
+  const opened = new Set<string>();
+  for (const r of rows) {
+    if (!matchesText(r, query)) continue;
+    visible.add(r.id);
+    if (r.is_container) opened.add(r.id);
+    // Walk up to the outermost container; the guard stops a cycle in bad data.
+    for (let up = r.container_id ? byId.get(r.container_id) : undefined; up && !visible.has(up.id); up = up.container_id ? byId.get(up.container_id) : undefined) {
+      visible.add(up.id);
+    }
+  }
+  // Everything inside an opened container, and inside the containers within it.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const r of rows) {
+      if (visible.has(r.id) && !r.is_container) continue;
+      if (r.container_id === null || !opened.has(r.container_id)) continue;
+      if (!visible.has(r.id)) { visible.add(r.id); grew = true; }
+      if (r.is_container && !opened.has(r.id)) { opened.add(r.id); grew = true; }
+    }
+  }
+  return visible;
+}
+
 /** Every active condition must hold: the query and each chip narrow together. */
 export function rowMatches(row: PartyInventoryItem, f: PackFilters, ctx: PackSearchContext): boolean {
   if (!matchesText(row, f.query)) return false;
