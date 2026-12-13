@@ -58,6 +58,7 @@ describe("statBlockOf", () => {
   // Bug: a made-up creature read as having no block, so every attack it declares is refused (#1437).
   it("reads the block a made-up creature carries, and never one on a character", () => {
     expect(statBlockOf(combatant("thug", { stat_block: block }), none)).toBe(block);
-    expect(statBlockOf(pc("nessa", { stat_block: block }), none)).toBeNull();
+    // Without a party_member_id the ally lookup is skipped, so only the last line keeps a character from reading the block.
+    expect(statBlockOf(pc("nessa", { stat_block: block, party_member_id: undefined }), none)).toBeNull();
   });
 });

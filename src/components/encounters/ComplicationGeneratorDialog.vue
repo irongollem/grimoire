@@ -74,6 +74,11 @@
                       <span v-if="r.role" class="italic text-muted-foreground/70"> ({{ r.role }})</span>
                     </span>
                   </template>
+                  <!-- Asked for by the spawn form, a new name is what the DM wants: it goes to the form. -->
+                  <span v-else-if="madeUp.request" class="min-w-0">
+                    <span class="font-semibold">{{ r.name }}</span>
+                    <span class="italic">, new</span>
+                  </span>
                   <template v-else>
                     <span class="text-label shrink-0 mt-0.5 w-8 text-right">—</span>
                     <span class="min-w-0">
@@ -154,7 +159,7 @@
               size="md"
               block
               :disabled="!resolved.reinforcements.length"
-              label="Check it in the form"
+              :label="resolved.reinforcements[0] && resolved.reinforcements[0].kind !== 'unmatched' ? 'Select it in the picker' : 'Check it in the form'"
               @click="handleUseInForm"
             />
             <AppButton
@@ -222,9 +227,7 @@ import { IconAdd, IconClose, IconGenerate, IconRefresh, IconWarning } from "@/li
 import { useCampaignStore } from "@/stores/campaign";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
-import { loadMonstersByIds } from "@/composables/monsters/useMonstersByIds";
-import { useToast } from "@/composables/useToast";
-import { draftFromMonster, typicalForCr } from "@/rules/fight/madeUpCreature";
+import { typicalForCr } from "@/rules/fight/madeUpCreature";
 import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 import { useComplicationGeneration, type ComplicationMode } from "@/ai/useComplicationGeneration";
 import { resolveGeneratedComplication, buildComplicationEvent } from "@/ai/resolveGeneratedComplication";
@@ -260,7 +263,6 @@ const open = defineModel<boolean>({ required: true });
 const campaign = useCampaignStore();
 const store = useEncounterRunStore();
 const madeUp = useMadeUpDraftStore();
-const toast = useToast();
 // Names the model wrote are matched against what the DM can pick from (the slim
 // index); a spawn that fires later reads its full row through the runner surface.
 const { data: monsterIndex } = useMonsterIndex();
@@ -350,27 +352,18 @@ watch(
 );
 
 /**
- * The preview answers the spawn form (#1437): its first creature lands there for the DM to check, and no event is
- * made. A creature the campaign already has brings its numbers; a new name gets the usual ones for the CR asked.
+ * The preview answers the spawn form (#1437), and no event is made. A creature the campaign already has goes back to
+ * the panel's picker by id, so it joins as itself; a new name lands in the form with the usual numbers for the CR asked.
  */
-async function handleUseInForm() {
+function handleUseInForm() {
   const request = madeUp.request;
   const first = resolved.value?.reinforcements[0];
   if (!request || !first) return;
-  let block = first.kind === "npc" ? store.availableNpcs.find((n) => n.id === first.id)?.stat_block : undefined;
-  if (first.kind === "monster") {
-    try {
-      block = (await loadMonstersByIds([first.id])).get(first.id)?.stat_block;
-    } catch (error) {
-      toast.error(toast.fromError(error, "Couldn't load that monster."));
-      return;
-    }
-    // Closed while the row was loading: the DM no longer wants it.
-    if (madeUp.request !== request) return;
+  if (first.kind === "unmatched") {
+    madeUp.deliver({ name: first.name, ...typicalForCr(request.cr) }, result.value?.ai_provenance ?? null);
+  } else {
+    madeUp.deliverPick({ kind: first.kind, id: first.id, name: first.name });
   }
-  madeUp.deliver(
-    block ? draftFromMonster({ name: first.name, stat_block: block }) : { name: first.name, ...typicalForCr(request.cr) },
-  );
   clearResult();
   open.value = false;
 }

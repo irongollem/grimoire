@@ -85,5 +85,7 @@ describe("spawnMadeUp (#1437)", () => {
   it("rolls initiative only when the fight is running and none was typed", () => {
     expect(spawnMadeUp(sources, true, draft, { factionId: "enemy", count: 1 })[0].initiative).toBe(11);
     expect(spawnMadeUp(sources, false, draft, { factionId: "enemy", count: 1 })[0].initiative).toBeNull();
+    // The form passes null for a blank box: that must not wipe the roll.
+    expect(spawnMadeUp(sources, true, draft, { factionId: "enemy", count: 1, initiative: null })[0].initiative).toBe(11);
   });
 });

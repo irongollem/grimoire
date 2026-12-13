@@ -120,9 +120,9 @@ The spawn panel at the bottom of the combatant list adds monsters or NPCs during
 The panel says that no creature or NPC by that name is in your campaign or its books, and offers to help:
 
 - **Switch on (book)** appears when a book you have not switched on holds a creature by that name. It switches the book on for this campaign, and the creature then shows in the search.
-- **Make it now** makes a creature on the spot. Give it a name and say how tough it is (CR). Its AC, HP and attack are filled from what a creature of that CR usually has; change any of them, or none. Set how many there are and, if you want, their initiative (leave it blank to roll), then press **Add to the fight**.
+- **Make it now** makes a creature on the spot. Give it a name and say how tough it is (CR). Its AC, HP and attack are filled from what a creature of that CR usually has; change any of them, or none. Say whether the attack is melee or ranged. Set how many there are and, if you want, their initiative (leave it blank to roll), then press **Add to the fight**.
 - **Also save it to the bestiary** keeps the creature for later. It is off unless you tick it, and it cannot be ticked in a test run.
-- **Have the Familiar write it** appears when AI is on for the campaign. It opens the reinforcements generator with the name and CR filled in; press **Generate**, then **Check it in the form**. The creature lands in the same form for you to check, and joins only when you press **Add to the fight**.
+- **Ask the Familiar for a match** appears when AI is on for the campaign. It opens the reinforcements generator with the name and CR filled in; press **Generate**. If the Familiar names a monster or NPC you already have, press **Select it in the picker**, then **+ Add**. If it offers a new name, press **Check it in the form**: the form holds that name with the usual numbers for the CR, for you to change, and the creature joins only when you press **Add to the fight**.
 
 ## Events and traps
 

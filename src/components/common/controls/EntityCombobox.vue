@@ -19,7 +19,7 @@
         )"
         @focus="onFocus"
         @click="onFocus"
-        @input="open = true"
+        @input="onInput"
         @blur="onBlur"
         @keydown.escape="close"
         @keydown.enter.prevent="selectFirst"
@@ -107,7 +107,7 @@ const { options, placeholder = "Search…", dropdownHeight = "sm", selectedLabel
    * `match_text`, else its name.
    */
   matchText?: (opt: T) => string;
-  /** The typed text stays in the field when the list closes, for a caller that acts on a search that found nothing. */
+  /** The typed text stays in the field when the list closes, for a caller that acts on a search that found nothing. Typing then drops the pick. */
   keepQuery?: boolean;
   /** The caller says for itself that nothing matched, so the "No matches" popup stays away. */
   emptyInline?: boolean;
@@ -171,6 +171,12 @@ function updatePosition() {
     : { top: `${rect.bottom + 4}px`,                      left: `${rect.left}px`, width: `${rect.width}px` };
 }
 
+function onInput() {
+  open.value = true;
+  // A kept search stays in the field, so an earlier pick would sit unseen behind the new words.
+  if (keepQuery && selectedId.value) selectedId.value = "";
+}
+
 function onFocus() {
   open.value = true;
   nextTick(updatePosition);
@@ -214,6 +220,7 @@ watch(open, (val) => {
 });
 
 watch(selectedId, (val) => {
-  if (!val) query.value = "";
+  // With `keepQuery` the pick is dropped by typing, and those words must stay.
+  if (!val && !keepQuery) query.value = "";
 });
 </script>

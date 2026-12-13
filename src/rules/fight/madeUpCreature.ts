@@ -17,7 +17,7 @@ export interface MadeUpDraft {
   cr: string;
   ac: number;
   hp: number;
-  attack: { name: string; toHit: number; damage: string; damageType: DamageType };
+  attack: { name: string; kind: "melee" | "ranged"; toHit: number; damage: string; damageType: DamageType };
 }
 
 /**
@@ -69,33 +69,16 @@ export function typicalForCr(cr: string): Omit<MadeUpDraft, "name"> {
   const row = TYPICAL.find(([key]) => key === cr);
   if (row === undefined) throw new Error(`Unknown challenge rating: ${cr}`);
   const [, ac, hp, toHit, damage] = row;
-  return { cr, ac, hp, attack: { name: "Attack", toHit, damage, damageType: "slashing" } };
-}
-
-/** A starting draft read off an existing monster: its numbers and its first attack that deals damage. */
-export function draftFromMonster(m: Pick<Monster, "name" | "stat_block">): MadeUpDraft {
-  const block = m.stat_block;
-  // A block whose CR is blank or odd still gives a draft; CR 1 is the stand-in the DM can change.
-  const typical = typicalForCr(MADE_UP_CRS.includes(block.challenge_rating) ? block.challenge_rating : "1");
-  const entry = block.actions?.find((a) => a.structured?.kind === "attack" && a.structured.attack?.hit.length);
-  const attack = entry?.structured.attack;
-  return {
-    name: m.name,
-    cr: typical.cr,
-    ac: block.armor_class ?? typical.ac,
-    hp: hitPointsToMax(block.hit_points, typical.hp),
-    attack:
-      entry && attack
-        ? { name: entry.name, toHit: attack.bonus, damage: attack.hit[0].dice, damageType: attack.hit[0].type ?? typical.attack.damageType }
-        : typical.attack,
-  };
+  return { cr, ac, hp, attack: { name: "Attack", kind: "melee", toHit, damage, damageType: "slashing" } };
 }
 
 /** The attack written as a book writes it; its structure is read back from that prose, so the two cannot disagree. */
-function attackEntry({ name, toHit, damage, damageType }: MadeUpDraft["attack"]) {
+function attackEntry({ name, kind, toHit, damage, damageType }: MadeUpDraft["attack"]) {
   const dice = damage.replace(/\s+/g, "");
   const amount = /^\d+$/.test(dice) ? dice : `${Math.floor(hitPointsToMax(dice, 0))} (${dice})`;
-  const description = `Melee Weapon Attack: ${toHit < 0 ? "" : "+"}${toHit} to hit, reach 5 ft., one target. Hit: ${amount} ${damageType} damage.`;
+  // APP CONVENTION: 5 ft. of reach, or a shortbow's 80/320 ft. of range (PHB 2014 "Weapons").
+  const [word, distance] = kind === "ranged" ? ["Ranged", "range 80/320 ft."] : ["Melee", "reach 5 ft."];
+  const description = `${word} Weapon Attack: ${toHit < 0 ? "" : "+"}${toHit} to hit, ${distance}, one target. Hit: ${amount} ${damageType} damage.`;
   const structured = parseActionProse({ name, description }, { list: "actions", siblings: [name] });
   return { name, description, structured };
 }

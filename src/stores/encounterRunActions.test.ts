@@ -145,7 +145,7 @@ describe("runner sizes (#1125 decision 13)", () => {
 describe("creatures made up or saved mid-fight (#1437)", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  const draft = { name: "Thug", cr: "2", ac: 14, hp: 45, attack: { name: "Attack", toHit: 4, damage: "2d8+3", damageType: "slashing" as const } };
+  const draft = { name: "Thug", cr: "2", ac: 14, hp: 45, attack: { name: "Attack", kind: "melee" as const, toHit: 4, damage: "2d8+3", damageType: "slashing" as const } };
 
   function running() {
     const store = useEncounterRunStore();

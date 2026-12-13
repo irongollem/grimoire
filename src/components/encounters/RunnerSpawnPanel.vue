@@ -6,8 +6,8 @@
     </div>
     <template v-if="showForm">
       <div class="spawn-tabs">
-        <button class="spawn-tab" :class="{ 'spawn-tab-active': tab === 'monster' }" @click.stop="tab = 'monster'">Monster</button>
-        <button class="spawn-tab" :class="{ 'spawn-tab-active': tab === 'npc' }" @click.stop="tab = 'npc'">NPC</button>
+        <button class="spawn-tab" :class="{ 'spawn-tab-active': tab === 'monster' }" @click.stop="openTab('monster')">Monster</button>
+        <button class="spawn-tab" :class="{ 'spawn-tab-active': tab === 'npc' }" @click.stop="openTab('npc')">NPC</button>
       </div>
       <div class="spawn-form">
         <EntityCombobox
@@ -60,14 +60,14 @@
         <p class="rounded-md border border-dashed border-border px-3 py-2 text-caption text-muted-foreground">
           No creature or NPC called “{{ query.trim() }}” in this campaign or its books.
         </p>
-        <div v-if="offBook?.length" class="flex flex-wrap gap-2">
+        <div v-if="offers.length" class="flex flex-wrap gap-2">
           <AppButton
-            v-for="book in offBook"
+            v-for="{ book, title } in offers"
             :key="book.source"
             variant="subtle"
             size="xs"
             :disabled="enableSource.isPending.value"
-            :label="`Switch on ${labelFor(book.source, book.source_title) ?? book.source}`"
+            :label="`Switch on ${title}`"
             @click="switchOn(book)"
           />
         </div>
@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { loadMonstersByIds } from "@/composables/monsters/useMonstersByIds";
@@ -89,10 +89,12 @@ import { useToast } from "@/composables/useToast";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 import MadeUpCreatureForm from "./MadeUpCreatureForm.vue";
 
 const store = useEncounterRunStore();
 const toast = useToast();
+const madeUp = useMadeUpDraftStore();
 
 const showForm = ref(true);
 const tab = ref<"monster" | "npc">("monster");
@@ -101,6 +103,24 @@ const factionId = ref("enemy");
 const count = ref(1);
 // A local ref on purpose: an add-picker's search, not a filter over a list on the page.
 const query = ref("");
+
+// Each tab has its own list, so a pick does not carry across.
+function openTab(next: "monster" | "npc") {
+  if (next !== tab.value) entityId.value = "";
+  tab.value = next;
+}
+
+// The Familiar answered with a creature the DM already has: select it, so "+ Add" fields that creature and not a copy.
+watch(
+  () => madeUp.pick,
+  (pick) => {
+    if (!pick) return;
+    tab.value = pick.kind;
+    entityId.value = pick.id;
+    query.value = "";
+    madeUp.clear();
+  },
+);
 
 const factionOptions = computed(() =>
   store.factions.map((f) => ({ id: f.id, name: f.name })),
@@ -154,6 +174,14 @@ const nothingFound = computed(() => {
 const { data: offBook } = useOffBookMatches(() => (nothingFound.value ? query.value : ""));
 const { labelFor } = useSourceTitles();
 const enableSource = useEnableSource();
+
+// A book with no name to show is not offered: `labelFor` hands an unknown key back as it is.
+const offers = computed(() =>
+  (offBook.value ?? []).flatMap((book) => {
+    const title = labelFor(book.source, book.source_title);
+    return title && title !== book.source ? [{ book, title }] : [];
+  }),
+);
 
 function switchOn(book: OffBookMatch) {
   enableSource.mutate(

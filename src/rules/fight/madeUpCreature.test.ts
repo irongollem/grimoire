@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { madeUpStatBlock, monsterBehind, typicalForCr, draftFromMonster } from "./madeUpCreature.ts";
+import { madeUpStatBlock, monsterBehind, typicalForCr } from "./madeUpCreature.ts";
 import { combatant } from "./fightTestKit.ts";
 import { combatantSpeeds } from "./combatantSpeeds.ts";
 
@@ -14,15 +14,16 @@ describe("made-up creatures (#1437)", () => {
 
   // Bug: a negative bonus or flat damage written in a form the parser drops, leaving no roll button.
   it("keeps a negative to-hit and flat damage rollable", () => {
-    const block = madeUpStatBlock({ name: "Runt", cr: "0", ac: 10, hp: 1, attack: { name: "Nip", toHit: -1, damage: "1", damageType: "piercing" } });
+    const block = madeUpStatBlock({ name: "Runt", cr: "0", ac: 10, hp: 1, attack: { name: "Nip", kind: "melee", toHit: -1, damage: "1", damageType: "piercing" } });
     expect(block.actions?.[0].structured).toMatchObject({ kind: "attack", attack: { bonus: -1, hit: [{ dice: "1", type: "piercing" }] } });
   });
 
-  // Bug: a copy taking the trait-like save or the average of the hit dice wrong.
-  it("copies a monster's first damaging attack and its average hit points", () => {
-    const block = madeUpStatBlock({ name: "x", cr: "3", ac: 15, hp: 1, attack: { name: "Claw", toHit: 5, damage: "2d6+3", damageType: "cold" } });
-    const draft = draftFromMonster({ name: "Ghast", stat_block: { ...block, hit_points: "8d8" } });
-    expect(draft).toEqual({ name: "Ghast", cr: "3", ac: 15, hp: 36, attack: { name: "Claw", toHit: 5, damage: "2d6+3", damageType: "cold" } });
+  // Bug: a bow written as a melee attack, so the runner treats a shot as a blow within 5 ft.
+  it("writes a ranged attack with its range, read back as ranged", () => {
+    const typical = typicalForCr("2");
+    const [entry] = madeUpStatBlock({ name: "Archer", ...typical, attack: { ...typical.attack, kind: "ranged" } }).actions ?? [];
+    expect(entry.description).toBe("Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 12 (2d8+3) slashing damage.");
+    expect(entry.structured).toMatchObject({ kind: "attack", attack: { delivery: "ranged", range: { normal: 80, long: 320 } } });
   });
 
   // Bug: a made-up creature having no sheet to show, or a bestiary id that is gone being papered over by an inline block.

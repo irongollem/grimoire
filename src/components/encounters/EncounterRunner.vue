@@ -369,7 +369,7 @@ useAskPrefill("complication", (text, inputs) => {
   openGenerator(inputs.mode === "reinforcements" ? "reinforcements" : "complication");
 });
 
-// The spawn panel's "Have the Familiar write it" (#1437): the Reinforcements card, with the name and CR filled in.
+// The spawn panel's "Ask the Familiar for a match" (#1437): the Reinforcements card, with the name and CR filled in.
 const madeUp = useMadeUpDraftStore();
 watch(
   () => madeUp.request,
