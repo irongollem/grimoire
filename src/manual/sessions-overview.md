@@ -31,6 +31,8 @@ When your players sit down, you **start a session**. The control is the **Start 
 3. Click **Start session** (the button names the number, for example **Start session 15**) to begin, or **Cancel** to back out.
 4. Once running, the control becomes a status pill reading **Session 15 live** (or **Session live** for an unnumbered one) with an elapsed-time clock next to it.
 
+If you open the dashboard's **At the table** view while no session is running, a notice at the top says so and has its own **Start session** button.
+
 ### Numbering
 
 The number is yours. Grimoire suggests the next one, but never insists: you can skip a number, repeat one (a one-shot, a session you replayed) or leave it out. To start a session with no number at all, such as a test run while you are setting up, click **Start without a number**. You can number it later from the Sessions log, or delete it.

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import DashboardView from "./DashboardView.vue";
 import PartyBar from "@/components/party/PartyBar.vue";
+import StartSessionOffer from "@/components/sessions/StartSessionOffer.vue";
 import PrepGapsWidget from "@/components/dashboard/widgets/PrepGapsWidget.vue";
 import SessionWidget from "@/components/dashboard/widgets/SessionWidget.vue";
 import NextSessionWidget from "@/components/dashboard/widgets/NextSessionWidget.vue";
@@ -137,6 +138,13 @@ describe("DashboardView", () => {
     const wrapper = mountView();
     await vi.dynamicImportSettled();
     expect(wrapper.findComponent(PartyBar).exists()).toBe(true);
+  });
+
+  // Bug caught: a table view opened with no session running says nothing, or the offer sits over prep.
+  it("offers to start a session on the table view only", () => {
+    expect(mountView().findComponent(StartSessionOffer).exists()).toBe(false);
+    mocks.route.query = { view: "session" };
+    expect(mountView().findComponent(StartSessionOffer).exists()).toBe(true);
   });
 
   // A DM mid-session must be able to check the gaps without ending the table.
