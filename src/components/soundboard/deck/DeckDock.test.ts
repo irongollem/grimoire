@@ -9,6 +9,7 @@ const ui = reactive({
   deckPeekEnabled: ref(true),
   deckPeekSignal: ref(0),
   deckControls: ref("simple"),
+  deckDuringFight: ref<null | "closed" | "open">(null),
 });
 
 // The deck's own answer to showRow, kept on the page, so the bar reads back what it asked for.
@@ -43,6 +44,7 @@ beforeEach(() => {
   ui.deckSize = "tucked";
   ui.deckPeekEnabled = true;
   ui.deckPeekSignal = 0;
+  ui.deckDuringFight = null;
 });
 
 describe("DeckDock", () => {
@@ -156,6 +158,46 @@ describe("DeckDock", () => {
       expect(shownRow(w)).toBe("2");
       await w.get("[data-testid='deck-row-down']").trigger("click");
       expect(dispatch).toHaveBeenCalledWith({ type: "showRow", row: 3 });
+    });
+  });
+
+  describe("during a fight", () => {
+    // Fails if the fight reads or writes the saved size: the DM's per-device
+    // choice for every other page would change under a fight.
+    it("draws the tucked handle when closed, opens and closes by it, and never writes the saved size", async () => {
+      ui.deckSize = "full";
+      ui.deckDuringFight = "closed";
+      const w = dock();
+      expect(w.get("[data-testid='deck-dock']").attributes("data-size")).toBe("tucked");
+      await w.get("[data-testid='deck-handle']").trigger("click");
+      expect(ui.deckDuringFight).toBe("open");
+      expect(w.get("[data-testid='deck-dock']").attributes("data-size")).toBe("deck");
+      ui.deckDuringFight = "closed";
+      await nextTick();
+      expect(ui.deckSize).toBe("full");
+      w.unmount();
+    });
+
+    // Fails if Esc is not bound (or is bound while closed, where it would eat the map's Esc).
+    it("closes on Escape while open, and the hint says the keys play sounds", async () => {
+      ui.deckDuringFight = "open";
+      const w = dock();
+      expect(w.get("[data-testid='deck-keys-hint']").text()).toBe("Keys play sounds while this is open");
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+      await nextTick();
+      expect(ui.deckDuringFight).toBe("closed");
+      expect(w.find("[data-testid='deck-keys-hint']").exists()).toBe(false);
+      w.unmount();
+    });
+
+    // Fails if the hover peek stays on: a map would grow a drawer under the pointer.
+    it("does not peek over the map", async () => {
+      ui.deckDuringFight = "closed";
+      const w = dock();
+      ui.deckPeekSignal += 1;
+      await nextTick();
+      expect(w.find("[data-testid='deck-peek']").exists()).toBe(false);
+      w.unmount();
     });
   });
 });

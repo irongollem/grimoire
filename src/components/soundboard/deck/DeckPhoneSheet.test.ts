@@ -9,6 +9,7 @@ const ui = reactive({
   deckPeekEnabled: ref(true),
   deckPeekSignal: ref(0),
   deckControls: ref("full"),
+  deckDuringFight: ref<null | "closed" | "open">(null),
 });
 
 vi.mock("@/composables/soundboard/useDeck", () => ({ useDeck: () => ({ snapshot, dispatch: vi.fn() }) }));
@@ -38,6 +39,7 @@ async function grab(dy: number) {
 beforeEach(() => {
   ui.deckSize = "row";
   ui.deckPeekEnabled = true;
+  ui.deckDuringFight = null;
 });
 
 describe("DeckPhoneSheet's grabber", () => {
@@ -60,5 +62,18 @@ describe("DeckPhoneSheet's grabber", () => {
     ui.deckSize = "full";
     await grab(-80);
     expect(ui.deckSize).toBe("full");
+  });
+});
+
+describe("DeckPhoneSheet during a fight", () => {
+  // Fails if the grabber writes the saved size in a fight, or does not toggle the run screen's state.
+  it("opens and closes by the grabber without touching the saved size", async () => {
+    ui.deckSize = "tucked";
+    ui.deckDuringFight = "closed";
+    await grab(0);
+    expect(ui.deckDuringFight).toBe("open");
+    await grab(0);
+    expect(ui.deckDuringFight).toBe("closed");
+    expect(ui.deckSize).toBe("tucked");
   });
 });

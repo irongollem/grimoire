@@ -98,7 +98,7 @@
             :icon="IconChevronDown"
             aria-label="Fold the deck"
             tooltip="Fold the deck"
-            @click="ui.deckSize = 'row'"
+            @click="fold"
           />
         </div>
 
@@ -203,6 +203,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { useDeck } from "@/composables/soundboard/useDeck";
 import { useDeckPeek } from "@/composables/soundboard/useDeckPeek";
 import { useDockBottom } from "@/composables/soundboard/useDockBottom";
+import { useHotkeys } from "@/composables/useHotkeys";
 import { IconChevronDown, IconHush, IconMusic } from "@/lib/icons";
 import { prefersReducedMotion } from "@/lib/motion";
 import { DECK_SIZES, type DeckSize, type DeckTool } from "@/lib/audio/deck/deckSurface";
@@ -231,12 +232,22 @@ const deck = useDeck();
 const snapshot = deck.snapshot;
 const ui = useSoundboardUiStore();
 const app = useAppUiStore();
-const { deckSize: size, deckPeekEnabled, deckPeekSignal } = storeToRefs(ui);
+const { deckSize: savedSize, deckPeekEnabled, deckPeekSignal, deckDuringFight } = storeToRefs(ui);
+
+// During a fight (#1437) the run screen decides: the slim handle or the open
+// sheet. Nothing here writes `deckSize`, the size saved for every other page,
+// and there is no peek over the map.
+const fightOpen = computed(() => deckDuringFight.value === "open");
+const size = computed<DeckSize>(() => {
+  if (deckDuringFight.value === null) return savedSize.value;
+  return fightOpen.value ? "deck" : "tucked";
+});
+const peekEnabled = computed(() => deckPeekEnabled.value && deckDuringFight.value === null);
 
 const LANES_PER_WINDOW = 4;
 const WINDOWS = [0, 4] as const;
 
-const peek = useDeckPeek({ size, enabled: deckPeekEnabled, signal: deckPeekSignal });
+const peek = useDeckPeek({ size, enabled: peekEnabled, signal: deckPeekSignal });
 const playing = computed(() => snapshot.value.audibleCount);
 
 // A peek on a phone is the folded row, shown over a tucked handle for a moment.
@@ -250,6 +261,11 @@ const folded = computed(() => !open.value);
 
 const root = useTemplateRef<HTMLElement>("root");
 useDockBottom(root, folded);
+
+useHotkeys(
+  [{ combo: "escape", description: "Close the deck", hidden: true, dismiss: true, handler: () => (deckDuringFight.value = "closed") }],
+  { layer: "overlay", enabled: fightOpen },
+);
 
 const hushGesture = createTapOrHold((phase) => deck.dispatch({ type: "hush", phase }));
 onBeforeUnmount(() => hushGesture.dispose());
@@ -266,7 +282,16 @@ function onGrabStart(event: PointerEvent): void {
   }
 }
 
+function fold(): void {
+  if (deckDuringFight.value !== null) deckDuringFight.value = "closed";
+  else ui.deckSize = "row";
+}
+
 function step(delta: -1 | 1): void {
+  if (deckDuringFight.value !== null) {
+    deckDuringFight.value = delta > 0 ? "open" : "closed";
+    return;
+  }
   const index = DECK_SIZES.indexOf(size.value) + delta;
   const next = DECK_SIZES[Math.max(0, Math.min(DECK_SIZES.length - 1, index))];
   if (next !== undefined) ui.deckSize = next;
@@ -278,11 +303,11 @@ function onGrabEnd(event: PointerEvent): void {
   grabY = null;
   if (Math.abs(dy) < DRAG_PX) {
     // A tap opens a folded deck to the sheet, and folds an open one.
-    if (open.value) ui.deckSize = "row";
-    else ui.deckSize = "deck";
+    if (deckDuringFight.value !== null) deckDuringFight.value = open.value ? "closed" : "open";
+    else ui.deckSize = open.value ? "row" : "deck";
     return;
   }
-  if (dy < 0 && size.value === "tucked" && deckPeekEnabled.value) peek.open();
+  if (dy < 0 && size.value === "tucked" && peekEnabled.value) peek.open();
   else step(dy < 0 ? 1 : -1);
 }
 

@@ -33,7 +33,7 @@
         class="flex h-6 w-full items-center justify-center gap-2 text-label font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         :aria-label="`Open the deck${playing > 0 ? `, ${playing} playing` : ''}`"
         data-testid="deck-handle"
-        @click="ui.deckSize = 'row'"
+        @click="openFromHandle"
         @pointerenter="peek.edgeEnter()"
         @pointerleave="peek.edgeLeave()"
       >
@@ -146,6 +146,9 @@
 
       <template v-else>
         <div class="flex flex-col gap-3 px-4 pt-2.5 pb-3.5" :class="size === 'full' ? 'min-h-0 flex-1' : ''">
+          <p v-if="fightOpen" class="text-caption text-muted-foreground" data-testid="deck-keys-hint">
+            Keys play sounds while this is open
+          </p>
           <DeckHeader :size="size" @update:size="setSize" />
           <DeckDockBody :fill="size === 'full'" />
         </div>
@@ -209,14 +212,34 @@ const { empty = false } = defineProps<{
 const deck = useDeck();
 const snapshot = deck.snapshot;
 const ui = useSoundboardUiStore();
-const { deckSize: size, deckPeekEnabled, deckPeekSignal } = storeToRefs(ui);
+const { deckSize: savedSize, deckPeekEnabled, deckPeekSignal, deckDuringFight } = storeToRefs(ui);
 
-const peek = useDeckPeek({ size, enabled: deckPeekEnabled, signal: deckPeekSignal });
+// During a fight (#1437) the run screen decides: a tucked handle or the open
+// drawer. Nothing here writes `deckSize`, the size saved for every other page,
+// and there is no peek over a map (the drawer is a choice, not a hover).
+const fightOpen = computed(() => deckDuringFight.value === "open");
+const size = computed<DeckSize>(() => {
+  if (deckDuringFight.value === null) return savedSize.value;
+  return fightOpen.value ? "deck" : "tucked";
+});
+const peekEnabled = computed(() => deckPeekEnabled.value && deckDuringFight.value === null);
+
+const peek = useDeckPeek({ size, enabled: peekEnabled, signal: deckPeekSignal });
 // A click anywhere else puts it away at once, like any other slip over the page.
 onClickOutside(useTemplateRef<HTMLElement>("peekPanel"), () => peek.close());
 
 function setSize(next: DeckSize): void {
+  if (deckDuringFight.value !== null) {
+    // The drawer has one open size; only tucking it away means anything here.
+    if (next === "tucked") deckDuringFight.value = "closed";
+    return;
+  }
   ui.deckSize = next;
+}
+
+function openFromHandle(): void {
+  if (deckDuringFight.value !== null) deckDuringFight.value = "open";
+  else ui.deckSize = "row";
 }
 
 // ── The one-row bar: which row it shows ───────────────────────────────────
@@ -259,6 +282,11 @@ useDockBottom(root, computed(() => size.value !== "full"));
 useHotkeys(
   [{ combo: "escape", description: "Close the full-screen deck", hidden: true, handler: () => setSize("deck") }],
   { layer: "overlay", enabled: () => size.value === "full" },
+);
+
+useHotkeys(
+  [{ combo: "escape", description: "Close the deck", hidden: true, dismiss: true, handler: () => (deckDuringFight.value = "closed") }],
+  { layer: "overlay", enabled: fightOpen },
 );
 
 const peekTransition = computed(() =>

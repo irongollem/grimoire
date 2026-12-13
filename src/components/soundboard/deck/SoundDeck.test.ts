@@ -10,12 +10,14 @@ const midi = vi.fn();
 let hotkeyTarget: { dispatch(action: DeckAction): void; keyRow(): number } | null = null;
 const snapshot = ref({ keyRow: 2 });
 let hotkeyEnabled: (() => boolean) | null = null;
+let hotkeyOverlay: (() => boolean) | null = null;
 const push = vi.fn();
 const route = reactive<{ path: string; meta: Record<string, unknown> }>({ path: "/npcs", meta: {} });
 const isBarNav = ref(false);
 
 const ui = reactive({
   deckSize: "row" as "tucked" | "row" | "deck" | "full",
+  deckDuringFight: null as null | "closed" | "open",
   settleDeckControls: vi.fn(),
   requestDeckPeek: vi.fn(),
 });
@@ -25,9 +27,10 @@ const pads = ref<unknown[] | undefined>([{}]);
 
 vi.mock("@/composables/soundboard/useDeck", () => ({ useDeck: () => ({ dispatch, editRequest, clearEditRequest, snapshot }) }));
 vi.mock("@/composables/soundboard/useDeckHotkeys", () => ({
-  useDeckHotkeys: (target: { dispatch(action: DeckAction): void; keyRow(): number }, options: { enabled: () => boolean }) => {
+  useDeckHotkeys: (target: { dispatch(action: DeckAction): void; keyRow(): number }, options: { enabled: () => boolean; overlay?: () => boolean }) => {
     hotkeyTarget = target;
     hotkeyEnabled = options.enabled;
+    hotkeyOverlay = options.overlay ?? null;
   },
 }));
 vi.mock("@/composables/soundboard/useDeckMidiShared", () => ({ useDeckMidiShared: () => midi() }));
@@ -57,6 +60,7 @@ beforeEach(() => {
   route.meta = {};
   isBarNav.value = false;
   ui.deckSize = "row";
+  ui.deckDuringFight = null;
   app.editorFocus = false;
   sounds.value = undefined;
   pads.value = [{}];
@@ -114,6 +118,42 @@ describe("SoundDeck host", () => {
     expect(hotkeyEnabled?.()).toBe(true);
     app.editorFocus = true;
     expect(hotkeyEnabled?.()).toBe(false);
+    pressD();
+    expect(ui.deckSize).toBe("row");
+    w.unmount();
+  });
+
+  // Fails if `visible` or the keys' `enabled` still read editorFocus alone: the
+  // run screen sets it, and the fight would have no deck at all (#1437).
+  it("draws the deck and enables its keys on a running fight's screen, which owns the editor focus", async () => {
+    app.editorFocus = true;
+    const w = host();
+    expect(w.find("[data-testid='dock']").exists()).toBe(false);
+    expect(hotkeyEnabled?.()).toBe(false);
+    ui.deckDuringFight = "closed";
+    await nextTick();
+    expect(w.find("[data-testid='dock']").exists()).toBe(true);
+    expect(hotkeyEnabled?.()).toBe(true);
+    w.unmount();
+  });
+
+  // Fails if the keys stay on the global layer while the drawer is open: the
+  // map's V, F, P would then shadow the deck's and the drawer's keys would lose.
+  it("raises the deck's keys to the overlay layer only while the fight's drawer is open", () => {
+    app.editorFocus = true;
+    ui.deckDuringFight = "closed";
+    const w = host();
+    expect(hotkeyOverlay?.()).toBe(false);
+    ui.deckDuringFight = "open";
+    expect(hotkeyOverlay?.()).toBe(true);
+    w.unmount();
+  });
+
+  // Fails if D still cycles during a fight: it would write the saved deck size.
+  it("leaves D and the saved deck size alone during a fight", () => {
+    app.editorFocus = true;
+    ui.deckDuringFight = "open";
+    const w = host();
     pressD();
     expect(ui.deckSize).toBe("row");
     w.unmount();
