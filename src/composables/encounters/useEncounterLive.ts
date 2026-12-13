@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/rings";
 import { useCampaignStore } from "@/stores/campaign";
 import { useFightEffectsStore } from "@/stores/fightEffects";
+import { isTestRun } from "@/rules/fight/testRun";
 import { heldEffectsByMember } from "@/rules/fight/heldEffects";
 import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from "@/types/encounter.types";
 
@@ -27,7 +28,7 @@ export function useRunningEncounters() {
     // are not read by anything here and are the bulk of a row.
     const { data, error } = await supabase
       .from("encounter_state")
-      .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live")
+      .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live, started_at, session_id")
       .eq("campaign_id", campaignId)
       .is("ended_at", null)
       .gt("current_round", 0)
@@ -109,6 +110,10 @@ export function useRunningEncounters() {
     isEncounterRunning: (id: string) => runningStates.value.some((s) => s.encounter_id === id),
     /** A fight to resume rather than start, shared or not. */
     isEncounterUnderway: (id: string) => underwayStates.value.some((s) => s.encounter_id === id),
+    /** The round of a fight under way (null when it is not), for "Paused · round N". */
+    underwayRound: (id: string): number | null => underwayStates.value.find((s) => s.encounter_id === id)?.current_round ?? null,
+    /** A fight the players never see (no session named when it began): it never competes for being the live one. */
+    isEncounterTestRun: (id: string) => underwayStates.value.some((s) => s.encounter_id === id && isTestRun(s)),
     anyRunning: computed(() => runningStates.value.length > 0),
     firstRunning: computed(() => runningStates.value[0] ?? null),
   };

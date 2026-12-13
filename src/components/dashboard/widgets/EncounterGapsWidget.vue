@@ -41,7 +41,7 @@
             v-if="isEncounterUnderway(row.encounterId)"
             variant="live"
             size="xs"
-            label="Resume"
+            :label="isEncounterRunning(row.encounterId) ? 'Open' : 'Resume'"
             :to="`/encounters/${row.encounterId}/run`"
           />
           <StartFightButton v-else :encounter-id="row.encounterId" :encounter-name="row.encounterName" size="xs" />
@@ -93,7 +93,7 @@ const rows = computed(() => {
 
 const { quota } = useQuota("encounters");
 const locked = computed(() => lockedEncounterIds(encounters.value ?? [], quota.value));
-const { isEncounterUnderway, runningLoaded } = useRunningEncounters();
+const { isEncounterUnderway, isEncounterRunning, runningLoaded } = useRunningEncounters();
 
 // Finished encounters are already left out of the rows. Until the fights under way are read, one looks idle.
 function canRun(id: string): boolean {

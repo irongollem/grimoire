@@ -49,6 +49,11 @@ ALTER TABLE ONLY public.encounter_state
 CREATE INDEX encounter_state_campaign_id_idx ON public.encounter_state USING btree (campaign_id);
 
 --
+-- Name: encounter_state_one_live; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX encounter_state_one_live ON public.encounter_state USING btree (campaign_id) WHERE is_running;
+
+--
 -- Name: encounter_state_session_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX encounter_state_session_id_idx ON public.encounter_state USING btree (session_id);

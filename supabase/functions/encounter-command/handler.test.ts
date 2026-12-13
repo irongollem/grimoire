@@ -828,7 +828,8 @@ describe("fight lifecycle", () => {
     expect(h.persisted).toEqual([{ id: "pm-nessa", patch: { current_initiative: null } }]);
     expect(h.others).toEqual({ "enc-other": false, "enc-idle": false });
     // The fight's own row first, the other tables after.
-    expect(h.log).toEqual(["save", "persist", "stop_others"]);
+    // The others stop before this row is saved shared (one live fight per campaign, enforced by a unique index); the fight's own row, then the sheets.
+    expect(h.log).toEqual(["stop_others", "save", "persist"]);
   });
 
   it("fails if a test run is shown to the players, blanks their sheets or stops their fight", async () => {
@@ -858,6 +859,64 @@ describe("fight lifecycle", () => {
     const h = harness(unbegun(), { sessions: ["sess-1"] });
     await expect(runBatch(batch("s1", { type: "start", sessionId: "sess-ended", surprised: [] }), h.deps)).rejects.toMatchObject({ status: 400 });
     expect(h.saves).toBe(0);
+  });
+
+  describe("make_live", () => {
+    const paused = (over: Partial<FightRow> = {}) => row({ current_round: 2, is_running: false, started_at: "2026-11-15T19:00:00.000Z", session_id: "sess-1", ...over });
+    const makeLive = (id = "m1", sessionId = "sess-1") => batch(id, { type: "make_live", sessionId });
+
+    // Bug caught: two fights shared at once, or the other stopped after the save so a failure leaves two live.
+    it("fails if the other live fights are not stopped before this one is set live", async () => {
+      const h = harness(paused());
+      h.others = { "enc-other": true };
+      const result = await runBatch(makeLive(), h.deps);
+      expect(result).toMatchObject({ applied: true, is_running: true });
+      expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T19:00:00.000Z", current_round: 2 });
+      expect(h.others).toEqual({ "enc-other": false });
+      expect(h.log).toEqual(["stop_others", "save"]);
+    });
+
+    // Bug caught: a rehearsal shown to the players, or one that stops their real fight.
+    it("fails if a test run is made live", async () => {
+      const h = harness(paused({ session_id: null }));
+      h.others = { "enc-other": true };
+      await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
+      expect(h.saves).toBe(0);
+      expect(h.others).toEqual({ "enc-other": true });
+    });
+
+    // Bug caught: an ended fight coming back to life.
+    it("fails if an ended fight is made live", async () => {
+      const h = harness(paused({ ended_at: "2026-11-15T19:30:00.000Z" }));
+      h.others = { "enc-other": true };
+      await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
+      expect(h.saves).toBe(0);
+      expect(h.others).toEqual({ "enc-other": true });
+    });
+
+    // Bug caught: a fight that never began going live with no turn order.
+    it("fails if a fight still at round 0 is made live", async () => {
+      const h = harness(paused({ current_round: 0, started_at: null, session_id: null }));
+      await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
+      expect(h.saves).toBe(0);
+    });
+
+    // Bug caught: shared into a session that is over or another campaign's, and the live fight stopped for nothing.
+    it("fails if it is shared into a session that is not open here, or stops a fight before refusing", async () => {
+      const h = harness(paused(), { sessions: ["sess-1"] });
+      h.others = { "enc-other": true };
+      await expect(runBatch(makeLive("m2", "sess-ended"), h.deps)).rejects.toMatchObject({ status: 400 });
+      expect(h.saves).toBe(0);
+      expect(h.others).toEqual({ "enc-other": true });
+    });
+
+    it("fails if make_live is accepted without a session, or mixed with another command", () => {
+      const send = (commands: unknown[]) => () => validateRequest({ encounterId: "e", batchId: "b", commands });
+      expect(send([{ type: "make_live", sessionId: "s" }])).not.toThrow();
+      expect(send([{ type: "make_live" }])).toThrow(FightCommandError);
+      expect(send([{ type: "make_live", sessionId: "" }])).toThrow(FightCommandError);
+      expect(send([{ type: "make_live", sessionId: "s" }, { type: "next_turn" }])).toThrow(FightCommandError);
+    });
   });
 
   // #1437: what the sheets hold at the start is last session's roll, never one made for this fight.

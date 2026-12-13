@@ -125,10 +125,16 @@ export type LifecycleCommand =
    * fight already begun is left as it is.
    */
   | { type: "start"; sessionId: string | null; surprised: SurpriseSide[] }
+  /**
+   * Makes a paused fight the live one again (the encounter list's Resume, #1437): the campaign's other running fights are stopped first, then this one is
+   * shared with the players in `sessionId`, the campaign's open session. Refuses an ended fight, one that has not begun, a test run (nothing in
+   * it is ever shared) and a session that is not open here.
+   */
+  | { type: "make_live"; sessionId: string }
   /** `siteId` is the site the fight is anchored in, resolved by the caller through the map stack; the server only checks it is this campaign's place. */
   | { type: "end_combat"; siteId?: string | null }
   | { type: "abandon" };
-export const LIFECYCLE_TYPES: ReadonlySet<string> = new Set(["open", "start", "end_combat", "abandon"]);
+export const LIFECYCLE_TYPES: ReadonlySet<string> = new Set(["open", "start", "make_live", "end_combat", "abandon"]);
 export type BatchCommand = FightCommand | SyncPartyCommand | LifecycleCommand | ResolvingCommand | TakeTurnCommand | ProvokeCommand | AnswerReactionCommand;
 
 export const MAX_ADDED_COMBATANTS = 30;
@@ -159,6 +165,9 @@ function validateLifecycleCommand(command: Record<string, unknown>): void {
       }
       break;
     }
+    case "make_live":
+      if (typeof command.sessionId !== "string" || command.sessionId.length === 0) throw new FightCommandError(400, "make_live needs the sessionId of the open session.");
+      break;
     case "end_combat":
       if (command.siteId !== undefined && command.siteId !== null && typeof command.siteId !== "string") {
         throw new FightCommandError(400, "end_combat takes a siteId or none.");
@@ -853,7 +862,7 @@ async function runLifecycle(
     if (resumes) return resultOf(false, row.version, row, row, [], []);
     return openFight(request, command, loaded, deps);
   }
-  if (row === null) throw new FightCommandError(404, "This encounter has no fight to " + (command.type === "start" ? "start" : "close") + ".");
+  if (row === null) throw new FightCommandError(404, "This encounter has no fight to " + (command.type === "start" ? "start" : command.type === "make_live" ? "make live" : "close") + ".");
   if (row.ended_at !== null) throw new FightCommandError(409, "This fight has ended.");
 
   if (command.type === "start") {
@@ -874,6 +883,9 @@ async function runLifecycle(
       ...writeOf(state, row.applied_command_ids, request.batchId),
       is_running: shared, ended_at: null, started_at: deps.nowIso(), session_id: command.sessionId,
     } satisfies FightWrite & Partial<FightLifecycleWrite>;
+    // A shared fight stops the campaign's other running fights first: one fight is live per campaign, and the database refuses a second
+    // (`encounter_state_one_live`). A test run is never shared and stops nothing. Stopping twice, if this save loses a race, changes nothing.
+    if (shared) await deps.stopOtherRunningFights(request.encounterId);
     const saved = await deps.saveFight(row.id, row.version, next);
     if (!saved) return null;
     // Asked of the row as this save leaves it: a `start` with no session is a test run from this write on.
@@ -881,9 +893,25 @@ async function runLifecycle(
     const failures = await perform(effects, writes);
     failures.push(...(await performAll([
       ...clearInitiativeWrites(playerMemberIds(row.combatants_live), writes),
-      { name: "stop_other_fights", run: () => writes.stopOtherRunningFights(request.encounterId) },
     ])));
     return resultOf(true, saved.version, next, next, effects, failures);
+  }
+
+  if (command.type === "make_live") {
+    if (!startedFromRound(row.current_round)) throw new FightCommandError(409, "This fight has not begun, so there is nothing to make live.");
+    // A test run is never shared: its sheets, chat and party are not written, so the players could not follow it.
+    if (isTestRun(row)) throw new FightCommandError(409, "A test run is never shared with the players.");
+    if (!(await deps.isOpenCampaignSession(command.sessionId))) throw new FightCommandError(400, "That session is not this campaign's open session.");
+    // The others first: if this write then loses a race and is made again, stopping them twice changes nothing,
+    // and no moment has two fights shared.
+    await deps.stopOtherRunningFights(request.encounterId);
+    const next = {
+      ...writeOf(buildState(loaded, row), row.applied_command_ids, request.batchId),
+      is_running: true, ended_at: null, started_at: row.started_at, session_id: command.sessionId,
+    } satisfies FightWrite & Partial<FightLifecycleWrite>;
+    const saved = await deps.saveFight(row.id, row.version, next);
+    if (!saved) return null;
+    return resultOf(true, saved.version, next, next, [], []);
   }
 
   if (command.type === "abandon") {
