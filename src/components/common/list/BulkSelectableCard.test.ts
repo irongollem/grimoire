@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { computed } from "vue";
+import { LEDGER_TEMPLATE_KEY } from "@/components/common/list/ledger";
 import BulkSelectableCard from "./BulkSelectableCard.vue";
 
 describe("BulkSelectableCard", () => {
@@ -78,5 +80,23 @@ describe("BulkSelectableCard", () => {
     expect(chip.classList.contains("bottom-2")).toBe(true);
     expect(chip.classList.contains("right-2")).toBe(true);
     expect(chip.classList.contains("top-2")).toBe(false);
+  });
+
+  // Bug: on a folded ledger line the chip lies over the text, because the row keeps no room for it.
+  it("centres the chip and makes room for it inside a ledger, and only there", () => {
+    const mountIn = (template: string | null) =>
+      mount(BulkSelectableCard, {
+        props: { selected: false, selecting: true, corner: "top-right" },
+        slots: { default: "<span>Row</span>" },
+        global: { provide: { [LEDGER_TEMPLATE_KEY as symbol]: computed(() => template) } },
+      });
+
+    const inLedger = mountIn("1fr 3rem");
+    expect(inLedger.classes()).toContain("max-lg:[&>*:first-child]:pr-14");
+    expect(inLedger.html()).toContain("-translate-y-1/2");
+
+    const onCard = mountIn(null);
+    expect(onCard.classes()).toEqual(["relative"]);
+    expect(onCard.html()).not.toContain("-translate-y-1/2");
   });
 });
