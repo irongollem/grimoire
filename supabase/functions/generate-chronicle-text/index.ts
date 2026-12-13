@@ -288,8 +288,7 @@ serve(serveUser(async ({ user, req, report }) => {
         p_owner_id:        campaign.user_id,
         p_embedding_model: embedProvider.model,
         p_exclude_id:      exclude_note_id,
-        // Notes written during a session ONLY, though every note is embedded, and of
-        // those only the recaps are kept below. A chronicle is player-facing prose;
+        // Session recaps ONLY, though every note is embedded. A chronicle is player-facing prose;
         // a session's recap narrates what already happened at the table, while every
         // other note is the DM's planning material, so an unrevealed twist retrieved
         // from one would surface in the recap as a "callback", leaking the spoiler in
