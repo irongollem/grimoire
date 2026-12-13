@@ -4,8 +4,8 @@ import { parseArgs } from "node:util";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { OPENAI_IMAGE_SUNBURST } from "../supabase/functions/_shared/platformModels.ts";
-import { TILE_PACK_SCHEMA, type PackCategory, type TilePackManifest } from "../src/cartographer/packSchema.ts";
-import type { GenerationAttempt, ImageGenerationQuality } from "../src/cartographer/authoringPlan.ts";
+import { TILE_PACK_SCHEMA, type PackCategory, type TilePackManifest } from "../src/cartographer/public/lib/packSchema.ts";
+import type { GenerationAttempt, ImageGenerationQuality } from "../src/cartographer/public/lib/authoringPlan.ts";
 import {
   defaultArtBible,
   importJob,

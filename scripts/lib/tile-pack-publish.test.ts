@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { hasCompleteArt } from "../../src/cartographer/packCoverage.ts";
-import { enumerateSchemaSlots, slotRelativePath } from "../../src/cartographer/authoringPlan.ts";
-import { TILE_PACK_SCHEMA } from "../../src/cartographer/packSchema.ts";
+import { hasCompleteArt } from "../../src/cartographer/public/lib/packCoverage.ts";
+import { enumerateSchemaSlots, slotRelativePath } from "../../src/cartographer/public/lib/authoringPlan.ts";
+import { TILE_PACK_SCHEMA } from "../../src/cartographer/public/lib/packSchema.ts";
 import { buildManifest, parsePackSidecar, slotForPath } from "./tile-pack-publish.ts";
 
 const base = { pack_id: "black-rock", name: "Black Rock", description: "Basalt.", pack_version: 1, palette: { floor: [1, 2, 3] as [number, number, number] } };

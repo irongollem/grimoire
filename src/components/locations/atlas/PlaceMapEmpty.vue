@@ -69,7 +69,7 @@ import { BRING_ACCEPT } from "@/lib/mapImport/bringFile";
 import { useMapImportStore } from "@/stores/mapImport";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import { useOpenSiteDrawing } from "@/composables/locations/useOpenSiteDrawing";
+import { useOpenSiteDrawing } from "@/cartographer/public/composables/useOpenSiteDrawing";
 import { usePlacePicture } from "@/composables/locations/usePlacePicture";
 import { useUpdateLocation } from "@/composables/locations/useLocations";
 import { useToast } from "@/composables/useToast";

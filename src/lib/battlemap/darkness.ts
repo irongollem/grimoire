@@ -6,8 +6,8 @@
 // at each point, and `paintLitVeil` is the one function that paints it. A player's veil (`paintPlayerVeil`) is
 // built from what their tokens see instead, and is opaque where nothing is seen.
 
-import type { MakeCanvas } from "@/cartographer/drawFrame";
-import { FEET_PER_CELL } from "@/cartographer/packSchema";
+import type { MakeCanvas } from "@/cartographer/public/lib/drawFrame";
+import { FEET_PER_CELL } from "@/cartographer/public/lib/packSchema";
 import type { DarknessZone } from "@/lib/battlemap/illumination";
 import { playerVeilAlpha, type Vision } from "@/lib/battlemap/vision";
 import type { DarknessLevel } from "@/types/dungeonMap.types";

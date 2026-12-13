@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pointInRing } from "@/lib/locations/polygon";
+import { pointInRing } from "@/lib/map/polygon";
 import type { MapLiveGroup } from "@/types/mapLive.types";
 import { clipGroundMotion } from "./groundMotionClip";
 

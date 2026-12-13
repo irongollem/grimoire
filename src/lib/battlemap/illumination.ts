@@ -9,7 +9,7 @@
 //
 // Pure and DOM-free, so the Cartographer's preview and the battle map carve their veil from the same numbers.
 
-import { FEET_PER_CELL } from "@/cartographer/packSchema";
+import { FEET_PER_CELL } from "@/cartographer/public/lib/packSchema";
 import { clearLine, nudgedOrigins, type Occluders } from "@/lib/battlemap/occlusion";
 import type { DarknessLevel } from "@/types/dungeonMap.types";
 

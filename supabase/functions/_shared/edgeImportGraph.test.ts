@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * `src/` file that switches one value import to an alias breaks the deploy of
  * every function that reaches it, and nothing before the release notices: vue-tsc,
  * vitest and the Vite build all resolve the alias happily. That happened on
- * 16 Nov 2026 (src/cartographer/authoringPlan.ts imported "@edge-shared/...",
+ * 16 Nov 2026 (src/cartographer/public/lib/authoringPlan.ts imported "@edge-shared/...",
  * tile-pack-generator stopped bundling, and production's schema ran ahead of its
  * functions until it was fixed).
  *

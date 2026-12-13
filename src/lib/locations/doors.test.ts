@@ -7,7 +7,6 @@ import {
   doorSubtitle,
   doorSegment,
   edgeAtImageFraction,
-  gridEdgeSegment,
   indexSpacesByCell,
   resolveDoorEndpoints,
   resolveEdgeEndpoints,
@@ -409,24 +408,6 @@ describe("resolveDoorEndpoints", () => {
 });
 
 const WALL_ID = "6f1c2d3e-0000-4000-8000-000000000001";
-
-describe("gridEdgeSegment", () => {
-  it("runs an N edge left to right along the cell's top", () => {
-    expect(gridEdgeSegment("2,3:N")).toEqual([
-      [2, 3],
-      [3, 3],
-    ]);
-  });
-
-  // Bottom to top, not top to bottom: the from side is the left-hand normal
-  // of the direction, and (0,-1) puts it on the east, the owner cell (2,3).
-  it("runs a W edge bottom to top so the owner cell is on its normal side", () => {
-    expect(gridEdgeSegment("2,3:W")).toEqual([
-      [2, 4],
-      [2, 3],
-    ]);
-  });
-});
 
 describe("doorSegment", () => {
   it("returns the stored line for a wall-uuid door", () => {

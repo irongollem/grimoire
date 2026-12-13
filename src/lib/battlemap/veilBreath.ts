@@ -5,9 +5,9 @@
 // light has a clear line to (the live layer's own per-light sight mask, built at the largest swell), plus a warm halo
 // of the light's own colour that swells with it. A handful of canvas ops per light per frame.
 
-import type { MakeCanvas } from "@/cartographer/drawFrame";
-import { FLICKER_REACH, lightMotion, lightReachCells, lightStops, PULSE_REACH } from "@/cartographer/lights";
-import { DEFAULT_LIGHT_INTENSITY, FEET_PER_CELL } from "@/cartographer/packSchema";
+import type { MakeCanvas } from "@/cartographer/public/lib/drawFrame";
+import { FLICKER_REACH, lightMotion, lightReachCells, lightStops, PULSE_REACH } from "@/cartographer/public/lib/lights";
+import { DEFAULT_LIGHT_INTENSITY, FEET_PER_CELL } from "@/cartographer/public/lib/packSchema";
 import { DM_VEIL, VEIL_RGB } from "@/lib/battlemap/darkness";
 import type { DarknessZone } from "@/lib/battlemap/illumination";
 import type { BoostMask } from "@/lib/battlemap/liveLayer";

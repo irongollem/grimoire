@@ -1,7 +1,7 @@
 // Cartographer map data — see context/features/cartographer.md
 
 import type { Tables, TablesInsert } from "./database.generated.ts";
-import type { PackCategory, TileLight } from "../cartographer/packSchema.ts";
+import type { PackCategory, TileLight } from "../cartographer/public/lib/packSchema.ts";
 
 export type CellKey = `${number},${number}`;
 

@@ -4,8 +4,8 @@
 
 import { toRaw } from "vue";
 import { type MapLive, type MapLiveDoorState, type MapLiveGroup, type MapLiveLight, type MapLiveSprite, type MotionOverlay } from "@/types/mapLive.types";
-import { FLICKER_REACH, lightMotion, lightReachCells, PULSE_PERIOD_S, PULSE_REACH } from "@/cartographer/lights";
-import { lightMask, type LightMask } from "@/cartographer/lightMask";
+import { FLICKER_REACH, lightMotion, lightReachCells, PULSE_PERIOD_S, PULSE_REACH } from "@/cartographer/public/lib/lights";
+import { lightMask, type LightMask } from "@/cartographer/public/lib/lightMask";
 import { NO_DOOR_STATES, occludersOf } from "@/lib/battlemap/occlusion";
 import { currentVersionOf } from "@/lib/battlemap/mapLiveVersion";
 

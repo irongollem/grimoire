@@ -1,8 +1,8 @@
 // The template gesture (epic #884 S7a, decision 6): click a centre, drag a
 // radius, drop a circle/octagon/hex. Moved here from the Cartographer's
 // `geometry.ts` (the room-template half of it; the noise half went when the round
-// brush replaced the cave brush), which already served both systems: the Atlas's
-// `lib/locations/polygon.ts` imported `cellsForTemplate` from here rather
+// brush replaced the cave brush), which already served both systems: the Atlas pen's
+// `polygon.ts` (now beside it in `lib/map/`) imported `cellsForTemplate` from here rather
 // than re-deriving the shapes, so this relocation is a rename, not a merge.
 //
 // Two derivations coexist on purpose and are NOT unified further:
@@ -10,7 +10,7 @@
 //     Cartographer's template tool wants this directly — it plants floor in
 //     one shot and never stores the shape, so there is nothing to keep
 //     editable.
-//   - `lib/locations/polygon.ts`'s `templateRing` draws the same shape as a
+//   - `lib/map/polygon.ts`'s `templateRing` draws the same shape as a
 //     vertex ring, and `cellsInsideRing` derives cells from *that*. The
 //     Atlas needs the ring — a template drop there becomes `vertices`,
 //     stayed editable with the pen afterward — and accepts that a 16-gon
@@ -24,7 +24,7 @@
 import type { CellKey } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
 
-// Not named/exported as its own type: `lib/locations/polygon.ts` already
+// Not named/exported as its own type: `lib/map/polygon.ts` already
 // owns the canonical `TemplateShape` union (consumed outside this story's
 // ownership, e.g. `usePlanPalette.ts`), and that module imports
 // `cellsForTemplate` from here — naming a second `TemplateShape` here would

@@ -11,7 +11,7 @@
 //
 // Pure and DOM-free.
 
-import { FEET_PER_CELL } from "@/cartographer/packSchema";
+import { FEET_PER_CELL } from "@/cartographer/public/lib/packSchema";
 import { inZone, lightLevelAt, NO_ZONES, segmentTouchesZone, type DarknessZone, type LitSource } from "@/lib/battlemap/illumination";
 import { combatantFootprint, type SizedToken } from "@/lib/battlemap/tokenFootprint";
 import { clearLine, nudgedOrigins, type Occluders } from "@/lib/battlemap/occlusion";

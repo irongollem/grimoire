@@ -36,6 +36,9 @@ const proposal = { proposalId: "p1", generator: "npc", concept: "a baker", input
 const done = { type: "done", end: "done", routed: true, free: false, credits: 0, freeLeft: 5 };
 const transport = vi.fn(async () => sse([{ type: "propose", proposal }, done]));
 vi.mock("@/composables/ask/askTransport", () => ({ sendToAskTurn: (...a: unknown[]) => (transport as (...x: unknown[]) => unknown)(...a) }));
+// The panel restores the last conversation from the server; these tests start from an empty thread and must not reach
+// the local Supabase for it.
+vi.mock("@/composables/ask/askHistory", () => ({ loadLastAskConversation: async () => null }));
 
 const rates = ref<{ on: boolean; perMinute: { elevenlabs: number | null; inworld: number | null } } | undefined>({ on: true, perMinute: { elevenlabs: 6, inworld: null } });
 vi.mock("@/composables/voices/useTableVoice", async (importOriginal) => ({ ...(await importOriginal<object>()), useTableVoiceRates: () => ({ data: rates }) }));

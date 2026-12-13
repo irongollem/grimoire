@@ -11,11 +11,9 @@
 // must not reach up into `src/composables/`.
 //
 // The ring maths itself (closing test, insert/move/delete a vertex, nearest
-// vertex/edge, simplify) stays in `src/lib/locations/polygon.ts`. That
-// module is also imported directly by `MapRegionsLayer.vue`, outside this
-// story's ownership, so it is reused from here rather than relocated —
-// "reuse, never re-derive" does not require a single physical file when
-// another owner already depends on the existing one.
+// vertex/edge, simplify) is `polygon.ts`, beside these gestures in the grid
+// kernel (`src/lib/map/`, #1327); this file reuses it rather than
+// re-deriving any of it.
 //
 // A ring being traced is *unsaved* until it closes — clicking the first
 // node is the only thing that ever writes a fresh `vertices` for the first
@@ -30,7 +28,7 @@ import {
   removeVertex,
   simplifyRing,
   type TemplateShape,
-} from "@/lib/locations/polygon";
+} from "@/lib/map/polygon";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 
 // ── Draft ring reducers (a pen trace not yet closed) ─────────────────────────

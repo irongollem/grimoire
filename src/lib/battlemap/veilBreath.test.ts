@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lightReachCells } from "@/cartographer/lights";
+import { lightReachCells } from "@/cartographer/public/lib/lights";
 import { DM_VEIL } from "@/lib/battlemap/darkness";
 import { lightRadiusScale } from "@/lib/battlemap/liveLayer";
 import { breathingLights, breathOf, createVeilBreath, SCRATCH_SCALE, type BreathFrame, type BreathMask } from "@/lib/battlemap/veilBreath";

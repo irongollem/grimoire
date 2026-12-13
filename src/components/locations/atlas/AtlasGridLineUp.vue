@@ -43,8 +43,8 @@
  */
 import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import MapGridLineUp from "@/components/cartographer/MapGridLineUp.vue";
-import PictureGridFields from "@/components/cartographer/PictureGridFields.vue";
+import MapGridLineUp from "@/cartographer/public/components/MapGridLineUp.vue";
+import PictureGridFields from "@/cartographer/public/components/PictureGridFields.vue";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { usePlacePicture } from "@/composables/locations/usePlacePicture";
 import { IconGrid } from "@/lib/icons";

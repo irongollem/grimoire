@@ -34,11 +34,19 @@ afterAll(() => {
   }
 });
 
-const UI_STORE_MODULES = import.meta.glob(["@/stores/ui/*.ts", "!@/stores/ui/*.test.ts"]);
+// The domain UI stores, and the ones a vertical slice keeps inside its own folder (#1327): `stores/` in a slice, and the
+// AI table's play-as store, which lives in its public/ because other domains read it.
+const UI_STORE_MODULES = import.meta.glob([
+  "@/stores/ui/*.ts",
+  "!@/stores/ui/*.test.ts",
+  "@/*/stores/*.ts",
+  "!@/*/stores/*.test.ts",
+  "@/aiTable/public/table.ts",
+]);
 
 describe("boot with site data blocked", () => {
   it("evaluates the boot modules", async () => {
-    expect(Object.keys(UI_STORE_MODULES).length).toBeGreaterThanOrEqual(29);
+    expect(Object.keys(UI_STORE_MODULES).length).toBeGreaterThanOrEqual(36);
     await expect(
       Promise.all([
         import("@/lib/themeRuntime"),
@@ -74,7 +82,7 @@ describe("boot with site data blocked", () => {
     const uiStores = (await Promise.all(Object.values(UI_STORE_MODULES).map((load) => load())))
       .flatMap((mod) => Object.values(mod as Record<string, unknown>))
       .filter((hook): hook is () => unknown => typeof hook === "function");
-    expect(uiStores.length).toBeGreaterThanOrEqual(29);
+    expect(uiStores.length).toBeGreaterThanOrEqual(36);
 
     expect(() => {
       useAuthStore();

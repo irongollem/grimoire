@@ -12,8 +12,9 @@
 
 import { cellFractionSize, cellRectInImageFractions, gridExtent } from "@/lib/locations/gridCalibration";
 import { waySegment } from "@/lib/locations/planSvg";
-import { doorSegment, gridEdgeSegment } from "@/lib/locations/doors";
-import { drawnRing, enclosingRing, tracePath, usableRing } from "@/lib/locations/regionShape";
+import { doorSegment } from "@/lib/locations/doors";
+import { gridEdgeSegment } from "@/lib/map/edges";
+import { drawnRing, enclosingRing, tracePath, usableRing } from "@/lib/map/regionShape";
 import { ZONE_KIND_FILL } from "@/lib/locations/zones";
 import { isNearFirstNode } from "@/lib/map/gestures/pen";
 import { cellKey, type CellKey } from "@/types/dungeonMap.types";

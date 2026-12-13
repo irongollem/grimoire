@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { libraryPackTarget, mintLibraryPackId, packPrefix, userPackTarget } from "./packTarget";
-import type { TilePackManifest } from "../../../src/cartographer/packSchema";
+import type { TilePackManifest } from "../../../src/cartographer/public/lib/packSchema";
 
 const manifest = { schema_version: 2 } as unknown as TilePackManifest;
 
