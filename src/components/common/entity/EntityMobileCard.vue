@@ -178,8 +178,12 @@
 
       <div class="flex flex-1 flex-col gap-0.5 p-3">
         <div class="flex items-center gap-1.5">
-          <span v-if="statusClass" class="size-2 shrink-0 rounded-full" :class="statusClass" />
-          <h3 class="truncate text-heading-xs font-bold leading-tight text-foreground">
+          <!-- Held to the name's first line; `self-start` also beats Vellum's centred row. -->
+          <span v-if="statusClass" class="flex h-lh shrink-0 items-center self-start text-heading-xs leading-tight">
+            <span class="size-2 rounded-full" :class="statusClass" />
+          </span>
+          <!-- Two lines are always reserved, so every card is the same height. -->
+          <h3 class="line-clamp-2 min-h-[2lh] text-heading-xs font-bold leading-tight text-foreground">
             {{ title }}
           </h3>
         </div>

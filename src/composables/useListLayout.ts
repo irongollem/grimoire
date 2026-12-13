@@ -1,4 +1,4 @@
-import { computed, effectScope, type WritableComputedRef } from "vue";
+import { computed, effectScope, toValue, type MaybeRefOrGetter, type WritableComputedRef } from "vue";
 import { useStorage } from "@vueuse/core";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { useLowArt } from "@/composables/useLowArt";
@@ -9,6 +9,16 @@ import { useLowArt } from "@/composables/useLowArt";
  * `gallery` variant is a skeleton shape, not a layout value.)
  */
 export type ListLayout = "rows" | "grid";
+
+/**
+ * A situation with its own choice for a list (a running session, a phone):
+ * stored apart from the everyday one, under `"<listKey>@<key>"`, and `default`
+ * until the viewer picks there.
+ */
+export interface ListLayoutContext {
+  key: string;
+  default: ListLayout;
+}
 
 const isListLayout = (value: unknown): value is ListLayout =>
   value === "rows" || value === "grid";
@@ -70,21 +80,30 @@ export const LOW_ART_LISTS: ReadonlySet<string> = new Set([
  *
  * With low art on, a low-art list nobody has chosen for opens on rows: a list with no
  * pictures reads best down a column. A stored choice always wins.
+ *
+ * `context` (a value, ref or getter; it may change while mounted) swaps both the
+ * stored choice and the default for the context's own, low art or not. While it
+ * is undefined the list behaves as without it. The toggle and the list body must
+ * pass the same context.
  */
 export function useListLayout(
   listKey: string,
   defaultLayout: ListLayout,
+  context?: MaybeRefOrGetter<ListLayoutContext | undefined>,
 ): WritableComputedRef<ListLayout> {
   const all = store();
   const { lowArt } = useLowArt();
+  const storedKey = (ctx: ListLayoutContext | undefined) => (ctx ? `${listKey}@${ctx.key}` : listKey);
   return computed({
     get: () => {
-      const stored: unknown = all.value[listKey];
+      const ctx = toValue(context);
+      const stored: unknown = all.value[storedKey(ctx)];
       if (isListLayout(stored)) return stored;
+      if (ctx) return ctx.default;
       return lowArt.value && LOW_ART_LISTS.has(listKey) ? "rows" : defaultLayout;
     },
     set: (value) => {
-      all.value = { ...all.value, [listKey]: value };
+      all.value = { ...all.value, [storedKey(toValue(context))]: value };
     },
   });
 }

@@ -10,6 +10,7 @@ The design is the canvas *Low Art* (claude.ai artifact `GXaub9rsfwNyGzGc1SxeXn`,
 - `LOW_ART_OVERRIDE` (an injection key in the same module) forces it on or off for one subtree without touching the viewer's stored choice. `/dev/components` uses it so its Low art section shows the art-free forms. Do not flip the stored switch from a page: a tab closed while it was flipped leaves it flipped.
 - It is set in the **Pictures** section (`src/components/account/PicturesSetting.vue`, formerly `AiLabelsSetting`). That section sits on the account page and on the player settings page, beside *Show AI labels* and *Hide AI art* (#1178, [hide-ai-art.md](hide-ai-art.md)).
 - **Low art opens on rows.** `useListLayout` returns `rows` for a list the viewer has never set while low art is on, but only for the lists in `LOW_ART_LISTS`, which must equal the lists that pass `ledger` (minis, the Cartographer, the Scriptorium and the rest keep their own default). A stored choice always wins.
+- **A layout context keeps its own choice.** `useListLayout`'s optional third argument, `{ key, default }` (a value, ref or getter; `undefined` for none), reads and writes `"<listKey>@<key>"` and falls back to the context's default, low art or not (#1437). Without one the rules above apply.
 
 ## What counts
 
@@ -56,8 +57,8 @@ Short, well-known values hang in a `BookmarkTab`: CR, spell level, rarity letter
 
 A feat or an archetype is a card whose plate is always off (`plate=false`), so there is one art-free card, not two. `EntityTextCard` is gone. Archetypes no longer borrow their class's picture.
 
-**Rows (frame 03).** A list opts in by passing `ledger` (column labels and tracks) to `EntityCollection`. **That prop is the list's opt-in to low art as a whole.** With it:
-- rows become one sheet with column heads and 40 px dotted lines (estimate 41), and `EntityListRow` fills `cells`, where a cell may be a tab;
+**Rows (frame 03).** A list opts in by passing `ledger` (column labels and tracks) to `EntityCollection`. **That prop is the list's opt-in to low art as a whole.** The sheet itself is not low art's alone: `ledgerAlways` draws the same rows with low art off (#1437), leaving the grid as it was. With `ledger`, in low art:
+- rows become one sheet with column heads and 40 px dotted lines (estimate 41; 52 folded), and `EntityListRow` fills `cells`, where a cell may be a tab;
 - the grid uses auto-fill columns at 14.5rem with an estimate of 130 (`ART_FREE_CARD_PX`); a list whose cards carry more passes `artFreeRowEstimate` (the NPC list, 150).
 
 Without `ledger`, a list (notes, sessions, minis, Book Nook, Scriptorium) behaves exactly as before. Below 64rem a ledger line folds into two lines.

@@ -1,7 +1,7 @@
 import type { ComputedRef, InjectionKey } from "vue";
 
 /**
- * Low art's ledger (#1179, frame 03): a list names its columns once and
+ * The ledger (#1179, frame 03; low art, or a list's `ledgerAlways`): a list names its columns once and
  * `EntityCollection` draws the heads, while every `EntityListRow` inside fills
  * the same tracks so the columns line up down the page.
  */
@@ -20,7 +20,8 @@ export type LedgerCell =
 
 /**
  * The `grid-template-columns` shared by the head and every row, or null when the
- * list is not drawn as a ledger (low art off, or no ledger spec given), so a row
+ * list is not drawn as a ledger (not its rows layout, no ledger spec, or neither
+ * low art nor `ledgerAlways`), so a row
  * can tell the two apart without a prop on every call site.
  */
 export const LEDGER_TEMPLATE_KEY: InjectionKey<ComputedRef<string | null>> = Symbol("ledgerTemplate");

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { effectScope, nextTick } from "vue";
-import { useListLayout } from "./useListLayout";
+import { effectScope, nextTick, shallowRef } from "vue";
+import { useListLayout, type ListLayoutContext } from "./useListLayout";
 import { useLowArt } from "@/composables/useLowArt";
 
 const KEY = "grimoire:list-layouts";
@@ -53,6 +53,48 @@ describe("useListLayout", () => {
     fresh.useListLayout("monsters", "grid").value = "rows";
     await nextTick();
     expect(JSON.parse(localStorage.getItem(KEY) ?? "null")).toMatchObject({ monsters: "rows" });
+  });
+
+  describe("with a context", () => {
+    const session: ListLayoutContext = { key: "session", default: "rows" };
+
+    // Bug: the everyday choice (gallery) overrides the session default, or the session pick overwrites it.
+    it("keeps the context's choice apart from the everyday one", () => {
+      useListLayout("ctx-a", "rows").value = "grid";
+      const inSession = useListLayout("ctx-a", "grid", session);
+      expect(inSession.value).toBe("rows");
+      inSession.value = "rows";
+      expect(useListLayout("ctx-a", "rows").value).toBe("grid");
+      useListLayout("ctx-a", "rows").value = "rows";
+      inSession.value = "grid";
+      expect(useListLayout("ctx-a", "grid").value).toBe("rows");
+      expect(inSession.value).toBe("grid");
+    });
+
+    // Bug: the context is read once at setup, so a session starting on an open list changes nothing.
+    it("follows a context that starts and ends while mounted", () => {
+      const context = shallowRef<ListLayoutContext | undefined>(undefined);
+      const layout = useListLayout("ctx-b", "grid", context);
+      expect(layout.value).toBe("grid");
+      context.value = session;
+      expect(layout.value).toBe("rows");
+      layout.value = "grid";
+      context.value = { key: "phone", default: "rows" };
+      expect(layout.value).toBe("rows");
+      context.value = undefined;
+      layout.value = "rows";
+      context.value = session;
+      expect(layout.value).toBe("grid");
+    });
+
+    // Bug: a getter context is stored or read as if it were the value itself.
+    it("accepts a getter", () => {
+      const running = shallowRef(false);
+      const layout = useListLayout("ctx-c", "grid", () => (running.value ? session : undefined));
+      expect(layout.value).toBe("grid");
+      running.value = true;
+      expect(layout.value).toBe("rows");
+    });
   });
 
   describe("with low art", () => {

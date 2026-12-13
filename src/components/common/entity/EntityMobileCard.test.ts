@@ -44,6 +44,13 @@ describe("EntityMobileCard low art", () => {
     expect(w.findComponent(FocalImage).exists()).toBe(false);
   });
 
+  it("cuts a long gallery name off after one line, or lets one-line names make shorter cards", () => {
+    const name = mountCard({ layout: "grid" }).get("h3").classes();
+    expect(name).not.toContain("truncate");
+    expect(name).toContain("line-clamp-2");
+    expect(name).toContain("min-h-[2lh]");
+  });
+
   it("with low art off the picture is still drawn, marked as a record's", () => {
     const w = mountCard({ layout: "rows" });
     expect(w.findComponent(FocalImage).attributes("record")).toBeDefined();
