@@ -5,6 +5,7 @@ import RunnerCombatantList from "./RunnerCombatantList.vue";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import type { CharacterMemorial } from "@/types/memorial.types";
+import { underTestRun } from "@/test/testRunProvide";
 
 const mocks = vi.hoisted(() => ({
   mobile: false,
@@ -90,6 +91,12 @@ describe("RunnerCombatantList fallen offer", () => {
 
   const mountList = () => mount(RunnerCombatantList, { props: { selectedId: null }, global: { stubs } });
   const offerShown = () => mountList().find("[data-testid=fallen-offer]").exists();
+
+  // Bug caught (#1437): a rehearsed death offering to memorialise the real character.
+  it("makes no offer in a test run", () => {
+    const w = mount(RunnerCombatantList, { props: { selectedId: null }, global: { stubs, provide: underTestRun() } });
+    expect(w.find("[data-testid=fallen-offer]").exists()).toBe(false);
+  });
 
   it("waits for the third failed save", () => {
     mocks.store.sortedCombatants = [{ ...downed, death_saves: { successes: 1, failures: 2 } }];

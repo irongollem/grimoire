@@ -66,6 +66,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
 import type { CharacterSpellEntry, Spell } from "@/types/spell.types";
@@ -114,6 +115,7 @@ const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn,
 const { prepareConcentration } = useConcentration();
 const { sendFlavorMessage } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
+const testRun = useTestRun();
 const toast = useToast();
 const castingId = ref<string | null>(null);
 const lastCastLevels = ref<Record<string, number>>({});
@@ -216,7 +218,7 @@ async function cast(entry: CharacterSpellEntry) {
     await sendFlavorMessage(castText, "spell").catch((e) => reportChatFailure(e, "announce the cast in the chat"));
     if (concentrationState) await sendFlavorMessage(`begins concentrating on ${entry.spell.name}`, entry.spell.name).catch((e) => reportChatFailure(e, "announce the cast in the chat"));
     // What the spell does while it lasts goes on somebody once the cast has set the concentration it asks for.
-    await putOnAfterCast(entry.spell, props.member.id);
+    if (!testRun.active()) await putOnAfterCast(entry.spell, props.member.id);
     if (entry.spell.mechanics_reviewed !== false && entry.spell.effects?.length) {
       openEffectResolution(entry, resolvedCastLevel);
     } else if (entry.spell.mechanics_reviewed === false) {

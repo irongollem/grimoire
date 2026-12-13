@@ -12,11 +12,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useOpenRun } from "@/composables/encounters/useOpenRun";
+import { provideTestRun } from "@/composables/encounters/provideTestRun";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import EncounterRunner from "@/components/encounters/EncounterRunner.vue";
 
 const props = defineProps<{ encounterId: string }>();
 const id = computed(() => props.encounterId);
+// Everything the runner can write asks this first: a test run leaves no trace (#1437).
+provideTestRun(id);
 const { opened, openError, retry: retryOpen } = useOpenRun(id);
 </script>

@@ -20,6 +20,8 @@ const h = await vi.hoisted(async () => {
     loaded: vueRef(true),
     liveState: vueRef<{ encounter_id: string; is_running: boolean; current_round?: number } | null>(null),
     toastError: vi.fn(),
+    updateNpc: vi.fn(),
+    testRun: vueRef(false),
         site: vueRef<{ id: string; name: string } | null>(null),
     promptRoll: vi.fn(),
     extras: { value: {} as Record<string, unknown> },
@@ -67,7 +69,7 @@ vi.mock("@/composables/encounters/useEventSaves", () => ({
   useOwnSaveRoll: () => vi.fn(),
 }));
 vi.mock("@/composables/encounters/useCompanions", () => ({ useCompanions: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/npcs/useNpcs", () => ({ useUpdateNpc: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/npcs/useNpcs", () => ({ useUpdateNpc: () => ({ mutateAsync: h.updateNpc }) }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({
   useEncounterLive: () => ({ liveState: h.liveState, liveStateLoaded: h.loaded }),
 }));
@@ -93,6 +95,7 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAskPrefillStore } from "@/stores/ui/askPrefill";
 import { FightRequestError } from "@/lib/encounters/fightWire";
+import { underTestRun } from "@/test/testRunProvide";
 
 const beastArt = vi.hoisted(() => ({ byId: new Map<string, { image_url: string | null }>() }));
 // The Play screen's turn card reads class rows for a character; there are none to read here.
@@ -140,7 +143,7 @@ const stubs = {
 };
 
 function mountRunner() {
-  return mount(EncounterRunner, { global: { stubs }, attachTo: document.body });
+  return mount(EncounterRunner, { global: { stubs, provide: underTestRun(() => h.testRun.value) }, attachTo: document.body });
 }
 
 // A runner left mounted keeps watching the shared refs, and an action it calls on its old store makes that test's pinia
@@ -164,7 +167,8 @@ describe("EncounterRunner", () => {
     h.online.value = ["u1"];
     h.loaded.value = true;
     h.liveState.value = null;
-    for (const fn of [h.replace, h.push, h.confirm, h.lifecycle, h.promptRoll, h.toastError]) fn.mockReset();
+    h.testRun.value = false;
+    for (const fn of [h.replace, h.push, h.confirm, h.lifecycle, h.promptRoll, h.toastError, h.updateNpc]) fn.mockReset();
     canOpenBattleMap.value = false;
     isMobile.value = false;
     h.promptRoll.mockResolvedValue({ total: 14 });
@@ -263,12 +267,27 @@ describe("EncounterRunner", () => {
   it.each(SURFACES)("%s is told a fight nobody is shown is a test run", async (_name, mobile, map, header) => {
     isMobile.value = mobile;
     canOpenBattleMap.value = map;
-    h.liveState.value = { encounter_id: "enc1", is_running: false, current_round: 1 };
+    h.testRun.value = true;
     const w = mountRunner();
     expect(w.findComponent({ name: header }).props("testRun")).toBe(true);
-    h.liveState.value = { encounter_id: "enc1", is_running: true, current_round: 1 };
+    h.testRun.value = false;
     await flushPromises();
     expect(w.findComponent({ name: header }).props("testRun")).toBe(false);
+  });
+
+  // Bug caught (#1437): a rehearsal killing or revealing the campaign's NPC.
+  it.each([
+    ["is written to the NPC in a shared fight", false, 1],
+    ["touches no NPC in a test run", true, 0],
+  ])("a death %s", async (_name, rehearsing, updates) => {
+    h.testRun.value = rehearsing;
+    const store = useEncounterRunStore();
+    store.availableNpcs = [{ id: "n1", name: "Vex", alive: true, status: "alive", revealed_to: [] } as never];
+    store.combatants = [{ ...combatant("v"), npc_id: "n1" }];
+    mountRunner();
+    store.combatants = [{ ...combatant("v"), npc_id: "n1", hp: 0 }];
+    await flushPromises();
+    expect(h.updateNpc).toHaveBeenCalledTimes(updates);
   });
 
   // Bug caught: "who is here" listing monsters, or nobody.
@@ -404,6 +423,16 @@ describe("EncounterRunner", () => {
       await handlers(w)[handler]();
       await flushPromises();
       expect(w.findComponent({ name: "RunnerNotStarted" }).exists()).toBe(false);
+    });
+
+    // Bug caught (#1437): End combat on a rehearsal promising to write the party's sheets.
+    it.each([
+      ["a shared fight", false, "will be updated"],
+      ["a test run", true, "Nothing from it is saved"],
+    ])("asks to end %s in its own words", async (_name, rehearsing, says) => {
+      h.testRun.value = rehearsing;
+      await handlers(mountRunner()).handleEndCombat();
+      expect(h.confirm).toHaveBeenCalledWith(expect.stringContaining(says));
     });
 
     it("fails if cancelling the confirm still sends the command", async () => {

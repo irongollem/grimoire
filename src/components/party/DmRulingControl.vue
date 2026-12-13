@@ -1,5 +1,6 @@
 <template>
-  <div ref="containerRef" class="relative flex w-fit">
+  <!-- A ruling is written to the character's sheet, which a test run leaves alone (#1437). -->
+  <div v-if="!testRun.active()" ref="containerRef" class="relative flex w-fit">
     <AppButton
       variant="subtle"
       size="xs"
@@ -20,6 +21,7 @@
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronDown } from "@/lib/icons";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import type { D20Creature } from "@/rules/d20";
 import type { PartyMember } from "@/types/party.types";
 
@@ -35,6 +37,7 @@ const { member, creature } = defineProps<{ member: PartyMember; creature?: D20Cr
 const AnchoredPanel = defineAsyncComponent(() => import("@/components/common/overlays/AnchoredPanel.vue"));
 const DmRulingBody = defineAsyncComponent(() => import("@/components/party/DmRulingBody.vue"));
 
+const testRun = useTestRun();
 const open = ref(false);
 const panelWanted = ref(false);
 watch(open, (now) => {

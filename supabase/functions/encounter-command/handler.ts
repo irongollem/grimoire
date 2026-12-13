@@ -32,6 +32,7 @@ import type { PartyIngestRow } from "../../../src/rules/fight/partyIngest.ts";
 import { ingestPartyRows, partyMemberIdsOf } from "../_shared/fightPartyIngest.ts";
 import { endOfFightPatches } from "../../../src/rules/fight/fightEnd.ts";
 import { fightXp, type FightXpAward } from "../../../src/rules/fight/fightXp.ts";
+import { isTestRun } from "../../../src/rules/fight/testRun.ts";
 import { startedFromRound, type FightEffect, type FightState } from "../../../src/rules/fight/fightState.ts";
 import type { GearWrite, ThrownDrop } from "../../../src/rules/fight/pcAttacks/gear.ts";
 import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
@@ -119,8 +120,9 @@ export type LifecycleCommand =
   | { type: "open"; playedMemberId?: string }
   /**
    * Begins combat, in one save: the surprised sides are marked and round 1 starts. `sessionId` is the campaign's open
-   * session, started (and announced) by the browser, and shares the fight with the players; null is a test run they do
-   * not see, which leaves their sheets and the campaign's other fights alone. A fight already begun is left as it is.
+   * session, started (and announced) by the browser, and shares the fight with the players; null is a test run, which
+   * they do not see and which writes nothing but the fight's own row, to its end (`src/rules/fight/testRun.ts`). A
+   * fight already begun is left as it is.
    */
   | { type: "start"; sessionId: string | null; surprised: SurpriseSide[] }
   /** `siteId` is the site the fight is anchored in, resolved by the caller through the map stack; the server only checks it is this campaign's place. */
@@ -293,6 +295,8 @@ export interface FightRow {
   ended_at: string | null;
   /** When combat began (`start`); null before. The note-judgment cap counts from it. */
   started_at: string | null;
+  /** The session the fight is shared in; with `started_at` set and this null it is a test run (`testRun.ts`). */
+  session_id: string | null;
   /**
    * The Reaction the played character is being asked for, and what replays the paused creature turn (`playedReaction.ts`); null when
    * nothing waits. A jsonb column: what is read back is checked by `parsePendingReaction`, never trusted.
@@ -521,6 +525,32 @@ function noteJudgmentsOf(deps: BatchDeps): NoteJudgments {
     },
   };
 }
+
+/**
+ * The writes of a test run (`src/rules/fight/testRun.ts`): every one that lands outside the fight's own row does nothing.
+ * The one gate for them all, so a turn, a Reaction, an owed write, End combat and Abandon are covered alike. A new
+ * write in `BatchDeps` belongs here unless it is the fight's row or the platform's billing (`recordNoteJudgment`).
+ */
+function withoutTraces(deps: BatchDeps): BatchDeps {
+  const nothing = async (): Promise<void> => {};
+  return {
+    ...deps,
+    persistPartyMember: nothing,
+    persistCompanion: nothing,
+    stopOtherRunningFights: nothing,
+    setExploreParty: nothing,
+    awardFightXp: nothing,
+    postBroadcast: nothing,
+    postRoll: nothing,
+    dropThrown: nothing,
+    writeGear: nothing,
+    spendFromSheet: nothing,
+    spendNextRoll: nothing,
+  };
+}
+
+const writesFor = (fight: { started_at: string | null; session_id: string | null }, deps: BatchDeps): BatchDeps =>
+  isTestRun(fight) ? withoutTraces(deps) : deps;
 
 /** One attempt: everything worked out from the row as loaded, nothing written yet. `rolls` are what its resolving commands rolled, to be posted only if this attempt is the one saved. */
 async function attempt(
@@ -846,14 +876,13 @@ async function runLifecycle(
     } satisfies FightWrite & Partial<FightLifecycleWrite>;
     const saved = await deps.saveFight(row.id, row.version, next);
     if (!saved) return null;
-    const failures = await perform(effects, deps);
-    // A test run is nobody else's business: the sheets keep their rolls and the fight the players see goes on.
-    if (shared) {
-      failures.push(...(await performAll([
-        ...clearInitiativeWrites(playerMemberIds(row.combatants_live), deps),
-        { name: "stop_other_fights", run: () => deps.stopOtherRunningFights(request.encounterId) },
-      ])));
-    }
+    // Asked of the row as this save leaves it: a `start` with no session is a test run from this write on.
+    const writes = writesFor(next, deps);
+    const failures = await perform(effects, writes);
+    failures.push(...(await performAll([
+      ...clearInitiativeWrites(playerMemberIds(row.combatants_live), writes),
+      { name: "stop_other_fights", run: () => writes.stopOtherRunningFights(request.encounterId) },
+    ])));
     return resultOf(true, saved.version, next, next, effects, failures);
   }
 
@@ -990,14 +1019,15 @@ export async function runBatch(request: CommandRequest, deps: BatchDeps): Promis
   return settleFailures.length === 0 ? result : { ...result, effectFailures: [...settleFailures, ...result.effectFailures] };
 }
 
-async function runBatchOnce(request: CommandRequest, deps: BatchDeps, settleFailures: string[]): Promise<BatchResult> {
-  const notes = noteJudgmentsOf(deps);
+async function runBatchOnce(request: CommandRequest, loadedDeps: BatchDeps, settleFailures: string[]): Promise<BatchResult> {
+  const notes = noteJudgmentsOf(loadedDeps);
   let owedSettled = false;
   const first = request.commands[0];
   const lifecycle = request.commands.length === 1 && LIFECYCLE_TYPES.has(first.type) ? (first as LifecycleCommand) : null;
   for (let tries = 1; tries <= MAX_ATTEMPTS; tries++) {
-    const loaded = await deps.loadFight(request.encounterId);
+    const loaded = await loadedDeps.loadFight(request.encounterId);
     const { row } = loaded;
+    const deps = row === null ? loadedDeps : writesFor(row, loadedDeps);
 
     // A Reaction's cost that an earlier batch could not write to the sheet is finished before anything else, even for a retry of that very batch.
     if (row && !owedSettled) {

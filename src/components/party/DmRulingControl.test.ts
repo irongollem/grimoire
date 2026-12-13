@@ -10,6 +10,7 @@ vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset:
 vi.mock("@/composables/useBreakpoint", async (orig) => ({ ...(await orig<object>()), useBelow: () => ref(false) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: m.error, fromError: (e: unknown) => String(e) }) }));
 
+import { underTestRun } from "@/test/testRunProvide";
 import type { PartyMember } from "@/types/party.types";
 import DmRulingControl from "./DmRulingControl.vue";
 
@@ -60,6 +61,12 @@ describe("DmRulingControl", () => {
     expect(w.text()).toContain("Advantage on the next d20 roll (High ground on the cart)");
     await pick(w, "Remove").trigger("click");
     expect(m.end).toHaveBeenCalledWith({ memberId: "pm1", effectId: "r1" });
+  });
+
+  // Bug caught (#1437): a rehearsal writing a ruling onto the real character's sheet.
+  it("is not offered in a test run", () => {
+    const w = mount(DmRulingControl, { props: { member: member() }, global: { provide: underTestRun() } });
+    expect(w.find("button").exists()).toBe(false);
   });
 
   // Bug caught: a refused grant closing the panel as if it worked.

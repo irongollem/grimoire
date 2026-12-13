@@ -52,6 +52,7 @@ import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
 import { useParty } from "@/composables/party/useParty";
 import SetDownDialog from "@/components/memorials/SetDownDialog.vue";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import RunnerFallenOffer from "@/components/encounters/RunnerFallenOffer.vue";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
@@ -69,6 +70,7 @@ const isMobile = useIsMobile();
 const store = useEncounterRunStore();
 const { data: party } = useParty();
 const { data: memorials } = useCampaignMemorials();
+const testRun = useTestRun();
 
 /** "Not yet" lasts for this run: the offer is not remembered anywhere else. */
 const dismissed = reactive(new Set<string>());
@@ -106,7 +108,8 @@ function memberOf(c: RunCombatant): PartyMember | null {
 
 /** Three failed saves on a party member with no memorial in effect, not waved off yet. */
 function offered(c: RunCombatant): boolean {
-  if (c.death_saves.failures < 3 || dismissed.has(c.instance_id) || !memorials.value) return false;
+  // Nobody is set down in a test run.
+  if (testRun.active() || c.death_saves.failures < 3 || dismissed.has(c.instance_id) || !memorials.value) return false;
   const member = memberOf(c);
   if (!member) return false;
   return !memorials.value.some((m) => m.party_member_id === member.id && m.restored_at === null);

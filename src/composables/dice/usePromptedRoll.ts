@@ -10,6 +10,7 @@ import { rollDiceWithRules } from "@/lib/dice/roller";
 import { playDiceRollSound } from "@/lib/dice/diceAudio";
 import type { DieSize, RollResult } from "@/lib/dice/dice";
 import { useDicePrefs } from "@/composables/dice/useDicePrefs";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { restorePickedMode, takePickedMode } from "@/composables/dice/useNextRollMode";
@@ -108,6 +109,7 @@ export function usePromptedRoll() {
   const { diceMode } = useDicePrefs();
   const { sendRoll } = useCampaignMessages();
   const { reportChatFailure } = useChatSendFailure();
+  const testRun = useTestRun();
 
   async function promptRoll(args: PromptedRollArgs): Promise<RollResult | null> {
     // Resolved per call so the active campaign's system decides, not the module load.
@@ -191,7 +193,8 @@ export function usePromptedRoll() {
     if (physical && !answer.faces) throw new Error("A physical roll was answered without faces");
     // Only now, with the prompt answered, does the roll take what it was promised: a cancelled prompt claims nothing.
     let rolledForPlayer: DieSize | null = null;
-    if (oneShots.length > 0) {
+    // A test run rolls with the ruling and leaves it on the sheet, so it is not claimed.
+    if (oneShots.length > 0 && !testRun.active()) {
       // Loaded only by a roll that carries a ruling: the prompt is in every page's first paint, and most rolls never claim one.
       const { claimOneShots, fitFaces } = await import("@/composables/party/useNextRollEffects");
       claimed = await claimOneShots(oneShots);

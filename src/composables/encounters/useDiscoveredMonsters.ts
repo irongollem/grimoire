@@ -1,3 +1,4 @@
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
@@ -185,6 +186,7 @@ export function useUpdateDiscoveryStats() {
 export function useAutoDiscoverMonsters() {
   const queryClient = useQueryClient();
   const campaign = useCampaignStore();
+  const run = useTestRun();
 
   return useMutation({
     mutationFn: async ({
@@ -194,6 +196,7 @@ export function useAutoDiscoverMonsters() {
       monsters: Pick<Monster, "id" | "is_shared">[];
       audience: AudienceValue;
     }) => {
+      if (run.active()) return;
       const campaignId = campaign.activeCampaignId!;
 
       // Fetch existing discoveries to deduplicate

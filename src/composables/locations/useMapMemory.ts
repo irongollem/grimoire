@@ -1,3 +1,4 @@
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
@@ -65,6 +66,7 @@ function withPending(seen: string, cid: string, pid: string): string {
  */
 export function useMapMemory(campaignId: MaybeRefOrGetter<string | null>, placeId: MaybeRefOrGetter<string | null>) {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   const key = computed(() => ["map-memory", toValue(campaignId), toValue(placeId)] as const);
 
   const query = useQuery({
@@ -97,6 +99,8 @@ export function useMapMemory(campaignId: MaybeRefOrGetter<string | null>, placeI
     if (!cid || !pid) return Promise.reject(new Error("Cannot change the map's memory without a campaign and a place"));
     const cacheKey = ["map-memory", cid, pid] as const;
     queryClient.setQueryData<string>(cacheKey, (seen) => encodeFogMask(applyBatch(decodeFogMask(seen), batch)));
+    // A test run keeps what it sees on this screen only; the runner reads the map again when it is left.
+    if (run.active()) return Promise.resolve();
     let pending = pendingByKey.get(keyOf(cid, pid));
     if (!pending) {
       pending = { inFlight: null, sending: null, queued: null, queuedDone: null };

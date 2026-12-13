@@ -180,6 +180,7 @@ import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useUpdateNpc } from "@/composables/npcs/useNpcs";
 import { buildNpcSyncUpdate } from "@/lib/encounters/npcEncounterSync";
 import { useEncounterLive } from "@/composables/encounters/useEncounterLive";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useFightCommands } from "@/composables/encounters/useFightCommands";
 import type { FightLifecycleCommand } from "@/lib/encounters/fightWire";
 import { RUNNER_STAND_INS, RUNNER_TAKE_TURN, autopilotDownTakesTurn, autopilotStopsAt, createRunnerTakeTurn, standInIdsOf } from "@/components/encounters/runnerResolve";
@@ -235,11 +236,9 @@ const { liveState, liveStateLoaded } = useEncounterLive(encounterId.value);
 const liveRowRead = computed(
   () => liveStateLoaded.value && (liveState.value === null || liveState.value.encounter_id === mountedFor),
 );
-// A fight under way that the players are not shown: started without a session.
-const testRun = computed(() => {
-  const row = liveState.value;
-  return row?.encounter_id === mountedFor && row.current_round > 0 && !row.is_running;
-});
+// A rehearsal: started without a session, so the players are not shown it and it leaves no trace.
+const run = useTestRun();
+const testRun = computed(() => run.active());
 
 // Every change to the fight goes to the server as a command (`store.dispatch`, queued behind what the screen
 // shows at once); this keeps them moving and brings the server's answers back. It also sends the lifecycle
@@ -508,6 +507,8 @@ watch(
     .filter((c) => c.type === "monster" && c.npc_id)
     .map((c) => ({ npcId: c.npc_id!, seen: c.reveal_state === "revealed", died: c.hp <= 0 })),
   (rows) => {
+    // A test run kills and reveals nobody.
+    if (run.active()) return;
     const partyMemberIds = (partyMembers.value ?? []).map((m) => m.id);
     for (const row of rows) {
       if (!row.seen && !row.died) continue;
@@ -559,7 +560,10 @@ async function abandonRun() {
 }
 
 async function handleEndCombat() {
-  if (!await confirm("End combat? Party HP, conditions, and curses will be updated.")) return;
+  const ask = run.active()
+    ? "End this test run? Nothing from it is saved to the party."
+    : "End combat? Party HP, conditions, and curses will be updated.";
+  if (!await confirm(ask)) return;
   await endFight();
 }
 

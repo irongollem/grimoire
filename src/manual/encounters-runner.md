@@ -33,11 +33,25 @@ If starting, ending or abandoning does not reach the server, the message says wh
 
 **Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero whose player is online is left without a number and joins the order when their roll arrives; the app rolls for heroes with no player online, or with an AI stand-in. Your answer about heroes is remembered per campaign; surprise is asked afresh each time. **Shift-click** on **Start fight** skips the questions, with nobody surprised.
 
-**The session.** With a session running, your players see the fight. With none running, the window says **This also starts your session** and names it, filled in the same way as **Start session**. Tick **Just me, a test run** to try a fight on your own: no session starts, your players see nothing, you roll for the heroes and their character sheets are left alone.
+**The session.** With a session running, your players see the fight. With none running, the window says **This also starts your session** and names it, filled in the same way as **Start session**. Tick **Just me, a test run** to rehearse a fight on your own: no session starts, your players see nothing, you roll for the heroes and the run leaves no trace (see **Test runs** below).
 
 1. **Fight here** and **Start a fight** on the explore map, and **Start the fight** in the Ready check, first open **Who's in this fight?**, where you pick the creatures and then press **Start fight**. **Restart** on a fight under way asks the Start fight questions again.
 2. To surprise only some creatures, mark them with the **✦?** toggle on their row during round 1.
 3. A number you want to change can be typed into any row at any time. A row that is still blank also has a die button that rolls just that one.
+
+## Test runs
+
+A test run is a fight you can play from the first turn to **End combat** without changing anything outside the fight itself. The turns, hit points, conditions and everything else on the battlefield work as usual and are kept while the run lasts. Nothing else is written:
+
+- **Characters and companions** keep their hit points, conditions, curses, death saves, initiative, spell slots, resources, innate uses, Wild Shape uses, gear and ammunition. The runner shows each hero's hit points and conditions as the run has them. Spell slots, resources and concentration are not counted, so a cast only rolls.
+- **No XP** is awarded, and the party's place on the explore map is left as it was.
+- **Nothing is posted to the chat**: no rolls, casts, event messages or thrown weapons.
+- **No monster is added to a player's bestiary**, and no NPC is marked dead or revealed.
+- **The map** keeps its fog, doors and explored rooms. A door you open or fog you lift shows while you are in the runner and is forgotten when you leave.
+
+For the same reason the runner does not offer a DM ruling, or ask you to mark a fallen hero, during a test run. A ruling already waiting on a character still counts for the roll and stays on the sheet.
+
+Starting a session during a test run changes nothing: it stays a test run to its end. To play the fight for real, choose **Restart** on the encounter page and start it again with your session.
 
 ## Initiative list
 
@@ -173,11 +187,11 @@ Sharing follows your session, so there is nothing to switch on. A fight you star
 - The current round and active combatant, with a pulsing "YOUR TURN!" banner on theirs.
 - HP shown according to your campaign's health-visibility setting.
 
-HP syncs both ways: your changes in the runner reach the party's character sheets within moments, and a player editing their own HP on their character sheet flows back into the runner just as fast.
+In a shared fight HP syncs both ways: your changes in the runner reach the party's character sheets within moments, and a player editing their own HP on their character sheet flows back into the runner just as fast.
 
 ## Ending combat
 
-- **End Combat** (**End fight** on the Play screen): syncs every player's HP, conditions, death saves and curses back to their record, then returns you to the encounter sheet. Companion HP and conditions are written back the same way.
+- **End Combat** (**End fight** on the Play screen): syncs every player's HP, conditions, death saves and curses back to their record, then returns you to the encounter sheet. Companion HP and conditions are written back the same way. A test run writes nothing back (see **Test runs** above).
 - **Abandon fight…** (under **More**): ends the fight without writing any of that back. Use it for a test combat or a false start.
 
 Rooms the party walked into during the fight were already marked explored as they went, so ending combat asks nothing about them. It leaves the party standing where the fight left them on the site's explore screen: see [Encounter Map](#encounter-map-battle-map-fog-of-war).

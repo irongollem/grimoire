@@ -579,8 +579,8 @@ type PlayerEncounterStateRow = Database["public"]["Functions"]["get_player_encou
  * only one of them carries is optional. The row's server bookkeeping
  * (`owed_writes`, `pending_reaction`, `xp_awarded_at`) is not read here.
  *
- * - `session_id`: the session this combat ran inside (#758). Null for rows
- *   that predate it, or where the session could not be started.
+ * - `session_id`: the session this combat ran inside (#758). Null for a test
+ *   run (`rules/fight/testRun.ts`), the AI table's fights and older rows.
  * - `active_combatant_instance_id`: player-safe projection only. Null when the
  *   active combatant is hidden.
  * - `location_id`: player-safe projection only: the battle location, since

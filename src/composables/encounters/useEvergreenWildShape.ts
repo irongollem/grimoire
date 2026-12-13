@@ -1,5 +1,6 @@
 import { watch } from "vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useParty, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useRuleset } from "@/composables/rules/useRuleset";
@@ -32,6 +33,7 @@ export function useEvergreenWildShape() {
   const { ruleset } = useRuleset();
   const { mutateAsync: updatePartyMember } = useUpdatePartyMember();
   const toast = useToast();
+  const testRun = useTestRun();
 
   // Instance ids already handled this fight; cleared when the roster is replaced.
   const handled = new Set<string>();
@@ -45,7 +47,8 @@ export function useEvergreenWildShape() {
     const member = party.value?.find((m) => m.id === partyMemberId);
     // Class rows and the features they grant still loading: without them a
     // multiclass druid reads as a non-druid, so wait rather than judge early.
-    if (!member || !classRows.value || !grants.ready.value) return;
+    // A test run gives no use back: the sheet is not written, so there is nothing to tell either.
+    if (testRun.active() || !member || !classRows.value || !grants.ready.value) return;
     const rows = classRows.value.filter((row) => row.party_member_id === partyMemberId);
     const held = grants.grantedFor(member);
     const rules = wildShapeRulesFor(characterScores(member, { worn: wornGearFor(member.id), features: engineFeaturesOf(held) }), wildShapeRowsOf(rows, held), ruleset.value);

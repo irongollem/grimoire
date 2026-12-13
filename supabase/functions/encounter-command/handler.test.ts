@@ -67,6 +67,7 @@ function row(over: Partial<FightRow> = {}): FightRow {
     is_running: false,
     ended_at: null,
     started_at: null,
+    session_id: null,
     pending_reaction: null,
     owed_writes: null,
     ...over,
@@ -263,7 +264,7 @@ function harness(
     },
     async createFight(_encounterId, first) {
       if (h.store.row) return null;
-      h.store.row = { id: "row-new", version: 1, started_at: null, pending_reaction: null, owed_writes: null, ...structuredClone(first) };
+      h.store.row = { id: "row-new", version: 1, started_at: null, session_id: null, pending_reaction: null, owed_writes: null, ...structuredClone(first) };
       h.log.push("create");
       return { id: "row-new", version: 1 };
     },
@@ -7038,5 +7039,112 @@ describe("a DM's ruling for a player's next roll", () => {
     };
     await runBatch(batch("b", free()), h.deps);
     expect(h.nextRollSpends.map((s) => s.memberId)).toEqual(["pm-nessa"]);
+  });
+});
+
+// ── a test run leaves no trace (#1437) ───────────────────────────────────────────────
+// The maintainer's decision: "Just me, a test run" is a rehearsal. Its own row moves; no sheet, companion, explored party, XP,
+// chat line or inventory does. A test run is `started_at` set and `session_id` null (`rules/fight/testRun.ts`).
+describe("a test run leaves no trace", () => {
+  const REHEARSAL = { started_at: "2026-11-15T19:00:00.000Z", session_id: null };
+  /** The AI table's fight: no session either, but begun by `start_combat`, so it has no start time. It writes. */
+  const AI_TABLE = { started_at: null, session_id: null };
+  const SHARED = { started_at: "2026-11-15T19:00:00.000Z", session_id: "sess-1" };
+  type Identity = typeof REHEARSAL | typeof AI_TABLE | typeof SHARED;
+
+  /** Everything the harness saw written outside the fight's own row. */
+  const traces = (h: Harness): string[] =>
+    Object.entries({
+      sheets: h.persisted, companions: h.companions, explore: h.explore.written, xp: h.xpAwards, chat: h.broadcasts, rolls: h.posted,
+      drops: h.drops, gear: h.gearWrites, spends: [...h.spendsApplied], rulings: h.nextRollSpends,
+    }).flatMap(([name, seen]) => (seen.length > 0 ? [name] : []));
+
+  const RULING = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm" as const, reason: "High ground", once_for: "pm-nessa" };
+  const ended = (identity: Identity, over: Partial<FightRow> = {}) =>
+    row({
+      ...identity,
+      combatants_live: [
+        pc("nessa", { faction_id: "players", position: { x: 3, y: 4 } }),
+        combatant("wolf", { type: "player", companion_id: "comp-1", hp: 5, max_hp: 11 }),
+        combatant("g1", { faction_id: "enemy", monster_id: "m-goblin", hp: 0 }),
+      ],
+      ...over,
+    });
+  const endHarness = (identity: Identity, over: Partial<FightRow> = {}) => {
+    const h = harness(ended(identity, over), { xpLevelling: true, sources: { monsters: [GOBLIN], npcs: [], companions: [] } });
+    h.sites = ["site-1"];
+    return h;
+  };
+
+  const scenarios: Array<{ name: string; written: string[]; send: CommandRequest["commands"][number]; make: (identity: Identity) => Harness }> = [
+    {
+      name: "a hit on a character",
+      written: ["sheets"],
+      send: { type: "adjust_hp", instanceId: "nessa", delta: -5 },
+      make: (identity) => harness(row({ ...identity, combatants_live: [pc("nessa", { hp: 20, max_hp: 20 })] })),
+    },
+    {
+      name: "an event's chat message",
+      written: ["chat"],
+      send: { type: "fire_event", eventId: "r1" },
+      make: (identity) => harness(row(identity), { events: [broadcastEvent("r1", { type: "round_start", round: 9 }, "Steel is drawn.")] }),
+    },
+    {
+      name: "an ally's thrown dagger",
+      written: ["rolls", "drops", "gear"],
+      send: tamTurn({ optionId: THROW }),
+      make: (identity) => harness({ ...archerFight(), ...identity }, { sources: SOURCES, players: tamSheets({ gear: [daggers(2)], items: [DAGGER] }), map: mapOf(), dieFaces: [15, 4] }),
+    },
+    {
+      name: "an ally's spell",
+      written: ["rolls", "spends"],
+      send: tamTurn({ optionId: BALL }),
+      make: (identity) => harness({ ...archerFight(), ...identity }, { sources: SOURCES, players: wizardTamSheets(), map: mapOf(), spells: [fireBolt(), fireball()], dieFaces: [2, 1, 1, 1, 1, 1, 1, 1, 1] }),
+    },
+    {
+      name: "a roll that takes a DM's next-roll ruling",
+      written: ["rolls", "rulings"],
+      send: { type: "break_free", instanceId: "nessa", name: "Restrained" },
+      make: (identity) =>
+        harness(row({ ...identity, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, conditions: [{ name: "Restrained", source: { id: "mage", spell: "Black Tentacles" }, breakFree: { abilities: ["str", "dex"], dc: 14 } }] })] }), {
+          players: { ...NESSA_IN_PLATE, members: NESSA_IN_PLATE.members.map((m) => ({ ...m, rule_effects: [RULING] as unknown as typeof m.rule_effects })) },
+          dieFaces: [2, 5],
+        }),
+    },
+    { name: "End combat", written: ["sheets", "companions", "explore", "xp"], send: { type: "end_combat", siteId: "site-1" }, make: (identity) => endHarness(identity) },
+    { name: "a retried End combat", written: ["sheets", "companions", "explore", "xp"], send: { type: "end_combat", siteId: "site-1" }, make: (identity) => endHarness(identity, { ended_at: "2026-11-15T19:30:00.000Z", applied_command_ids: ["t1"] }) },
+    { name: "Abandon", written: ["sheets"], send: { type: "abandon" }, make: (identity) => endHarness(identity) },
+    { name: "a retried Abandon", written: ["sheets"], send: { type: "abandon" }, make: (identity) => endHarness(identity, { ended_at: "2026-11-15T19:30:00.000Z", applied_command_ids: ["t1"] }) },
+    {
+      name: "a sheet write an earlier answer still owes",
+      written: ["spends"],
+      send: { type: "sync_party" },
+      make: (identity) =>
+        harness(row({ ...identity, owed_writes: { batchId: "old", spends: [{ memberId: "pm-tam", slots: [{ level: 3, pool: "spellcasting", count: 1 }], resources: [], innate: [] }] } }), { players: wizardTamSheets() }),
+    },
+  ];
+
+  it.each(scenarios)("$name writes nothing outside a test run's own row", async ({ make, send }) => {
+    const h = make(REHEARSAL);
+    const result = await runBatch(batch("t1", send), h.deps);
+    expect(result.effectFailures).toEqual([]);
+    expect(traces(h)).toEqual([]);
+  });
+
+  // The other side of the gate: the same batch on a fight that is no test run lands everywhere it should. Bug caught: "no
+  // session" alone taken for a test run, which would stop the AI table's fights writing the player's own sheet.
+  it.each(scenarios)("$name still writes for the AI table's fight and for a shared one", async ({ make, send, written }) => {
+    for (const identity of [AI_TABLE, SHARED]) {
+      const h = make(identity);
+      await runBatch(batch("t1", send), h.deps);
+      expect(traces(h)).toEqual(written);
+    }
+  });
+
+  // The fight itself is played as usual: the damage is saved on its row.
+  it("saves the fight itself in a test run", async () => {
+    const h = harness(row({ ...REHEARSAL, combatants_live: [pc("nessa", { hp: 20, max_hp: 20 })] }));
+    await runBatch(batch("t1", { type: "adjust_hp", instanceId: "nessa", delta: -5 }), h.deps);
+    expect(hpOf(stored(h), "nessa")).toBe(15);
   });
 });
