@@ -18,7 +18,6 @@ vi.mock("@/composables/sessions/useSessionActions", () => ({
 }));
 vi.mock("@/composables/sessions/useSessionFacts", () => ({ useUnsortedCount: () => ({ data: ref(0) }) }));
 vi.mock("@/composables/notes/useNotes", () => ({
-  useSessionNoteLinks: () => ({ data: ref([]) }),
   useSessionRecap: () => ({ data: ref(null) }),
 }));
 vi.mock("@/composables/calendar/useLocalToday", () => ({ useLocalToday: () => ref("2026-12-10") }));
@@ -29,7 +28,7 @@ const row = (id: string, patch: Partial<CampaignSession> = {}) =>
   ({
     id, number: null, title: null, played_on: null, started_at: null, ended_at: null, scheduled_on: null,
     scheduled_time: null, duration_minutes: null, schedule_status: null, replaces_date: null, min_attendance: null,
-    schedule_note: null, ...patch,
+    schedule_note: null, recap_note_id: null, ...patch,
   }) as CampaignSession;
 
 const mountWidget = () =>

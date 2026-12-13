@@ -2,7 +2,6 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import type { CampaignSession } from "@/types/session.types";
-import type { Note } from "@/types/notes.types";
 
 function logged(id: string, playedOn: string, over: Partial<CampaignSession> = {}): CampaignSession {
   return {
@@ -12,14 +11,12 @@ function logged(id: string, playedOn: string, over: Partial<CampaignSession> = {
 }
 
 const log = ref<CampaignSession[]>([]);
-const notes = ref<Pick<Note, "id" | "session_id">[]>([]);
 const createSession = vi.fn();
 
 vi.mock("@/composables/sessions/useCampaignSessions", () => ({
   useCampaignSessions: () => ({ data: log }),
   useCreatePastSession: () => ({ mutateAsync: createSession, isPending: ref(false) }),
 }));
-vi.mock("@/composables/notes/useNotes", () => ({ useNotes: () => ({ data: notes }) }));
 
 import NoteSessionPicker from "./NoteSessionPicker.vue";
 import { NO_PLAN } from "@/test/sessionPlan";
@@ -50,18 +47,17 @@ beforeEach(() => {
     logged("a", "2026-09-20", { number: 12, title: "Mere" }),
     logged("b", "2026-09-27", { number: 13, title: "Bells of Daggerford" }),
   ];
-  notes.value = [{ id: "n1", session_id: "b" }];
 });
 
 describe("NoteSessionPicker", () => {
-  it("lists sessions without a note first and says what each one has", async () => {
+  // Bug caught: the list marked or reordered a session by whether it has a note, which no longer limits the pick.
+  it("lists every session newest first, whatever has been written for it", async () => {
+    log.value = [log.value[0]!, { ...log.value[1]!, recap_note_id: "n1" }];
     const { wrapper } = mountPicker();
     await openList(wrapper);
     const list = rows();
-    expect(list[0]).toContain("Session 12 · Mere");
-    expect(list[0]).toContain("no notes yet");
-    expect(list[1]).toContain("Session 13 · Bells of Daggerford");
-    expect(list[1]).toContain("has a note");
+    expect(list[0]).toContain("Session 13 · Bells of Daggerford");
+    expect(list[1]).toContain("Session 12 · Mere");
     expect(list[2]).toContain("+ A session that is not in the log yet");
     wrapper.unmount();
   });
@@ -71,7 +67,7 @@ describe("NoteSessionPicker", () => {
     await openList(wrapper);
     document.body.querySelectorAll("ul li")[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     await flushPromises();
-    expect(onUpdate).toHaveBeenCalledWith("a");
+    expect(onUpdate).toHaveBeenCalledWith("b");
     wrapper.unmount();
   });
 

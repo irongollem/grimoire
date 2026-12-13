@@ -166,7 +166,9 @@ import { useEntityMentionItems } from "@/composables/notes/useEntityMentionItems
 import { provideNoteSurface } from "@/composables/notes/useNoteSurface";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import type { AskRecordRef } from "@edge-shared/agent/askContract";
-import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useAllCampaignSessions, useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useClaimRecapNote } from "@/composables/sessions/useRecapNote";
+import { useToast } from "@/composables/useToast";
 import { noteHomeRoute } from "@/lib/notes/noteSessions";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
 import { useNoteCalendarSync } from "@/composables/notes/useNoteCalendarSync";
@@ -404,8 +406,24 @@ function onEventCreated(event: CalendarEvent) {
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
 const { data: sessions } = useCampaignSessions();
-// The session log is newest first, so `find` above takes the most recent holder of a number.
 const linkedSession = useNoteSession(() => draft.sessionId);
+// Every row, planned ones included: which note is a session's recap decides where this editor leaves to.
+const { data: sessionRows } = useAllCampaignSessions();
+const claimRecap = useClaimRecapNote();
+const toast = useToast();
+// "Write the notes" and its siblings (`sessionNoteRoute`): the first save names the note as the session's recap.
+const writingRecap = queryString("recap") === "1";
+
+/** True when the new note now stands as its session's recap. A refused claim leaves the note saved and says so. */
+async function claimAsRecap(noteId: string): Promise<boolean> {
+  if (!writingRecap || draft.sessionId === null) return false;
+  try {
+    return (await claimRecap(draft.sessionId, noteId)) === noteId;
+  } catch (cause) {
+    toast.error(toast.fromError(cause));
+    return false;
+  }
+}
 
 const { mutateAsync: create } = useCreateNote();
 const { mutateAsync: update } = useUpdateNote();
@@ -516,9 +534,10 @@ async function save() {
           { entity_type: "note", entity_id: props.note.id },
         );
       allowLeave();
-      router.push(noteHomeRoute(draft.sessionId));
+      router.push(noteHomeRoute(props.note.id, draft.sessionId, sessionRows.value));
     } else {
       const created = await create(buildPayload(draft));
+      const isRecap = await claimAsRecap(created.id);
       await syncSessionCalendarEvent(calendarSyncInput(created.id));
       if (nowShared && activeCampaignId.value)
         void sendCampaignAnnouncement(
@@ -527,8 +546,8 @@ async function save() {
           { entity_type: "note", entity_id: created.id },
         );
       allowLeave();
-      // A session note is read on its session's page; a loose one opens in view mode.
-      router.replace(draft.sessionId === null ? `/notes/${created.id}` : noteHomeRoute(draft.sessionId));
+      // A recap is read on its session's page; any other new note opens in view mode.
+      router.replace(isRecap ? `/sessions/${draft.sessionId}` : `/notes/${created.id}`);
     }
   } catch (e: unknown) {
     if (isQuotaExceeded(e)) { showPaywall.value = true; return; }
@@ -544,12 +563,14 @@ async function remove() {
   if (!(await confirm(`Delete "${props.note.title}"? This cannot be undone.`)))
     return;
   deleting.value = true;
+  // Asked before the delete, which clears the session's pointer.
+  const home = noteHomeRoute(props.note.id, props.note.session_id, sessionRows.value);
   try {
     if (props.note.linked_calendar_event_id)
       await deleteCalEvent(props.note.linked_calendar_event_id);
     await del(props.note.id);
     allowLeave();
-    router.push(noteHomeRoute(props.note.session_id));
+    router.push(home);
   } catch {
     // failure is surfaced to the user by the mutation's onError toast
   } finally {

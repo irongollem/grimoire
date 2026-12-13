@@ -560,6 +560,18 @@ describe("executeImport session log", () => {
     expect(answer.session_id).toBe(session.id);
   });
 
+  // Bug caught (#1437): the restored session left without its recap, or pointing at the old campaign's note id.
+  it("points the restored session at the restored copy of its recap", async () => {
+    const backup = backupWith({
+      campaign_sessions: [{ id: "s-1", campaign_id: "old-camp", user_id: "x", number: 3, started_at: null, ended_at: null, recap_note_id: "note-1" }],
+      notes: [{ id: "note-1", session_id: "s-1" }],
+    });
+    await executeImport(backup, "Restored");
+    const note = inserted.find((i) => i.table === "notes")!.rows[0];
+    expect(note.id).not.toBe("note-1");
+    expect(fake.rows("campaign_sessions")[0].recap_note_id).toBe(note.id);
+  });
+
   it("restores an older file's plans as sessions and never writes session_proposals", async () => {
     // Fails if the restore still inserts into the dropped table, or an old file's future plan never becomes a planned session.
     const future = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);

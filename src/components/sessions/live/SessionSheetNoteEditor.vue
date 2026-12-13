@@ -16,7 +16,7 @@
  * Creates on their way, by session. Outlives the editor: closing and reopening the sheet while the first save is in
  * flight must find that note, not make a second.
  */
-const creating = new Map<string, Promise<Note>>();
+const creating = new Map<string, Promise<unknown>>();
 </script>
 
 <script setup lang="ts">
@@ -24,9 +24,11 @@ import { reactive, ref, watch } from "vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import { isBlankNote } from "@/composables/notes/useMyEntityNote";
-import { fetchSessionNote, useCreateNote, useUpdateNote } from "@/composables/notes/useNotes";
+import { useUpdateNote } from "@/composables/notes/useNotes";
+import { useStartRecapNote } from "@/composables/sessions/useRecapNote";
 import { useAutosave } from "@/composables/useAutosave";
-import { appendDocument, newSessionNote } from "@/lib/sessions/sessionNoteDraft";
+import { fetchRecapNote } from "@/lib/sessions/recapNote";
+import { appendDocument } from "@/lib/sessions/sessionNoteDraft";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 
@@ -47,7 +49,7 @@ interface Draft {
   noteId: string | null;
 }
 
-const createMut = useCreateNote();
+const startRecap = useStartRecapNote();
 const updateMut = useUpdateNote();
 
 const fromRow = (row: Note | null): Draft => ({ content: row?.content ?? null, noteId: row?.id ?? null });
@@ -82,17 +84,22 @@ async function save(snapshot: Draft) {
       draft.noteId = null;
     }
   }
-  const existing = (await creating.get(session.id)?.catch(() => null)) ?? (await fetchSessionNote(session.id));
+  // A create still on its way (from an editor closed a moment ago) is waited for, then found by the session.
+  await creating.get(session.id)?.catch(() => null);
+  const existing = await fetchRecapNote(session.id);
   if (existing) {
     // The watcher may have joined it while we were asking.
     if (!draft.noteId) joinTo(existing);
     await updateMut.mutateAsync({ id: draft.noteId ?? existing.id, update: { content: draft.content ?? "" } });
     return;
   }
-  const request = createMut.mutateAsync(newSessionNote(session, draft.content ?? ""));
+  const request = startRecap(session, () => draft.content ?? "");
   creating.set(session.id, request);
   try {
-    draft.noteId = (await request).id;
+    const started = await request;
+    // Another note was named first and these words went to its end: the box shows that note now.
+    if (started.winner) joinTo(started.winner);
+    else draft.noteId = started.id;
   } finally {
     creating.delete(session.id);
   }

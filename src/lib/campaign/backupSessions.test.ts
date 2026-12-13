@@ -18,6 +18,37 @@ describe("restoreSessions", () => {
     expect(notes.map((n) => n.session_id)).toEqual(["s-new", null]);
   });
 
+  // Bug caught: the session inserted still pointing at a note that does not exist yet, or at the old campaign's note.
+  it("takes the recap off the session row and hands it back to be set, keeping the one the file names", () => {
+    const { sessions, recaps } = restoreSessions(
+      {
+        campaign_sessions: [{ id: "s-old", recap_note_id: "late" }],
+        notes: [
+          { id: "early", session_id: "s-old", created_at: "2026-10-01T00:00:00Z" },
+          { id: "late", session_id: "s-old", created_at: "2026-10-09T00:00:00Z" },
+        ],
+      },
+      idMap, "camp", "me", TODAY,
+    );
+    expect(sessions[0]).not.toHaveProperty("recap_note_id");
+    expect(recaps).toEqual([{ sessionId: "s-new", noteId: "late" }]);
+  });
+
+  // Bug caught: a file from before the pointer restored with every chronicle entry gone.
+  it("names the earliest note of each session when the file predates the pointer", () => {
+    const { recaps } = restoreSessions(
+      {
+        campaign_sessions: [{ id: "s-old" }],
+        notes: [
+          { id: "late", session_id: "s-old", created_at: "2026-10-09T00:00:00Z" },
+          { id: "early", session_id: "s-old", created_at: "2026-10-01T00:00:00Z" },
+        ],
+      },
+      idMap, "camp", "me", TODAY,
+    );
+    expect(recaps).toEqual([{ sessionId: "s-new", noteId: "early" }]);
+  });
+
   it("drops the category an older backup carries, since a note has no such column now", () => {
     // Fails if the restore inserts `category`, which the database rejects once the column is gone.
     const { notes } = restoreSessions({ notes: [{ id: "n", category: "lore", title: "x" }] }, new Map(), "camp", "me", TODAY);

@@ -36,7 +36,7 @@
 
       <ul v-if="gaps.length > 0 || (unsorted ?? 0) > 0" class="space-y-1.5 px-4 py-3">
         <li v-for="gap in gaps" :key="gap.id" class="flex items-baseline justify-between gap-2 text-body">
-          <span class="min-w-0 truncate"><span class="text-tone-caution">◆</span> {{ sessionShortLabel(gap) }} has no notes yet</span>
+          <span class="min-w-0 truncate"><span class="text-tone-caution">◆</span> {{ sessionShortLabel(gap) }} has no recap yet</span>
           <AppButton :to="sessionNoteRoute(gap.id)" variant="link" size="inline-xs" label="Write" />
         </li>
         <li v-if="(unsorted ?? 0) > 0" class="flex items-baseline justify-between gap-2 text-body">
@@ -69,7 +69,7 @@ import { useAllCampaignSessions, useCampaignSessions } from "@/composables/sessi
 import { useUnsortedCount } from "@/composables/sessions/useSessionFacts";
 import { useSessionCadence } from "@/composables/sessions/useSessionSchedule";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
-import { useSessionNoteLinks, useSessionRecap } from "@/composables/notes/useNotes";
+import { useSessionRecap } from "@/composables/notes/useNotes";
 import { pickNextSession, sessionTimeRange } from "@/lib/sessions/sessionSchedule";
 import { pickStartTarget } from "@/lib/sessions/startTarget";
 import { sessionLabel, sessionShortLabel } from "@/lib/sessions/sessionLabel";
@@ -95,7 +95,6 @@ import { extractTiptapText } from "@/lib/utils";
  * no notes. The quick line beneath adds to the running session's note.
  */
 const { data: log } = useCampaignSessions();
-const { data: noteLinks } = useSessionNoteLinks();
 const { data: allRows } = useAllCampaignSessions();
 const { data: cadence } = useSessionCadence();
 const { data: unsorted } = useUnsortedCount();
@@ -110,8 +109,7 @@ const last = computed(() => lastPlayedSession(log.value ?? []));
 const target = computed(() => quickNoteTarget(log.value ?? []));
 const next = computed(() => pickNextSession(cadence.value, allRows.value ?? [], today.value));
 
-const noted = computed(() => new Set((noteLinks.value ?? []).flatMap((n) => (n.session_id ? [n.session_id] : []))));
-const gaps = computed(() => sessionsWithoutNotes(log.value ?? [], noted.value).slice(0, 2));
+const gaps = computed(() => sessionsWithoutNotes(log.value ?? []).slice(0, 2));
 
 const elapsed = computed(() => formatSessionElapsed(running.value?.started_at ?? null, now.value.getTime()));
 // Says what the dialog will default to: continuing tonight's session after a
@@ -137,7 +135,7 @@ const nextWhen = computed(() => {
 });
 
 // Only the last session's recap is read, not every note's prose.
-const { data: recapNote } = useSessionRecap(computed(() => last.value?.id));
+const { data: recapNote } = useSessionRecap(computed(() => last.value?.recap_note_id));
 const lastRecap = computed(() => (recapNote.value ? extractTiptapText(recapNote.value.content, 220) : ""));
 
 async function confirmStart(options: StartSessionOptions) {

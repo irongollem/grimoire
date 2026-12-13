@@ -41,7 +41,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   campaign_people_places: "campaign_id created_at id location_id people_id updated_at user_id",
   campaign_peoples: "body campaign_id created_at id library_monster_id library_species_id monster_id name percent sort_order species_id updated_at user_id",
   campaign_rules: "campaign_id config enabled rule_key updated_at",
-  campaign_sessions: "campaign_id created_at duration_minutes ended_at id min_attendance number played_on replaces_date schedule_note schedule_status scheduled_on scheduled_time started_at title updated_at user_id",
+  campaign_sessions: "campaign_id created_at duration_minutes ended_at id min_attendance number played_on recap_note_id replaces_date schedule_note schedule_status scheduled_on scheduled_time started_at title updated_at user_id",
   campaign_species: "activity campaign_id clade_id created_at description id kingdom lives_as name scientific_name seasons sort_order updated_at user_id",
   campaign_species_forms: "campaign_id created_at domesticated id label library_monster_id monster_id species_id stage_order updated_at user_id",
   campaign_species_links: "campaign_id created_at from_form_id from_species_id habitat_id id kind note to_form_id to_species_id updated_at user_id",

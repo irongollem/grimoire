@@ -22,6 +22,7 @@ CREATE TABLE public.campaign_sessions (
     replaces_date date,
     min_attendance integer,
     schedule_note text,
+    recap_note_id uuid,
     CONSTRAINT campaign_sessions_duration_minutes_check CHECK (((duration_minutes IS NULL) OR (duration_minutes > 0))),
     CONSTRAINT campaign_sessions_end_after_start CHECK (((ended_at IS NULL) OR ((started_at IS NOT NULL) AND (ended_at >= started_at)))),
     CONSTRAINT campaign_sessions_min_attendance_check CHECK (((min_attendance IS NULL) OR (min_attendance >= 1))),
@@ -54,6 +55,11 @@ CREATE UNIQUE INDEX campaign_sessions_one_open ON public.campaign_sessions USING
 CREATE UNIQUE INDEX campaign_sessions_one_per_regular_evening ON public.campaign_sessions USING btree (campaign_id, replaces_date) WHERE (replaces_date IS NOT NULL);
 
 --
+-- Name: campaign_sessions_recap_note_id_key; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX campaign_sessions_recap_note_id_key ON public.campaign_sessions USING btree (recap_note_id) WHERE (recap_note_id IS NOT NULL);
+
+--
 -- Name: campaign_sessions_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX campaign_sessions_user_id_idx ON public.campaign_sessions USING btree (user_id);
@@ -63,6 +69,12 @@ CREATE INDEX campaign_sessions_user_id_idx ON public.campaign_sessions USING btr
 --
 ALTER TABLE ONLY public.campaign_sessions
     ADD CONSTRAINT campaign_sessions_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
+
+--
+-- Name: campaign_sessions campaign_sessions_recap_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaign_sessions
+    ADD CONSTRAINT campaign_sessions_recap_note_id_fkey FOREIGN KEY (recap_note_id) REFERENCES public.notes(id) ON DELETE SET NULL;
 
 --
 -- Name: campaign_sessions campaign_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -111,6 +123,11 @@ CREATE TRIGGER campaign_sessions_signal_update AFTER UPDATE ON public.campaign_s
 CREATE TRIGGER campaign_sessions_updated_at BEFORE UPDATE ON public.campaign_sessions FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: campaign_sessions zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF recap_note_id, campaign_id ON public.campaign_sessions FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('recap_note_id', 'notes', 'owned');
+
+--
 -- Name: campaign_sessions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.campaign_sessions ENABLE ROW LEVEL SECURITY;
@@ -134,6 +151,11 @@ CREATE POLICY campaign_sessions_select ON public.campaign_sessions FOR SELECT US
 -- Name: campaign_sessions campaign_sessions_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY campaign_sessions_update ON public.campaign_sessions FOR UPDATE USING (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN campaign_sessions.recap_note_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.recap_note_id IS 'The session''s own note: its recap and chronicle entry. notes.session_id only says a note was written during a session.';
 
 --
 -- Name: COLUMN campaign_sessions.replaces_date; Type: COMMENT; Schema: public; Owner: -

@@ -21,6 +21,28 @@ export interface RestoredSessions {
   availability: Row[];
   /** The table's rhythm with the regular evenings the plans cancelled. */
   cadences: Row[];
+  /** Each session's recap note, set once both rows exist: a session is inserted before its notes. Old ids for notes. */
+  recaps: { sessionId: string; noteId: string }[];
+}
+
+/**
+ * Which note each session's recap was, by backup ids. A file from before `recap_note_id` (#1437) has the column on no
+ * session: the earliest note written for each is taken, as the migration did for live data.
+ */
+function recapsByBackupSession(backup: SessionSource): Map<string, string> {
+  const rows = backup.campaign_sessions ?? [];
+  const noteIds = new Set(backup.notes.map((n) => n.id as string));
+  if (rows.some((s) => "recap_note_id" in s)) {
+    return new Map(rows.flatMap((s) => (noteIds.has(s.recap_note_id) ? [[s.id as string, s.recap_note_id as string] as const] : [])));
+  }
+  const earliest = [...backup.notes].sort(
+    (a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)),
+  );
+  const out = new Map<string, string>();
+  for (const note of earliest) {
+    if (note.session_id && !out.has(note.session_id)) out.set(note.session_id, note.id);
+  }
+  return out;
 }
 
 /** The calendar day a legacy numbered note recorded: its real date, else the day it was written. */
@@ -48,7 +70,7 @@ export function restoreSessions(
   today: string,
 ): RestoredSessions {
   const folded = foldProposals(backup, idMap, today);
-  const sessions: Row[] = (backup.campaign_sessions ?? []).map((s) => {
+  const sessions: Row[] = (backup.campaign_sessions ?? []).map(({ recap_note_id: _recap, ...s }) => {
     const folding = folded.plans.get(s.id as string);
     const own = typeof s.title === "string" ? s.title.trim() : "";
     return {
@@ -64,6 +86,11 @@ export function restoreSessions(
   });
   for (const planned of folded.planned) sessions.push({ ...planned, campaign_id: newCampaignId, user_id: userId });
 
+  const recaps = [...recapsByBackupSession(backup)].map(([sessionId, noteId]) => ({
+    sessionId: r(sessionId, idMap) as string,
+    noteId,
+  }));
+
   // `category` is dropped: notes no longer have one (a backup from before #1226 still carries it).
   const notes = backup.notes.map(({ session_num: legacyNumber, category: legacyCategory, ...note }) => {
     if (note.session_id) return { ...note, session_id: r(note.session_id, idMap) };
@@ -78,6 +105,7 @@ export function restoreSessions(
         title: title || null,
         played_on: legacyPlayedOn(note),
       });
+      recaps.push({ sessionId: id, noteId: note.id });
       return { ...note, session_id: id };
     }
     return { ...note, session_id: null };
@@ -93,7 +121,7 @@ export function restoreSessions(
     skipped_dates: skippedDates(sc.skipped_dates, folded.skipped),
   }));
 
-  return { sessions, notes, availability, cadences };
+  return { sessions, notes, availability, cadences, recaps };
 }
 
 type Plan = Record<string, unknown>;

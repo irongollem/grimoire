@@ -78,6 +78,7 @@ import AudienceValueRevealControl from "@/components/common/reveal/AudienceValue
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import type { Note } from "@/types/notes.types";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
+import { useAllCampaignSessions } from "@/composables/sessions/useCampaignSessions";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 
 // The AI table and what hangs off it is released to chosen accounts only (`useTableAccess`).
@@ -86,6 +87,7 @@ const { open: tableOpen } = useTableAccess();
 const props = defineProps<{ note: Note }>();
 
 const session = useNoteSession(() => props.note.session_id);
+const { data: sessionRows } = useAllCampaignSessions();
 const route = useRoute();
 const router = useRouter();
 const { confirm } = useConfirm();
@@ -112,7 +114,7 @@ async function handleDelete() {
     confirmLabel: "Delete",
   });
   if (!ok) return;
-  router.push(noteHomeRoute(props.note.session_id));
+  router.push(noteHomeRoute(props.note.id, props.note.session_id, sessionRows.value));
   await deleteMut.mutateAsync(props.note.id);
 }
 </script>

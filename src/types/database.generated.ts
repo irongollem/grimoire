@@ -1968,6 +1968,7 @@ export type Database = {
           min_attendance: number | null
           number: number | null
           played_on: string | null
+          recap_note_id: string | null
           replaces_date: string | null
           schedule_note: string | null
           schedule_status: string | null
@@ -1987,6 +1988,7 @@ export type Database = {
           min_attendance?: number | null
           number?: number | null
           played_on?: string | null
+          recap_note_id?: string | null
           replaces_date?: string | null
           schedule_note?: string | null
           schedule_status?: string | null
@@ -2006,6 +2008,7 @@ export type Database = {
           min_attendance?: number | null
           number?: number | null
           played_on?: string | null
+          recap_note_id?: string | null
           replaces_date?: string | null
           schedule_note?: string | null
           schedule_status?: string | null
@@ -2022,6 +2025,13 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_sessions_recap_note_id_fkey"
+            columns: ["recap_note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
             referencedColumns: ["id"]
           },
         ]
@@ -18107,6 +18117,7 @@ export type Database = {
           min_attendance: number | null
           number: number | null
           played_on: string | null
+          recap_note_id: string | null
           replaces_date: string | null
           schedule_note: string | null
           schedule_status: string | null
@@ -18377,6 +18388,7 @@ export type Database = {
           min_attendance: number | null
           number: number | null
           played_on: string | null
+          recap_note_id: string | null
           replaces_date: string | null
           schedule_note: string | null
           schedule_status: string | null
@@ -18639,6 +18651,7 @@ export type Database = {
           min_attendance: number | null
           number: number | null
           played_on: string | null
+          recap_note_id: string | null
           replaces_date: string | null
           schedule_note: string | null
           schedule_status: string | null

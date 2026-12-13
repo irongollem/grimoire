@@ -18,6 +18,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import SessionSheetNoteEditor from "@/components/sessions/live/SessionSheetNoteEditor.vue";
 import { useNotes } from "@/composables/notes/useNotes";
+import { useAllCampaignSessions } from "@/composables/sessions/useCampaignSessions";
 import { isEditorDocument } from "@/lib/sessions/sessionNoteDraft";
 import type { CampaignSession } from "@/types/session.types";
 
@@ -25,7 +26,13 @@ const { session } = defineProps<{ session: CampaignSession }>();
 
 const route = useRoute();
 const { data: notes, isError } = useNotes();
-const note = computed(() => (notes.value ?? []).find((n) => n.session_id === session.id) ?? null);
+const { data: rows } = useAllCampaignSessions();
+// The live session's own copy of the row can trail the log by a ring; the log is what a claim refreshes.
+const recapId = computed(() => {
+  const row = rows.value?.find((r) => r.id === session.id);
+  return row ? row.recap_note_id : session.recap_note_id;
+});
+const note = computed(() => (notes.value ?? []).find((n) => n.id === recapId.value) ?? null);
 const legacy = computed(() => note.value !== null && !isEditorDocument(note.value.content));
 // Two autosaving editors on one note would overwrite each other.
 const openInEditor = computed(

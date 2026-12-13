@@ -106,12 +106,10 @@ describe("sessionsWithoutNotes", () => {
     session({ id: "old", played_on: "2026-08-01" }),
     session({ id: "mid", started_at: "2026-09-01T19:00:00Z", ended_at: "2026-09-01T22:00:00Z" }),
     session({ id: "live", started_at: "2026-10-06T19:00:00Z" }),
+    session({ id: "written", played_on: "2026-07-01", recap_note_id: "n1" }),
   ];
-  it("lists unnoted played sessions oldest first and skips the running one", () => {
-    expect(sessionsWithoutNotes(log, new Set()).map((s) => s.id)).toEqual(["old", "mid", "new"]);
-  });
-  it("drops sessions that have a note", () => {
-    expect(sessionsWithoutNotes(log, new Set(["old"])).map((s) => s.id)).toEqual(["mid", "new"]);
+  it("lists played sessions with no recap, oldest first, and skips the running one", () => {
+    expect(sessionsWithoutNotes(log).map((s) => s.id)).toEqual(["old", "mid", "new"]);
   });
 });
 

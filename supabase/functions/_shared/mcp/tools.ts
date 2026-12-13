@@ -1000,6 +1000,24 @@ interface CreateStep {
 }
 
 const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
+  // "Write up session 5" from an outside assistant is that session's recap when it has none (#1437). One already
+  // named stands, and the new note is merely written during the session.
+  note_recap: {
+    async prepare(ctx, fields) {
+      return {
+        columns: fields,
+        async after(row) {
+          if (typeof row.session_id !== "string") return;
+          const { error } = await ctx.supabase
+            .from("campaign_sessions")
+            .update({ recap_note_id: row.id })
+            .eq("id", row.session_id)
+            .is("recap_note_id", null);
+          if (error) throw new Error(error.message);
+        },
+      };
+    },
+  },
   // A memory left without a session belongs to the one running now, if any.
   // The table has no stamp trigger, because there a null is the DM's own
   // "outside any session" choice (migration 20261012105632); here the caller

@@ -183,7 +183,7 @@ const ENTITIES: Record<EntityKind, EntityConfig> = {
   },
   note: {
     table: "notes",
-    select: "id, user_id, campaign_id, updated_at, title, tags, content, session:campaign_sessions(number)",
+    select: "id, user_id, campaign_id, updated_at, title, tags, content, session:campaign_sessions!notes_session_id_fkey(number)",
     sideTable: "note_embeddings",
     idColumn: "note_id",
     build: (row) =>

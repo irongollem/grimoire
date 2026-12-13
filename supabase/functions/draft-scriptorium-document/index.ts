@@ -77,7 +77,7 @@ const NPC_COLUMNS =
   "id, name, race, occupation, appearance, personality, backstory, audience, audience_members, player_visible_fields, disguise_name, disguise_portrait_url, is_revealed, location_id";
 const FACTION_COLUMNS = "id, name, faction_type, alignment, description, audience, audience_members";
 const LOCATION_COLUMNS = "id, name, location_type, description, is_description_shared, audience, audience_members, parent_id";
-const NOTE_COLUMNS = "id, title, content, session_id, session_real_date, audience, audience_members, session:campaign_sessions(number)";
+const NOTE_COLUMNS = "id, title, content, session_id, session_real_date, audience, audience_members, session:campaign_sessions!notes_session_id_fkey(number)";
 
 class DraftError extends Error {
   constructor(public status: number, message: string) {
@@ -231,7 +231,7 @@ async function gatherContext(req: DraftRequest): Promise<string> {
     return assembleContext([buildFactionBlock(faction as DraftFaction, members, holdings, relations, audience)]);
   }
 
-  // session: the subject is a note linked to a session (its chronicle entry), siblings are the notes linked to the same session.
+  // session: the subject is a note written during a session (the picker offers recaps), siblings are the other notes of that session.
   // overrideTypes: without generated types supabase-js reads the many-to-one
   // `session` embed as an array; PostgREST returns one object (or null).
   const { data: note, error: noteErr } = await admin.from("notes").select(NOTE_COLUMNS)

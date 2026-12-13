@@ -11,6 +11,7 @@ vi.mock("@/composables/notes/useNotes", () => ({
   useDeleteNote: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/composables/notes/useNoteSession", () => ({ useNoteSession: () => ({ value: null }) }));
+vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useAllCampaignSessions: () => ({ data: { value: [] } }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/campaign/useTableAccess", () => ({ useTableAccess: () => ({ open: { value: false } }) }));
 

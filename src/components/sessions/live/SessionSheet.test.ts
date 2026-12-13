@@ -67,7 +67,7 @@ describe("End session with recap", () => {
     h.flush.mockResolvedValue({ saved: true, noteId: null });
     h.endSession.mockResolvedValue(true);
     await endWithRecap();
-    expect(h.push).toHaveBeenCalledWith({ path: "/notes/new", query: { session: "s1", chronicler: "1" } });
+    expect(h.push).toHaveBeenCalledWith({ path: "/notes/new", query: { session: "s1", recap: "1", chronicler: "1" } });
   });
 
   it("keeps the session running and says why when the note cannot be saved", async () => {

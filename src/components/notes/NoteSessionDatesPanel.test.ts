@@ -38,8 +38,8 @@ function logged(id: string, playedOn: string, over: Partial<CampaignSession> = {
 
 const LOG = [
   // Numbered out of order on purpose: the number is a label, the date is the order.
-  logged("s-old", "2026-01-01", { number: 9 }),
-  logged("s-new", "2026-02-01", { number: 2 }),
+  logged("s-old", "2026-01-01", { number: 9, recap_note_id: "n1" }),
+  logged("s-new", "2026-02-01", { number: 2, recap_note_id: "n2" }),
 ];
 
 const EMPTY: NoteSessionDates = {
@@ -153,7 +153,7 @@ describe("NoteSessionDatesPanel — prefill from the last session", () => {
 
   it("falls back to the start month for a field the last session's end date left blank", async () => {
     const { model } = mountPanel(EMPTY);
-    allNotes.value = [sessionNote({ id: "n3", session_id: "s-new", session_start_year: 1490, session_start_month: 5, session_start_day: 3, session_end_year: 1490 })];
+    allNotes.value = [sessionNote({ id: "n2", session_id: "s-new", session_start_year: 1490, session_start_month: 5, session_start_day: 3, session_end_year: 1490 })];
     await nextTick();
     expect([model.value.startYear, model.value.startMonth, model.value.startDay]).toEqual([1490, 5, 3]);
   });

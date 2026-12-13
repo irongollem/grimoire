@@ -78,6 +78,8 @@ begin
      set number     = coalesce(v_keep.number, v_absorb.number),
          title      = coalesce(nullif(btrim(v_keep.title), ''), nullif(btrim(v_absorb.title), '')),
          played_on  = coalesce(v_keep.played_on, v_absorb.played_on),
+         -- The kept session's recap stands; the absorbed one fills a gap. The other stays linked by session_id.
+         recap_note_id = coalesce(v_keep.recap_note_id, v_absorb.recap_note_id),
          started_at = case
                         when v_keep.started_at is null then v_absorb.started_at
                         when v_absorb.started_at is null then v_keep.started_at

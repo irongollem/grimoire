@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chronicleNotes, listedNotes, noteHomeRoute, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
+import { chronicleNotes, noteHomeRoute, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 import { NO_PLAN } from "@/test/sessionPlan";
@@ -35,42 +35,31 @@ describe("pickerName", () => {
 describe("sessionPickerOptions", () => {
   const log = [
     row("old", "2026-01-01", { number: 1 }),
-    row("mid", "2026-02-01", { number: 2 }),
-    row("new", "2026-03-01", { number: 3 }),
+    row("new", "2026-03-01", { number: 3, recap_note_id: "n1" }),
     row("live", "2026-04-01", { number: 4, started_at: "2026-04-01T18:00:00Z" }),
   ];
-  const notes = [
-    { id: "n1", session_id: "mid" },
-  ];
 
-  it("puts sessions without a note first, newest first, then those with one", () => {
-    const options = sessionPickerOptions(log, notes, null);
-    expect(options.map((o) => [o.id, o.state])).toEqual([
-      ["live", "running"], ["new", "no-note"], ["old", "no-note"], ["mid", "has-note"],
-    ]);
-  });
-
-  it("does not count the note being edited as having taken its own session", () => {
-    const options = sessionPickerOptions(log, notes, "n1");
-    expect(options.find((o) => o.id === "mid")?.state).toBe("no-note");
+  // Bug caught: a session that already has a recap pushed below the others, or left out.
+  it("offers every session, newest first, and says which is running", () => {
+    expect(sessionPickerOptions(log).map((o) => [o.id, o.running])).toEqual([["live", true], ["new", false], ["old", false]]);
   });
 
   it("calls a session that has started and ended finished, not running", () => {
     const finished = row("f", "2026-03-01", { started_at: "2026-03-01T18:00:00Z", ended_at: "2026-03-01T22:00:00Z" });
-    expect(sessionPickerOptions([finished], [], null)[0]?.state).toBe("no-note");
+    expect(sessionPickerOptions([finished])[0]?.running).toBe(false);
   });
 
   it("shows no day for an unreadable date", () => {
-    expect(sessionPickerOptions([row("bad", "not-a-date")], [], null)[0]?.day).toBe("");
+    expect(sessionPickerOptions([row("bad", "not-a-date")])[0]?.day).toBe("");
   });
 
   it("shows no day for a session with neither a start nor a played date", () => {
     const undated = row("u", "2026-03-01", { played_on: null, created_at: "2026-05-05T10:00:00Z" });
-    expect(sessionPickerOptions([undated], [], null)[0]?.day).toBe("");
+    expect(sessionPickerOptions([undated])[0]?.day).toBe("");
   });
 
   it("formats the day as a short weekday", () => {
-    expect(sessionPickerOptions(log, [], null).find((o) => o.id === "new")?.day).toBe("Sun 1 Mar");
+    expect(sessionPickerOptions(log).find((o) => o.id === "new")?.day).toBe("Sun 1 Mar");
   });
 });
 
@@ -79,40 +68,33 @@ describe("previousSessionNote", () => {
     ({ id, session_id: sessionId, session_start_year: 1490, session_end_year: null } as Note);
 
   it("orders by the log, not by number", () => {
-    const log = [row("a", "2026-01-01", { number: 9 }), row("b", "2026-02-01", { number: 2 })];
+    const log = [row("a", "2026-01-01", { number: 9, recap_note_id: "na" }), row("b", "2026-02-01", { number: 2, recap_note_id: "nb" })];
     expect(previousSessionNote([dated("na", "a"), dated("nb", "b")], log)?.id).toBe("nb");
   });
   it("skips a session that is still running and offers the one before it", () => {
     const log = [
-      row("done", "2026-01-01", { number: 1, started_at: "2026-01-01T18:00:00Z", ended_at: "2026-01-01T22:00:00Z" }),
-      row("live", "2026-02-01", { number: 2, started_at: "2026-02-01T18:00:00Z" }),
+      row("done", "2026-01-01", { number: 1, started_at: "2026-01-01T18:00:00Z", ended_at: "2026-01-01T22:00:00Z", recap_note_id: "nd" }),
+      row("live", "2026-02-01", { number: 2, started_at: "2026-02-01T18:00:00Z", recap_note_id: "nl" }),
     ];
     expect(previousSessionNote([dated("nd", "done"), dated("nl", "live")], log)?.id).toBe("nd");
   });
-  it("ignores a note linked to no session even when it carries dates", () => {
-    // Fails if a loose note's dates are offered as "last time" for the next session note.
-    const other = { ...dated("x", "a"), session_id: null } as Note;
-    expect(previousSessionNote([other], [row("a", "2026-01-01")])).toBeNull();
-  });
-  it("is null with no dated session note", () => {
-    expect(previousSessionNote([], [row("a", "2026-01-01")])).toBeNull();
-  });
-});
-
-describe("listedNotes", () => {
-  it("leaves a session's note out of the DM's notes list and keeps the loose ones", () => {
-    // Fails if the chronicle shows up in /notes, or if a loose note disappears from it.
-    expect(listedNotes([{ id: "a", session_id: "s1" }, { id: "b", session_id: null }]).map((n) => n.id)).toEqual(["b"]);
+  it("ignores a note that is not its session's recap even when it carries dates", () => {
+    // Fails if another note of the evening is offered as "last time".
+    expect(previousSessionNote([dated("x", "a")], [row("a", "2026-01-01")])).toBeNull();
   });
 });
 
 describe("noteHomeRoute", () => {
-  it("lands a session note on its session, because the Notes list leaves it out", () => {
-    // Fails if saving a session note drops the DM on /notes, where that note is not listed.
-    expect(noteHomeRoute("s1")).toBe("/sessions/s1");
-  });
-  it("lands a loose note on the Notes list", () => {
-    expect(noteHomeRoute(null)).toBe("/notes");
+  const log = [row("s1", "2026-01-01", { recap_note_id: "recap" })];
+  // Bug caught: saving any note written during a session left the Notes list, or a recap moved off its session
+  // still landed on that session.
+  it.each([
+    ["recap", "s1", "/sessions/s1"],
+    ["other", "s1", "/notes"],
+    ["recap", "s2", "/notes"],
+    ["recap", null, "/notes"],
+  ])("lands note %s of session %s on %s", (noteId, sessionId, path) => {
+    expect(noteHomeRoute(noteId, sessionId, log)).toBe(path);
   });
 });
 

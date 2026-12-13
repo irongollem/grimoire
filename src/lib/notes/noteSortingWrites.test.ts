@@ -146,7 +146,10 @@ describe("the list", () => {
   it("removes a note's row, and links a note to a session", async () => {
     fake.seed("note_sorting", [{ note_id: "a", campaign_id: "c1", was: "lore" }]);
     fake.seed("notes", [{ id: "a", session_id: null }]);
+    fake.seed("campaign_sessions", [{ id: "s1", recap_note_id: null }]);
     await linkNoteToSession("a", "s1");
+    // Bug caught: a sorted session note tied to the evening but missing from its Chronicle.
+    expect(fake.rows("campaign_sessions")[0].recap_note_id).toBe("a");
     await removeFromSortingList("a");
     expect(fake.rows("notes")[0].session_id).toBe("s1");
     expect(fake.rows("note_sorting")).toEqual([]);

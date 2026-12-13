@@ -13,7 +13,7 @@ Use Campaign Notes to write things down and decide who may read them. It is your
 
 | Term | Meaning |
 | --- | --- |
-| Session | Optional. A note linked to a session is that session's chronicle entry: it is read on the Canon page's Chronicle rather than listed here, and it unlocks the session-date fields. |
+| Written during | Optional. The session you wrote the note in. Any number of notes can share a session, and picking one unlocks the session-date fields. |
 | Pinned | A note floats to the top of the list regardless of sort order. |
 | Shared with players | A note is DM-only until you explicitly add players to it, see below. Sharing is per player, not an all-or-nothing toggle. |
 | Manual order | A sort mode that lets you drag notes into whatever order you like, distinct from sorting by date or title. |
@@ -37,7 +37,7 @@ Mentions are safe to share. When players read a note you've shared, each mention
 ## Finding a note
 
 - **Search notes…** filters by title and content.
-- Notes linked to a session are not listed here: they are the Chronicle, on the Canon page. If your campaign had lore or session notes from before that change, a line above the list ("N notes to sort") opens a one-time list where you send each to a lore entry, a session, a character's backstory, your own note on a character, or keep it as a note.
+- A note written during a session is listed here with the rest, tagged with its session. Each session also has one **recap**, its entry in the Chronicle: the note you make with **Write the notes** or **Link an existing note** on the session's page. If your campaign had lore or session notes from before the Canon, a line above the list ("N notes to sort") opens a one-time list where you send each to a lore entry, a session, a character's backstory, your own note on a character, or keep it as a note.
 - Sort with the control at the end of the filter row: pick **Created**, **Updated**, **Title** or **Manual**, and use the button beside it to reverse the order (newest or oldest first, A to Z or Z to A). Pinned notes float to the top no matter which sort you pick.
 - In **Manual** sort, drag notes by their handle to set your own order.
 
@@ -72,7 +72,7 @@ A shared note linked to a session appears on the **Sessions** tab of their own J
 
 ## Related
 
-- [Dashboard](#dashboard): the Pinned notes widget reads straight from here, and the Sessions widget points back into your session notes.
+- [Dashboard](#dashboard): the Pinned notes widget reads straight from here, and the Sessions widget points back into your session recaps.
 - [Running a Session](#running-a-session): the Sessions log, and session notes and the recap habit.
 - [Calendar System](#calendar-system): how a note's in-game session dates link to a calendar event.
 - [Player Portal: Overview](#player-portal-overview): where shared notes surface for your players.

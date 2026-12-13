@@ -836,6 +836,13 @@ export async function executeImport(
         content: rMention(n.content, idMap),
       })),
     );
+    for (const recap of restored.recaps) {
+      const { error } = await supabase
+        .from("campaign_sessions")
+        .update({ recap_note_id: r(recap.noteId, idMap) })
+        .eq("id", recap.sessionId);
+      if (error) throw new Error(`Setting a session's recap failed: ${error.message}`);
+    }
 
     // 10. Calendar events
     await batchInsert(

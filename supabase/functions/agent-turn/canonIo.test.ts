@@ -12,17 +12,19 @@ function store(fake: ReturnType<typeof createSupabaseFake>) {
 }
 
 describe("canonStore.previously", () => {
-  // Bug caught: the newest NOTE won, so a chronicle written late for an earlier sitting became "the last sitting".
+  // Bug caught: the newest NOTE won, so a chronicle written late for an earlier sitting became "the last sitting";
+  // or (#1437) another note written that evening was read as the chronicle.
   it("takes the chronicle of the latest sitting, not the note written last", async () => {
     const fake = createSupabaseFake();
     fake.seed("campaign_sessions", [
-      { id: "s1", campaign_id: "c1", number: 1, started_at: "2026-10-01T18:00:00Z", played_on: null, created_at: "2026-10-01T18:00:00Z" },
-      { id: "s2", campaign_id: "c1", number: 2, started_at: "2026-10-08T18:00:00Z", played_on: null, created_at: "2026-10-08T18:00:00Z" },
-      { id: "s3", campaign_id: "c1", number: 3, started_at: "2026-10-15T18:00:00Z", played_on: null, created_at: "2026-10-15T18:00:00Z" },
+      { id: "s1", campaign_id: "c1", number: 1, started_at: "2026-10-01T18:00:00Z", played_on: null, created_at: "2026-10-01T18:00:00Z", recap_note_id: "n1" },
+      { id: "s2", campaign_id: "c1", number: 2, started_at: "2026-10-08T18:00:00Z", played_on: null, created_at: "2026-10-08T18:00:00Z", recap_note_id: "n2" },
+      { id: "s3", campaign_id: "c1", number: 3, started_at: "2026-10-15T18:00:00Z", played_on: null, created_at: "2026-10-15T18:00:00Z", recap_note_id: "n3" },
     ]);
     fake.seed("notes", [
       { id: "n2", campaign_id: "c1", session_id: "s2", content: "Second sitting.", created_at: "2026-10-09T10:00:00Z" },
       { id: "n1", campaign_id: "c1", session_id: "s1", content: "First sitting, written late.", created_at: "2026-11-19T10:00:00Z" },
+      { id: "prep", campaign_id: "c1", session_id: "s2", content: "A secret jotted that evening.", created_at: "2026-10-20T10:00:00Z" },
       { id: "n3", campaign_id: "c1", session_id: "s3", content: "Running one.", created_at: "2026-10-16T10:00:00Z" },
     ]);
     expect(await store(fake).previously("c1", "s3")).toBe("Second sitting.");
@@ -34,8 +36,8 @@ describe("canonStore.previously with a planned evening", () => {
   it("ignores a planned session when finding the last sitting", async () => {
     const fake = createSupabaseFake();
     fake.seed("campaign_sessions", [
-      { id: "s1", campaign_id: "c1", number: 1, started_at: "2026-10-01T18:00:00Z", played_on: null, created_at: "2026-10-01T18:00:00Z" },
-      { id: "plan", campaign_id: "c1", number: 2, started_at: null, played_on: null, created_at: "2026-12-01T18:00:00Z" },
+      { id: "s1", campaign_id: "c1", number: 1, started_at: "2026-10-01T18:00:00Z", played_on: null, created_at: "2026-10-01T18:00:00Z", recap_note_id: "n1" },
+      { id: "plan", campaign_id: "c1", number: 2, started_at: null, played_on: null, created_at: "2026-12-01T18:00:00Z", recap_note_id: "np" },
     ]);
     fake.seed("notes", [
       { id: "n1", campaign_id: "c1", session_id: "s1", content: "First sitting.", created_at: "2026-10-02T10:00:00Z" },

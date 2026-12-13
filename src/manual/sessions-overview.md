@@ -52,7 +52,7 @@ The four things the start dialog lists for you:
 
 Tap the **Session live** pill to open the session sheet:
 
-- **Quick note**: jot something down; it saves itself into this session's note.
+- **Quick note**: jot something down; it saves itself into this session's note, its recap. Other notes you wrote this session are listed under it on the session's page.
 - **Who is here**: each hero, their player and whether they are connected.
 - **Scene music**: what is playing, with a link to the [Soundboard](#soundboard), where you play and pause it.
 - **End session with recap**: ends the session and opens its note so you can write the recap.
@@ -87,9 +87,9 @@ If an interrupted evening already became two sessions, merge them from the log (
 
 **Sessions** sits at the bottom of the Campaign group in the sidebar, above Settings. It remembers every evening.
 
-- **The log** lists your sessions, newest first, each with its date, how long it ran and what came of it (people met, combat). A session with no notes yet shows **Write notes**. A session you started without a number shows **Number it** and **Delete**, so test runs do not clutter the log. Two sessions with the same number are allowed, but usually mean one evening logged twice (run with **Start session** and also written up as a note), so the log says so and offers **Merge them**: the time it ran, its encounters, the title, the notes and everything the party learned become one session. If they really are different evenings, give one another number instead.
+- **The log** lists your sessions, newest first, each with its date, how long it ran and what came of it (people met, combat). A session with no recap yet shows **Write notes**. A session you started without a number shows **Number it** and **Delete**, so test runs do not clutter the log. Two sessions with the same number are allowed, but usually mean one evening logged twice (run with **Start session** and also written up as a note), so the log says so and offers **Merge them**: the time it ran, its encounters, the title, the notes and everything the party learned become one session. If they really are different evenings, give one another number instead.
 - **Add a past session** logs one you played before the log existed or away from the app: a number, a title and the date.
-- **A session's page** lets you change its number and title, shows its note (or **Write the notes**, **Draft with the Chronicler** and **Link an existing note**), and lists what the party learned. **Delete this session** removes it from the log; its note stays, just no longer linked.
+- **A session's page** lets you change its number and title, shows its recap (or **Write the notes**, **Draft with the Chronicler** and **Link an existing note**) and, under **Also written this session**, any other notes from that session, and lists what the party learned. **Delete this session** removes it from the log; its note stays, just no longer linked.
 
 ### What the party learned
 
@@ -106,7 +106,7 @@ Anything shared before Grimoire kept the log has no session. **Learned outside a
 
 ### The Sessions widget on the dashboard
 
-The **Sessions** widget replaces the old Last session widget. It shows your next session (or the one running now, with **End**), what happened **Last time**, which sessions still have no notes, and how many things were learned outside any session. A quick line under it adds a sentence to the session's notes: jot it down at the table and find it in the note afterwards. If your dashboard had Last session on it, Sessions took its place.
+The **Sessions** widget replaces the old Last session widget. It shows your next session (or the one running now, with **End**), what happened **Last time**, which sessions still have no recap, and how many things were learned outside any session. A quick line under it adds a sentence to the session's notes: jot it down at the table and find it in the note afterwards. If your dashboard had Last session on it, Sessions took its place.
 
 ## The live rail
 

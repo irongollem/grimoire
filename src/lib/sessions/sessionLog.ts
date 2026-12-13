@@ -95,12 +95,9 @@ export function sessionMeta(row: CampaignSession, facts: SessionFacts): string {
   return parts.join(" · ");
 }
 
-/** Played sessions with no linked note, oldest first: the order a DM should catch up in. */
-export function sessionsWithoutNotes(
-  log: readonly CampaignSession[],
-  noted: ReadonlySet<string>,
-): CampaignSession[] {
-  const gaps = log.filter((s) => !isRunningSession(s) && !noted.has(s.id));
+/** Played sessions with no recap note, oldest first: the order a DM should catch up in. */
+export function sessionsWithoutNotes(log: readonly CampaignSession[]): CampaignSession[] {
+  const gaps = log.filter((s) => !isRunningSession(s) && s.recap_note_id === null);
   return sortSessionLog(gaps).reverse();
 }
 

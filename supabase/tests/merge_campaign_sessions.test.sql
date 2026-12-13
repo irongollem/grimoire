@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 -- merge_campaign_sessions (20261006151947): two log rows for one evening, the
 -- run and the written-up recap, become one row carrying both.
@@ -55,6 +55,8 @@ insert into public.campaign_sessions (id, campaign_id, user_id, number, title, p
 insert into public.notes (id, user_id, campaign_id, title, session_id)
 values ('98600000-0000-4000-8000-000000000030', '98600000-0000-4000-8000-000000000001', '98600000-0000-4000-8000-000000000010',
         'Recap', '98600000-0000-4000-8000-000000000021');
+update public.campaign_sessions set recap_note_id = '98600000-0000-4000-8000-000000000030'
+ where id = '98600000-0000-4000-8000-000000000021';
 -- The absorbed row carries the plan the evening was scheduled with; the kept one, the run, has none.
 update public.campaign_sessions
    set scheduled_on = date '2026-10-02', scheduled_time = '19:30', schedule_status = 'confirmed',
@@ -163,6 +165,12 @@ select is((select count(*)::integer from public.reveals where session_id = '9860
   'a person, a place and a handout reveal each follow');
 select is((select count(*)::integer from public.campaign_sessions where id = '98600000-0000-4000-8000-000000000023'), 1,
   'another campaign''s session is untouched');
+
+-- The recap pointer follows the merge: the note move clears the absorbed row's, the kept row takes it over.
+select is(
+  (select recap_note_id from public.campaign_sessions where id = '98600000-0000-4000-8000-000000000020'),
+  '98600000-0000-4000-8000-000000000030'::uuid,
+  'the absorbed session''s recap becomes the kept session''s');
 
 select * from finish();
 rollback;

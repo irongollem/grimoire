@@ -200,18 +200,18 @@ const listed = computed(() => {
   const current = running.value;
   return current ? all.filter((row) => row.id !== current.id) : all;
 });
-// A session's chronicle is its newest linked note.
+// Each session's recap note, by session id.
 const noteBySession = computed(() => {
+  const byId = new Map((notes.value ?? []).map((n) => [n.id, n]));
   const bySession = new Map<string, Note>();
-  for (const n of notes.value ?? []) {
-    if (!n.session_id) continue;
-    const have = bySession.get(n.session_id);
-    if (have === undefined || n.updated_at > have.updated_at) bySession.set(n.session_id, n);
+  for (const row of log.value ?? []) {
+    const note = row.recap_note_id === null ? undefined : byId.get(row.recap_note_id);
+    if (note) bySession.set(row.id, note);
   }
   return bySession;
 });
 const summary = computed(() =>
-  logSummaryParts(log.value?.length ?? 0, sessionsWithoutNotes(log.value ?? [], new Set(noteBySession.value.keys())).length, unsorted.value ?? 0),
+  logSummaryParts(log.value?.length ?? 0, sessionsWithoutNotes(log.value ?? []).length, unsorted.value ?? 0),
 );
 
 const shared = computed(() => sessionsSharingANumber(log.value ?? []));
@@ -264,7 +264,7 @@ async function numberIt(row: CampaignSession, value: number) {
 
 async function remove(row: CampaignSession) {
   const ok = await confirm(
-    "Its note stays, without a session. What the party learned stays learned.",
+    "Its notes stay, without a session. What the party learned stays learned.",
     { title: `Delete ${sessionLabel(row)}?`, confirmLabel: "Delete session" },
   );
   if (!ok) return;
