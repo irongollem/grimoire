@@ -7,7 +7,7 @@
       blank-title="Same as the parent place"
       blank-detail="Takes the ambience of the place above"
     />
-    <AppButton class="self-start" variant="outline" size="sm" label="Open SoundPickerDialog" @click="open = true" />
+    <AppButton class="self-start" variant="outline" size="sm" label="Open the sound picker" @click="open = true" />
     <SoundPickerDialog
       :open="open"
       title="Choose a sound"
