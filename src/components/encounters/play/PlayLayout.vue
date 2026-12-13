@@ -72,7 +72,7 @@
         :encounter-id="encounterId"
         :view="view"
         :placing-id="placingId"
-        :selected-id="selectedTrapId === null ? selectedId : null"
+        :selected-id="mapSelectedId"
         :group-ids="groupIds"
         :party-members="partyMembers"
         @select="onMapSelect"
@@ -191,6 +191,12 @@ const hasTray = computed(() => unplaced.value.length > 0);
 const shownId = computed(() => {
   if (selectedTrapId.value !== null) return null;
   return selectedId.value ?? store.activeCombatant?.instance_id ?? null;
+});
+
+// The map rings the DM's own pick. A pin on whoever's turn it is is not a pick: the card follows them anyway.
+const mapSelectedId = computed(() => {
+  if (selectedTrapId.value !== null) return null;
+  return pinned && selectedId.value === store.activeCombatant?.instance_id ? null : selectedId.value;
 });
 
 // Tokens picked together on the map (Shift); the primary one is `selectedId`.
