@@ -73,7 +73,6 @@
         v-if="selection.selecting.value"
         :targets="selectedMembers"
         :busy="group.busy.value"
-        :disabled-reason="testRun.active() ? 'A test run is on. Nothing is written to sheets.' : undefined"
         @damage="group.damage(selectedMembers, $event)"
         @heal="group.heal(selectedMembers, $event)"
         @condition="group.condition(selectedMembers, $event)"
@@ -152,7 +151,6 @@ const { confirm } = useConfirm();
 import { ref, computed, watch } from "vue";
 import { useBulkSelection } from "@/composables/useBulkSelection";
 import { usePartyGroupActions } from "@/composables/party/usePartyGroupActions";
-import { useTestRun } from "@/composables/encounters/useTestRun";
 import GroupActionBar from "./GroupActionBar.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAllLocations } from "@/composables/locations/useLocations";
@@ -213,7 +211,6 @@ const selection = useBulkSelection();
 const selectedMembers = computed(() => sortedMembers.value.filter((m) => selection.isSelected(m.id)));
 watch(sortedMembers, (members) => selection.pruneTo(members.map((m) => m.id)));
 const group = usePartyGroupActions();
-const testRun = useTestRun();
 
 function toggleSelecting() {
   if (selection.selecting.value) selection.stop();

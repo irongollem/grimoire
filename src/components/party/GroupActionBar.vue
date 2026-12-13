@@ -42,7 +42,6 @@
         @click="toggleSaved(target.id)"
       />
     </div>
-    <p v-if="disabledReason" class="text-caption text-muted-foreground">{{ disabledReason }}</p>
   </div>
 </template>
 
@@ -59,11 +58,9 @@ import { CONDITIONS, SPELL_EFFECT_CONDITIONS } from "@/rules/conditions";
 
 const CONDITION_CHOICES: readonly string[] = [...CONDITIONS, ...SPELL_EFFECT_CONDITIONS];
 
-const { targets, busy = false, disabledReason } = defineProps<{
+const { targets, busy = false } = defineProps<{
   targets: { id: string; name: string }[];
   busy?: boolean;
-  /** Why nothing can be written right now; set, every action is off and the reason is shown. */
-  disabledReason?: string;
 }>();
 
 const emit = defineEmits<{
@@ -81,7 +78,7 @@ const saved = ref(new Set<string>());
 
 /** The typed amount in whole hit points; 0 while there is nothing to deal. */
 const hit = computed(() => Math.max(0, Math.trunc(amount.value ?? 0)));
-const blocked = computed(() => busy || !!disabledReason || !targets.length);
+const blocked = computed(() => busy || !targets.length);
 const cannotHit = computed(() => blocked.value || !hit.value);
 
 // Someone who is unticked does not stay "saved" for the next time they are ticked.

@@ -115,6 +115,22 @@ describe("useRunnerGroupActions damage", () => {
   });
 });
 
+describe("useRunnerGroupActions double press", () => {
+  // Bug caught: a second press while a save is being asked dealing the damage twice.
+  it("ignores a second press while the first is still asking", async () => {
+    let answer = () => {};
+    mocks.promptRoll.mockImplementationOnce(() => new Promise<null>((resolve) => (answer = () => resolve(null))));
+    mocks.party = [sheet("pm", 30)];
+    const api = setup([pc("a", "pm"), monster("b")]);
+    const first = api.damage({ amount: 8, savedIds: [] });
+    await vi.waitFor(() => expect(mocks.promptRoll).toHaveBeenCalled());
+    await api.damage({ amount: 8, savedIds: [] });
+    expect(mocks.store.adjustHp).toHaveBeenCalledTimes(2);
+    answer();
+    await first;
+  });
+});
+
 describe("useRunnerGroupActions condition", () => {
   // Bug caught: a group Stunned left a character or a monster concentrating.
   it("ends concentration on the sheet for a character and in the fight for a monster", async () => {

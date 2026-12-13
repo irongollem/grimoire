@@ -4,7 +4,7 @@ import GroupActionBar from "./GroupActionBar.vue";
 
 const A = { id: "a", name: "Mira" };
 const B = { id: "b", name: "Bram" };
-const mountBar = (props: { disabledReason?: string } = {}) => mount(GroupActionBar, { props: { targets: [A, B], ...props } });
+const mountBar = () => mount(GroupActionBar, { props: { targets: [A, B] } });
 type Bar = ReturnType<typeof mountBar>;
 const button = (w: Bar, label: string) => w.findAll("button").find((b) => b.text() === label)!;
 const type = (w: Bar, amount: number) => w.find("input[type=number]").setValue(amount);
@@ -28,17 +28,5 @@ describe("GroupActionBar", () => {
     expect(button(w, "Damage").attributes("disabled")).toBeDefined();
     await type(w, 3);
     expect(button(w, "Damage").attributes("disabled")).toBeUndefined();
-  });
-
-  // Bug: a test run offers actions that look like they worked and wrote nothing.
-  it("is off, with the reason shown, when the caller says why", async () => {
-    const w = mountBar({ disabledReason: "A test run is on. Nothing is written to sheets." });
-    await type(w, 3);
-    await w.find("select").setValue("Prone");
-    for (const label of ["Damage", "Heal", "Add condition"]) await button(w, label).trigger("click");
-    expect(w.text()).toContain("A test run is on");
-    expect(w.emitted("damage")).toBeUndefined();
-    expect(w.emitted("heal")).toBeUndefined();
-    expect(w.emitted("condition")).toBeUndefined();
   });
 });

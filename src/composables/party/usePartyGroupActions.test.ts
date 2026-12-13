@@ -5,8 +5,7 @@ import type { PartyMember } from "@/types/party.types";
 
 const update = vi.hoisted(() => vi.fn());
 const afterDamage = vi.hoisted(() => vi.fn());
-const state = vi.hoisted(() => ({ known: true, testRun: false }));
-vi.mock("@/composables/encounters/useTestRun", () => ({ useTestRun: () => ({ active: () => state.testRun }) }));
+const state = vi.hoisted(() => ({ known: true }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: update }) }));
 vi.mock("@/composables/party/useConcentration", async (orig) => ({
   ...(await orig<object>()),
@@ -27,7 +26,6 @@ beforeEach(() => {
   update.mockReset().mockResolvedValue(undefined);
   afterDamage.mockReset().mockResolvedValue(undefined);
   state.known = true;
-  state.testRun = false;
 });
 
 describe("usePartyGroupActions", () => {
@@ -57,6 +55,13 @@ describe("usePartyGroupActions", () => {
     expect(afterDamage).toHaveBeenCalledTimes(2);
   });
 
+  // Bug: one failed concentration write silently skipping every later hero's save.
+  it("asks the later heroes' saves when one fails", async () => {
+    afterDamage.mockRejectedValueOnce(new Error("offline"));
+    await usePartyGroupActions().damage([hero("a"), hero("b")], { amount: 4, savedIds: [] });
+    expect(afterDamage).toHaveBeenCalledTimes(2);
+  });
+
   // Bug: one refused write stops the loop and the rest of the party takes no damage.
   it("goes on to the next hero when a write fails", async () => {
     update.mockRejectedValueOnce(new Error("no"));
@@ -75,13 +80,5 @@ describe("usePartyGroupActions", () => {
     state.known = false;
     await usePartyGroupActions().damage([hero("a")], { amount: 4, savedIds: [] });
     expect(update).not.toHaveBeenCalled();
-  });
-
-  // Bug: a rehearsal rolls concentration saves and reports damage that was never written.
-  it("does nothing in a test run", async () => {
-    state.testRun = true;
-    await usePartyGroupActions().damage([hero("a")], { amount: 4, savedIds: [] });
-    expect(update).not.toHaveBeenCalled();
-    expect(afterDamage).not.toHaveBeenCalled();
   });
 });

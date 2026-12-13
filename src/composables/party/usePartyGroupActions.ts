@@ -1,5 +1,4 @@
 import { ref } from "vue";
-import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useHeroCondition } from "@/composables/party/useHeroCondition";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
@@ -19,12 +18,11 @@ export function usePartyGroupActions() {
   const { concentrationAfterDamage } = useConcentration();
   const { addHeroCondition } = useHeroCondition();
   const toast = useToast();
-  const run = useTestRun();
   const busy = ref(false);
 
-  /** One action at a time, and none in a test run: a second press while the dice are still out would hit twice. */
+  /** One action at a time: a second press while the dice are still out would hit twice. */
   async function act(work: () => Promise<void>): Promise<void> {
-    if (busy.value || run.active()) return;
+    if (busy.value) return;
     busy.value = true;
     try {
       await work();
@@ -66,7 +64,15 @@ export function usePartyGroupActions() {
       });
       if (news.length) toast.info(news.join(" "));
       // After every write, and one at a time: each save is a roll the table is asked for.
-      for (const { member, amount, hpLeft } of wounded) await concentrationAfterDamage(member, amount, hpLeft);
+      const unasked: string[] = [];
+      for (const { member, amount, hpLeft } of wounded) {
+        try {
+          await concentrationAfterDamage(member, amount, hpLeft);
+        } catch {
+          unasked.push(member.name);
+        }
+      }
+      if (unasked.length) toast.error(`Could not update concentration for ${unasked.join(", ")}.`);
     });
   }
 
