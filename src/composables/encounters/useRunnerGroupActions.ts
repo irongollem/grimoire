@@ -1,4 +1,4 @@
-import { computed, ref, watch } from "vue";
+import { computed, inject, provide, ref, watch, type InjectionKey } from "vue";
 import { useBulkSelection } from "@/composables/useBulkSelection";
 import { useCombatantDamage } from "@/composables/encounters/useRunnerCombatant";
 import { useCombatantConditions } from "@/composables/encounters/useRunnerConditions";
@@ -22,6 +22,8 @@ export function useRunnerGroupActions() {
   const busy = ref(false);
 
   const picked = computed(() => store.sortedCombatants.filter((c) => selection.isSelected(c.instance_id)));
+  /** The picked ids in combatant order. */
+  const ids = computed(() => picked.value.map((c) => c.instance_id));
   const targets = computed(() => picked.value.map((c) => ({ id: c.instance_id, name: c.name })));
 
   // A combatant who leaves the fight leaves the pick with them.
@@ -31,6 +33,22 @@ export function useRunnerGroupActions() {
       selection.pruneTo(ids);
     },
   );
+
+  /**
+   * Replaces the pick with exactly these ids, ignoring any that are not in the fight. An unchanged pick is left alone:
+   * the map reads the group back out and writes it in again, and a fresh Set every time would ring that loop forever.
+   */
+  function selectAll(next: readonly string[]): void {
+    const inFight = new Set(store.sortedCombatants.map((c) => c.instance_id));
+    const wanted = new Set(next.filter((id) => inFight.has(id)));
+    const current = selection.selectedIds.value;
+    if (wanted.size === current.size && [...wanted].every((id) => current.has(id))) return;
+    selection.selectAll([...wanted]);
+  }
+
+  function clear(): void {
+    if (selection.count.value) selection.clear();
+  }
 
   /** One action at a time: a second press while the saves are still being asked would hit twice. */
   async function act(work: () => Promise<void>): Promise<void> {
@@ -109,5 +127,22 @@ export function useRunnerGroupActions() {
     });
   }
 
-  return { selection, targets, busy, damage, heal, condition };
+  return { selection, ids, targets, busy, selectAll, clear, damage, heal, condition };
+}
+
+export type RunnerGroupActions = ReturnType<typeof useRunnerGroupActions>;
+
+export const RUNNER_GROUP_ACTIONS: InjectionKey<RunnerGroupActions> = Symbol("runnerGroupActions");
+
+/** One pick for the whole run screen: the roster's checkboxes and the map's Shift-pick read and write the same one. */
+export function provideRunnerGroupActions(): RunnerGroupActions {
+  const actions = useRunnerGroupActions();
+  provide(RUNNER_GROUP_ACTIONS, actions);
+  return actions;
+}
+
+export function useInjectedRunnerGroupActions(): RunnerGroupActions {
+  const actions = inject(RUNNER_GROUP_ACTIONS, null);
+  if (!actions) throw new Error("useInjectedRunnerGroupActions needs provideRunnerGroupActions() in an ancestor.");
+  return actions;
 }
