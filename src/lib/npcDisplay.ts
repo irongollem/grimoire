@@ -58,6 +58,11 @@ export function npcStatusBg(status: NpcStatus): string {
   return NPC_STATUS_BG[status] ?? NPC_STATUS_BG.unknown;
 }
 
+/** The status in words, for where only its colour is drawn. */
+export function npcStatusLabel(status: NpcStatus): string {
+  return status === "unknown" ? "Status unknown" : status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 /**
  * How an NPC feels about the party, as theme tokens (#742).
  *

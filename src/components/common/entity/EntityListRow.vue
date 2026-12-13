@@ -49,6 +49,8 @@
         :class="statusClass ?? 'bg-muted-foreground/40'"
         aria-hidden="true"
       />
+      <!-- The diamond's colour says nothing without sight of it. -->
+      <span v-if="statusLabel" class="sr-only">{{ statusLabel }}</span>
       <p class="truncate text-label font-bold text-foreground">{{ title }}</p>
       <template v-for="(cell, i) in cells" :key="`m${i}`">
         <BookmarkTab v-if="isTab(cell)" class="lg:hidden" size="sm" inline v-bind="cell.tab" />
@@ -149,6 +151,7 @@ const {
   locked = false,
   cells = [],
   statusClass = null,
+  statusLabel = null,
 } = defineProps<{
   /** Where the whole row navigates. */
   to: string;
@@ -168,6 +171,8 @@ const {
   cells?: readonly LedgerCell[];
   /** Ledger line: the status diamond's colour class (alive, dead). */
   statusClass?: string | null;
+  /** Ledger line: the status in words, for those who cannot see the colour. */
+  statusLabel?: string | null;
 }>();
 
 const { lowArt } = useLowArt();

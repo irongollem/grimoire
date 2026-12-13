@@ -57,6 +57,15 @@ describe("EntityMobileCard low art", () => {
   });
 });
 
+describe("EntityMobileCard status", () => {
+  // Bug caught: the status is a coloured mark with no words, in one of the card's shapes.
+  it.each([["rows", false], ["grid", false], ["rows", true]])("names the status in the %s card (low art %s)", (layout, lowArt) => {
+    useLowArt().setLowArt(lowArt as boolean);
+    const w = mountCard({ layout, statusClass: "bg-muted", statusLabel: "Dead" });
+    expect(w.get(".sr-only").text()).toBe("Dead");
+  });
+});
+
 describe("EntityMobileCard over quota", () => {
   it("shows the lock and no way into the record", () => {
     for (const layout of ["grid", "rows"]) {

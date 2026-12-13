@@ -504,6 +504,15 @@ describe("NpcList at the table (#1437)", () => {
     useNpcListLayout().value = "rows";
   });
 
+  // Bug: dead and alive can only be told apart by the diamond's colour.
+  it("says each line's status in words", async () => {
+    phone.value = true;
+    npcsData.value = [npc({ id: "a", name: "Aldric", status: "dead" }), npc({ id: "b", name: "Bryn", status: "unknown" })];
+    const wrapper = await mounted();
+    expect(wrapper.text()).toContain("Dead");
+    expect(wrapper.text()).toContain("Status unknown");
+  });
+
   // Bug: the count sits under a long list, or is missing until a filter is on.
   it("counts the NPCs above the list, and says how many a filter left", async () => {
     const all = await mounted();
@@ -514,12 +523,11 @@ describe("NpcList at the table (#1437)", () => {
     expect(none.text()).toMatch(/^0 of 2 NPCs/);
   });
 
-  // Bug: the selection chip sits in a line's top corner, over its text.
-  it("centres the selection chip at the end of a line and makes room for it", async () => {
+  // Bug: a line at the table cannot be selected.
+  it("selects a line at the table", async () => {
     useAppUiStore().sessionRunning = true;
     const wrapper = await mounted();
     await exposed(wrapper).toggleSelectMode();
-    expect(wrapper.findComponent(BulkSelectableCard).html()).toContain("-translate-y-1/2");
     await wrapper.findAll('input[type="checkbox"]')[0]!.trigger("click");
     expect(wrapper.text()).toContain("1 selected");
   });

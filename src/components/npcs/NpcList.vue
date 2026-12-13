@@ -91,6 +91,7 @@
             :badge-text="npc.relationship"
             :badge-class="npcRelationshipBg(npc.relationship)"
             :status-class="npcStatusBg(npc.status)"
+            :status-label="npcStatusLabel(npc.status)"
             :location="
               npc.location_id ? locationName(npc.location_id) : undefined
             "
@@ -144,6 +145,7 @@
             :fallback-icon="IconNavNpcs"
             :cells="npcLedgerCells(npc)"
             :status-class="npcStatusBg(npc.status)"
+            :status-label="npcStatusLabel(npc.status)"
             :locked="lockedNpcIds.has(npc.id)"
             v-prefetch="`/npcs/${npc.id}`"
           />
@@ -195,6 +197,7 @@ import {
   getNpcDisplayFocalPoint,
   npcRelationshipBg,
   npcStatusBg,
+  npcStatusLabel,
 } from "@/lib/npcDisplay";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import type { NpcListRow } from "@/types/npc.types";

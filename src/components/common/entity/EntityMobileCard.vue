@@ -28,6 +28,7 @@
       <div v-if="layout === 'rows'" class="flex items-center gap-2 pt-2 pr-2 pb-2.5 pl-3.5">
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <div class="flex items-center gap-1.75">
+            <span v-if="statusLabel" class="sr-only">{{ statusLabel }}</span>
             <span v-if="statusClass" class="size-1.75 shrink-0 rotate-45" :class="statusClass" />
             <h3 class="truncate text-heading-xs font-bold leading-tight text-foreground">
               {{ title }}
@@ -106,6 +107,7 @@
 
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
         <div class="flex items-center gap-1.5">
+          <span v-if="statusLabel" class="sr-only">{{ statusLabel }}</span>
           <span v-if="statusClass" class="size-2 shrink-0 rounded-full" :class="statusClass" />
           <h3 class="truncate text-heading-xs font-bold leading-tight text-foreground">
             {{ title }}
@@ -184,6 +186,7 @@
       <div class="flex flex-1 flex-col gap-0.5 p-3">
         <div class="flex items-center gap-1.5">
           <!-- Held to the name's first line; `self-start` also beats Vellum's centred row. -->
+          <span v-if="statusLabel" class="sr-only">{{ statusLabel }}</span>
           <span v-if="statusClass" class="flex h-lh shrink-0 items-center self-start text-heading-xs leading-tight">
             <span class="size-2 rounded-full" :class="statusClass" />
           </span>
@@ -225,6 +228,8 @@ const {
   /** Background utility class from an entity ramp (#742), not a colour value. */
   badgeClass?: string;
   statusClass?: string;
+  /** The status in words, for those who cannot see `statusClass`'s colour. */
+  statusLabel?: string;
   location?: string;
   shared?: boolean;
   /** Over quota: the lock covers the card and the link is gone. */
