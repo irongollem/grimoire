@@ -1,5 +1,8 @@
 import { reactive, type ComputedRef, type InjectionKey, type Ref } from "vue";
-import type { TurnRun } from "@/composables/encounters/useFightCommands";
+import type { TurnDelivery, TurnRun } from "@/composables/encounters/useFightCommands";
+import { useEncounterRunStore } from "@/stores/encounterRun";
+import { useRunnerRollVisibility } from "@/composables/encounters/useRunnerRollVisibility";
+import type { RunCombatant } from "@/types/encounter.types";
 import type { DamageAmount, useActionResolution } from "@/composables/encounters/useActionResolution";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { DamageType } from "@/types/damage.types";
@@ -34,23 +37,41 @@ export interface RunnerTakeTurn {
   errors: Record<string, string>;
   /** Creatures with a request out. */
   pending: Record<string, true>;
+  /** Whether the last run of a creature was played with rolls hidden from the chat; fixed when it was asked for. */
+  hidden: Record<string, boolean>;
 }
 
 export const RUNNER_TAKE_TURN: InjectionKey<RunnerTakeTurn> = Symbol("runnerTakeTurn");
 
-/** Builds the provided object over the runner's `takeTurn`; `messageOf` turns a thrown error into the sentence shown. */
-export function createRunnerTakeTurn(takeTurn: (instanceId: string) => Promise<TurnRun>, messageOf: (error: unknown) => string): RunnerTakeTurn {
-  const state = reactive<Pick<RunnerTakeTurn, "results" | "errors" | "pending">>({ results: {}, errors: {}, pending: {} });
+/**
+ * Builds the provided object over the runner's `takeTurn`; `messageOf` turns a thrown error into the sentence shown.
+ * `after` is awaited once the reply is in (and shown) and before `pending` clears, so the turn's playback (#1437) holds
+ * the request open: autopilot's next step and a second manual run wait for it. It gets the combatants as they were
+ * before the turn.
+ */
+export function createRunnerTakeTurn(
+  takeTurn: (instanceId: string, playedMemberId?: string, options?: TurnDelivery) => Promise<TurnRun>,
+  messageOf: (error: unknown) => string,
+  after?: (run: TurnRun, before: RunCombatant[]) => Promise<void>,
+): RunnerTakeTurn {
+  const state = reactive<Pick<RunnerTakeTurn, "results" | "errors" | "pending" | "hidden">>({ results: {}, errors: {}, pending: {}, hidden: {} });
+  const visibility = useRunnerRollVisibility();
   return {
     results: state.results,
     errors: state.errors,
     pending: state.pending,
+    hidden: state.hidden,
     async run(instanceId) {
       if (state.pending[instanceId]) return;
       state.pending[instanceId] = true;
       delete state.errors[instanceId];
       try {
-        state.results[instanceId] = await takeTurn(instanceId);
+        const hideRolls = visibility.hidden.value;
+        const before = after ? useEncounterRunStore().combatants.map((c) => ({ ...c })) : [];
+        const run = await takeTurn(instanceId, undefined, { hideRolls });
+        state.results[instanceId] = run;
+        state.hidden[instanceId] = hideRolls;
+        if (after) await after(run, before);
       } catch (error) {
         state.errors[instanceId] = messageOf(error);
       } finally {

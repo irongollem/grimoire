@@ -45,6 +45,8 @@ export function useCreatureTurns(options: {
   run: (instanceId: string) => Promise<boolean>;
   next: () => void;
   wait?: (ms: number) => Promise<void>;
+  /** How long a turn's result stays up before the turn passes; the runner's paced autopilot asks for less, its playback having already taken its time. */
+  pauseMs?: number;
 }): void {
   const wait = options.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let playing = false;
@@ -75,7 +77,7 @@ export function useCreatureTurns(options: {
           const ran = await options.run(now.instance_id);
           // Switched off (or left) while the turn was being played: it is not passed on.
           if (!ran || !stillOn()) return;
-          await wait(SOLO_TURN_PAUSE_MS);
+          await wait(options.pauseMs ?? SOLO_TURN_PAUSE_MS);
           if (!stillOn()) return;
         }
         // The fight moved on meanwhile (the player pressed Next turn, or it ended): nothing to pass.
