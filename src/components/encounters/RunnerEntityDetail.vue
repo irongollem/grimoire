@@ -1,9 +1,12 @@
 <template>
   <div v-if="selectedCombatant || selectedTrap" class="detail-panel">
-    <div v-if="!selectedCombatant && selectedTrap" class="detail-header">
-      <span class="detail-name">{{ selectedTrap.name }}</span>
-      <button class="detail-close" @click="emit('close')">×</button>
-    </div>
+    <RunnerTrapDetail
+      v-if="!selectedCombatant && selectedTrap"
+      :key="selectedTrap.id"
+      :trap="selectedTrap"
+      :chat-silent="chatMode === 'silent'"
+      @close="emit('close')"
+    />
 
     <!-- Combatant detail (roll banner, modes, stat block) -->
     <template v-if="selectedCombatant">
@@ -89,121 +92,13 @@
 
     </template><!-- end v-if="selectedCombatant" -->
 
-    <!-- Trap detail -->
-    <template v-else-if="selectedTrap">
-      <div class="detail-scroll">
-        <span class="trap-type" :style="{ color: trapTypeColor(selectedTrap.trap_type) }">{{ selectedTrap.trap_type }}</span>
-        <span v-if="selectedTrap.trigger_type" class="detail-meta"> · {{ selectedTrap.trigger_type }}</span>
-
-        <!-- Roll result banner (reused) -->
-        <RunnerRollBanner :last-check="lastCheck" />
-
-        <div class="detail-divider" />
-
-        <!-- DCs -->
-        <div class="detail-stats">
-          <div v-if="selectedTrap.detection_dc" class="detail-stat">
-            <span>Detect DC</span>
-            <strong>{{ selectedTrap.detection_dc }}</strong>
-          </div>
-          <div v-if="selectedTrap.disarm_dc" class="detail-stat">
-            <span>Disarm DC</span>
-            <strong>{{ selectedTrap.disarm_dc }}</strong>
-          </div>
-          <div v-if="selectedTrap.trap_ac" class="detail-stat">
-            <span>AC</span>
-            <strong>{{ selectedTrap.trap_ac }}</strong>
-          </div>
-          <div v-if="selectedTrap.trap_hp" class="detail-stat">
-            <span>HP</span>
-            <strong>{{ selectedTrap.trap_hp }}</strong>
-          </div>
-        </div>
-
-        <!-- Roll buttons -->
-        <div class="detail-divider" />
-        <div class="detail-check-grid">
-          <button
-            v-if="selectedTrap.detection_dc"
-            type="button"
-            class="detail-check-btn"
-            @click="rollTrapD20(0, 'Perception (Detection)')"
-          >
-            <span>Detect</span>
-            <em>DC {{ selectedTrap.detection_dc }}</em>
-          </button>
-          <button
-            v-if="selectedTrap.disarm_dc"
-            type="button"
-            class="detail-check-btn"
-            @click="rollTrapD20(0, 'Thieves\' Tools (Disarm)')"
-          >
-            <span>Disarm</span>
-            <em>DC {{ selectedTrap.disarm_dc }}</em>
-          </button>
-          <button
-            v-if="selectedTrap.attack_bonus != null"
-            type="button"
-            class="detail-check-btn trait-atk-btn"
-            @click="rollTrapD20(selectedTrap.attack_bonus!, 'Trap Attack')"
-          >
-            <span>Attack</span>
-            <em>{{ selectedTrap.attack_bonus! >= 0 ? '+' : '' }}{{ selectedTrap.attack_bonus }}</em>
-          </button>
-          <button
-            v-if="selectedTrap.save_dc && selectedTrap.save_type"
-            type="button"
-            class="detail-check-btn"
-            @click="rollTrapD20(0, selectedTrap.save_type + ' Save (Trap)')"
-          >
-            <span>{{ selectedTrap.save_type }} Save</span>
-            <em>DC {{ selectedTrap.save_dc }}</em>
-          </button>
-        </div>
-
-        <!-- Damage -->
-        <template v-if="selectedTrap.damage_entries?.length">
-          <div class="detail-divider" />
-          <p class="detail-section-label">Damage</p>
-          <div class="flex flex-col gap-1 mt-1">
-            <div
-              v-for="(entry, i) in selectedTrap.damage_entries"
-              :key="i"
-              class="flex items-center gap-2"
-            >
-              <span class="text-heading-sm font-bold text-foreground">{{ entry.dice }}</span>
-              <span v-if="entry.type" class="text-caption text-muted-foreground italic capitalize">{{ entry.type }}</span>
-              <button
-                v-if="hasRollableDice(entry.dice)"
-                type="button"
-                class="trait-roll-btn trait-dmg-btn ml-auto"
-                @click="rollActionDamage(entry.dice, selectedTrap.name)"
-              >🎲 {{ actionDiceLabel(entry.dice) }}</button>
-            </div>
-          </div>
-        </template>
-
-        <!-- Effect description -->
-        <template v-if="selectedTrap.effect_description">
-          <div class="detail-divider" />
-          <p class="detail-section-label">Effect</p>
-          <p class="detail-trait-desc text-caption text-muted-foreground leading-relaxed">
-            <span v-html="renderTraitDesc(selectedTrap.effect_description)"></span>
-          </p>
-        </template>
-
-        <!-- Notes -->
-        <div class="detail-divider" />
-        <DmNoteBox :key="selectedTrap.id" type="trap" :id="selectedTrap.id" :label="selectedTrap.name" />
-      </div>
-    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import { ref, computed, provide, watch } from "vue";
 import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
+import RunnerTrapDetail from "@/components/encounters/RunnerTrapDetail.vue";
 import RunnerRollBanner from "@/components/encounters/RunnerRollBanner.vue";
 import RunnerRollModeToggle from "@/components/encounters/RunnerRollModeToggle.vue";
 import type { CheckMode, ChatMode } from "@/components/encounters/RunnerRollModeToggle.vue";
@@ -222,11 +117,10 @@ import type { Monster } from "@/types/monster.types";
 import type { PartyMember } from "@/types/party.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useCompanions } from "@/composables/encounters/useCompanions";
-import { TRAP_TYPE_VAR } from "@/types/trap.types";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { parseExpression } from "@/lib/dice/dice";
-import { actionDiceLabel, hasRollableDice, parsedTermsToCounts, useRunnerRolls } from "@/composables/encounters/useRunnerRolls";
+import { parsedTermsToCounts, useRunnerRolls } from "@/composables/encounters/useRunnerRolls";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import type { D20Extras } from "@/rules/d20";
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
@@ -237,7 +131,6 @@ import { rollParsed } from "@/lib/dice/roller";
 import type { RollResult } from "@/lib/dice/roller";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import type { Spell as SpellType } from "@/types/spell.types";
-import { renderTiptapHtml } from "@/lib/tiptap/renderTiptap";
 
 const { selectedId, selectedTrapId, monsters, partyMembers, status = null, returnTo = null, closable = true } = defineProps<{
   selectedId: string | null;
@@ -262,7 +155,7 @@ const { sendRoll, sendSystemMessage } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { data: companions } = useCompanions();
 
-// ── Trap detail ───────────────────────────────────────────────────────────────
+// ── Trap detail (RunnerTrapDetail) ───────────────────────────────────────────
 
 const selectedTrap = computed(() =>
   store.traps.find((t) => t.id === selectedTrapId) ?? null,
@@ -277,7 +170,7 @@ const rollMode = ref<CheckMode>("normal");
 provide(RUNNER_ROLL_CONTEXT, { rollMode, silent: computed(() => chatMode.value === "silent") });
 
 const { promptRoll } = usePromptedRoll();
-const { lastCheck, rollD20, rollTrapD20, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
+const { lastCheck, rollD20, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
   senderName: () => selectedCombatant.value?.name ?? "Encounter",
   rollMode,
   silent: () => chatMode.value === "silent",
@@ -405,17 +298,6 @@ const descriptor = computed(() => {
   return [line, cr ? `CR ${cr}` : ""].filter(Boolean).join(", ");
 });
 
-// ── Trap helper ───────────────────────────────────────────────────────────────
-
-function trapTypeColor(trapType: string): string {
-  return TRAP_TYPE_VAR[trapType as keyof typeof TRAP_TYPE_VAR] ?? "var(--muted-foreground)";
-}
-
-// ── Render helpers ────────────────────────────────────────────────────────────
-
-function renderTraitDesc(desc: string): string {
-  return renderTiptapHtml(desc);
-}
 </script>
 
 <style scoped>
@@ -427,90 +309,12 @@ function renderTraitDesc(desc: string): string {
   @apply w-full bg-card flex flex-col overflow-hidden;
 }
 
-.detail-header {
-  @apply flex items-center justify-between px-3 py-2 border-b border-border shrink-0;
-}
-
-.detail-name {
-  @apply text-heading-xs font-bold text-foreground truncate;
-}
-
-.detail-close {
-  @apply text-muted-foreground hover:text-foreground transition-colors text-xl leading-none shrink-0 ml-2;
-}
-
 .detail-scroll {
   @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
-}
-
-.detail-meta {
-  @apply text-caption text-muted-foreground italic capitalize;
-}
-
-.detail-divider {
-  @apply border-t border-border/60 my-1;
-}
-
-.detail-stats {
-  @apply grid grid-cols-2 gap-1;
-}
-
-.detail-stat {
-  @apply flex flex-col bg-muted/40 rounded px-2 py-1;
-}
-
-.detail-stat span {
-  @apply text-eyebrow text-muted-foreground;
-}
-
-.detail-stat strong {
-  @apply text-heading-sm font-bold text-foreground;
-}
-
-.detail-check-grid {
-  @apply grid grid-cols-2 gap-1;
-}
-
-.detail-check-btn {
-  @apply flex items-center justify-between bg-muted/30 rounded px-2 py-1 hover:bg-primary/10 hover:border-primary/30 border border-transparent transition-colors cursor-pointer;
-}
-
-.detail-check-btn span {
-  @apply text-eyebrow text-muted-foreground truncate;
-}
-
-.detail-check-btn em {
-  @apply text-label-lg font-bold not-italic text-foreground shrink-0 ml-1;
-}
-
-.detail-section-label {
-  @apply text-eyebrow font-bold text-muted-foreground mt-1;
-}
-
-.trait-roll-btn {
-  @apply inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-label font-semibold cursor-pointer transition-colors whitespace-nowrap;
-}
-
-.trait-atk-btn {
-  @apply bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25;
-}
-
-.trait-dmg-btn {
-  @apply bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25;
-}
-
-.detail-trait-desc {
-  @apply text-caption text-muted-foreground leading-relaxed;
 }
 
 .detail-empty {
   @apply text-body text-muted-foreground italic text-center py-8;
 }
 
-/* Trap type label in detail panel */
-.trap-type {
-  font-family: var(--font-fell, serif);
-  font-size: 0.625rem;
-  font-weight: 500;
-}
 </style>
