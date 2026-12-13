@@ -644,7 +644,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/party",
     name: "party",
     component: () => import("@/views/party/PartyView.vue"),
-    meta: { requiresAuth: true, title: "Party Tracker" },
+    meta: { requiresAuth: true, title: "Party Tracker", skeleton: "rows" },
   },
   {
     path: "/party/new",
@@ -990,7 +990,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/encounters/:id/run",
     name: "encounter-run",
     component: () => import("@/views/encounters/EncounterRunView.vue"),
-    meta: { requiresAuth: true, title: "Combat" },
+    meta: { requiresAuth: true, title: "Combat", skeleton: "rows" },
   },
 
   // The AI-run table (#1021): the DM plays a character, the Narrator (the AI Dungeon Master) tells the story.
