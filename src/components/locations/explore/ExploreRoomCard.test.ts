@@ -4,12 +4,14 @@ import { ref } from "vue";
 import ExploreRoomCard from "./ExploreRoomCard.vue";
 import type { Location } from "@/types/location.types";
 
-vi.mock("@/composables/encounters/useEncounters", () => ({ useEncountersByLocation: () => ({ data: ref([]) }) }));
+const staged = vi.hoisted(() => ({ list: [] as { id: string; name: string; is_finished: boolean }[] }));
+vi.mock("@/composables/encounters/useEncounters", () => ({ useEncountersByLocation: () => ({ data: ref(staged.list) }) }));
 
 const stub = (name: string) => ({ name, props: { kind: String, id: String, compact: Boolean }, template: `<div data-testid="${name}" />` });
 const stubs = {
   CanonHere: stub("CanonHere"), SiteRunRoomStack: stub("SiteRunRoomStack"), LocationStateControls: stub("LocationStateControls"),
-  SiteRunBeatCard: stub("SiteRunBeatCard"), SiteRunWaysOut: stub("SiteRunWaysOut"), AppButton: true,
+  SiteRunBeatCard: stub("SiteRunBeatCard"), SiteRunWaysOut: stub("SiteRunWaysOut"),
+  FightSetupDialog: { name: "FightSetupDialog", props: { encounterId: String }, template: "<div />" },
 };
 const mountCard = (room: Location | null) =>
   mount(ExploreRoomCard, { props: { siteId: "s1", room, entering: false, regions: [], doors: [], doorState: () => undefined, loot: [], campaignId: "c1", beat: null }, global: { stubs } });
@@ -19,6 +21,16 @@ describe("ExploreRoomCard", () => {
   it("mounts a compact Canon here for the room, not the site", () => {
     const here = mountCard({ id: "room-1", name: "The Chapel" } as Location).findComponent({ name: "CanonHere" });
     expect(here.props()).toMatchObject({ kind: "location", id: "room-1", compact: true });
+  });
+
+  // #1437: Fight here once linked to the runner's lobby, which is gone.
+  it("Fight here sets the waiting fight up over the map", async () => {
+    staged.list = [{ id: "e1", name: "Ghouls", is_finished: false }];
+    const w = mountCard({ id: "room-1", name: "The Chapel" } as Location);
+    const fight = w.findAll("button").find((b) => b.text() === "Fight here")!;
+    await fight.trigger("click");
+    expect(w.findComponent({ name: "FightSetupDialog" }).props("encounterId")).toBe("e1");
+    staged.list = [];
   });
 
   // Bug caught: Canon here mounted with no room, asking for clues at an empty id.

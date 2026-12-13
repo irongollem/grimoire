@@ -37,13 +37,6 @@ describe("combatTurnLine", () => {
     expect(combatTurnLine(null, "me")).toBeNull();
     expect(combatTurnLine({ ...base, is_running: false, combatants_live: [me] }, "me")).toBeNull();
   });
-  it("reports the lobby", () => {
-    expect(combatTurnLine({ ...base, current_round: 0, combatants_live: [me] }, "me")).toEqual({
-      round: 0,
-      status: "lobby",
-      afterName: null,
-    });
-  });
   it("detects my turn by instance id", () => {
     const line = combatTurnLine(
       { ...base, active_combatant_instance_id: "p-me", combatants_live: [goblin, ally, me] },

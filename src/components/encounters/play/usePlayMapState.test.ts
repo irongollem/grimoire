@@ -6,7 +6,6 @@ import type { MapLiveDoor } from "@/types/mapLive.types";
 import type { RunCombatant } from "@/types/encounter.types";
 
 const h = vi.hoisted(() => ({
-  isLive: { value: false },
   liveState: { value: null as unknown },
   scheduleMapPush: vi.fn(),
   liveArgs: [] as unknown[],
@@ -78,7 +77,6 @@ vi.mock("@/composables/encounters/useEncounterLive", () => ({
   useEncounterLive: (...args: unknown[]) => {
     h.liveArgs = args;
     return {
-    isLive: h.isLive,
     liveStateLoaded: ref(true),
     scheduleMapPush: h.scheduleMapPush,
     moveToken: h.moveToken,
@@ -114,7 +112,6 @@ describe("usePlayMapState", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
-    h.isLive.value = false;
     h.liveState.value = null;
     h.zones.value = [];
     h.regions.value = [];
@@ -237,8 +234,7 @@ describe("usePlayMapState", () => {
   });
 
   // Seeding the focus room's cells open used to put a fight's start into the map's memory.
-  it("going live in a room reveals nothing: the focus room is not seeded into the memory", () => {
-    h.isLive.value = true;
+  it("starting a fight in a room reveals nothing: the focus room is not seeded into the memory", () => {
     h.liveState.value = { encounter_id: "e1", combatants_live: [combatant("a")], current_round: 0, active_combatant_index: 0 };
     h.surface.value = { ...(h.surface.value as object), focusRoomId: "r1", focusCells: ["0,0", "1,0"] };
     setup();
@@ -255,7 +251,6 @@ describe("usePlayMapState", () => {
     }
     function inRooms(tokens: RunCombatant[]) {
       h.regions.value = [region("room-a", [[0, 0], [1, 0]]), region("room-b", [[5, 5]])];
-      h.isLive.value = true;
       h.liveState.value = { encounter_id: "e1", combatants_live: tokens, current_round: 1, active_combatant_index: 0 };
       return setup();
     }
@@ -281,7 +276,6 @@ describe("usePlayMapState", () => {
 
     it("a follower window asserts nothing", () => {
       h.regions.value = [region("room-a", [[0, 0]])];
-      h.isLive.value = true;
       h.liveState.value = { encounter_id: "e1", combatants_live: [pc("p1", { x: 0, y: 0 })], current_round: 1, active_combatant_index: 0 };
       setup("follower");
       expect(h.assert).not.toHaveBeenCalled();
@@ -298,15 +292,14 @@ describe("usePlayMapState", () => {
   });
 
   // Live, positions live on the row; the runner's store does not hear players' moves.
-  it("reads positions from the live row while live, not from the runner's store", () => {
+  it("reads positions from the saved row, not from the runner's store", () => {
     const store = useEncounterRunStore();
     store.combatants = [combatant("a")];
-    h.isLive.value = true;
     h.liveState.value = { encounter_id: "e1", combatants_live: [combatant("a", { x: 4, y: 4 })], current_round: 1, active_combatant_index: 0 };
     expect(setup().unplaced.value).toEqual([]);
   });
 
-  it("fails if the map draws the runner's store instead of the saved row before the fight is live", () => {
+  it("fails if the map draws the runner's store instead of the saved row before the first round", () => {
     useEncounterRunStore().combatants = [combatant("a")];
     h.liveState.value = { encounter_id: "e1", combatants_live: [combatant("a", { x: 4, y: 4 })], current_round: 0, active_combatant_index: 0 };
     expect(setup().unplaced.value).toEqual([]);
@@ -314,7 +307,7 @@ describe("usePlayMapState", () => {
 
   // Every run is a saved row (#1201): a position is not a command, so it goes through the row before the fight is live too,
   // where a store-only move would be thrown away the next time the server's answer is shown.
-  it("fails if a token moved before going live stays in the runner's store, where the next answer would undo it", () => {
+  it("fails if a token moved before the first round stays in the runner's store, where the next answer would undo it", () => {
     const store = useEncounterRunStore();
     store.combatants = [combatant("a")];
     h.liveState.value = { encounter_id: "e1", combatants_live: [combatant("a")], current_round: 0, active_combatant_index: 0 };
@@ -323,7 +316,6 @@ describe("usePlayMapState", () => {
     expect(h.moveToken).toHaveBeenCalledWith("a", { x: 2, y: 3 });
     expect(store.combatants[0].position).toBeUndefined();
 
-    h.isLive.value = true;
     s.moveCombatant("a", { x: 5, y: 5 });
     expect(h.moveToken).toHaveBeenCalledWith("a", { x: 5, y: 5 });
   });
@@ -354,14 +346,26 @@ describe("usePlayMapState", () => {
     expect(setup().moveTerrain.value.walls).toEqual([]);
   });
   // #1125 decision 9: a fight started while exploring the site stands everyone where they were.
+  // #1437: a test run is never shared, and its tokens are seated like any other fight's.
+  it.each([
+    ["seats a fight that has begun though no player sees it", 1, null, 1],
+    ["seats nobody before the first round", 0, null, 0],
+    ["seats nobody in a fight that has ended", 3, "2026-12-13T20:00:00Z", 0],
+  ])("%s", (_name, round, ended, moves) => {
+    h.liveState.value = { encounter_id: "e1", is_running: false, ended_at: ended, combatants_live: [{ ...combatant("a"), type: "player" }], current_round: round, active_combatant_index: 0 };
+    h.surface.value = { ...(h.surface.value as object), focusRoomId: "r1", focusCells: ["0,0"] };
+    h.moveToken.mockClear();
+    setup();
+    expect(h.moveToken).toHaveBeenCalledTimes(moves);
+  });
+
   describe("a fight started from exploring", () => {
     function hero(memberId: string): RunCombatant {
       return { ...combatant(`p-${memberId}`), type: "player", party_member_id: memberId };
     }
     function fightFrom(explore: ExploreParty | null) {
       useCampaignStore().activeCampaign = { id: "c1", explore_party: explore } as Campaign;
-      h.isLive.value = true;
-      h.liveState.value = { encounter_id: "e1", combatants_live: [hero("pm1"), hero("pm2")], current_round: 0, active_combatant_index: 0 };
+      h.liveState.value = { encounter_id: "e1", combatants_live: [hero("pm1"), hero("pm2")], current_round: 1, active_combatant_index: 0 };
       h.surface.value = {
         ...(h.surface.value as object),
         focusRoomId: "r1", focusCells: ["0,0", "1,0", "2,0"],
@@ -393,7 +397,6 @@ describe("usePlayMapState", () => {
     }
     function liveWith(tokens: RunCombatant[], mode: "dm" | "follower" = "dm") {
       h.regions.value = [region("r1", ["0,0", "1,0"]), region("r2", ["5,5", "6,5", "5,6", "6,6"])];
-      h.isLive.value = true;
       h.liveState.value = { encounter_id: "e1", combatants_live: tokens, current_round: 1, active_combatant_index: 0 };
       return setup(mode);
     }

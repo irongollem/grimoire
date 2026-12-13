@@ -4,13 +4,12 @@ import { createPinia, setActivePinia } from "pinia";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import RunnerTopBar from "./RunnerTopBar.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
-import { useAppUiStore } from "@/stores/ui/app";
 
+const heroes = [{ partyMemberId: "pm-1", name: "Mira", portraitUrl: null, portraitFocalPoint: null }];
 const baseProps = {
   encounterId: "enc1",
-  isLive: false,
-  goingLive: false,
-  canGoLive: true,
+  heroes,
+  testRun: false,
   canGenerate: false,
   turnTimerSeconds: null,
   turnResetKey: "k",
@@ -19,7 +18,7 @@ const baseProps = {
 };
 const stubs = {
   RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" },
-  StartFightButton: { template: "<button>Start fight</button>" },
+  RunnerWhoIsHere: { name: "RunnerWhoIsHere", props: { heroes: Array, testRun: Boolean, compact: Boolean }, template: "<i />" },
   ManualHelpLink: true,
   TurnTimer: true,
 };
@@ -40,13 +39,12 @@ describe("RunnerTopBar", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     useEncounterRunStore().round = 2;
-    useAppUiStore().sessionRunning = true;
     document.body.innerHTML = "";
   });
 
   // #1437 t10: the rare and destructive actions crowded the turn controls.
   it("keeps Abandon and Battle map out of the header, with End Combat last", () => {
-    expect(headerButtons(mountBar({ isLive: true }))).toEqual([
+    expect(headerButtons(mountBar())).toEqual([
       "Previous turn",
       "Next Turn",
       "More combat actions",
@@ -54,12 +52,16 @@ describe("RunnerTopBar", () => {
     ]);
   });
 
-  it("offers Start fight and no turn controls before round 1", () => {
-    useEncounterRunStore().round = 0;
-    const w = mountBar();
-    expect(button(w, "Start fight")).toBeDefined();
-    expect(button(w, "Next Turn")).toBeUndefined();
-    expect(button(w, "Previous turn")).toBeUndefined();
+  // #1437: sharing follows the game session; a second switch here let the DM unshare a running fight.
+  it("has no way to share or stop sharing", async () => {
+    const w = mountBar({ canGenerate: true });
+    await button(w, "More combat actions")!.trigger("click");
+    expect(document.body.querySelector("[role=dialog]")!.textContent).not.toMatch(/shar/i);
+  });
+
+  it.each([false, true])("says who is here, telling it whether this is a test run (%s)", (testRun) => {
+    const who = mountBar({ testRun }).findComponent({ name: "RunnerWhoIsHere" });
+    expect(who.props()).toMatchObject({ heroes, testRun });
   });
 
   it("holds the turn controls while the fight is waiting for the server", () => {
@@ -69,22 +71,10 @@ describe("RunnerTopBar", () => {
     expect(button(w, "Previous turn")!.attributes("disabled")).toBeDefined();
   });
 
-  it("shows Live, under the classes the promo scripts wait on, only while the fight is shared", () => {
-    expect(mountBar().find(".go-live-btn").exists()).toBe(false);
-    expect(mountBar({ isLive: true }).get(".go-live-btn.live-active").text()).toContain("Live");
-  });
-
   // Bug: autopilot, only ticked inside More, ran every creature's turn with nothing on screen saying so.
   it("says Autopilot is on only while it is", () => {
     expect(mountBar({ autopilot: false }).find("[data-testid=runner-autopilot-on]").exists()).toBe(false);
     expect(mountBar({ autopilot: true }).get("[data-testid=runner-autopilot-on]").text()).toBe("Autopilot on");
-  });
-
-  it("says in More that sharing starts the session when none runs", async () => {
-    useAppUiStore().sessionRunning = false;
-    const w = mountBar();
-    await pick(w, "Share with players (starts the session)");
-    expect(w.emitted("go-live")).toHaveLength(1);
   });
 
   it("turns autopilot on and off from More", async () => {
@@ -97,21 +87,18 @@ describe("RunnerTopBar", () => {
     expect(on.emitted("update:autopilot")).toEqual([[false]]);
   });
 
-  it("asks the runner to roll initiative again once the fight has started", async () => {
-    useEncounterRunStore().started = true;
+  it("asks the runner to roll initiative again", async () => {
     const w = mountBar();
     await pick(w, "Roll initiative again");
     expect(w.emitted("reroll-initiative")).toHaveLength(1);
   });
 
-  it("asks the runner to share, generate, abandon and end", async () => {
+  it("asks the runner to generate, abandon and end", async () => {
     const w = mountBar({ canGenerate: true });
-    await pick(w, "Share with players");
     await pick(w, "Generate reinforcements");
     await pick(w, "Generate a complication");
     await pick(w, "Abandon fight…");
     await button(w, "End Combat")!.trigger("click");
-    expect(w.emitted("go-live")).toHaveLength(1);
     expect(w.emitted("generate")).toEqual([["reinforcements"], ["complication"]]);
     expect(w.emitted("abandon")).toHaveLength(1);
     expect(w.emitted("end-fight")).toHaveLength(1);

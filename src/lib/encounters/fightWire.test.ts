@@ -118,7 +118,7 @@ describe("sendAlone", () => {
 
   it("does not send a fight command again for a failed write: only closing a fight is done again by its replay", async () => {
     net.invoke.mockResolvedValue(okBut("roll: down"));
-    await sendAlone("e", { type: "go_private" });
+    await sendAlone("e", { type: "start", sessionId: null, surprised: [] });
     expect(net.invoke).toHaveBeenCalledTimes(1);
   });
 

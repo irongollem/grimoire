@@ -64,7 +64,7 @@ export type EncounterTurnCommand =
   | { type: "next_turn" }
   | { type: "prev_turn" }
   | { type: "reshuffle_initiative" }
-  /** null blanks it (the lobby clears a stale value); a rolled or typed value sets it. In a running fight the pointer follows the creature that was acting, so the turn stays with it however the order re-sorts. */
+  /** null blanks it; a rolled or typed value sets it. In a running fight the pointer follows the creature that was acting, so the turn stays with it however the order re-sorts. */
   | { type: "set_initiative"; instanceId: string; value: number | null }
   | { type: "adjust_hp"; instanceId: string; delta: number; critical?: boolean }
   | { type: "set_hp"; instanceId: string; value: number }

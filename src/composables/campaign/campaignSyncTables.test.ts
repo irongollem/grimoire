@@ -122,8 +122,10 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("rules")).toEqual(expect.arrayContaining(["rules", "party", "my-characters"]));
   });
 
+  // Fails too if a fight's map stays on a player's phone after the DM ends the session: ending writes
+  // campaign_sessions only, and the map's readability follows it (private.place_is_live), hence "locations".
   it("tells players to re-read the running session and the session labels", () => {
-    expect([...(SIGNAL_KEYS.get("campaign_sessions") ?? [])].sort()).toEqual(["player-session-state", "player-sessions"]);
+    expect([...(SIGNAL_KEYS.get("campaign_sessions") ?? [])].sort()).toEqual(["locations", "player-session-state", "player-sessions"]);
     expect(SIGNAL_KEYS.has("campaign_session_state")).toBe(false);
   });
 

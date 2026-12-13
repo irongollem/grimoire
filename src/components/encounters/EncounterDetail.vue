@@ -196,19 +196,13 @@
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { IconChevronLeft, IconPlay, IconReset, IconStop } from '@/lib/icons';
-import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
-import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
-import { encounterMonsterIds } from "@/lib/encounters/monsterIds";
-import { useActiveParty } from "@/composables/party/useActiveParty";
-import { useCompanions } from "@/composables/encounters/useCompanions";
-import { useEncounterDifficulty } from "@/composables/encounters/useEncounterDifficulty";
-import { useNpcs } from "@/composables/npcs/useNpcs";
+import { useEncounterRoster } from "@/composables/encounters/useEncounterRoster";
+import { useTrapIndex } from "@/composables/dungeon-features/useTraps";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
-import { useTrapIndex, useTrapResolver } from "@/composables/dungeon-features/useTraps";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useSounds } from "@/composables/soundboard/useSounds";
 import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
@@ -218,8 +212,6 @@ import { useEncounterEditor } from "@/composables/encounters/useEncounterEditor"
 import { useEntityCalendarEvents } from "@/composables/calendar/useCalendarEvents";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useQuestsForEncounter } from "@/composables/quests/useQuests";
-import { useUpdateCampaign } from "@/composables/campaign/useCampaigns";
-import { useCampaignStore } from "@/stores/campaign";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
@@ -250,7 +242,6 @@ import EncounterBossMechanics from "@/components/encounters/EncounterBossMechani
 import ThemeInput from "@/components/common/controls/ThemeInput.vue";
 import EncounterLinkedQuests from "@/components/encounters/EncounterLinkedQuests.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { takesPartInCombat } from "@/lib/encounters/companionCombat";
 
 const deleting = ref(false);
 
@@ -261,21 +252,6 @@ const props = defineProps<{
 const router = useRouter();
 const route  = useRoute();
 
-const campaign = useCampaignStore();
-// Two reads per entity, deliberately not one: `monsters`/`allTraps` resolve
-// combatants and trap refs the encounter already stores, which must survive
-// even after the DM rescopes them to another campaign (#597) — so those are
-// read by id with no scope filter. `pickableMonsters`/`pickableTraps` back the
-// "add new" search panels, which should only ever offer this campaign's own
-// creatures, and are the slim index.
-const { data: pickableMonsters } = useMonsterIndex();
-
-const { data: party, isLoading: partyLoading } = useActiveParty();
-const { data: companions } = useCompanions();
-// A pet is never offered for an encounter: it ignores combat (#1115).
-// Undefined until the companions have loaded, so the auto-select below waits for them.
-const fieldableCompanions = computed(() => companions.value?.filter(takesPartInCombat));
-const { data: npcs } = useNpcs();
 const { data: allItems } = useItemIndex();
 const { data: pickableTraps } = useTrapIndex();
 const { sendCurrencyDrop } = useCampaignMessages();
@@ -285,26 +261,6 @@ const { data: allLocations } = useAllLocations();
 const { data: linkedQuests } = useQuestsForEncounter(
   computed(() => props.encounter?.id ?? ""),
 );
-const { mutateAsync: updateCampaign } = useUpdateCampaign();
-
-const excludedMonsterIds = computed(
-  () => new Set(campaign.activeCampaign?.excluded_monster_ids ?? []),
-);
-
-async function toggleHideMonster(monsterId: string) {
-  const cid = campaign.activeCampaignId;
-  if (!cid || !campaign.activeCampaign) return;
-  const current = campaign.activeCampaign.excluded_monster_ids ?? [];
-  const next = current.includes(monsterId)
-    ? current.filter((id) => id !== monsterId)
-    : [...current, monsterId];
-  await updateCampaign({ id: cid, update: { excluded_monster_ids: next } });
-  campaign.activeCampaign = {
-    ...campaign.activeCampaign,
-    excluded_monster_ids: next,
-  };
-}
-
 const deleteEncounter = useDeleteEncounter();
 
 const { isEncounterUnderway } = useRunningEncounters();
@@ -317,17 +273,11 @@ const thisIsUnderway = computed(
 const { form, conflictLabels, reset, autosave, save, isCreating, showPaywall, updateMutation } =
   useEncounterEditor(() => props.encounter);
 
-// The monsters this encounter stores (combatants, and companions' source
-// monsters for difficulty), read by id. Art is merged for the battlefield tokens.
-const { data: monsterMap } = useMonstersByIds(
-  () =>
-    encounterMonsterIds(
-      form.combatants,
-      (companions.value ?? []).filter((c) => form.companion_ids.includes(c.id)),
-    ),
-  { withArt: true },
-);
-const monsters = computed(() => [...monsterMap.value.values()]);
+// A new encounter starts with the whole party (companions included).
+const {
+  party, partyLoading, fieldableCompanions, npcs, pickableMonsters, monsters, excludedMonsterIds, toggleHideMonster,
+  togglePartyMember, toggleCompanion, setMemberFaction, allTraps, difficulty, thresholdTiers, enemyEntries,
+} = useEncounterRoster(form, { fillParty: !props.encounter });
 
 // Loot ids may be library ids from a book the campaign has since disabled; the
 // picker (allItems) respects enablement, the stored references must not.
@@ -359,80 +309,6 @@ const audioThemeOptions = computed(() =>
     themeSounds.value === undefined ? [] : themeSounds.value,
   ),
 );
-
-// For new encounters, auto-select all party members once the party data loads
-if (!props.encounter) {
-  // Fills only from a resolved roster (party AND memorials loaded): an unresolved
-  // one is undefined, so the fallen can never be seeded in the loading window.
-  let partyFilled = false;
-  watch(
-    party,
-    (members) => {
-      if (!members || partyFilled) return;
-      partyFilled = true;
-      if (members.length && !form.party_member_ids.length) {
-        form.party_member_ids = members.map((m) => m.id);
-      }
-    },
-    { immediate: true },
-  );
-
-  // Same auto-select for companions: a new encounter starts with the whole
-  // party (companions included) and the DM benches anyone that shouldn't join.
-  // Like the party above it fills once, from loaded data: `once` would spend
-  // itself on the immediate call while the companions were still loading.
-  let companionsFilled = false;
-  watch(
-    fieldableCompanions,
-    (comps) => {
-      if (!comps || companionsFilled) return;
-      companionsFilled = true;
-      if (comps.length && !form.companion_ids.length) {
-        form.companion_ids = comps.map((c) => c.id);
-      }
-    },
-    { immediate: true },
-  );
-}
-
-// Party member selection
-function togglePartyMember(memberId: string) {
-  const idx = form.party_member_ids.indexOf(memberId);
-  if (idx >= 0) form.party_member_ids.splice(idx, 1);
-  else form.party_member_ids.push(memberId);
-}
-
-function setMemberFaction(memberId: string, factionId: string) {
-  form.party_member_factions[memberId] = factionId;
-}
-
-function toggleCompanion(companionId: string) {
-  const idx = form.companion_ids.indexOf(companionId);
-  if (idx >= 0) form.companion_ids.splice(idx, 1);
-  else form.companion_ids.push(companionId);
-}
-
-// Resolves the traps the form holds (a stored one or one just picked), library and
-// own alike; only those library rows are read. After `form`, which its ids come from.
-const { byId: trapsById } = useTrapResolver(
-  () => ({ includeAllScopes: true }),
-  () => form.trapRefs,
-);
-const allTraps = computed(() => [...trapsById.value.values()]);
-
-// Difficulty calculation (delegated to composable)
-const { difficulty, thresholdTiers, enemyEntries } = useEncounterDifficulty({
-  combatants: computed(() => form.combatants),
-  factions: computed(() => form.factions),
-  partyMemberIds: computed(() => form.party_member_ids),
-  companionIds: computed(() => form.companion_ids),
-  trapIds: computed(() => form.trapRefs),
-  monsters,
-  npcs: computed(() => npcs.value ?? []),
-  party,
-  companions,
-  allTraps,
-});
 
 // What each folded section says while closed.
 const countSummary = (n: number) => (n > 0 ? String(n) : null);

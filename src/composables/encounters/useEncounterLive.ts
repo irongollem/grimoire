@@ -10,7 +10,7 @@ import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from 
 let stopRunRings: (() => void) | null = null;
 let runRefCount = 0;
 let stopRunWatcher: (() => void) | null = null;
-// Every fight that is under way: not ended, and either shared or past round 0.
+// Every fight that is under way: not ended, and past round 0.
 const underwayStates = ref<RunningEncounterState[]>([]);
 // The shared ones only. "Running" means the players see it, which is what the banner, rail and widgets show.
 const runningStates = computed(() => underwayStates.value.filter((s) => s.is_running));
@@ -30,7 +30,7 @@ export function useRunningEncounters() {
       .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live")
       .eq("campaign_id", campaignId)
       .is("ended_at", null)
-      .or("is_running.eq.true,current_round.gt.0")
+      .gt("current_round", 0)
       .overrideTypes<RunningEncounterState[], { merge: false }>();
     // A failed read keeps the list as it was: clearing it would hide a live
     // fight from the banner and rail over a transient error.
@@ -42,7 +42,7 @@ export function useRunningEncounters() {
   }
 
   // The doorbell says an encounter_state row changed, never which; re-read the
-  // fights under way. Every ring is read, this tab's own included: going live and
+  // fights under way. Every ring is read, this tab's own included: starting and
   // ending a fight write the row but nothing here patches `underwayStates` from the
   // response, so the ring is the only thing that tells this list. Rings arrive in
   // bursts (every HP tick pushes), so one read runs at a time and a ring that
@@ -311,7 +311,7 @@ export function useEncounterLive(
    * Moves one token on the fight's board: shown at once, then written through the
    * same atomic function the players use, which lets the campaign's DM move any
    * combatant. A refused move is re-read away and thrown for the caller to report.
-   * Every run is a saved row, so a token can be placed before the fight goes live.
+   * Every run is a saved row, so a token can be placed whether or not the players see the fight.
    */
   async function moveToken(instanceId: string, position: { x: number; y: number } | null) {
     const row = liveState.value;
@@ -454,7 +454,9 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     // identity change, so by the time the ring lands the projection is current.
     // The ring carries no combatant payload: resolve it through the server-side
     // projection before adopting anything.
-    const offRing = onCampaignRing(["encounter_state"], (ring) => {
+    // The projection also answers "no fight" outside an open session, so a session starting or ending changes
+    // what the player may see without touching the fight's row.
+    const offRing = onCampaignRing(["encounter_state", "campaign_sessions"], (ring) => {
       if (ring.campaignId === id && subscribedCampaignId === id) void reread();
     });
     const offReconcile = onCampaignReconcile((campaign) => {

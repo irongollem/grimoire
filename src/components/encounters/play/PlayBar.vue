@@ -13,15 +13,7 @@
     <AppButton v-else variant="ghost" size="sm" :icon="IconChevronLeft" label="Encounters" to="/encounters" />
     <h1 class="max-w-[16rem] truncate text-heading-sm font-bold text-foreground">{{ store.encounterName }}</h1>
 
-    <StartFightButton
-      v-if="store.round === 0"
-      :encounter-id="encounterId"
-      :encounter-name="store.encounterName"
-      size="sm"
-      :already-live="isLive"
-      @start="emit('start', $event)"
-    />
-    <div v-else class="flex items-center gap-2">
+    <div class="flex items-center gap-2">
       <AppButton
         variant="outline"
         size="sm"
@@ -50,12 +42,7 @@
     <ManualHelpLink page="encounter-runner" />
 
     <div class="ml-auto flex flex-wrap items-center gap-2">
-      <!-- A status, not a control: stopping is in More. `go-live-btn` and `live-active` carry no style:
-           scripts/promo waits on them. -->
-      <span
-        v-if="isLive"
-        class="go-live-btn live-active rounded-md border border-border px-3 py-1 text-label-lg font-semibold text-ink-success"
-      >● Live</span>
+      <RunnerWhoIsHere :heroes="heroes" :test-run="testRun" />
       <AppButton
         variant="outline"
         size="sm"
@@ -100,11 +87,9 @@ import { IconChevronLeft, IconChevronRight, IconFlag, IconMonitor, IconTool } fr
 import { useEncounterSite } from "@/composables/locations/useEncounterSite";
 import { exploreRoute } from "@/lib/locations/placeRoute";
 import { useEncounterRunStore } from "@/stores/encounterRun";
-import { useAppUiStore } from "@/stores/ui/app";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import TurnTimer from "../TurnTimer.vue";
-import StartFightButton from "../StartFightButton.vue";
-import type { StartPlan } from "@/lib/encounters/startFight";
+import RunnerWhoIsHere from "../RunnerWhoIsHere.vue";
 import PlayViewMenu from "./PlayViewMenu.vue";
 import type { PlayViewState } from "./playTypes";
 
@@ -113,12 +98,12 @@ import type { PlayViewState } from "./playTypes";
  * DM reaches for mid-fight and, apart from everything, End fight (#1437 t10). The rest is in the View
  * menu, the Tools sheet or More.
  */
-const { encounterId, isLive, goingLive, canGoLive, canGenerate, turnTimerSeconds, turnResetKey } = defineProps<{
+const { encounterId, heroes, testRun, canGenerate, turnTimerSeconds, turnResetKey } = defineProps<{
   encounterId: string;
-  isLive: boolean;
-  goingLive: boolean;
-  /** A campaign is active, so there is a table to go live to. */
-  canGoLive: boolean;
+  /** The heroes in the fight, for "who is here". */
+  heroes: InstanceType<typeof RunnerWhoIsHere>["$props"]["heroes"];
+  /** A test run: no player can be in it. */
+  testRun: boolean;
   /** The campaign's AI is on, so the complication and reinforcement generators are offered. */
   canGenerate: boolean;
   turnTimerSeconds: number | null;
@@ -127,8 +112,6 @@ const { encounterId, isLive, goingLive, canGoLive, canGenerate, turnTimerSeconds
 
 const view = defineModel<PlayViewState>("view", { required: true });
 const emit = defineEmits<{
-  start: [plan: StartPlan];
-  "go-live": [];
   "table-screen": [];
   "reset-view": [];
   tools: [];
@@ -139,7 +122,6 @@ const emit = defineEmits<{
 }>();
 
 const store = useEncounterRunStore();
-const appUi = useAppUiStore();
 const site = useEncounterSite(() => encounterId);
 
 /** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the Tools sheet. */
@@ -148,12 +130,11 @@ const toolsBadge = computed(
 );
 
 const moreItems = computed(() =>
-  runnerMoreItems({ started: store.started, canShare: canGoLive, isLive, goingLive, canGenerate, startsSession: !appUi.sessionRunning }),
+  runnerMoreItems({ canGenerate }),
 );
 
 function onMore(key: string) {
   if (key === "reroll-initiative") emit("reroll-initiative");
-  else if (key === "share") emit("go-live");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");
   else if (key === "abandon") emit("abandon");

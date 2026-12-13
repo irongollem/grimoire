@@ -15,13 +15,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <span :id="heroesId" class="text-label-lg text-muted-foreground">Heroes</span>
           <SegmentedControl
-            :model-value="shared ? heroes : 'dm'"
+            :model-value="testRun ? 'dm' : heroes"
             :options="heroOptions"
             :aria-labelledby="heroesId"
             @update:model-value="heroes = $event"
           />
         </div>
-        <p v-if="!shared" class="text-caption text-muted-foreground">Players can only roll in a shared fight.</p>
+        <p v-if="testRun" class="text-caption text-muted-foreground">Players can't roll in a test run.</p>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -42,14 +42,7 @@
         </div>
       </div>
 
-      <AppCheckbox
-        v-if="hasCampaign"
-        :model-value="shared"
-        :disabled="alreadyLive"
-        label="Share with players"
-        :hint="shareHint"
-        @update:model-value="share = $event"
-      />
+      <StartFightSessionLine v-if="hasCampaign" v-model:test-run="testRunTicked" :running="isRunning" />
     </div>
 
     <footer class="flex flex-col gap-3 border-t border-border px-5 py-4">
@@ -57,33 +50,31 @@
         <AppButton variant="subtle" size="md" label="Cancel" @click="emit('close')" />
         <AppButton variant="live" size="md" label="Start round 1" @click="confirm" />
       </div>
-      <p class="text-caption text-muted-foreground">Heroes and sharing are remembered per campaign. Holding Shift on Start fight skips this sheet.</p>
+      <p class="text-caption text-muted-foreground">Who rolls for the heroes is remembered per campaign. Holding Shift on Start fight skips this sheet.</p>
     </footer>
   </AppModal>
 </template>
 
 <script setup lang="ts">
 /**
- * The questions asked before a fight starts (#1437): who rolls for the heroes, who is surprised and whether the table
- * sees it. It only asks; what the answers mean is `planStart`'s business.
+ * The questions asked before a fight starts (#1437): who rolls for the heroes, who is surprised and, with no session
+ * running, whether this is a test run. It only asks; what the answers mean is `planStart`'s business.
  */
 import { computed, ref, useId, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
+import StartFightSessionLine from "@/components/encounters/StartFightSessionLine.vue";
 import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
-import type { StartFightPref, StartPlan, SurpriseSide } from "@/lib/encounters/startFight";
-import { sessionLabel, sessionShortLabel } from "@/lib/sessions/sessionLabel";
+import type { StartFightPref, StartPlan } from "@/lib/encounters/startFight";
+import type { SurpriseSide } from "@/rules/fight/surprise";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
 
-const { open, encounterName, pref, alreadyLive = false } = defineProps<{
+const { open, encounterName, pref } = defineProps<{
   open: boolean;
   encounterName: string;
   /** What was remembered for this campaign: the sheet opens on it. */
   pref: StartFightPref;
-  alreadyLive?: boolean;
 }>();
 
 const emit = defineEmits<{ close: []; confirm: [choice: StartPlan] }>();
@@ -94,14 +85,13 @@ const SIDES: { value: SurpriseSide; label: string }[] = [
 ];
 
 const campaign = useCampaignStore();
-const appUi = useAppUiStore();
-const { session } = useCampaignSession();
+const { isRunning } = useCampaignSession();
 const titleId = useId();
 const heroesId = useId();
 const surprisedId = useId();
 
 const heroes = ref<StartFightPref["heroes"]>(pref.heroes);
-const share = ref(false);
+const testRunTicked = ref(false);
 const surprised = ref<SurpriseSide[]>([]);
 
 function toggleSurprise(side: SurpriseSide) {
@@ -109,35 +99,31 @@ function toggleSurprise(side: SurpriseSide) {
 }
 
 function confirm() {
-  const choice: StartPlan = { heroes: heroes.value, share: shared.value };
-  emit("confirm", surprised.value.length ? { ...choice, surprised: surprised.value } : choice);
+  emit("confirm", {
+    heroes: testRun.value || !hasCampaign.value ? "dm" : heroes.value,
+    ...(testRun.value && { testRun: true }),
+    ...(surprised.value.length && { surprised: surprised.value }),
+  });
 }
 
-// Each opening starts from the remembered answers, and with nobody surprised. With no session the box starts clear: sharing would start one,
-// so it takes a tick made now.
+// Each opening starts from the remembered answer, with nobody surprised and no test run.
 watch(
   () => open,
   (isOpen) => {
     if (!isOpen) return;
     heroes.value = pref.heroes;
-    share.value = appUi.sessionRunning && pref.share;
+    testRunTicked.value = false;
     surprised.value = [];
   },
   { immediate: true },
 );
 
 const hasCampaign = computed(() => !!campaign.activeCampaignId);
-const shared = computed(() => hasCampaign.value && (alreadyLive || share.value));
+// A session started elsewhere while the sheet is open takes the test run off the table.
+const testRun = computed(() => hasCampaign.value && !isRunning.value && testRunTicked.value);
 
 const heroOptions = computed<SegmentedOption<StartFightPref["heroes"]>[]>(() => [
-  { value: "players", label: "Players roll", disabled: !shared.value },
+  { value: "players", label: "Players roll", disabled: testRun.value },
   { value: "dm", label: "I roll" },
 ]);
-
-const shareHint = computed(() => {
-  if (!appUi.sessionRunning) return alreadyLive ? "This fight is already live" : "No session running. Sharing starts one";
-  const row = session.value;
-  if (!row) return "On while the session runs";
-  return `On while ${row.number === null ? sessionLabel(row) : sessionShortLabel(row)} runs`;
-});
 </script>

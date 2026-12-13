@@ -1,8 +1,8 @@
 <template>
   <!-- Initiative entry + a per-combatant roll button, shared by the desktop row
-       and the mobile card. The roll button only exists while the encounter is
-       still being prepped — once combat starts the order is locked and a stray
-       re-roll would shuffle the turn everyone is standing in. -->
+       and the phone. The value stays editable all fight; the die is only for a
+       blank one (a slow player), since re-rolling a set value is "Roll
+       initiative again" in More. -->
   <span class="init-field">
     <input
       type="number"
@@ -15,13 +15,12 @@
       @change="(e) => store.setInitiative(combatant.instance_id, Number((e.target as HTMLInputElement).value))"
     />
     <button
-      v-if="!store.started"
+      v-if="combatant.initiative === null"
       type="button"
       class="init-roll-btn"
       :disabled="store.rollingInitiative"
-      :title="combatant.initiative === null
-        ? `Roll initiative for ${combatant.name}`
-        : `Re-roll initiative for ${combatant.name}`"
+      :title="`Roll initiative for ${combatant.name}`"
+      :aria-label="`Roll initiative for ${combatant.name}`"
       @click.stop="store.rollInitiative(combatant.instance_id)"
     >
       <IconDiceRoll class="h-3 w-3" />

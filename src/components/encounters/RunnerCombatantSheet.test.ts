@@ -11,7 +11,7 @@ vi.mock("@/composables/monsters/useMonstersByIds", () => ({
 }));
 
 const mocks = vi.hoisted(() => ({
-  store: { started: false, round: 0, toggleSurprised: vi.fn() },
+  store: { round: 1, toggleSurprised: vi.fn() },
   quickDamage: vi.fn(),
   quickHeal: vi.fn(),
   quickTemp: vi.fn(),
@@ -69,8 +69,7 @@ const closed = (w: ReturnType<typeof mountSheet>) => w.emitted("update:open")?.a
 
 describe("RunnerCombatantSheet", () => {
   beforeEach(() => {
-    mocks.store.started = false;
-    mocks.store.round = 0;
+    mocks.store.round = 1;
     mocks.quickAmount = ref<number | null>(7);
     mocks.quickDamage.mockReset().mockResolvedValue(undefined);
     mocks.quickHeal.mockReset();
@@ -124,11 +123,9 @@ describe("RunnerCombatantSheet", () => {
 
   describe("surprise", () => {
     it.each([
-      ["the lobby", false, 0, true],
-      ["round 1", true, 1, true],
-      ["round 2", true, 2, false],
-    ])("is offered in %s: %s", (_name, started, round, offered) => {
-      mocks.store.started = started;
+      [1, true],
+      [2, false],
+    ])("in round %s is offered: %s", (round, offered) => {
       mocks.store.round = round;
       const w = mountSheet();
       expect(w.text().includes("surprised")).toBe(offered);

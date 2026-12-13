@@ -13,6 +13,9 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
     from public.encounter_state state
     where state.campaign_id = p_campaign_id
       and state.is_running
+      -- A fight that has not begun is nobody's to see, and nor is one outside a session.
+      and state.current_round >= 1
+      and private.campaign_in_session(p_campaign_id)
       and (
         private.is_campaign_member(p_campaign_id)
         or private.is_campaign_dm(p_campaign_id)

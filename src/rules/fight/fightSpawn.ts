@@ -1,14 +1,12 @@
 /**
  * Building the combatants a fight takes in mid-way: a monster or NPC added to
- * a faction, an event's spawn, a companion walking into the lobby. Pure: the
+ * a faction, an event's spawn. Pure: the
  * monsters and NPCs come in as data and the id source is injected, so a server
  * builds exactly what the DM's browser does.
  */
 import type { RunCombatant, SpawnDef } from "../../types/encounter.types.ts";
 import type { Monster } from "../../types/monster.types.ts";
 import type { NpcListRow } from "../../types/npc.types.ts";
-import type { Companion } from "../../types/companion.types.ts";
-import { sizeToFootprint } from "../../lib/battlemap/tokenFootprint.ts";
 import { buildMonsterCombatants, buildNpcCombatants } from "../encounterCombatLogic.ts";
 import { sortCombatantsByInitiative } from "../combatantSort.ts";
 import { recordTurns } from "../turnOrder.ts";
@@ -60,29 +58,6 @@ export function spawnFromDef(sources: SpawnSources, started: boolean, spawn: Spa
   // the field. See SpawnDef.
   if (spawn.kind === "npc") return spawnNpcs(sources, started, spawn.monster_id, request);
   return spawnMonsters(sources, started, spawn.monster_id, request, false);
-}
-
-/** The combatant a companion joins the lobby as. The caller checks it is not there already. */
-export function companionCombatant(comp: Companion, factionId: string): RunCombatant {
-  return {
-    instance_id: `c-${comp.id}`,
-    type: "player",
-    name: comp.name,
-    faction_id: factionId,
-    initiative: null,
-    hp: comp.current_hp,
-    max_hp: comp.max_hp,
-    ac: String(comp.ac),
-    conditions: [...comp.conditions],
-    curses: [],
-    death_saves: { successes: 0, failures: 0 },
-    dex_mod: 0,
-    portrait_url: comp.portrait_url ?? null,
-    portrait_focal_point: comp.portrait_focal_point ?? null,
-    companion_id: comp.id,
-    size: comp.size,
-    footprint: sizeToFootprint(comp.size),
-  };
 }
 
 /**

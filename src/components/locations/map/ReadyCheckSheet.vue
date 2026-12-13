@@ -89,6 +89,7 @@
       </div>
     </Transition>
   </Teleport>
+  <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
 </template>
 
 <script setup lang="ts">
@@ -99,12 +100,13 @@
  * nothing: every gap is a sentence, never a lock.
  *
  * The fixes that need the editor are handed back as `fix` events (the host wires
- * each to the workbench); Light is changed inline, and the play choice leaves
- * through the router.
+ * each to the workbench); Light is changed inline. Explore and Just show it leave
+ * through the router; Fight here opens the fight setup over this sheet (#1437).
  */
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import { trapTab } from "@/components/common/overlays/focusTrap";
@@ -154,6 +156,7 @@ const NEW_ENCOUNTER = "new";
 
 const router = useRouter();
 const { startFightAt, starting } = useStartFight();
+const setupFightId = ref<string | null>(null);
 const zIndex = useModalStack(() => open.value);
 
 // Teleported to body, so Tab is kept inside by hand, focus moves in on open and goes back to what opened it on close.
@@ -208,7 +211,7 @@ function captionFor(id: PlayChoice): string {
   const foes = chosenEncounter.value ? chosenEncounter.value.combatants.length : 0;
   return foes > 0
     ? `${where}${pluralizeCount(foes, "foe waits", "foes wait")} in a tray for you to place, or scatter them in a room.`
-    : `${where}Foes you add wait in a tray for you to place, or scatter them in a room.`;
+    : `${where}You pick the creatures next; they wait in a tray for you to place, or scatter in a room.`;
 }
 
 const primaryLabel = computed(() => ({ fight: "Start the fight", explore: "Explore", show: "Show the table" })[choice.value]);
@@ -229,8 +232,7 @@ function onFix(action: ReadyFixAction): void {
 async function start(): Promise<void> {
   if (choice.value === "explore") return void router.push(`/locations/${siteId}/explore`);
   if (choice.value === "show") return void router.push(`/locations/${siteId}/table`);
-  if (chosenEncounter.value) return void router.push(`/encounters/${chosenEncounter.value.id}/run`);
-  await startFightAt(siteId, `${siteName} fight`);
+  setupFightId.value = chosenEncounter.value?.id ?? (await startFightAt(siteId, `${siteName} fight`));
 }
 </script>
 

@@ -31,9 +31,9 @@ export type RoomStackAction = "trigger" | "run" | "reveal" | "roll" | "drop";
 
 /**
  * One prompt in the room's stack. `target`'s shape depends on `action`: a
- * route for `trigger`/`run` (there is nothing to act on but looking, so the
- * "action" is a link), a door id for `reveal`, a roll table id for `roll`,
- * a loot placement id for `drop`.
+ * route for `trigger` (there is nothing to act on but looking, so the
+ * "action" is a link), an encounter id for `run` (the fight setup takes it), a
+ * door id for `reveal`, a roll table id for `roll`, a loot placement id for `drop`.
  */
 export interface RoomStackRow {
   id: string;
@@ -153,7 +153,7 @@ export function buildRoomStack(input: RoomStackInput): RoomStackRow[] {
       label: encounter.name,
       subtitle: encounter.combatants.length === 1 ? "1 combatant" : `${encounter.combatants.length} combatants`,
       action: "run",
-      target: `/encounters/${encounter.id}/run`,
+      target: encounter.id,
     });
   }
 
@@ -174,7 +174,7 @@ export function buildRoomStack(input: RoomStackInput): RoomStackRow[] {
         label: encounter.name,
         subtitle: `Trigger zone on ${zone.label ?? "this room"}: prompt, never automatic`,
         action: "run",
-        target: `/encounters/${encounter.id}/run`,
+        target: encounter.id,
       });
     }
   }

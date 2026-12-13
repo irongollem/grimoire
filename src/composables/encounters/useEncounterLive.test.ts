@@ -29,10 +29,13 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({
   ensureCampaignSession: vi.fn(async () => ({ id: "session-1", started: session.started })),
 }));
 vi.mock("@/lib/campaignLiveSync/rings", () => ({
-  onCampaignRing: (_tables: string[], listener: (r: { campaignId: string; table: string }) => void) => {
-    rings.ring.push(listener);
+  onCampaignRing: (tables: string[], listener: (r: { campaignId: string; table: string }) => void) => {
+    const hear = (r: { campaignId: string; table: string }) => {
+      if (tables.includes(r.table)) listener(r);
+    };
+    rings.ring.push(hear);
     return () => {
-      rings.ring.splice(rings.ring.indexOf(listener), 1);
+      rings.ring.splice(rings.ring.indexOf(hear), 1);
     };
   },
   onCampaignReconcile: (listener: (campaignId: string) => void) => {
@@ -276,6 +279,19 @@ describe("usePlayerEncounterLive", () => {
     await flushPromises();
     expect(api.liveState.value).toBeNull();
     wrapper.unmount();
+  });
+
+  // #1437: the projection hides a fight outside an open session, and ending a session writes nothing on the fight.
+  it("re-reads when the campaign's session rings, so the fight leaves and returns with the session", async () => {
+    let served = [playerView("e1")];
+    fake.onRpc("get_player_encounter_state", () => served);
+    const { api } = mountPlayer(() => "campaign-1");
+    await flushPromises();
+
+    served = [];
+    rings.ring.forEach((fire) => fire({ campaignId: "campaign-1", table: "campaign_sessions" }));
+    await flushPromises();
+    expect(api.liveState.value).toBeNull();
   });
 
   it("keeps the fight on screen when a re-read fails", async () => {

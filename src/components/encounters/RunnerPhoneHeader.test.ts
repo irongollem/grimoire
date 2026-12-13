@@ -13,19 +13,18 @@ vi.mock("vue-router", async (importOriginal) => ({
 
 import RunnerPhoneHeader from "./RunnerPhoneHeader.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
-import { useAppUiStore } from "@/stores/ui/app";
 
+const heroes = [{ partyMemberId: "pm-1", name: "Mira", portraitUrl: null, portraitFocalPoint: null }];
 const baseProps = {
   encounterId: "enc1",
-  isLive: false,
-  goingLive: false,
-  canGoLive: true,
+  heroes,
+  testRun: false,
   canOpenBattleMap: true,
   turnTimerSeconds: null,
   turnResetKey: "k",
   canGenerate: false,
 };
-const stubs = { RouterLink: { template: "<a><slot /></a>" }, TurnTimer: true };
+const stubs = { RouterLink: { template: "<a><slot /></a>" }, TurnTimer: true, RunnerWhoIsHere: { name: "RunnerWhoIsHere", props: { heroes: Array, testRun: Boolean, compact: Boolean }, template: "<i />" } };
 
 function mountHeader(props: Partial<typeof baseProps> = {}) {
   return mount(RunnerPhoneHeader, { props: { ...baseProps, ...props }, global: { stubs }, attachTo: document.body });
@@ -41,14 +40,14 @@ const event = (id: string): EncounterEvent => ({ id, name: id, trigger: { type: 
 describe("RunnerPhoneHeader", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useEncounterRunStore().round = 0;
+    useEncounterRunStore().round = 2;
     push.mockReset();
     document.body.innerHTML = "";
   });
 
-  // #1133: the table screen is the map's own, so it opens before the fight is live too.
-  it("offers the table screen before the fight is live", async () => {
-    const w = mountHeader({ isLive: false });
+  // #1133: the table screen is the map's own, so it opens in a fight no player sees too.
+  it("offers the table screen in a test run", async () => {
+    const w = mountHeader({ testRun: true });
     await openMenu(w);
     const entry = menuButton("Open table screen in a new window")!;
     expect(entry.disabled).toBe(false);
@@ -69,31 +68,16 @@ describe("RunnerPhoneHeader", () => {
     expect(w.emitted("abandon")).toBeUndefined();
   });
 
-  it("says that sharing starts the session only when none runs", async () => {
-    const w = mountHeader();
+  // #1437: sharing follows the game session; a second switch here let the DM unshare a running fight.
+  it("has no way to share or stop sharing", async () => {
+    const w = mountHeader({ canGenerate: true });
     await openMenu(w);
-    expect(menuButton("starts the session")).toBeDefined();
-    w.unmount();
-    document.body.innerHTML = "";
-    useAppUiStore().sessionRunning = true;
-    const running = mountHeader();
-    await openMenu(running);
-    expect(menuButton("Share with players")).toBeDefined();
-    expect(menuButton("starts the session")).toBeUndefined();
+    expect(document.body.querySelector("[role=dialog]")!.textContent).not.toMatch(/shar/i);
   });
 
-  it("labels the live toggle by state and hides it when there is no campaign to go live to", async () => {
-    const live = mountHeader({ isLive: true });
-    expect(live.text()).toContain("Live");
-    await openMenu(live);
-    menuButton("Stop sharing with players")!.click();
-    expect(live.emitted("go-live")).toHaveLength(1);
-    live.unmount();
-    document.body.innerHTML = "";
-    const none = mountHeader({ canGoLive: false });
-    await openMenu(none);
-    expect(menuButton("sharing with players")).toBeUndefined();
-    expect(menuButton("Share with players")).toBeUndefined();
+  it.each([false, true])("says who is here by the count alone, telling it whether this is a test run (%s)", (testRun) => {
+    const who = mountHeader({ testRun }).findComponent({ name: "RunnerWhoIsHere" });
+    expect(who.props()).toMatchObject({ heroes, testRun, compact: true });
   });
 
   // The map is the List | Map switch, not a menu entry; with no battle map there is no second window either.
@@ -104,21 +88,11 @@ describe("RunnerPhoneHeader", () => {
     expect(menuButton("Battle map")).toBeUndefined();
   });
 
-  it("asks the runner to roll initiative again once the fight has started", async () => {
-    const store = useEncounterRunStore();
-    store.started = true;
-    store.round = 2;
+  it("asks the runner to roll initiative again", async () => {
     const w = mountHeader();
     await openMenu(w);
     menuButton("Roll initiative again")!.click();
     expect(w.emitted("reroll-initiative")).toHaveLength(1);
-  });
-
-  // #1437: Start fight in the turn bar rolls for everyone; a second way in from the menu would skip its questions.
-  it("offers no roll-for-everyone entry in the lobby", async () => {
-    const w = mountHeader();
-    await openMenu(w);
-    expect(menuButton("Roll initiative")).toBeUndefined();
   });
 
   // The generators left the tools sheet for this menu (30 Oct 2026); they run the

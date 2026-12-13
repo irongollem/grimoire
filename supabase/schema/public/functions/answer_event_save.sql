@@ -25,7 +25,7 @@ begin
   select * into v_state from public.encounter_state where encounter_id = p_encounter_id for update;
   select e.ord - 1, e.value into v_at, v_entry
     from jsonb_array_elements(v_state.pending_events) with ordinality e(value, ord) where e.value ->> 'id' = p_pending_id limit 1;
-  if v_entry is null or not v_state.is_running or not coalesce((v_entry ->> 'asked')::boolean, false)
+  if v_entry is null or not v_state.is_running or v_state.current_round < 1 or not private.campaign_in_session(v_state.campaign_id) or not coalesce((v_entry ->> 'asked')::boolean, false)
      or jsonb_typeof(v_entry -> 'save' -> 'dc') is distinct from 'number' or not coalesce((v_entry -> 'instance_ids') ? p_instance_id, false) then
     raise exception 'No save is asked of this character' using errcode = '22023';
   end if;

@@ -11,6 +11,7 @@
 // them, so a lost race never leaves a half-announced fight behind.
 
 import type { FactionSides } from "../../../src/rules/fight/sides.ts";
+import { SURPRISE_SIDES, toSurprise, type SurpriseSide } from "../../../src/rules/fight/surprise.ts";
 import type { EncounterEvent, PendingEvent, RunCombatant } from "../../../src/types/encounter.types.ts";
 import type { PartyMemberUpdate } from "../../../src/types/party.types.ts";
 import { sheetsRead, sheetSpends, type SheetSpend, type SheetsRead } from "../../../src/rules/fight/allies/sheetSpend.ts";
@@ -102,7 +103,7 @@ export const ALL_FIGHT_COMMANDS_LISTED: [MissingFightTypes] extends [never] ? tr
 /** A bare party sync: the server loads the players' rows itself, so it is not an engine command and is sent alone. */
 export type SyncPartyCommand = { type: "sync_party" };
 /**
- * The lifecycle of a fight (#1201 stage 2): what the runner's Go Live, End combat and Abandon write, and the opening of a
+ * The lifecycle of a fight (#1201 stage 2): what the runner's Start fight, End combat and Abandon write, and the opening of a
  * run. Each is sent alone, because each decides which rows of other tables are touched and a mixed batch would have to
  * say in what order.
  */
@@ -111,16 +112,21 @@ export type LifecycleCommand =
    * The server builds the first roster from the encounter, the party and the campaign's own rows (#1021 row 16), with the shared rules in
    * `src/rules/fight/roster/`. `playedMemberId` names the AI table's played character: the party is then that character and the members the AI
    * plays, and the characters in the room join as bystanders. Absent, it is the DM's own fight of the encounter's party.
+   *
+   * A fight whose combat has begun is resumed. One still at round 0 is built again, so changes to the encounter take
+   * effect, unless a played member is named (the AI table's fight is resumed as it is).
    */
   | { type: "open"; playedMemberId?: string }
-  /** The session is started (and announced) by the browser, which hands over its id. */
-  | { type: "go_live"; sessionId: string | null }
+  /**
+   * Begins combat, in one save: the surprised sides are marked and round 1 starts. `sessionId` is the campaign's open
+   * session, started (and announced) by the browser, and shares the fight with the players; null is a test run they do
+   * not see, which leaves their sheets and the campaign's other fights alone. A fight already begun is left as it is.
+   */
+  | { type: "start"; sessionId: string | null; surprised: SurpriseSide[] }
   /** `siteId` is the site the fight is anchored in, resolved by the caller through the map stack; the server only checks it is this campaign's place. */
   | { type: "end_combat"; siteId?: string | null }
-  | { type: "abandon" }
-  /** The DM turns Go Live off: the players' screens leave the fight, which goes on. Nothing else about it changes. */
-  | { type: "go_private" };
-export const LIFECYCLE_TYPES: ReadonlySet<string> = new Set(["open", "go_live", "end_combat", "abandon", "go_private"]);
+  | { type: "abandon" };
+export const LIFECYCLE_TYPES: ReadonlySet<string> = new Set(["open", "start", "end_combat", "abandon"]);
 export type BatchCommand = FightCommand | SyncPartyCommand | LifecycleCommand | ResolvingCommand | TakeTurnCommand | ProvokeCommand | AnswerReactionCommand;
 
 export const MAX_ADDED_COMBATANTS = 30;
@@ -143,9 +149,14 @@ function validateLifecycleCommand(command: Record<string, unknown>): void {
       }
       break;
     }
-    case "go_live":
-      if (command.sessionId !== null && typeof command.sessionId !== "string") throw new FightCommandError(400, "go_live needs a sessionId, or null.");
+    case "start": {
+      if (command.sessionId !== null && typeof command.sessionId !== "string") throw new FightCommandError(400, "start needs a sessionId, or null.");
+      const sides: readonly unknown[] = SURPRISE_SIDES;
+      if (!Array.isArray(command.surprised) || !command.surprised.every((side) => sides.includes(side))) {
+        throw new FightCommandError(400, `start needs surprised, a list of ${SURPRISE_SIDES.join(" and ")} (it may be empty).`);
+      }
       break;
+    }
     case "end_combat":
       if (command.siteId !== undefined && command.siteId !== null && typeof command.siteId !== "string") {
         throw new FightCommandError(400, "end_combat takes a siteId or none.");
@@ -276,11 +287,11 @@ export interface FightRow {
    */
   pending_events: PendingEvent[];
   applied_command_ids: string[];
-  /** Only whether the players' screens are in this fight; a saved fight that is not shown to them is still a fight. */
+  /** Only whether the players' screens are in this fight; a fight not shown to them (a test run) is still a fight. */
   is_running: boolean;
   /** When End combat or Abandon closed the fight; null while it is being set up or played. */
   ended_at: string | null;
-  /** When combat first went live; null before. The note-judgment cap counts from it, so going live again must not move it. */
+  /** When combat began (`start`); null before. The note-judgment cap counts from it. */
   started_at: string | null;
   /**
    * The Reaction the played character is being asked for, and what replays the paused creature turn (`playedReaction.ts`); null when
@@ -355,8 +366,8 @@ export interface BatchDeps {
    * opened, never on a resume. Refuses (400) a `playedMemberId` that is not one of the campaign's active party members.
    */
   buildRoster(playedMemberId: string | null): Promise<{ combatants: RunCombatant[]; legendaryCaps: Record<string, number> }>;
-  /** Whether `sessionId` is a session of this campaign (never another campaign's, never one that does not exist). */
-  isCampaignSession(sessionId: string): Promise<boolean>;
+  /** Whether `sessionId` is this campaign's open session (started, not ended; never another campaign's). */
+  isOpenCampaignSession(sessionId: string): Promise<boolean>;
   /** Writes where `version = expectedVersion`; the new version when a row was written, null when another writer got there first. */
   saveFight(rowId: string, expectedVersion: number, next: FightWrite & Partial<FightLifecycleWrite>): Promise<{ version: number } | null>;
   persistPartyMember(partyMemberId: string, patch: PartyMemberUpdate): Promise<void>;
@@ -758,7 +769,7 @@ const playerMemberIds = (combatants: readonly RunCombatant[]): string[] =>
 const clearInitiativeWrites = (ids: string[], deps: BatchDeps) =>
   ids.map((id) => ({ name: "clear_initiative", run: () => deps.persistPartyMember(id, { current_initiative: null }) }));
 
-/** `open` on an encounter with no row, or whose last fight ended: a new fight on the roster the server builds. */
+/** `open` with no fight to resume (no row, an ended one, or one that never began): a new fight on the roster the server builds. */
 async function openFight(request: CommandRequest, command: Extract<LifecycleCommand, { type: "open" }>, loaded: LoadedFight, deps: BatchDeps): Promise<BatchResult | null> {
   const { combatants, legendaryCaps } = await deps.buildRoster(command.playedMemberId ?? null);
   // The size guard the caller's list used to meet: a fight no table can run, or no one to run it.
@@ -786,7 +797,7 @@ async function openFight(request: CommandRequest, command: Extract<LifecycleComm
     if (!created) return null;
     return resultOf(true, created.version, first, first, [], []);
   }
-  // The last fight ended: the row is reset to a new one. Nothing of the old fight survives, its batch ids included
+  // The row is reset to a new fight. Nothing of the old one survives, its batch ids included
   // (a retry of one of those would otherwise be taken for already applied and answered with the new fight).
   const next = {
     ...writeOf(state, [], request.batchId),
@@ -806,53 +817,44 @@ async function runLifecycle(
 ): Promise<BatchResult | null> {
   const { row } = loaded;
   if (command.type === "open") {
-    // A fight that has not ended is the one to resume (a reload, a second device): opening changes nothing.
-    if (row !== null && row.ended_at === null) return resultOf(false, row.version, row, row, [], []);
+    // A fight under way is the one to resume (a reload, a second device): opening changes nothing. One still at round 0
+    // is built again from the encounter as it now stands, except the AI table's, which names its played member.
+    const resumes = row !== null && row.ended_at === null && (startedFromRound(row.current_round) || command.playedMemberId !== undefined);
+    if (resumes) return resultOf(false, row.version, row, row, [], []);
     return openFight(request, command, loaded, deps);
   }
-  if (row === null) throw new FightCommandError(404, "This encounter has no fight to " + (command.type === "go_live" ? "put live" : "close") + ".");
+  if (row === null) throw new FightCommandError(404, "This encounter has no fight to " + (command.type === "start" ? "start" : "close") + ".");
   if (row.ended_at !== null) throw new FightCommandError(409, "This fight has ended.");
 
-  if (command.type === "go_live") {
-    let state = buildState(loaded, row);
-    const members = playerMemberIds(row.combatants_live);
-    const notStarted = !state.started;
-    if (command.sessionId !== null && !(await deps.isCampaignSession(command.sessionId))) {
-      throw new FightCommandError(400, "That session is not one of this campaign's.");
+  if (command.type === "start") {
+    // Combat has begun: the turn order, the rolls and who sees it stand as they are.
+    if (startedFromRound(row.current_round)) return resultOf(false, row.version, row, row, [], []);
+    if (command.sessionId !== null && !(await deps.isOpenCampaignSession(command.sessionId))) {
+      throw new FightCommandError(400, "That session is not this campaign's open session.");
     }
-    if (notStarted && members.length > 0) {
-      // Initiative already in the fight was typed or rolled for this fight, so it stays. What the sheets hold now is
-      // last session's: marked as read (and blanked below), so it is never taken for a roll made for this fight.
-      const sheets = new Map((await deps.loadPartyRows(members)).map((r) => [r.id, r.current_initiative]));
-      state = {
-        ...state,
-        combatants: state.combatants.map((c) => {
-          const held = c.type === "player" && c.party_member_id ? sheets.get(c.party_member_id) : undefined;
-          return held === undefined ? c : { ...c, sheet_initiative: held };
-        }),
-      };
-    }
+    const shared = command.sessionId !== null;
+    const commands: FightCommand[] = [
+      ...toSurprise(row.combatants_live, loaded.factions, command.surprised).map((instanceId) => ({ type: "toggle_surprised" as const, instanceId })),
+      { type: "start_combat" },
+    ];
+    // `attempt` reads the players' sheets first, which remembers the initiative they hold now as already read: it is
+    // last session's, so it is never taken for a roll made for this fight, even if blanking a sheet below fails.
+    const { state, effects } = await attempt({ ...request, commands }, loaded, row, deps, noteJudgmentsOf(deps));
     const next = {
       ...writeOf(state, row.applied_command_ids, request.batchId),
-      // Going live again keeps the first start: the note-judgment cap counts from when combat began.
-      is_running: true, ended_at: null, started_at: row.started_at ?? deps.nowIso(), session_id: command.sessionId,
+      is_running: shared, ended_at: null, started_at: deps.nowIso(), session_id: command.sessionId,
     } satisfies FightWrite & Partial<FightLifecycleWrite>;
     const saved = await deps.saveFight(row.id, row.version, next);
     if (!saved) return null;
-    const failures = await performAll([
-      ...(notStarted ? clearInitiativeWrites(members, deps) : []),
-      { name: "stop_other_fights", run: () => deps.stopOtherRunningFights(request.encounterId) },
-    ]);
-    return resultOf(true, saved.version, next, next, [], failures);
-  }
-
-  if (command.type === "go_private") {
-    // Only the flag: the roster, the turn and the rolls are the fight's, and it is not over.
-    const state = buildState(loaded, row);
-    const next = { ...writeOf(state, row.applied_command_ids, request.batchId), is_running: false } satisfies FightWrite & Partial<FightLifecycleWrite>;
-    const saved = await deps.saveFight(row.id, row.version, next);
-    if (!saved) return null;
-    return resultOf(true, saved.version, { is_running: false, ended_at: row.ended_at }, next, [], []);
+    const failures = await perform(effects, deps);
+    // A test run is nobody else's business: the sheets keep their rolls and the fight the players see goes on.
+    if (shared) {
+      failures.push(...(await performAll([
+        ...clearInitiativeWrites(playerMemberIds(row.combatants_live), deps),
+        { name: "stop_other_fights", run: () => deps.stopOtherRunningFights(request.encounterId) },
+      ])));
+    }
+    return resultOf(true, saved.version, next, next, effects, failures);
   }
 
   if (command.type === "abandon") {

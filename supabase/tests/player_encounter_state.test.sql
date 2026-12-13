@@ -4,7 +4,7 @@ begin;
 set constraints all immediate;
 
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(27);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -46,6 +46,10 @@ insert into public.npcs (
   '{"x":70,"y":40}'::jsonb,
   false
 );
+
+-- Players are in a fight only while a session is open (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('57000000-0000-4000-8000-000000000010', '57000000-0000-4000-8000-000000000001', now());
 
 insert into public.encounter_state (
   id, encounter_id, campaign_id, user_id, is_running, current_round,
@@ -251,6 +255,30 @@ select is(
   (select faction_colors from public.get_player_encounter_state('57000000-0000-4000-8000-000000000010')),
   '[{"id":"enemy","color":"#aa0000"}]'::jsonb,
   'players get each faction''s ring colour, not its name');
+
+-- #1437: sharing follows the session, and a fight that has not begun is nobody's to see.
+reset role;
+update public.campaign_sessions set ended_at = now() where campaign_id = '57000000-0000-4000-8000-000000000010';
+select is(private.active_turn_key('57000000-0000-4000-8000-000000000010'), null,
+  'outside a session there is no turn, so nothing once per turn is counted against the paused fight');
+set local role authenticated;
+select is_empty($$ select * from public.get_player_encounter_state('57000000-0000-4000-8000-000000000010') $$,
+  'once the session ends players see nothing of the fight, though it is still shared');
+reset role;
+update public.campaign_sessions set ended_at = null where campaign_id = '57000000-0000-4000-8000-000000000010';
+set local role authenticated;
+select isnt_empty($$ select * from public.get_player_encounter_state('57000000-0000-4000-8000-000000000010') $$,
+  'and see it again when the session is continued');
+reset role;
+update public.encounter_state set current_round = 0 where id = '57000000-0000-4000-8000-000000000040';
+set local role authenticated;
+select is_empty($$ select * from public.get_player_encounter_state('57000000-0000-4000-8000-000000000010') $$,
+  'a shared fight still at round 0 is not shown');
+reset role;
+update public.encounter_state set current_round = 1 where id = '57000000-0000-4000-8000-000000000040';
+set local role authenticated;
+select isnt_empty($$ select * from public.get_player_encounter_state('57000000-0000-4000-8000-000000000010') $$,
+  'and is from round 1');
 
 select * from finish();
 rollback;

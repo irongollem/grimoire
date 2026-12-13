@@ -15,7 +15,7 @@ const h = await vi.hoisted(async () => {
 });
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({ data: h.members }) }));
 vi.mock("@/composables/campaign/useCampaignPresence", () => ({
-  useCampaignPresence: () => ({ isOnline: (id: string) => h.online.value.includes(id) }),
+  useCampaignPresence: () => ({ synced: { value: true }, isOnline: (id: string) => h.online.value.includes(id) }),
 }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: h.party }) }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({ liveState: h.liveState }));
@@ -57,6 +57,7 @@ describe("RunnerRollStatus after round 1 has begun", () => {
     h.members.value = seated;
   });
 
+  // #1437: the "Rolled 12" chip went with the lobby; a set value is in the INIT field.
   it("says nothing about a hero who has rolled, or in a fight no player can see", () => {
     expect(mount(RunnerRollStatus, { props: { combatant: hero(12) } }).text()).toBe("");
     h.liveState.value = null;

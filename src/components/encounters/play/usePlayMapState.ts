@@ -50,7 +50,7 @@ export function usePlayMapState(
   const campaign = useCampaignStore();
   const auth = useAuthStore();
   const toast = useToast();
-  const { isLive, liveStateLoaded, scheduleMapPush, moveToken } = useEncounterLive(encounterId, { follow: true });
+  const { liveStateLoaded, scheduleMapPush, moveToken } = useEncounterLive(encounterId, { follow: true });
 
   const following = computed(() => toValue(mode) === "follower");
 
@@ -64,6 +64,8 @@ export function usePlayMapState(
     return following.value ? [] : store.combatants;
   });
   const round = computed(() => (row.value ? row.value.current_round : store.round));
+  // Shared with the players or a test run alike: a fight has begun from round 1 until it is ended.
+  const begun = computed(() => !!row.value && row.value.current_round > 0 && !row.value.ended_at);
   // The row's turn indexes the initiative-sorted order, as on the player map.
   const activeInstanceId = computed(() => {
     if (!row.value) return following.value ? null : (store.activeCombatant?.instance_id ?? null);
@@ -88,7 +90,7 @@ export function usePlayMapState(
     toast.error(toast.fromError(error, "Couldn't move that token."));
   }
 
-  // A move goes straight to the row through the position function, which lets the DM move any token, live
+  // A move goes straight to the row through the position function, which lets the DM move any token, shared
   // or not. A position is not a command: the server's own saves keep the row's, and the runner's store takes
   // it from the row's next read.
   function moveCombatant(instanceId: string, position: { x: number; y: number }) {
@@ -220,9 +222,9 @@ export function usePlayMapState(
 
   // A combatant spawned mid-fight joins the roster without a place; the count changing seats it like the rest.
   watch(
-    () => [isLive.value, surface.value, row.value?.combatants_live.length, following.value] as const,
-    ([live, , , follower]) => {
-      if (live && !follower) seedRoomIfNeeded();
+    () => [begun.value, surface.value, row.value?.combatants_live.length, following.value] as const,
+    ([hasBegun, , , follower]) => {
+      if (hasBegun && !follower) seedRoomIfNeeded();
     },
     { immediate: true },
   );
@@ -297,8 +299,8 @@ export function usePlayMapState(
         ? "This map has no grid yet. Line up its grid from the place's Map tab in the Atlas."
         : "The linked location has no map. Upload or bake a map for this location first.";
     }
-    if (following.value && liveStateLoaded.value && !isLive.value) {
-      return "This window follows the live fight. Go live in the runner and the tokens appear here.";
+    if (following.value && liveStateLoaded.value && !begun.value) {
+      return "This window follows the fight. Start it from the runner and the tokens appear here.";
     }
     return null;
   });
@@ -309,7 +311,6 @@ export function usePlayMapState(
     focusRoom,
     terrainZones,
     moveTerrain,
-    isLive,
     following,
     combatants,
     round,

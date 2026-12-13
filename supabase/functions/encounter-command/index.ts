@@ -23,7 +23,7 @@ import { judge, JEV_MODEL, judgingKey } from "../_shared/typesafe.ts";
 import { rollMessageRow, secureDie } from "../_shared/serverRoll.ts";
 import { loadStandInIds } from "../_shared/standIns.ts";
 import { itemRefColumns } from "../../../src/lib/itemRef.ts";
-import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
+import { isOpenCampaignSession } from "./openSession.ts";
 import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
 import type { EncounterEvent } from "../../../src/types/encounter.types.ts";
 import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
@@ -147,13 +147,7 @@ serve(withCors(async (req: Request) => {
         return { id: data[0].id as string, version: data[0].version as number };
       },
       loadPartyRows: (ids) => loadPartyIngestRows(admin, campaignId, ids),
-      async isCampaignSession(sessionId) {
-        // A value that is no uuid names no session; asking the database would fail on the cast rather than answer no.
-        if (!isUuid(sessionId)) return false;
-        const { data, error } = await admin.from("campaign_sessions").select("id").eq("id", sessionId).eq("campaign_id", campaignId).maybeSingle();
-        if (error) throw new Error(`campaign_sessions: ${error.message}`);
-        return data !== null;
-      },
+      isOpenCampaignSession: (sessionId) => isOpenCampaignSession(admin, campaignId, sessionId),
       async saveFight(rowId, expectedVersion, next) {
         // The version guard is the whole point: zero rows back means another writer got there first.
         const { data, error } = await admin

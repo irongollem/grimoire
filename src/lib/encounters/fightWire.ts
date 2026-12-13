@@ -8,6 +8,7 @@ import { toast } from "@/lib/toast";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import type { FightEffect } from "@/rules/fight/fightState";
 import type { ReactionAnswer } from "@/rules/fight/reactionOffer";
+import type { SurpriseSide } from "@/rules/fight/surprise";
 import type { EncounterState, PendingEvent, RunCombatant } from "@/types/encounter.types";
 import type { ConfirmedFight, ObservedRow } from "./fightSync";
 
@@ -15,8 +16,8 @@ import type { ConfirmedFight, ObservedRow } from "./fightSync";
 export type FightLifecycleCommand =
   /** The server builds the roster (#1021 row 16); `playedMemberId` names the AI table's played character. */
   | { type: "open"; playedMemberId?: string }
-  | { type: "go_live"; sessionId: string | null }
-  | { type: "go_private" }
+  /** Begins combat in one save. `sessionId` (the open session) shares it with the players; null is a test run. */
+  | { type: "start"; sessionId: string | null; surprised: SurpriseSide[] }
   | { type: "end_combat"; siteId?: string | null }
   | { type: "abandon" }
   /** Asks the server to play a creature's turn (#1203). Never ends the turn; the creature need not be the active one. */
@@ -163,7 +164,7 @@ export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
 const CLOSING: ReadonlySet<string> = new Set(["end_combat", "abandon"]);
 
 /**
- * Sends one command that goes alone (open, go_live, go_private, end_combat, abandon, take_turn, sync_party) with its own
+ * Sends one command that goes alone (open, start, end_combat, abandon, take_turn, sync_party) with its own
  * batch id, made once and kept across the tries so a reply lost after the server applied it is answered, not
  * applied again. Gives up after `attempts` tries and throws the last error.
  */

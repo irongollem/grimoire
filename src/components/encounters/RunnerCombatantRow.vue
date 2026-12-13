@@ -3,7 +3,7 @@
     <div
       class="combatant-row"
       :class="{
-        'is-active': store.started && combatant.instance_id === store.activeCombatant?.instance_id,
+        'is-active': combatant.instance_id === store.activeCombatant?.instance_id,
         'is-dead': combatant.type === 'monster' && combatant.hp === 0,
         'is-selected': combatant.instance_id === selectedId,
       }"
@@ -14,7 +14,7 @@
       <div class="avatar-cell" @click.stop="toggleDetail">
         <div
           class="avatar-inner"
-          :class="store.started && combatant.instance_id === store.activeCombatant?.instance_id ? 'avatar-active' : ''"
+          :class="combatant.instance_id === store.activeCombatant?.instance_id ? 'avatar-active' : ''"
         >
           <FocalImage
             :src="portrait.src"
@@ -62,7 +62,7 @@
           @click.stop="store.toggleSurprised(combatant.instance_id)"
         />
         <button
-          v-else-if="!store.started || store.round === 1"
+          v-else-if="store.round === 1"
           type="button"
           class="surprised-set-btn"
           title="Mark as surprised"

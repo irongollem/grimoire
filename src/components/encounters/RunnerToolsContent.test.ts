@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import RunnerToolsContent from "./RunnerToolsContent.vue";
 import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 
-const stubs = { RunnerSurprisePanel: true, RunnerBossMechanics: true, RunnerDmTools: true, RunnerSpawnPanel: true, DmNoteBox: true };
+const stubs = { RunnerBossMechanics: true, RunnerDmTools: true, RunnerSpawnPanel: true, DmNoteBox: true };
 
 beforeEach(() => {
   setActivePinia(createPinia());

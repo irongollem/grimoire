@@ -19,7 +19,7 @@ vi.mock("@/composables/encounters/useEncounters", () => ({
 }));
 
 const mountCard = () =>
-  mount(SiteRoomCard, { props: { room: { id: "r1", name: "The flooded shaft" } }, global: { stubs: { RouterLink: RouterLinkStub } } });
+  mount(SiteRoomCard, { props: { room: { id: "r1", name: "The flooded shaft" } }, global: { stubs: { RouterLink: RouterLinkStub, FightSetupDialog: true } } });
 const button = (w: ReturnType<typeof mountCard>, label: string) =>
   w.findAllComponents(AppButton).find((b) => b.props("label") === label);
 
@@ -44,12 +44,16 @@ describe("SiteRoomCard", () => {
     expect(text).not.toContain("Explored");
   });
 
-  it("offers Fight here for the staged encounter that has not been fought", () => {
+  it("Fight here sets up the staged encounter that has not been fought, without leaving the map", async () => {
     mocks.encounters = [
       { id: "done", name: "Old ambush", is_finished: true },
       { id: "e1", name: "Drowned guards", is_finished: false },
     ];
-    expect(button(mountCard(), "Fight here")!.props("to")).toBe("/encounters/e1/run");
+    const w = mountCard();
+    button(w, "Fight here")!.vm.$emit("click");
+    expect(button(w, "Fight here")!.props("to")).toBeUndefined();
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "FightSetupDialog" }).props("encounterId")).toBe("e1");
   });
 
   it("offers no Fight here when every staged encounter is finished, or none is", () => {

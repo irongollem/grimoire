@@ -11,11 +11,6 @@ vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: { value: beastArt.byId } }),
 }));
 
-vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: { value: null } }) }));
-vi.mock("vue-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("vue-router")>()),
-  useRouter: () => ({ push: vi.fn() }),
-}));
 
 function combatant(id: string, initiative: number | null): RunCombatant {
   return {
@@ -25,24 +20,13 @@ function combatant(id: string, initiative: number | null): RunCombatant {
 }
 
 const stubs = { FocalImage: true };
-const mountBar = () => mount(RunnerTurnBar, { props: { encounterId: "enc1", isLive: false }, global: { stubs } });
+const mountBar = () => mount(RunnerTurnBar, { global: { stubs } });
 const button = (w: ReturnType<typeof mount>, text: string) =>
   w.findAll("button").find((b) => b.text().includes(text));
 
 describe("RunnerTurnBar", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    // The lobby: a fresh store starts at round 1, the runner opens at 0.
-    useEncounterRunStore().round = 0;
-  });
-
-  // Bug caught: the phone's Start fight never reaching the runner, or the old Roll initiative left beside it.
-  it("offers only Start fight before round 1, and passes its plan up", async () => {
-    useEncounterRunStore().combatants = [combatant("a", null)];
-    const w = mountBar();
-    expect(w.findAll("button").map((b) => b.text())).toEqual(["Start fight"]);
-    await button(w, "Start fight")!.trigger("click", { shiftKey: true });
-    expect(w.emitted("start")).toEqual([[{ heroes: "dm", share: false }]]);
   });
 
   it("in combat the centre opens the active combatant and shows where the round stands", async () => {
@@ -56,7 +40,6 @@ describe("RunnerTurnBar", () => {
     expect(centre.text()).toContain("Round 2 · 2 of 2");
     await centre.trigger("click");
     expect(w.emitted("open-active")).toHaveLength(1);
-    expect(button(w, "Start fight")).toBeUndefined();
   });
 
   it("Next and Previous emit their own events, not each other's", async () => {

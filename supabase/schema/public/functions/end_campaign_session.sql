@@ -13,8 +13,8 @@ begin
     raise exception 'Not authorized';
   end if;
 
-  -- Quest threads keep their cursor and a running fight stays live: the next
-  -- session picks both up where the table left them. End combat ends a fight.
+  -- Quest threads keep their cursor and a running fight keeps its place: the next
+  -- session picks both up where the table left them, and players see the fight again then. End combat ends a fight.
   update public.campaign_sessions
      set ended_at = now()
    where campaign_id = p_campaign_id and started_at is not null and ended_at is null;

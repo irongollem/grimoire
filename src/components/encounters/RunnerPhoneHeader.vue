@@ -12,15 +12,12 @@
     <div class="min-w-0 flex-1 leading-tight">
       <div class="truncate text-label-lg font-bold text-foreground">{{ store.encounterName }}</div>
       <div class="flex items-center gap-2 text-caption text-muted-foreground">
-        <span>{{ store.round === 0 ? "Pre-combat" : `Round ${store.round}` }}</span>
-        <TurnTimer
-          v-if="turnTimerSeconds !== null && store.round > 0"
-          :seconds="turnTimerSeconds"
-          :reset-key="turnResetKey"
-        />
-        <span v-if="isLive" class="font-semibold text-ink-success">● Live</span>
+        <span>Round {{ store.round }}</span>
+        <TurnTimer v-if="turnTimerSeconds !== null" :seconds="turnTimerSeconds" :reset-key="turnResetKey" />
       </div>
     </div>
+
+    <RunnerWhoIsHere :heroes="heroes" :test-run="testRun" compact />
 
     <span class="relative inline-flex">
       <AppButton
@@ -57,25 +54,24 @@ import { IconChevronLeft, IconTool } from "@/lib/icons";
 import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
 import { manualPageRoute } from "@/lib/nav";
 import { useEncounterRunStore } from "@/stores/encounterRun";
-import { useAppUiStore } from "@/stores/ui/app";
+import RunnerWhoIsHere from "./RunnerWhoIsHere.vue";
 import TurnTimer from "./TurnTimer.vue";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 
 const {
   encounterId,
-  isLive,
-  goingLive,
-  canGoLive,
+  heroes,
+  testRun,
   canOpenBattleMap,
   turnTimerSeconds,
   turnResetKey,
   canGenerate,
 } = defineProps<{
   encounterId: string;
-  isLive: boolean;
-  goingLive: boolean;
-  /** A campaign is active, so there is a table to go live to. */
-  canGoLive: boolean;
+  /** The heroes in the fight, for "who is here". */
+  heroes: InstanceType<typeof RunnerWhoIsHere>["$props"]["heroes"];
+  /** A test run: no player can be in it. */
+  testRun: boolean;
   canOpenBattleMap: boolean;
   turnTimerSeconds: number | null;
   turnResetKey: string | number;
@@ -85,7 +81,6 @@ const {
 
 const emit = defineEmits<{
   tools: [];
-  "go-live": [];
   "table-screen": [];
   generate: [mode: ComplicationMode];
   abandon: [];
@@ -95,7 +90,6 @@ const emit = defineEmits<{
 
 const store = useEncounterRunStore();
 const router = useRouter();
-const appUi = useAppUiStore();
 
 /** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the sheet. */
 const toolsBadge = computed(
@@ -104,11 +98,6 @@ const toolsBadge = computed(
 
 const menuItems = computed(() =>
   runnerMoreItems({
-    started: store.started,
-    canShare: canGoLive,
-    isLive,
-    goingLive,
-    startsSession: !appUi.sessionRunning,
     canGenerate,
     // The map itself is the List | Map switch under this header. The table screen is the map's own second window (#1133).
     tableScreen: canOpenBattleMap,
@@ -120,7 +109,6 @@ const menuItems = computed(() =>
 function onSelect(key: string) {
   if (key === "manual") void router.push(manualPageRoute("encounter-runner"));
   else if (key === "reroll-initiative") emit("reroll-initiative");
-  else if (key === "share") emit("go-live");
   else if (key === "table-screen") emit("table-screen");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");

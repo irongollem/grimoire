@@ -27,8 +27,8 @@ export function partyMemberIdsOf(state: FightState): string[] {
 
 /**
  * Applies each row to the fight, in order, and returns the new state with what the rows raised. `live` is whether the
- * players' screens are in this fight (the lobby included), not whether combat has started: a player rolls initiative in
- * the lobby, and a row read before the lobby opens still carries last session's roll.
+ * players' screens are in this fight, not whether combat has started. A row read before the fight was shared can still
+ * carry last session's roll.
  */
 export function ingestPartyRows(state: FightState, rows: readonly PartyIngestRow[], live: boolean, fightDeps: FightDeps): { state: FightState; effects: FightEffect[] } {
   let current = state;

@@ -107,6 +107,7 @@ describe("EncounterRunSurface: opening a run", () => {
     const first = mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
     await flushPromises();
     const store = useEncounterRunStore();
+    store.started = true;
     store.round = 3;
     first.unmount();
 

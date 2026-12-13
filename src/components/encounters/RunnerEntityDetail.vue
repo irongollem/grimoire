@@ -243,7 +243,7 @@ const { selectedId, selectedTrapId, monsters, partyMembers, status = null, retur
   selectedTrapId: string | null;
   monsters: Monster[];
   partyMembers: PartyMember[];
-  /** Whether the panel follows the turn; null where nothing does (the lobby, the phone). */
+  /** Whether the panel follows the turn; null where nothing does (the phone). */
   status?: PanelFollowStatus | null;
   /** Whose turn it is, when the panel shows someone else. */
   returnTo?: string | null;

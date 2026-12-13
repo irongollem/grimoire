@@ -44,6 +44,9 @@ select is(
   0, 'before the fight the site is not readable by id');
 
 reset role;
+-- Players are in a fight only while a session is open (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('13830000-0000-4000-8000-000000000010', '13830000-0000-4000-8000-000000000001', now());
 insert into public.encounter_state (encounter_id, campaign_id, user_id, is_running, combatants_live, started_at, events_fired)
 values ('13830000-0000-4000-8000-000000000020', '13830000-0000-4000-8000-000000000010', '13830000-0000-4000-8000-000000000001', true, '[]'::jsonb, now(),
         '["ev-1", "rule:morale:half:goblin-2"]'::jsonb);

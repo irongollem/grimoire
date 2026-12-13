@@ -30,8 +30,8 @@ beforeEach(() => {
 });
 
 describe("HearthLiveBanner", () => {
-  // #1437: a fight starts at round 1, so there is no lobby to wait in before the roll is asked for.
-  it.each([0, 1])("asks a hero with no initiative to roll in round %i", (round) => {
+  // Bug caught: a hero who joins without initiative is told where they stand instead of being asked to roll.
+  it.each([1, 3])("asks a hero with no initiative to roll in round %i", (round) => {
     const text = banner(round, null);
     expect(text).toContain("Roll for initiative");
     expect(text).not.toContain("It's your turn");

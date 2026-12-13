@@ -12,20 +12,21 @@ vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: (
 
 import PlayBar from "./PlayBar.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
-import { useAppUiStore } from "@/stores/ui/app";
 
-function mountBar(props: { isLive?: boolean; canGoLive?: boolean; canGenerate?: boolean } = {}) {
+const heroes = [{ partyMemberId: "pm-1", name: "Mira", portraitUrl: null, portraitFocalPoint: null }];
+
+function mountBar(props: { testRun?: boolean; canGenerate?: boolean } = {}) {
   return mount(PlayBar, {
     props: {
       encounterId: "e1", view: { showTokens: true, showZones: true, showFog: false, showGrid: true, asPlayer: false, followTurn: false, showLegend: false },
-      isLive: false, goingLive: false, canGoLive: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
+      heroes, testRun: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
       ...props,
     },
     attachTo: document.body,
     global: {
       stubs: {
         RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" },
-        StartFightButton: { template: "<button>Start fight</button>" },
+        RunnerWhoIsHere: { name: "RunnerWhoIsHere", props: { heroes: Array, testRun: Boolean, compact: Boolean }, template: "<i />" },
         PlayViewMenu: true, ManualHelpLink: true, TurnTimer: true,
       },
     },
@@ -37,25 +38,28 @@ describe("PlayBar grouping", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     useEncounterRunStore().round = 2;
-    useAppUiStore().sessionRunning = true;
     document.body.innerHTML = "";
   });
 
-  // #1437 t10: turn controls lead, sharing and abandoning are in More, End fight stands last.
-  it("leads with the turn controls and keeps sharing and abandoning out of the header", () => {
-    const w = mountBar({ isLive: true, canGoLive: true });
+  // #1437 t10: turn controls lead, abandoning is in More, End fight stands last.
+  it("leads with the turn controls and keeps abandoning out of the header", () => {
+    const w = mountBar();
     expect(w.findAll("button").map(nameOf)).toEqual([
       "Previous turn", "Next turn", "Table screen", "Tools", "More combat actions", "End fight",
     ]);
     expect(w.get("[data-testid='play-round-chip']").text()).toContain("Round 2");
-    expect(w.get(".go-live-btn.live-active").text()).toContain("Live");
   });
 
-  it("offers Start fight and no turn controls before round 1", () => {
-    useEncounterRunStore().round = 0;
-    const names = mountBar().findAll("button").map(nameOf);
-    expect(names).toContain("Start fight");
-    expect(names).not.toContain("Next turn");
+  // #1437: sharing follows the game session; a second switch here let the DM unshare a running fight.
+  it("has no way to share or stop sharing", async () => {
+    const w = mountBar({ canGenerate: true });
+    await w.get("button[aria-label='More combat actions']").trigger("click");
+    expect(document.body.querySelector("[role=dialog]")!.textContent).not.toMatch(/shar/i);
+  });
+
+  it.each([false, true])("says who is here, telling it whether this is a test run (%s)", (testRun) => {
+    const who = mountBar({ testRun }).findComponent({ name: "RunnerWhoIsHere" });
+    expect(who.props()).toMatchObject({ heroes, testRun });
   });
 
   it("holds Next turn while the fight is waiting for the server", () => {
@@ -64,40 +68,31 @@ describe("PlayBar grouping", () => {
     expect(next.attributes("disabled")).toBeDefined();
   });
 
-  it("asks the runner to share, generate and abandon from More", async () => {
-    const w = mountBar({ canGoLive: true, canGenerate: true });
-    for (const label of ["Share with players", "Generate reinforcements", "Abandon fight…"]) {
+  it("asks the runner to generate and abandon from More", async () => {
+    const w = mountBar({ canGenerate: true });
+    for (const label of ["Generate reinforcements", "Abandon fight…"]) {
       await w.get("button[aria-label='More combat actions']").trigger("click");
       document.body.querySelector<HTMLButtonElement>(`[role=dialog] button[aria-label='${label}']`)!.click();
       await w.vm.$nextTick();
     }
-    expect(w.emitted("go-live")).toHaveLength(1);
     expect(w.emitted("generate")).toEqual([["reinforcements"]]);
     expect(w.emitted("abandon")).toHaveLength(1);
   });
 
-  it("asks the runner to roll initiative again once the fight has started", async () => {
-    useEncounterRunStore().started = true;
+  it("asks the runner to roll initiative again", async () => {
     const w = mountBar();
     await w.get("button[aria-label='More combat actions']").trigger("click");
     document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='Roll initiative again']")!.click();
     expect(w.emitted("reroll-initiative")).toHaveLength(1);
-  });
-
-  it("says in More that sharing starts the session when none runs", async () => {
-    useAppUiStore().sessionRunning = false;
-    const w = mountBar({ canGoLive: true });
-    await w.get("button[aria-label='More combat actions']").trigger("click");
-    expect(document.body.querySelector("[role=dialog] button[aria-label='Share with players (starts the session)']")).not.toBeNull();
   });
 });
 
 describe("PlayBar table screen button", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  // #1133: the Table screen is the map's, so a fight that is not live yet can still open it.
-  it("is enabled before the fight is live and asks the runner to open the table screen", async () => {
-    const w = mountBar();
+  // #1133: the Table screen is the map's, so a fight no player sees can still open it.
+  it("is enabled in a test run and asks the runner to open the table screen", async () => {
+    const w = mountBar({ testRun: true });
     const button = w.findAll("button").find((b) => b.text().includes("Table screen"))!;
     expect(button.attributes("disabled")).toBeUndefined();
     await button.trigger("click");

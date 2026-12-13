@@ -185,10 +185,10 @@ describe("useFightCommands", () => {
     net.invoke.mockClear();
     net.invoke.mockResolvedValue({ data: answer(16, 6), error: null });
     store.adjustHp("ogre", -4);
-    const done = api.lifecycle({ type: "go_live", sessionId: "s1" });
+    const done = api.lifecycle({ type: "start", sessionId: "s1", surprised: [] });
     await flushPromises();
     await done;
-    expect(sent().map((b) => b.commands.map((c) => c.type))).toEqual([["adjust_hp"], ["go_live"]]);
+    expect(sent().map((b) => b.commands.map((c) => c.type))).toEqual([["adjust_hp"], ["start"]]);
   });
 
   it("fails if a runner that ended its fight still answers the sheets' rings with a sync (the DM was told their changes were lost)", async () => {
@@ -518,8 +518,8 @@ describe("useFightCommands", () => {
       const { api } = mountComposable();
       await flushPromises();
       net.invoke.mockClear();
-      const answerIt = deferredAlone("go_private");
-      const done = api.lifecycle({ type: "go_private" });
+      const answerIt = deferredAlone("start");
+      const done = api.lifecycle({ type: "start", sessionId: null, surprised: [] });
       await flushPromises();
       store2();
       await flushPromises();

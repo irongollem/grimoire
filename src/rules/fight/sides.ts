@@ -29,6 +29,13 @@ export function areHostile(factions: FactionSides, a: string, b: string): boolea
   return fa?.hostile_to.includes(b) === true || fb?.hostile_to.includes(a) === true;
 }
 
+/** The factions that stand against the party: the default "enemy", and any that declares the players hostile. */
+export function enemyFactionIds(factions: FactionSides): Set<string> {
+  const ids = new Set<string>(["enemy"]);
+  for (const f of factions) if (f.hostile_to.includes("players")) ids.add(f.id);
+  return ids;
+}
+
 /** Whether `mover` would fight `other`. */
 export function isHostileTo(mover: { faction_id: string }, other: { faction_id: string }, factions: FactionSides): boolean {
   return areHostile(factions, mover.faction_id, other.faction_id);

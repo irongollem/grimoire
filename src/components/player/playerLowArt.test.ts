@@ -182,7 +182,6 @@ describe("player party surfaces in low art", () => {
       props: {
         visibleCombatants: [combatant],
         activeInstanceId: null,
-        isInLobby: false,
         healthVis: "strategic",
         partyMap: new Map(),
       },

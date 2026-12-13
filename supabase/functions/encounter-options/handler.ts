@@ -60,7 +60,7 @@ export interface OptionsFight {
   round: number;
   /** The table plays with the Flanking rule (`tableRulesOf`): the options prefer a square that flanks and weigh its advantage. Absent: the rule is off. */
   flanking?: boolean;
-  /** Whether the players' screens are in this fight (the lobby included): the row's `is_running`. */
+  /** Whether the players' screens are in this fight (false for a test run): the row's `is_running`. */
   live: boolean;
 }
 

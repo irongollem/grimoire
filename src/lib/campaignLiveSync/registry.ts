@@ -396,7 +396,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // Players cannot read this table, so the ring tells them to re-read their
   // projection. The DM's own copy is a store that `useCampaignLiveSync`
   // re-reads, not a query.
-  ["campaign_sessions", ["player-session-state", "player-sessions"]],
+  // A fight is the players' only while a session is open (#1437), and so is the map of its place
+  // (`private.place_is_live`), so the start and end of one also re-read the places.
+  ["campaign_sessions", ["player-session-state", "player-sessions", "locations"]],
   // Not a table: the projection signal for NPCs (20260928233302). Players
   // cannot read `npcs` rows, so this tells them to re-read their projection.
   // It refreshes the DM's `npcs` root as well: a co-DM's or a second device's

@@ -44,10 +44,6 @@ vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
   return { useParty: () => ({ data: ref([{ id: "pm-1" }]) }), useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) };
 });
-vi.mock("@/composables/encounters/useCompanions", async () => {
-  const { ref } = await import("vue");
-  return { useCompanions: () => ({ data: ref([]) }), useUpdateCompanion: () => ({ mutateAsync: vi.fn() }) };
-});
 vi.mock("@/composables/npcs/useNpcs", async () => {
   const { ref } = await import("vue");
   return { useSharedNpcs: () => ({ data: ref([]) }) };
@@ -82,7 +78,6 @@ function mountPanel() {
         PlayerNpcLightbox: Plain,
         EncounterCombatantLightbox: Plain,
         TurnTimer: Plain,
-        FocalImage: Plain,
       },
     },
   });
@@ -141,7 +136,9 @@ describe("the player's own initiative roll (#1149)", () => {
     h.memberId = "pm-1";
     (h.live as { value: { current_round: number; combatants_live: unknown[] } }).value = {
       ...(h.live as { value: object }).value,
-      current_round: 0,
+      current_round: 1,
+      // Someone else is acting: a hero still to roll does not hold the turn.
+      active_combatant_instance_id: "g1",
       combatants_live: [
         {
           instance_id: "p-pm-1", type: "player", name: "Toddy", faction_id: "f", initiative: null, hp: 10, max_hp: 10,

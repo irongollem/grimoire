@@ -209,7 +209,7 @@ export type ResolvedAction =
   | { kind: "rule_event"; label: string; ability: SaveAbility | null; dc: number | null; targets: { instanceId: string; total: number | null; passed: boolean }[]; note: string }
   | { kind: "ongoing_damage"; instanceId: string; name: string; damage: ResolvedDamage[]; damageTotal: number; dying: DyingOutcome };
 
-/** A fight is under way once its round counter has left the lobby's 0 (the live row stores no separate flag). */
+/** A fight is under way once its round counter has left 0 (the live row stores no separate flag). */
 export function startedFromRound(currentRound: number): boolean {
   return currentRound > 0;
 }

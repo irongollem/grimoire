@@ -1,13 +1,14 @@
 import { mount, DOMWrapper, enableAutoUnmount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { ref } from "vue";
+import { nextTick, reactive, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StartFightSheet from "./StartFightSheet.vue";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
 
-const session = ref<{ number: number | null; title: string | null } | null>(null);
-vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session }) }));
+const isRunning = ref(false);
+vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ isRunning }) }));
+const target = reactive({ ready: true, number: null as number | null, title: null as string | null });
+vi.mock("@/composables/sessions/useSessionStartTarget", () => ({ useSessionStartTarget: () => target }));
 
 enableAutoUnmount(afterEach);
 
@@ -15,64 +16,70 @@ beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
   useCampaignStore().activeCampaignId = "camp-a";
-  useAppUiStore().sessionRunning = true;
-  session.value = { number: 13, title: "The ford" };
+  isRunning.value = false;
+  Object.assign(target, { ready: true, number: 4, title: "The Heist" });
 });
 
-function sheet(props: { alreadyLive?: boolean; share?: boolean } = {}) {
+function sheet() {
   return mount(StartFightSheet, {
-    props: { open: true, encounterName: "Ambush", pref: { heroes: "players", share: props.share ?? true }, alreadyLive: props.alreadyLive },
+    props: { open: true, encounterName: "Ambush", pref: { heroes: "players" } },
     attachTo: document.body,
   });
 }
 const body = () => new DOMWrapper(document.body);
 const box = () => body().find<HTMLInputElement>("input[type=checkbox]");
-const press = (label: string) => body().findAll("button").find((b) => b.text() === label)!.trigger("click");
+const button = (label: string) => body().findAll("button").find((b) => b.text() === label)!;
+const press = (label: string) => button(label).trigger("click");
 
 describe("StartFightSheet", () => {
-  it("does not offer player rolls once sharing is unticked", async () => {
+  it.each([
+    { ready: true, number: 4, title: "The Heist", line: "This also starts your session: The Heist (Session 4)" },
+    { ready: true, number: 4, title: null, line: "This also starts your session: Session 4" },
+    { ready: true, number: null, title: "The Heist", line: "This also starts your session: The Heist" },
+    { ready: true, number: null, title: null, line: "This also starts your session: a new session" },
+    { ready: false, number: null, title: null, line: "This also starts your session." },
+  ])("says which session starting the fight starts: $line", ({ line, ...read }) => {
+    Object.assign(target, read);
+    sheet();
+    expect(body().findAll("p").map((p) => p.text())).toContain(line);
+  });
+
+  it("has the DM roll a test run and says no session starts", async () => {
     const wrapper = sheet();
-    await box().setValue(false);
+    await box().setValue(true);
     await press("Players roll");
     await press("Start round 1");
-    expect(body().findAll("button").find((b) => b.text() === "Players roll")!.attributes("disabled")).toBeDefined();
-    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", share: false }]]);
+    expect(button("Players roll").attributes("disabled")).toBeDefined();
+    expect(body().text()).not.toContain("This also starts your session");
+    expect(body().text()).toContain("No session starts. Only you see this fight.");
+    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "dm", testRun: true }]]);
   });
 
-  it("does not start a session unasked: with none running the box starts clear", () => {
-    useAppUiStore().sessionRunning = false;
+  it("offers no test run while a session runs", () => {
+    isRunning.value = true;
     sheet();
-    expect(box().element.checked).toBe(false);
-    expect(box().element.disabled).toBe(false);
-    expect(body().text()).toContain("No session running. Sharing starts one");
+    expect(box().exists()).toBe(false);
+    expect(body().text()).toContain("Your players see this fight.");
+    expect(body().text()).not.toContain("starts your session");
   });
 
-  it("cannot unshare a fight that is already live", () => {
-    sheet({ alreadyLive: true, share: false });
-    expect(box().element.checked).toBe(true);
-    expect(box().element.disabled).toBe(true);
-  });
-
-  it("names the running session", () => {
-    sheet();
-    expect(body().text()).toContain("On while Session 13 runs");
-  });
-
-  it("forgets an abandoned answer when reopened", async () => {
+  it("drops a ticked test run when a session starts while the sheet is open", async () => {
     const wrapper = sheet();
-    await box().setValue(false);
-    await wrapper.setProps({ open: false });
-    await wrapper.setProps({ open: true });
-    expect(box().element.checked).toBe(true);
+    await box().setValue(true);
+    isRunning.value = true;
+    await nextTick();
+    await press("Start round 1");
+    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players" }]]);
   });
 
-  it("starts each opening with nobody surprised", async () => {
+  it("forgets a test run and a surprise when reopened", async () => {
     const wrapper = sheet();
+    await box().setValue(true);
     await press("Enemies");
     await wrapper.setProps({ open: false });
     await wrapper.setProps({ open: true });
     await press("Start round 1");
-    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", share: true }]]);
+    expect(wrapper.emitted("confirm")).toStrictEqual([[{ heroes: "players" }]]);
   });
 
   it("takes a side back off on a second press", async () => {
@@ -81,14 +88,16 @@ describe("StartFightSheet", () => {
     await press("Enemies");
     await press("Party");
     await press("Start round 1");
-    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", share: true, surprised: ["enemies"] }]]);
+    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", surprised: ["enemies"] }]]);
   });
 
-  it("asks nothing about players without a campaign", async () => {
+  it("asks nothing about players or sessions without a campaign", async () => {
     useCampaignStore().activeCampaignId = null;
     const wrapper = sheet();
     expect(box().exists()).toBe(false);
+    expect(body().text()).not.toContain("session");
+    expect(body().text()).not.toContain("players see");
     await press("Start round 1");
-    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "players", share: false }]]);
+    expect(wrapper.emitted("confirm")).toEqual([[{ heroes: "dm" }]]);
   });
 });

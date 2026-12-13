@@ -28,7 +28,7 @@
         </template>
         <template #actions>
           <AppButton v-if="row.kind === 'trap'" size="xs" variant="tinted" tone="danger" :icon="IconTrap" label="Trigger" :to="row.target" />
-          <AppButton v-else-if="row.kind === 'encounter'" size="xs" variant="tinted" tone="caution" :icon="IconEncounter" label="Run" :to="row.target" />
+          <AppButton v-else-if="row.kind === 'encounter'" size="xs" variant="tinted" tone="caution" :icon="IconEncounter" label="Run" @click="setupFightId = row.target" />
           <AppButton
             v-else-if="row.kind === 'hidden'"
             size="xs"
@@ -45,6 +45,8 @@
         <RollTableResult v-if="row.kind === 'roll_table' && lastRoll[row.id]" :result="lastRoll[row.id]!" />
       </PlacementRow>
     </div>
+
+    <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
 
     <LocationLootPanel v-if="campaignId" :location-id="room.id" :campaign-id="campaignId" :loot="loot" />
 
@@ -76,9 +78,10 @@
  * so the loot kind exists in the pure module for completeness and testing,
  * and is filtered out of `promptRows` in favour of mounting the real thing.
  */
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import PlacementRow from "@/components/locations/place/PlacementRow.vue";
 import LocationLootPanel from "@/components/locations/place/LocationLootPanel.vue";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
@@ -119,6 +122,7 @@ const { siteId, room, regions, doors, doorState, loot, campaignId, compact = fal
   compact?: boolean;
 }>();
 
+const setupFightId = ref<string | null>(null);
 const roomIdRef = computed(() => room.id);
 const { data: roomPlacements } = useLocationPlacements(roomIdRef);
 // Resolves stored ids, library rows included.
@@ -180,7 +184,8 @@ function linkFor(row: RoomStackRow): string {
   // table's own route just redirects into Dungeon Craft — for both, the
   // room's own sheet is a safe, always-valid fallback rather than a link to
   // nowhere.
-  if (row.kind === "trap" || row.kind === "encounter") return row.target;
+  if (row.kind === "trap") return row.target;
+  if (row.kind === "encounter") return `/encounters/${row.target}`;
   if (row.kind === "roll_table") return `/roll-tables/${row.target}`;
   return placeRoute(room.id);
 }

@@ -50,7 +50,7 @@ export interface ProvokeRun {
  *   it only when its version is newer. A ring on the party's rows asks the server to ingest them
  *   (`sync_party`), because the server reads the characters' own rows and writes them; the browser never does.
  *   The sync goes between batches, never beside one.
- * - Lifecycle commands (go live, go private, end, abandon) wait for the queue to empty, then go alone.
+ * - Lifecycle commands (start, end, abandon) wait for the queue to empty, then go alone.
  */
 export function useFightCommands(encounterId: Ref<string>, options: { onLost: () => void }) {
   const store = useEncounterRunStore();

@@ -103,11 +103,34 @@ describe("useOpenRun", () => {
     scope.stop();
   });
 
-  it("fails if a remount over a run the store already holds opens a second fight", async () => {
+  it("fails if a remount over a fight that has begun opens a second fight", async () => {
+    reads.send.mockResolvedValue(answerWith([], 1));
+    const first = await open();
+    await vi.waitFor(() => expect(useEncounterRunStore().encounterId).toBe("enc-1"));
+    const again = await open();
+    expect(reads.send).toHaveBeenCalledTimes(1);
+    expect(again.handle?.opened.value).toBe(true);
+    first.scope.stop();
+    again.scope.stop();
+  });
+
+  // Bug caught: a cancelled start keeping the roster from before the DM changed the encounter's creatures (#1437).
+  it("asks the server again for a fight that has not begun, which it builds from the encounter as it stands", async () => {
     reads.send.mockResolvedValue(answerWith([], 0));
     const first = await open();
     await vi.waitFor(() => expect(useEncounterRunStore().encounterId).toBe("enc-1"));
     const again = await open();
+    await vi.waitFor(() => expect(reads.send).toHaveBeenCalledTimes(2));
+    first.scope.stop();
+    again.scope.stop();
+  });
+
+  // The server never rebuilds the AI table's fight, and a reset here would drop the player's unsent roll.
+  it("keeps the AI table's fight the store holds before the first round", async () => {
+    reads.send.mockResolvedValue(answerWith([], 0));
+    const first = await open(() => "pm-1");
+    await vi.waitFor(() => expect(useEncounterRunStore().encounterId).toBe("enc-1"));
+    const again = await open(() => "pm-1");
     expect(reads.send).toHaveBeenCalledTimes(1);
     expect(again.handle?.opened.value).toBe(true);
     first.scope.stop();

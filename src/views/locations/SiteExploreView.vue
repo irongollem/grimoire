@@ -40,6 +40,7 @@
           />
         </div>
       </header>
+      <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
     </template>
 
     <template #left>
@@ -85,7 +86,7 @@
             <strong>{{ offered.name }}</strong> is set here.<span v-if="morePrepared > 0" class="text-muted-foreground"> +{{ morePrepared }} more</span>
           </p>
           <!-- Keyed, so a sheet left open never starts the fight of the room walked into since. -->
-          <StartFightButton :key="offered.id" :encounter-id="offered.id" :encounter-name="offered.name" :already-live="isEncounterRunning(offered.id)" size="sm" />
+          <StartFightButton :key="offered.id" :encounter-id="offered.id" :encounter-name="offered.name" size="sm" />
           <AppButton variant="ghost" size="sm" label="Not now" @click="notNow" />
         </div>
       </ExploreMap>
@@ -148,6 +149,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import PlayShell from "@/components/encounters/play/PlayShell.vue";
 import StartFightButton from "@/components/encounters/StartFightButton.vue";
 import PlayViewMenu from "@/components/encounters/play/PlayViewMenu.vue";
@@ -158,7 +160,6 @@ import ExploreRoomCard from "@/components/locations/explore/ExploreRoomCard.vue"
 import LocationMap from "@/components/locations/map/LocationMap.vue";
 import TriggerBeatPrompt from "@/components/locations/run/TriggerBeatPrompt.vue";
 import { useTableShows } from "@/composables/bookNook/useTableShows";
-import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useLocationBattleSurface } from "@/composables/encounters/useEncounterRoom";
 import { usePartySight } from "@/composables/encounters/usePartySight";
 import { usePreparedEncounters } from "@/composables/encounters/usePreparedEncounters";
@@ -346,7 +347,6 @@ const fogMask = computed(() => shownCells(mapMemory.memory.value, sight.value));
 
 // ── A fight set up in the room the party stands in ──────────────────────────
 const { prepared } = usePreparedEncounters(() => campaign.activeCampaignId, currentRoomId);
-const { isEncounterRunning } = useRunningEncounters();
 // "Not now" holds for as long as the party stays in that room.
 const notNowRoomId = ref<string | null>(null);
 watch(currentRoomId, () => {
@@ -454,9 +454,10 @@ function openTableScreen() {
 
 // A fight starts where the party stands: in their room when they are in one, else at the site.
 const { startFightAt, starting } = useStartFight();
-function startFight() {
+const setupFightId = ref<string | null>(null);
+async function startFight() {
   const where = currentRoom.value ?? site.value;
-  if (where) void startFightAt(where.id, `${where.name} fight`);
+  if (where) setupFightId.value = await startFightAt(where.id, `${where.name} fight`);
 }
 
 /** Back to the site's Map tab, where the way into exploring started. */

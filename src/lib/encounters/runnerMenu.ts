@@ -6,14 +6,6 @@
 import type { OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
 
 export interface RunnerMoreState {
-  /** The fight is under way, so initiative can be rolled again; in the lobby Start fight is the one way to roll. */
-  started?: boolean;
-  /** A campaign is active, so there are players to share with. */
-  canShare: boolean;
-  isLive: boolean;
-  goingLive: boolean;
-  /** No session is running, and sharing starts one, so the entry says so. */
-  startsSession?: boolean;
   /** The campaign's AI is on. */
   canGenerate: boolean;
   /** Pass to offer autopilot here; its value is whether it is on. */
@@ -27,25 +19,13 @@ export interface RunnerMoreState {
 }
 
 export function runnerMoreItems(state: RunnerMoreState): OverflowMenuEntry[] {
-  const items: OverflowMenuEntry[] = [];
-  if (state.started) items.push({ key: "reroll-initiative", label: "Roll initiative again" });
+  const items: OverflowMenuEntry[] = [{ key: "reroll-initiative", label: "Roll initiative again" }];
   if (state.autopilot !== undefined) {
     items.push({ key: "autopilot", label: "Autopilot for monsters", checked: state.autopilot });
   }
   if (state.canGenerate) {
     items.push({ key: "generate-complication", label: "Generate a complication" });
     items.push({ key: "generate-reinforcements", label: "Generate reinforcements" });
-  }
-  if (state.canShare) {
-    items.push({
-      key: "share",
-      label: state.isLive
-        ? "Stop sharing with players"
-        : state.startsSession
-          ? "Share with players (starts the session)"
-          : "Share with players",
-      disabled: state.goingLive,
-    });
   }
   if (state.tableScreen) items.push({ key: "table-screen", label: "Open table screen in a new window" });
   if (state.battleMapReason !== undefined) {

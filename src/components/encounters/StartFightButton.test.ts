@@ -4,12 +4,15 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StartFightButton from "./StartFightButton.vue";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useEncountersUiStore } from "@/stores/ui/encounters";
+import type { StartFightPref } from "@/lib/encounters/startFight";
 
 const push = vi.fn();
 vi.mock("vue-router", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push }) }));
-vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null) }) }));
+vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ isRunning: ref(false) }) }));
+vi.mock("@/composables/sessions/useSessionStartTarget", () => ({
+  useSessionStartTarget: () => ({ ready: true, number: 4, title: null }),
+}));
 
 enableAutoUnmount(afterEach);
 
@@ -18,7 +21,6 @@ beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
   useCampaignStore().activeCampaignId = "camp-a";
-  useAppUiStore().sessionRunning = true;
 });
 
 function button(props: Partial<InstanceType<typeof StartFightButton>["$props"]> = {}) {
@@ -40,15 +42,16 @@ describe("StartFightButton", () => {
     expect(sheetOpen()).toBe(true);
     expect(push).not.toHaveBeenCalled();
     await press("Start round 1");
-    expect(push).toHaveBeenCalledExactlyOnceWith(runner({ start: "players", share: "1" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith(runner({ start: "players" }));
   });
 
-  it("skips the sheet on Shift-click and uses what was remembered", async () => {
-    useEncountersUiStore().startFightPrefFor("camp-a").value = { heroes: "dm", share: true };
+  // #1437: with no session running, Shift-click starts one. It is never a test run.
+  it("skips the sheet on Shift-click, plans a session start and ignores a stored share key", async () => {
+    useEncountersUiStore().startFightPrefFor("camp-a").value = { heroes: "players", share: false } as StartFightPref;
     button();
     await press("Start fight", { shiftKey: true });
     expect(sheetOpen()).toBe(false);
-    expect(push).toHaveBeenCalledExactlyOnceWith(runner({ start: "dm", share: "1" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith(runner({ start: "players" }));
   });
 
   it("does not remember who was surprised, so neither the next sheet nor Shift-click repeats it", async () => {
@@ -56,9 +59,9 @@ describe("StartFightButton", () => {
     await press("Start fight");
     await press("Enemies");
     await press("Start round 1");
-    expect(push).toHaveBeenLastCalledWith(runner({ start: "players", share: "1", surprised: "enemies" }));
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "players", surprised: "enemies" }));
     await press("Start fight", { shiftKey: true });
-    expect(push).toHaveBeenLastCalledWith(runner({ start: "players", share: "1" }));
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "players" }));
     expect(useEncountersUiStore().startFightPrefFor("camp-a").value).not.toHaveProperty("surprised");
   });
 
@@ -70,15 +73,14 @@ describe("StartFightButton", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("does not remember a one-off share made with no session", async () => {
-    useAppUiStore().sessionRunning = false;
-    useEncountersUiStore().startFightPrefFor("camp-a").value = { heroes: "players", share: false };
+  it("does not remember a test run, or the DM roll it forces", async () => {
     button();
     await press("Start fight");
     await body().find("input[type=checkbox]").setValue(true);
     await press("Start round 1");
-    expect(push).toHaveBeenCalledExactlyOnceWith(runner({ start: "players", share: "1" }));
-    expect(useEncountersUiStore().startFightPrefFor("camp-a").value.share).toBe(false);
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "dm", test: "1" }));
+    await press("Start fight", { shiftKey: true });
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "players" }));
   });
 
   it("does not carry one campaign's choice into another", async () => {
@@ -88,10 +90,10 @@ describe("StartFightButton", () => {
     await press("Start round 1");
     useCampaignStore().activeCampaignId = "camp-b";
     await press("Start fight", { shiftKey: true });
-    expect(push).toHaveBeenLastCalledWith(runner({ start: "players", share: "1" }));
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "players" }));
     useCampaignStore().activeCampaignId = "camp-a";
     await press("Start fight", { shiftKey: true });
-    expect(push).toHaveBeenLastCalledWith(runner({ start: "dm", share: "1" }));
+    expect(push).toHaveBeenLastCalledWith(runner({ start: "dm" }));
   });
 
   it("goes nowhere when preparing the fight is aborted", async () => {
@@ -106,7 +108,7 @@ describe("StartFightButton", () => {
     const onStart = vi.fn();
     button({ encounterId: "", prepare: () => Promise.resolve("enc-saved"), onStart });
     await press("Start fight", { shiftKey: true });
-    expect(onStart).toHaveBeenCalledExactlyOnceWith({ heroes: "players", share: true }, "enc-saved");
+    expect(onStart).toHaveBeenCalledExactlyOnceWith({ heroes: "players" }, "enc-saved");
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -133,9 +135,9 @@ describe("StartFightButton", () => {
     const wrapper = button({ onStart });
     await press("Start fight");
     const sheet = wrapper.findComponent({ name: "StartFightSheet" });
-    sheet.vm.$emit("confirm", { heroes: "dm", share: true });
+    sheet.vm.$emit("confirm", { heroes: "dm" });
     await flushPromises();
-    sheet.vm.$emit("confirm", { heroes: "dm", share: true });
+    sheet.vm.$emit("confirm", { heroes: "dm" });
     await flushPromises();
     expect(onStart).toHaveBeenCalledOnce();
   });

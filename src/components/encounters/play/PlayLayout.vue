@@ -4,14 +4,11 @@
       <PlayBar
         v-model:view="view"
         :encounter-id="encounterId"
-        :is-live="isLive"
-        :going-live="goingLive"
-        :can-go-live="canGoLive"
+        :heroes="heroes"
+        :test-run="testRun"
         :can-generate="canGenerate"
         :turn-timer-seconds="turnTimerSeconds"
         :turn-reset-key="turnResetKey"
-        @start="emit('start', $event)"
-        @go-live="emit('go-live')"
         @table-screen="emit('table-screen')"
         @reset-view="map?.resetView()"
         @tools="toolsOpen = true"
@@ -100,7 +97,6 @@
 import { computed, ref, watch } from "vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
-import type { StartPlan } from "@/lib/encounters/startFight";
 import { statusOf } from "@/lib/encounters/panelFollow";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
@@ -123,9 +119,8 @@ import { DEFAULT_PLAY_VIEW, type PlayViewState } from "./playTypes";
  */
 const { pinned } = defineProps<{
   encounterId: string;
-  isLive: boolean;
-  goingLive: boolean;
-  canGoLive: boolean;
+  heroes: InstanceType<typeof PlayBar>["$props"]["heroes"];
+  testRun: boolean;
   canGenerate: boolean;
   turnTimerSeconds: number | null;
   turnResetKey: string | number;
@@ -139,8 +134,6 @@ const selectedTrapId = defineModel<string | null>("selectedTrapId", { required: 
 const toolsOpen = defineModel<boolean>("toolsOpen", { required: true });
 
 const emit = defineEmits<{
-  start: [plan: StartPlan];
-  "go-live": [];
   "table-screen": [];
   generate: [mode: ComplicationMode];
   abandon: [];
@@ -178,14 +171,14 @@ watch(
 
 // Whose turn it is gets the turn card, whatever the sheet would otherwise show; anyone else gets their sheet.
 const showTurnCard = computed(
-  () => store.started && !fullSheet.value && selectedTrapId.value === null && shownId.value !== null && shownId.value === store.activeCombatant?.instance_id,
+  () => !fullSheet.value && selectedTrapId.value === null && shownId.value !== null && shownId.value === store.activeCombatant?.instance_id,
 );
 const status = computed(() =>
-  statusOf({ pickedId: selectedId.value, pinned }, store.started ? (store.activeCombatant?.instance_id ?? null) : null),
+  statusOf({ pickedId: selectedId.value, pinned }, store.activeCombatant?.instance_id ?? null),
 );
 const returnTo = computed(() => {
   const active = store.activeCombatant;
-  if (!store.started || !active || selectedTrapId.value !== null) return null;
+  if (!active || selectedTrapId.value !== null) return null;
   return fullSheet.value || shownId.value !== active.instance_id ? active.name : null;
 });
 

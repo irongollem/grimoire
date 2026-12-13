@@ -11,7 +11,7 @@
       </div>
       <div v-if="turn" class="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
         <div class="flex flex-col">
-          <span v-if="turn.round > 0" class="hearth-eyebrow">Round {{ turn.round }}</span>
+          <span class="hearth-eyebrow">Round {{ turn.round }}</span>
           <span class="text-body font-semibold">{{ turn.text }}</span>
         </div>
         <AppButton variant="primary" size="md" :to="{ name: 'player-encounter' }" label="Join the fight" />
@@ -67,10 +67,9 @@ const needsRoll = useNeedsInitiativeRoll(() => liveState.value?.combatants_live,
 const turn = computed(() => {
   const line = combatTurnLine(liveState.value, memberId);
   if (!line) return null;
-  // A hero still without initiative is asked for it in any round: a fight starts at round 1 (#1437).
+  // A hero still without initiative is asked for it in any round (#1437).
   if (needsRoll.value) return { round: line.round, text: "Roll for initiative" };
   const text = {
-    lobby: "Combat is about to begin",
     "your-turn": "It's your turn",
     "up-next": "You're up next",
     waiting: line.afterName ? `You're up after ${line.afterName}` : "Waiting for your turn",

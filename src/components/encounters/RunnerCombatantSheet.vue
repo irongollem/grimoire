@@ -154,8 +154,8 @@ const portraitOf = useFormPortraits(() => [wildshape.value]);
 const portrait = computed(() => portraitOf(combatant, wildshape.value));
 const placeholder = computed(() => placeholderUrl(placeholderKind(combatant, portrait.value)));
 
-// Surprise is decided at the top of the fight: the lobby and round 1.
-const canSetSurprise = computed(() => !store.started || store.round === 1);
+// Surprise is decided at the top of the fight: after round 1 there is nothing left to set.
+const canSetSurprise = computed(() => store.round === 1);
 
 const REVEAL_LABEL: Record<RevealState, string> = {
   hidden: "Hidden from players",

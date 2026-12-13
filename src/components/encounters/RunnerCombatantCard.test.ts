@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   },
   displayHp: undefined as unknown as { value: number },
   wildshape: undefined as unknown as { value: unknown },
+  conditions: [] as { name: string }[],
   cycleReveal: vi.fn(),
 }));
 
@@ -38,7 +39,7 @@ vi.mock("@/composables/encounters/useRunnerCombatant", () => ({
 }));
 vi.mock("@/composables/encounters/useRunnerConditions", () => ({
   useRunnerConditions: () => ({
-    displayConditions: ref([{ name: "Prone" }, { name: "Poisoned" }, { name: "Stunned" }]),
+    displayConditions: ref(mocks.conditions),
     pcConcentration: ref(null),
   }),
 }));
@@ -61,6 +62,7 @@ describe("RunnerCombatantCard (phone row)", () => {
     mocks.store.tiedInstanceIds = new Set();
     mocks.displayHp = ref(10);
     mocks.wildshape = ref(undefined);
+    mocks.conditions = [{ name: "Prone" }, { name: "Poisoned" }, { name: "Stunned" }];
     mocks.cycleReveal.mockReset();
   });
 
@@ -78,8 +80,8 @@ describe("RunnerCombatantCard (phone row)", () => {
     expect(w.emitted("open")).toEqual([["m1"], ["m1"]]);
   });
 
-  it("editing initiative in the lobby does not open the sheet", async () => {
-    const w = mountRow();
+  it("editing initiative does not open the sheet", async () => {
+    const w = mountRow({ ...goblin, initiative: null } as RunCombatant);
     await w.find(".init-field").trigger("click");
     expect(w.emitted("open")).toBeUndefined();
   });
@@ -92,13 +94,27 @@ describe("RunnerCombatantCard (phone row)", () => {
     expect(mountRow({ ...goblin, type: "player" } as RunCombatant).find(".reveal-btn").exists()).toBe(false);
   });
 
-  it("offers the initiative field only before combat, then a plain number ('—' when unrolled)", () => {
-    expect(mountRow().find(".init-field").exists()).toBe(true);
+  // #1437: a slow player's blank initiative must stay fillable from the phone list after the fight began.
+  it("offers the initiative field while the value is blank, and a plain number once set", () => {
     mocks.store.started = true;
-    const started = mountRow();
-    expect(started.find(".init-field").exists()).toBe(false);
-    expect(started.get("[data-testid=row-init]").text()).toBe("12");
-    expect(mountRow({ ...goblin, initiative: null } as RunCombatant).get("[data-testid=row-init]").text()).toBe("—");
+    mocks.store.round = 3;
+    const blank = mountRow({ ...goblin, initiative: null } as RunCombatant);
+    expect(blank.find(".init-field").exists()).toBe(true);
+    expect(blank.find("[data-testid=row-init]").exists()).toBe(false);
+    const set = mountRow();
+    expect(set.find(".init-field").exists()).toBe(false);
+    expect(set.get("[data-testid=row-init]").text()).toBe("12");
+  });
+
+  // The roll status sat inside a line that only existed in the lobby or when there was something else to say.
+  it("has room for the roll status on a combatant with nothing else to report", () => {
+    mocks.store.round = 2;
+    mocks.conditions = [];
+    const w = mount(RunnerCombatantCard, {
+      props: { combatant: goblin },
+      global: { stubs: { ...stubs, RunnerRollStatus: { template: "<span>Waiting for roll</span>" } } },
+    });
+    expect(w.get("[data-testid=row-detail]").text()).toContain("Waiting for roll");
   });
 
   it("marks the combatant whose turn it is", () => {

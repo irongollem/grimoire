@@ -173,7 +173,7 @@ function harness(
     judge?: (request: JudgeRequest) => JudgeResult | null;
     /** The spell records the library and the campaign hold. */
     spells?: SpellRecord[];
-    /** The campaign's own session ids; absent means just "sess-1". */
+    /** The campaign's open session ids; absent means just "sess-1". */
     sessions?: string[];
     /** The campaign uses the Experience Points rule. */
     xpLevelling?: boolean;
@@ -258,7 +258,7 @@ function harness(
       const built = options.roster ?? { combatants: roster() };
       return structuredClone({ combatants: built.combatants, legendaryCaps: built.legendaryCaps ?? {} });
     },
-    async isCampaignSession(sessionId) {
+    async isOpenCampaignSession(sessionId) {
       return (options.sessions ?? ["sess-1"]).includes(sessionId);
     },
     async createFight(_encounterId, first) {
@@ -544,15 +544,15 @@ describe("runBatch", () => {
     expect(hpOf(result.state, "nessa")).toBe(15);
   });
 
-  it("fails if a player's roll in the lobby is not ingested, or a stale roll is ingested before the lobby is open", async () => {
-    const lobby = (is_running: boolean) => row({ is_running, current_round: 0, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: null as unknown as number })] });
+  it("fails if a sheet's roll is not ingested into a shared fight, or is ingested into one the players do not see", async () => {
+    const unbegunRow = (is_running: boolean) => row({ is_running, current_round: 0, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: null as unknown as number })] });
     const rolled: PartyIngestRow = {
       id: "pm-nessa", current_hp: 20, temp_hp: 0, current_initiative: 17, conditions: [], concentration: null,
       wildshape_state: null, death_save_successes: 0, death_save_failures: 0,
     };
-    const shown = await runBatch(batch("l1", { type: "sync_party" }), harness(lobby(true), { party: [rolled] }).deps);
+    const shown = await runBatch(batch("l1", { type: "sync_party" }), harness(unbegunRow(true), { party: [rolled] }).deps);
     expect(shown.state.combatants_live[0].initiative).toBe(17);
-    const hidden = await runBatch(batch("l2", { type: "sync_party" }), harness(lobby(false), { party: [rolled] }).deps);
+    const hidden = await runBatch(batch("l2", { type: "sync_party" }), harness(unbegunRow(false), { party: [rolled] }).deps);
     expect(hidden.state.combatants_live[0].initiative).toBeNull();
   });
 
@@ -717,6 +717,7 @@ describe("fight lifecycle", () => {
   it("fails if a second open resets a fight that is under way (a reload must not wipe the damage)", async () => {
     const h = harness(null);
     await runBatch(batch("o1", { type: "open" }), h.deps);
+    await runBatch(batch("c1", { type: "start", sessionId: null, surprised: [] }), h.deps);
     await runBatch(batch("d1", { type: "adjust_hp", instanceId: "goblin", delta: -3 }), h.deps);
     const before = structuredClone(stored(h));
     const again = await runBatch(batch("o2", { type: "open" }), h.deps);
@@ -724,6 +725,15 @@ describe("fight lifecycle", () => {
     expect(hpOf(again.state, "goblin")).toBe(4);
     expect(again.applied).toBe(false);
     expect(stored(h)).toEqual(before);
+  });
+
+  // #1437: with no lobby, a roster built before the DM changed the encounter must not be the one that is fought.
+  it("fails if open on a fight that never began keeps the old roster", async () => {
+    const h = harness(opened({ combatants_live: [combatant("removed-in-the-builder")], is_running: true }));
+    const result = await runBatch(batch("o2", { type: "open" }), h.deps);
+    expect(result.applied).toBe(true);
+    expect(stored(h).combatants_live.map((c) => c.instance_id)).toEqual(["nessa", "goblin"]);
+    expect(stored(h).is_running).toBe(false);
   });
 
   // Bug: a resume (a reload, a second device) building the roster again: a database read per reload, and a roster nobody asked for.
@@ -783,46 +793,79 @@ describe("fight lifecycle", () => {
     expect(h.saved[0]).toMatchObject({ started_at: null, session_id: null, magical_darkness: [] });
   });
 
-  it("fails if go_live does not show the fight, does not stop the campaign's other live fight, or clears no sheet rolls before combat", async () => {
-    const h = harness(opened({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), combatant("goblin", { initiative: 5 })] }));
+  const sheetOf = (id: string): PartyIngestRow => ({
+    id, current_hp: 20, temp_hp: 0, current_initiative: 3, conditions: [], concentration: null,
+    wildshape_state: null, death_save_successes: 0, death_save_failures: 0,
+  });
+  const unbegun = () => opened({
+    combatants_live: [
+      pc("nessa", { hp: 20, max_hp: 20, initiative: 15, faction_id: "players" }),
+      combatant("goblin", { initiative: 5, faction_id: "enemy" }),
+    ],
+  });
+
+  it("fails if start does not mark the surprised, begin combat and share the fight in one save", async () => {
+    const h = harness(unbegun());
     h.others = { "enc-other": true, "enc-idle": false };
-    const result = await runBatch(batch("g1", { type: "go_live", sessionId: "sess-1" }), h.deps);
-    expect(result).toMatchObject({ is_running: true, ended_at: null });
-    expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T20:00:00.000Z" });
-    expect(h.others).toEqual({ "enc-other": false, "enc-idle": false });
-    // Round 0: the sheet's roll is blanked. What the fight holds was typed or rolled for this fight, and stays.
+    const result = await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: ["enemies"] }), h.deps);
+    expect(result).toMatchObject({ applied: true, is_running: true, ended_at: null });
+    expect(result.state).toMatchObject({ current_round: 1, active_combatant_index: 0 });
+    expect(result.effects.map((e) => e.type)).toContain("round_started");
+    expect(h.saves).toBe(1);
+    expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T20:00:00.000Z", current_round: 1 });
+    expect(stored(h).combatants_live.map((c) => c.surprised ?? false)).toEqual([false, true]);
+    // What the fight holds was typed or rolled for it and stays; the sheet's roll is blanked.
     expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 5]);
     expect(h.persisted).toEqual([{ id: "pm-nessa", patch: { current_initiative: null } }]);
+    expect(h.others).toEqual({ "enc-other": false, "enc-idle": false });
     // The fight's own row first, the other tables after.
     expect(h.log).toEqual(["save", "persist", "stop_others"]);
   });
 
-  // #1437: going live once blanked the fight's own initiative too, losing what the DM had typed.
-  it("fails if a sheet's last-session roll is taken after go_live, even when blanking the sheet failed", async () => {
-    const sheet = (id: string): PartyIngestRow => ({
-      id, current_hp: 20, temp_hp: 0, current_initiative: 3, conditions: [], concentration: null,
-      wildshape_state: null, death_save_successes: 0, death_save_failures: 0,
-    });
-    const party = [sheet("pm-nessa"), sheet("pm-brug")];
+  it("fails if a test run is shown to the players, blanks their sheets or stops their fight", async () => {
+    const h = harness(unbegun(), { party: [sheetOf("pm-nessa")] });
+    h.others = { "enc-other": true };
+    const result = await runBatch(batch("s1", { type: "start", sessionId: null, surprised: [] }), h.deps);
+    expect(result).toMatchObject({ applied: true, is_running: false });
+    expect(h.saved[0]).toMatchObject({ is_running: false, session_id: null, current_round: 1, started_at: "2026-11-15T20:00:00.000Z" });
+    expect(stored(h).combatants_live[0].initiative).toBe(15);
+    expect(h.persisted).toEqual([]);
+    expect(h.others).toEqual({ "enc-other": true });
+  });
+
+  it("fails if start on a begun fight changes it or writes anywhere", async () => {
+    const h = harness(row({ current_round: 2, combatants_live: [pc("nessa", { initiative: 15, faction_id: "players" })] }));
+    h.others = { "enc-other": true };
+    const before = structuredClone(stored(h));
+    const result = await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: ["party"] }), h.deps);
+    expect(result.applied).toBe(false);
+    expect(stored(h)).toEqual(before);
+    expect(h.saves).toBe(0);
+    expect(h.persisted).toEqual([]);
+    expect(h.others).toEqual({ "enc-other": true });
+  });
+
+  it("fails if start shares the fight into a session that is not open here", async () => {
+    const h = harness(unbegun(), { sessions: ["sess-1"] });
+    await expect(runBatch(batch("s1", { type: "start", sessionId: "sess-ended", surprised: [] }), h.deps)).rejects.toMatchObject({ status: 400 });
+    expect(h.saves).toBe(0);
+  });
+
+  // #1437: what the sheets hold at the start is last session's roll, never one made for this fight.
+  it("fails if a sheet's last-session roll is taken after start, even when blanking the sheet failed", async () => {
+    const party = [sheetOf("pm-nessa"), sheetOf("pm-brug")];
     const h = harness(opened({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), pc("brug", { hp: 20, max_hp: 20, initiative: null as unknown as number })] }), { party });
     h.deps.persistPartyMember = async () => {
       throw new Error("down");
     };
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps);
+    const result = await runBatch(batch("g1", { type: "start", sessionId: "sess-1", surprised: [] }), h.deps);
+    expect(result.effectFailures).toEqual(["clear_initiative: down", "clear_initiative: down"]);
     await runBatch(batch("s1", { type: "sync_party" }), h.deps);
     expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, null]);
     // A roll made now is news, and is taken.
     party[1]!.current_initiative = 18;
     await runBatch(batch("s2", { type: "sync_party" }), h.deps);
     expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 18]);
-  });
-
-  it("fails if go_live in round 2 wipes the rolls that are the turn order", async () => {
-    const h = harness(row({ current_round: 2, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 })] }));
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps);
-    expect(stored(h).combatants_live[0].initiative).toBe(15);
-    expect(h.persisted).toEqual([]);
-    expect(stored(h).is_running).toBe(true);
   });
 
   it("fails if end_combat does not write each player's hit points, conditions without due flags, the companion and the party's standing", async () => {
@@ -939,34 +982,11 @@ describe("fight lifecycle", () => {
     expect(hpOf(stored(h), "nessa")).toBe(9);
   });
 
-  it("fails if go_private ends the fight, clears the rolls, or leaves it shown to the players", async () => {
-    const h = harness(row({ is_running: true, current_round: 2, combatants_live: [pc("nessa", { hp: 9, max_hp: 20, initiative: 15 })] }));
-    const result = await runBatch(batch("p1", { type: "go_private" }), h.deps);
-    expect(result).toMatchObject({ applied: true, is_running: false, ended_at: null });
-    // The fight goes on exactly as it was: same round, same rolls, no write to any character.
-    expect(stored(h)).toMatchObject({ is_running: false, ended_at: null, current_round: 2 });
-    expect(stored(h).combatants_live[0]).toMatchObject({ hp: 9, initiative: 15 });
-    expect(h.persisted).toEqual([]);
-    expect(h.companions).toEqual([]);
-    // A retry of the same batch is answered, not applied again.
-    const again = await runBatch(batch("p1", { type: "go_private" }), h.deps);
-    expect(again.applied).toBe(false);
-    expect(h.saves).toBe(1);
-  });
-
-  it("fails if go_private is accepted on an ended fight or with no fight, or mixed with another command", async () => {
-    const ended = harness(row({ ended_at: "2026-11-14T10:00:00.000Z" }));
-    await expect(runBatch(batch("p2", { type: "go_private" }), ended.deps)).rejects.toMatchObject({ status: 409 });
-    const none = harness(null);
-    await expect(runBatch(batch("p3", { type: "go_private" }), none.deps)).rejects.toMatchObject({ status: 404 });
-    expect(() => validateRequest({ encounterId: "e", batchId: "b", commands: [{ type: "go_private" }, { type: "next_turn" }] })).toThrow(FightCommandError);
-  });
-
-  it("fails if a fight command or go_live is accepted on an ended fight", async () => {
+  it("fails if a fight command or start is accepted on an ended fight", async () => {
     const ended = row({ ended_at: "2026-11-14T10:00:00.000Z" });
     const h = harness(ended);
     await expect(runBatch(batch("b1", { type: "next_turn" }), h.deps)).rejects.toMatchObject({ status: 409 });
-    await expect(runBatch(batch("b2", { type: "go_live", sessionId: null }), h.deps)).rejects.toMatchObject({ status: 409 });
+    await expect(runBatch(batch("b2", { type: "start", sessionId: null, surprised: [] }), h.deps)).rejects.toMatchObject({ status: 409 });
     await expect(runBatch(batch("b3", { type: "end_combat" }), h.deps)).rejects.toMatchObject({ status: 409 });
     await expect(runBatch(batch("b4", { type: "abandon" }), h.deps)).rejects.toMatchObject({ status: 409 });
     expect(h.saves).toBe(0);
@@ -974,7 +994,7 @@ describe("fight lifecycle", () => {
 
   it("fails if a lifecycle command without a fight is anything but a 404", async () => {
     const h = harness(null);
-    await expect(runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps)).rejects.toMatchObject({ status: 404 });
+    await expect(runBatch(batch("g1", { type: "start", sessionId: null, surprised: [] }), h.deps)).rejects.toMatchObject({ status: 404 });
   });
 
   it("fails if a lifecycle batch sent twice is applied twice", async () => {
@@ -1007,8 +1027,12 @@ describe("fight lifecycle", () => {
     const send = (commands: unknown[]) => () => validateRequest({ encounterId: "e", batchId: "b", commands });
     expect(send([{ type: "abandon" }, { type: "next_turn" }])).toThrow(FightCommandError);
     expect(send([{ type: "next_turn" }, { type: "end_combat" }])).toThrow(FightCommandError);
-    expect(send([{ type: "go_live", sessionId: null }, { type: "go_live", sessionId: null }])).toThrow(FightCommandError);
-    expect(send([{ type: "go_live" }])).toThrow(FightCommandError);
+    const start = { type: "start", sessionId: null, surprised: [] };
+    expect(send([start, start])).toThrow(FightCommandError);
+    expect(send([start])).not.toThrow();
+    expect(send([{ type: "start", surprised: [] }])).toThrow(FightCommandError);
+    expect(send([{ type: "start", sessionId: null }])).toThrow(FightCommandError);
+    expect(send([{ type: "start", sessionId: null, surprised: ["everyone"] }])).toThrow(FightCommandError);
     expect(send([{ type: "open", playedMemberId: "" }])).toThrow(FightCommandError);
     expect(send([{ type: "open", playedMemberId: 7 }])).toThrow(FightCommandError);
     expect(send([{ type: "open", playedMemberId: "x".repeat(101) }])).toThrow(FightCommandError);
@@ -3004,25 +3028,6 @@ describe("the fight's own memory across writers and retries", () => {
     expect(hpOf(stored(h), "victim")).toBe(26);
     // The second read asks only for what is new.
     expect(asked[1]).toEqual(["m-new"]);
-  });
-
-  // Bug: going live again restarted the window the note-judgment cap counts from.
-  it("fails if going live again moves the start time of the fight", async () => {
-    const h = harness(row({ started_at: "2026-11-15T19:00:00.000Z" }));
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps);
-    expect(h.saved[0].started_at).toBe("2026-11-15T19:00:00.000Z");
-    const fresh = harness(row());
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), fresh.deps);
-    expect(fresh.saved[0].started_at).toBe("2026-11-15T20:00:00.000Z");
-  });
-
-  // Bug: a session id of another campaign (or none at all) was stored on the fight.
-  it("fails if go_live stores a session that is not this campaign's", async () => {
-    const h = harness(row(), { sessions: ["sess-1"] });
-    await expect(runBatch(batch("g1", { type: "go_live", sessionId: "sess-of-another-campaign" }), h.deps)).rejects.toMatchObject({ status: 400 });
-    expect(h.saves).toBe(0);
-    await runBatch(batch("g2", { type: "go_live", sessionId: "sess-1" }), h.deps);
-    expect(h.saved[0].session_id).toBe("sess-1");
   });
 
   // Bug: End combat saved the fight and then its write to the character failed; the retry with the same batch id was
@@ -6195,7 +6200,7 @@ describe("the person's own Reaction: Shield and Counterspell pause the turn", ()
       const h = await waiting();
       await expect(runBatch(batch("x1", { type: "adjust_hp", instanceId: "wolf", delta: -1 }), h.deps)).rejects.toMatchObject({ status: 409, message: "The fight is waiting for tam's reaction." });
       await expect(runBatch(batch("x2", takeTurn({ instanceId: "tam", playedMemberId: "pm-tam" })), h.deps)).rejects.toMatchObject({ status: 409 });
-      await expect(runBatch(batch("x3", { type: "go_live", sessionId: null }), h.deps)).rejects.toMatchObject({ status: 409 });
+      await expect(runBatch(batch("x3", { type: "start", sessionId: null, surprised: [] }), h.deps)).rejects.toMatchObject({ status: 409 });
       expect(hpOf(stored(h), "wolf")).toBe(11);
     });
 

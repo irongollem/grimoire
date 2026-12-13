@@ -12,9 +12,9 @@
     @keydown.space.self.prevent="emit('open', combatant.instance_id)"
   >
     <div class="mc-init" @click.stop>
-      <RunnerInitiativeField v-if="!store.started" :combatant="combatant" />
+      <RunnerInitiativeField v-if="combatant.initiative === null" :combatant="combatant" />
       <span v-else class="mc-init-num" data-testid="row-init">
-        {{ combatant.initiative ?? "—" }}
+        {{ combatant.initiative }}
         <span v-if="tied" class="mc-tie" title="Tied. Higher Dexterity goes first.">tie</span>
       </span>
     </div>
@@ -46,7 +46,7 @@
     <div class="mc-identity">
       <span class="combatant-name">{{ combatant.name }}</span>
       <RunnerStandInTag :combatant="combatant" />
-      <p v-if="showDetail" class="mc-detail" data-testid="row-detail">
+      <p class="mc-detail empty:hidden" data-testid="row-detail">
         <RunnerRollStatus :combatant="combatant" />
         <span v-if="detailText">{{ detailText }}</span>
         <span v-if="reactionSpent" class="mc-reaction" title="Reaction used">⚡</span>
@@ -113,10 +113,10 @@ const {
 } = useRunnerCombatant(() => combatant);
 const { displayConditions, pcConcentration } = useRunnerConditions(() => combatant);
 
-const active = computed(() => store.started && combatant.instance_id === store.activeCombatant?.instance_id);
+const active = computed(() => combatant.instance_id === store.activeCombatant?.instance_id);
 const dead = computed(() => combatant.type === "monster" && combatant.hp === 0);
 const tied = computed(() => store.tiedInstanceIds.has(combatant.instance_id));
-const reactionSpent = computed(() => store.started && combatant.reactionUsed === true);
+const reactionSpent = computed(() => combatant.reactionUsed === true);
 
 const portraitOf = useFormPortraits(() => [wildshape.value]);
 const portrait = computed(() => portraitOf(combatant, wildshape.value));
@@ -139,8 +139,6 @@ const detailText = computed(() =>
     .filter((part) => part !== "")
     .join(" · "),
 );
-// The lobby's roll status renders its own text, so the line needs its box even when ours is empty.
-const showDetail = computed(() => detailText.value !== "" || reactionSpent.value || store.round === 0);
 
 // Flash whenever the shown HP moves, whoever moved it: the sheet, a player's own
 // sheet arriving over the live sync, or a stepper elsewhere. Not when the

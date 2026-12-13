@@ -1,7 +1,6 @@
 /**
  * What the runner's side panel shows (#1437 t4). It follows whoever's turn it is unless the DM picks someone else: a pick
- * lasts until the turn moves, a pin lasts until it is released. `activeId` is null where there is no turn to follow (the
- * lobby), and the caller gates that: the store already has an active combatant before the fight starts.
+ * lasts until the turn moves, a pin lasts until it is released. `activeId` is null where there is no turn to follow.
  */
 export interface PanelFollow {
   pickedId: string | null;

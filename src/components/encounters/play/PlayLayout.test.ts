@@ -42,7 +42,7 @@ function mountLayout() {
   store.round = 1;
   const w = mount(PlayLayout, {
     props: {
-      encounterId: "e1", isLive: false, goingLive: false, canGoLive: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
+      encounterId: "e1", heroes: [], testRun: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
       partyMembers: [], pinned: false, selectedId: null, selectedTrapId: null, toolsOpen: false,
       "onUpdate:selectedId": (v: string | null) => w.setProps({ selectedId: v }),
       "onUpdate:selectedTrapId": (v: string | null) => w.setProps({ selectedTrapId: v }),
@@ -153,20 +153,5 @@ describe("PlayLayout", () => {
     w.findComponent({ name: "PlayToolsSheet" }).vm.$emit("update:selectedTrapId", "t1");
     await w.vm.$nextTick();
     expect(w.props("selectedId")).toBeNull();
-  });
-
-  it("before combat starts there is no turn to take, so the sheet is all there is", () => {
-    const store = useEncounterRunStore();
-    store.combatants = [c("a", 20)];
-    store.started = false;
-    const w = mount(PlayLayout, {
-      props: {
-        encounterId: "e1", isLive: false, goingLive: false, canGoLive: false, canGenerate: false, turnTimerSeconds: null, turnResetKey: 0,
-        partyMembers: [], pinned: false, selectedId: null, selectedTrapId: null, toolsOpen: false,
-      },
-      global: { stubs },
-    });
-    expect(w.find("[data-testid=turn-card]").exists()).toBe(false);
-    expect(w.find("[data-testid=sheet]").exists()).toBe(true);
   });
 });
