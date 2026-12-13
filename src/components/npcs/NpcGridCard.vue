@@ -20,7 +20,7 @@
          the occupation and the place, and the tags move to the foot. -->
     <template #body="{ artFree }">
       <div v-if="!artFree" class="flex items-start justify-between gap-1">
-        <h3 class="line-clamp-1 flex-1 text-heading-xs leading-tight font-bold text-foreground">
+        <h3 class="line-clamp-2 min-h-[2lh] flex-1 text-heading-xs leading-tight font-bold text-foreground">
           {{ displayName }}
         </h3>
         <span

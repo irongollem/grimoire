@@ -1,10 +1,13 @@
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { useVirtualGridViewport } from "@/components/common/list/virtualGridTestViewport";
 import { reactive, ref, defineComponent, h } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLowArt } from "@/composables/useLowArt";
 import NpcList from "./NpcList.vue";
 import BulkSelectableCard from "@/components/common/list/BulkSelectableCard.vue";
+import { useNpcListLayout } from "@/composables/npcs/useNpcListLayout";
+import { useAppUiStore } from "@/stores/ui/app";
 import type { Npc } from "@/types/npc.types";
 
 // The Open Book pair in the bulk bar reads the book through TanStack Query; these tests mount without a client.
@@ -51,15 +54,13 @@ function npc(overrides: Partial<Npc> = {}): Npc {
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 //
-// `useMediaQuery` returns a plain `false` (not a ref) — the component's
-// template only ever reads `isMobile` directly (never `.value`), so a bare
-// boolean unwraps correctly and reliably forces the desktop grid branch,
-// which is the one under test here (NpcGridCard/EntityMobileCard belong to
-// other files and are stubbed away below).
+// One ref answers every media query: false is a wide screen (the desktop grid,
+// which most of this file tests), true is a phone.
+const phone = ref(false);
 // FocalImage mounts the AI chip, whose module reads `useStorage`: keep the real exports.
 vi.mock("@vueuse/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@vueuse/core")>()),
-  useMediaQuery: () => false,
+  useMediaQuery: () => phone,
 }));
 
 const npcsData = ref<Npc[]>([]);
@@ -150,7 +151,7 @@ useVirtualGridViewport();
 
 const stubs = {
   NpcGridCard: { template: '<div class="stub-card" :data-id="npc.id" :data-locked="String(!!locked)" />', props: ["npc", "locationName", "locked"] },
-  EntityMobileCard: true,
+  EntityMobileCard: { template: '<div class="stub-mobile-card" />' },
   RouterLink: true,
   // Unrelated to bulk selection; it independently needs a real VueQueryPlugin
   // context (`usePlan`), which this test does not set up.
@@ -171,6 +172,13 @@ const requiredProps = {
   sortBy: "name" as const,
   sortDir: "asc" as const,
 };
+
+// Every test starts outside a session, on a wide screen, with no stored layout:
+// the list reads the session flag from the app store.
+beforeEach(() => {
+  setActivePinia(createPinia());
+  phone.value = false;
+});
 
 function mountList(props: Partial<typeof requiredProps> & Record<string, unknown> = {}) {
   return mount(NpcList, { props: { ...requiredProps, ...props }, global: { stubs } });
@@ -400,40 +408,17 @@ describe("NpcList: what the filters leave", () => {
     expect(await shown({ sortDir: "desc" })).toEqual(["c", "b", "a"]);
   });
 
-  it("searches name, disguise, race, occupation, tag and place, and finds nothing for a stranger", async () => {
+  // Bug: a filter prop, or the place names or links behind one, never reaches the filter.
+  it("hands every filter, the place names and the character's ties to the filter", async () => {
     npcsData.value = roster();
-    allLocations.value = [{ id: "town", name: "Brightwater" }, { id: "mill", name: "Old Mill" }];
-    expect(await shown({ search: "pilgrim" })).toEqual(["b"]);
-    expect(await shown({ search: "dwarf" })).toEqual(["a"]);
-    expect(await shown({ search: "mayor" })).toEqual(["c"]);
-    expect(await shown({ search: "forge" })).toEqual(["a"]);
+    allLocations.value = [{ id: "mill", name: "Old Mill" }];
+    descendants.set("region", new Set(["region", "town"]));
+    linkEnds.value = [{ from_kind: "party_member", from_id: "pc1", to_kind: "npc", to_id: "c" }];
     expect(await shown({ search: "old mill" })).toEqual(["c"]);
-    expect(await shown({ search: "  ALDRIC " })).toEqual(["a"]);
-    expect(await shown({ search: "zzz" })).toEqual([]);
-  });
-
-  it("narrows by status and by relationship, each only when set", async () => {
-    npcsData.value = roster();
     expect(await shown({ statusFilter: "dead" })).toEqual(["b"]);
     expect(await shown({ relFilter: "hostile" })).toEqual(["b", "c"]);
-    expect(await shown({ statusFilter: "alive", relFilter: "hostile" })).toEqual(["c"]);
-  });
-
-  it("keeps the NPCs in a place and all the places inside it, and never one with no place", async () => {
-    npcsData.value = roster();
-    descendants.set("region", new Set(["region", "town"]));
     expect(await shown({ locationFilter: "region" })).toEqual(["a"]);
-    expect(await shown({ locationFilter: "mill" })).toEqual(["c"]);
-  });
-
-  it("keeps the NPCs tied to a chosen character, in either direction of the tie", async () => {
-    npcsData.value = roster();
-    linkEnds.value = [
-      { from_kind: "npc", from_id: "a", to_kind: "party_member", to_id: "pc1" },
-      { from_kind: "party_member", from_id: "pc1", to_kind: "npc", to_id: "c" },
-      { from_kind: "npc", from_id: "b", to_kind: "party_member", to_id: "pc2" },
-    ];
-    expect(await shown({ partyMemberFilter: "pc1" })).toEqual(["a", "c"]);
+    expect(await shown({ partyMemberFilter: "pc1" })).toEqual(["c"]);
   });
 
   it("orders by place when asked, those without a place last, then by name", async () => {
@@ -459,6 +444,69 @@ describe("NpcList: what the filters leave", () => {
     expect(await lockedIds({ unlimited: false, current: 3, limit: 2 })).toEqual(["new"]);
     expect(await lockedIds({ unlimited: false, current: 3, limit: 3 })).toEqual([]);
     expect(await lockedIds({ unlimited: true, current: 30, limit: 2 })).toEqual([]);
+  });
+});
+
+describe("NpcList at the table (#1437)", () => {
+  beforeEach(() => {
+    npcsData.value = [
+      npc({ id: "a", name: "Aldric", occupation: "Smith", location_id: "town" }),
+      npc({ id: "b", name: "Bryn", occupation: "Scout" }),
+    ];
+    allLocations.value = [{ id: "town", name: "Brightwater" }];
+    linkEnds.value = [];
+    npcQuota.value = null;
+  });
+
+  async function mounted(props: Record<string, unknown> = {}) {
+    const wrapper = mountList(props);
+    await flushMicrotasks();
+    return wrapper;
+  }
+
+  // Bug: the phone, or a running session, still opens on the gallery.
+  it.each([
+    ["on a phone", () => { phone.value = true; }],
+    ["during a session", () => { useAppUiStore().sessionRunning = true; }],
+  ])("draws one line per NPC %s, with role, place and attitude", async (_, arrange) => {
+    arrange();
+    const wrapper = await mounted();
+    expect(wrapper.find("[data-ledger-head]").exists()).toBe(true);
+    expect(wrapper.find(".stub-card").exists()).toBe(false);
+    expect(wrapper.find(".stub-mobile-card").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Smith");
+    expect(wrapper.text()).toContain("Brightwater");
+    expect(wrapper.text()).toContain("friendly");
+  });
+
+  // Bug: a phone that chose the gallery at the table gets lines anyway, or the desktop's cards.
+  it("draws the phone's own cards when the gallery is chosen at the table", async () => {
+    phone.value = true;
+    useNpcListLayout().value = "grid";
+    const wrapper = await mounted();
+    expect(wrapper.findAll(".stub-mobile-card")).toHaveLength(2);
+    expect(wrapper.find("[data-ledger-head]").exists()).toBe(false);
+    useNpcListLayout().value = "rows";
+  });
+
+  // Bug: the count sits under a long list, or is missing until a filter is on.
+  it("counts the NPCs above the list, and says how many a filter left", async () => {
+    const all = await mounted();
+    expect(all.text()).toMatch(/^2 NPCs/);
+    const narrowed = await mounted({ search: "smith" });
+    expect(narrowed.text()).toMatch(/^1 of 2 NPCs/);
+    const none = await mounted({ search: "zzz" });
+    expect(none.text()).toMatch(/^0 of 2 NPCs/);
+  });
+
+  // Bug: the selection chip sits in a line's top corner, over its text.
+  it("centres the selection chip at the end of a line and makes room for it", async () => {
+    useAppUiStore().sessionRunning = true;
+    const wrapper = await mounted();
+    await exposed(wrapper).toggleSelectMode();
+    expect(wrapper.findComponent(BulkSelectableCard).html()).toContain("-translate-y-1/2");
+    await wrapper.findAll('input[type="checkbox"]')[0]!.trigger("click");
+    expect(wrapper.text()).toContain("1 selected");
   });
 });
 

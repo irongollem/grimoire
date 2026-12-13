@@ -23,6 +23,13 @@
       />
     </BulkScopeBar>
 
+    <MobileEntityMetaRow
+      v-if="!isLoading && npcs?.length"
+      :shown="filtered.length"
+      :total="npcs.length"
+      plural="NPCs"
+    />
+
     <ListSkeleton
       v-if="isLoading"
       :variant="skeletonVariant"
@@ -55,17 +62,16 @@
       No NPCs match your filters.
     </p>
 
-    <!-- ── Mobile list (<md): compact rows / grid ─────────────────────── -->
-    <template v-else-if="isMobile">
-      <MobileEntityMetaRow
-        :shown="filtered.length"
-        :total="npcs?.length ?? 0"
-        plural="NPCs"
-      />
-      <!-- Windowed: only the rows near the viewport are mounted, so a long NPC
-           list never holds every portrait decoded at once. -->
-      <EntityMobileGrid :items="filtered" :item-key="npcKey" :layout="layout">
-          <template #default="{ item: npc }">
+    <!-- ── Phone gallery (<md) ───────────────────────────────────────────
+         Windowed: only the rows near the viewport are mounted, so a long NPC
+         list never holds every portrait decoded at once. -->
+    <EntityMobileGrid
+      v-else-if="isMobile && layout === 'grid'"
+      :items="filtered"
+      :item-key="npcKey"
+      layout="grid"
+    >
+      <template #default="{ item: npc }">
         <BulkSelectableCard
           corner="bottom-right"
           :selected="bulk.isSelected(npc.id)"
@@ -73,7 +79,7 @@
           @toggle="bulk.toggle(npc.id)"
         >
           <EntityMobileCard
-            :layout="layout"
+            layout="grid"
             :to="`/npcs/${npc.id}`"
             :title="getNpcDisplayName(npc) ?? '???'"
             :subtitle="npcSubtitle(npc)"
@@ -92,17 +98,17 @@
             v-prefetch="`/npcs/${npc.id}`"
           />
         </BulkSelectableCard>
-          </template>
-      </EntityMobileGrid>
-    </template>
+      </template>
+    </EntityMobileGrid>
 
-    <!-- ── Desktop (≥md): grid of cards, or one row per NPC ──────────────── -->
+    <!-- ── Rows at every width (one ledger line per NPC), or the desktop grid ── -->
     <EntityCollection
       v-else
       :items="filtered"
       :item-key="npcKey"
       :layout="layout"
       :ledger="NPC_LEDGER"
+      ledger-always
       :grid-columns="desktopColumns"
       :grid-row-estimate="GRID_ROW_PX"
       :art-free-row-estimate="ART_FREE_ROW_PX"
@@ -134,10 +140,7 @@
           <EntityListRow
             :to="`/npcs/${npc.id}`"
             :title="getNpcDisplayName(npc) ?? '???'"
-            :subtitle="npcSubtitle(npc)"
-            :image-url="getNpcDisplayPortrait(npc)"
             :fallback-icon="IconNavNpcs"
-            :tags="npcRowTags(npc)"
             :cells="npcLedgerCells(npc)"
             :status-class="npcStatusBg(npc.status)"
             :locked="lockedNpcIds.has(npc.id)"
@@ -146,13 +149,6 @@
         </BulkSelectableCard>
       </template>
     </EntityCollection>
-
-    <p
-      v-if="filtered.length && !isMobile"
-      class="mt-4 text-caption text-muted-foreground italic text-right"
-    >
-      {{ filtered.length }} of {{ npcs?.length ?? 0 }} NPCs
-    </p>
   </div>
 
   <PaywallModal v-model="showPaywall" resource="npcs" />
@@ -180,14 +176,13 @@ import EntityCollection from "@/components/common/list/EntityCollection.vue";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { artFreeSkeleton, type LedgerCell, type LedgerColumn } from "@/components/common/list/ledger";
-import { useListLayout } from "@/composables/useListLayout";
+import { useNpcListLayout } from "@/composables/npcs/useNpcListLayout";
 import EntityMobileGrid from "@/components/common/entity/EntityMobileGrid.vue";
 import { IconNavNpcs } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import { useNpcs } from "@/composables/npcs/useNpcs";
+import { useFilteredNpcs } from "@/composables/npcs/useFilteredNpcs";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
-import { useCampaignLinkEnds } from "@/composables/connections/useConnections";
-import { useAllLocations, useLocationTree } from "@/composables/locations/useLocations";
+import { useLocationTree } from "@/composables/locations/useLocations";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import EntityMobileCard from "@/components/common/entity/EntityMobileCard.vue";
@@ -241,43 +236,23 @@ const props = defineProps<{
   sortDir: SortDir;
 }>();
 
-const { data: npcs, isLoading } = useNpcs();
+const { npcs, isLoading, locationNames, filtered: matches } = useFilteredNpcs(() => props);
 // Resting on a card warms the detail route and its reads (id record, DM note,
 // backlinks), so the open finds them in flight or done (#999).
 const vPrefetch = usePrefetchOnIntent();
 const isMobile = useIsMobile();
-// The page header's toggle writes the same key.
-const layout = useListLayout("npcs", "grid");
-// The phone's grid is the two-column gallery skeleton.
-// Low art swaps both for the text catalogue's (#1179): entries for a grid, the ledger for rows.
+// The page header's toggle reads and writes the same choice.
+const layout = useNpcListLayout();
+// Rows are the ledger at every width. The phone's grid is the two-column gallery
+// skeleton; low art swaps the grid's for the text catalogue's (#1179).
 const { lowArt } = useLowArt();
 const skeletonVariant = computed(() => {
-  if (lowArt.value) return artFreeSkeleton(layout.value, isMobile.value);
-  if (layout.value === "rows") return isMobile.value ? "rows" : "tiles";
+  if (layout.value === "rows") return "ledger";
+  if (lowArt.value) return artFreeSkeleton("grid", isMobile.value);
   return isMobile.value ? "gallery" : "grid";
 });
 
-// An NPC is connected to a PC when a world link joins them, in either direction.
-// Read only while the party-member filter has a value: the list itself needs no links.
-const { data: campaignLinks } = useCampaignLinkEnds(() => props.partyMemberFilter !== "");
-const connectedNpcIds = computed(() => {
-  const pc = props.partyMemberFilter;
-  const ids = new Set<string>();
-  if (!pc) return ids;
-  for (const l of campaignLinks.value ?? []) {
-    if (l.from_kind === "npc" && l.to_kind === "party_member" && l.to_id === pc) ids.add(l.from_id);
-    else if (l.to_kind === "npc" && l.from_kind === "party_member" && l.from_id === pc) ids.add(l.to_id);
-  }
-  return ids;
-});
-const { data: allLocations } = useAllLocations();
-const { locationOptions, getDescendantIds } = useLocationTree();
-
-const locationMap = computed(() => {
-  const m = new Map<string, string>();
-  for (const loc of allLocations.value ?? []) m.set(loc.id, loc.name);
-  return m;
-});
+const { locationOptions } = useLocationTree();
 
 const locationOrder = computed(() => {
   const m = new Map<string, number>();
@@ -286,37 +261,11 @@ const locationOrder = computed(() => {
 });
 
 function locationName(id: string) {
-  return locationMap.value.get(id) ?? "Unknown";
+  return locationNames.value.get(id) ?? "Unknown";
 }
 
 const filtered = computed(() => {
-  let list = npcs.value ?? [];
-  if (props.search.trim()) {
-    const q = props.search.trim().toLowerCase();
-    list = list.filter(
-      (n) =>
-        n.name.toLowerCase().includes(q) ||
-        n.disguise_name?.toLowerCase().includes(q) ||
-        n.race?.toLowerCase().includes(q) ||
-        n.occupation?.toLowerCase().includes(q) ||
-        (n.location_id
-          ? locationMap.value.get(n.location_id)?.toLowerCase().includes(q)
-          : false) ||
-        n.tags.some((t) => t.toLowerCase().includes(q)),
-    );
-  }
-  if (props.statusFilter !== "all")
-    list = list.filter((n) => n.status === props.statusFilter);
-  if (props.relFilter !== "all")
-    list = list.filter((n) => n.relationship === props.relFilter);
-  if (props.locationFilter) {
-    const locationIds = getDescendantIds(props.locationFilter);
-    list = list.filter((n) => n.location_id && locationIds.has(n.location_id));
-  }
-  if (props.partyMemberFilter) {
-    const ids = connectedNpcIds.value;
-    list = list.filter((n) => ids.has(n.id));
-  }
+  let list = matches.value;
   if (props.sortBy === "location") {
     const order = locationOrder.value;
     list = [...list].sort((a, b) => {
@@ -340,11 +289,12 @@ const filtered = computed(() => {
 // restoring; VirtualGrid windows what is mounted.
 useScrollRestore("npcs");
 
-// Desktop row height before a row is measured (px); the phone layouts' live in
-// EntityMobileGrid. NpcGridCard, derived in the default Vellum theme: 2 border +
-// 144 artwork + 24 body padding (p-3) + 82 body (name 17, race/occupation 17,
-// location 17, tag row 19 incl. pt-1, three gap-1 gaps) = 252.
-const GRID_ROW_PX = 252;
+// Desktop grid row height before a row is measured (px); the phone gallery's lives
+// in EntityMobileGrid. NpcGridCard, derived in the default Vellum theme: 2 border +
+// 144 artwork + 24 body padding (p-3) + 99 body (name 34 over its two reserved
+// lines, race/occupation 17, location 17, tag row 19 incl. pt-1, three gap-1
+// gaps) = 269. The second name line was added by arithmetic and needs measuring.
+const GRID_ROW_PX = 269;
 // The art-free card (#1179) carries the place and a tag line besides the usual
 // eyebrow, name and foot: 147 px with one tag line, 167 when the tags wrap,
 // measured at 1440 px on 13 Nov 2026.
@@ -368,7 +318,7 @@ const lockedNpcIds = computed((): Set<string> => {
 
 
 
-// Low art's ledger (#1179, frame 03): what the grid card prints as occupation, place, relationship and tags.
+// One line per NPC (#1179 frame 03, #1437): what the grid card prints as occupation, place, relationship and tags.
 const NPC_LEDGER: readonly LedgerColumn[] = [
   { label: "Occupation", track: "minmax(0,1fr)" },
   { label: "Place", track: "minmax(0,1fr)" },
@@ -385,15 +335,7 @@ function npcLedgerCells(npc: NpcListRow): LedgerCell[] {
   ];
 }
 
-// Tags on the desktop row: the same facts the grid card carries as badges.
-function npcRowTags(npc: NpcListRow): string[] {
-  const tags: string[] = [npc.relationship, npc.status];
-  if (npc.location_id) tags.push(locationName(npc.location_id));
-  return tags;
-}
-
-// Mobile-card subtitle — mirrors the desktop "{race} - {occupation}" line,
-// gracefully collapsing when one half is missing.
+// Mobile-card subtitle: "{race} - {occupation}", collapsing when one half is missing.
 function npcSubtitle(npc: NpcListRow): string | undefined {
   const parts = [npc.race, npc.occupation].filter(Boolean) as string[];
   return parts.length ? parts.join(" - ") : undefined;

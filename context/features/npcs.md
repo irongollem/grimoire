@@ -6,7 +6,7 @@ The NPC Tracker is the DM's central registry for every person the party might en
 
 The feature comprises four main surfaces:
 
-- **NPC List** (`/npcs`) — filterable card grid
+- **NPC List** (`/npcs`) — filterable card grid or one line per NPC
 - **NPC Detail Sheet** (`/npcs/:id`) — the sheet as a modal over the grid on tablet and up, a full-screen takeover on phones; `?edit=true` is the full editor at every width
 - **World web** (`/web`) — every tie in the campaign as a graph, focus on one node, group by faction, place or deity; the Relationship Web it replaced drew only people
 - **NPC Generator** — the NPC card in the Familiar (Ask Grimoire), opened by the list header's Generate; it holds both the AI generation and quick create
@@ -23,27 +23,31 @@ Route: `/npcs`
 
 ### Layout
 
-NPCs render as a responsive card grid: 1 column on mobile, 2 on sm, 3 on lg, 4 on xl. Each card shows:
+The list has two layouts, chosen by `ListLayoutToggle` and read through `useNpcListLayout` (header toggle and list body both). It opens on the grid; on a phone or while a session is running it uses its own "table" choice (`npcs@table`), which opens on rows (#1437).
 
-- A landscape-format portrait thumbnail (`FocalImage`, 144 px tall) with a hover scale animation. Falls back to coloured initials (first two letters) in the relationship colour if no portrait.
+**Rows**, at every width, are the one-line ledger (`EntityCollection` with `ledger-always`): name, occupation, place, relationship and tags, a status diamond, no portrait; below lg each line folds in two. Over-quota rows are locked. In bulk selection the chip sits at the end of the line (`BulkSelectableCard` corner `line-end`).
+
+**The grid** on a phone is two columns of `EntityMobileCard` (portrait, relationship badge, shared mark, status dot, name, species and occupation; no over-quota lock). From md up it is `NpcGridCard`, 2 columns from md, 3 on lg, 4 on xl. Each `NpcGridCard` shows:
+
+- A landscape-format portrait thumbnail (`FocalImage`, 144 px tall) with a hover scale animation. Falls back to the NPC placeholder art if no portrait.
 - A relationship badge overlaid top-right on the portrait, coloured from the `--relationship-*` ramp: hostile=red, unfriendly=orange, indifferent=grey, friendly=teal, helpful=green, unknown=purple.
-- NPC name (truncated), species + occupation line, location (with pin emoji if present), and up to 3 tag chips ("+N more" if overflow).
+- NPC name (up to two lines, both reserved), species + occupation line, location (with a compass icon if present), and up to 3 tag chips ("+N more" if overflow).
 - A status dot (top-right of name row): green=alive, red=dead, amber=missing, grey=unknown.
 - Two always-visible icon chips over the portrait's top-left corner, on the same scrim and at the same size: **Edit** (straight to `?edit=true`) and the **reveal** control. Clicking anywhere else on the card opens the sheet.
 
-The list is windowed (`VirtualGrid`): only the rows near the viewport are mounted, so a long NPC list never holds every portrait decoded at once, and `useScrollRestore` brings the scroll position back on return from a detail. A count line at the bottom shows "N of M NPCs" when filters are active.
+The list is windowed (`VirtualGrid`): only the rows near the viewport are mounted, so a long NPC list never holds every portrait decoded at once, and `useScrollRestore` brings the scroll position back on return from a detail. A count line above the list reads "M NPCs", or "N of M NPCs" when filters hide some.
 
 ### Filtering and Sorting
 
-All filter state is stored in `useNpcsUiStore` and survives navigation within the session.
+All filter state is stored in `useNpcsUiStore` and survives navigation within the session. The list and the phone filter sheet's "Show N" both filter through `useFilteredNpcs` (`lib/npcs/filterNpcs.ts`).
 
 | Filter       | Type         | Options                                                                      |
 | ------------ | ------------ | ---------------------------------------------------------------------------- |
 | Search       | Full-text    | Name, disguise name, species, occupation, location name, tags                |
-| Status       | Toggle group | All / Alive / Dead / Missing / ?                                             |
+| Status       | Toggle group | All / Alive / Dead / Missing / Status unknown                                |
 | Relationship | Toggle group | All / Helpful / Friendly / Indifferent / Unfriendly / Hostile / Unknown (warmest first) |
 | Location     | Combobox     | Hierarchical location tree; selecting a parent includes all descendants      |
-| Connected to | Combobox     | Any party member — shows only NPCs with a PC-connection note for that player |
+| Connected to | Combobox     | Any party member — shows only NPCs with a world link to that character       |
 | Sort         | `SortControl`, ending the row | Location (the Atlas's tree order, then name; no reverse) / Name (A to Z or Z to A, `npcsFilterSortDir`) |
 
 A **Clear** button appears when any filter is active, calling `resetNpcsFilters()`.

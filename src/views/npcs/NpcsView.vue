@@ -354,7 +354,8 @@ import {
   IconSettings,
 } from '@/lib/icons';
 import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
-import { useListLayout } from "@/composables/useListLayout";
+import { useNpcListLayout } from "@/composables/npcs/useNpcListLayout";
+import { useFilteredNpcs } from "@/composables/npcs/useFilteredNpcs";
 import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import ListActionButton from "@/components/common/list/ListActionButton.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
@@ -373,7 +374,6 @@ import SortFamilyLinksNotice from "@/components/kinship/SortFamilyLinksNotice.vu
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import { useLocationTree } from "@/composables/locations/useLocations";
 import { useParty } from "@/composables/party/useParty";
-import { useNpcs } from "@/composables/npcs/useNpcs";
 import { useNpcsUiStore } from "@/stores/ui/npcs";
 import { useCampaignStore } from "@/stores/campaign";
 import { getSetting } from "@/settings/index";
@@ -410,7 +410,7 @@ const campaign = useCampaignStore();
 const isAiEnabled = computed(() => campaign.isAiEnabled);
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("npcs", "/npcs/new");
 const isMobile = useIsMobile();
-const layout = useListLayout("npcs", "grid");
+const layout = useNpcListLayout();
 
 // False only while the nested detail route has taken the whole screen. An open
 // modal keeps this true, which is what leaves the grid — and its scroll position
@@ -422,9 +422,8 @@ useBarCreate(() => (isMobile.value && showList.value ? { label: "New NPC", run: 
 const filtersOpen = ref(false);
 const overflowOpen = ref(false);
 const npcListRef = ref<InstanceType<typeof NpcList> | null>(null);
-const { locationOptions, getDescendantIds } = useLocationTree();
+const { locationOptions } = useLocationTree();
 const { data: party } = useParty();
-const { data: npcs } = useNpcs();
 
 const hasSetting = computed(() => !!getSetting(campaign.activeCampaign?.calendar_id ?? ""));
 
@@ -459,7 +458,7 @@ const STATUS_OPTIONS = [
   { value: "alive", label: "Alive" },
   { value: "dead", label: "Dead" },
   { value: "missing", label: "Missing" },
-  { value: "unknown", label: "?" },
+  { value: "unknown", label: "Status unknown" },
 ] as const satisfies ReadonlyArray<{ value: NpcStatus | "all"; label: string }>;
 
 const REL_OPTIONS = [
@@ -494,7 +493,9 @@ function clearFilters() { npcsUi.resetNpcsFilters(); }
 // ── Mobile filter chrome ────────────────────────────────────────────────────
 
 const statusLabel = (v: string) => STATUS_OPTIONS.find((o) => o.value === v)?.label ?? v;
-const relLabel = (v: string) => REL_OPTIONS.find((o) => o.value === v)?.label ?? v;
+// A chip stands without its group's heading, so "Unknown" alone would not say of what.
+const relLabel = (v: string) =>
+  v === "unknown" ? "Relationship unknown" : (REL_OPTIONS.find((o) => o.value === v)?.label ?? v);
 const locationLabel = (id: string) => locationOptions.value.find((l) => l.id === id)?.name ?? "Location";
 const partyLabel = (id: string) => partyOptions.value.find((p) => p.id === id)?.name ?? "Connected";
 
@@ -524,26 +525,13 @@ const activeFilterCount = computed(() =>
   activeChips.value.filter((c) => c.key !== "search").length,
 );
 
-// Live "Show N" count for the filter sheet footer — mirrors NpcList filtering.
-const matchCount = computed(() => {
-  let list = npcs.value ?? [];
-  if (search.value.trim()) {
-    const q = search.value.trim().toLowerCase();
-    list = list.filter(
-      (n) =>
-        n.name.toLowerCase().includes(q) ||
-        n.disguise_name?.toLowerCase().includes(q) ||
-        n.race?.toLowerCase().includes(q) ||
-        n.occupation?.toLowerCase().includes(q) ||
-        n.tags.some((t) => t.toLowerCase().includes(q)),
-    );
-  }
-  if (statusFilter.value !== "all") list = list.filter((n) => n.status === statusFilter.value);
-  if (relFilter.value !== "all") list = list.filter((n) => n.relationship === relFilter.value);
-  if (locationFilter.value) {
-    const ids = getDescendantIds(locationFilter.value);
-    list = list.filter((n) => n.location_id && ids.has(n.location_id));
-  }
-  return list.length;
-});
+// Live "Show N" count for the filter sheet footer.
+const { filtered: matches } = useFilteredNpcs(() => ({
+  search: search.value,
+  statusFilter: statusFilter.value,
+  relFilter: relFilter.value,
+  locationFilter: locationFilter.value,
+  partyMemberFilter: partyMemberFilter.value,
+}));
+const matchCount = computed(() => matches.value.length);
 </script>
