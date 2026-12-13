@@ -26,6 +26,28 @@ vi.mock("@/composables/npcs/useNpcs", () => {
   const preview = { name: "Johnny Reed", disguise_name: "Old Tam", disguise_portrait_url: null, is_revealed: false, stat_block: null };
   return { useNpcOpening: () => ({ npc: ref(null), preview: ref(preview), isLoading: ref(false), failed: ref(false) }) };
 });
+vi.mock("@/composables/party/useActiveParty", () => ({
+  useActiveParty: () => ({
+    data: ref([
+      { id: "pm0", name: "Brom", conditions: [], level: 2 },
+      { id: "pm1", name: "Sela", conditions: [{ name: "Prone" }, { name: "Soggy" }], level: 5 },
+    ]),
+    isError: ref(false),
+  }),
+}));
+vi.mock("@/composables/party/useMemberVitals", () => ({
+  useMemberVitals: () => ({
+    wildshape: ref(null),
+    armorClass: ref(17),
+    speed: ref({ walk: "30 ft.", others: null, tip: "" }),
+    passivePerception: ref(14),
+    hp: ref({ current: 21, max: 38, temp: 0, tip: "" }),
+  }),
+}));
+vi.mock("@/composables/rules/useSpecies", () => ({ useSpecies: () => ({ data: ref({ name: "Elf" }) }) }));
+vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/party/useFormPortraits", () => ({ useFormPortraits: () => () => ({ src: null }) }));
+vi.mock("@/stores/ui/lookup", () => ({ useLookupUiStore: () => ({ show: vi.fn() }) }));
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(true) }) }));
 vi.mock("@/components/common/media/PortraitOnRequest.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/npcs/NpcLoreSections.vue", () => ({ default: { template: "<i />" } }));
@@ -73,6 +95,25 @@ describe("LookupDetail", () => {
     expect(link?.props("to")).toBe("/quests/q1");
     await link?.trigger("click");
     expect(wrapper.emitted("navigate")).toHaveLength(1);
+  });
+
+  // Bug: a hero gets the "Open page" card, another hero's numbers, or a dead peek on a condition with no rules text.
+  it("reads the hero asked for, and offers a rule only for a condition that has one", async () => {
+    const wrapper = await read({ kind: "party_member", id: "pm1" });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(wrapper.find("h2").text()).toBe("Sela");
+    expect(wrapper.text()).toContain("21 / 38");
+    const conditions = wrapper.find('[data-testid="lookup-conditions"]');
+    expect(conditions.findAll("button").map((b) => b.text())).toEqual(["Prone"]);
+    expect(conditions.text()).toContain("Soggy");
+  });
+
+  // Bug: a fallen or retired hero found by search is a dead end, or reads as somebody else.
+  it("says a hero is not at the table and still offers their page", async () => {
+    const wrapper = await read({ kind: "party_member", id: "gone", name: "Old Ash" });
+    expect(wrapper.text()).toContain("not in the active party");
+    expect(openPage(wrapper)?.props("to")).toBe("/party/gone");
   });
 
   // Bug: a disguised NPC read by their cover alone, so the DM cannot tell who they have opened.

@@ -35,7 +35,15 @@
             class="truncate text-heading-xs font-semibold"
             :class="row.type === 'player' ? 'text-foreground' : 'text-muted-foreground'"
           >
-            {{ row.name }}
+            <DashboardName
+              v-if="row.subject"
+              :kind="row.subject.kind"
+              :id="row.subject.id"
+              :name="row.name"
+              class="text-heading-xs font-semibold"
+              :class="row.type === 'player' ? 'text-foreground' : 'text-muted-foreground'"
+            />
+            <template v-else>{{ row.name }}</template>
           </p>
           <!-- Plain text, not a control — mirrors RunnerCombatantRow's own
                dead-monster marker so a downed monster reads the same way here
@@ -98,6 +106,7 @@
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { deriveInitiativeMiniState, type CombatantHpState } from "@/lib/dashboard/initiativeMini";

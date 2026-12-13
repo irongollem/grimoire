@@ -22,29 +22,35 @@
     action-label="Party tracker →"
   >
     <div class="divide-y divide-border">
-      <RouterLink
-        v-for="row in rows"
-        :key="row.invId"
-        :to="row.carrierId ? `/party/${row.carrierId}?tab=inventory` : '/party'"
-        class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors group"
-      >
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-heading-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+      <div v-for="row in rows" :key="row.invId" class="px-4 py-2.5 hover:bg-muted/30 transition-colors">
+        <RouterLink
+          :to="row.carrierId ? `/party/${row.carrierId}?tab=inventory` : '/party'"
+          class="flex items-center gap-3 group"
+        >
+          <p class="min-w-0 flex-1 truncate text-heading-xs font-semibold text-foreground group-hover:text-primary transition-colors">
             {{ row.itemName }}
           </p>
-          <p class="text-caption text-muted-foreground italic">{{ row.carrierName }}</p>
-        </div>
-        <AppButton
-          as="span"
-          variant="tinted"
-          tone="danger"
-          emphasis="soft"
-          size="xs"
-          class="shrink-0"
-          :icon="IconHide"
-          label="Hidden"
-        />
-      </RouterLink>
+          <AppButton
+            as="span"
+            variant="tinted"
+            tone="danger"
+            emphasis="soft"
+            size="xs"
+            class="shrink-0"
+            :icon="IconHide"
+            label="Hidden"
+          />
+        </RouterLink>
+        <!-- Beside the link, not in it: the name reads in Look up without opening the inventory. -->
+        <p class="text-caption text-muted-foreground italic">
+          <DashboardName
+            kind="party_member"
+            :id="row.carrierId"
+            :name="row.carrierName"
+            class="text-caption font-normal italic text-muted-foreground"
+          />
+        </p>
+      </div>
     </div>
   </DashboardWidget>
 </template>
@@ -53,6 +59,7 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { IconHide } from "@/lib/icons";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useParty } from "@/composables/party/useParty";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";

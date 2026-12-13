@@ -9,6 +9,9 @@ vi.mock("@/composables/npcs/useNpcs", () => ({
 }));
 vi.mock("@/composables/dashboard/useRecentNpcs", () => ({ useRecentNpcs: () => ({ recentIds: ref(["n1"]) }) }));
 
+const show = vi.fn();
+vi.mock("@/stores/ui/lookup", () => ({ useLookupUiStore: () => ({ show }) }));
+
 const mountWidget = () => mount(RecentNpcsWidget, { global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
 
 describe("RecentNpcsWidget", () => {
@@ -24,6 +27,15 @@ describe("RecentNpcsWidget", () => {
     // The empty avatar circle goes too, so the name leads.
     expect(w.find(".rounded-full.overflow-hidden").exists()).toBe(false);
     expect(w.text()).toContain("Maera Thane");
+  });
+
+  // Bug: a face on the dashboard navigates away instead of peeking.
+  it("peeks the NPC in Look up and links nowhere", async () => {
+    const w = mountWidget();
+    const face = w.findAll("button").find((b) => b.text().includes("Maera Thane"));
+    await face?.trigger("click");
+    expect(show).toHaveBeenCalledWith({ kind: "npc", id: "n1", name: "Maera Thane" });
+    expect(w.findAll("a").some((a) => a.text().includes("Maera Thane"))).toBe(false);
   });
 
   it("draws the portrait when low art is off", () => {

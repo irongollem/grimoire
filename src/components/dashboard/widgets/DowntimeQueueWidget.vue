@@ -10,31 +10,34 @@
     empty-text="Nothing waiting. Every draw has been resolved."
   >
     <div class="divide-y divide-border">
-      <RouterLink
-        v-for="row in rows"
-        :key="row.drawId"
-        to="/downtime"
-        class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors group"
-      >
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-heading-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-            {{ row.characterName }}
-            <span v-if="row.playerName" class="font-sans text-caption font-normal text-muted-foreground">
-              ({{ row.playerName }})
-            </span>
+      <div v-for="row in rows" :key="row.drawId" class="px-4 py-2.5 hover:bg-muted/30 transition-colors">
+        <!-- Beside the link, not in it: the name reads in Look up without leaving for the Interlude. -->
+        <p class="truncate text-heading-xs font-semibold text-foreground">
+          <DashboardName
+            kind="party_member"
+            :id="row.memberId"
+            :name="row.characterName"
+            class="text-heading-xs font-semibold text-foreground"
+          />
+          <span v-if="row.playerName" class="font-sans text-caption font-normal text-muted-foreground">
+            ({{ row.playerName }})
+          </span>
+        </p>
+        <RouterLink to="/downtime" class="flex items-center gap-3 group">
+          <p class="min-w-0 flex-1 text-caption text-muted-foreground italic group-hover:text-primary transition-colors">
+            Drew {{ row.activityTitle }}
           </p>
-          <p class="text-caption text-muted-foreground italic">Drew {{ row.activityTitle }}</p>
-        </div>
-        <AppButton
-          as="span"
-          variant="tinted"
-          tone="caution"
-          emphasis="soft"
-          size="xs"
-          class="shrink-0"
-          :label="timeAgo(row.drawnAt)"
-        />
-      </RouterLink>
+          <AppButton
+            as="span"
+            variant="tinted"
+            tone="caution"
+            emphasis="soft"
+            size="xs"
+            class="shrink-0"
+            :label="timeAgo(row.drawnAt)"
+          />
+        </RouterLink>
+      </div>
     </div>
   </DashboardWidget>
 </template>
@@ -43,6 +46,7 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useDowntimeDraws } from "@/composables/downtime/useDowntime";
 import { useParty } from "@/composables/party/useParty";
 import { buildDowntimeQueue } from "@/lib/dashboard/downtimeQueue";

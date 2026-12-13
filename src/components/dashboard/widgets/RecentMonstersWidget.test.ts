@@ -13,6 +13,8 @@ vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: ref(new Map([["m1", { id: "m1", name: "Owlbear", image_url: "/owlbear.webp" }]])) }),
 }));
 
+vi.mock("@/stores/ui/lookup", () => ({ useLookupUiStore: () => ({ show: vi.fn() }) }));
+
 const mountWidget = () => mount(RecentMonstersWidget, { global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
 
 describe("RecentMonstersWidget", () => {

@@ -16,6 +16,8 @@ import type { PartyMember } from "@/types/party.types";
  *  display strings, so the widget template does no lookups of its own. */
 export interface DowntimeQueueRow {
   drawId: string;
+  /** Null once the character has been removed from the roster. */
+  memberId: string | null;
   /** The character who holds the credit that was spent. A draw outlives the
    *  character it was drawn for if the roster later removes them, so this
    *  falls back to a marker rather than going blank. */
@@ -51,6 +53,7 @@ export function buildDowntimeQueue(
       const member = membersById.get(draw.party_member_id);
       return {
         drawId: draw.id,
+        memberId: member?.id ?? null,
         characterName: member?.name ?? "??? (removed)",
         playerName: member?.player_name ?? null,
         activityTitle: getDowntimeActivity(draw.activity_key)?.title ?? draw.activity_key,

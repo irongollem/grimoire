@@ -17,7 +17,9 @@
     <div class="divide-y divide-border">
       <div v-for="row in rows" :key="row.id" class="px-3 py-2 flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2">
-          <p :title="row.name" class="text-heading-xs font-semibold text-foreground truncate">{{ row.name }}</p>
+          <p :title="row.name" class="text-heading-xs font-semibold text-foreground truncate">
+            <DashboardName kind="party_member" :id="row.id" :name="row.name" class="text-heading-xs font-semibold text-foreground" />
+          </p>
           <!-- Every pill here is `AppButton variant="tinted"` rather than a
                hand-rolled span: these are coloured pills whose colour means
                something (arcane = concentration, caution = short rest, info =
@@ -68,6 +70,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import AppButton from "@/components/common/controls/AppButton.vue";

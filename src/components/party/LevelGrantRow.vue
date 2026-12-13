@@ -11,7 +11,9 @@
       />
     </div>
     <div class="min-w-0 flex-1">
-      <p class="truncate text-heading-xs font-semibold text-foreground">{{ member.name }}</p>
+      <p class="truncate text-heading-xs font-semibold text-foreground">
+        <DashboardName kind="party_member" :id="member.id" :name="member.name" class="text-heading-xs font-semibold text-foreground" />
+      </p>
       <p class="truncate text-caption italic text-muted-foreground">{{ line }}</p>
       <p v-if="note" class="text-caption" :class="held ? 'font-semibold text-primary' : 'text-muted-foreground'">{{ note }}</p>
     </div>
@@ -50,6 +52,7 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useGrantLevels, useTakeBackLevel } from "@/composables/party/useLevelGrants";
 import { useLevelUp } from "@/composables/party/useLevelUp";
 import { useConfirm } from "@/composables/useConfirm";

@@ -1,4 +1,5 @@
 import { atTheirMaximum } from "@/rules/hpMax";
+import type { LookupReaderKind } from "@/lib/search/lookupSubject";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { RunningEncounterState, RunCombatant } from "@/types/encounter.types";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
@@ -20,6 +21,8 @@ export type CombatantHpState = "healthy" | "bloodied" | "downed";
 export interface InitiativeMiniRow {
   instanceId: string;
   name: string;
+  /** The record behind the name; null for a companion or a creature made up mid-fight, which have none to read. */
+  subject: { kind: LookupReaderKind; id: string } | null;
   type: RunCombatant["type"];
   /** `null` = not yet rolled. Displayed, never coerced — see `RunnerInitiativeField`. */
   initiative: number | null;
@@ -36,6 +39,12 @@ export interface InitiativeMiniState {
   round: number;
   encounterId: string;
   rows: InitiativeMiniRow[];
+}
+
+function recordOf({ party_member_id, npc_id, monster_id }: RunCombatant): InitiativeMiniRow["subject"] {
+  if (party_member_id) return { kind: "party_member", id: party_member_id };
+  if (npc_id) return { kind: "npc", id: npc_id };
+  return monster_id ? { kind: "monster", id: monster_id } : null;
 }
 
 function deriveHpState(hp: number, maxHp: number): CombatantHpState {
@@ -91,6 +100,7 @@ export function deriveInitiativeMiniState(state: RunningEncounterState | null, r
   const rows: InitiativeMiniRow[] = sorted.map((c, index) => ({
     instanceId: c.instance_id,
     name: c.name,
+    subject: recordOf(c),
     type: c.type,
     initiative: c.initiative,
     hp: c.hp,

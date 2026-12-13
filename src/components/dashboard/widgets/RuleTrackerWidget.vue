@@ -25,7 +25,9 @@
         :key="entry.memberId"
         class="flex flex-col gap-1.5 rounded-md border border-border/60 p-2"
       >
-        <p class="text-caption-sm font-semibold text-foreground">{{ entry.name }}</p>
+        <p class="text-caption-sm font-semibold text-foreground">
+          <DashboardName kind="party_member" :id="entry.memberId" :name="entry.name" class="text-caption-sm font-semibold text-foreground" />
+        </p>
         <RuleTrackerPanel
           :tracker="resolution.rule.tracker"
           :value="entry.value"
@@ -72,6 +74,7 @@
  * resolution has three states rather than two.
  */
 import { computed, ref } from "vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RuleTrackerPanel from "@/components/rules/RuleTrackerPanel.vue";

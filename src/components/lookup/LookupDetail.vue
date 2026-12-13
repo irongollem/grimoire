@@ -41,19 +41,23 @@ import type { Component } from "vue";
 import LookupItem from "@/components/lookup/LookupItem.vue";
 import LookupMonster from "@/components/lookup/LookupMonster.vue";
 import LookupNpc from "@/components/lookup/LookupNpc.vue";
+import LookupPartyMember from "@/components/lookup/LookupPartyMember.vue";
 import LookupRecordCard from "@/components/lookup/LookupRecordCard.vue";
 import LookupRuleCard from "@/components/lookup/LookupRuleCard.vue";
 import LookupShell from "@/components/lookup/LookupShell.vue";
 import LookupSpell from "@/components/lookup/LookupSpell.vue";
-import { LOOKUP_KIND_LABELS, lookupPageRoute, type LookupSubject } from "@/lib/search/lookupSubject";
+import { LOOKUP_KIND_LABELS, lookupPageRoute, type LookupReaderKind, type LookupSubject } from "@/lib/search/lookupSubject";
 import type { SearchKind } from "@/lib/search/searchRoute";
 
-const READERS: Partial<Record<SearchKind, Component>> = {
+// Exactly the kinds LOOKUP_READER_KINDS names: the type check refuses one more or one fewer.
+const readers: Record<LookupReaderKind, Component> = {
   spell: LookupSpell,
   monster: LookupMonster,
   item: LookupItem,
   npc: LookupNpc,
+  party_member: LookupPartyMember,
 };
+const READERS: Partial<Record<SearchKind, Component>> = readers;
 
 const { subject } = defineProps<{ subject: LookupSubject }>();
 const emit = defineEmits<{ back: []; navigate: [] }>();

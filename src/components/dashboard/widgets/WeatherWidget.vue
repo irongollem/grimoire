@@ -25,7 +25,13 @@
       </div>
 
       <p class="truncate text-eyebrow uppercase text-muted-foreground">
-        {{ source.placeName ?? "Campaign climate" }} · {{ CLIMATE_LABELS[source.climate] }}
+        <DashboardName
+          kind="location"
+          :id="auth.isDM && source.placeName !== null ? source.sourceId : null"
+          :name="source.placeName ?? 'Campaign climate'"
+          class="text-eyebrow uppercase text-muted-foreground"
+        />
+        · {{ CLIMATE_LABELS[source.climate] }}
         <span v-if="todayPin" class="normal-case"> · {{ todayPin.kind === "set" ? "set by you" : "rerolled" }}</span>
       </p>
 
@@ -70,6 +76,7 @@ import CalendarSkyLine from "@/components/calendar/CalendarSkyLine.vue";
 import WeatherGlyph from "@/components/calendar/WeatherGlyph.vue";
 import WeatherHazardList from "@/components/calendar/WeatherHazardList.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useTodayWeather, useWeatherForecast, useWeatherHazards, useWeatherSource } from "@/composables/calendar/useTodayWeather";
 import { useWeatherPins } from "@/composables/calendar/useWeatherPins";
 import { useToast } from "@/composables/useToast";

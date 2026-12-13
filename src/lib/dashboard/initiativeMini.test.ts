@@ -194,4 +194,16 @@ describe("deriveInitiativeMiniState", () => {
     expect(result?.rows[0]?.isActive).toBe(true);
     expect(result?.rows[0]?.isNext).toBe(false);
   });
+
+  // Bug: a name peeks the wrong record (an NPC's stat-block monster), or a made-up creature offers a dead peek.
+  it.each([
+    [{ monster_id: "m1" }, { kind: "monster", id: "m1" }],
+    [{ npc_id: "n1" }, { kind: "npc", id: "n1" }],
+    [{ type: "player" as const, party_member_id: "pm1" }, { kind: "party_member", id: "pm1" }],
+    [{ stat_block: {} as RunCombatant["stat_block"] }, null],
+    [{ type: "player" as const, companion_id: "c1" }, null],
+  ])("puts the record behind %o on its row", (ids, subject) => {
+    const s = state({ combatants_live: [c({ instance_id: "a", initiative: 1, ...ids })] });
+    expect(deriveInitiativeMiniState(s, "2014")?.rows[0]?.subject).toEqual(subject);
+  });
 });
