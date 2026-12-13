@@ -165,10 +165,16 @@
 
         <EncounterFold title="Battle music" :summary="form.audio_theme || null">
           <div class="flex flex-col gap-1.5">
-            <ThemeInput v-model="form.audio_theme" :suggestions="audioThemeOptions" placeholder="battle, boss…" />
+            <ThemeField
+              v-model="form.audio_theme"
+              slot="music"
+              title="Battle music"
+              placeholder="No battle music"
+              blank-title="No battle music"
+              blank-detail="Starting combat leaves the audio as it is"
+            />
             <p class="text-caption text-muted-foreground italic">
-              Starting combat asks the soundboard for a music playlist tagged with this theme.
-              Tag several and each fight picks one at random. Nothing matching means the audio is left alone.
+              Starting combat plays a music playlist with this label. Give several the same one and each fight picks one at random.
             </p>
           </div>
         </EncounterFold>
@@ -204,9 +210,6 @@ import { useTrapIndex } from "@/composables/dungeon-features/useTraps";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { useAllLocations } from "@/composables/locations/useLocations";
-import { useSounds } from "@/composables/soundboard/useSounds";
-import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
-import { collectThemes } from "@/lib/audio/audioThemes";
 import { useDeleteEncounter } from "@/composables/encounters/useEncounters";
 import { useEncounterEditor } from "@/composables/encounters/useEncounterEditor";
 import { useEntityCalendarEvents } from "@/composables/calendar/useCalendarEvents";
@@ -239,7 +242,7 @@ import EncounterFactions from "@/components/encounters/EncounterFactions.vue";
 import EncounterLoot from "@/components/encounters/EncounterLoot.vue";
 import EncounterTraps from "@/components/encounters/EncounterTraps.vue";
 import EncounterBossMechanics from "@/components/encounters/EncounterBossMechanics.vue";
-import ThemeInput from "@/components/common/controls/ThemeInput.vue";
+import ThemeField from "@/components/soundboard/picker/ThemeField.vue";
 import EncounterLinkedQuests from "@/components/encounters/EncounterLinkedQuests.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 
@@ -297,18 +300,6 @@ const lairOwnerOptions = computed(() => {
     };
   });
 });
-
-// Theme suggestions come from what the DM has already labelled, but the field
-// stays free text: labelling the encounter before building the playlist is a
-// perfectly reasonable order to work in.
-const { data: themePlaylists } = usePlaylists();
-const { data: themeSounds } = useSounds();
-const audioThemeOptions = computed(() =>
-  collectThemes(
-    themePlaylists.value === undefined ? [] : themePlaylists.value,
-    themeSounds.value === undefined ? [] : themeSounds.value,
-  ),
-);
 
 // What each folded section says while closed.
 const countSummary = (n: number) => (n > 0 ? String(n) : null);

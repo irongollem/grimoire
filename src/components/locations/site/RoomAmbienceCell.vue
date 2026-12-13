@@ -1,50 +1,43 @@
 <template>
   <div class="flex min-w-0 flex-1 items-center gap-1.5">
-    <!-- `@focusout`, not `@blur`: `ThemeInput`'s template root is the wrapping
-         `<div>`, not its inner `<input>`, so a fallthrough `blur` listener
-         (which does not bubble) would attach to a element that never receives
-         it. `focusout` bubbles, so clicking away from the real input still
-         reaches this listener — the same click-away-to-save `AppInput`'s own
-         `@blur` gives the rename field a few lines up in `SiteRoomsPanel`. -->
-    <ThemeInput
-      v-if="editing"
-      v-model="draft"
-      :suggestions="themeOptions"
-      placeholder="dungeon, tavern, storm… (blank inherits)"
-      class="w-full max-w-48"
-      @keydown.enter="save"
-      @keydown.escape="cancelEdit"
-      @focusout="save"
+    <component
+      :is="silent ? IconMute : IconWind"
+      class="h-3 w-3 shrink-0 text-muted-foreground/50"
     />
-    <template v-else>
-      <component
-        :is="silent ? IconMute : IconWind"
-        class="h-3 w-3 shrink-0 text-muted-foreground/50"
-      />
-      <span class="shrink-0 truncate text-caption-sm text-muted-foreground">{{ prefix }}</span>
-      <span
-        v-if="chipValue"
-        class="truncate rounded px-1.5 py-0.5 text-caption-sm"
-        :class="chipClass"
-      >{{ chipValue }}</span>
-      <AppButton
-        v-if="resolved.kind !== 'own' && resolved.kind !== 'silence'"
-        variant="ghost"
-        size="inline-xs"
-        label="Set…"
-        class="shrink-0"
-        @click="startEditing"
-      />
-      <AppButton
-        v-else
-        variant="ghost"
-        size="icon-xs"
-        :icon="IconEdit"
-        tooltip="Edit ambience"
-        class="shrink-0"
-        @click="startEditing"
-      />
-    </template>
+    <span class="shrink-0 truncate text-caption-sm text-muted-foreground">{{ prefix }}</span>
+    <span
+      v-if="chipValue"
+      class="truncate rounded px-1.5 py-0.5 text-caption-sm"
+      :class="chipClass"
+    >{{ chipValue }}</span>
+    <AppButton
+      v-if="resolved.kind !== 'own' && resolved.kind !== 'silence'"
+      variant="ghost"
+      size="inline-xs"
+      label="Set…"
+      class="shrink-0"
+      @click="openPicker"
+    />
+    <AppButton
+      v-else
+      variant="ghost"
+      size="icon-xs"
+      :icon="IconEdit"
+      tooltip="Edit ambience"
+      class="shrink-0"
+      @click="openPicker"
+    />
+    <ThemePickerDialog
+      v-if="pickerMounted"
+      :open="picking"
+      :model-value="ownTheme"
+      slot="ambient"
+      title="Ambient"
+      blank-title="Use the place above"
+      :blank-detail="blankDetail"
+      @update:model-value="pick"
+      @close="picking = false"
+    />
   </div>
 </template>
 
@@ -61,9 +54,9 @@
  * same cell renders both the site-default row and every room row beneath it
  * — one component with a `locationId` prop beats two copies of this branching.
  */
-import { ref, computed } from "vue";
-import ThemeInput from "@/components/common/controls/ThemeInput.vue";
+import { computed, nextTick, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import ThemePickerDialog from "@/components/soundboard/picker/ThemePickerDialog.vue";
 import { IconEdit, IconMute, IconWind } from "@/lib/icons";
 import type { ResolvedAmbience } from "@/lib/locations/ambience";
 
@@ -72,36 +65,26 @@ const props = defineProps<{
   /** This location's own raw `audio_theme` column value — null means "inheriting". */
   ownTheme: string | null;
   resolved: ResolvedAmbience;
-  themeOptions: readonly string[];
+  /** What leaving `ownTheme` blank would give, for the picker's blank choice. */
+  blankDetail: string;
 }>();
 
-const emit = defineEmits<{
-  save: [locationId: string, theme: string | null];
-  /** The theme input just opened — the parent only fetches the suggestion
-   *  catalogue (playlists, sounds) from here on (#972). */
-  "edit-start": [];
-}>();
+const emit = defineEmits<{ save: [locationId: string, theme: string | null] }>();
 
-const editing = ref(false);
-const draft = ref<string | null>(props.ownTheme);
+// The dialog is mounted on first use, so an idle row costs nothing, and opened a
+// tick later: a modal mounted already open never takes focus or animates in.
+const pickerMounted = ref(false);
+const picking = ref(false);
 
-function startEditing(): void {
-  draft.value = props.ownTheme;
-  editing.value = true;
-  emit("edit-start");
+async function openPicker(): Promise<void> {
+  pickerMounted.value = true;
+  await nextTick();
+  picking.value = true;
 }
 
-function save(): void {
-  if (!editing.value) return; // blur firing after Enter already closed it
-  editing.value = false;
-  const trimmed = draft.value?.trim() ?? "";
-  const next = trimmed === "" ? null : trimmed;
-  if (next === props.ownTheme) return;
-  emit("save", props.locationId, next);
-}
-
-function cancelEdit(): void {
-  editing.value = false;
+function pick(theme: string | null): void {
+  if (theme === props.ownTheme) return;
+  emit("save", props.locationId, theme);
 }
 
 const silent = computed(() => props.resolved.kind === "silence" || props.resolved.kind === "silence-inherited");

@@ -19,9 +19,8 @@
         :location-id="site.id"
         :own-theme="site.audio_theme"
         :resolved="siteAmbience"
-        :theme-options="themeOptions"
+        :blank-detail="blankDetail(site.parent_id)"
         @save="saveAmbience"
-        @edit-start="themesWanted = true"
       />
     </div>
 
@@ -86,9 +85,8 @@
             :location-id="space.id"
             :own-theme="space.audio_theme"
             :resolved="spaceAmbience(space.id)"
-            :theme-options="themeOptions"
+            :blank-detail="blankDetail(space.parent_id)"
             @save="saveAmbience"
-            @edit-start="themesWanted = true"
           />
         </div>
       </div>
@@ -147,10 +145,7 @@ import { stateReadScope } from "@/lib/locations/stateReadScope";
 import { buildAtlasIndex } from "@/lib/locations/tree";
 import { childSpaceType, isInteriorType, spaceNoun } from "@/lib/locations/tiers";
 import { placeRoute } from "@/lib/locations/placeRoute";
-import { resolveInheritedTheme } from "@/lib/locations/ambience";
-import { collectThemes } from "@/lib/audio/audioThemes";
-import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
-import { useSounds } from "@/composables/soundboard/useSounds";
+import { describeBlankTheme, resolveInheritedTheme } from "@/lib/locations/ambience";
 import RoomAmbienceCell from "@/components/locations/site/RoomAmbienceCell.vue";
 import type { Location, LocationInsert, LocationType } from "@/types/location.types";
 
@@ -208,15 +203,9 @@ function spaceAmbience(spaceId: string) {
   return resolveInheritedTheme(spaceId, ambienceById.value);
 }
 
-// The suggestions are only needed once a theme input opens, so the two
-// catalogue reads wait for the first edit rather than running on every
-// selection (#972).
-const themesWanted = ref(false);
-const { data: playlists } = usePlaylists(() => themesWanted.value);
-const { data: sounds } = useSounds(() => themesWanted.value);
-const themeOptions = computed(() =>
-  collectThemes(playlists.value === undefined ? [] : playlists.value, sounds.value === undefined ? [] : sounds.value),
-);
+function blankDetail(parentId: string | null): string {
+  return describeBlankTheme(parentId, ambienceById.value);
+}
 
 function saveAmbience(id: string, theme: string | null): void {
   updateLocation({ id, update: { audio_theme: theme } }, { onError: (e) => toast.error(toast.fromError(e)) });

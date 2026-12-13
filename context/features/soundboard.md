@@ -266,11 +266,13 @@ Audio binds to campaign events by **theme label**, never by a foreign key to one
 
 | Piece                                      | Role                                                                                    |
 | ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `src/lib/audio/audioThemes.ts`                   | Pure resolution: `resolveAudioTheme`, `collectThemes`, `tagsIncludeTheme`               |
+| `src/lib/audio/audioThemes.ts`                   | Pure resolution: `resolveAudioTheme`, `themeOptions`, `tagsIncludeTheme`                |
 | `src/lib/audio/audioTriggers.ts`                 | The bus: `requestAudioTheme` / `requestAudioCue` / `releaseAudioTheme` / `onAudioTrigger` |
 | `src/composables/soundboard/useAudioThemeTriggers.ts` | The only consumer. Mounted once in `DefaultLayout`. Also exports `useAudioTriggerPrefs` and `useActiveAudioTriggers` |
 | `src/lib/audio/audioTriggerPrefs.ts`             | The DM's on/off switch, localStorage, default on                                        |
-| `src/components/common/controls/ThemeInput.vue`     | Free-text label with datalist suggestions, shared by the encounter and location editors |
+| `src/components/soundboard/picker/ThemeField.vue`, `ThemePickerDialog.vue` | The theme field and its picker, used by the encounter, location, room and Book Nook editors |
+
+**Choosing a theme.** The picker offers only labels the field's slot can play (`themeOptions`), plus "Silence" for ambience and the surface's own blank choice. A label nothing is tagged with yet is typed into the search box and taken from its own "new label" row, so a place can be labelled before its scene exists. Listen plays on this device through its own audio elements (`useSoundAudition`), never the soundboard store, so it cannot count as the DM taking over the music.
 
 **Slots.** An encounter drives `music`; a location drives `ambient`. They compose deliberately, dungeon ambience keeps running underneath battle music, and neither can ever contend for the other's channel. `resolveAudioTheme` will not look in the other slot even when its own has no answer.
 

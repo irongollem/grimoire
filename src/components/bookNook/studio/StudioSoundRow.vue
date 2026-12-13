@@ -1,9 +1,16 @@
 <template>
   <div v-if="place" class="flex flex-wrap items-center gap-x-2 gap-y-1">
-    <label class="flex items-center gap-2">
+    <div class="flex items-center gap-2 max-sm:w-full">
       <span class="text-label uppercase text-muted-foreground">Sound</span>
-      <ThemeInput v-model="draft.theme" :suggestions="themes" :placeholder="placeholder" class="w-72 max-sm:w-full" />
-    </label>
+      <ThemeField
+        v-model="draft.theme"
+        slot="ambient"
+        title="Ambient"
+        blank-title="Use the place above"
+        :blank-detail="blankDetail"
+        class="w-72 max-sm:flex-1"
+      />
+    </div>
     <AppButton
       v-if="playable"
       variant="outline"
@@ -28,14 +35,14 @@
  * nook shown at no place. Play is by hand and keeps going after the DM leaves, as on the Atlas pane.
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
-import ThemeInput from "@/components/common/controls/ThemeInput.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
+import ThemeField from "@/components/soundboard/picker/ThemeField.vue";
 import { useNookPlaceSound } from "@/composables/bookNook/useNookPlaceSound";
 import { IconMusicNote, IconStop } from "@/lib/icons";
 
 const { nookId } = defineProps<{ nookId: string }>();
 
-const { place, draft, placeholder, themes, playable, playing, unanswered, toggle, status, saveError } = useNookPlaceSound(
+const { place, draft, blankDetail, playable, playing, unanswered, toggle, status, saveError } = useNookPlaceSound(
   () => nookId,
 );
 </script>

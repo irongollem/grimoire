@@ -45,35 +45,6 @@ export function tagsIncludeTheme(tags: readonly string[], theme: string): boolea
   return tags.some((tag) => normaliseTheme(tag) === wanted);
 }
 
-/**
- * Every theme label in use, for the picker's suggestions. Sorted so the list is
- * stable rather than dependent on row order.
- *
- * `SILENCE_THEME` always leads the list rather than sorting alphabetically
- * with the rest: it is not a label anyone tagged a playlist with, it is the
- * one suggestion that exists purely so a DM can find it. A playlist or sound
- * that happens to carry a literal "silence" tag is folded into that same
- * entry rather than appearing twice.
- */
-export function collectThemes(
-  playlists: readonly SoundboardPlaylist[],
-  sounds: readonly Sound[],
-): string[] {
-  const seen = new Map<string, string>();
-  const add = (tag: string): void => {
-    const key = normaliseTheme(tag);
-    // Keep the first spelling encountered, so "Battle" does not become "battle"
-    // in the DM's own picker.
-    if (key !== "" && !seen.has(key)) seen.set(key, tag.trim());
-  };
-  playlists.forEach((p) => p.tags.forEach(add));
-  sounds.forEach((s) => s.tags.forEach(add));
-  const rest = [...seen.values()]
-    .filter((tag) => !isSilenceTheme(tag))
-    .sort((a, b) => a.localeCompare(b));
-  return [SILENCE_THEME, ...rest];
-}
-
 /** Candidate playlists for a theme, restricted to the slot's own type. */
 export function themePlaylists(
   theme: string,

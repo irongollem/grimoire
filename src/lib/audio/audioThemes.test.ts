@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   normaliseTheme,
   tagsIncludeTheme,
-  collectThemes,
   themePlaylists,
   themeSounds,
   resolveAudioTheme,
@@ -57,33 +56,6 @@ describe("tagsIncludeTheme", () => {
     expect(tagsIncludeTheme(["battle"], "")).toBe(false);
     expect(tagsIncludeTheme(["battle"], "   ")).toBe(false);
     expect(tagsIncludeTheme(["", "  "], "")).toBe(false);
-  });
-});
-
-describe("collectThemes", () => {
-  it("dedupes case-insensitively but keeps the first spelling", () => {
-    const themes = collectThemes(
-      [playlist({ id: "p1", tags: ["Battle", "boss"] })],
-      [sound({ id: "s1", tags: ["battle", "tavern"] })],
-    );
-    expect(themes).toEqual(["silence", "Battle", "boss", "tavern"]);
-  });
-
-  it("lists the labels alphabetically after silence, whatever order the rows came in", () => {
-    const themes = collectThemes([playlist({ id: "p", tags: ["zebra", "Apple"] })], [sound({ id: "s", tags: ["mango"] })]);
-    expect(themes).toEqual(["silence", "Apple", "mango", "zebra"]);
-  });
-
-  it("drops blank tags", () => {
-    expect(collectThemes([playlist({ id: "p", tags: ["  ", "calm"] })], [])).toEqual(["silence", "calm"]);
-  });
-
-  it("always offers silence, even when nothing has ever been labelled", () => {
-    expect(collectThemes([playlist({ id: "p" })], [sound({ id: "s" })])).toEqual(["silence"]);
-  });
-
-  it("folds a literal 'silence' tag into the one reserved entry rather than duplicating it", () => {
-    expect(collectThemes([playlist({ id: "p", tags: ["Silence", "calm"] })], [])).toEqual(["silence", "calm"]);
   });
 });
 
