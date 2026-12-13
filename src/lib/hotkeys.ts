@@ -1,7 +1,7 @@
 // Pure keyboard-combo matching/formatting core for the app-wide hotkey registry.
 //
 // Deliberately Vue-free: every shortcut in the app currently rolls its own
-// `document.addEventListener("keydown", ...)` (GlobalSearch, ImageLightbox,
+// `document.addEventListener("keydown", ...)` (ImageLightbox,
 // the cartographer editor, ...), so nothing knows what anything else has
 // bound and a new shortcut can silently shadow an existing one. This module
 // is the data-in/data-out layer that `composables/useHotkeys.ts` builds the

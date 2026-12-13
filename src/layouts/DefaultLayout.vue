@@ -53,8 +53,11 @@
          doesn't collide with the screen's own bottom action bar. -->
     <DmBottomNav v-if="!fullscreenMobile && !editorFocus" />
 
-    <!-- The right-hand dock the chat and the Familiar share; it comes first so its body exists before they teleport into it. -->
+    <!-- The right-hand dock Look up, the Familiar and the chat share; it comes first so its body exists before they teleport into it. -->
     <SideDock />
+
+    <!-- Look up: the dock's third tab, or a sheet on a phone. -->
+    <LookupPanel />
 
     <CampaignChat />
 
@@ -121,6 +124,8 @@ import StaleSessionPrompt from "@/components/layout/StaleSessionPrompt.vue";
 import DmCampaignGate from "@/components/campaign/DmCampaignGate.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
+import LookupPanel from "@/components/lookup/LookupPanel.vue";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useHotkeys } from "@/composables/useHotkeys";
 import AiGenerationBadge from "@/components/common/ai/AiGenerationBadge.vue";
@@ -200,6 +205,12 @@ useHotkeys(
     },
   ],
   { layer: "global", enabled: canAsk },
+);
+// Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
+const lookup = useLookupUiStore();
+useHotkeys(
+  [{ combo: "mod+k", description: "Look up anything", allowInTextEntry: true, handler: () => lookup.openPanel() }],
+  { layer: "global" },
 );
 // Fills the campaign's search index behind the DM's back, once per session.
 useBackgroundIndexing(isDm);

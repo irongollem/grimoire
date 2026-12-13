@@ -40,7 +40,7 @@
       v-if="!appUi.chatOpen && !hideTab"
       type="button"
       class="chat-no-print fixed right-[env(safe-area-inset-right)] z-40 flex flex-col items-center gap-1.5 px-2 py-3 rounded-l-xl border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-lg select-none"
-      :class="askOpen ? 'md:hidden' : ''"
+      :class="dockOpen ? 'md:hidden' : ''"
       :style="{ top: tabTop + 'px', touchAction: 'none' }"
       title="Open chat"
       @pointerdown="onTabPointerDown"
@@ -107,7 +107,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAbove } from "@/composables/useBreakpoint";
 import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
-import { useAskUiStore } from "@/stores/ui/ask";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { useCampaignMessages, loadChatHistory } from "@/composables/campaign/useCampaignMessages";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useAuthStore } from "@/stores/auth";
@@ -207,11 +207,10 @@ const appUi = useAppUiStore();
 const isDesktop = useAbove("md");
 // On a phone the sheet reaches from the status bar to the keyboard while one is up, over the bottom bar.
 const keyboard = useKeyboardSheet();
-// The tab sits on the right edge; with the Familiar open in the dock (md and up) it is not needed.
-const askUi = useAskUiStore();
-const askOpen = computed(() => askUi.open);
-// The dock is there from `md`; the chat sits in it while open, and stays mounted behind the Familiar so a draft survives a tab switch.
-const docked = computed(() => isDesktop.value && (appUi.chatOpen || askOpen.value));
+// The tab sits on the right edge; with the dock open on another tab (md and up) it is not needed.
+const dockOpen = useSideDockOpen();
+// The dock is there from `md`; the chat sits in it while open, and stays mounted behind the other tabs so a draft survives a tab switch.
+const docked = computed(() => isDesktop.value && dockOpen.value);
 const auth = useAuthStore();
 const campaign = useCampaignStore();
 const { ensureAiNotice } = useAiUseGate();

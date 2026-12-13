@@ -1,5 +1,5 @@
 <template>
-  <!-- Desktop and tablet: the body of the right-hand dock (SideDock). Kept alive while the chat has the dock, so a half-written question survives a tab switch. -->
+  <!-- Desktop and tablet: the body of the right-hand dock (SideDock). Kept alive while another tab has the dock, so a half-written question survives a tab switch. -->
   <Teleport v-if="docked" to="#side-dock-body" defer>
     <div v-show="ui.open" class="flex min-h-0 flex-1 flex-col" aria-label="Familiar" data-testid="ask-panel">
       <AskSurface ref="surface" docked v-bind="surfaceProps" v-on="surfaceHandlers" />
@@ -40,6 +40,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { FREE_ASKS_PER_DAY, type AskReportDraft } from "@edge-shared/agent/askContract";
 import { useAskAdapters } from "@/ai/ask/useAskAdapters";
 import { useAskConversation, type AskNotice } from "@/composables/ask/useAskConversation";
@@ -54,7 +55,6 @@ import { useAskUsage } from "@/composables/ask/askUsage";
 import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
 import { useConfirm } from "@/composables/useConfirm";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useCanonUiStore } from "@/stores/ui/canon";
 import { useModalStack } from "@/components/common/overlays/modalStack";
@@ -71,10 +71,10 @@ const route = useRoute();
 const router = useRouter();
 const campaign = useCampaignStore();
 const isMobile = useIsMobile();
-const appUi = useAppUiStore();
 const sheetZ = useModalStack(() => isMobile.value && ui.open);
 const keyboard = useKeyboardSheet();
-const docked = computed(() => !isMobile.value && (ui.open || appUi.chatOpen));
+const dockOpen = useSideDockOpen();
+const docked = computed(() => !isMobile.value && dockOpen.value);
 const { openOutOfCredits } = useOutOfCredits();
 const usage = useAskUsage();
 const adapters = useAskAdapters();

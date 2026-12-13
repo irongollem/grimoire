@@ -20,17 +20,16 @@
 /**
  * The last row of a search that found little by name, for a free DM (#599):
  * says search by meaning exists, with the one example that shows what it does.
- * Shared by the ⌘K dropdown (`GlobalSearch`), the phone search overlay
- * (`AppTopBar`) and the dashboard's Jump to… card, which decide nothing here — `useGlobalSearch().showProUpsell` decides when it
- * shows, and `dismissProUpsell` remembers "don't show again" in this browser.
+ * Shared by Look up (dock and phone sheet) and the dashboard's Jump to… card, which decide nothing here —
+ * `useGlobalSearch().showProUpsell` decides when it shows, and `dismissProUpsell` remembers "don't show again" in this browser.
  */
 import { RouterLink } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconClose } from "@/lib/icons";
 
 const { inset = "sm" } = defineProps<{
-  /** Horizontal padding matching the surface's own rows: the dropdown and the
-   *  card use 0.75rem, the full-screen phone overlay 1rem. */
+  /** Horizontal padding matching the surface's own rows: Look up and the
+   *  card use 0.75rem. */
   inset?: "sm" | "md";
 }>();
 
