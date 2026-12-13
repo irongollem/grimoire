@@ -1,16 +1,6 @@
 <template>
   <div class="flex shrink-0 items-center gap-3 border-b border-border px-3 py-2">
-    <div class="h-16 w-16 shrink-0 overflow-hidden rounded-md">
-      <FocalImage
-        :src="portrait.src"
-        :placeholder="placeholder"
-        :alt="portrait.alt"
-        :focal-point="portrait.focalPoint"
-        format="square"
-        lightbox
-        ai-badge="right"
-      />
-    </div>
+    <CombatantPortrait :combatant="combatant" :factions="store.factions" size="lg" lightbox ai-badge="right" />
     <div class="min-w-0 flex-1">
       <h2 class="truncate text-heading-sm font-bold text-foreground">
         <LookupName v-if="subject" :subject="subject" class="text-heading-sm font-bold text-foreground">{{ combatant.name }}</LookupName>
@@ -43,6 +33,15 @@
         />
       </div>
     </div>
+    <OverflowMenu
+      v-if="removable"
+      class="self-start"
+      variant="ghost"
+      :label="`More actions for ${combatant.name}`"
+      :items="MENU"
+      size="icon-sm"
+      @select="emit('remove')"
+    />
     <AppButton
       v-if="closable"
       variant="ghost"
@@ -57,19 +56,18 @@
 
 <script setup lang="ts">
 /**
- * The first row of the runner's side panel (#1437 t4): a thumbnail that opens the picture full size, the name, what the
+ * The first row of the runner's side panel (#1437 t4): a round portrait that opens the picture full size, the name, what the
  * creature is, and whether the panel follows the turn. One component for every kind of combatant.
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import LookupName from "@/components/common/entity/LookupName.vue";
-import FocalImage from "@/components/common/media/FocalImage.vue";
-import { useFormPortraits } from "@/composables/party/useFormPortraits";
+import CombatantPortrait from "@/components/encounters/CombatantPortrait.vue";
+import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
 import type { PanelFollowStatus } from "@/lib/encounters/panelFollow";
 import { IconClose, IconPin } from "@/lib/icons";
-import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import type { LookupSubject } from "@/lib/search/lookupSubject";
-import { placeholderKind } from "@/lib/wildshapePortrait";
+import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
 
 const { combatant, descriptor, status, returnTo, closable } = defineProps<{
@@ -81,7 +79,7 @@ const { combatant, descriptor, status, returnTo, closable } = defineProps<{
   closable: boolean;
 }>();
 
-const emit = defineEmits<{ "toggle-pin": []; "back-to-turn": []; close: [] }>();
+const emit = defineEmits<{ "toggle-pin": []; "back-to-turn": []; close: []; remove: [] }>();
 
 /** The record behind the name. A hero or a made-up creature has none to read. */
 const subject = computed<LookupSubject | null>(() => {
@@ -91,7 +89,10 @@ const subject = computed<LookupSubject | null>(() => {
   return null;
 });
 
-const portraitOf = useFormPortraits(() => [combatant.wildshape]);
-const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
-const placeholder = computed(() => placeholderUrl(placeholderKind(combatant, portrait.value)));
+const store = useEncounterRunStore();
+
+const MENU: OverflowMenuEntry[] = [{ key: "remove", label: "Remove from the fight…", danger: true }];
+
+/** A monster, NPC or companion can be taken out; a party member is the table's, never the DM's to remove from here. */
+const removable = computed(() => !combatant.party_member_id || !!combatant.companion_id);
 </script>

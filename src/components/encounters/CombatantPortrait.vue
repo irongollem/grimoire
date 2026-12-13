@@ -12,6 +12,7 @@
       :focal-point="portrait.focalPoint"
       format="token"
       :lightbox="lightbox"
+      :ai-badge="aiBadge"
     />
   </span>
 </template>
@@ -32,11 +33,13 @@ import { DEFAULT_FACTIONS, type FactionColor, type RunCombatant } from "@/types/
  * inside FocalImage (a hidden picture falls back to the kind's placeholder (character, NPC or monster)), so it is
  * not asked twice here. `lightbox` opens the full picture on click.
  */
-const { combatant, factions, size = "md", lightbox = false } = defineProps<{
+const { combatant, factions, size = "md", lightbox = false, aiBadge } = defineProps<{
   combatant: RunCombatant;
   factions: readonly FactionColor[];
   size?: "sm" | "md" | "lg";
   lightbox?: boolean;
+  /** The AI-art label the picture carries (AI Act): a head that shows the picture large passes a corner. */
+  aiBadge?: "left" | "right";
 }>();
 
 const { wildshape } = useRunnerCombatant(() => combatant);

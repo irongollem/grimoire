@@ -4,7 +4,7 @@
       v-if="!selectedCombatant && selectedTrap"
       :key="selectedTrap.id"
       :trap="selectedTrap"
-      :chat-silent="chatMode === 'silent'"
+      :chat-silent="hidden"
       @close="emit('close')"
     />
 
@@ -20,24 +20,29 @@
       @toggle-pin="emit('toggle-pin')"
       @back-to-turn="emit('back-to-turn')"
       @close="emit('close')"
+      @remove="removeFromFight"
     />
 
-    <RunnerVitalsLine
+    <RunnerManageBlock
       :combatant="selectedCombatant"
       :monsters="monsters"
       :party-members="partyMembers"
-      :companions="companions"
+      :companions="companions ?? []"
     />
 
     <!-- Roll result banner -->
     <RunnerRollBanner :last-check="lastCheck" />
 
-    <!-- Roll mode + chat mode toggles -->
-    <RunnerRollModeToggle
-      :roll-mode="rollMode"
-      :chat-mode="chatMode"
-      @update:roll-mode="rollMode = $event"
-      @update:chat-mode="chatMode = $event"
+    <RunnerRollModeToggle :roll-mode="rollMode" @update:roll-mode="rollMode = $event" />
+
+    <!-- Only the creature whose turn it is: a turn belongs to one creature, whatever else is on show. -->
+    <RunnerTurnSection
+      v-if="isActive"
+      :key="selectedCombatant.instance_id"
+      :combatant="selectedCombatant"
+      :party-members="partyMembers"
+      :has-map="hasMap"
+      @back-to-start="emit('back-to-start')"
     />
 
     <!-- One panel per creature, keyed by it: an open resolve panel or spell belongs to nobody else. -->
@@ -77,7 +82,7 @@
       :member="selectedMember"
       :monsters="monsters"
       @roll-d20="rollD20"
-      :chat-silent="chatMode === 'silent'"
+      :chat-silent="hidden"
       @roll-damage="rollActionDamage"
       @damage-rolled="onPcDamageRolled"
       @roll-spell="rollSpellDamage"
@@ -101,13 +106,16 @@ import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import RunnerTrapDetail from "@/components/encounters/RunnerTrapDetail.vue";
 import RunnerRollBanner from "@/components/encounters/RunnerRollBanner.vue";
 import RunnerRollModeToggle from "@/components/encounters/RunnerRollModeToggle.vue";
-import type { CheckMode, ChatMode } from "@/components/encounters/RunnerRollModeToggle.vue";
+import type { CheckMode } from "@/components/encounters/RunnerRollModeToggle.vue";
 import RunnerMonsterPanel from "@/components/encounters/RunnerMonsterPanel.vue";
 import RunnerNpcPanel from "@/components/encounters/RunnerNpcPanel.vue";
 import RunnerCompanionPanel from "@/components/encounters/RunnerCompanionPanel.vue";
 import RunnerPcPanel from "@/components/encounters/RunnerPcPanel.vue";
 import RunnerPanelHead from "@/components/encounters/RunnerPanelHead.vue";
-import RunnerVitalsLine from "@/components/encounters/RunnerVitalsLine.vue";
+import RunnerManageBlock from "@/components/encounters/RunnerManageBlock.vue";
+import RunnerTurnSection from "@/components/encounters/RunnerTurnSection.vue";
+import { useConfirm } from "@/composables/useConfirm";
+import { useRunnerRollVisibility } from "@/composables/encounters/useRunnerRollVisibility";
 import { combatantDescriptor } from "@/lib/encounters/combatantDescriptor";
 import { monsterBehind } from "@/rules/fight/madeUpCreature";
 import type { PanelFollowStatus } from "@/lib/encounters/panelFollow";
@@ -132,7 +140,7 @@ import type { RollResult } from "@/lib/dice/roller";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import type { Spell as SpellType } from "@/types/spell.types";
 
-const { selectedId, selectedTrapId, monsters, partyMembers, status = null, returnTo = null, closable = true } = defineProps<{
+const { selectedId, selectedTrapId, monsters, partyMembers, status = null, returnTo = null, closable = true, hasMap = false } = defineProps<{
   selectedId: string | null;
   selectedTrapId: string | null;
   monsters: Monster[];
@@ -142,12 +150,15 @@ const { selectedId, selectedTrapId, monsters, partyMembers, status = null, retur
   /** Whose turn it is, when the panel shows someone else. */
   returnTo?: string | null;
   closable?: boolean;
+  /** The fight has a map, so the turn section shows its Move line. */
+  hasMap?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
   "toggle-pin": [];
   "back-to-turn": [];
+  "back-to-start": [];
 }>();
 
 const store = useEncounterRunStore();
@@ -163,23 +174,24 @@ const selectedTrap = computed(() =>
 
 // ── Roll check state ──────────────────────────────────────────────────────────
 
-const chatMode = ref<ChatMode>("public");
+// Whether the DM's rolls stay off the chat is the bar's chip, one setting for the app; a roll reads it as it is made.
+const { hidden } = useRunnerRollVisibility();
 const rollMode = ref<CheckMode>("normal");
 
 // Stat-block actions roll through the resolve panel, which reads the DM's mode and chat setting from here.
-provide(RUNNER_ROLL_CONTEXT, { rollMode, silent: computed(() => chatMode.value === "silent") });
+provide(RUNNER_ROLL_CONTEXT, { rollMode, silent: computed(() => hidden.value) });
 
 const { promptRoll } = usePromptedRoll();
 const { lastCheck, rollD20, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
   senderName: () => selectedCombatant.value?.name ?? "Encounter",
   rollMode,
-  silent: () => chatMode.value === "silent",
+  silent: () => hidden.value,
   combatant: () => selectedCombatant.value,
   extras: selectedExtras,
 });
 
 async function postRollToChat(result: RollResult, senderName: string) {
-  if (chatMode.value === "silent") return;
+  if (hidden.value) return;
   await sendRoll(result, null, senderName).catch((e) =>
     reportChatFailure(e, "post the roll to the chat"),
   );
@@ -201,7 +213,7 @@ async function rollSpellDamage(spell: SpellType) {
   const counts = parsedTermsToCounts(combined.terms);
   if (Object.keys(counts).length === 0) {
     const { total, breakdown } = rollParsed(combined);
-    lastCheck.value = { total, label, modifier: 0, d20: breakdown[0]?.val ?? total, isCrit: false, isFumble: false };
+    lastCheck.value = { total, label, modifier: 0, d20: breakdown[0]?.val ?? total, isCrit: false, isFumble: false, hidden: hidden.value };
     void postRollToChat(
       { total, label, modifier: 0, breakdown, isCrit: false, isFumble: false },
       selectedMember.value?.name ?? "Player",
@@ -213,15 +225,15 @@ async function rollSpellDamage(spell: SpellType) {
     modifier: combined.modifier,
     label,
     senderName: selectedMember.value?.name ?? "Player",
-    silent: chatMode.value === "silent",
+    silent: hidden.value,
   });
   if (!r) return;
-  lastCheck.value = { total: r.total, label, modifier: 0, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false };
+  lastCheck.value = { total: r.total, label, modifier: 0, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false, hidden: hidden.value };
 }
 
 /** Announce a spell's saving throw (DC + ability) into chat so the table can roll against it. */
 async function announceSpellSave(spell: SpellType, dc: number) {
-  if (chatMode.value === "silent") return;
+  if (hidden.value) return;
   const ability = spell.save_attribute ?? "";
   const effect =
     spell.save_effect === "half" ? " (half on save)"
@@ -272,14 +284,32 @@ const selectedCompanion = computed(() => {
   return companions.value?.find((c) => c.id === cid) ?? null;
 });
 
-// The mode and the last roll belong to what was on show (a creature or a trap); the chat setting is the DM's for the fight.
+// The mode and the last roll belong to what was on show (a creature or a trap) and to the turn: a pinned card must not keep
+// Advantage into the next turn. Whether rolls are hidden is the DM's for the fight and is left alone.
 watch(
-  () => `${selectedCombatant.value?.instance_id}:${selectedTrapId}`,
+  () => `${selectedCombatant.value?.instance_id}:${selectedTrapId}:${store.round}:${store.activeIndex}`,
   () => {
     rollMode.value = "normal";
     lastCheck.value = null;
   },
 );
+
+// ── Turn section, remove ─────────────────────────────────────────────────────
+
+const isActive = computed(
+  () => store.started && !!selectedCombatant.value && store.activeCombatant?.instance_id === selectedCombatant.value.instance_id,
+);
+
+const { confirm } = useConfirm();
+async function removeFromFight() {
+  const c = selectedCombatant.value;
+  if (!c) return;
+  const ok = await confirm(`Remove ${c.name} from this fight? It is not counted as defeated and leaves no loot.`, {
+    title: "Remove from the fight",
+    confirmLabel: "Remove",
+  });
+  if (ok) store.removeCombatant(c.instance_id);
+}
 
 // ── Head ──────────────────────────────────────────────────────────────────────
 

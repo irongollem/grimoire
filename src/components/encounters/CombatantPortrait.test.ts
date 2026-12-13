@@ -19,8 +19,8 @@ afterEach(() => {
 });
 
 const FocalImage = {
-  props: ["src", "placeholder", "alt", "focalPoint", "format", "lightbox"],
-  template: "<img :src='src || placeholder' :alt='alt' :data-focal='focalPoint ? focalPoint.x + \",\" + focalPoint.y : \"\"' :data-lightbox='lightbox' :data-has-src='!!src' />",
+  props: ["src", "placeholder", "alt", "focalPoint", "format", "lightbox", "aiBadge"],
+  template: "<img :src='src || placeholder' :alt='alt' :data-focal='focalPoint ? focalPoint.x + \",\" + focalPoint.y : \"\"' :data-lightbox='lightbox' :data-ai-badge='aiBadge' :data-has-src='!!src' />",
 };
 const druid = {
   instance_id: "d", type: "player", party_member_id: "pm", name: "Mira", faction_id: "players",
@@ -60,5 +60,10 @@ describe("CombatantPortrait", () => {
 
   it("passes the lightbox switch to the picture", () => {
     expect(mountIt(druid, { lightbox: true }).get("img").attributes("data-lightbox")).toBe("true");
+  });
+
+  it("hands the AI-art label corner to the picture", () => {
+    // Bug caught: the card head losing its AI label when its picture moved to this component.
+    expect(mountIt(druid, { aiBadge: "right" }).get("img").attributes("data-ai-badge")).toBe("right");
   });
 });
