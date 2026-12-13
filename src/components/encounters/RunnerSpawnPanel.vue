@@ -12,6 +12,9 @@
       <div class="spawn-form">
         <EntityCombobox
           v-model="entityId"
+          v-model:query="query"
+          keep-query
+          :empty-inline="nothingFound"
           :options="tab === 'monster' ? monsterOptions : npcOptions"
           :placeholder="tab === 'monster' ? 'Search monsters…' : 'Search NPCs…'"
           class="spawn-combobox"
@@ -25,7 +28,7 @@
               placeholder="Faction…"
             />
           </div>
-          <div class="spawn-field">
+          <div v-if="!nothingFound" class="spawn-field">
             <label class="spawn-label">Count</label>
             <AppInput
               v-model.number="count"
@@ -40,6 +43,7 @@
             />
           </div>
           <AppButton
+            v-if="!nothingFound"
             variant="subtle"
             tone="primary"
             surface="muted"
@@ -51,6 +55,24 @@
           />
         </div>
       </div>
+      <!-- Nothing by that name: switch on a book that has it, or make it up on the spot (#1437). -->
+      <div v-if="nothingFound" class="flex flex-col gap-3 px-3 pb-3">
+        <p class="rounded-md border border-dashed border-border px-3 py-2 text-caption text-muted-foreground">
+          No creature or NPC called “{{ query.trim() }}” in this campaign or its books.
+        </p>
+        <div v-if="offBook?.length" class="flex flex-wrap gap-2">
+          <AppButton
+            v-for="book in offBook"
+            :key="book.source"
+            variant="subtle"
+            size="xs"
+            :disabled="enableSource.isPending.value"
+            :label="`Switch on ${labelFor(book.source, book.source_title) ?? book.source}`"
+            @click="switchOn(book)"
+          />
+        </div>
+        <MadeUpCreatureForm :query="query.trim()" :faction-id="factionId" @added="query = ''" />
+      </div>
     </template>
   </div>
 </template>
@@ -60,10 +82,14 @@ import { ref, computed } from "vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { loadMonstersByIds } from "@/composables/monsters/useMonstersByIds";
+import { useOffBookMatches, type OffBookMatch } from "@/composables/monsters/useOffBookMatches";
+import { useEnableSource } from "@/composables/library/useEnabledSources";
+import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { useToast } from "@/composables/useToast";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import MadeUpCreatureForm from "./MadeUpCreatureForm.vue";
 
 const store = useEncounterRunStore();
 const toast = useToast();
@@ -73,6 +99,8 @@ const tab = ref<"monster" | "npc">("monster");
 const entityId = ref("");
 const factionId = ref("enemy");
 const count = ref(1);
+// A local ref on purpose: an add-picker's search, not a filter over a list on the page.
+const query = ref("");
 
 const factionOptions = computed(() =>
   store.factions.map((f) => ({ id: f.id, name: f.name })),
@@ -80,7 +108,7 @@ const factionOptions = computed(() =>
 
 // The picker offers the slim index (this campaign's enabled monsters); the full
 // row is read only for the one that gets spawned.
-const { data: monsterIndex } = useMonsterIndex();
+const { data: monsterIndex, isLoading: indexLoading } = useMonsterIndex();
 const monsterOptions = computed(() =>
   (monsterIndex.value ?? []).map((m) => ({ id: m.id, name: m.name })),
 );
@@ -115,6 +143,24 @@ async function spawnMonster(id: string, factionId: string, count: number) {
 // Every NPC, stat block or not: one without joins on stand-in HP and AC, and
 // takes the real numbers when the DM writes them (see `combatStats`).
 const npcOptions = computed(() => store.availableNpcs.map((n) => ({ id: n.id, name: n.name })));
+
+// Nothing under either tab by that name, and the bestiary has been read.
+const nothingFound = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  if (!q || indexLoading.value) return false;
+  return ![...monsterOptions.value, ...npcOptions.value].some((o) => o.name.toLowerCase().includes(q));
+});
+
+const { data: offBook } = useOffBookMatches(() => (nothingFound.value ? query.value : ""));
+const { labelFor } = useSourceTitles();
+const enableSource = useEnableSource();
+
+function switchOn(book: OffBookMatch) {
+  enableSource.mutate(
+    { source_slug: book.source, source_title: book.source_title },
+    { onError: (error) => toast.error(toast.fromError(error, "Couldn't switch that book on.")) },
+  );
+}
 
 function handleAdd() {
   if (!entityId.value) return;

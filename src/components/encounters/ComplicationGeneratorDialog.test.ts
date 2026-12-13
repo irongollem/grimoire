@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
-import { ref } from "vue";
+import { flushPromises, mount } from "@vue/test-utils";
+import { ref, shallowRef } from "vue";
+import { createPinia, setActivePinia } from "pinia";
 import { AI_PROMPT_LIMIT_SHORT } from "@/ai/utils";
 
-const mocks = vi.hoisted(() => ({ generate: vi.fn(), clearResult: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  generate: vi.fn(),
+  clearResult: vi.fn(),
+  addEvent: vi.fn(),
+  result: { value: null as object | null },
+}));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
-vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => ({ availableNpcs: [], factions: [] }) }));
+vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => ({ availableNpcs: [], factions: [{ id: "enemy", name: "Enemies" }], addGeneratedEvent: mocks.addEvent }) }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => ({ data: ref([]) }) }));
 vi.mock("@/ai/useComplicationGeneration", () => ({
   useComplicationGeneration: () => ({
-    isGenerating: ref(false), error: ref(null), result: ref(null), generate: mocks.generate, clearResult: mocks.clearResult,
+    isGenerating: ref(false), error: ref(null), result: shallowRef(mocks.result.value), generate: mocks.generate, clearResult: mocks.clearResult,
   }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));
@@ -22,6 +28,7 @@ vi.mock("@/composables/ai/useCampaignProviders", () => ({
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 import ComplicationGeneratorDialog from "./ComplicationGeneratorDialog.vue";
+import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 
 function mountDialog(props: { mode?: "complication" | "reinforcements"; steerSeed?: { text: string } | null } = {}) {
   return mount(ComplicationGeneratorDialog, {
@@ -36,6 +43,9 @@ describe("ComplicationGeneratorDialog", () => {
     document.body.innerHTML = "";
     mocks.generate.mockReset();
     mocks.clearResult.mockReset();
+    mocks.addEvent.mockReset();
+    mocks.result.value = null;
+    setActivePinia(createPinia());
   });
 
   // Bug caught: Ask Grimoire opened the fight's complication dialog with an empty steer, so the DM typed it again.
@@ -62,5 +72,19 @@ describe("ComplicationGeneratorDialog", () => {
   it("leaves the steer empty when nothing was asked", () => {
     const w = mountDialog();
     expect((w.get("textarea").element as HTMLTextAreaElement).value).toBe("");
+  });
+
+  // Bug caught: a creature asked for by the spawn form became an event in the list instead of filling the form.
+  it("hands the first proposed creature to the form that asked, and adds no event", async () => {
+    mocks.result.value = { name: "Horn", narration: "A horn sounds.", reinforcements: [{ name: "Red Sash Captain", count: 1 }] };
+    const madeUp = useMadeUpDraftStore();
+    madeUp.ask("Bandit Captain", "2");
+    const w = mountDialog({ mode: "reinforcements" });
+    const use = [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Check it in the form");
+    use!.click();
+    await flushPromises();
+    expect(madeUp.result).toMatchObject({ name: "Red Sash Captain", cr: "2", ac: 14, hp: 45 });
+    expect(mocks.addEvent).not.toHaveBeenCalled();
+    expect(w.emitted("update:modelValue")?.at(-1)).toEqual([false]);
   });
 });

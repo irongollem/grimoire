@@ -171,6 +171,7 @@ const { confirm } = useConfirm();
 import { ref, computed, watch, onUnmounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import RunnerTopBar from "./RunnerTopBar.vue";
+import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 import { useRunnerPanelFollow } from "@/composables/encounters/useRunnerPanelFollow";
 import { failureLine } from "@/lib/encounters/fightWire";
 import { useEncounter } from "@/composables/encounters/useEncounters";
@@ -367,6 +368,17 @@ useAskPrefill("complication", (text, inputs) => {
   generatorSeed.value = { text };
   openGenerator(inputs.mode === "reinforcements" ? "reinforcements" : "complication");
 });
+
+// The spawn panel's "Have the Familiar write it" (#1437): the Reinforcements card, with the name and CR filled in.
+const madeUp = useMadeUpDraftStore();
+watch(
+  () => madeUp.request,
+  (request) => {
+    if (!request) return;
+    generatorSeed.value = { text: `${request.name}, CR ${request.cr}` };
+    openGenerator("reinforcements");
+  },
+);
 
 const { detailWidth, startMouse, startTouch } = useDetailResize(320);
 

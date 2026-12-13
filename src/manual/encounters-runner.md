@@ -115,6 +115,15 @@ Under the button you see what it did, one line on why it chose that, and a line 
 
 The spawn panel at the bottom of the combatant list adds monsters or NPCs during the fight. Pick the **Monster** or **NPC** tab, search for the creature, set a faction and count, and click **+ Add**. If combat has already started, Grimoire rolls initiative for the new arrival automatically, and primes a legendary action pool if it has one.
 
+### When the search finds nothing
+
+The panel says that no creature or NPC by that name is in your campaign or its books, and offers to help:
+
+- **Switch on (book)** appears when a book you have not switched on holds a creature by that name. It switches the book on for this campaign, and the creature then shows in the search.
+- **Make it now** makes a creature on the spot. Give it a name and say how tough it is (CR). Its AC, HP and attack are filled from what a creature of that CR usually has; change any of them, or none. Set how many there are and, if you want, their initiative (leave it blank to roll), then press **Add to the fight**.
+- **Also save it to the bestiary** keeps the creature for later. It is off unless you tick it, and it cannot be ticked in a test run.
+- **Have the Familiar write it** appears when AI is on for the campaign. It opens the reinforcements generator with the name and CR filled in; press **Generate**, then **Check it in the form**. The creature lands in the same form for you to check, and joins only when you press **Add to the fight**.
+
 ## Events and traps
 
 If the encounter has scripted events or linked traps, they sit in one slim strip above the initiative list; a fight with neither shows no strip at all, so the list keeps the whole width. On a phone the same strip is in **Combat tools**.
