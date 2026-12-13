@@ -52,6 +52,7 @@ import { hiddenCondition } from "../../../src/rules/fight/stances";
 import { NO_TABLE_RULES, type TableRules } from "../../../src/systems/dnd5e/optionalRules/tableRules";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands";
 import { fight as fightOf } from "../../../src/rules/fight/fightTestKit";
+import { madeUpStatBlock, typicalForCr } from "../../../src/rules/fight/madeUpCreature.ts";
 
 function row(over: Partial<FightRow> = {}): FightRow {
   return {
@@ -923,6 +924,14 @@ describe("fight lifecycle", () => {
       expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("fight_xp"));
     });
 
+    // CR 2 is 450 XP (DMG "Experience Points"), shared by the two characters (#1437).
+    it("fails if a made-up foe, whose challenge rating is only on the combatant, gives no XP", async () => {
+      const thug = combatant("thug", { faction_id: "enemy", hp: 0, stat_block: madeUpStatBlock({ name: "Thug", ...typicalForCr("2") }) });
+      const h = harness(row({ is_running: true, combatants_live: [pc("nessa", { faction_id: "players" }), pc("bram", { faction_id: "players" }), thug] }), { xpLevelling: true });
+      await runBatch(batch("e1", { type: "end_combat" }), h.deps);
+      expect(h.xpAwards).toEqual([{ total: 450, each: 225, memberIds: ["pm-nessa", "pm-bram"] }]);
+    });
+
     it("fails if a campaign that levels by milestone is given XP", async () => {
       const h = harness(won(), { xpLevelling: false, sources: goblins });
       await runBatch(batch("e1", { type: "end_combat" }), h.deps);
@@ -1217,6 +1226,15 @@ describe("resolving commands", () => {
     const resolved = result.effects.find((e) => e.type === "resolved");
     expect(resolved).toMatchObject({ resolved: { kind: "attack", attackerId: "wolf", targetId: "victim", natural: 9, total: 13, hit: true, damageTotal: 7 } });
     expect(h.dieCalls).toBe(2);
+  });
+
+  // #1437: the attacker has no bestiary row; its block is on the combatant. d20 9 + 4 = 13 meets AC 13, 2d8+3 with 5 and 6 is 14.
+  it("fails if a made-up creature's attack is refused or rolled from anything but its own block", async () => {
+    const field = arena();
+    field.combatants_live[0] = combatant("wolf", { hp: 45, max_hp: 45, initiative: 12, position: { x: 1, y: 1 }, stat_block: madeUpStatBlock({ name: "Thug", ...typicalForCr("2") }) });
+    const h = harness(field, { sources: SOURCES, dieFaces: [9, 5, 6] });
+    await runBatch(batch("b1", attack({ action: "Attack" })), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(26);
   });
 
   // The paralyzed target is attacked with advantage and a hit within 5 feet is a critical (PHB 2014 appendix A "Paralyzed"):

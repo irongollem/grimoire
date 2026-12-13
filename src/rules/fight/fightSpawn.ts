@@ -10,6 +10,7 @@ import type { NpcListRow } from "../../types/npc.types.ts";
 import { buildMonsterCombatants, buildNpcCombatants } from "../encounterCombatLogic.ts";
 import { sortCombatantsByInitiative } from "../combatantSort.ts";
 import { recordTurns } from "../turnOrder.ts";
+import { madeUpMonster, madeUpStatBlock, type MadeUpDraft } from "./madeUpCreature.ts";
 
 /** What a spawn is built from, supplied by whoever runs the fight (the store's `availableMonsters` / `availableNpcs`). */
 export interface SpawnSources {
@@ -45,6 +46,33 @@ export function spawnNpcs(sources: SpawnSources, started: boolean, npcId: string
   const npc = sources.npcs.find((n) => n.id === npcId);
   if (!npc) return [];
   return buildNpcCombatants(npc, { ...request, started, now: sources.now, rollD20: sources.rollD20 });
+}
+
+/** The initiative the DM typed for newcomers, in place of what their spawn gave them; none typed leaves that. */
+export function atInitiative(newcomers: RunCombatant[], initiative: number | null | undefined): RunCombatant[] {
+  if (initiative === null || initiative === undefined) return newcomers;
+  return newcomers.map((c) => ({ ...c, initiative }));
+}
+
+/** `count` copies of a creature the DM made up (#1437): no bestiary id, its stat block on each of them. */
+export function spawnMadeUp(
+  sources: SpawnSources,
+  started: boolean,
+  draft: MadeUpDraft,
+  request: SpawnRequest & { initiative?: number | null },
+): RunCombatant[] {
+  const { factionId, count, customName, initiative } = request;
+  const block = madeUpStatBlock(draft);
+  // The id "made" gives instance ids `spawn-made-<ms>-<n>`.
+  const spawned = buildMonsterCombatants(madeUpMonster("made", draft.name, block), {
+    factionId, count, customName, started, now: sources.now, rollD20: sources.rollD20,
+  });
+  const own = spawned.map((c): RunCombatant => {
+    const made: RunCombatant = { ...c, stat_block: block };
+    delete made.monster_id;
+    return made;
+  });
+  return atInitiative(own, initiative);
 }
 
 /**

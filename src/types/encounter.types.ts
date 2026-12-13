@@ -2,7 +2,7 @@ import type { AppliedCondition } from "./condition.types.ts";
 import type { AbilityKey, PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 import type { RewardCurrencyPool } from "./quest.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
-import type { MonsterSize } from "./monster.types.ts";
+import type { MonsterSize, MonsterStatBlock } from "./monster.types.ts";
 import type { Database, Tables, TablesInsert } from "./database.generated.ts";
 export type { RewardCurrencyPool };
 
@@ -322,6 +322,11 @@ export type RunCombatant = {
   def_id?: string;
   party_member_id?: string;
   companion_id?: string;
+  /**
+   * The stat block of a creature the DM made up mid-fight (#1437), which has no `monster_id`, `npc_id` or
+   * `companion_id` to read one from. Set only then. DM-only: left out of the players' projection.
+   */
+  stat_block?: MonsterStatBlock;
   /** The creature's own DEX modifier (a Wild Shape form's is read from `wildshape.beast_dex`). */
   dex_mod: number;
   /**

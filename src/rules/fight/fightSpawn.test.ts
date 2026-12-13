@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sortCombatantsByInitiative } from "../combatantSort.ts";
-import { idClock, joinFight } from "./fightSpawn.ts";
+import { idClock, joinFight, spawnMadeUp } from "./fightSpawn.ts";
+import { typicalForCr } from "./madeUpCreature.ts";
 import { nextTurnIndex } from "../turnOrder.ts";
 import { combatant, deepFreeze } from "./fightTestKit.ts";
 
@@ -63,5 +64,26 @@ describe("idClock", () => {
     now();
     t = 9000;
     expect(now()).toBe(9000);
+  });
+});
+
+describe("spawnMadeUp (#1437)", () => {
+  const draft = { name: "Thug", ...typicalForCr("2") };
+  const sources = { monsters: [], npcs: [], now: () => 7, rollD20: () => 11 };
+
+  // Bug: a bestiary id that names no row left on it, or a typed initiative overwritten by the automatic roll.
+  it("fields numbered copies with their own block, no monster id, and the initiative the DM typed", () => {
+    const spawned = spawnMadeUp(sources, true, draft, { factionId: "enemy", count: 2, initiative: 17 });
+    expect(spawned.map((c) => [c.instance_id, c.name, c.initiative, c.monster_id, c.hp, c.ac])).toEqual([
+      ["spawn-made-7-0", "Thug 1", 17, undefined, 45, "14"],
+      ["spawn-made-7-1", "Thug 2", 17, undefined, 45, "14"],
+    ]);
+    expect(spawned.every((c) => c.stat_block?.challenge_rating === "2" && !("monster_id" in c))).toBe(true);
+  });
+
+  // Bug: no initiative typed leaving a creature that joins a running fight unrolled, or one rolled before the fight begins.
+  it("rolls initiative only when the fight is running and none was typed", () => {
+    expect(spawnMadeUp(sources, true, draft, { factionId: "enemy", count: 1 })[0].initiative).toBe(11);
+    expect(spawnMadeUp(sources, false, draft, { factionId: "enemy", count: 1 })[0].initiative).toBeNull();
   });
 });

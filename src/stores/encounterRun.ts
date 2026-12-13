@@ -18,7 +18,8 @@ import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
 import type { FightDeps } from "@/rules/fight/fightEvents";
 import { heldFightEffects } from "@/rules/fight/heldEffects";
 import { isTurnEvent, type FightEffect, type FightState } from "@/rules/fight/fightState";
-import { idClock, spawnMonsters, spawnNpcs } from "@/rules/fight/fightSpawn";
+import { atInitiative, idClock, spawnMadeUp, spawnMonsters, spawnNpcs } from "@/rules/fight/fightSpawn";
+import type { MadeUpDraft } from "@/rules/fight/madeUpCreature";
 import type { ConfirmedFight, FightFrame } from "@/lib/encounters/fightSync";
 import type { ShownDefense } from "@/rules/fight/tactics/shownDefenses";
 import type { ShownDeedDelta } from "@/rules/fight/tactics/shownThreat";
@@ -495,6 +496,17 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     join(spawnMonsters(fightDeps(), started.value, monsterId, { factionId, count, customName }, true));
   }
 
+  /** A creature the DM made up on the spot (#1437), with no bestiary row. */
+  function addMadeUp(draft: MadeUpDraft, factionId: string, count: number, initiative?: number | null) {
+    join(spawnMadeUp(fightDeps(), started.value, draft, { factionId, count, initiative }));
+  }
+
+  /** A bestiary row saved a moment ago, which `availableMonsters` may not hold yet. */
+  function addSavedMonster(monster: Monster, factionId: string, count: number, initiative?: number | null) {
+    const sources = { ...fightDeps(), monsters: [monster] };
+    join(atInitiative(spawnMonsters(sources, started.value, monster.id, { factionId, count }, true), initiative));
+  }
+
   function addNpc(npcId: string, factionId: string, count: number, customName?: string) {
     join(spawnNpcs(fightDeps(), started.value, npcId, { factionId, count, customName }));
   }
@@ -724,6 +736,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     setSizeOverride,
     revertWildshape,
     addMonster,
+    addMadeUp,
+    addSavedMonster,
     addNpc,
     adoptStatBlocks,
     join,

@@ -141,3 +141,36 @@ describe("runner sizes (#1125 decision 13)", () => {
     expect(store.combatants[0].wildshape?.beast_size).toBe("huge");
   });
 });
+
+describe("creatures made up or saved mid-fight (#1437)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  const draft = { name: "Thug", cr: "2", ac: 14, hp: 45, attack: { name: "Attack", toHit: 4, damage: "2d8+3", damageType: "slashing" as const } };
+
+  function running() {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("ogre", 20), monster("bandit", 10)];
+    store.started = true;
+    store.round = 1;
+    store.activeIndex = 1;
+    return store;
+  }
+
+  // Bug: the newcomer pushed onto the roster without the join path, so the turn passes to it.
+  it("does not give the turn to a made-up creature that joins above whoever is acting", () => {
+    const store = running();
+    store.addMadeUp(draft, "enemy", 1, 15);
+    expect(store.sortedCombatants.map((c) => c.name)).toEqual(["ogre", "Thug", "bandit"]);
+    expect(store.sortedCombatants[store.activeIndex].name).toBe("bandit");
+  });
+
+  // Bug: the just-saved row looked up in the store's list, which does not hold it yet, so nothing joins.
+  it("adds a saved monster the runner does not hold yet, at the typed initiative", () => {
+    const store = running();
+    const saved = { id: "new-row", name: "Keeper", size: "medium", stat_block: { armor_class: 12, hit_points: "20", dex: 10 } } as unknown as Monster;
+    store.addSavedMonster(saved, "enemy", 1, 15);
+    const joined = store.combatants.find((c) => c.monster_id === "new-row");
+    expect([joined?.name, joined?.initiative, joined?.max_hp]).toEqual(["Keeper", 15, 20]);
+    expect(store.sortedCombatants[store.activeIndex].name).toBe("bandit");
+  });
+});

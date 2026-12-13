@@ -954,8 +954,12 @@ function xpWrite(combatants: RunCombatant[], loaded: LoadedFight, deps: BatchDep
       const sources = monsterIds.length + npcIds.length > 0 ? await deps.loadStatBlocks({ monsterIds, npcIds, companionIds: [] }) : null;
       const monsterCr = new Map((sources?.monsters ?? []).map((m) => [m.id, m.stat_block.challenge_rating]));
       const npcCr = new Map((sources?.npcs ?? []).map((n) => [n.id, n.stat_block?.challenge_rating ?? null]));
-      const award = fightXp(combatants, loaded.factions, (c) =>
-        c.monster_id !== undefined ? (monsterCr.get(c.monster_id) ?? null) : c.npc_id !== undefined ? (npcCr.get(c.npc_id) ?? null) : null,
+      const award = fightXp(combatants, loaded.factions, (c: Pick<RunCombatant, "monster_id" | "npc_id" | "stat_block">) =>
+        c.monster_id !== undefined
+          ? (monsterCr.get(c.monster_id) ?? null)
+          : c.npc_id !== undefined
+            ? (npcCr.get(c.npc_id) ?? null)
+            : (c.stat_block?.challenge_rating ?? null),
       );
       if (award !== null && award.each > 0) await deps.awardFightXp(award);
     },
