@@ -6,6 +6,7 @@ import {
   childrenOf,
   compareSiblings,
   descendantsOf,
+  loneBranchChain,
   visibleRows,
 } from "./tree";
 import type { Location, LocationType } from "@/types/location.types";
@@ -258,5 +259,26 @@ describe("compareSiblings", () => {
     const beta = loc("Beta", "city");
     expect(compareSiblings(alpha, beta)).toBeLessThan(0);
     expect(compareSiblings(beta, alpha)).toBeGreaterThan(0);
+  });
+});
+
+describe("loneBranchChain", () => {
+  it("follows the one child that has children, past leaves beside it, and stops at a fork", () => {
+    const index = buildAtlasIndex([
+      loc("moon", "plane"),
+      loc("sothery", "continent", "moon"),
+      loc("pebble", "region", "moon"),
+      loc("north", "region", "sothery"),
+      loc("south", "region", "sothery"),
+      loc("a", "city", "north"),
+      loc("b", "city", "south"),
+    ]);
+    expect(loneBranchChain(index, "moon")).toEqual(["sothery"]);
+    expect(loneBranchChain(index, "sothery")).toEqual([]);
+  });
+
+  it("ends on a parent cycle instead of walking it forever", () => {
+    const index = buildAtlasIndex([loc("a", "city", "b"), loc("b", "city", "a")]);
+    expect(loneBranchChain(index, "a")).toEqual(["b"]);
   });
 });

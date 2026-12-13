@@ -166,6 +166,26 @@ export function ancestorIds(index: AtlasIndex, id: string): string[] {
 }
 
 /**
+ * The branches to open along with `id` so a level holding only one thing to open
+ * never costs a click: while exactly one child has children of its own, that
+ * child comes too. Does not include `id`. Guarded against a `parent_id` cycle.
+ */
+export function loneBranchChain(index: AtlasIndex, id: string): string[] {
+  const chain: string[] = [];
+  const seen = new Set([id]);
+  let current = id;
+  for (;;) {
+    const [next, ...others] = (index.childIds.get(current) ?? []).filter((kid) =>
+      index.childIds.has(kid),
+    );
+    if (next === undefined || others.length > 0 || seen.has(next)) return chain;
+    seen.add(next);
+    chain.push(next);
+    current = next;
+  }
+}
+
+/**
  * Flattens the tree to the rows currently on screen: a node is visible when
  * every ancestor is expanded.
  */

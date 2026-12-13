@@ -2,7 +2,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
-import { EXPANDED_CAP, useLocationsUiStore } from "./locations";
+import {
+  EXPANDED_CAP,
+  RECENT_CAMPAIGNS_CAP,
+  RECENT_PLACES_CAP,
+  useLocationsUiStore,
+} from "./locations";
 
 describe("Atlas explorer layout", () => {
   beforeEach(() => {
@@ -98,6 +103,48 @@ describe("Atlas tree expansion", () => {
     store.revealLocationPath(["a", "b"]);
     store.collapseAllLocations();
     expect(store.locationsExpanded.size).toBe(0);
+  });
+});
+
+describe("Atlas recent places", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  it("moves a reopened place to the head instead of listing it twice, up to the cap", () => {
+    const store = useLocationsUiStore();
+    for (let i = 0; i <= RECENT_PLACES_CAP; i++) store.rememberPlace("c", `p${i}`);
+    store.rememberPlace("c", "p3");
+
+    const { ids } = store.locationsRecent.c;
+    expect(ids).toHaveLength(RECENT_PLACES_CAP);
+    expect(ids.slice(0, 2)).toEqual(["p3", `p${RECENT_PLACES_CAP}`]);
+    expect(ids.filter((id) => id === "p3")).toHaveLength(1);
+  });
+
+  it("drops the campaign left alone longest, not the one just used again", () => {
+    const store = useLocationsUiStore();
+    for (let i = 0; i < RECENT_CAMPAIGNS_CAP; i++) store.rememberPlace(`c${i}`, "p");
+    // Using a campaign already held must not push another one out.
+    store.rememberPlace("c5", "q");
+    expect(store.locationsRecent.c0).toBeDefined();
+    store.rememberPlace("c0", "q");
+    store.rememberPlace("new", "p");
+
+    expect(Object.keys(store.locationsRecent)).toHaveLength(RECENT_CAMPAIGNS_CAP);
+    expect(store.locationsRecent.c0.ids).toEqual(["q", "p"]);
+    expect(store.locationsRecent.c1).toBeUndefined();
+  });
+
+  it("keeps the list when the DM goes back to All places, until a place is opened", () => {
+    const store = useLocationsUiStore();
+    store.rememberPlace("c", "p");
+    store.stopRestoringPlace("c");
+    expect(store.locationsRecent.c).toEqual({ ids: ["p"], restore: false });
+
+    store.rememberPlace("c", "q");
+    expect(store.locationsRecent.c.restore).toBe(true);
   });
 });
 

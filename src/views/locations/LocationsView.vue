@@ -42,21 +42,25 @@
         :has-active-filters="locationsUi.locationsHasActiveFilters"
         @clear="locationsUi.resetLocationsFilters()"
       >
-        <ListSearchInput v-model="locationsUi.locationsSearch" placeholder="Search locations…" />
+        <ListSearchInput
+          v-model="locationsUi.locationsSearch"
+          placeholder="Search locations…"
+          @keydown.enter="openFirstMatch"
+        />
         <ListFilterSelect v-model="locationsUi.locationsFilterType" aria-label="Location type filter">
           <option v-for="opt in TYPE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </ListFilterSelect>
       </ListFilterBar>
     </template>
 
-    <AtlasExplorer />
+    <AtlasExplorer ref="explorer" />
   </ListPageLayout>
 
   <PaywallModal v-model="showPaywall" resource="locations" />
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 import { useToast } from "@/composables/useToast";
 import { pluralizeCount } from "@/lib/utils";
 import { IconFaction, IconGenerate, IconPopulate } from '@/lib/icons';
@@ -81,6 +85,12 @@ const locationsUi = useLocationsUiStore();
 const campaignStore = useCampaignStore();
 const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("locations", "/locations/new");
+
+const explorer = useTemplateRef("explorer");
+function openFirstMatch(event: KeyboardEvent) {
+  // An Enter that only commits an IME composition is still part of typing.
+  if (!event.isComposing) explorer.value?.openFirstMatch();
+}
 
 const TYPE_OPTIONS = [
   { value: "all", label: "All" },
