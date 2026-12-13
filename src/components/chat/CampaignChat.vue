@@ -3,6 +3,7 @@
   <Teleport v-if="docked" to="#side-dock-body" defer>
     <div v-show="appUi.chatOpen" class="flex min-h-0 flex-1 flex-col">
       <ChatPanelContent
+        v-if="chatOpened"
         docked
         :messages="messages"
         :loading="loading"
@@ -100,7 +101,7 @@
 
 <script setup lang="ts">
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import { ref, watch, computed, onMounted, onUnmounted } from "vue";
+import { ref, watch, computed, onMounted, onUnmounted, defineAsyncComponent } from "vue";
 import { IconMessage } from '@/lib/icons';
 import { loadReadMarker, resolveChatUnread, saveReadMarker, type ReadMarker } from "@/components/chat/chatUnread";
 import { useCampaignStore } from "@/stores/campaign";
@@ -121,7 +122,6 @@ import { useParty } from "@/composables/party/useParty";
 import { useNpcs } from "@/composables/npcs/useNpcs";
 import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { getNpcPlayerFace } from "@/lib/npcPlayerFace";
-import ChatPanelContent from "./ChatPanelContent.vue";
 import { useLootRollClock } from "@/composables/campaign/useLootRollClock";
 import type { RollResult } from "@/lib/dice/dice";
 import { mightBeAnswered, type StoredMention } from "@/lib/chat/chatMentions";
@@ -135,6 +135,9 @@ import { useCurrency } from "@/composables/currency/useCurrency";
 import { itemRefColumns } from "@/lib/itemRef";
 import { offerItemRef } from "@/lib/chat/offerItemRef";
 import type { Item } from "@/types/item.types";
+
+// Every page carries the chat's tab; its messages and their cards load when it is first opened.
+const ChatPanelContent = defineAsyncComponent(() => import("./ChatPanelContent.vue"));
 
 const { hideTab = false } = defineProps<{ hideTab?: boolean }>();
 
@@ -204,6 +207,15 @@ onUnmounted(() => {
 });
 
 const appUi = useAppUiStore();
+// Kept once opened, so the dock's other tabs hide the chat rather than rebuild it.
+const chatOpened = ref(false);
+watch(
+  () => appUi.chatOpen,
+  (open) => {
+    if (open) chatOpened.value = true;
+  },
+  { immediate: true },
+);
 const isDesktop = useAbove("md");
 // On a phone the sheet reaches from the status bar to the keyboard while one is up, over the bottom bar.
 const keyboard = useKeyboardSheet();

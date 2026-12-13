@@ -158,6 +158,7 @@
   <PaywallModal v-model="showPaywall" resource="npcs" />
 
   <CopyToCampaignDialog
+    v-if="copyWanted"
     :open="copyOpen"
     table="npcs"
     :ids="copyIds"
@@ -170,7 +171,7 @@
 
 <script setup lang="ts">
 import type { SortDir } from "@/lib/noteSort";
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, defineAsyncComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useScrollRestore } from "@/composables/useScrollRestore";
@@ -207,13 +208,15 @@ import { storeToRefs } from "pinia";
 import BulkOpenBookActions from "@/components/common/list/BulkOpenBookActions.vue";
 import BulkScopeBar from "@/components/common/list/BulkScopeBar.vue";
 import BulkSelectableCard from "@/components/common/list/BulkSelectableCard.vue";
-import CopyToCampaignDialog from "@/components/common/overlays/CopyToCampaignDialog.vue";
 import { useNpcBookRule } from "@/composables/openBook/useNpcBookRule";
 import { useBulkSelection } from "@/composables/useBulkSelection";
 import { useCopyToCampaignFlow } from "@/composables/campaign/useCopyToCampaignFlow";
 import { useMoveToCampaignFlow } from "@/composables/campaign/useMoveToCampaignFlow";
 import { bulkScopeAllowsGeneral } from "@/composables/campaign/useBulkCampaignScope";
 import { useCampaignStore } from "@/stores/campaign";
+
+// The copy dialog brings the whole copy engine, so it loads when a copy is first asked for.
+const CopyToCampaignDialog = defineAsyncComponent(() => import("@/components/common/overlays/CopyToCampaignDialog.vue"));
 
 const router = useRouter();
 const { canCreate, quota: npcQuota } = useQuota("npcs");
@@ -477,6 +480,11 @@ const {
   pruneTo: bulk.pruneTo,
   stop: bulk.stop,
   onQuotaExceeded: () => { showPaywall.value = true; },
+});
+// Kept once asked for, so the dialog can animate shut.
+const copyWanted = ref(false);
+watch(copyOpen, (open) => {
+  if (open) copyWanted.value = true;
 });
 
 defineExpose({ selecting: bulk.selecting, toggleSelectMode });

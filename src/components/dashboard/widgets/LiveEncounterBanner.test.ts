@@ -57,9 +57,11 @@ async function mountBanner() {
   const blank = { template: "<div />" };
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:all(.*)*", component: blank }] });
   await router.push("/dashboard");
-  return mount(LiveEncounterBanner, {
+  const wrapper = mount(LiveEncounterBanner, {
     global: { plugins: [router], stubs: { StartFightButton: true } },
   });
+  await vi.dynamicImportSettled(); // the combobox loads for an idle table
+  return wrapper;
 }
 
 type Banner = Awaited<ReturnType<typeof mountBanner>>;
@@ -71,9 +73,10 @@ const offered = (wrapper: Banner) =>
 async function pick(wrapper: Banner, id: string) {
   wrapper.findComponent(EntityCombobox).vm.$emit("update:modelValue", id);
   await nextTick();
+  await vi.dynamicImportSettled(); // the Start button loads for the first pick
 }
 
-const starts = (wrapper: Banner) => wrapper.findAllComponents(StartFightButton).map((b) => b.props("encounterId"));
+const starts = (wrapper: Banner) => wrapper.findAllComponents(StartFightButton).map((b) => b.attributes("encounter-id")); // attributes: a stub made before its load has no props
 
 describe("LiveEncounterBanner with no fight running (#1437)", () => {
   it("offers to start the encounter that was picked, and nothing before a pick", async () => {

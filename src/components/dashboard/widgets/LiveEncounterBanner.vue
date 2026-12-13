@@ -43,17 +43,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, defineAsyncComponent } from "vue";
 import { RouterLink } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
-import StartFightButton from "@/components/encounters/StartFightButton.vue";
 import { useQuota } from "@/composables/billing/useQuota";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useEncounters } from "@/composables/encounters/useEncounters";
 import { IconLive } from "@/lib/icons";
 import { lockedEncounterIds } from "@/lib/encounters/lockedEncounters";
+
+// Only an idle table with encounters to offer needs these, and only the picked one the button.
+const EntityCombobox = defineAsyncComponent(() => import("@/components/common/controls/EntityCombobox.vue"));
+const StartFightButton = defineAsyncComponent(() => import("@/components/encounters/StartFightButton.vue"));
 
 const { anyRunning, firstRunning, isEncounterUnderway, runningLoaded } = useRunningEncounters();
 const { data: encounters, isLoading, isError, refetch } = useEncounters();

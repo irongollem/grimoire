@@ -78,6 +78,12 @@ let appUi: ReturnType<typeof useAppUiStore>;
 const customizeButton = (wrapper: ReturnType<typeof mountView>) =>
   wrapper.findAllComponents({ name: "AppButton" })[0];
 
+/** Customize or Done, then whatever that press loads (the widget shelf). */
+async function pressCustomize(wrapper: ReturnType<typeof mountView>) {
+  await customizeButton(wrapper).trigger("click");
+  await vi.dynamicImportSettled();
+}
+
 const mountView = () =>
   shallowMount(DashboardView, {
     global: {
@@ -125,10 +131,12 @@ describe("DashboardView", () => {
   });
 
   // Bug caught: the party's rests and XP missing at the table, or offered while preparing.
-  it("shows the party bar on the session surface only", () => {
+  it("shows the party bar on the session surface only", async () => {
     expect(mountView().findComponent(PartyBar).exists()).toBe(false);
     appUi.sessionRunning = true;
-    expect(mountView().findComponent(PartyBar).exists()).toBe(true);
+    const wrapper = mountView();
+    await vi.dynamicImportSettled();
+    expect(wrapper.findComponent(PartyBar).exists()).toBe(true);
   });
 
   // A DM mid-session must be able to check the gaps without ending the table.
@@ -214,7 +222,7 @@ describe("DashboardView", () => {
     const frames = () => wrapper.findAllComponents(DashboardCustomizeFrame);
     expect(frames()).toHaveLength(0);
 
-    await customizeButton(wrapper).trigger("click");
+    await pressCustomize(wrapper);
     expect(frames()).toHaveLength(DEFAULT_LAYOUTS.prep.widgets.length);
 
     const first = frames()[0];
@@ -225,7 +233,7 @@ describe("DashboardView", () => {
     const keys = frames().map((frame) => frame.props("entry").key);
     expect(keys.slice(0, 2)).toEqual(["quests", "prep-gaps"]);
 
-    await customizeButton(wrapper).trigger("click");
+    await pressCustomize(wrapper);
     expect(frames()).toHaveLength(0);
     // Saved on the way out rather than lost with the pending debounce.
     expect(mocks.saveLayout).toHaveBeenCalled();
@@ -238,7 +246,7 @@ describe("DashboardView", () => {
   // describe the same change differently.
   it("announces a move through the live region", async () => {
     const wrapper = mountView();
-    await customizeButton(wrapper).trigger("click");
+    await pressCustomize(wrapper);
     wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("move", "prep-gaps", 1);
     await nextTick();
     expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 8.");
@@ -248,14 +256,15 @@ describe("DashboardView", () => {
   // come back on the shelf or the DM cannot undo their own click.
   it("removes a widget to the shelf", async () => {
     const wrapper = mountView();
-    await customizeButton(wrapper).trigger("click");
+    await pressCustomize(wrapper);
     wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("remove", "prep-gaps");
     await nextTick();
 
     const keys = wrapper.findAllComponents(DashboardCustomizeFrame).map((f) => f.props("entry").key);
     expect(keys).not.toContain("prep-gaps");
     const shelf = wrapper.findComponent(DashboardShelf);
-    expect(shelf.props("entries").map((e: DashboardLayoutEntry) => e.key)).toEqual(keys);
+    // $attrs: a stub made before the shelf loaded declares no props.
+    expect((shelf.vm.$attrs.entries as DashboardLayoutEntry[]).map((e) => e.key)).toEqual(keys);
   });
 
   // Reset is destructive and answers with an undo toast rather than a confirm
@@ -263,7 +272,7 @@ describe("DashboardView", () => {
   // because resetLayout deletes the row outright.
   it("resets with an undo that restores the previous arrangement", async () => {
     const wrapper = mountView();
-    await customizeButton(wrapper).trigger("click");
+    await pressCustomize(wrapper);
     wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("remove", "prep-gaps");
     await nextTick();
 
@@ -303,7 +312,7 @@ describe("DashboardView", () => {
 
     // Inside the mode the options carry their own "New" badges, so a dot on
     // the Done button would be pointing at nothing.
-    await customizeButton(wrapper).trigger("click");
+    await pressCustomize(wrapper);
     expect(wrapper.findComponent(EntityNewDot).props("isNew")).toBe(false);
   });
 
@@ -321,7 +330,7 @@ describe("DashboardView", () => {
       vi.useFakeTimers();
       try {
         const wrapper = mountView();
-        await customizeButton(wrapper).trigger("click");
+        await pressCustomize(wrapper);
         await moveFirstWidget(wrapper);
         vi.advanceTimersByTime(499);
         expect(mocks.saveLayout).not.toHaveBeenCalled();
@@ -337,7 +346,7 @@ describe("DashboardView", () => {
       vi.useFakeTimers();
       try {
         const wrapper = mountView();
-        await customizeButton(wrapper).trigger("click");
+        await pressCustomize(wrapper);
         await moveFirstWidget(wrapper);
         expect(mocks.saveLayout).not.toHaveBeenCalled();
 
@@ -351,17 +360,17 @@ describe("DashboardView", () => {
 
     it("saves the packing setting with the arrangement", async () => {
       const wrapper = mountView();
-      await customizeButton(wrapper).trigger("click");
+      await pressCustomize(wrapper);
       wrapper.findComponent(DashboardShelf).vm.$emit("update:dense", true);
       await nextTick();
-      await customizeButton(wrapper).trigger("click");
+      await pressCustomize(wrapper);
 
       expect(mocks.saveLayout.mock.calls.at(-1)?.[1]).toBe(true);
     });
 
     it("a refetched layout does not overwrite an arrangement the DM is in the middle of", async () => {
       const wrapper = mountView();
-      await customizeButton(wrapper).trigger("click");
+      await pressCustomize(wrapper);
       await moveFirstWidget(wrapper);
 
       mocks.version.value++;
@@ -377,7 +386,7 @@ describe("DashboardView", () => {
 
     it("reset turns packing back off, and its undo turns it back on", async () => {
       const wrapper = mountView();
-      await customizeButton(wrapper).trigger("click");
+      await pressCustomize(wrapper);
       wrapper.findComponent(DashboardShelf).vm.$emit("update:dense", true);
       await nextTick();
       expect(gridClasses(wrapper)).toContain("dashboard-grid--dense");
@@ -395,7 +404,7 @@ describe("DashboardView", () => {
 
     it("a widget removed while its settings were open does not reopen them when it is added back", async () => {
       const wrapper = mountView();
-      await customizeButton(wrapper).trigger("click");
+      await pressCustomize(wrapper);
       const frame = wrapper.findAllComponents(DashboardCustomizeFrame)[0]!;
       frame.vm.$emit("configure", "prep-gaps");
       await nextTick();
@@ -422,7 +431,7 @@ describe("DashboardView", () => {
       vi.useFakeTimers();
       try {
         const wrapper = mountView();
-        await customizeButton(wrapper).trigger("click");
+        await pressCustomize(wrapper);
         wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("remove", "prep-gaps");
         await nextTick();
         wrapper.findComponent(DashboardShelf).vm.$emit("add", "prep-gaps");
@@ -441,7 +450,7 @@ describe("DashboardView", () => {
       vi.useFakeTimers();
       try {
         const wrapper = mountView();
-        await customizeButton(wrapper).trigger("click");
+        await pressCustomize(wrapper);
         const frames = () => wrapper.findAllComponents(DashboardCustomizeFrame);
         frames()[0]?.vm.$emit("remove", "prep-gaps");
         await nextTick();

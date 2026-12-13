@@ -57,7 +57,7 @@
     <SideDock />
 
     <!-- Look up: the dock's third tab, or a sheet on a phone. -->
-    <LookupPanel />
+    <LookupPanel v-if="lookupWanted" />
 
     <CampaignChat />
 
@@ -113,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onScopeDispose, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
@@ -124,9 +124,9 @@ import StaleSessionPrompt from "@/components/layout/StaleSessionPrompt.vue";
 import DmCampaignGate from "@/components/campaign/DmCampaignGate.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
-import LookupPanel from "@/components/lookup/LookupPanel.vue";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import { useCanLookUp } from "@/composables/layout/useCanLookUp";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useHotkeys } from "@/composables/useHotkeys";
 import AiGenerationBadge from "@/components/common/ai/AiGenerationBadge.vue";
@@ -159,6 +159,9 @@ import { provideSecretDisclosures } from "@/composables/npcs/useCampaignSecrets"
 import { useCanAsk } from "@/composables/ask/useCanAsk";
 import { useSoundboardUiStore } from "@/stores/ui/soundboard";
 import { useLazyMount } from "@/composables/useLazyMount";
+
+// Look up brings the fight store and its rules with it, so it loads when first asked for.
+const LookupPanel = defineAsyncComponent(() => import("@/components/lookup/LookupPanel.vue"));
 
 // Async, and it must stay async: the dialog's closure (the sound forms, the generation composables) would
 // otherwise ride in the entry chunk, which no cold page load can use. It mounts on its first open and then
@@ -209,6 +212,16 @@ useHotkeys(
 );
 // Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
 const lookup = useLookupUiStore();
+const dockOpen = useSideDockOpen();
+// Kept once mounted, so what was typed survives the dock being shut.
+const lookupWanted = ref(false);
+watch(
+  () => dockOpen.value || lookup.open,
+  (wanted) => {
+    if (wanted) lookupWanted.value = true;
+  },
+  { immediate: true },
+);
 const canLookUp = useCanLookUp();
 useHotkeys(
   [{ combo: "mod+k", description: "Look up anything", allowInTextEntry: true, handler: () => lookup.openPanel() }],

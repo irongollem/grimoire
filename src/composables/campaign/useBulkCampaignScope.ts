@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type UseMutationReturnType } from "@tansta
 import { supabase } from "@/lib/supabase";
 import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { chunkArray } from "@/lib/utils";
-import { JOIN_TABLES_REQUIRING_CAMPAIGN, type CopyJoinTable } from "@/lib/campaign/copyToCampaign";
+import { JOIN_TABLES_REQUIRING_CAMPAIGN, type CopyJoinTable } from "@/lib/campaign/joinTables";
 
 /**
  * Bulk re-scoping to the active campaign or to "every campaign" (#875) — the
@@ -43,7 +43,7 @@ import { JOIN_TABLES_REQUIRING_CAMPAIGN, type CopyJoinTable } from "@/lib/campai
  * `bulkScopeAllowsGeneral` is false for both tables.
  *
  * `npc_inventory` has a **NOT NULL** `campaign_id` too — see
- * `JOIN_TABLES_REQUIRING_CAMPAIGN` in `copyToCampaign.ts`, imported rather than
+ * `JOIN_TABLES_REQUIRING_CAMPAIGN` in `lib/campaign/joinTables.ts`, imported rather than
  * re-declared here so the fact has one source. That is the reasoning
  * `bulkScopeAllowsGeneral` below turns into a prop the UI can act on: a general
  * ("every campaign") move of an NPC or faction cannot carry those rows, because

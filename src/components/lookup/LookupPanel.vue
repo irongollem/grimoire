@@ -28,7 +28,7 @@
  * Look up (#1437), mounted by the layout beside the side dock. It keeps what is typed while the dock is shut (a
  * transient search, so not a store), places the surface, and carries out the actions found in it.
  */
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useModalStack } from "@/components/common/overlays/modalStack";
 import SessionStartDialog from "@/components/layout/SessionStartDialog.vue";
@@ -66,6 +66,10 @@ watch(
     surface.value?.focus();
   },
 );
+// The panel loads on first use, so the request that opened it came before it existed.
+onMounted(() => {
+  if (lookup.focusRequest) surface.value?.focus();
+});
 
 const { pending, startSession, endSession } = useSessionActions();
 const { confirm } = useConfirm();
