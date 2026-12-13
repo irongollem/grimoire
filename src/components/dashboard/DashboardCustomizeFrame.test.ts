@@ -323,7 +323,7 @@ describe("customizing — configurable widgets", () => {
 describe("customizing — self-hiding widgets", () => {
   // This is the case the whole placeholder exists for: without it, a DM who
   // opens Customize mode while no encounter is running sees nothing where
-  // LiveEncounterBanner/RecentNpcsWidget/PinnedNotesWidget sit and has no way
+  // InitiativeMiniWidget/RecentNpcsWidget/PinnedNotesWidget sit and has no way
   // to grab or resize them.
   // Awaited because emptiness is measured from the rendered DOM after mount,
   // not guessed from the slot's vnodes — see the component for why vnodes

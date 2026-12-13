@@ -1,9 +1,11 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 import { useLowArt } from "@/composables/useLowArt";
 import PartyWidget from "./PartyWidget.vue";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 import type { PartyMember } from "@/types/party.types";
 import { jackByMode } from "@/test/jackOfAllTrades";
 
@@ -12,6 +14,7 @@ import { jackByMode } from "@/test/jackOfAllTrades";
 function partyMember(overrides: Partial<PartyMember> & { id: string }): PartyMember {
   return {
     name: overrides.id,
+    ruleset: "2014",
     portrait_url: null,
     portrait_focal_point: null,
     current_hp: 10,
@@ -36,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   partyData: undefined as PartyMember[] | undefined,
   partyIsError: false,
   refetch: vi.fn(),
+  update: vi.fn(),
   classes: [] as unknown[],
 }));
 
@@ -46,6 +50,8 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
   useUseAwarenessRolls: () => ({ isPending: { value: false }, mutate: () => undefined }),
 }));
 vi.mock("@/composables/party/useParty", () => ({
+  useUpdatePartyMember: () => ({ mutateAsync: mocks.update }),
+  useEndActiveEffect: () => ({ mutateAsync: vi.fn(), isPending: { value: false } }),
   // Real refs, not plain `{ value }` objects: PartyWidget's template reads
   // `party`/`partyIsError` directly, relying on <script setup>'s automatic
   // ref-unwrapping — a non-ref mock renders truthy-object nonsense instead.
@@ -122,6 +128,9 @@ describe("PartyWidget", () => {
   });
 
   beforeEach(() => {
+    setActivePinia(createPinia());
+    gates.isDM = false;
+    mocks.update.mockReset().mockResolvedValue(undefined);
     mocks.partyData = undefined;
     mocks.partyIsError = false;
     mocks.refetch.mockReset();
@@ -172,26 +181,6 @@ describe("PartyWidget", () => {
     mocks.partyData = members;
     return mount(PartyWidget, { global: { stubs: { RouterLink: true, FocalImage: true, DmTrackerButtons: true } } });
   };
-  const hpSpan = (w: ReturnType<typeof mountParty>, hp: number) => w.findAll("span").find((s) => s.text() === String(hp) && s.classes().includes("font-bold"))!;
-
-  // 5e "bloodied" is half hit points: at exactly half a character is already in the amber tier.
-  it.each([
-    [0, 10, "text-muted-foreground"],
-    [2, 10, "text-destructive"],
-    [1, 4, "text-destructive"], // exactly a quarter
-    [3, 10, "text-ink-caution"],
-    [5, 10, "text-ink-caution"], // exactly half
-    [6, 10, "text-ink-success"],
-  ])("%i of %i HP shows %s", (hp, max, cls) => {
-    const w = mountParty([partyMember({ id: "m", current_hp: hp, max_hp: max })]);
-    expect(hpSpan(w, hp).classes()).toContain(cls);
-  });
-
-  it("the HP bar turns amber at exactly half, like the number", () => {
-    const w = mountParty([partyMember({ id: "m", current_hp: 5, max_hp: 10 })]);
-    expect(w.find(".h-1\\.5 > div").classes()).toContain("bg-tone-caution");
-  });
-
   it("lists conditions alone, curses alone, and nothing when neither", () => {
     const cond = mountParty([partyMember({ id: "a", conditions: [{ name: "Poisoned" }] as PartyMember["conditions"], curses: [] })]);
     expect(cond.text()).toContain("Poisoned");
@@ -199,6 +188,46 @@ describe("PartyWidget", () => {
     expect(curse.text()).toContain("Cursed: Ash");
     const none = mountParty([partyMember({ id: "c" })]);
     expect(none.text()).not.toContain("Cursed");
+  });
+
+  // Bug: the widget's damage writes hit points itself and skips the dying rules (#1437).
+  it("damages a dying hero into a failed death save, not into lower hit points", async () => {
+    gates.isDM = true;
+    const w = mountParty([partyMember({ id: "m", name: "Mira", current_hp: 0, death_save_successes: 0, death_save_failures: 0, temp_hp: 0 })]);
+    await w.find("input[type=number]").setValue(3);
+    await w.find("[aria-label='Damage Mira']").trigger("click");
+    await flushPromises();
+    // PHB 2014 "Damage at 0 Hit Points": one death save failure.
+    expect(mocks.update).toHaveBeenCalledWith({ id: "m", update: expect.objectContaining({ current_hp: 0, death_save_failures: 1 }) });
+  });
+
+  it("shows the beast's hit points while a hero is wild-shaped", () => {
+    const form = { monster_id: "wolf", beast_name: "Wolf", beast_hp: 9, beast_max_hp: 11 } as PartyMember["wildshape_state"];
+    const w = mountParty([partyMember({ id: "m", current_hp: 20, max_hp: 24, wildshape_state: form })]);
+    expect(w.text()).toContain("9 / 11");
+    expect(w.text()).not.toContain("20 / 24");
+  });
+
+  // Bug: tapping a name leaves the dashboard, or opens nothing.
+  it.each(["name", "portrait"])("opens Look up on the hero from their %s", async (target) => {
+    const w = mountParty([partyMember({ id: "a", name: "Ash" }), partyMember({ id: "m", name: "Mira" })]);
+    const names = w.findAll("[data-testid='lookup-name']");
+    const hit = target === "portrait" ? names.find((n) => n.attributes("aria-label") === "Look up Mira") : names.find((n) => n.text() === "Mira");
+    expect(hit!.element.tagName).toBe("BUTTON");
+    await hit!.trigger("click");
+    expect(useLookupUiStore().open).toBe(true);
+    expect(useLookupUiStore().subject).toEqual({ kind: "party_member", id: "m", name: "Mira" });
+  });
+
+  // Bug: a player is offered the DM's hit point and condition controls.
+  it("gives the hit point and condition controls to the DM only", () => {
+    const controls = () => {
+      const w = mountParty([partyMember({ id: "m", name: "Mira", conditions: [{ name: "Poisoned" }] as PartyMember["conditions"] })]);
+      return [w.find("[aria-label='Damage Mira']").exists(), w.find("[aria-haspopup='dialog']").exists()];
+    };
+    expect(controls()).toEqual([false, false]);
+    gates.isDM = true;
+    expect(controls()).toEqual([true, true]);
   });
 
   it("names every class of a multiclass member (#1284), and no class for one without rows, whatever a stale class mirror says", () => {

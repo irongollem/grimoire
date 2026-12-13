@@ -256,9 +256,16 @@ describe("mergeDashboardLayout: the Level up widget", () => {
     return saved;
   };
 
-  it.each(["prep", "session"] as const)("adds it to a %s layout that knew every earlier widget, exactly once", (surface) => {
-    const merged = mergeDashboardLayout(knewEverythingEarlier(surface), surface);
+  it("adds it to a prep layout that knew every earlier widget, exactly once", () => {
+    const merged = mergeDashboardLayout(knewEverythingEarlier("prep"), "prep");
     expect(merged.widgets.filter((entry) => entry.id === "level-up")).toHaveLength(1);
+    expect(merged.newWidgetIds).toEqual(["level-up"]);
+  });
+
+  // #1437: at the table Level up only goes on the shelf.
+  it("announces it on a session layout without putting it on the board", () => {
+    const merged = mergeDashboardLayout(knewEverythingEarlier("session"), "session");
+    expect(merged.widgets.some((entry) => entry.id === "level-up")).toBe(false);
     expect(merged.newWidgetIds).toEqual(["level-up"]);
   });
 

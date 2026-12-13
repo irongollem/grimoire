@@ -50,9 +50,15 @@ Click **Reset to default** (next to the widget picker, while customizing). Your 
 
 ## What's on the board by default
 
-**Prep** ships with: **Needs prep**, **Quests**, **Next session**, **Unidentified**, **Party**, **Pinned notes**, **Campaign stats**.
+**Prep** ships with: **Needs prep**, **Quests**, **Next session**, **Unidentified**, **Party**, **Level up**, **Pinned notes**, **Campaign stats**.
 
-**At the table** ships with: **Live encounter**, **Party**, **Quests**, **Session**, **Unidentified**, **Recent NPCs**, **Pinned notes**, **Campaign stats**. Live encounter, Recent NPCs and Pinned notes show nothing until there is something to show.
+**At the table** ships with: **Live encounter**, **Initiative**, **Party**, **Quests**, **Session**, **Unidentified**, **Recent NPCs**, **Pinned notes**, **Campaign stats**. Initiative, Recent NPCs and Pinned notes show nothing until there is something to show.
+
+## Using the board at the table
+
+- **Party:** change a hero's hit points on their card: type an amount, then press **−** (damage), **+** (heal) or **Temp** (temporary hit points). Damage follows the usual rules (temporary hit points first, a failed death save at 0), and a wild-shaped hero shows and loses the beast's hit points. Add, remove or step conditions and curses on the same card.
+- **Live encounter:** while a fight runs, it takes you back to it. With no fight running it lets you pick an encounter and press **Start fight** (**Resume** for one already under way).
+- **Names:** the name of a hero, monster, NPC or item in a widget opens a peek in Look up, so you stay on the board. Other names link to their page.
 
 ## The full widget catalog
 
@@ -64,10 +70,11 @@ Everything else lives on the shelf: add it from **Add a widget…** if you want 
 | Quests | Every quest, one row each, most urgent first |
 | Next session | Countdown to your table's next agreed session date |
 | Unidentified | Party loot still waiting to be identified |
-| Party | HP, AC, conditions and passive scores for the roster, with online presence dots |
+| Party | HP, temporary HP and conditions you can change in place, plus AC and passive scores, with online presence dots |
+| Level up | Give a character a level, or the whole party at once, and see who has earned one |
 | Recent NPCs *(self-hiding)* | Up to 10 NPCs you've visited recently, in visit order |
 | Pinned notes *(self-hiding)* | Your pinned campaign notes (up to 4) |
-| Live encounter *(self-hiding)* | A banner for whichever encounter is currently running combat |
+| Live encounter | The running fight and the way back to it, or a pick of encounters to start one |
 | Campaign stats | Row of campaign totals with links, no card chrome |
 | Session | The in-world game day and the party's current location |
 | DM screen card *(configurable)* | One reference table from the DM Screen, your choice |

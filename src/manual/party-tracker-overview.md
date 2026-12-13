@@ -25,6 +25,15 @@ Use the Party Tracker to keep an eye on your players' characters at the table: w
 
 Note: the tracker sorts by rolled initiative once **every** member has one recorded; until then it falls back to the order you've arranged. There's no roll-all-initiative control on this page. Roll initiative from the character sheet or the encounter runner, and it will be reflected here.
 
+## Cards and compact rows
+
+The Party page has two layouts, switched with the **List view** / **Grid view** buttons at the top right:
+
+- **Cards** show everything about a hero. This is what you get while preparing.
+- **Compact rows** show one line per hero, so the whole party fits on screen: hit points, **−** (damage), **+** (heal), **Temp**, AC, passive Perception (**PP**) and conditions. A hero at 0 HP shows their death saves under the row. This is what you get while a session runs.
+
+Each choice is remembered on its own: changing the layout during a session leaves your preparation layout as it was. Companions, the shared journal, inspiration and location are shown on the cards.
+
 ## Tracking HP and conditions
 
 Hit points are measured against the maximum the rules give: the hit dice number plus what the character's features and gear add, halved while a 2014 character has Exhaustion level 4 or more. Hover the maximum to see where it comes from. A **Heal** and a long rest stop at it, and the hit points shown never pass it.
