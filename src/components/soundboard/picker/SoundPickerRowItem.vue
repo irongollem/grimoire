@@ -11,9 +11,9 @@
         v-if="listenable && !blockedReason"
         variant="outline"
         size="sm"
-        :icon="playing ? IconStop : IconPlay"
-        :label="playing ? 'Stop' : 'Listen'"
-        :loading="loading"
+        :icon="playing || loading ? IconStop : IconPlay"
+        :label="loading ? 'Loading…' : playing ? 'Stop' : 'Listen'"
+        :aria-label="loading ? `Cancel listening to ${title}` : playing ? `Stop ${title}` : `Listen to ${title}`"
         data-testid="sound-picker-listen"
         @click="emit('listen')"
       />
@@ -21,6 +21,7 @@
         :variant="current ? 'ghost' : 'primary'"
         size="sm"
         :label="current ? 'In use' : 'Use this'"
+        :aria-label="current ? `${title}, in use` : `Use ${title}`"
         :disabled="current"
         data-testid="sound-picker-use"
         @click="emit('pick')"
@@ -30,7 +31,11 @@
 </template>
 
 <script setup lang="ts">
-/** One choice in a sound picker: what it is, a way to hear it, and a way to take it. */
+/**
+ * One choice in a sound picker: what it is, a way to hear it, and a way to take it.
+ * While a listen loads the button stays live (not `loading`, which makes a button inert)
+ * so a second press cancels a slow load.
+ */
 import type { Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconPlay, IconStop } from "@/lib/icons";

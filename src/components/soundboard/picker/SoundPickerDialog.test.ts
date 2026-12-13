@@ -74,4 +74,9 @@ describe("SoundPickerDialog", () => {
     expect(wrapper.find('[data-testid="sound-picker-listen"]').exists()).toBe(false);
     expect(wrapper.text()).toContain("Spotify tracks play from the deck");
   });
+
+  // Bug: the dialog opens with the panel focused, so a keyboard user must tab to the search box.
+  it("marks the search box to take focus when the dialog opens", () => {
+    expect(mountDialog([row("a")]).find("input[type=search]").attributes("autofocus")).toBeDefined();
+  });
 });

@@ -60,7 +60,7 @@ const { modelValue, slot, placeholder, blankTitle, blankDetail, title } = define
   blankDetail: string;
   title: string;
 }>();
-const emit = defineEmits<{ "update:modelValue": [value: string | null]; open: [] }>();
+const emit = defineEmits<{ "update:modelValue": [value: string | null] }>();
 
 const playlists = usePlaylists();
 const sounds = useSounds();
@@ -82,6 +82,5 @@ const caption = computed(() => {
 
 function openPicker(): void {
   open.value = true;
-  emit("open");
 }
 </script>

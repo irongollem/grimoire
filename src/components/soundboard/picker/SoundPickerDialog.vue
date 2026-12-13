@@ -9,6 +9,7 @@
         v-model="search"
         type="search"
         size="sm"
+        autofocus
         maxlength="60"
         :placeholder="searchPlaceholder"
         :aria-label="searchPlaceholder"

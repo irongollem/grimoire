@@ -68,9 +68,11 @@ describe("ThemePickerDialog", () => {
   it("emits the label as spelled, and null for the blank choice", async () => {
     const wrapper = mountPicker();
     await use(wrapper, "sound-picker-row-dungeon");
-    await use(mountPicker("ambient", "Dungeon"), "theme-blank");
+    const blank = mountPicker("ambient", "Dungeon");
+    await use(blank, "theme-blank");
     expect(wrapper.emitted("update:modelValue")).toEqual([["Dungeon"]]);
     expect(wrapper.emitted("close")).toHaveLength(1);
+    expect(blank.emitted("update:modelValue")).toEqual([[null]]);
   });
 
   // Bug: the same label is added a second time in another case, or "silence" as a plain label.
@@ -86,6 +88,14 @@ describe("ThemePickerDialog", () => {
     await type(wrapper, " crypt ");
     await use(wrapper, "theme-new");
     expect(wrapper.emitted("update:modelValue")).toEqual([["crypt"]]);
+  });
+
+  // Bug: "dark  cave" is stored with two spaces and never matches the playlist tagged "dark cave" by eye.
+  it("collapses runs of spaces in a new label", async () => {
+    const wrapper = mountPicker();
+    await type(wrapper, "dark   cave");
+    await use(wrapper, "theme-new");
+    expect(wrapper.emitted("update:modelValue")).toEqual([["dark cave"]]);
   });
 
   // Bug: a saved label with nothing behind it vanishes from the picker, or an answered one is called unused.

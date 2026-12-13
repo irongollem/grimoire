@@ -105,7 +105,7 @@ const unmatched = computed(() =>
   known.value && modelValue !== null && !silent.value && !hasOption(modelValue) ? modelValue : null,
 );
 const newLabel = computed(() => {
-  const typed = search.value.trim();
+  const typed = search.value.trim().replace(/\s+/g, " ");
   if (!known.value || typed === "" || isSilenceTheme(typed) || hasOption(typed)) return null;
   return typed;
 });
