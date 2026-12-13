@@ -55,12 +55,14 @@ export function useIsTouch() {
 }
 
 /**
- * The bar-vs-sidebar nav rule (issue #575): the bottom bar serves touch-first
- * devices (primary pointer coarse) and any window below md; the sidebar
- * serves everything else. CSS mirror: the `barnav:` / `sidenav:` custom
- * variants in assets/main.css — keep the two in sync.
+ * The bar-vs-sidebar nav rule (issue #575): the sidebar serves a window at md
+ * or wider on a device with a fine pointer anywhere (mouse or trackpad); the
+ * bottom bar serves everything else. `any-pointer`, not `pointer`: a
+ * touchscreen laptop may report its primary pointer as coarse, and was locked
+ * into the bar at full width. Why, at length: the `barnav:` / `sidenav:`
+ * custom variants in assets/theme.css, which the test holds equal to this.
  */
-export const BAR_NAV_QUERY = "(pointer: coarse) or (width < 48rem)";
+export const BAR_NAV_QUERY = "not ((any-pointer: fine) and (width >= 48rem))";
 
 /** Reactive: true while the bottom bar (not the sidebar) is the app's nav chrome. */
 export function useIsBarNav() {

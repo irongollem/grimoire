@@ -7,20 +7,26 @@
 ───────────────────────────────────────────────────────────────────────────── */
 @custom-variant dark (&:is(.dark *));
 
-/* Nav-surface variants (issue #575). The bottom bar serves touch-first
-   devices — primary pointer coarse: phones, tablets, a Surface with the
-   keyboard detached — plus any window too narrow for the sidebar; the
-   sidebar serves everything else. Pointer type, not width, is what tells an
-   iPad Pro in landscape (1366px) apart from a same-width laptop, and it
-   re-evaluates live when a convertible's keyboard detaches.
-   JS mirror: useIsBarNav() in composables/useBreakpoint.ts — keep in sync. */
+/* Nav-surface variants (issue #575). The sidebar serves any window at md or
+   wider on a device with a fine pointer anywhere (a mouse or a trackpad);
+   the bottom bar serves everything else: phones, tablets with no trackpad, a
+   Surface with the keyboard detached, and any window too narrow for the
+   sidebar. The test is `any-pointer`, not the primary `pointer`: a
+   touchscreen laptop can report its primary pointer as coarse, which locked
+   a client's laptop into the bottom bar at full width, with the areas only
+   the sidebar lists out of reach (14 Dec 2026). Its trackpad is still a fine
+   pointer, so it gets the sidebar, while an iPad Pro in landscape (1366px,
+   no trackpad) keeps the bar. It re-evaluates live when a convertible's
+   keyboard detaches.
+   JS mirror: BAR_NAV_QUERY in composables/useBreakpoint.ts, held equal by
+   its test. */
 @custom-variant barnav {
-  @media (pointer: coarse) or (width < 48rem) {
+  @media not ((any-pointer: fine) and (width >= 48rem)) {
     @slot;
   }
 }
 @custom-variant sidenav {
-  @media not ((pointer: coarse) or (width < 48rem)) {
+  @media (any-pointer: fine) and (width >= 48rem) {
     @slot;
   }
 }
