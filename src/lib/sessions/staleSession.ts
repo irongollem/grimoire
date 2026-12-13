@@ -2,7 +2,7 @@
  * How long a session may run before the app says so. A session forgotten overnight buries the next week's session:
  * the new evening cannot start while the old one is open, and every reveal in between posts to players' chat.
  * Eight hours is past a long evening and well short of "the DM closed the laptop on Thursday". The one place the
- * number lives: the live chip, the dashboard widget and the app-load prompt all ask `isStaleSession`.
+ * number lives: the live chip and the dashboard widget both ask `isStaleSession`.
  */
 export const STALE_SESSION_HOURS = 8;
 

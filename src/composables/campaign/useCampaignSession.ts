@@ -5,7 +5,6 @@ import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroadcast";
-import { isStaleSession, STALE_SESSION_HOURS } from "@/lib/sessions/staleSession";
 import { SESSION_LEARNED_KEY } from "@/lib/sessions/learned";
 import type { CampaignSession, PlayerSessionState } from "@/types/session.types";
 
@@ -27,9 +26,6 @@ let stopWatcher: (() => void) | null = null;
 const session = ref<CampaignSession | null>(null);
 const loaded = ref(false);
 const pending = ref(false);
-
-// The threshold lives in lib/sessions/staleSession.ts, with the reason for it.
-export { STALE_SESSION_HOURS };
 
 /** Running means started and not yet ended. */
 function isOpen(row: CampaignSession | null): boolean {
@@ -239,22 +235,6 @@ export async function ensureCampaignSession(
   // the same way it would have from the chrome control.
   void announceSessionStart(campaignId);
   return { id: row.id, started: true };
-}
-
-/**
- * Whether a running session has been running longer than anyone plays.
- *
- * Deliberately a pure function of the row and a clock rather than a timer: the
- * question is only ever asked on load and when the rail re-renders, and a
- * `setInterval` that fires at 3am to ask "still playing?" is worse than not
- * asking at all.
- */
-export function isSessionStale(
-  row: CampaignSession | null,
-  now: number = Date.now(),
-): boolean {
-  if (!row || !isOpen(row) || !row.started_at) return false;
-  return isStaleSession(row.started_at, now);
 }
 
 /**

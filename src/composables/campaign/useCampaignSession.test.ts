@@ -29,9 +29,7 @@ import {
   dropLoggedSession,
   ensureCampaignSession,
   formatSessionElapsed,
-  isSessionStale,
   refetchCampaignSession,
-  STALE_SESSION_HOURS,
   useCampaignSession,
 } from "./useCampaignSession";
 import type { CampaignSession } from "@/types/session.types";
@@ -95,45 +93,6 @@ describe("formatSessionElapsed", () => {
   it("has nothing to say without a start", () => {
     expect(formatSessionElapsed(null)).toBe("");
     expect(formatSessionElapsed("not a date")).toBe("");
-  });
-});
-
-describe("isSessionStale", () => {
-  const started = "2026-08-22T19:00:00.000Z";
-
-  it("leaves a long evening alone", () => {
-    expect(isSessionStale(row({ started_at: started }), AT("2026-08-23T00:30:00.000Z"))).toBe(false);
-  });
-
-  // The failure this exists for: a DM closed the laptop on Thursday and every
-  // NPC they reveal while prepping on Sunday announces itself to players who
-  // are not at the table.
-  it("flags a session nobody ended", () => {
-    expect(isSessionStale(row({ started_at: started }), AT("2026-08-25T14:00:00.000Z"))).toBe(true);
-  });
-
-  it("turns over exactly at the threshold", () => {
-    const boundary = AT(started) + STALE_SESSION_HOURS * 60 * 60 * 1000;
-    expect(isSessionStale(row({ started_at: started }), boundary)).toBe(false);
-    expect(isSessionStale(row({ started_at: started }), boundary + 1)).toBe(true);
-  });
-
-  // Only a *running* session can be stale. An ended one keeps its started_at so
-  // it still describes a span, and reading that as staleness would prompt the
-  // DM about a session they already closed.
-  it("ignores a session that has ended", () => {
-    expect(
-      isSessionStale(
-        row({ started_at: started, ended_at: "2026-08-22T23:00:00.000Z" }),
-        AT("2026-08-25T14:00:00.000Z"),
-      ),
-    ).toBe(false);
-  });
-
-  it("treats an absent or unparseable start as not stale", () => {
-    expect(isSessionStale(null)).toBe(false);
-    expect(isSessionStale(row({ started_at: null }))).toBe(false);
-    expect(isSessionStale(row({ started_at: "whenever" }))).toBe(false);
   });
 });
 
