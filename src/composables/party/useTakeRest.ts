@@ -4,6 +4,7 @@ import { HP_MAX_UNKNOWN, useMemberHpMax } from "@/composables/party/useHpMax";
 import { useTakeSpellcastingRest, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { parseItemsRecharged, type ItemRecharged } from "@/rules/items/itemRules";
+import { withoutCondition } from "@/rules/conditions";
 import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
 import { wildShapeRulesFor } from "@/rules/wildshape";
 import { useCampaignStore } from "@/stores/campaign";
@@ -90,6 +91,12 @@ export function useTakeRest(sheet?: () => PartyMember) {
       // How much a short rest gives back depends only on the character's own edition.
       const update = restSheetUpdate(member, rest, wildShapeRulesFor(null, [], member.ruleset));
       const current_hp = await healedHp(member, update, used.healing);
+      // Healing from 0 wakes a hero, as it does everywhere else: the dying saves and Unconscious go with it.
+      if (current_hp !== null && current_hp > 0 && member.current_hp <= 0) {
+        update.death_save_successes = 0;
+        update.death_save_failures = 0;
+        update.conditions = withoutCondition(update.conditions ?? member.conditions, "Unconscious");
+      }
       await updateMember({ id: member.id, update: current_hp === null ? update : { ...update, current_hp } });
     } catch (error) {
       return { status: "sheet-not-saved", recharged, error };

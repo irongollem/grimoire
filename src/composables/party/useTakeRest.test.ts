@@ -66,6 +66,12 @@ describe("useTakeRest", () => {
     expect(row()).toMatchObject({ current_hp: 30 });
   });
 
+  // Bug caught: a downed hero resting back to full HP and staying Unconscious.
+  it("wakes a hero the rest heals from 0", async () => {
+    await seam().takeRest(hero({ current_hp: 0, conditions: [{ name: "Unconscious" }] as never }), "long");
+    expect(row()).toMatchObject({ current_hp: 30, conditions: [], death_save_failures: 0 });
+  });
+
   // Bug caught: a rest without dice healing in full under Slow Natural Healing, or on a short rest.
   it.each([["long", true], ["short", false]] as const)("heals nothing without dice on a %s rest (slow healing %s)", async (rest, slow) => {
     state.slow = slow;
