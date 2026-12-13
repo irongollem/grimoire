@@ -7,6 +7,7 @@ const helpers = vi.hoisted(() => ({
   data: {
     npcs: [] as { id: string; name: string }[],
     playlists: [] as { id: string; name: string; playlist_type: string }[],
+    sounds: [] as { id: string; name: string; category: string }[],
     documents: [] as { id: string; title: string; campaign_id: string | null }[],
   },
   createAttachment: vi.fn(),
@@ -14,6 +15,7 @@ const helpers = vi.hoisted(() => ({
   setRequired: vi.fn(),
   createEncounter: vi.fn(),
   empty: () => ({ data: { value: [] } }),
+  list: (data: unknown[]) => ({ data: { value: data }, isLoading: { value: false }, isError: { value: false } }),
 }));
 
 vi.mock("@/composables/quests/useQuestFlow", () => ({
@@ -28,8 +30,8 @@ vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: { value: 
 vi.mock("@/composables/items/useItemIndex", () => ({ useItemIndex: helpers.empty }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: helpers.empty }));
 vi.mock("@/scriptorium/public/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: { value: helpers.data.documents } }) }));
-vi.mock("@/composables/soundboard/useSoundboardPlaylists", () => ({ usePlaylists: () => ({ data: { value: helpers.data.playlists } }) }));
-vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: helpers.empty }));
+vi.mock("@/composables/soundboard/useSoundboardPlaylists", () => ({ usePlaylists: () => helpers.list(helpers.data.playlists) }));
+vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => helpers.list(helpers.data.sounds) }));
 
 const beat = {
   id: "beat-1",
@@ -139,8 +141,16 @@ describe("QuestBeatAttachmentsPanel", () => {
   const fullMount = (attachments: QuestBeatAttachmentSummary[] = []) =>
     mount(QuestBeatAttachmentsPanel, {
       props: { beat, attachments },
-      global: { stubs: { EntityCombobox: true, QuestRunContainedTool: true, RouterLink: { template: "<a><slot /></a>" }, PaywallModal: true } },
+      global: { stubs: { EntityCombobox: true, SoundPickerDialog: true, QuestRunContainedTool: true, RouterLink: { template: "<a><slot /></a>" }, PaywallModal: true } },
     });
+  const picker = (w: ReturnType<typeof fullMount>) => w.findComponent({ name: "SoundPickerDialog" });
+  const rowKeys = (w: ReturnType<typeof fullMount>) => picker(w).props("rows").map((row: { key: string }) => row.key);
+  const field = (w: ReturnType<typeof fullMount>) => w.get('[data-testid="beat-audio-field"]');
+  const pickRow = async (w: ReturnType<typeof fullMount>, id: string) => {
+    await field(w).trigger("click");
+    picker(w).vm.$emit("pick", id);
+    await w.vm.$nextTick();
+  };
   const btn = (w: ReturnType<typeof fullMount>, label: string) => w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === label)!;
   const combo = (w: ReturnType<typeof fullMount>) => w.findComponent({ name: "EntityCombobox" });
 
@@ -151,6 +161,7 @@ describe("QuestBeatAttachmentsPanel", () => {
     helpers.createEncounter.mockReset().mockResolvedValue({ id: "enc-new" });
     helpers.data.npcs = [{ id: "npc-1", name: "Ser Vallis" }];
     helpers.data.playlists = [];
+    helpers.data.sounds = [];
     helpers.data.documents = [];
   });
 
@@ -192,16 +203,49 @@ describe("QuestBeatAttachmentsPanel", () => {
     expect(btn(wrapper, "Place").props("disabled")).toBe(true);
   });
 
-  it("offers ambient playlists as audio scenes and music playlists as playlists, never the other way round", async () => {
+  const audioLists = () => {
     helpers.data.playlists = [
       { id: "p-amb", name: "Cave drip", playlist_type: "ambient" },
       { id: "p-mus", name: "Tavern tunes", playlist_type: "music" },
     ];
+    helpers.data.sounds = [{ id: "s-1", name: "Door slam", category: "effects" }];
+  };
+
+  it("lists each audio kind's own rows: scenes, music playlists or sounds, never one another's", async () => {
+    audioLists();
     const wrapper = fullMount();
     await wrapper.get('[aria-label="Attachment type"]').setValue("audio_scene");
-    expect(combo(wrapper).props("options")).toEqual([{ id: "p-amb", name: "Cave drip" }]);
+    expect(rowKeys(wrapper)).toEqual(["p-amb"]);
     await wrapper.get('[aria-label="Attachment type"]').setValue("playlist");
-    expect(combo(wrapper).props("options")).toEqual([{ id: "p-mus", name: "Tavern tunes" }]);
+    expect(rowKeys(wrapper)).toEqual(["p-mus"]);
+    await wrapper.get('[aria-label="Attachment type"]').setValue("sound");
+    expect(rowKeys(wrapper)).toEqual(["s-1"]);
+  });
+
+  it("places a picked playlist by its id, naming it on the field and closing the list", async () => {
+    audioLists();
+    const wrapper = fullMount();
+    await wrapper.get('[aria-label="Attachment type"]').setValue("playlist");
+    expect(field(wrapper).text()).toBe("Find playlist…");
+    await field(wrapper).trigger("click");
+    expect(picker(wrapper).props("open")).toBe(true);
+    picker(wrapper).vm.$emit("pick", "p-mus");
+    await wrapper.vm.$nextTick();
+    expect(picker(wrapper).props("open")).toBe(false);
+    expect(field(wrapper).text()).toBe("Tavern tunes");
+    await btn(wrapper, "Place").trigger("click");
+    await flushPromises();
+    expect(helpers.createAttachment).toHaveBeenCalledWith(expect.objectContaining({ attachment_type: "playlist", ref_id: "p-mus" }));
+  });
+
+  it("changing the type drops a picked playlist, so it is never placed as a scene", async () => {
+    audioLists();
+    const wrapper = fullMount();
+    await wrapper.get('[aria-label="Attachment type"]').setValue("playlist");
+    await pickRow(wrapper, "p-mus");
+    await wrapper.get('[aria-label="Attachment type"]').setValue("audio_scene");
+    expect(field(wrapper).text()).toBe("Find scene…");
+    expect(btn(wrapper, "Place").props("disabled")).toBe(true);
   });
 
   it("offers handouts from this campaign and from no campaign, not another campaign's", async () => {

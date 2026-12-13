@@ -35,6 +35,10 @@ The name is the heading at the top of the page, and is required. The rest is in 
 - **LOCATION**: link to an Atlas location. This also decides which battle map the encounter can use: see [Encounter Map](#encounter-map-battle-map-fog-of-war).
 - A quest this encounter belongs to shows as a **Part of Quest** card and links straight to it, once you've linked the encounter from the quest side.
 
+### Battle music
+
+In the **Battle music** section, the field is what starting combat plays. The field opens a list of the labels on your music playlists and music sounds, each showing what it would play, with **Listen** (plays on your device only). You can also use a new label and tag something with it later, or choose **No battle music** to leave the audio as it is. See [Soundboard](#soundboard).
+
 ### Party Members and Companions
 
 The party shows as one line above the creatures. Click **Choose who joins** to tick which party members are in this fight; their companions appear below a **Companions** divider. A brand-new encounter starts with every current party member and every companion already ticked: uncheck anyone who isn't present rather than building the roster from scratch. Each ticked member or companion gets its own faction dropdown, defaulting to **Players**.

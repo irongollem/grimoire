@@ -47,6 +47,17 @@ A fight can start its own music, a quest beat can cue a sound, and the party arr
 
 Once you change or stop the music yourself, it is yours: when the fight ends, the deck leaves your choice alone. To pick which lane takes what, click a lane's name on the Soundboard page while the deck is editing, and set **Plays here by itself**.
 
+### Choosing what starts by itself
+
+A place and a fight's battle music do not name one track. They name a **theme label**, the same word you tag a scene, playlist or sound with. Choosing one opens a list of your labels, each showing which scenes, playlists or sounds it would play, so you can pick by ear:
+
+- **Listen** plays a choice on your device only. Nothing reaches the table, and what the deck is playing is left alone.
+- **A new label:** type a word that is not in the list yet and use it. Nothing plays for it until you tag something with it.
+- **On a place** (the **Ambient** field), the list holds only labels on ambient scenes and ambient sounds. It also offers **Silence**, to keep the place quiet on purpose, and **Use the place above**, to inherit from the nearest themed place it sits inside.
+- **On an encounter** (**Battle music**), the list holds only labels on music playlists and music sounds, plus **No battle music**.
+
+A quest beat places one particular sound, scene or playlist instead of a label. Its picker lists those by name, with the same **Listen**.
+
 A **pad** is one of three things:
 
 | Pad | What it plays |

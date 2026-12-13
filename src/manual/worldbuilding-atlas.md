@@ -49,7 +49,7 @@ Beside the name, each button does one job:
 3. Pick a **Parent Location**, or leave it top-level.
 4. Add a **Description** (rich text) and a **Player Summary**: a short plain-text line always shown to players who can see this place, even before you share the full description.
 5. Upload a **Sigil / Emblem** image if you like: it can be cropped with the focal-point control.
-6. Set **Tags**, an optional **Era** (from/to year, the place greys out or hides outside that in-world range), and an **Ambient** theme label (opening this location during a session asks the soundboard for a playlist tagged with that label; leave it blank to inherit from the nearest themed ancestor, or type "silence" to mute this place on purpose).
+6. Set **Tags**, an optional **Era** (from/to year, the place greys out or hides outside that in-world range), and an **Ambient** theme label. The field opens a list of the labels on your ambient scenes and sounds, each showing what it would play, with **Listen** (plays on your device only). Pick one, type a new one, choose **Use the place above** to inherit from the nearest themed place it sits inside, or **Silence** to keep this place quiet on purpose. Opening a place plays nothing: its ambience plays when you press **Play ambience**, and on its own while the party is there during a session.
 7. **Scope** the location to the active campaign or make it general (available in every campaign): the same toggle every homebrew entity uses.
 8. Click **Create**. From then on, **Details** saves itself as you type.
 
