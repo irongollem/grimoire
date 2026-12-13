@@ -1,5 +1,7 @@
 <template>
-  <AppModal :open="open" size="lg" @close="emit('close')">
+  <!-- A fixed height: the creature list opens and shuts in flow, and a panel that shrank with it would move Start fight
+       away from under the pointer before the click landed. -->
+  <AppModal :open="open" size="lg" panel-class="h-[85dvh]" @close="emit('close')">
     <ModalHeader title="Who's in this fight?" :subtitle="shown?.name" closeable @close="emit('close')" />
     <FightSetupBody v-if="shown" :key="shown.id" :encounter="shown" @done="emit('close')" />
     <p v-else-if="isError" class="p-5 text-body text-destructive" role="alert">Couldn't load this fight. Close and try again.</p>

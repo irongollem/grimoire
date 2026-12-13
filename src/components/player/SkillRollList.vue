@@ -19,19 +19,22 @@
       </div>
     </div>
   </div>
-  <div v-else class="grid grid-flow-col grid-cols-2 grid-rows-9 gap-x-2" data-skill-compact>
-    <SkillRollRow
-      v-for="skill in SKILLS"
-      :key="skill.key"
-      density="compact"
-      :label="skill.label"
-      :ability="skill.ability"
-      :bonus="answerFor(skill).modifier"
-      :badge="hintFor(skill).badge"
-      :reason="hintFor(skill).title"
-      :level="profLevel(skill.key)"
-      @roll="(mode) => rollSkill(skill, mode)"
-    />
+  <!-- One column where the card is too narrow for two names beside their bonuses (the Hearth with a fight open). -->
+  <div v-else class="@container">
+    <div class="grid grid-cols-1 gap-x-2 @[19rem]:grid-flow-col @[19rem]:grid-cols-2 @[19rem]:grid-rows-9" data-skill-compact>
+      <SkillRollRow
+        v-for="skill in SKILLS"
+        :key="skill.key"
+        density="compact"
+        :label="skill.label"
+        :ability="skill.ability"
+        :bonus="answerFor(skill).modifier"
+        :badge="hintFor(skill).badge"
+        :reason="hintFor(skill).title"
+        :level="profLevel(skill.key)"
+        @roll="(mode) => rollSkill(skill, mode)"
+      />
+    </div>
   </div>
 </template>
 

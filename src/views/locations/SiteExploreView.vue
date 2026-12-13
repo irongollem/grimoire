@@ -77,7 +77,7 @@
       >
         <!-- Walking into a room moves the party there. A room with a fight set up in it offers to start it. -->
         <div
-          v-if="offered"
+          v-if="offered && !setupFightId"
           data-slip
           data-testid="explore-encounter-slip"
           class="absolute left-1/2 top-3 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-md border border-border bg-popover px-4 py-2 shadow-lg"

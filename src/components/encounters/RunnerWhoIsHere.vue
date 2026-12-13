@@ -120,7 +120,8 @@ const rows = computed(() =>
       playerName:
         status === "no_player"
           ? null
-          : (seat?.accountName ?? party.value?.find((member) => member.id === hero.partyMemberId)?.player_name ?? null),
+          : // The name the Dungeon Master gave the player, as the runner's rows say it; the account's where there is none.
+          (party.value?.find((member) => member.id === hero.partyMemberId)?.player_name || seat?.accountName || null),
     };
   }),
 );
