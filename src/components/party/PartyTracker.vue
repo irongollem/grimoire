@@ -9,6 +9,8 @@
       <AppButton class="mt-2" label="Retry" size="sm" variant="destructive" @click="refetch()" />
     </div>
 
+    <ListSkeleton v-else-if="!party && layout === 'rows'" variant="stack" :count="6" />
+
     <div v-else-if="!party" role="status" class="flex flex-col gap-3">
       <span class="sr-only">Loading…</span>
       <div
@@ -38,17 +40,12 @@
     >
       <template #icon><IconNavParty class="h-16 w-16" /></template>
       <template #action>
-        <RouterLink
-          to="/party/new"
-          class="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-heading-sm font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
-        >
-          Add first hero
-        </RouterLink>
+        <AppButton to="/party/new" variant="primary" size="lg" label="Add first hero" />
       </template>
     </EmptyState>
 
-    <!-- Party cards -->
-    <div v-else class="flex flex-col gap-3">
+    <!-- The roster: compact rows or full cards -->
+    <div v-else class="flex flex-col" :class="layout === 'rows' ? 'gap-2' : 'gap-3'">
       <!-- DM XP award control (only when the campaign uses XP levelling) -->
       <PartyXpAward v-if="xpLevellingEnabled" :party="party ?? []" />
       <!-- DM awareness rolls (only when the rule is on): use every character's waiting roll at once -->
@@ -56,32 +53,33 @@
         <UseAllAwarenessButton />
       </div>
 
-      <PartyTrackerRow
-        v-for="member in sortedMembers"
-        :key="member.id"
-        :member="member"
-        :location-name-map="locationNameMap"
-        :species-name="speciesNameOf(member)"
-        :class-label="memberClassLabel(member.id)"
-        :level-display="member.level"
-        :companions="companionsFor(member.id)"
-        :dm-shared-journal="dmSharedEntriesFor(member.id)"
-        :dm-player-name="dmPlayerNameFor(member.id)"
-        :caretaker-name="caretakerNameOf(member.id)"
-        @open-companion-form="handleOpenCompanionForm"
-        @delete-companion="deleteCompanion"
-      />
+      <template v-if="layout === 'rows'">
+        <PartyCompactRow v-for="member in sortedMembers" :key="member.id" :member="member" />
+      </template>
+      <template v-else>
+        <PartyTrackerRow
+          v-for="member in sortedMembers"
+          :key="member.id"
+          :member="member"
+          :location-name-map="locationNameMap"
+          :species-name="speciesNameOf(member)"
+          :class-label="memberClassLabel(member.id)"
+          :level-display="member.level"
+          :companions="companionsFor(member.id)"
+          :dm-shared-journal="dmSharedEntriesFor(member.id)"
+          :dm-player-name="dmPlayerNameFor(member.id)"
+          :caretaker-name="caretakerNameOf(member.id)"
+          @open-companion-form="openCompanionForm"
+          @delete-companion="deleteCompanion"
+        />
+      </template>
     </div>
 
     <!-- Unowned companions section -->
     <div v-if="unownedCompanions.length" class="mt-4 rounded-lg border border-border bg-card overflow-hidden">
       <div class="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/20">
         <span class="text-label-lg font-semibold text-muted-foreground">Unassigned Companions</span>
-        <button
-          type="button"
-          class="text-label text-primary hover:opacity-80 transition-opacity"
-          @click="openCompanionForm(null)"
-        >+ Add</button>
+        <AppButton variant="link" size="inline-xs" label="+ Add" @click="openCompanionForm(null)" />
       </div>
       <div class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
         <CompanionCard
@@ -103,6 +101,7 @@
       v-if="companionFormOpen"
       :companion="editingCompanion ?? undefined"
       :party-members="party ?? []"
+      :default-owner-id="companionOwnerId"
       @saved="companionFormOpen = false"
       @cancel="companionFormOpen = false"
     />
@@ -130,6 +129,9 @@ import { IconNavParty } from "@/lib/icons";
 import CompanionCard from "./CompanionCard.vue";
 import CompanionForm from "./CompanionForm.vue";
 import PartyTrackerRow from "./PartyTrackerRow.vue";
+import PartyCompactRow from "./PartyCompactRow.vue";
+import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
+import type { ListLayout } from "@/composables/useListLayout";
 import PartyPacks from "./PartyPacks.vue";
 import { useAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import UseAllAwarenessButton from "./UseAllAwarenessButton.vue";
@@ -137,6 +139,8 @@ import PartyXpAward from "./PartyXpAward.vue";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import type { Companion } from "@/types/companion.types";
+// "rows" is the compact one-line-per-hero view, "grid" the full cards.
+const { layout = "grid" } = defineProps<{ layout?: ListLayout }>();
 const { data: party, isError, refetch } = useActiveParty();
 // Who is playing a character handed over for the session (#1059).
 const { caretakerNameOf } = useSpeaker();
@@ -209,6 +213,7 @@ const { mutateAsync: deleteComp } = useDeleteCompanion();
 
 const companionFormOpen = ref(false);
 const editingCompanion = ref<Companion | null>(null);
+const companionOwnerId = ref<string | null>(null);
 
 function companionsFor(memberId: string): Companion[] {
   return (companions.value ?? []).filter((c) => c.owner_party_member_id === memberId);
@@ -239,16 +244,10 @@ function companionSourceLink(c: Companion): string {
   return "";
 }
 
-function openCompanionForm(companion: Companion | null, ownerMemberId?: string) {
+function openCompanionForm(companion: Companion | null, ownerId?: string) {
   editingCompanion.value = companion;
+  companionOwnerId.value = ownerId ?? null;
   companionFormOpen.value = true;
-  void ownerMemberId;
-}
-
-function handleOpenCompanionForm({ companion, ownerId }: { companion: Companion | null; ownerId?: string }) {
-  editingCompanion.value = companion;
-  companionFormOpen.value = true;
-  void ownerId;
 }
 
 async function deleteCompanion(companion: Companion) {

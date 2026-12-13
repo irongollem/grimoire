@@ -31,6 +31,7 @@
         @click="tracker?.openCompanionForm(null)"
       />
       <ListCreateButton to="/party/new" label="Add Hero" mobile-label="Hero" />
+      <ListLayoutToggle v-model="layout" />
     </template>
 
     <!-- What is waiting on the DM before a character can play (#943). Renders nothing when empty. -->
@@ -39,7 +40,7 @@
     <!-- What a character does not know that the rest of the party does (#1292 6e). The DM's alone; renders nothing when empty. -->
     <NewcomerGapsNotice v-if="auth.isDM" class="mb-6" />
 
-    <PartyTracker ref="tracker" />
+    <PartyTracker ref="tracker" :layout="layout" />
 
     <!-- The DM's level-up tool (#1298): the same one the dashboard widget holds. -->
     <LevelGrantDialog v-if="auth.isDM" :open="levelGrantOpen" @close="levelGrantOpen = false" />
@@ -127,6 +128,9 @@ import { useLowArt } from "@/composables/useLowArt";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
+import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
+import { useListLayout } from "@/composables/useListLayout";
+import { useAppUiStore } from "@/stores/ui/app";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CharacterApprovalQueue from "@/components/campaign/CharacterApprovalQueue.vue";
@@ -146,6 +150,18 @@ const campaignStore = useCampaignStore();
 const auth = useAuthStore();
 const xpLevellingEnabled = useIsRuleEnabled("xp_levelling");
 const { lowArt } = useLowArt();
+
+// Two remembered choices: full cards to prepare, one row per hero while a session runs. Starting a session
+// never overwrites what the DM chose for prep.
+const ui = useAppUiStore();
+const prepLayout = useListLayout("party", "grid");
+const sessionLayout = useListLayout("party-session", "rows");
+const layout = computed({
+  get: () => (ui.sessionRunning ? sessionLayout.value : prepLayout.value),
+  set: (value) => {
+    (ui.sessionRunning ? sessionLayout : prepLayout).value = value;
+  },
+});
 const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 
 const tracker     = ref<InstanceType<typeof PartyTracker> | null>(null);

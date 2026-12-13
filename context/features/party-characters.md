@@ -17,7 +17,14 @@ All party data is stored in the `party_members` Supabase table, scoped to the ac
 
 **Route:** `/party` — `PartyView.vue` + `PartyTracker.vue`
 
-The Party Tracker is the DM's primary combat dashboard. It lists every party member as a card sorted by initiative (when all members have rolled) or by manual `sort_order`.
+The Party Tracker is the DM's primary combat dashboard. It lists every party member sorted by initiative (when all members have rolled) or by manual `sort_order`, in one of two layouts (`PartyTracker`'s `layout` prop, #1437):
+
+- **Cards** (`PartyTrackerRow`), the default for prep: portrait, location, journal, every passive score, saves, conditions and companions.
+- **Compact rows** (`PartyCompactRow`), the default while a session runs: one row per hero with HP, its −/+ and Temp controls, AC, passive Perception (with the awareness button when that rule is on), conditions, and death saves under the row at 0 HP. A phone wraps a hero to two lines. Companions, journal, inspiration and location are on the cards only; unassigned companions, XP and packs show under both.
+
+`PartyView` keeps two remembered choices (`useListLayout("party", "grid")` for prep, `useListLayout("party-session", "rows")` while `sessionRunning`), so starting a session never overwrites the prep choice.
+
+Hit points are shared by both layouts and meant for reuse: `useHeroHp(member)` (the dying rules, wild-shape beast pool, refusal while the maximum is unknown), `HeroHpReadout` and `HeroHpControls` (`member`, `density: "card" | "compact"`; key them by member, the typed amount is theirs).
 
 ### Experience Points (XP levelling)
 

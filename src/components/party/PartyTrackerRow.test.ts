@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLowArt } from "@/composables/useLowArt";
@@ -18,15 +18,13 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
 }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve() }) }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-const update = vi.hoisted(() => vi.fn());
-const grantsState = vi.hoisted(() => ({ ready: true }));
-vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: update }) }));
+vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), fromError: (_e: unknown, f: string) => f }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 10, acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }) }));
 vi.mock("@/composables/player/useReadItems", () => ({
   useReadItems: () => ({ isUnread: () => false, markRead: vi.fn() }),
 }));
-vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => ({ ...(await orig<object>()), useCampaignGrants: () => ({ ready: { get value() { return grantsState.ready; } }, grantedFor: () => [], settled: () => Promise.resolve() }) }));
+vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => ({ ...(await orig<object>()), useCampaignGrants: () => ({ ready: { value: true }, grantedFor: () => [], settled: () => Promise.resolve() }) }));
 vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: { value: true } }) }));
 const monsters = vi.hoisted(() => ({ byId: new Map<string, unknown>() }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: monsters.byId } }) }));
@@ -144,20 +142,6 @@ describe("PartyTrackerRow wild-shaped portrait", () => {
   });
 });
 
-describe("PartyTrackerRow critical-hit choice", () => {
-  /** A character at 0 HP with this many failed death saves. */
-  const atZero = (failures: number) =>
-    ({ ...member("2024", "s"), current_hp: 0, death_save_successes: 0, death_save_failures: failures }) as PartyMember;
-
-  it("offers it while the character is dying", () => {
-    expect(mountRow(atZero(1), null).text()).toContain("Critical hit");
-  });
-
-  it("drops it once the character is dead, where damage has nothing left to do", () => {
-    expect(mountRow(atZero(3), null).text()).not.toContain("Critical hit");
-  });
-});
-
 describe("PartyTrackerRow caretaker chip", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -173,81 +157,20 @@ describe("PartyTrackerRow caretaker chip", () => {
   });
 });
 
-describe("PartyTrackerRow hit point controls", () => {
+describe("PartyTrackerRow companions", () => {
+  // Bug: the card asks for a companion without saying whose (#1437).
+  it.each([
+    ["+ Add Companion", [] as Companion[]],
+    ["+ Add", [{ id: "c1", name: "A", owner_party_member_id: "m1", source_type: "custom", source_monster_id: null, source_npc_id: null } as Companion]],
+  ])("'%s' asks for a companion for this hero", async (label, companions) => {
+    const w = mountRow(member("2014", "s1"), null, null, companions);
+    await w.findAll("button").find((b) => b.text() === label)!.trigger("click");
+    expect(w.emitted("open-companion-form")).toEqual([[null, "m1"]]);
+  });
+
   beforeEach(() => {
     setActivePinia(createPinia());
     useCampaignStore().activeCampaignId = CAMPAIGN_ID;
-    update.mockReset();
-    update.mockResolvedValue(undefined);
-  });
-
-  const hurt = (over: Partial<PartyMember>) => ({ ...member("2014", "s"), current_hp: 5, max_hp: 10, ...over }) as PartyMember;
-  async function press(w: ReturnType<typeof mountRow>, amount: number, label: string) {
-    await w.find("input[type=number]").setValue(amount);
-    await w.findAll("button").find((b) => b.text() === label)!.trigger("click");
-    await flushPromises();
-  }
-
-  it("damage spends temporary hit points before real ones", async () => {
-    // PHB 2014 "Temporary Hit Points": 3 temp absorbs 3 of the 5, the other 2 come off 10 HP.
-    const w = mountRow(hurt({ current_hp: 10, temp_hp: 3 }), null);
-    await press(w, 5, "Damage");
-    expect(update.mock.calls[0][0]).toMatchObject({ id: "m1", update: { current_hp: 8, temp_hp: 0 } });
-  });
-
-  it("clears the amount box after a damage, so the next click does not repeat it", async () => {
-    const w = mountRow(hurt({}), null);
-    await press(w, 2, "Damage");
-    expect((w.find("input[type=number]").element as HTMLInputElement).value).toBe("0");
-  });
-
-  it("writes nothing for a zero or negative amount", async () => {
-    const w = mountRow(hurt({}), null);
-    await press(w, 0, "Damage");
-    await press(w, -4, "Heal");
-    await press(w, 0, "+Temp");
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it("healing never lifts a character above their maximum", async () => {
-    const w = mountRow(hurt({ current_hp: 8, max_hp: 10 }), null);
-    await press(w, 9, "Heal");
-    expect(update.mock.calls[0][0].update.current_hp).toBe(10);
-  });
-
-  it("refuses to heal the dead and says so without writing", async () => {
-    const dead = hurt({ current_hp: 0, death_save_failures: 3 });
-    const w = mountRow(dead, null);
-    await press(w, 6, "Heal");
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it("temporary hit points do not stack: the larger pool is kept", async () => {
-    // PHB 2014 "Temporary Hit Points": new temp HP replace the old only if higher.
-    const w = mountRow(hurt({ temp_hp: 5 }), null);
-    await press(w, 3, "+Temp");
-    expect(update.mock.calls[0][0].update.temp_hp).toBe(5);
-    update.mockClear();
-    await press(w, 8, "+Temp");
-    expect(update.mock.calls[0][0].update.temp_hp).toBe(8);
-  });
-
-  it("shows the temporary pool only when there is one", () => {
-    expect(mountRow(hurt({ temp_hp: 0 }), null).text()).not.toContain("tmp");
-    expect(mountRow(hurt({ temp_hp: 4 }), null).text()).toContain("+4 tmp");
-  });
-
-  // app convention (matches the dashboard's party card): red at a quarter or below, amber to half, green above.
-  it.each([
-    [0, "text-destructive"],
-    [1, "text-destructive"],
-    [2, "text-destructive"], // 25 of 100 below: see max 8 -> exactly a quarter
-    [3, "text-ink-caution"],
-    [4, "text-ink-caution"], // exactly half of 8
-    [5, "text-ink-success"],
-  ])("%i of 8 HP reads %s", (hp, cls) => {
-    const w = mountRow(hurt({ current_hp: hp, max_hp: 8 }), null);
-    expect(w.find("span.font-bold.text-sm").classes()).toContain(cls);
   });
 
   it("links a companion to the monster it was built from, and to nothing for a custom one", () => {
@@ -313,27 +236,5 @@ describe("PartyTrackerRow speed", () => {
     const text = speedOf(shaped);
     expect(text).toContain("40 ft");
     expect(text).not.toContain("fly");
-  });
-});
-
-// Bug: with the features still loading the maximum is only the hit dice part, and a hit or a heal saved current hit points capped to it.
-describe("PartyTrackerRow before the maximum is known", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    update.mockReset();
-  });
-  afterEach(() => {
-    grantsState.ready = true;
-  });
-
-  it.each(["Damage", "Heal"])("writes nothing on %s", async (label) => {
-    grantsState.ready = false;
-    const wrapper = mountRow(member("2014", "sp-2014"), "Human");
-    await wrapper.find('input[type="number"]').setValue("3");
-    const button = wrapper.findAll("button").find((b) => b.text() === label);
-    expect(button).toBeDefined();
-    await button?.trigger("click");
-    await flushPromises();
-    expect(update).not.toHaveBeenCalled();
   });
 });

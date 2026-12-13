@@ -139,3 +139,16 @@ describe("CompanionForm tactics", () => {
     expect(roleSelect(wrapper)).toBeUndefined();
   });
 });
+
+// #1437: "+ Add Companion" on a hero's card opened a form that said "Party".
+describe("CompanionForm owner from a hero's card", () => {
+  const partyMembers = [{ id: "m2", name: "Bram" }] as never[];
+
+  it("saves a new companion under the hero it was added from", async () => {
+    const wrapper = mount(CompanionForm, { props: { partyMembers, defaultOwnerId: "m2" }, global: { stubs } });
+    await wrapper.find('input[placeholder^="Companion name"]').setValue("Biscuit");
+    await wrapper.findAll("button").find((b) => b.text() === "Add Companion")?.trigger("click");
+    await flushPromises();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ owner_party_member_id: "m2" }));
+  });
+});

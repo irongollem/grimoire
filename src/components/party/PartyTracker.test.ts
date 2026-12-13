@@ -78,6 +78,7 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn
 const globalStubs = {
   RouterLink: true,
   PartyTrackerRow: true,
+  PartyCompactRow: true,
   PartyXpAward: true,
   CompanionCard: true,
   CompanionForm: true,
@@ -209,5 +210,26 @@ describe("PartyTracker", () => {
     ];
     const w = mount(PartyTracker, { global: { stubs: globalStubs } });
     expect(rows(w).map((r) => (r.props("companions") as { id: string }[]).map((c) => c.id))).toEqual([["c1"], ["c2"]]);
+  });
+
+  // Bug: the compact layout still draws the full cards, so a session opens on two heroes a screen (#1437).
+  it("draws one compact row per hero, in table order, in the rows layout", () => {
+    mocks.partyData = [partyMember({ id: "b", sort_order: 1 }), partyMember({ id: "a", sort_order: 0 })];
+    const w = mount(PartyTracker, { props: { layout: "rows" }, global: { stubs: globalStubs } });
+    expect(w.findAllComponents({ name: "PartyCompactRow" }).map((r) => r.props("member").id)).toEqual(["a", "b"]);
+    expect(rows(w)).toHaveLength(0);
+  });
+
+  // Bug: the hero whose card asked for a companion is dropped on the way to the form (#1437).
+  it("opens the companion form for the hero whose card asked, and for nobody from the unassigned list", async () => {
+    mocks.partyData = [partyMember({ id: "m1", sort_order: 0 }), partyMember({ id: "m2", sort_order: 1 })];
+    const w = mount(PartyTracker, { global: { stubs: globalStubs } });
+    rows(w)[1]!.vm.$emit("open-companion-form", null, "m2");
+    await w.vm.$nextTick();
+    const form = () => w.findComponent({ name: "CompanionForm" });
+    expect(form().props("defaultOwnerId")).toBe("m2");
+    (w.vm as unknown as { openCompanionForm: (c: null) => void }).openCompanionForm(null);
+    await w.vm.$nextTick();
+    expect(form().props("defaultOwnerId")).toBeNull();
   });
 });
