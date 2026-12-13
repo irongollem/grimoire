@@ -26,7 +26,7 @@ The list shows cards or compact rows; the layout toggle at the end of the header
 
 A card grid has 2 columns on phones and up to 4 on wide desktop screens. Each card shows the portrait, the name (on up to two lines), species and occupation, a status dot and a relationship badge. On wider screens a card also shows the location and up to 3 tags, with two icon buttons over the portrait: **Edit** and the reveal (eye) button. On a phone, a card shared with players carries an eye mark.
 
-A compact row is one line per NPC: name, occupation, place, relationship and tags, with a small diamond coloured by status. On narrower screens the details fold onto a second line under the name.
+A compact row is one line per NPC: name, relationship, place, occupation and tags, with a small diamond coloured by status. On narrower screens the details fold onto a second line under the name.
 
 The count above the list says how many NPCs you have, such as "269 NPCs", or "12 of 269 NPCs" when a search or filter hides some.
 

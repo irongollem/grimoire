@@ -476,7 +476,7 @@ describe("NpcList at the table (#1437)", () => {
     expect(wrapper.find(".stub-mobile-card").exists()).toBe(false);
     expect(wrapper.text()).toContain("Smith");
     expect(wrapper.text()).toContain("Brightwater");
-    expect(wrapper.text()).toContain("friendly");
+    expect(wrapper.text()).toContain("Friendly");
   });
 
   // Bug: a phone that chose the gallery at the table gets lines anyway, or the desktop's cards.
@@ -542,7 +542,7 @@ describe("NpcList in low art (#1179)", () => {
     expect(line).toContain("Elowen Vance");
     expect(line).toContain("Innkeeper");
     expect(line).toContain("The Gilded Bun");
-    expect(line).toContain("friendly");
+    expect(line).toContain("Friendly");
     expect(line).toContain("baker · rumours");
   });
 

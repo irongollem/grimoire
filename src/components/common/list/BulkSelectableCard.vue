@@ -3,7 +3,7 @@
   <div v-else class="relative" :class="ledger ? LEDGER_GUTTER : undefined" @click.capture.prevent.stop="emit('toggle')">
     <slot />
     <div
-      :class="[CARD_OVERLAY_SCRIM, ICON_TOUCH_TARGET, ledger ? LEDGER_CHIP : CORNER[corner], 'absolute z-10 flex items-center justify-center rounded-full']"
+      :class="[ledger ? LEDGER_CHIP : [CARD_OVERLAY_SCRIM, ICON_TOUCH_TARGET, CORNER[corner], 'rounded-full'], 'absolute z-10 flex items-center justify-center']"
     >
       <AppCheckbox :model-value="selected" aria-label="Select for bulk actions" />
     </div>
@@ -40,7 +40,7 @@
  * free — measured, per the overlay-chip rule, not guessed.
  *
  * Inside a ledger (`EntityCollection`'s one-line rows) a line has no free corner,
- * so `corner` is set aside: the chip is centred at the right end, and below lg
+ * so `corner` is set aside: a bare checkbox is centred at the right end, and below lg
  * (where the line folds in two and its text runs to the edge) the row makes room
  * for it. Detected here, so no list has to say which way it is drawn.
  */
@@ -65,9 +65,11 @@ const CORNER = {
   "bottom-right": "bottom-2 right-2",
 } as const;
 
-const LEDGER_CHIP = "top-1/2 right-2 -translate-y-1/2";
+// A bare checkbox over the chevron: the whole line toggles, so the chip needs no
+// touch target of its own, and a 44 px scrim would spill into the next lines.
+const LEDGER_CHIP = "top-1/2 right-3 -translate-y-1/2 bg-card p-1";
 // Padding on the row itself, so its dotted rule and hover still run the full width.
-const LEDGER_GUTTER = "max-lg:[&>*:first-child]:pr-14";
+const LEDGER_GUTTER = "max-lg:[&>*:first-child]:pr-12";
 
 // Non-null only while the list around this card is drawn as a ledger.
 const template = inject(LEDGER_TEMPLATE_KEY, null);

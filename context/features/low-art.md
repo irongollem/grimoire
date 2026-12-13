@@ -58,7 +58,7 @@ Short, well-known values hang in a `BookmarkTab`: CR, spell level, rarity letter
 A feat or an archetype is a card whose plate is always off (`plate=false`), so there is one art-free card, not two. `EntityTextCard` is gone. Archetypes no longer borrow their class's picture.
 
 **Rows (frame 03).** A list opts in by passing `ledger` (column labels and tracks) to `EntityCollection`. **That prop is the list's opt-in to low art as a whole.** The sheet itself is not low art's alone: `ledgerAlways` draws the same rows with low art off (#1437), leaving the grid as it was. With `ledger`, in low art:
-- rows become one sheet with column heads and 40 px dotted lines (estimate 41; 52 folded), and `EntityListRow` fills `cells`, where a cell may be a tab;
+- rows become one sheet with column heads and 40 px dotted lines (estimate 41, folded or not), and `EntityListRow` fills `cells`, where a cell may be a tab;
 - the grid uses auto-fill columns at 14.5rem with an estimate of 130 (`ART_FREE_CARD_PX`); a list whose cards carry more passes `artFreeRowEstimate` (the NPC list, 150).
 
 Without `ledger`, a list (notes, sessions, minis, Book Nook, Scriptorium) behaves exactly as before. Below 64rem a ledger line folds into two lines.

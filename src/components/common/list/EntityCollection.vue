@@ -10,7 +10,7 @@
       <span v-for="col in ledger" :key="col.label">{{ col.label }}</span>
       <span aria-hidden="true" />
     </div>
-    <VirtualGrid :items="items" :item-key="itemKey" :columns="1" :estimate-row-height="ledgerLinePx" :gap="0">
+    <VirtualGrid :items="items" :item-key="itemKey" :columns="1" :estimate-row-height="LEDGER_LINE_PX" :gap="0">
       <template #default="{ item, index }">
         <slot name="row" :item="item" :index="index" />
       </template>
@@ -77,13 +77,12 @@
  *
  * `ledgerAlways` (#1437) draws the rows of a list with a `ledger` as that sheet
  * with low art off too; the grid is unaffected. Below lg each line folds in two
- * and is estimated taller. A list that wants the ledger on a phone uses this
+ * within the same 40 px. A list that wants the ledger on a phone uses this
  * component there, not `EntityMobileGrid`.
  */
 import { computed, provide, ref } from "vue";
 import VirtualGrid from "@/components/common/list/VirtualGrid.vue";
 import { ART_FREE_CARD_PX, LEDGER_TEMPLATE_KEY, ledgerTemplate, type LedgerColumn } from "@/components/common/list/ledger";
-import { useBelow } from "@/composables/useBreakpoint";
 import { useAutoFillColumns } from "@/composables/useGridColumns";
 import type { ListLayout } from "@/composables/useListLayout";
 import { useLowArt } from "@/composables/useLowArt";
@@ -131,13 +130,8 @@ defineSlots<{
 
 const { lowArt } = useLowArt();
 
-/** One ledger line: 40 px plus its dotted rule. */
+/** One ledger line: 40 px plus its dotted rule, folded in two below lg or not (measured). */
 const LEDGER_LINE_PX = 41;
-/** The line folded below lg: the name, the italic line under it, padding and rule. */
-const LEDGER_FOLDED_LINE_PX = 52;
-
-const belowLg = useBelow("lg");
-const ledgerLinePx = computed(() => (belowLg.value ? LEDGER_FOLDED_LINE_PX : LEDGER_LINE_PX));
 
 const ledgerOn = computed(() => layout === "rows" && !!ledger && (lowArt.value || ledgerAlways));
 const template = computed(() => (ledgerOn.value && ledger ? ledgerTemplate(ledger, ledgerActions) : null));

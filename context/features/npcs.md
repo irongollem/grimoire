@@ -25,7 +25,7 @@ Route: `/npcs`
 
 The list has two layouts, chosen by `ListLayoutToggle` and read through `useNpcListLayout` (header toggle and list body both). It opens on the grid; on a phone or while a session is running it uses its own "table" choice (`npcs@table`), which opens on rows (#1437).
 
-**Rows**, at every width, are the one-line ledger (`EntityCollection` with `ledger-always`): name, occupation, place, relationship and tags, a status diamond, no portrait; below lg each line folds in two. Over-quota rows are locked. In bulk selection the chip sits at the end of the line (`BulkSelectableCard` corner `line-end`).
+**Rows**, at every width, are the one-line ledger (`EntityCollection` with `ledger-always`): name, relationship, place, occupation and tags (short facts first, so the folded phone line keeps them), a status diamond, no portrait; below lg each line folds in two. Over-quota rows are locked. In bulk selection `BulkSelectableCard` sees the ledger and puts a bare checkbox at the end of the line.
 
 **The grid** on a phone is two columns of `EntityMobileCard` (portrait, relationship badge, shared mark, status dot, name, species and occupation; no over-quota lock). From md up it is `NpcGridCard`, 2 columns from md, 3 on lg, 4 on xl. Each `NpcGridCard` shows:
 

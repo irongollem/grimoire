@@ -92,7 +92,7 @@ describe("BulkSelectableCard", () => {
       });
 
     const inLedger = mountIn("1fr 3rem");
-    expect(inLedger.classes()).toContain("max-lg:[&>*:first-child]:pr-14");
+    expect(inLedger.classes()).toContain("max-lg:[&>*:first-child]:pr-12");
     expect(inLedger.html()).toContain("-translate-y-1/2");
 
     const onCard = mountIn(null);

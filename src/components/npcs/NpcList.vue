@@ -289,12 +289,9 @@ const filtered = computed(() => {
 // restoring; VirtualGrid windows what is mounted.
 useScrollRestore("npcs");
 
-// Desktop grid row height before a row is measured (px); the phone gallery's lives
-// in EntityMobileGrid. NpcGridCard, derived in the default Vellum theme: 2 border +
-// 144 artwork + 24 body padding (p-3) + 99 body (name 34 over its two reserved
-// lines, race/occupation 17, location 17, tag row 19 incl. pt-1, three gap-1
-// gaps) = 269. The second name line was added by arithmetic and needs measuring.
-const GRID_ROW_PX = 269;
+// Desktop grid row height before a row is measured (px), measured at 1440 px in the
+// Vellum theme on 13 Dec 2026; the phone gallery's lives in EntityMobileGrid.
+const GRID_ROW_PX = 299;
 // The art-free card (#1179) carries the place and a tag line besides the usual
 // eyebrow, name and foot: 147 px with one tag line, 167 when the tags wrap,
 // measured at 1440 px on 13 Nov 2026.
@@ -318,19 +315,20 @@ const lockedNpcIds = computed((): Set<string> => {
 
 
 
-// One line per NPC (#1179 frame 03, #1437): what the grid card prints as occupation, place, relationship and tags.
+// One line per NPC (#1179 frame 03, #1437). The short facts come first: below lg the cells are one truncated
+// line, and a long occupation in front would push the standing and the place off it.
 const NPC_LEDGER: readonly LedgerColumn[] = [
-  { label: "Occupation", track: "minmax(0,1fr)" },
-  { label: "Place", track: "minmax(0,1fr)" },
   { label: "Standing", track: "6rem" },
+  { label: "Place", track: "minmax(0,1fr)" },
+  { label: "Occupation", track: "minmax(0,1fr)" },
   { label: "Tags", track: "minmax(0,1.2fr)" },
 ];
 
 function npcLedgerCells(npc: NpcListRow): LedgerCell[] {
   return [
-    npc.occupation,
+    npc.relationship.charAt(0).toUpperCase() + npc.relationship.slice(1),
     npc.location_id ? locationName(npc.location_id) : null,
-    npc.relationship,
+    npc.occupation,
     npc.tags.length ? npc.tags.join(" · ") : null,
   ];
 }

@@ -100,21 +100,6 @@ describe("EntityCollection", () => {
       expect(w.get("[data-vg]").attributes("data-estimate")).toBe("98");
     });
 
-    // Bug: a phone's folded two-line rows are estimated at the one-line height, so restored scroll lands short.
-    it("estimates the folded line below lg", () => {
-      vi.stubGlobal("matchMedia", (query: string) => ({
-        matches: query === "(width < 64rem)",
-        addEventListener() {},
-        removeEventListener() {},
-      }));
-      try {
-        const w = mountIt("rows", { ledger, ledgerAlways: true });
-        expect(w.get("[data-vg]").attributes("data-estimate")).toBe("52");
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-
     // Bug: the ledger shows outside low art for a list that did not ask for it.
     it("draws no heads with low art off", () => {
       const w = mountIt("rows", { ledger });

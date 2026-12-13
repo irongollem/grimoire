@@ -19,8 +19,10 @@
     <!-- Low art (#1179, frame 02): the card draws the title and its diamond, so the body keeps
          the occupation and the place, and the tags move to the foot. -->
     <template #body="{ artFree }">
-      <div v-if="!artFree" class="flex items-start justify-between gap-1">
-        <h3 class="line-clamp-2 min-h-[2lh] flex-1 text-heading-xs leading-tight font-bold text-foreground">
+      <!-- The row, not the name, reserves the two lines, so every card is the same height and
+           Vellum's centred row keeps the diamond beside a one-line name. -->
+      <div v-if="!artFree" class="flex min-h-[2lh] items-start justify-between gap-1 text-heading-xs leading-tight">
+        <h3 class="line-clamp-2 flex-1 text-heading-xs leading-tight font-bold text-foreground">
           {{ displayName }}
         </h3>
         <span
