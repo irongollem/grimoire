@@ -385,8 +385,6 @@ export interface BatchDeps {
   saveFight(rowId: string, expectedVersion: number, next: FightWrite & Partial<FightLifecycleWrite>): Promise<{ version: number } | null>;
   persistPartyMember(partyMemberId: string, patch: PartyMemberUpdate): Promise<void>;
   persistCompanion(companionId: string, patch: CompanionPatch): Promise<void>;
-  /** One live fight per campaign: every running fight of the campaign except this encounter's is stopped. */
-  stopOtherRunningFights(encounterId: string): Promise<void>;
   /** Where the party stands before the fight ends, and the anchoring site when it is a place of this campaign (null when it is not). */
   loadEndContext(siteId: string | null): Promise<{ exploreParty: ExploreParty | null; siteId: string | null }>;
   setExploreParty(party: ExploreParty): Promise<void>;
@@ -546,7 +544,6 @@ function withoutTraces(deps: BatchDeps): BatchDeps {
     ...deps,
     persistPartyMember: nothing,
     persistCompanion: nothing,
-    stopOtherRunningFights: nothing,
     setExploreParty: nothing,
     awardFightXp: nothing,
     postBroadcast: nothing,
@@ -883,9 +880,8 @@ async function runLifecycle(
       ...writeOf(state, row.applied_command_ids, request.batchId),
       is_running: shared, ended_at: null, started_at: deps.nowIso(), session_id: command.sessionId,
     } satisfies FightWrite & Partial<FightLifecycleWrite>;
-    // A shared fight stops the campaign's other running fights first: one fight is live per campaign, and the database refuses a second
-    // (`encounter_state_one_live`). A test run is never shared and stops nothing. Stopping twice, if this save loses a race, changes nothing.
-    if (shared) await deps.stopOtherRunningFights(request.encounterId);
+    // One fight is live per campaign: saving this row running stops the campaign's other running rows in the same transaction (the
+    // `encounter_state_stop_other_live_fights` trigger), so nothing here has to. A test run is never shared and is saved not running.
     const saved = await deps.saveFight(row.id, row.version, next);
     if (!saved) return null;
     // Asked of the row as this save leaves it: a `start` with no session is a test run from this write on.
@@ -902,9 +898,7 @@ async function runLifecycle(
     // A test run is never shared: its sheets, chat and party are not written, so the players could not follow it.
     if (isTestRun(row)) throw new FightCommandError(409, "A test run is never shared with the players.");
     if (!(await deps.isOpenCampaignSession(command.sessionId))) throw new FightCommandError(400, "That session is not this campaign's open session.");
-    // The others first: if this write then loses a race and is made again, stopping them twice changes nothing,
-    // and no moment has two fights shared.
-    await deps.stopOtherRunningFights(request.encounterId);
+    // Saving this row running stops the campaign's other running rows in the same transaction (`encounter_state_stop_other_live_fights`).
     const next = {
       ...writeOf(buildState(loaded, row), row.applied_command_ids, request.batchId),
       is_running: true, ended_at: null, started_at: row.started_at, session_id: command.sessionId,

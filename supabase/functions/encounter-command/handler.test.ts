@@ -80,7 +80,6 @@ interface Harness {
   /** The encounter's fight row; null before `open` has made one. */
   store: { row: FightRow | null };
   /** Other fights of the campaign: encounter id to whether it is running. */
-  others: Record<string, boolean>;
   companions: Array<{ id: string; patch: unknown }>;
   explore: { before: ExploreParty | null; written: ExploreParty[] };
   /** What `loadEndContext` treats as this campaign's places. */
@@ -191,7 +190,6 @@ function harness(
 ): Harness {
   const h: Harness = {
     store: { row: initial ? structuredClone(initial) : null },
-    others: {},
     companions: [],
     explore: { before: null, written: [] },
     sites: [],
@@ -298,10 +296,6 @@ function harness(
     async persistCompanion(id, patch) {
       h.log.push("companion");
       h.companions.push({ id, patch });
-    },
-    async stopOtherRunningFights() {
-      h.log.push("stop_others");
-      for (const key of Object.keys(h.others)) h.others[key] = false;
     },
     async loadEndContext(siteId) {
       return { exploreParty: h.explore.before, siteId: siteId !== null && h.sites.includes(siteId) ? siteId : null };
@@ -815,7 +809,6 @@ describe("fight lifecycle", () => {
 
   it("fails if start does not mark the surprised, begin combat and share the fight in one save", async () => {
     const h = harness(unbegun());
-    h.others = { "enc-other": true, "enc-idle": false };
     const result = await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: ["enemies"] }), h.deps);
     expect(result).toMatchObject({ applied: true, is_running: true, ended_at: null });
     expect(result.state).toMatchObject({ current_round: 1, active_combatant_index: 0 });
@@ -826,33 +819,28 @@ describe("fight lifecycle", () => {
     // What the fight holds was typed or rolled for it and stays; the sheet's roll is blanked.
     expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 5]);
     expect(h.persisted).toEqual([{ id: "pm-nessa", patch: { current_initiative: null } }]);
-    expect(h.others).toEqual({ "enc-other": false, "enc-idle": false });
     // The fight's own row first, the other tables after.
-    // The others stop before this row is saved shared (one live fight per campaign, enforced by a unique index); the fight's own row, then the sheets.
-    expect(h.log).toEqual(["stop_others", "save", "persist"]);
+    // The fight's own row, then the sheets. Stopping the campaign's other fights is the database's job (a trigger), not this command's.
+    expect(h.log).toEqual(["save", "persist"]);
   });
 
-  it("fails if a test run is shown to the players, blanks their sheets or stops their fight", async () => {
+  it("fails if a test run is shown to the players or blanks their sheets", async () => {
     const h = harness(unbegun(), { party: [sheetOf("pm-nessa")] });
-    h.others = { "enc-other": true };
     const result = await runBatch(batch("s1", { type: "start", sessionId: null, surprised: [] }), h.deps);
     expect(result).toMatchObject({ applied: true, is_running: false });
     expect(h.saved[0]).toMatchObject({ is_running: false, session_id: null, current_round: 1, started_at: "2026-11-15T20:00:00.000Z" });
     expect(stored(h).combatants_live[0].initiative).toBe(15);
     expect(h.persisted).toEqual([]);
-    expect(h.others).toEqual({ "enc-other": true });
   });
 
   it("fails if start on a begun fight changes it or writes anywhere", async () => {
     const h = harness(row({ current_round: 2, combatants_live: [pc("nessa", { initiative: 15, faction_id: "players" })] }));
-    h.others = { "enc-other": true };
     const before = structuredClone(stored(h));
     const result = await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: ["party"] }), h.deps);
     expect(result.applied).toBe(false);
     expect(stored(h)).toEqual(before);
     expect(h.saves).toBe(0);
     expect(h.persisted).toEqual([]);
-    expect(h.others).toEqual({ "enc-other": true });
   });
 
   it("fails if start shares the fight into a session that is not open here", async () => {
@@ -865,33 +853,27 @@ describe("fight lifecycle", () => {
     const paused = (over: Partial<FightRow> = {}) => row({ current_round: 2, is_running: false, started_at: "2026-11-15T19:00:00.000Z", session_id: "sess-1", ...over });
     const makeLive = (id = "m1", sessionId = "sess-1") => batch(id, { type: "make_live", sessionId });
 
-    // Bug caught: two fights shared at once, or the other stopped after the save so a failure leaves two live.
-    it("fails if the other live fights are not stopped before this one is set live", async () => {
+    // Bug caught: the paused fight not set running, or its session, start time or round changed on the way.
+    it("fails if make_live does not just set the paused fight running in the open session", async () => {
       const h = harness(paused());
-      h.others = { "enc-other": true };
       const result = await runBatch(makeLive(), h.deps);
       expect(result).toMatchObject({ applied: true, is_running: true });
       expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T19:00:00.000Z", current_round: 2 });
-      expect(h.others).toEqual({ "enc-other": false });
-      expect(h.log).toEqual(["stop_others", "save"]);
+      expect(h.log).toEqual(["save"]);
     });
 
-    // Bug caught: a rehearsal shown to the players, or one that stops their real fight.
+    // Bug caught: a rehearsal shown to the players.
     it("fails if a test run is made live", async () => {
       const h = harness(paused({ session_id: null }));
-      h.others = { "enc-other": true };
       await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
       expect(h.saves).toBe(0);
-      expect(h.others).toEqual({ "enc-other": true });
     });
 
     // Bug caught: an ended fight coming back to life.
     it("fails if an ended fight is made live", async () => {
       const h = harness(paused({ ended_at: "2026-11-15T19:30:00.000Z" }));
-      h.others = { "enc-other": true };
       await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
       expect(h.saves).toBe(0);
-      expect(h.others).toEqual({ "enc-other": true });
     });
 
     // Bug caught: a fight that never began going live with no turn order.
@@ -901,13 +883,11 @@ describe("fight lifecycle", () => {
       expect(h.saves).toBe(0);
     });
 
-    // Bug caught: shared into a session that is over or another campaign's, and the live fight stopped for nothing.
-    it("fails if it is shared into a session that is not open here, or stops a fight before refusing", async () => {
+    // Bug caught: shared into a session that is over or another campaign's.
+    it("fails if it is shared into a session that is not open here", async () => {
       const h = harness(paused(), { sessions: ["sess-1"] });
-      h.others = { "enc-other": true };
       await expect(runBatch(makeLive("m2", "sess-ended"), h.deps)).rejects.toMatchObject({ status: 400 });
       expect(h.saves).toBe(0);
-      expect(h.others).toEqual({ "enc-other": true });
     });
 
     it("fails if make_live is accepted without a session, or mixed with another command", () => {

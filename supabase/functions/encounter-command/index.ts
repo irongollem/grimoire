@@ -172,16 +172,6 @@ serve(withCors(async (req: Request) => {
         const { error } = await admin.from("companions").update(patch).eq("id", id).eq("campaign_id", campaignId);
         if (error) throw new Error(`companions update: ${error.message}`);
       },
-      async stopOtherRunningFights(encounterId) {
-        // One live fight per campaign, so a player's single-live-row view cannot flip between two.
-        const { error } = await admin
-          .from("encounter_state")
-          .update({ is_running: false })
-          .eq("campaign_id", campaignId)
-          .eq("is_running", true)
-          .neq("encounter_id", encounterId);
-        if (error) throw new Error(`encounter_state stop: ${error.message}`);
-      },
       async loadEndContext(siteId) {
         const { data, error } = await admin.from("campaigns").select("explore_party").eq("id", campaignId).maybeSingle();
         if (error) throw new Error(`campaigns: ${error.message}`);
