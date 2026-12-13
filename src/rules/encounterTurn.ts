@@ -473,6 +473,15 @@ function prevTurn(state: EncounterTurnState): EncounterTurnState {
   return { ...recorded, combatants: recorded.combatants.map((c) => stamped(c, round)), round, activeIndex: last };
 }
 
+/**
+ * Whether `prev_turn` would do anything: false on the first turn of the fight, where it returns the state untouched.
+ * It runs the reducer rather than restating it, so a late roller (who acts first in the round, activeIndex 0 or not)
+ * and the round boundary cannot drift from what the command does.
+ */
+export function canStepBack(state: EncounterTurnState): boolean {
+  return prevTurn(state) !== state;
+}
+
 /** What a character's sheet loses when the fight drops it to 0: its concentration, so what the spell holds on anybody (Fly on a friend) ends too. */
 function downed(before: number, c: RunCombatant): PartyMemberUpdate {
   return before > 0 && c.hp <= 0 ? { concentration: null } : {};

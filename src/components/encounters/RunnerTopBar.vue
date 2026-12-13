@@ -5,11 +5,11 @@
       size="sm"
       class="min-w-0 max-w-[16rem]"
       :icon="IconChevronLeft"
-      :label="store.encounterName"
-      :to="`/encounters/${encounterId}`"
-    >
-      <span class="truncate">{{ store.encounterName }}</span>
-    </AppButton>
+      :label="back.label"
+      :to="back.to"
+      data-testid="runner-back"
+    />
+    <h1 class="min-w-0 max-w-[16rem] truncate text-heading-sm font-bold text-foreground">{{ store.encounterName }}</h1>
     <span class="h-6 w-px bg-border" aria-hidden="true"></span>
 
     <div class="flex items-center gap-2">
@@ -18,7 +18,8 @@
         size="sm"
         :icon="IconChevronLeft"
         aria-label="Previous turn"
-        :disabled="store.busy"
+        :tooltip="store.canPrevTurn ? undefined : FIRST_TURN_NOTE"
+        :disabled="store.busy || !store.canPrevTurn"
         @click="store.prevTurn()"
       />
       <span class="px-1 text-heading-sm font-bold text-foreground">Round {{ store.round }}</span>
@@ -36,6 +37,7 @@
     <ManualHelpLink page="encounter-runner" />
 
     <div class="ml-auto flex flex-wrap items-center gap-2">
+      <LookUpButton testid="runner-lookup" />
       <RunnerWhoIsHere :heroes="heroes" :test-run="testRun" />
       <!-- The switch is in More, so the bar says while it is on. -->
       <span v-if="autopilot" class="text-label-lg text-muted-foreground" data-testid="runner-autopilot-on">Autopilot on</span>
@@ -64,6 +66,9 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import { IconChevronLeft, IconChevronRight, IconFlag } from "@/lib/icons";
+import LookUpButton from "@/components/lookup/LookUpButton.vue";
+import { useRunnerBack } from "@/composables/encounters/useRunnerBack";
+import { FIRST_TURN_NOTE } from "@/lib/encounters/runnerBack";
 import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
@@ -101,6 +106,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useEncounterRunStore();
+const back = useRunnerBack(() => encounterId);
 
 const moreItems = computed(() =>
   runnerMoreItems({

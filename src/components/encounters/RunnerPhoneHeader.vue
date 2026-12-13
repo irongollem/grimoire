@@ -5,8 +5,8 @@
       size="icon-sm"
       :class="ICON_TOUCH_TARGET"
       :icon="IconChevronLeft"
-      aria-label="Back to builder"
-      :to="`/encounters/${encounterId}`"
+      :aria-label="`Back to ${back.label}`"
+      :to="back.to"
     />
 
     <div class="min-w-0 flex-1 leading-tight">
@@ -51,6 +51,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import { IconChevronLeft, IconTool } from "@/lib/icons";
+import { useRunnerBack } from "@/composables/encounters/useRunnerBack";
 import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
 import { manualPageRoute } from "@/lib/nav";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -90,6 +91,7 @@ const emit = defineEmits<{
 
 const store = useEncounterRunStore();
 const router = useRouter();
+const back = useRunnerBack(() => encounterId);
 
 /** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the sheet. */
 const toolsBadge = computed(

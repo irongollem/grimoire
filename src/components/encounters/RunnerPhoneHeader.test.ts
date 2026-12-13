@@ -6,9 +6,11 @@ import type { EncounterEvent } from "@/types/encounter.types";
 import type { TrapEntry } from "@/types/trap.types";
 
 const push = vi.fn();
+const back = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: () => ({ value: null }) }));
 vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, options: { history: { state: { back: back.value } } } }),
 }));
 
 import RunnerPhoneHeader from "./RunnerPhoneHeader.vue";
@@ -43,6 +45,18 @@ describe("RunnerPhoneHeader", () => {
     useEncounterRunStore().round = 2;
     push.mockReset();
     document.body.innerHTML = "";
+  });
+
+  // Bug: "Back to builder" led to /encounters/:id, so leaving a running fight took two presses.
+  it("goes back to where the DM came from and never to the builder", () => {
+    const stub = { RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" }, TurnTimer: true, RunnerWhoIsHere: true };
+    const link = (b: string | null) => {
+      back.value = b;
+      return mount(RunnerPhoneHeader, { props: baseProps, global: { stubs: stub } }).get("a").attributes("href");
+    };
+    expect(link("/")).toBe("/");
+    expect(link("/encounters/enc1")).toBe("/encounters");
+    expect(link(null)).not.toBe("/encounters/enc1");
   });
 
   // #1133: the table screen is the map's own, so it opens in a fight no player sees too.

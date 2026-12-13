@@ -32,10 +32,7 @@
 
     <!-- Look up (#1437) -->
     <div class="flex items-center gap-1.5 px-3 py-2 border-b border-border">
-      <AppButton v-if="canLookUp" variant="subtle" size="sm" class="min-w-0 flex-1 justify-start" :icon="IconSearch" data-testid="sidebar-lookup" @click="lookup.openPanel()">
-        <span class="flex-1 truncate text-left">Look up…</span>
-        <KeyCap>{{ lookupCombo }}</KeyCap>
-      </AppButton>
+      <LookUpButton label-always testid="sidebar-lookup" class="min-w-0 flex-1 justify-start" />
       <!-- Ask Grimoire (DM only): mod+j opens it the way mod+k opens Look up. -->
       <AskButton v-if="canAsk" />
     </div>
@@ -211,7 +208,7 @@
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import { ref, computed, defineAsyncComponent } from "vue";
 import { useRouter } from "vue-router";
-import { IconBilling, IconBug, IconCheck, IconChevronsUpDown, IconClose, IconDownload, IconEdit, IconLogOut, IconSearch, IconShieldCheck, IconUserCircle } from '@/lib/icons';
+import { IconBilling, IconBug, IconCheck, IconChevronsUpDown, IconClose, IconDownload, IconEdit, IconLogOut, IconShieldCheck, IconUserCircle } from '@/lib/icons';
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { onClickOutside } from "@vueuse/core";
 import { useAuthStore } from "@/stores/auth";
@@ -222,11 +219,8 @@ import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
-import KeyCap from "@/components/common/controls/KeyCap.vue";
+import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
-import { formatCombo, isMacPlatform } from "@/lib/hotkeys";
-import { useLookupUiStore } from "@/stores/ui/lookup";
-import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { cn } from "@/lib/utils";
 import AccountMenuItem from "./AccountMenuItem.vue";
 import NavItem from "./NavItem.vue";
@@ -266,9 +260,6 @@ onClickOutside(userMenuRef, (e) => {
 });
 
 const { groups: visibleNavGroups } = useVisibleNav();
-const lookup = useLookupUiStore();
-const canLookUp = useCanLookUp();
-const lookupCombo = formatCombo("mod+k", isMacPlatform());
 const { mutateAsync: updateMember } = useUpdateCampaignMember();
 
 const displayName = computed(() => auth.membership?.display_name ?? "");

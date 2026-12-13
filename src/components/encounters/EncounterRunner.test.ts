@@ -290,6 +290,24 @@ describe("EncounterRunner", () => {
     expect(h.updateNpc).toHaveBeenCalledTimes(updates);
   });
 
+  // Bug caught: the no-map runner could only put a picked combatant away with the mouse; Escape did nothing.
+  it("Escape puts a picked combatant away, and a fight opens with none picked", async () => {
+    const w = mountRunner();
+    const shown = () => w.getComponent({ name: "RunnerEntityDetail" }).props("selectedId");
+    await w.getComponent({ name: "RunnerCombatantList" }).vm.$emit("select", "b");
+    expect(shown()).toBe("b");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(shown()).toBe("a");
+  });
+
+  it("Escape with nothing picked leaves the turn on show", async () => {
+    const w = mountRunner();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(w.getComponent({ name: "RunnerEntityDetail" }).props("selectedId")).toBe("a");
+  });
+
   // Bug caught: "who is here" listing monsters, or nobody.
   it("names the fight's heroes to the header", () => {
     const store = useEncounterRunStore();

@@ -9,7 +9,8 @@
       :class="ICON_TOUCH_TARGET"
       :icon="IconChevronLeft"
       aria-label="Previous turn"
-      :disabled="store.busy"
+      :tooltip="store.canPrevTurn ? undefined : FIRST_TURN_NOTE"
+      :disabled="store.busy || !store.canPrevTurn"
       @click="emit('prev')"
     />
     <AppButton
@@ -55,6 +56,7 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
 import FocalImage from "@/components/common/media/FocalImage.vue";
+import { FIRST_TURN_NOTE } from "@/lib/encounters/runnerBack";
 import { IconChevronLeft, IconChevronRight } from "@/lib/icons";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";

@@ -6,16 +6,7 @@
       {{ pageTitle }}
     </h1>
 
-    <AppButton
-      v-if="canLookUp"
-      variant="ghost"
-      size="inline"
-      icon-size="lg"
-      :icon="IconSearch"
-      aria-label="Look up"
-      data-testid="topbar-lookup"
-      @click="lookup.openPanel()"
-    />
+    <LookUpButton testid="topbar-lookup" />
 
     <!-- Ask Grimoire sits beside Look up at every width (DM only). -->
     <AskButton v-if="canAskHere" size="icon-sm" />
@@ -39,11 +30,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
-import { IconSearch } from '@/lib/icons';
 import { useAuthStore } from "@/stores/auth";
-import { useLookupUiStore } from "@/stores/ui/lookup";
-import { useCanLookUp } from "@/composables/layout/useCanLookUp";
-import AppButton from "@/components/common/controls/AppButton.vue";
+import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
 import AskButton from "@/components/ask/AskButton.vue";
 import { useCanAsk } from "@/composables/ask/useCanAsk";
@@ -51,8 +39,6 @@ import SessionControl from "./SessionControl.vue";
 
 const route = useRoute();
 const auth = useAuthStore();
-const lookup = useLookupUiStore();
-const canLookUp = useCanLookUp();
 const isDm = computed(() => auth.currentRole === "dm");
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? "Grimoire");
