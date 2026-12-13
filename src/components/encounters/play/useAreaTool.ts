@@ -13,7 +13,7 @@ import {
 /**
  * The Area tool's pointer (#1125 frame 11): a sphere or cube follows the pointer and a click sets it down; a cone or
  * line starts from the selected token (or, with none, from the first click) and is aimed by the pointer. Setting one
- * down picks the creatures inside, which the map selects so Damage all and the rest act on them.
+ * down picks the creatures inside, which the map selects so the group bar acts on them.
  */
 export function useAreaTool(input: {
   shape: Ref<AreaShape>;
