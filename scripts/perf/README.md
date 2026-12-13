@@ -224,6 +224,15 @@ Rules for the check itself:
   numbers in its own commit; otherwise the slack lets the next story give the
   win back unnoticed. The hint names the new budget: the measured count, or for
   serial depth the shallowest run plus its headroom.
+- **`codeRequests` has a tolerance of +3 files (`CODE_REQUESTS_TOLERANCE` in
+  `budgets.ts`, read by `perf:code` too).** Over budget by 1 to 3 prints a
+  WARNING naming the step and passes; 4 or more fails. A new file is often only
+  a shared chunk crossing the 8 kB inline threshold, and over HTTP/2 a few small
+  files cost little next to bytes and API round trips. Bytes, API requests and
+  serial depth have none: one over fails.
+- **Lowering leaves ~2% headroom on bytes.** The "new budget" for `jsBytes` is
+  the measured value plus 2%, rounded up to a kilobyte (`suggestedCeiling`), so
+  the next harmless change does not trip it. Counts take the measured value.
 - A journey that was skipped or was not run is "no data", never a failure.
 - A budgeted step that a journey which ran no longer produces fails (the
   journey changed shape), and a step with no budget is listed so it gets one.
