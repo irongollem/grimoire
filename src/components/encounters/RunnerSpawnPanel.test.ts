@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   ensureAiNotice: vi.fn(),
   load: vi.fn(),
   toastError: vi.fn(),
+  offBook: [] as { source: string; source_title: string | null }[],
+  enable: vi.fn(),
 }));
 
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => mocks.store }));
@@ -33,8 +35,8 @@ vi.mock("@/composables/monsters/useMonsterIndex", () => ({
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ loadMonstersByIds: mocks.load }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
 vi.mock("@/composables/monsters/useMonsters", () => ({ useCreateMonster: () => ({ mutateAsync: mocks.insert }) }));
-vi.mock("@/composables/monsters/useOffBookMatches", () => ({ useOffBookMatches: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/library/useEnabledSources", () => ({ useEnableSource: () => ({ mutate: vi.fn(), isPending: ref(false) }) }));
+vi.mock("@/composables/monsters/useOffBookMatches", () => ({ useOffBookMatches: () => ({ data: ref(mocks.offBook) }) }));
+vi.mock("@/composables/library/useEnabledSources", () => ({ useEnableSource: () => ({ mutate: mocks.enable, isPending: ref(false) }) }));
 vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: mocks.ensureAiNotice }) }));
@@ -87,6 +89,8 @@ beforeEach(() => {
   mocks.store.addMonster.mockReset();
   mocks.load.mockReset();
   mocks.toastError.mockReset();
+  mocks.offBook = [];
+  mocks.enable.mockReset();
 });
 
 describe("RunnerSpawnPanel", () => {
@@ -173,6 +177,14 @@ describe("RunnerSpawnPanel, a search that finds nothing", () => {
   });
 
   // Bug: a campaign with AI off was offered the Familiar.
+  // Bug: the offered book is switched on under the wrong key, so its creature never turns up in the picker.
+  it("switches on the book that has the creature", async () => {
+    mocks.offBook = [{ source: "tob", source_title: "Tome of Beasts" }];
+    const w = await searchForNothing();
+    await w.findAll("button").find((b) => b.text() === "Switch on tob")!.trigger("click");
+    expect(mocks.enable).toHaveBeenCalledWith({ source_slug: "tob", source_title: "Tome of Beasts" }, expect.anything());
+  });
+
   it("has no Familiar button with AI off", async () => {
     expect(familiar(await searchForNothing())).toBeUndefined();
   });
