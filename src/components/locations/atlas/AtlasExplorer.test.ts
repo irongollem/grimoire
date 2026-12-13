@@ -9,7 +9,11 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { LocationSummary } from "@/types/location.types";
 
-const data = vi.hoisted(() => ({ rows: null as unknown as { value: unknown[] } }));
+const data = vi.hoisted(() => ({
+  rows: null as unknown as { value: unknown[] },
+  matchedTerm: null as unknown as { value: string | null },
+  matchedIds: null as unknown as { value: Set<string> },
+}));
 
 vi.mock("@/stores/campaign", async () => {
   const { defineStore } = await import("pinia");
@@ -29,10 +33,9 @@ vi.mock("@/composables/locations/useLocations", async () => {
   };
 });
 vi.mock("@/composables/locations/useLocationTextSearch", async () => {
-  const { ref } = await import("vue");
   return {
     LOCATION_TEXT_SEARCH_MIN_LENGTH: 2,
-    useLocationTextSearch: () => ({ matchedIds: ref(new Set()), matchedTerm: ref(null) }),
+    useLocationTextSearch: () => ({ matchedIds: data.matchedIds, matchedTerm: data.matchedTerm }),
   };
 });
 vi.mock("@/components/locations/atlas/AtlasTree.vue", () => ({
@@ -80,6 +83,8 @@ beforeEach(() => {
     routes: [{ path: "/locations", component: { render: () => null } }],
   });
   data.rows = shallowRef<LocationSummary[]>(WORLD);
+  data.matchedTerm = shallowRef<string | null>(null);
+  data.matchedIds = shallowRef(new Set<string>());
 });
 
 describe("AtlasExplorer last place", () => {
@@ -120,6 +125,21 @@ describe("AtlasExplorer last place", () => {
     data.rows.value = OTHER;
     await flushPromises();
     expect(at()).toBe("cove");
+  });
+
+  it("leaves the old campaign's place behind when switched with it open", async () => {
+    useLocationsUiStore().rememberPlace("B", "cove");
+    await visit("/locations?at=inn");
+
+    useCampaignStore().activeCampaignId = "B";
+    data.rows.value = OTHER;
+    await flushPromises();
+    expect(at()).toBe("cove");
+
+    useCampaignStore().activeCampaignId = "A";
+    data.rows.value = WORLD;
+    await flushPromises();
+    expect(at()).toBe("inn");
   });
 
   it("does not navigate to a remembered place that is gone", async () => {
@@ -177,5 +197,31 @@ describe("AtlasExplorer search", () => {
     (wrapper.vm as unknown as { openFirstMatch: () => void }).openFirstMatch();
     await flushPromises();
     expect(at()).toBe("north");
+  });
+});
+
+describe("AtlasExplorer Enter while the text answer is behind", () => {
+  async function enter(search: string, answered: string, ids: string[] = []) {
+    const wrapper = await visit();
+    useLocationsUiStore().locationsSearch = search;
+    data.matchedTerm.value = answered;
+    data.matchedIds.value = new Set(ids);
+    (wrapper.vm as unknown as { openFirstMatch: () => void }).openFirstMatch();
+    await flushPromises();
+  }
+
+  it("opens a match of what is typed now, not of the term last answered", async () => {
+    await enter("mill", "tea", ["north"]);
+    expect(at()).toBe("mill");
+  });
+
+  it("does not open a place for its text when that text matched another term", async () => {
+    await enter("zzz", "tea", ["inn"]);
+    expect(at()).toBeUndefined();
+  });
+
+  it("opens a text-only match once its term is the one answered", async () => {
+    await enter("roof", "roof", ["inn"]);
+    expect(at()).toBe("inn");
   });
 });

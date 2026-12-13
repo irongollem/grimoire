@@ -359,10 +359,20 @@ const textOnlyIds = computed(
   () => new Set(rankedMatches.value.filter((m) => m.textOnly).map((m) => m.loc.id)),
 );
 
-/** Enter in the search box: the first row of the list as it is drawn now. */
+/**
+ * Enter in the search box: the best match for what is typed now. The drawn list
+ * waits for the database to answer the settled term, so a quick Enter after
+ * retyping would otherwise open a match of the previous term.
+ */
 function openFirstMatch() {
-  const first = matches.value[0];
-  if (first) select(first.id);
+  if (!locationsUi.locationsHasActiveFilters) return;
+  const term = locationsUi.locationsSearch.trim();
+  const [first] = rankLocationMatches(allLocations.value, {
+    term,
+    type: locationsUi.locationsFilterType,
+    textIds: matchedTerm.value === term ? textMatchedIds.value : new Set<string>(),
+  });
+  if (first) select(first.loc.id);
 }
 defineExpose({ openFirstMatch });
 
@@ -444,6 +454,14 @@ watch(
  * cleared the selection, and reasserting it would take away the way out.
  */
 const restored = new Set<string>();
+// A campaign switched under the open Atlas leaves the old campaign's place in
+// the URL, which would block the restore: drop it, and let the new one restore.
+watch(activeCampaignId, (campaignId, previous) => {
+  if (!campaignId || !previous) return;
+  restored.delete(campaignId);
+  const { at, edit: _edit, ...rest } = route.query;
+  if (at !== undefined) router.replace({ query: rest });
+});
 watch(
   [() => route.query.at, index],
   ([at, idx]) => {

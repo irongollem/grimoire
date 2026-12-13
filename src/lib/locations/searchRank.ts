@@ -15,12 +15,20 @@ export interface LocationMatchQuery {
   textIds: ReadonlySet<string>;
 }
 
-/** A letter, digit or apostrophe continues a word, so "Bob's" holds no word "s". */
-const WORD_CHAR = /[\p{L}\p{N}'’]/u;
+/** A letter or digit continues a word; an apostrophe does too when it follows
+ *  one, so "Bob's" holds no word "s" but "'Teapot'" holds the word "teapot". */
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+const APOSTROPHE = /['’]/u;
+
+function startsWord(name: string, at: number): boolean {
+  const before = name.charAt(at - 1);
+  if (APOSTROPHE.test(before)) return !WORD_CHAR.test(name.charAt(at - 2));
+  return !WORD_CHAR.test(before);
+}
 
 function startsALaterWord(name: string, term: string): boolean {
   for (let at = name.indexOf(term, 1); at !== -1; at = name.indexOf(term, at + 1)) {
-    if (!WORD_CHAR.test(name.charAt(at - 1))) return true;
+    if (startsWord(name, at)) return true;
   }
   return false;
 }

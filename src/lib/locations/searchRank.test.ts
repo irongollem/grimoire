@@ -38,6 +38,13 @@ describe("rankLocationMatches", () => {
     expect(names([place("Bob's"), place("Zed Spire")], "s")).toEqual(["Zed Spire", "Bob's"]);
   });
 
+  it.each(["The 'Teapot' Inn", "The \u2018Teapot\u2019 Inn", "'Teapot' Inn"])(
+    "reads a quoted word as the start of a word: %s",
+    (quoted) => {
+      expect(names([place("Asteaway"), place(quoted)], "tea")).toEqual([quoted, "Asteaway"]);
+    },
+  );
+
   it("counts a later word after a hyphen", () => {
     expect(names([place("Asteaway"), place("Salt-Tea")], "tea")).toEqual(["Salt-Tea", "Asteaway"]);
   });
