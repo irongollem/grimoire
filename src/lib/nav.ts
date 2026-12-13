@@ -42,6 +42,13 @@ export interface NavItem {
   to: string;
   icon: Component;
   description: string;
+  /** Plain words for a page whose name is a brand of ours ("tokens" for The Mint), so Look up finds it (#1437). */
+  aliases?: readonly string[];
+  /**
+   * What one record on the page is called, for Look up's "New {singular}" (#1437). Set it only where `${to}/new`
+   * is a route and that page holds the plan limit itself: the action skips the list page's `useCreateGate`.
+   */
+  singular?: string;
   /** Marks a section still in beta in the DM navigation. */
   beta?: boolean;
   /**
@@ -120,6 +127,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Notes",
         to: "/notes",
+        singular: "note",
         icon: IconNavNotes,
         description: "Your notes",
         requiresCampaign: true,
@@ -135,6 +143,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Quests",
         to: "/quests",
+        singular: "quest",
         icon: IconNavQuests,
         description: "Quest log & objectives",
         requiresCampaign: true,
@@ -149,6 +158,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "NPCs",
         to: "/npcs",
+        singular: "NPC",
         icon: IconNavNpcs,
         description: "Non-player characters",
         requiresCampaign: true,
@@ -156,6 +166,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Atlas",
         to: "/locations",
+        aliases: ["locations", "places"],
+        singular: "location",
         icon: IconNavAtlas,
         description: "Realms, cities & dungeons",
         requiresCampaign: true,
@@ -163,6 +175,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Encounters",
         to: "/encounters",
+        singular: "encounter",
         feature: "encounters",
         icon: IconNavEncounters,
         description: "Build & run combat",
@@ -188,6 +201,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Party",
         to: "/party",
+        singular: "hero",
         feature: "party",
         icon: IconNavParty,
         description: "Track heroes & initiative",
@@ -196,6 +210,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Factions",
         to: "/factions",
+        singular: "faction",
         icon: IconNavFactions,
         description: "Guilds, cults & powers",
         requiresCampaign: true,
@@ -203,6 +218,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Pantheon",
         to: "/deities",
+        aliases: ["deities", "gods"],
+        singular: "deity",
         icon: IconNavPantheon,
         description: "Gods, deities & divine lore",
         requiresCampaign: true,
@@ -210,6 +227,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Web",
         to: "/web",
+        aliases: ["relationships"],
         icon: IconNetwork,
         description: "Who is tied to what",
         requiresCampaign: true,
@@ -217,6 +235,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Workshop",
         to: "/crafting",
+        aliases: ["crafting", "recipes"],
+        singular: "recipe",
         icon: IconNavWorkshop,
         description: "Recipes & player crafting",
         requiresCampaign: true,
@@ -225,6 +245,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Interlude",
         to: "/downtime",
+        aliases: ["downtime"],
         icon: IconNavInterlude,
         description: "Downtime draws & outcomes",
         requiresCampaign: true,
@@ -275,6 +296,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Reliquary",
         to: "/rules",
+        aliases: ["rules", "DM screen"],
+        singular: "rule",
         feature: "reliquary",
         icon: IconNavReliquary,
         description: "DM screen, rules & custom systems",
@@ -282,6 +305,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Bestiary",
         to: "/monsters",
+        aliases: ["monsters", "creatures", "stat blocks"],
+        singular: "monster",
         feature: "bestiary",
         icon: IconNavBestiary,
         description: "Monster builder & compendium",
@@ -289,6 +314,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Spellbook",
         to: "/spells",
+        aliases: ["spells"],
+        singular: "spell",
         feature: "spellbook",
         icon: IconNavSpellbook,
         description: "Custom spell compendium",
@@ -297,6 +324,8 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Item Vault",
         shortLabel: "Items",
         to: "/vault",
+        aliases: ["items", "magic items", "equipment"],
+        singular: "item",
         feature: "item-vault",
         icon: IconNavItemVault,
         description: "Equipment & magic items",
@@ -304,6 +333,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Character Codex",
         to: "/codex",
+        aliases: ["species", "classes", "backgrounds", "feats"],
         feature: "character-codex",
         icon: IconNavCodex,
         description:
@@ -312,6 +342,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Dungeon Craft",
         to: "/dungeon-craft",
+        aliases: ["traps", "puzzles", "roll tables"],
         icon: IconNavDungeonCraft,
         description: "Secret doors, traps, hazards & dungeon enigmas",
       },
@@ -336,6 +367,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Gallery",
         to: "/gallery",
+        aliases: ["images", "art"],
         icon: IconNavGallery,
         description: "Every image you've generated, in one place",
         requiresCampaign: true,
@@ -343,6 +375,8 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Scriptorium",
         to: "/scriptorium",
+        aliases: ["documents", "handouts", "PDF"],
+        singular: "document",
         icon: IconNavScriptorium,
         description: "Craft & export documents",
       },
@@ -350,6 +384,7 @@ export const NAV_GROUPS: NavGroup[] = [
         // No Illuminator glyph is drawn yet, so the lucide brush stands in until one is.
         label: "Illuminator",
         to: "/illuminator",
+        aliases: ["image editor", "photo editor"],
         icon: IconBrush,
         description: "Edit pictures: crop, edges, grade, paint",
         desktopOnly: true,
@@ -373,6 +408,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "The Mint",
         desktopOnly: true,
         to: "/tokens",
+        aliases: ["tokens"],
         icon: IconNavMint,
         description: "Create VTT tokens & coins",
       },
@@ -381,6 +417,7 @@ export const NAV_GROUPS: NavGroup[] = [
         beta: true,
         desktopOnly: true,
         to: "/minis",
+        aliases: ["minis", "miniatures"],
         icon: IconNavSimulacrum,
         description: "Forge 3D minis from portraits",
         requiresCampaign: true,
@@ -391,6 +428,7 @@ export const NAV_GROUPS: NavGroup[] = [
         beta: true,
         desktopOnly: true,
         to: "/book-nook",
+        aliases: ["moving pictures"],
         icon: IconNavBookNook,
         description: "Pictures that breathe, for your places",
         requiresCampaign: true,
@@ -399,6 +437,8 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Cartographer",
         desktopOnly: true,
         to: "/cartographer",
+        aliases: ["map editor"],
+        singular: "map",
         icon: IconNavCartographer,
         description: "Paint battle maps & dungeon layouts",
       },
