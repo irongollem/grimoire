@@ -452,9 +452,10 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 export type DmMode = "prep" | "play";
 
 /**
- * What the bottom bar puts in reach, most important first — one pool per mode,
- * because the two halves of a session want different things: prep is building
- * the world, play is running it.
+ * What the bottom bar puts in reach by default, most important first — one pool
+ * per mode, because the two halves of a session want different things: prep is
+ * building the world, play is running it. A DM can reorder it and pin any other
+ * visible page (`useDmBarPrefs`).
  *
  * Routes only. The bar used to carry its own `{ to, label, icon }` literals, a
  * second copy of ten entries that could disagree with the registry about an
@@ -467,9 +468,9 @@ export type DmMode = "prep" | "play";
  * need the statblock". Grouping is a browsing aid and belongs to the sidebar;
  * this is a reaching aid and is ranked purely by frequency.
  *
- * Rule-gated sections (Workshop, Interlude) stay out on purpose — the bar never
- * checks campaign rules, so an entry here would appear for campaigns that have
- * the rule switched off.
+ * Rule-gated sections (Workshop, Interlude) are not defaults, since most
+ * campaigns have them off. They can be pinned, and leave the bar while the rule
+ * is off.
  */
 export const SESSION_TAB_ROUTES: Record<DmMode, readonly string[]> = {
   prep: [
@@ -486,12 +487,12 @@ export const SESSION_TAB_ROUTES: Record<DmMode, readonly string[]> = {
   ],
   play: [
     "/dashboard",
+    "/party",
     "/encounters",
     "/npcs",
-    "/party",
     "/quests",
-    "/soundboard",
     "/notes",
+    "/soundboard",
     "/locations",
     "/calendar",
     "/vault",

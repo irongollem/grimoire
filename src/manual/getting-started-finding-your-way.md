@@ -4,7 +4,7 @@ section: Getting Started
 section_order: 0
 order: 2
 summary: The sidebar, switching campaigns, search, keyboard shortcuts, and phone vs. desktop layout.
-keywords: navigation, sidebar, search, find, shortcuts, hotkeys, keyboard, cmd k, ctrl k, mobile, phone, tablet, bottom bar, more sheet, switch campaign, account menu, help, tour, where is
+keywords: navigation, sidebar, search, find, shortcuts, hotkeys, keyboard, cmd k, ctrl k, mobile, phone, tablet, bottom bar, edit bar, more sheet, switch campaign, account menu, help, tour, where is
 ---
 
 This page answers "where is everything, and how do I get there fast?" Grimoire's controls are the same everywhere, but they're laid out differently depending on your device. It covers the parts that aren't specific to any one feature: the sidebar, the campaign switcher, search, keyboard shortcuts, and how phone/tablet layouts differ from desktop.
@@ -77,10 +77,14 @@ Shortcuts never fire while you're typing in a text field, with the one deliberat
 On a touch device, the sidebar is replaced by a bottom bar:
 
 - The centre button is a gold **+** (Prep mode) to create something in the section you're viewing, or the dice roller (Play mode).
-- A handful of tabs sit either side of it (the busiest sections for whichever mode you're in), ranked by how often you'd reach for them, not by the sidebar's grouping. More tabs appear as the window gets wider.
-- **More** opens the "All sections" sheet: the campaign switcher, a context-aware create button, the session rail, and every nav item as a grid of tiles, grouped the same way the sidebar is. A small gold dot marks which tiles are already pinned to the bar.
+- A handful of tabs sit either side of it. Out of the box they are the busiest sections for whichever mode you're in, ranked by how often you'd reach for them, not by the sidebar's grouping: at the table a phone shows Dashboard, Party and Encounters. More tabs appear as the window gets wider.
+- **More** opens the "All sections" sheet: the campaign switcher, a context-aware create button, the session rail, and every nav item as a grid of tiles, grouped the same way the sidebar is. A small gold dot marks which tiles are on the bar.
 
 You don't choose Prep or Play directly: the bar switches automatically based on whether your campaign session is running (see [Running a Session](#running-a-session)).
+
+### Choosing what is on the bar
+
+Open **More** and tap **Edit bar**. Pick **Prep** or **At the table**, then drag pages into the order you want: the ones marked **bar** are the ones that show at your screen's width. **To bar** puts a page in the last bar slot without dragging, and **Reset to default** brings back the original order. Each device keeps its own order for your account, so your phone and your tablet can differ.
 
 ## Getting help on any screen
 

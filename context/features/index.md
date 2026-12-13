@@ -79,8 +79,8 @@ Epic #910 ("offer AI help wherever a DM authors content") added a generator or f
 ## Navigation
 
 `src/lib/nav.ts` is the single registry. Three surfaces read it: the desktop
-sidebar, the bottom bar's tab pools (`DmBottomNav`), and the "All sections"
-sheet (`DmNavMoreSheet`). Nothing else should hold its own copy of a
+sidebar, the bottom bar (`DmBottomNav` and its editor `DmBarEditor`, through
+`useDmBarPrefs`), and the "All sections" sheet (`DmNavMoreSheet`). Nothing else should hold its own copy of a
 destination — the bar used to, and carried a second set of labels and icons that
 could disagree with the registry about either.
 
@@ -123,7 +123,7 @@ them as live-play surfaces. Party is lower than its importance suggests only
 because the Dashboard already shows it. Factions, Pantheon, Workshop and
 Interlude are world-building you set up once. Settings is last everywhere.
 
-### `SESSION_TAB_ROUTES` — the bar's ranking
+### `SESSION_TAB_ROUTES` — the bar's default ranking
 
 The bottom bar ranks by mode (`prep` / `play`) rather than following the sidebar,
 and **deliberately ignores the groups**: at the table nobody is thinking "is a
@@ -132,9 +132,12 @@ statblock". Grouping is a browsing aid and belongs to the sidebar; the bar is a
 reaching aid, ranked purely by frequency. `sessionTabs(mode)` resolves those
 routes against the registry so labels and icons come from one place.
 
-Rule-gated sections (Workshop, Interlude) stay out of the pools on purpose — the
-bar never checks campaign rules, so an entry there would show for campaigns that
-have the rule switched off.
+**A DM can change it (#1437).** `useDmBarPrefs` lays the DM's saved order over
+the mode's pool followed by every other page the campaign shows, so any visible
+page can be pinned. The order is kept per account and per device
+(`grimoire:dm-bar:<user id>` in local storage), because a phone's bar and a
+desktop's bar are different things. Rule-gated sections (Workshop, Interlude)
+are not defaults; pinned, they leave the bar while the rule is off.
 
 ### Why two surfaces at all
 

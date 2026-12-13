@@ -45,7 +45,7 @@ Say **session** for the first. Do not say "play mode" — `/play` belongs to the
 | Domain | Where |
 | --- | --- |
 | NPC reveal announces to chat | `NpcRevealControl.vue`, `NpcSheet.vue`, `NpcDetail.vue` |
-| Bottom-bar tab pool | `SESSION_TAB_ROUTES` in `lib/nav.ts` → `DmBottomNav.vue` |
+| Bottom-bar tabs | `SESSION_TAB_ROUTES` in `lib/nav.ts` (default order), the DM's own in `useDmBarPrefs` (edited in `DmBarEditor.vue`) → `DmBottomNav.vue` |
 | Centre FAB (＋ vs dice) | `DmBottomNav.vue` |
 | Quest landing surface + tab label | `QuestDetailView.vue` |
 | Soundboard Arrange/Perform | `soundboardBoardMode` in `stores/ui/soundboard.ts` → `SoundboardView.vue` |

@@ -1,5 +1,5 @@
 <template>
-  <MobileSheet :open="open" title="All sections" @update:open="emit('update:open', $event)">
+  <MobileSheet :open="open" title="All sections" show-until="sidenav" @update:open="emit('update:open', $event)">
     <!-- Active campaign + switcher — the desktop sidebar (hidden sidenav:flex)
          is the only other place this lives, so mobile/PWA DMs get it here.
          Full-bleed to align with the sheet's title divider. -->
@@ -21,7 +21,12 @@
     />
 
     <!-- The campaign session -->
-    <SessionRail size="md" class="mb-4" />
+    <div class="mb-4">
+      <SessionRail size="md" />
+      <p v-if="appUi.dmMode !== 'play'" class="mt-1.5 px-1 text-caption-sm text-muted-foreground">
+        The table bar shows while a session runs.
+      </p>
+    </div>
 
     <!-- All sections as icon tiles, grouped by area -->
     <div class="flex flex-col gap-4">
@@ -49,7 +54,7 @@
             <component :is="item.icon" class="h-5 w-5 shrink-0" />
             <span class="text-label leading-tight">{{ item.label }}</span>
             <AppButton v-if="item.beta" as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" />
-            <!-- Gold dot: pinned to the bar for the active mode -->
+            <!-- Gold dot: on the bar for the active mode -->
             <span
               v-if="barRoutes.includes(item.to)"
               class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary"
@@ -60,9 +65,18 @@
       </div>
     </div>
 
-    <p class="mt-4 px-1 text-center text-caption-sm text-muted-foreground/60">
-      Dot = currently pinned to the {{ appUi.dmMode === "play" ? "session" : "prep" }} bar.
-    </p>
+    <div class="mt-4 flex items-center justify-center gap-3 px-1">
+      <p class="text-caption-sm text-muted-foreground/60">
+        Dot = on the {{ appUi.dmMode === "play" ? "session" : "prep" }} bar.
+      </p>
+      <AppButton
+        variant="subtle"
+        size="xs"
+        label="Edit bar"
+        data-test="edit-bar"
+        @click="emit('update:open', false); emit('edit-bar')"
+      />
+    </div>
 
     <AppButton
       v-if="updateAvailable"
@@ -211,13 +225,13 @@ import type { BarCreateAction } from "@/composables/useBarCreate";
 
 const { open = false, barRoutes = [], create = null } = defineProps<{
   open?: boolean;
-  /** Routes pinned to the bottom bar for the current mode (gets a gold dot). */
+  /** Routes on the bottom bar for the current mode (gets a gold dot). */
   barRoutes?: string[];
   /** Context-aware create action for the current section, or null if none. */
   create?: BarCreateAction | null;
 }>();
 
-const emit = defineEmits<{ "update:open": [boolean] }>();
+const emit = defineEmits<{ "update:open": [boolean]; "edit-bar": [] }>();
 
 // Deferred — a dialog most sessions never open should not be entry-chunk
 // weight. Latched rather than mirrored so a half-typed report survives a
