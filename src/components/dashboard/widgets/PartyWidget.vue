@@ -113,8 +113,7 @@ import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/use
 import { describeAc } from "@/rules/armorClass";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
-import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
-import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence";
+import { useHeroPresence } from "@/composables/party/useHeroPresence";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import FocalImage from "@/components/common/media/FocalImage.vue";
@@ -175,8 +174,7 @@ function portraitProps(member: PartyMember) {
 const partyLoading = computed(() => !partyIsError.value && !party.value);
 const partyEmpty = computed(() => partyIsError.value || party.value?.length === 0);
 const speciesNameOf = useSpeciesNames(() => party.value ?? []);
-const { data: campaignMembers } = useCampaignMembers();
-const { isOnline } = useCampaignPresence();
+const presence = useHeroPresence();
 const { labelOf: memberClassLabel } = useMemberClassLabels(() => party.value ?? []);
 
 function memberSubtitle(member: PartyMember, speciesName: string | null): string {
@@ -189,8 +187,7 @@ function memberSubtitle(member: PartyMember, speciesName: string | null): string
 }
 
 function partyMemberOnline(partyMemberId: string): boolean {
-  const m = (campaignMembers.value ?? []).find((cm) => cm.party_member_id === partyMemberId);
-  return m ? isOnline(m.user_id) : false;
+  return presence.value?.(partyMemberId).online === true;
 }
 
 function hpColor(current: number, max: number): string {

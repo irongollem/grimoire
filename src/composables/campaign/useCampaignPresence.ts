@@ -18,6 +18,9 @@ let realtime: RealtimeChannelHandle | null = null;
 let refCount = 0;
 let stopWatcher: (() => void) | null = null;
 const onlineUsers = ref<PresenceUser[]>([]);
+// False until the server has sent the roster, and again while the channel is down:
+// an empty `onlineUsers` then means "not known yet", never "nobody is here".
+const synced = ref(false);
 
 function sync(channel: PresenceChannel, handle: RealtimeChannelHandle) {
   if (realtime !== handle) return;
@@ -37,11 +40,16 @@ function connect(campaignId: string, userId: string, displayName: string | null)
     bind: (nextChannel) => {
       channel = nextChannel;
       return nextChannel
-        .on("presence", { event: "sync" }, () => sync(nextChannel, handle))
+        .on("presence", { event: "sync" }, () => {
+          sync(nextChannel, handle);
+          if (realtime === handle) synced.value = true;
+        })
         .on("presence", { event: "join" }, () => sync(nextChannel, handle))
         .on("presence", { event: "leave" }, () => sync(nextChannel, handle));
     },
     onStatus: (status) => {
+      // A dropped channel rejoins by itself and is sent the roster again.
+      if (status !== "SUBSCRIBED" && realtime === handle) synced.value = false;
       if (status === "SUBSCRIBED" && channel && realtime === handle) {
         void channel.track({
           user_id: userId,
@@ -58,6 +66,7 @@ function disconnect() {
   realtime?.stop();
   realtime = null;
   onlineUsers.value = [];
+  synced.value = false;
 }
 
 function ensureWatcher() {
@@ -93,6 +102,7 @@ export function useCampaignPresence() {
 
   return {
     onlineUsers,
+    synced,
     isOnline: (userId: string) => onlineUsers.value.some((u) => u.user_id === userId),
   };
 }

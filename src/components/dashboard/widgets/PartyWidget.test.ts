@@ -79,7 +79,7 @@ vi.mock("@/composables/useRowsByIds", async (orig) => ({
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
 }));
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({ data: { value: mocks.cms } }) }));
-vi.mock("@/composables/campaign/useCampaignPresence", () => ({ useCampaignPresence: () => ({ isOnline: (u: string) => mocks.online.has(u) }) }));
+vi.mock("@/composables/campaign/useCampaignPresence", () => ({ useCampaignPresence: () => ({ synced: { value: true }, isOnline: (u: string) => mocks.online.has(u) }) }));
 const gates = vi.hoisted(() => ({ isDM: false, trackerEnabled: [] as Array<() => boolean>, rulesEnabled: [] as Array<() => boolean> }));
 vi.mock("@/composables/dashboard/useTrackerState", () => ({
   useTrackerStates: (enabled: () => boolean) => gates.trackerEnabled.push(enabled),
