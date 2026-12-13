@@ -83,6 +83,7 @@ CREATE TABLE public.party_members (
     temporary_spell_slots jsonb DEFAULT '{}'::jsonb NOT NULL,
     resources_used jsonb DEFAULT '{}'::jsonb NOT NULL,
     active_effects jsonb DEFAULT '[]'::jsonb NOT NULL,
+    rest_called text,
     CONSTRAINT party_members_active_effects_shape CHECK (private.is_active_effects(active_effects)),
     CONSTRAINT party_members_born_shape CHECK ((((born_month IS NULL) = (born_day IS NULL)) AND ((born_month IS NULL) OR (born_year IS NOT NULL)) AND ((born_month IS NULL) OR (born_month >= 1)) AND ((born_day IS NULL) OR (born_day >= 1)))),
     CONSTRAINT party_members_coins_valid CHECK (private.valid_coins(coins)),
@@ -90,6 +91,7 @@ CREATE TABLE public.party_members (
     CONSTRAINT party_members_days_without_food_check CHECK (((days_without_food >= 0) AND (days_without_food <= 365))),
     CONSTRAINT party_members_doll_is_object CHECK (((doll IS NULL) OR (jsonb_typeof(doll) = 'object'::text))),
     CONSTRAINT party_members_resources_used_object CHECK ((jsonb_typeof(resources_used) = 'object'::text)),
+    CONSTRAINT party_members_rest_called_check CHECK ((rest_called = ANY (ARRAY['short'::text, 'long'::text]))),
     CONSTRAINT party_members_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT party_members_senses_length CHECK (((senses IS NULL) OR (char_length(senses) <= 200))),
     CONSTRAINT party_members_spell_slots_used_object CHECK ((jsonb_typeof(spell_slots_used) = 'object'::text)),
@@ -433,6 +435,11 @@ COMMENT ON COLUMN public.party_members.player_description IS 'The public About: 
 -- Name: COLUMN party_members.resources_used; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.party_members.resources_used IS 'Feature uses spent, by pool key: {used, rest: short|long, short_rest_regain?}. No entry is none spent. The maxima are derived from the features held.';
+
+--
+-- Name: COLUMN party_members.rest_called; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_members.rest_called IS 'The rest the DM called that this character has not taken yet (#1437 t6). Set by the DM''s party bar, cleared by take_spellcasting_rest. Null is none.';
 
 --
 -- Name: COLUMN party_members.ruleset; Type: COMMENT; Schema: public; Owner: -

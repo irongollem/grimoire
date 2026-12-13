@@ -10900,6 +10900,7 @@ export type Database = {
           portrait_url: string | null
           pronouns: string | null
           resources_used: Json
+          rest_called: string | null
           ruleset: string
           saving_throw_proficiencies: string[]
           senses: string | null
@@ -10980,6 +10981,7 @@ export type Database = {
           portrait_url?: string | null
           pronouns?: string | null
           resources_used?: Json
+          rest_called?: string | null
           ruleset: string
           saving_throw_proficiencies?: string[]
           senses?: string | null
@@ -11060,6 +11062,7 @@ export type Database = {
           portrait_url?: string | null
           pronouns?: string | null
           resources_used?: Json
+          rest_called?: string | null
           ruleset?: string
           saving_throw_proficiencies?: string[]
           senses?: string | null

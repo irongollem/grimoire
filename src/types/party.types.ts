@@ -198,7 +198,8 @@ type PartyMemberNarrowed =
   | "wildshape_state"
   | "portrait_focal_point"
   | "active_effects"
-  | "doll";
+  | "doll"
+  | "rest_called";
 
 /**
  * Columns a hand-built `PartyMember` (a test fixture, a draft) may leave out. The database always returns them
@@ -315,6 +316,8 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
     active_effects?: ActiveEffect[];
     concentration?: ConcentrationState | null;
     wildshape_state?: WildshapeState | null;
+    /** The rest the DM called that this character has not taken yet (#1437 t6); `take_spellcasting_rest` clears it. A notice, never a gate. */
+    rest_called?: "short" | "long" | null;
   };
 
 export type ConcentrationState = {
