@@ -27,6 +27,8 @@ export const MEASURE_TTL_MS = 10_000;
 /** Measure updates go out at most this often (~10 a second). */
 export const MEASURE_THROTTLE_MS = 100;
 const MAX_DRAWINGS = 200;
+/** A walk is only wanted while the token it describes is about to slide; after this nobody needs it. */
+export const WALK_TTL_MS = 3000;
 
 export interface TablePing { id: number; x: number; y: number; by: TableSender }
 export interface TableMeasure { id: string; points: Point[]; by: TableSender }
@@ -59,6 +61,7 @@ export function useTableChannel(
   const pings = shallowRef<TablePing[]>([]);
   const measures = shallowRef<TableMeasure[]>([]);
   const drawings = shallowRef<TableDrawing[]>([]);
+  const walks = shallowRef<Map<string, Point[]>>(new Map());
   const connected = ref(false);
 
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -80,6 +83,19 @@ export function useTableChannel(
       pings.value = pings.value.filter((p) => p.id !== id);
     }, PING_MS);
     timers.add(t);
+  };
+
+  const walkTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const upsertWalk = (id: string, path: Point[]) => {
+    const old = walkTimers.get(id);
+    if (old) clearTimeout(old);
+    walkTimers.set(id, setTimeout(() => {
+      walkTimers.delete(id);
+      const next = new Map(walks.value);
+      next.delete(id);
+      walks.value = next;
+    }, WALK_TTL_MS));
+    walks.value = new Map(walks.value).set(id, path);
   };
 
   const removeMeasure = (id: string) => {
@@ -105,6 +121,7 @@ export function useTableChannel(
     switch (msg.event) {
       case "ping": addPing(msg.x, msg.y, msg.by); break;
       case "measure": upsertMeasure({ id: msg.id, points: msg.points, by: msg.by }); break;
+      case "walk": upsertWalk(msg.id, msg.path); break;
       case "measure-clear": removeMeasure(msg.id); break;
       case "draw":
         upsertDrawing({
@@ -133,6 +150,9 @@ export function useTableChannel(
     timers.clear();
     for (const t of measureTimers.values()) clearTimeout(t);
     measureTimers.clear();
+    for (const t of walkTimers.values()) clearTimeout(t);
+    walkTimers.clear();
+    walks.value = new Map();
     pings.value = [];
     measures.value = [];
     drawings.value = [];
@@ -196,7 +216,12 @@ export function useTableChannel(
   };
 
   return {
-    pings, measures, drawings, connected,
+    pings, measures, drawings, walks, connected,
+
+    /** The DM's topic only (a walk is taken from nowhere else); the token's path, in map cells. */
+    sendWalk(id: string, path: Point[]): void {
+      transmit({ event: "walk", id, path, at: Date.now() });
+    },
 
     sendPing(x: number, y: number): void {
       const by = sender();

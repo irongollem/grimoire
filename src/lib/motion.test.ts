@@ -15,6 +15,8 @@ import {
   CARD_TURN_MS,
   playBlockResize,
   resizeDuration,
+  travel,
+  travelMs,
   type FlipSnapshot,
 } from "./motion";
 
@@ -551,5 +553,63 @@ describe("playBlockResize", () => {
     order.length = 0;
     playBlockResize(el, 400);
     expect(order).toEqual(["cancel", "measure"]);
+  });
+});
+
+describe("travelMs", () => {
+  it("is 140 ms per 64 px, floored at 260 and capped at 900", () => {
+    expect(travelMs(64)).toBe(260);
+    expect(travelMs(320)).toBe(700);
+    expect(travelMs(1)).toBe(260);
+    expect(travelMs(5000)).toBe(900);
+    expect(travelMs(-320)).toBe(700);
+  });
+});
+
+describe("travel", () => {
+  // Fails on a hang: a caller chains "then the dice roll" on this, so an environment that cannot animate must not
+  // leave the promise pending.
+  it("resolves at once where Web Animations is absent", async () => {
+    const el = document.createElement("div");
+    (el as unknown as { animate?: unknown }).animate = undefined;
+    await expect(travel(el, [{ x: -64, y: 0 }], 300)).resolves.toBeUndefined();
+  });
+
+  it("resolves at once under reduced motion without animating", async () => {
+    const el = document.createElement("div");
+    const animate = vi.fn();
+    (el as unknown as { animate: unknown }).animate = animate;
+    let result: Promise<void> | null = null;
+    withReducedMotion(() => { result = travel(el, [{ x: -64, y: 0 }], 300); });
+    await expect(result).resolves.toBeUndefined();
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("slides through the given offsets and ends at rest, resolving when the animation settles", async () => {
+    const el = document.createElement("div");
+    let finish: () => void = () => {};
+    const animate = vi.fn(() => ({ finished: new Promise<void>((r) => { finish = r; }) }));
+    (el as unknown as { animate: unknown }).animate = animate;
+    let settled = false;
+    const run = travel(el, [{ x: -64, y: 0 }, { x: -64, y: -64 }], 400).then(() => { settled = true; });
+    expect(animate).toHaveBeenCalledWith(
+      [
+        { transform: "translate(-64px, 0px)" },
+        { transform: "translate(-64px, -64px)" },
+        { transform: "translate(0px, 0px)" },
+      ],
+      expect.objectContaining({ duration: 400 }),
+    );
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    finish();
+    await run;
+    expect(settled).toBe(true);
+  });
+
+  it("resolves when the animation is cancelled, which rejects its finished promise", async () => {
+    const el = document.createElement("div");
+    (el as unknown as { animate: unknown }).animate = () => ({ finished: Promise.reject(new Error("cancel")) });
+    await expect(travel(el, [{ x: 10, y: 0 }], 300)).resolves.toBeUndefined();
   });
 });

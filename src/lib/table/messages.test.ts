@@ -36,4 +36,20 @@ describe("parseTableMessage", () => {
     expect(parseTableMessage({ event: "draw-clear" })).toBeNull();
     expect(parseTableMessage({ event: "draw-clear", all: true })).toEqual({ event: "draw-clear", all: true });
   });
+
+  describe("walk", () => {
+    const ok = { event: "walk", id: "m-1", path: [[0, 0], [1, 0]], at: 5 };
+
+    it("accepts a well-formed walk", () => {
+      expect(parseTableMessage(ok)).toEqual(ok);
+    });
+
+    it("rejects a non-finite coordinate, an oversize path, an empty path and an over-long id", () => {
+      expect(parseTableMessage({ ...ok, path: [[0, Number.NaN]] })).toBeNull();
+      expect(parseTableMessage({ ...ok, path: Array.from({ length: MAX_POINTS + 1 }, () => [1, 1]) })).toBeNull();
+      expect(parseTableMessage({ ...ok, path: [] })).toBeNull();
+      expect(parseTableMessage({ ...ok, id: "x".repeat(65) })).toBeNull();
+      expect(parseTableMessage({ ...ok, at: "now" })).toBeNull();
+    });
+  });
 });

@@ -35,7 +35,10 @@ export type TableMessage =
       at: number;
     }
   | { event: "draw-clear"; id: string }
-  | { event: "draw-clear"; all: true };
+  | { event: "draw-clear"; all: true }
+  // A token's walk, in map cells, so players watch it slide along the path the DM's autopilot took. A moment:
+  // never stored, only taken from the DM's topic.
+  | { event: "walk"; id: string; path: Point[]; at: number };
 
 export function tableTopic(campaignId: string): string {
   return `table:${campaignId}`;
@@ -125,6 +128,12 @@ export function parseTableMessage(raw: unknown): TableMessage | null {
       if (raw.all === true) return { event: "draw-clear", all: true };
       const id = str(raw.id, MAX_ID);
       return id ? { event: "draw-clear", id } : null;
+    }
+    case "walk": {
+      const id = str(raw.id, MAX_ID);
+      const path = parsePoints(raw.path);
+      const at = num(raw.at);
+      return id && path && at !== null ? { event: "walk", id, path, at } : null;
     }
     default:
       return null;
