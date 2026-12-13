@@ -1,18 +1,20 @@
 <template>
   <AppButton
-    :variant="used ? 'ghost' : 'tinted'"
+    :variant="used ? 'outline' : 'tinted'"
     :tone="used ? undefined : 'success'"
+    :active="used"
     size="sm"
-    :label="label"
+    :aria-label="used ? `${label} used` : label"
     :aria-pressed="used"
-    :class="used ? 'line-through opacity-60' : ''"
-    :tooltip="used ? `${label} spent. Click to take it back` : `Click to mark the ${label.toLowerCase()} spent`"
+    :tooltip="used ? `${label} used. Click to take it back` : `Click to mark the ${label.toLowerCase()} used`"
     @click="emit('toggle')"
-  />
+  >
+    <span :class="used ? 'line-through opacity-60' : ''">{{ used ? `${label} used` : label }}</span>
+  </AppButton>
 </template>
 
 <script setup lang="ts">
-/** One of a turn's spendable things (Action, Bonus action, Reaction): struck through once spent, a click flips it. */
+/** One of a turn's spendable things (Action, Bonus action, Reaction): a pressed outline button once used, a click flips it. */
 import AppButton from "@/components/common/controls/AppButton.vue";
 
 const { label, used } = defineProps<{ label: string; used: boolean }>();

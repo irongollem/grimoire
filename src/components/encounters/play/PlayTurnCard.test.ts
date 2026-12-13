@@ -142,7 +142,7 @@ describe("PlayTurnCard", () => {
 
   it("taps mark the action, bonus action and reaction spent, and tap again takes them back", async () => {
     const { store, w } = setup();
-    const chip = (label: string) => w.findAll("button").find((b) => b.text() === label)!;
+    const chip = (label: string) => w.findAll("button").find((b) => b.text() === label || b.text() === `${label} used`)!;
     await chip("Action").trigger("click");
     await chip("Bonus action").trigger("click");
     await chip("Reaction").trigger("click");
