@@ -124,6 +124,22 @@ export function pickStartTarget(input: {
   return { candidates: [...offered, fresh], default: first ?? fresh };
 }
 
+/**
+ * What starting this candidate sends: its number and title, and which planned row (`sessionId`) or regular
+ * evening (`cadenceDate`) it is. Every start goes through this, so none makes a second row beside a scheduled one.
+ */
+export function startOptionsOf(c: StartCandidate): {
+  number: number | null;
+  title: string | null;
+  sessionId?: string;
+  cadenceDate?: string;
+} {
+  const label = { number: c.number, title: c.title };
+  if (c.kind === "session") return { ...label, sessionId: c.sessionId };
+  if (c.kind === "cadence") return { ...label, cadenceDate: c.cadenceDate };
+  return label;
+}
+
 function dateOf(c: StartCandidate): string {
   return c.kind === "new" ? "" : c.date;
 }

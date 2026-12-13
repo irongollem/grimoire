@@ -83,9 +83,8 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
-import { useAllCampaignSessions, useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
-import { useSessionCadence } from "@/composables/sessions/useSessionSchedule";
-import { useLocalToday } from "@/composables/calendar/useLocalToday";
+import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useSessionStartTarget } from "@/composables/sessions/useSessionStartTarget";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import {
   continuableSession,
@@ -95,7 +94,7 @@ import {
   lastPlayedSession,
   prefersContinue,
 } from "@/lib/sessions/sessionPrefill";
-import { pickStartTarget, type StartCandidate } from "@/lib/sessions/startTarget";
+import { startOptionsOf, type StartCandidate } from "@/lib/sessions/startTarget";
 import type { StartSessionOptions } from "@/composables/campaign/useCampaignSession";
 
 const {
@@ -115,9 +114,7 @@ const emit = defineEmits<{
 }>();
 
 const { data: log } = useCampaignSessions();
-const { data: allRows } = useAllCampaignSessions();
-const { data: cadence } = useSessionCadence();
-const today = useLocalToday();
+const start = useSessionStartTarget();
 
 const number = ref<number | null>(null);
 const title = ref("");
@@ -126,11 +123,10 @@ const mode = ref<"continue" | "start">("start");
 const openedAt = ref(Date.now());
 
 const continuable = computed(() => continuableSession(log.value ?? []));
-const target = computed(() => pickStartTarget({ rows: allRows.value ?? [], cadence: cadence.value, today: today.value }));
-const candidates = computed(() => target.value.candidates);
+const candidates = computed(() => start.target.candidates);
 /** The candidate's `key`; "new" is a fresh session. */
 const selectedKey = ref("new");
-const selected = computed(() => candidates.value.find((c) => c.key === selectedKey.value) ?? target.value.default);
+const selected = computed(() => candidates.value.find((c) => c.key === selectedKey.value) ?? start.target.default);
 const continuing = computed(() => mode.value === "continue" && continuable.value !== null);
 const endedAgo = computed(() => {
   const text = continuable.value ? formatEndedAgo(continuable.value, openedAt.value) : "";
@@ -162,7 +158,7 @@ function prefill(c: StartCandidate) {
 watch(selectedKey, () => prefill(selected.value));
 
 /** The candidate the dialog would open on: the one asked for, while it is still on offer, else the default. */
-const opening = computed(() => candidates.value.find((c) => c.key === preselect) ?? target.value.default);
+const opening = computed(() => candidates.value.find((c) => c.key === preselect) ?? start.target.default);
 
 /** What the dialog last filled in on its own, so a late default never replaces the DM's own pick or typing. */
 const auto = ref<{ key: string; number: number | null; title: string } | null>(null);
@@ -196,22 +192,16 @@ const startLabel = computed(() => {
   return number.value !== null ? `Start session ${number.value}` : "Start session";
 });
 
-/** What the start call carries: which row (or regular evening) it is, besides number and title. */
-function targetOf(c: StartCandidate): Pick<StartSessionOptions, "sessionId" | "cadenceDate"> {
-  if (c.kind === "session") return { sessionId: c.sessionId };
-  if (c.kind === "cadence") return { cadenceDate: c.cadenceDate };
-  return {};
-}
-
 function onConfirm() {
   if (continuing.value && continuable.value) {
     emit("confirm", { continueId: continuable.value.id });
     return;
   }
+  // The candidate says which row or evening it is; number and title are what the DM left in the fields.
   emit("confirm", {
+    ...startOptionsOf(selected.value),
     number: number.value,
     title: title.value.trim() || null,
-    ...targetOf(selected.value),
   });
 }
 </script>

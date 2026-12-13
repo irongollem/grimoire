@@ -89,6 +89,17 @@ export interface StartSessionOptions {
   continueId?: string | null;
 }
 
+/** The one call that starts a session; `start()` and `ensureCampaignSession` both go through it. */
+function startSessionRpc(campaignId: string, options: StartSessionOptions) {
+  return supabase.rpc("start_campaign_session", {
+    p_campaign_id: campaignId,
+    p_number: options.number ?? undefined,
+    p_title: options.title?.trim() || undefined,
+    p_session_id: options.sessionId ?? undefined,
+    p_cadence_date: options.cadenceDate ?? undefined,
+  });
+}
+
 export function useCampaignSession() {
   const campaign = useCampaignStore();
   const queryClient = useQueryClient();
@@ -129,13 +140,7 @@ export function useCampaignSession() {
     try {
       const { data, error } = options.continueId
         ? await supabase.rpc("resume_campaign_session", { p_session_id: options.continueId })
-        : await supabase.rpc("start_campaign_session", {
-            p_campaign_id: campaignId,
-            p_number: options.number ?? undefined,
-            p_title: options.title?.trim() || undefined,
-            p_session_id: options.sessionId ?? undefined,
-            p_cadence_date: options.cadenceDate ?? undefined,
-          });
+        : await startSessionRpc(campaignId, options);
       if (error) throw error;
       const row = data as CampaignSession;
       adopt(row);
@@ -210,26 +215,23 @@ async function announceSessionStart(campaignId: string, message = "⚔️ The se
  * session instead, and the caller reports it rather than letting the change
  * happen silently.
  *
+ * `options` is what "Start session" would propose (`useSessionStartTarget().options`), so an implicit start
+ * starts the scheduled row instead of adding an unnumbered session beside it. Throws when the start fails:
+ * the caller's action does not go on without its session, and the caller says why.
+ *
  * Deliberately a plain function, not part of `useCampaignSession()`: callers
  * are inside an event handler, not a component setup, and must not take out a
  * subscription they never release.
  */
 export async function ensureCampaignSession(
   campaignId: string,
-): Promise<{ id: string | null; started: boolean }> {
+  options: Omit<StartSessionOptions, "continueId"> = {},
+): Promise<{ id: string; started: boolean }> {
   if (session.value && isOpen(session.value) && session.value.campaign_id === campaignId) {
     return { id: session.value.id, started: false };
   }
-  const { data, error } = await supabase.rpc("start_campaign_session", {
-    p_campaign_id: campaignId,
-  });
-  if (error) {
-    // Never fail the thing the DM actually asked for. Combat going live matters
-    // more than the session bookkeeping around it; the session can be started
-    // from the chrome afterwards.
-    console.error("Failed to start the campaign session", error);
-    return { id: null, started: false };
-  }
+  const { data, error } = await startSessionRpc(campaignId, options);
+  if (error) throw error;
   const row = data as CampaignSession;
   adopt(row);
   // Going live on an encounter starts the session, so the table hears about it

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionCadence } from "@/types/scheduling.types";
 import type { SessionPlanRow } from "@/types/session.types";
-import { pickStartTarget } from "./startTarget";
+import { pickStartTarget, startOptionsOf } from "./startTarget";
 
 const row = (id: string, patch: Partial<SessionPlanRow> = {}): SessionPlanRow => ({
   id,
@@ -125,5 +125,15 @@ describe("pickStartTarget", () => {
 
   it("with nothing at all, a new session with a blank title and no number", () => {
     expect(pick([]).default).toEqual({ kind: "new", key: "new", number: null, title: null, caption: "A new session" });
+  });
+});
+
+describe("startOptionsOf", () => {
+  // Each kind must name what it is, or the start makes a second row beside the scheduled one.
+  it("sends the planned row, the regular evening, or neither for a new session", () => {
+    const planned = pick([plan("a", "2026-12-12", "confirmed", { title: "The Heist", number: 14 })]).default;
+    expect(startOptionsOf(planned)).toEqual({ number: 14, title: "The Heist", sessionId: "a" });
+    expect(startOptionsOf(pick([played("p", 13)], thursdays).default)).toEqual({ number: 14, title: null, cadenceDate: TODAY });
+    expect(startOptionsOf(pick([played("p", 13)]).default)).toEqual({ number: 14, title: null });
   });
 });

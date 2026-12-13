@@ -190,10 +190,26 @@ describe("ensureCampaignSession", () => {
     expect(await ensureCampaignSession("campaign-1")).toEqual({ id: "new", started: true });
   });
 
-  it("never fails the thing the DM asked for when the session cannot be started", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  // Without the row's id the RPC inserts a second, unnumbered session beside the scheduled one.
+  it("starts the scheduled row it is given, not a new session beside it", async () => {
+    answerRpcs({ start_campaign_session: row({ id: "planned-1" }) });
+    await ensureCampaignSession("campaign-1", { number: 15, title: "The Sunken Bell", sessionId: "planned-1" });
+    expect(rpc).toHaveBeenCalledWith(
+      "start_campaign_session",
+      expect.objectContaining({ p_session_id: "planned-1", p_number: 15, p_title: "The Sunken Bell" }),
+    );
+  });
+
+  it("records a regular evening as that evening", async () => {
+    answerRpcs({ start_campaign_session: row({ id: "new" }) });
+    await ensureCampaignSession("campaign-1", { number: 15, cadenceDate: "2026-12-10" });
+    expect(rpc).toHaveBeenCalledWith("start_campaign_session", expect.objectContaining({ p_cadence_date: "2026-12-10" }));
+  });
+
+  it("throws when the session cannot be started, and announces nothing", async () => {
     answerRpcs({ start_campaign_session: new Error("down") });
-    expect(await ensureCampaignSession("campaign-1")).toEqual({ id: null, started: false });
+    await expect(ensureCampaignSession("campaign-1")).rejects.toThrow("down");
+    expect(announce).not.toHaveBeenCalled();
   });
 });
 
