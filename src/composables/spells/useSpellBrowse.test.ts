@@ -47,9 +47,14 @@ describe("useSpellBrowse", () => {
   });
 
   it("sends the filters as rpc arguments and pages by loaded count", async () => {
-    mocks.rpc
-      .mockResolvedValueOnce({ data: { rows: [row("a"), row("b")], total: 3, selectable_ids: ["a"] }, error: null })
-      .mockResolvedValueOnce({ data: { rows: [row("c")] }, error: null });
+    mocks.rpc.mockImplementation((_name: string, args: { p_offset: number }) =>
+      Promise.resolve({
+        data: args.p_offset === 0
+          ? { rows: [row("a"), row("b")], total: 3, selectable_ids: ["a"] }
+          : { rows: [row("c")] },
+        error: null,
+      }),
+    );
     const { get } = setup({ ...base, search: " fire ", level: "0", school: "evocation", class: "Wizard" });
     await flushPromises();
 
@@ -65,7 +70,7 @@ describe("useSpellBrowse", () => {
 
     await get().fetchNextPage();
     await flushPromises();
-    expect(mocks.rpc.mock.calls[1][1].p_offset).toBe(2);
+    expect(mocks.rpc.mock.calls.at(-1)![1].p_offset).toBe(2);
     expect(get().rows.value.map((r) => r.id)).toEqual(["a", "b", "c"]);
     expect(get().total.value).toBe(3);
     expect(get().selectableIds.value).toEqual(["a"]);
@@ -116,5 +121,32 @@ describe("useSpellBrowse", () => {
     const { get } = setup(base);
     await flushPromises();
     expect(get().error.value).toBeTruthy();
+  });
+});
+
+describe("useSpellBrowse scope count", () => {
+  beforeEach(() => {
+    mocks.rpc.mockReset();
+    mocks.slugs.value = ["srd-2014"];
+  });
+
+  it("counts the whole scope beside a filtered list, and asks once only", async () => {
+    mocks.rpc.mockImplementation((_name: string, args: { p_search?: string }) =>
+      Promise.resolve({ data: { rows: [row("a")], total: args.p_search ? 12 : 400, selectable_ids: [] }, error: null }),
+    );
+    const { get } = setup({ ...base, search: "fire" });
+    await flushPromises();
+    expect([get().total.value, get().scopeTotal.value]).toEqual([12, 400]);
+    expect(mocks.rpc).toHaveBeenCalledWith("browse_spells", expect.objectContaining({
+      p_search: undefined, p_source: "all", p_limit: 1,
+    }));
+  });
+
+  it("asks for no second count while nothing filters", async () => {
+    mocks.rpc.mockResolvedValue({ data: { rows: [row("a")], total: 400, selectable_ids: [] }, error: null });
+    const { get } = setup(base);
+    await flushPromises();
+    expect(get().scopeTotal.value).toBe(400);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
 });
