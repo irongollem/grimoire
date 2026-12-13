@@ -8,6 +8,7 @@ import {
   resolveAudioTheme,
   SILENCE_THEME,
   isSilenceTheme,
+  themeOptions,
 } from "@/lib/audio/audioThemes";
 import type { Sound, SoundboardPlaylist } from "@/types/sound.types";
 
@@ -169,5 +170,33 @@ describe("resolveAudioTheme", () => {
   it("survives a picker that returns out of range", () => {
     const match = resolveAudioTheme("battle", "music", playlists, sounds, () => 99);
     expect(match).toEqual({ kind: "playlist", playlist: playlists[1] });
+  });
+});
+
+describe("themeOptions", () => {
+  const playlists = [
+    playlist({ id: "war", playlist_type: "music", tags: ["Battle", "Silence"] }),
+    playlist({ id: "rain", playlist_type: "ambient", tags: ["weather"] }),
+  ];
+
+  // Bug: the field suggested every label, so an ambient place could pick one that plays nothing.
+  it("does not offer an ambient field a label only music playlists or sounds carry", () => {
+    const options = themeOptions("ambient", playlists, [sound({ id: "s", category: "music", tags: ["drums"] })]);
+    expect(options.map((o) => o.label)).toEqual(["weather"]);
+  });
+
+  // Bug: a preview would offer a loose file that the real trigger never plays.
+  it("lists loose sounds only when no playlist answers the label", () => {
+    const sounds = [sound({ id: "s1", tags: ["battle"] }), sound({ id: "s2", tags: ["chase"] })];
+    const options = themeOptions("music", playlists, sounds);
+    expect(options.map((o) => [o.key, o.playlists.map((p) => p.id), o.sounds.map((s) => s.id)])).toEqual([
+      ["battle", ["war"], []],
+      ["chase", [], ["s2"]],
+    ]);
+  });
+
+  // Bug: a tag literally called "silence" shows as a playable label beside the real Silence choice.
+  it("never offers silence as a label", () => {
+    expect(themeOptions("music", playlists, []).map((o) => o.key)).toEqual(["battle"]);
   });
 });

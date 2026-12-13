@@ -700,6 +700,13 @@
     >
       <LowArtCatalogue />
     </CatalogueSection>
+
+    <CatalogueSection
+      title="ThemeField / SoundPickerDialog"
+      note="A theme label field that opens a list where each label can be listened to. SoundPickerDialog is the list itself, fed rows by its caller."
+    >
+      <SoundPickerCatalogue />
+    </CatalogueSection>
   </div>
 </template>
 
@@ -748,6 +755,7 @@ import VirtualGrid from "@/components/common/list/VirtualGrid.vue";
 import { useBreakpointColumns } from "@/composables/useGridColumns";
 import CatalogueSection from "./CatalogueSection.vue";
 import LowArtCatalogue from "./LowArtCatalogue.vue";
+import SoundPickerCatalogue from "./SoundPickerCatalogue.vue";
 import TagChip from "@/components/common/TagChip.vue";
 import TagChips from "@/components/common/TagChips.vue";
 import DeckCatalogue from "@/components/soundboard/deck/DeckCatalogue.vue";

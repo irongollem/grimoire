@@ -92,6 +92,48 @@ export function themeSounds(
   return sounds.filter((s) => s.category === slot && tagsIncludeTheme(s.tags, theme));
 }
 
+/** One label a field of this slot can pick, with what would answer it. */
+export interface ThemeOption {
+  /** The label normalised, for matching. */
+  key: string;
+  /** The label as first spelled. */
+  label: string;
+  playlists: SoundboardPlaylist[];
+  /** Loose sounds, filled only when no playlist answers. */
+  sounds: Sound[];
+}
+
+/**
+ * The labels that actually play something in one slot, sorted by name. It mirrors
+ * `resolveAudioTheme`, so a label only the other slot carries is not offered.
+ * Silence is not a label anyone tags, so it is never an option here.
+ */
+export function themeOptions(
+  slot: AudioSlot,
+  playlists: readonly SoundboardPlaylist[],
+  sounds: readonly Sound[],
+): ThemeOption[] {
+  const labels = new Map<string, string>();
+  const add = (tag: string): void => {
+    const key = normaliseTheme(tag);
+    if (key !== "" && !isSilenceTheme(key) && !labels.has(key)) labels.set(key, tag.trim());
+  };
+  playlists.filter((p) => p.playlist_type === slot).forEach((p) => p.tags.forEach(add));
+  sounds.filter((s) => s.category === slot).forEach((s) => s.tags.forEach(add));
+
+  return [...labels]
+    .map(([key, label]) => {
+      const answering = themePlaylists(label, slot, playlists);
+      return {
+        key,
+        label,
+        playlists: answering,
+        sounds: answering.length > 0 ? [] : themeSounds(label, slot, sounds),
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 /**
  * Pick something to play for a theme, or null when nothing answers it.
  *
