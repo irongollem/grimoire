@@ -53,7 +53,7 @@ import { useBookNooks } from "@/composables/bookNook/useBookNooks";
 import UploadFrameDialog from "./UploadFrameDialog.vue";
 
 /** The picture-wide settings besides the loop: breathing (Still, Gentle, Deep), a mood, and the frame. */
-const { camera, grade, frame } = defineProps<{ camera: Scene["camera"]; grade: Scene["grade"]; frame: Scene["frame"] }>();
+const { camera, grade, frame } = defineProps<{ camera: Scene["camera"]; grade: Scene["grade"]; frame?: Scene["frame"] }>();
 const emit = defineEmits<{ breathing: [value: Breathing]; mood: [value: MoodId]; frame: [value: FramePair | null] }>();
 
 const { data: parts } = useLibraryNookParts();
