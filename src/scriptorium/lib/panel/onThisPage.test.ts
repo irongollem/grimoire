@@ -41,6 +41,19 @@ describe("onThisPage", () => {
     return { doc: ed.state.doc, pages, blockPos };
   }
 
+  // Fails on: an entry's picture missing from the page's list, so it can only be reached by clicking it in the text.
+  it("lists a detached entry's picture as a picture in an entry", () => {
+    const ed = new Editor({
+      element: document.createElement("div"),
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { blockId: "b1" }, content: [{ type: "text", text: "One" }] }, { type: "entryArt", attrs: { src: "a.webp" } }] },
+      extensions: createScriptoriumExtensions(),
+    });
+    editor = ed;
+    const pages: PageBox[] = [{ page: 1, startPos: 0, contentTop: 0, contentHeight: 900 }];
+    const entries = onThisPage({ doc: ed.state.doc, pages, page: 1, chapterId: "c1", furniture: [], blockPos: () => null });
+    expect(entries.map((e) => [e.kind, e.label, e.src])).toEqual([["picture", "Picture in an entry", "a.webp"]]);
+  });
+
   // Fails on: the list showing the whole chapter's pictures, or only one of a picture's two homes.
   it("lists the pictures in the text and the art on that page, and nothing from other pages", () => {
     const { doc, pages, blockPos } = setup();

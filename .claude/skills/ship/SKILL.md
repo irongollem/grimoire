@@ -76,7 +76,9 @@ file.
 Over budget, decide which it is. A file the page should not need: keep it off
 the page. A file that is now shared rather than copied (the usual case): raise
 `codeRequests` in `budgets.json` for the steps it names, and add the reason to
-its `$comment`, as the 5 Nov and 6 Nov entries do. Under budget: lower the
+its `$comment`, as the 5 Nov and 6 Nov entries do. Over by 1 to 3 files
+warns and passes (the tolerance, `CODE_REQUESTS_TOLERANCE` in `budgets.ts`); 4 or
+more fails. Under budget: lower the
 number in the same change.
 
 ## Step 2c — Request budgets, if `src/` changed
@@ -107,7 +109,8 @@ red budget is not a reason to push and see; it is a decision to make here:
   instead; raising depth needs CI's own measurement, as the comment's 4 Nov
   entry records.
 - **Under budget.** Lower `apiRequests` or `codeRequests` in the same change,
-  so the win cannot be lost unnoticed. A local "below budget" on `serialDepth`
+  so the win cannot be lost unnoticed. For `jsBytes` write the measured value
+  plus about 2%, rounded up to a kilobyte (the check prints it). A local "below budget" on `serialDepth`
   is not one: a laptop is faster than CI's runner and shows shallower chains,
   and that ceiling is the deepest CI has measured on `main`. Leave it.
 - **Which reads?** `perf-results/ship.json` holds every request of the run;

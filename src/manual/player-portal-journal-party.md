@@ -14,12 +14,13 @@ This page covers the parts of the portal built around the party and the table, r
 The tabs, each with a count badge or a dot when something is new:
 
 - **My Journal**: private entries only the player sees, with a category filter.
+- **Sessions**: the notes you have shared for each session, newest session first, each with the session's name and its date in the world.
 - **My story**: the character's backstory, written together with you. It starts with the player's own **Before play** text, then the passages you have told, marked **Told by the DM**. The player can **Add to my story** with their own passages, shared with the party by default (**Share with the party**). A passage you haven't told never appears.
 - **Party Journal**: entries any player has marked Shared.
-- **The World**: the canon as this player may read it. **Only you know** holds truths marked for their character or faction, **What we know** holds truths known to all, and **Found out** holds the lore you have shared, with its passages in the order told. The session recaps you have shared appear here too.
+- **The World**: the canon as this player may read it. **Only you know** holds truths marked for their character or faction, **What we know** holds truths known to all, and **Found out** holds the lore you have shared, with its passages in the order told.
 - **Quest Log**: every quest with a beat the party has heard of or seen, grouped by status (Active, Completed, Failed). This *is* the player's quest list: there's no separate Quests tab in the nav bar.
 - **Puzzles**: every puzzle you've shared, with hint counts. Also not a separate nav tab.
-- **DM Notes**: a read-only view of session notes you've shared with this player.
+- **DM Notes**: a read-only view of the other notes you've shared with this player, the ones not linked to a session.
 - **Handouts**: the Scriptorium handouts you have shared with them.
 - **Notice Boards**: the notice boards you have revealed, each with a **Presenting now** chip while you are showing it to the table. Tapping a notice reads it, and **Take this notice** only works while you are presenting the board.
 

@@ -30,7 +30,7 @@ vi.mock("@/composables/soundboard/useSoundboardBroadcast", () => ({
 vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/soundboard" }), useRouter: () => ({ push: vi.fn() }) }));
 
 function mountMixer() {
-  return mount(SoundboardMixer, { global: { stubs: { SceneMixer: true, CastButton: true } } });
+  return mount(SoundboardMixer, { global: { stubs: { CastButton: true } } });
 }
 
 describe("SoundboardMixer bus effects", () => {

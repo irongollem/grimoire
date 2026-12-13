@@ -100,6 +100,8 @@
           title="Max HP: edit to raise or lower on the fly"
           @update:model-value="(v) => handleSetMaxHp(Number(v))"
         />
+        <!-- Always in the row, empty without temp HP, so every row's HP controls line up. -->
+        <span class="hp-temp" :title="displayTempHp ? `${displayTempHp} temporary hit points` : undefined">{{ displayTempHp ? `+${displayTempHp}` : '' }}</span>
         <button class="hp-btn" @click="handleAdjustHp(1)">+</button>
         <span
           v-if="flashInfo"
@@ -142,7 +144,6 @@
       <AppCheckbox v-if="canCrit" v-model="quickCritical" size="sm" label="Critical hit" label-role="caption" />
       <AppButton variant="tinted" tone="success" emphasis="outline" size="xs" label="Heal" @click="quickHeal" />
       <AppButton variant="tinted" tone="info" emphasis="outline" size="xs" label="+Temp" @click="quickTemp" />
-      <span v-if="displayTempHp" class="quick-temp-display">{{ displayTempHp }} tmp</span>
     </div>
   </div>
 </template>
@@ -277,15 +278,6 @@ function toggleDetail() {
 .damage-flash.is-damage { @apply text-destructive; }
 .damage-flash.is-heal   { @apply text-ink-success; }
 
-/* ── Quick HP panel styles ──────────────────────────────────────────────── */
-.quick-temp-display {
-  margin-left: auto;
-  font-family: var(--font-cinzel, serif);
-  font-size: 0.625rem;
-  font-weight: 700;
-  color: theme(colors.ink-info);
-}
-
 /* ── Desktop-only styles ────────────────────────────────────────────────── */
 .combatant-wrap {
   border-bottom: 1px solid theme(colors.border / 50%);
@@ -293,7 +285,7 @@ function toggleDetail() {
 
 .combatant-row {
   display: grid;
-  grid-template-columns: 2.5rem 4.75rem 1fr 10rem 3rem 1fr;
+  grid-template-columns: 2.5rem 4.75rem 1fr 11.5rem 3rem 1fr;
   gap: 0.5rem;
   @apply pr-3 py-0 border-b border-border/50 items-stretch relative transition-colors hover:bg-muted/20 cursor-pointer;
 }
@@ -343,6 +335,7 @@ function toggleDetail() {
 }
 
 .hp-max { @apply text-label-lg text-muted-foreground; }
+.hp-temp { @apply w-6 text-caption font-bold text-ink-info; }
 
 .ac-cell  { @apply flex items-center justify-center; }
 .ac-value { @apply text-heading-sm font-bold text-foreground text-center; }
@@ -355,7 +348,7 @@ function toggleDetail() {
    name instead, and the cells either side span both lines. */
 @container runner-list (max-width: 44rem) {
   .combatant-row {
-    grid-template-columns: 2.5rem 4.75rem minmax(0, 1fr) 10rem 3rem;
+    grid-template-columns: 2.5rem 4.75rem minmax(0, 1fr) 11.5rem 3rem;
     grid-template-rows: auto auto;
     row-gap: 0.125rem;
     padding-block: 0.25rem;

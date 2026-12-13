@@ -123,32 +123,6 @@
 
     <PlayerBeliefs />
 
-    <section v-if="chronicle.length" aria-labelledby="world-chronicle" class="space-y-2">
-      <h2 id="world-chronicle" class="text-label text-muted-foreground">The Chronicle</h2>
-      <JournalCard
-        v-for="note in chronicle"
-        :id="`chronicle-${note.id}`"
-        :key="note.id"
-        color="#3b82f6"
-        :icon="IconCalendarDays"
-        :category-label="sessionNameOf(note.session_id) ?? 'Session'"
-        :title="note.title"
-        :date="worldDay(note)"
-        :expanded="openNoteId === note.id"
-        @toggle="toggleNote(note.id)"
-      >
-        <template #meta>
-          <EntityNewDot :is-new="isNoteNew(note.id)" title="New" />
-          <AiGeneratedBadge variant="line" :provenance="note.ai_provenance" />
-        </template>
-        <div class="px-4 py-4">
-          <NoteReading :note="note" class="mb-3" />
-          <RichTextViewer :content="note.content ?? ''" />
-          <TagChips :tags="note.tags ?? []" class="mt-3" />
-        </div>
-      </JournalCard>
-    </section>
-
     <PlayerWonders />
 
     <PlayerLineRequest />
@@ -169,9 +143,6 @@
  * passages told since can be marked New even though opening it marks it read and takes the row away.
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import TagChips from "@/components/common/TagChips.vue";
-import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
-import NoteReading from "@/components/notes/NoteReading.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import PlayerBeliefs from "@/components/player/PlayerBeliefs.vue";
@@ -182,13 +153,7 @@ import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import JournalCard from "@/components/player/JournalCard.vue";
-import { IconCalendarDays, IconLibrary, IconScrollText } from "@/lib/icons";
-import { chronicleNotes, sessionOf } from "@/lib/notes/noteSessions";
-import { sessionLabel } from "@/lib/sessions/sessionLabel";
-import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
-import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
-import { useCalendarStore } from "@/stores/calendar";
-import type { Note } from "@/types/notes.types";
+import { IconLibrary, IconScrollText } from "@/lib/icons";
 import { usePlayerCanon, filterPlayerWorld, isPassageNew, knownWithLabel, type PlayerCanonEntry, type PlayerLore } from "@/composables/canon/usePlayerCanon";
 import { usePlayerFoundClues } from "@/composables/canon/usePlayerFoundClues";
 import { useTellParty } from "@/composables/canon/useTellParty";
@@ -198,6 +163,7 @@ import { usePlayerBeliefs } from "@/composables/canon/usePlayerBeliefs";
 import { entryDate, worldDateLabel } from "@/lib/canon/canonLore";
 import { useMarkRead } from "@/composables/player/useReadItems";
 import { useIsUnread, useMyUnread } from "@/composables/player/useMyUnread";
+import { useCalendarStore } from "@/stores/calendar";
 import { useLowArt } from "@/composables/useLowArt";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 
@@ -216,7 +182,7 @@ const world = computed(() => filterPlayerWorld(fullWorld.value, ui.journalWorldS
 const shownCount = computed(() => world.value.onlyMine.length + world.value.known.length + world.value.revealed.length + world.value.lore.length);
 const hasAnything = computed(
   () =>
-    beliefs.value.length + fullWorld.value.onlyMine.length + fullWorld.value.known.length + fullWorld.value.lore.length + fullWorld.value.premise.length + fullWorld.value.revealed.length + foundRows.value.length + chronicle.value.length > 0,
+    beliefs.value.length + fullWorld.value.onlyMine.length + fullWorld.value.known.length + fullWorld.value.lore.length + fullWorld.value.premise.length + fullWorld.value.revealed.length + foundRows.value.length > 0,
 );
 
 const pitches = computed(() => world.value.premise.filter((e) => e.premise_kind === "pitch"));
@@ -236,28 +202,7 @@ function premiseWord(entry: PlayerCanonEntry): string | null {
   return null;
 }
 
-// The Chronicle: shared notes linked to a session. The read is the same RPC DM Notes uses, so secret blocks never
-// arrive and a DM playing a member sees exactly that member's notes.
-const { data: notesRaw } = usePlayerVisibleNotes();
-const { data: sessions } = usePlayerSessions();
 const calendar = useCalendarStore();
-const chronicle = computed(() => chronicleNotes(notesRaw.value ?? [], sessions.value));
-const isNoteNew = useIsUnread("note");
-const openNoteId = ref<string | null>(null);
-function toggleNote(id: string) {
-  if (openNoteId.value !== id) markRead({ entityType: "note", entityId: id });
-  openNoteId.value = openNoteId.value === id ? null : id;
-}
-function sessionNameOf(sessionId: string | null): string | null {
-  const session = sessionOf(sessions.value, sessionId);
-  return session ? sessionLabel(session) : null;
-}
-/** The session's day in the world, when the note has one. */
-function worldDay(note: Note): string {
-  if (note.session_start_year === null) return "";
-  return calendar.adapter.formatDate(note.session_start_year, note.session_start_month, note.session_start_day, null);
-}
-
 const { lowArt } = useLowArt();
 const { shownArt } = useHideAiArt();
 const { data: unread } = useMyUnread();

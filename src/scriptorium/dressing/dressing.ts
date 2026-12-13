@@ -6,7 +6,7 @@
  * a seed); where the marks fall is worked out here from the seed and the page number, so the same page always gets
  * the same marks, in the editor, the paged preview, the PDF and the reader, and neighbouring pages differ.
  */
-import { createRng } from "@/scriptorium/illuminator/paint/engine/rng";
+import { createRng } from "@/lib/rng";
 
 export type DressingPart = {
   on: boolean;

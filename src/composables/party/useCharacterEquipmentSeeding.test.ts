@@ -17,12 +17,13 @@ import {
   buildStartingEquipmentPlan,
   parseStartingEquipmentPlan,
 } from "./useCharacterEquipmentSeeding";
+import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 
 describe("buildStartingEquipmentPlan", () => {
   it("keeps the class bundle choice and the background's item names", () => {
     expect(buildStartingEquipmentPlan({
       className: "Cleric", classChoice: "b", importClass: true,
-      backgroundText: "A holy symbol, a prayer book", importBackground: true,
+      backgroundItems: ["A holy symbol", "a prayer book"], importBackground: true,
     })).toEqual({
       class_name: "Cleric", class_choice: "b", background_items: ["A holy symbol", "a prayer book"],
     });
@@ -31,7 +32,7 @@ describe("buildStartingEquipmentPlan", () => {
   it("leaves out what the player unticked, and is null when nothing is left", () => {
     expect(buildStartingEquipmentPlan({
       className: "Cleric", classChoice: "a", importClass: false,
-      backgroundText: "A holy symbol", importBackground: false,
+      backgroundItems: ["A holy symbol"], importBackground: false,
     })).toBeNull();
   });
 });
@@ -220,9 +221,34 @@ describe("the loadout of a saved character", () => {
   it("offers the bundle of the class the character holds now, not of a class chosen on a form", () => {
     const [name] = Object.keys(CLASS_EQUIPMENT);
     const held = ref("");
-    const { classEquipmentPack } = useCharacterEquipmentSeeding(() => held.value);
+    const { classEquipmentPack } = useCharacterEquipmentSeeding(() => held.value, () => null, () => DND5E_CURRENCY);
     expect(classEquipmentPack.value).toBeNull();
     held.value = name!; // the level-up wrote the class row
     expect(classEquipmentPack.value).toBe(CLASS_EQUIPMENT[name!]);
+  });
+
+  // DUNGEON-GRIMOIRE-1G: a background written in the app stores the editor's JSON, and the seeding split
+  // that JSON into some forty "items", one of which happened to match.
+  it("grants the loadout the player chose from a background written in the rich editor", () => {
+    const text = (t: string) => ({ type: "text", text: t });
+    const para = (t: string) => ({ type: "paragraph", content: [text(t)] });
+    const stored = JSON.stringify({
+      type: "doc",
+      content: [
+        para("Choose Option A or Option B:"),
+        { type: "bulletList", content: [
+          { type: "listItem", content: [para("Option A: Dagger, Navigator's Tools, Rope, Traveler's Clothes, and 20 GP")] },
+          { type: "listItem", content: [para("Option B: 50 GP")] },
+        ] },
+      ],
+    });
+    const { backgroundEquipmentItems, backgroundEquipmentCoins, backgroundEquipmentChoice } =
+      useCharacterEquipmentSeeding(() => "", () => stored, () => DND5E_CURRENCY);
+    expect(backgroundEquipmentItems.value).toEqual(["Dagger", "Navigator's Tools", "Rope", "Traveler's Clothes"]);
+    expect(backgroundEquipmentCoins.value).toEqual({ gp: 20 });
+    // The gold loadout is coins and nothing else: they go to the purse, so choosing it is never a choice of nothing.
+    backgroundEquipmentChoice.value = "b";
+    expect(backgroundEquipmentItems.value).toEqual([]);
+    expect(backgroundEquipmentCoins.value).toEqual({ gp: 50 });
   });
 });

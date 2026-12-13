@@ -329,3 +329,20 @@ describe("ItemDetailView on a held item (#1359)", () => {
     expect(mocks.resolved).toHaveBeenCalledWith("11111111-2222-4333-8444-555555555555");
   });
 });
+
+describe("ItemDetailView — handing out a library item", () => {
+  beforeEach(() => {
+    mocks.route.name = "item-detail";
+    mocks.route.params = { id: "srd_grimoire_bundled_iron_ingot" };
+    mocks.route.query = {};
+    mocks.item = { id: "srd_grimoire_bundled_iron_ingot", name: "Iron Ingot", item_type: "gear", rarity: "mundane", campaign_id: null };
+    mocks.isShared = true;
+  });
+
+  // Bug caught (11 Dec 2026): a library item's page offered only "Clone to customize", so the DM could not drop the
+  // Vault's iron ingot to the chat, though every Hand out action takes a library id.
+  it("offers Hand out for a library item, handing out the library row itself", async () => {
+    const wrapper = await mountView();
+    expect(wrapper.findComponent({ name: "ItemSendMenu" }).props("item")).toMatchObject({ id: "srd_grimoire_bundled_iron_ingot" });
+  });
+});

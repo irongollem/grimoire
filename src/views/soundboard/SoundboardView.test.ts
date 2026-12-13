@@ -1,4 +1,4 @@
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { computed, reactive, ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ function page(id: string, sort: number): SoundboardPage {
 function pad(id: string, pageId: string, lane: number, row: number, over: Partial<SoundboardPadWithTakes> = {}): SoundboardPadWithTakes {
   return {
     id, campaign_id: "c1", user_id: "u1", page_id: pageId, lane, grid_row: row, playlist_id: null, name: null,
-    launch_mode: null, loop: null, volume: 0.7, fade_in_ms: null, fade_out_ms: null, vary: false, velocity: false,
+    launch_mode: null, loop: null, volume: 0.7, effect: null, fade_in_ms: null, fade_out_ms: null, vary: false, velocity: false,
     repeat_ms: 500, created_at: "", updated_at: "", takes: [], ...over,
   };
 }
@@ -26,7 +26,6 @@ const pages = ref<SoundboardPage[]>([]);
 const pagesReady = ref(true);
 const padRows = ref<SoundboardPadWithTakes[]>([]);
 const kinds = ref<Record<string, "sound" | "scene" | "playlist">>({});
-const dmMode = reactive({ dmMode: "prep" as "prep" | "play" });
 const route = reactive<{ query: Record<string, string> }>({ query: {} });
 const createPad = vi.fn();
 const movePad = vi.fn();
@@ -35,12 +34,22 @@ const createPage = vi.fn();
 const toastError = vi.fn();
 const replace = vi.fn();
 const playlists = ref<{ players_can_listen: boolean; playlist_type: "music" | "scene" }[]>([]);
+// The controller owns the lock (its rules are tested in useDeck.test.ts); here it is a ref the view reads and a lock
+// action that sets it.
+const deckLocked = ref(false);
+const dispatch = vi.fn((action: { type: string; locked?: boolean }) => {
+  if (action.type === "lock" && action.locked !== undefined) deckLocked.value = action.locked;
+});
+const editRequest = ref<{ padId: string } | null>(null);
+const hotkeys = vi.hoisted(() => ({ calls: [] as Array<[unknown, { enabled?: () => boolean }]> }));
 
 vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ replace }) }));
 // Wide (lg and up) by default; a test sets it false for the phone and tablet sheets.
 const screen = vi.hoisted(() => ({ wide: true }));
 vi.mock("@/composables/useBreakpoint", () => ({ useAbove: () => ref(screen.wide), useBelow: () => ref(!screen.wide) }));
-vi.mock("@/composables/useHotkeys", () => ({ useHotkeys: vi.fn() }));
+vi.mock("@/composables/useHotkeys", () => ({
+  useHotkeys: (bindings: unknown, opts: { enabled?: () => boolean }) => hotkeys.calls.push([bindings, opts]),
+}));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: toastError, fromError: (_e: unknown, f: string) => f }) }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: ref(true) }) }));
 vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => ({ data: ref([{ id: "s1" }]), isPending: ref(false) }) }));
@@ -64,10 +73,11 @@ vi.mock("@/composables/soundboard/useDeck", async () => {
       return {
         snapshot: computed(() => ({
           pages: [], pageIndex: 0, lanes: [], rows: 1, cells: [], tool: "play", lockedTool: "play",
-          hush: false, paused: false, audibleCount: 0, masterVolume: 1,
+          hush: false, paused: false, audibleCount: 0, masterVolume: 1, locked: deckLocked.value,
         })),
-        dispatch: vi.fn(),
-        editRequest: ref(null),
+        locked: computed(() => deckLocked.value),
+        dispatch,
+        editRequest,
         clearEditRequest: vi.fn(),
         pagePads: computed<DeckPadInfo[]>(() =>
           padRows.value
@@ -79,7 +89,6 @@ vi.mock("@/composables/soundboard/useDeck", async () => {
     },
   };
 });
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => dmMode }));
 vi.mock("@/stores/spotify", () => ({ useSpotifyStore: () => ({ isEnabled: false, initSDK: vi.fn() }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
 vi.mock("@/stores/campaign", async () => {
@@ -89,16 +98,18 @@ vi.mock("@/stores/campaign", async () => {
 
 const STUB_NAMES = [
   "ManualHelpLink", "AppButton", "BrandIcon", "SkeletonBlock", "EmptyState", "StarterScenesCard", "AudioFormatNotice",
-  "SpotifyErrorBanner", "DeckNowChips", "DeckGrid", "BuilderPlayDeck", "BuilderMixerDrawer", "MobileSheet",
-  "SegmentedControl", "SoundboardPageTabs", "SoundboardPagePicker", "DeckLibraryPanel", "PadSettingsPanel", "LaneEditor",
+  "SpotifyErrorBanner", "DeckNowChips", "DeckGrid", "DeckMixerPopover", "DeckToolStrip", "DeckTransport", "NowPlayingMix",
+  "MobileSheet", "SegmentedControl", "SoundboardPageTabs", "SoundboardPagePicker", "DeckLibraryPanel", "LaneEditor",
+  "PadQuickPopover", "PadHoldSheet", "PadSettingsDialog",
 ];
 
 // Every mount watches the same module-level refs, so one left alive would answer the next test's changes.
 const mounted: VueWrapper[] = [];
 afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 
-function mountView(extraStubs: Record<string, unknown> = {}) {
+function mountView(extraStubs: Record<string, unknown> = {}, attach = false) {
   const wrapper = mount(SoundboardView, {
+    ...(attach ? { attachTo: document.body } : {}),
     global: {
       stubs: {
         ...Object.fromEntries(STUB_NAMES.map((n) => [n, true])),
@@ -125,11 +136,14 @@ beforeEach(() => {
     pad("b-pad", "pg-b", 2, 0),
   ];
   kinds.value = { "scene-pad": "scene" };
-  dmMode.dmMode = "prep";
   route.query = {};
   screen.wide = true;
   playlists.value = [];
+  deckLocked.value = false;
+  editRequest.value = null;
+  hotkeys.calls.length = 0;
   for (const m of [createPad, movePad, addTake, createPage, toastError, replace]) m.mockReset();
+  dispatch.mockClear();
 });
 
 describe("the Songs button", () => {
@@ -211,79 +225,139 @@ describe("dropping a pad on a page tab", () => {
   });
 });
 
-describe("click to place", () => {
-  it("offers placing only while an empty slot is selected, and places there", async () => {
-    const w = mountView();
-    const library = () => w.findComponent({ name: "DeckLibraryPanel" });
-    expect(library().props("canPlace")).toBe(false);
+describe("a row's +", () => {
+  const library = (w: VueWrapper) => w.findComponent({ name: "DeckLibraryPanel" });
 
+  it("fills the empty slot the DM picked, and names it as the target", async () => {
+    const w = mountView();
     grid(w).vm.$emit("select", { lane: 6, row: 1, padId: null });
     await w.vm.$nextTick();
-    expect(library().props("canPlace")).toBe(true);
-
-    library().vm.$emit("place", { kind: "sound", id: "s-new" });
+    expect(library(w).props("targetLabel")).toBe("Lane 7, row 2");
+    library(w).vm.$emit("place", { kind: "sound", id: "s-new" });
     expect(createPad.mock.calls[0]?.[0]).toEqual({ pad: { page_id: "pg-a", lane: 6, grid_row: 1 }, soundIds: ["s-new"] });
   });
 
-  it("places nothing when no slot is selected", () => {
+  it("with no slot picked, goes to the page's next free slot, row by row from the left", () => {
+    // pg-a holds lanes 0 and 1 of row 0, so the next free slot is lane 2 of row 0 (not lane 0 of row 1).
     const w = mountView();
-    w.findComponent({ name: "DeckLibraryPanel" }).vm.$emit("place", { kind: "sound", id: "s-new" });
-    expect(createPad).not.toHaveBeenCalled();
+    library(w).vm.$emit("place", { kind: "playlist", id: "pl-1" });
+    expect(createPad.mock.calls[0]?.[0]).toEqual({ pad: { page_id: "pg-a", lane: 2, grid_row: 0, playlist_id: "pl-1" } });
+  });
+
+  it("does not drop onto a picked slot that has since been filled", async () => {
+    const w = mountView();
+    grid(w).vm.$emit("select", { lane: 2, row: 0, padId: null });
+    await w.vm.$nextTick();
+    padRows.value = [...padRows.value, pad("new", "pg-a", 2, 0)];
+    await w.vm.$nextTick();
+    library(w).vm.$emit("place", { kind: "sound", id: "s-new" });
+    expect(createPad.mock.calls[0]?.[0]).toEqual({ pad: { page_id: "pg-a", lane: 3, grid_row: 0 }, soundIds: ["s-new"] });
   });
 });
 
-describe("the side panel", () => {
-  const sideSwitch = (w: VueWrapper) =>
-    w.findAllComponents({ name: "SegmentedControl" }).find((c) => c.attributes("aria-label") === "Side panel");
+describe("the lock", () => {
+  const lockButton = (w: VueWrapper) => w.findAllComponents({ name: "AppButton" }).find((b) => b.attributes("data-deck-lock") !== undefined);
 
-  it("shows the library until a pad is picked, then that pad's settings in the same place", async () => {
-    // Library and settings were two columns, and the library stepped aside below 2xl, so the page jumped on every pick.
+  it("frames the deck by its state, and the header button flips it", async () => {
     const w = mountView();
-    expect(w.findComponent({ name: "DeckLibraryPanel" }).exists()).toBe(true);
-    expect(w.findComponent({ name: "PadSettingsPanel" }).exists()).toBe(false);
-    grid(w).vm.$emit("select", { lane: 0, row: 0, padId: "sound-pad" });
+    expect(w.find("[data-deck-frame]").attributes("data-deck-frame")).toBe("editing");
+    expect(grid(w).props("editing")).toBe(true);
+    lockButton(w)?.vm.$emit("click");
     await w.vm.$nextTick();
-    expect(w.findComponent({ name: "PadSettingsPanel" }).props("padId")).toBe("sound-pad");
-    expect(w.findComponent({ name: "DeckLibraryPanel" }).exists()).toBe(false);
-    expect(sideSwitch(w)?.props("modelValue")).toBe("pad");
+    expect(dispatch).toHaveBeenCalledWith({ type: "lock", locked: true });
+    expect(w.find("[data-deck-frame]").attributes("data-deck-frame")).toBe("locked");
+    expect(grid(w).props("editing")).toBe(false);
   });
 
-  it("flips back to the library with the pad still picked, so another take can be dragged onto it", async () => {
+  it("refuses every layout change while locked: drop, move, page-tab drop, place, lane edit", async () => {
+    deckLocked.value = true;
     const w = mountView();
-    grid(w).vm.$emit("select", { lane: 0, row: 0, padId: "sound-pad" });
-    await w.vm.$nextTick();
-    sideSwitch(w)?.vm.$emit("update:modelValue", "library");
-    await w.vm.$nextTick();
-    expect(w.findComponent({ name: "DeckLibraryPanel" }).exists()).toBe(true);
-    expect(grid(w).props("selectedPadId")).toBe("sound-pad");
-  });
-
-  it("goes back to the library when an empty slot is picked after a pad", async () => {
-    const w = mountView();
-    grid(w).vm.$emit("select", { lane: 0, row: 0, padId: "sound-pad" });
-    await w.vm.$nextTick();
+    drop(w, 3, 0, { [SOUND]: "s-new" });
+    drop(w, 0, 0, { [SOUND]: "s-new" });
+    drop(w, 5, 2, { [PAD]: "sound-pad" });
+    w.findComponent({ name: "SoundboardPageTabs" }).vm.$emit("padDrop", { pageId: "pg-b", padId: "scene-pad" });
+    w.findComponent({ name: "DeckLibraryPanel" }).vm.$emit("place", { kind: "sound", id: "s-new" });
+    grid(w).vm.$emit("laneActivate", 2);
     grid(w).vm.$emit("select", { lane: 6, row: 1, padId: null });
     await w.vm.$nextTick();
-    expect(w.findComponent({ name: "DeckLibraryPanel" }).props("canPlace")).toBe(true);
+    expect(createPad).not.toHaveBeenCalled();
+    expect(addTake).not.toHaveBeenCalled();
+    expect(movePad).not.toHaveBeenCalled();
+    expect(w.findComponent({ name: "LaneEditor" }).exists()).toBe(false);
+    expect(w.findComponent({ name: "DeckLibraryPanel" }).props("targetLabel")).toBeNull();
   });
 
-  it("Done on the settings hands the panel back to the library, and the switch says so", async () => {
-    // Otherwise the switch stays on a Pad option that has just been disabled.
-    const w = mountView();
-    grid(w).vm.$emit("select", { lane: 0, row: 0, padId: "sound-pad" });
+  it("opens no lane sheet on a phone while locked", async () => {
+    screen.wide = false;
+    deckLocked.value = true;
+    const MobileSheet = { name: "MobileSheet", props: ["open", "title", "showUntil"], template: "<div><slot /></div>" };
+    const w = mountView({ MobileSheet });
+    grid(w).vm.$emit("laneActivate", 2);
     await w.vm.$nextTick();
-    w.findComponent({ name: "PadSettingsPanel" }).vm.$emit("close");
-    await w.vm.$nextTick();
-    expect(sideSwitch(w)?.props("modelValue")).toBe("library");
-    expect(w.findComponent({ name: "DeckLibraryPanel" }).exists()).toBe(true);
+    const laneSheet = w.findAllComponents({ name: "MobileSheet" }).find((sheet) => sheet.props("title") === "Lane");
+    expect(laneSheet?.props("open")).toBe(false);
   });
 
-  it("cannot switch to Pad with no pad picked", () => {
+  it("puts the quick editor and the picked slot away when the deck locks", async () => {
     const w = mountView();
-    const control = sideSwitch(w);
-    if (control === undefined) throw new Error("no side panel switch");
-    const pad = (control.props("options") as Array<{ value: string; disabled?: boolean }>).find((o) => o.value === "pad");
-    expect(pad?.disabled).toBe(true);
+    grid(w).vm.$emit("edit", { padId: "sound-pad", anchor: document.body });
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "PadQuickPopover" }).exists()).toBe(true);
+    deckLocked.value = true;
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "PadQuickPopover" }).exists()).toBe(false);
+  });
+
+  it("binds Space (pause all) only while the deck is locked", () => {
+    mountView();
+    const enabled = hotkeys.calls[0]?.[1].enabled;
+    expect(enabled?.()).toBe(false);
+    deckLocked.value = true;
+    expect(enabled?.()).toBe(true);
+  });
+});
+
+describe("the quick editor and the hold sheet", () => {
+  it("opens the quill's editor beside that pad on a wide screen", async () => {
+    const w = mountView();
+    grid(w).vm.$emit("edit", { padId: "scene-pad", anchor: document.body });
+    await w.vm.$nextTick();
+    const popover = w.findComponent({ name: "PadQuickPopover" });
+    expect(popover.props("padId")).toBe("scene-pad");
+    expect(popover.props("anchor")).toBe(document.body);
+  });
+
+  it("a hold opens the sheet, narrowed while locked and whole while editing", async () => {
+    deckLocked.value = true;
+    const w = mountView();
+    grid(w).vm.$emit("hold", { lane: 0, row: 0, padId: "sound-pad" });
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "PadHoldSheet" }).props("limited")).toBe(true);
+    deckLocked.value = false;
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "PadHoldSheet" }).props("limited")).toBe(false);
+  });
+
+  it("Takes, fades, name… swaps the quick editor for the full settings", async () => {
+    const w = mountView();
+    grid(w).vm.$emit("edit", { padId: "sound-pad", anchor: document.body });
+    await w.vm.$nextTick();
+    w.findComponent({ name: "PadQuickPopover" }).vm.$emit("more");
+    // The dialog is loaded on demand: wait for its chunk, then for it to render.
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(w.findComponent({ name: "PadQuickPopover" }).exists()).toBe(false);
+    // An async component's stub is not found by name; its element is.
+    expect(w.find("pad-settings-dialog-stub").attributes("pad-id")).toBe("sound-pad");
+  });
+
+  it("closes an editor whose pad was removed", async () => {
+    const w = mountView();
+    grid(w).vm.$emit("edit", { padId: "scene-pad", anchor: document.body });
+    await w.vm.$nextTick();
+    padRows.value = padRows.value.filter((p) => p.id !== "scene-pad");
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "PadQuickPopover" }).exists()).toBe(false);
   });
 });
 
@@ -305,7 +379,7 @@ describe("tap to place on a phone", () => {
     expect(createPad.mock.calls[0]?.[0]).toEqual({ pad: { page_id: "pg-a", lane: 3, grid_row: 1 }, soundIds: ["s-new"] });
   });
 
-  it("does not open the library for a pad tapped: that opens its settings", async () => {
+  it("does not open the library for a pad tapped", async () => {
     screen.wide = false;
     const w = mountView({ MobileSheet });
     grid(w).vm.$emit("select", { lane: 0, row: 0, padId: "sound-pad" });
@@ -314,34 +388,45 @@ describe("tap to place on a phone", () => {
   });
 });
 
-describe("?pad=", () => {
-  it("selects that pad and switches to its page", async () => {
+describe("?pad= and the Edit tool", () => {
+  // A grid that draws each pad's cell, so the editor has the pad's element to sit beside.
+  const DeckGrid = {
+    name: "DeckGrid",
+    template: '<div><div v-for="p in pads" :key="p.id" :data-cell="`${p.lane}:${p.grid_row}`" /></div>',
+    setup: () => ({ pads: padRows }),
+  };
+
+  it("unlocks a locked deck, switches to the pad's page and opens its quick editor", async () => {
+    deckLocked.value = true;
     route.query = { pad: "b-pad" };
-    const w = mountView();
-    await w.vm.$nextTick();
+    const w = mountView({ DeckGrid }, true);
+    await flushPromises();
+    expect(dispatch).toHaveBeenCalledWith({ type: "lock", locked: false });
     expect(useSoundboardUiStore().soundboardActivePage).toBe("pg-b");
-    expect(w.findComponent({ name: "PadSettingsPanel" }).props("padId")).toBe("b-pad");
+    expect(w.findComponent({ name: "PadQuickPopover" }).props("padId")).toBe("b-pad");
   });
 
-  it("keeps the URL in sync with a selection made on the grid, without pushing history", async () => {
+  it("opens the hold sheet instead on a phone", async () => {
+    screen.wide = false;
+    route.query = { pad: "sound-pad" };
+    const w = mountView();
+    await flushPromises();
+    expect(w.findComponent({ name: "PadHoldSheet" }).props("padId")).toBe("sound-pad");
+    expect(w.findComponent({ name: "PadQuickPopover" }).exists()).toBe(false);
+  });
+
+  it("answers the Edit tool's request and spends it", async () => {
+    const w = mountView({ DeckGrid }, true);
+    editRequest.value = { padId: "scene-pad" };
+    await flushPromises();
+    expect(w.findComponent({ name: "PadQuickPopover" }).props("padId")).toBe("scene-pad");
+  });
+
+  it("keeps the URL in sync with a pad picked on the grid, without pushing history", async () => {
     const w = mountView();
     grid(w).vm.$emit("select", { lane: 0, row: 0, padId: "sound-pad" });
     await w.vm.$nextTick();
     expect(replace).toHaveBeenCalledWith({ query: { pad: "sound-pad" } });
-  });
-});
-
-describe("build or play", () => {
-  it("opens in Build when no session runs and Play when one does", () => {
-    dmMode.dmMode = "prep";
-    const modeSwitch = (w: VueWrapper) =>
-      w.findAllComponents({ name: "SegmentedControl" }).find((c) => c.attributes("aria-label") === "Build or play");
-    expect(modeSwitch(mountView())?.props("modelValue")).toBe("build");
-    dmMode.dmMode = "play";
-    const w = mountView();
-    expect(modeSwitch(w)?.props("modelValue")).toBe("play");
-    expect(w.findComponent({ name: "BuilderPlayDeck" }).exists()).toBe(true);
-    expect(w.findComponent({ name: "DeckLibraryPanel" }).exists()).toBe(false);
   });
 });
 
@@ -371,9 +456,8 @@ describe("?sound=", () => {
 
   // Bug caught: "Open track" after the Familiar made a track went to the bare board, the page the DM was already on,
   // so on a phone the button did nothing at all.
-  it("opens the library sheet on a phone, in Build, on that sound, and spends the param", async () => {
+  it("opens the library sheet on a phone on that sound, and spends the param", async () => {
     screen.wide = false;
-    dmMode.dmMode = "play";
     route.query = { sound: "s-new" };
     const w = mountView({ MobileSheet });
     await w.vm.$nextTick();
@@ -382,7 +466,7 @@ describe("?sound=", () => {
     expect(replace).toHaveBeenCalledWith({ query: { sound: undefined } });
   });
 
-  it("hands a wide screen's side panel the sound, with the library showing rather than a pad", async () => {
+  it("hands a wide screen's library the sound, and clears it once focused", async () => {
     route.query = { sound: "s-new" };
     const w = mountView();
     await w.vm.$nextTick();

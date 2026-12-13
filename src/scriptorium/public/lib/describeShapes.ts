@@ -5,8 +5,8 @@
  * own proportions by a centred crop in the picture's recipe. The generated file stays untouched, which
  * keeps its AI mark and provenance true. Pure: no canvas, no network.
  */
-import { AI_SIZES, nearestAiSize, type AiSize } from "@/scriptorium/public/lib/aiPicture";
-import type { CropStep } from "@/scriptorium/illuminator/lib/treatment";
+import { AI_SIZES, nearestAiSize, type AiSize } from "@/ai/picture/aiPicture";
+import type { CropStep } from "@/illuminator/public/lib/treatment";
 
 export type DescribeShapeId = "page" | "tall" | "square" | "landscape" | "banner" | "column";
 

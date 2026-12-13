@@ -135,6 +135,35 @@ describe("creating a character saves it classless, then lets the level-up give i
       starting_grants: { class_name: null, background_items: ["a rope", "a lucky charm"] },
     });
   });
+
+  it("puts the chosen loadout's coins in the purse, and none when the player declines the background's equipment", async () => {
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000003", name: "Sailor", ruleset: "2024", user_id: "user-1",
+      equipment: "(A) Rope, Dagger, 20 GP; or (B) 50 GP",
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = await createdForm();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000003");
+    form.backgroundEquipmentChoice.value = "b";
+    await flushPromises();
+    await form.createCharacter();
+    // Catches the gold loadout granting nothing: its 50 GP was dropped as "not gear" and credited nowhere.
+    expect(fake.rows("party_members")[0]?.coins).toEqual({ gp: 50 });
+
+    fake.reset();
+    setActivePinia(createPinia());
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000003", name: "Sailor", ruleset: "2024", user_id: "user-1",
+      equipment: "(A) Rope, Dagger, 20 GP; or (B) 50 GP",
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const declined = await createdForm();
+    declined.onBackgroundSelect("00000000-0000-4000-8000-000000000003");
+    declined.importBackgroundEquipment.value = false;
+    await flushPromises();
+    await declined.createCharacter();
+    expect(fake.rows("party_members")[0]?.coins).toEqual({});
+  });
 });
 
 describe("a 2024 background's origin feat comes with the character, not with a level", () => {

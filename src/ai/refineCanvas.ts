@@ -6,8 +6,8 @@
  * size. So a mask keeps the padding opaque (nothing is invented there that is not cropped away) and is clear
  * where the change may go: under the DM's paint, or over the whole picture when nothing was painted.
  */
-import { MAX_SEND_EDGE, isLetterboxed, refineLayout, type RefineLayout } from "@/scriptorium/public/lib/aiPicture";
-import { MAX_PNG_BYTES, encodeKeepingMark } from "@/scriptorium/public/lib/aiPictureCanvas";
+import { MAX_SEND_EDGE, isLetterboxed, refineLayout, type RefineLayout } from "@/ai/picture/aiPicture";
+import { MAX_PNG_BYTES, encodeKeepingMark } from "@/ai/picture/aiPictureCanvas";
 
 export interface BrushLayer {
   /** RGBA at the picture's natural size; alpha above 0 means painted. */

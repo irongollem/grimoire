@@ -71,10 +71,25 @@ export type DeckAction =
   | { type: "padVolume"; lane: number; row: number; value: number }
   /** The master fader, 0 to 1. */
   | { type: "master"; value: number }
-  /** Make the guest in this slot a real pad there, so it stays after the trigger lets go. */
-  | { type: "keep"; lane: number; row: number };
+  /** Make the guest in this slot a real pad there, so it stays after the trigger lets go. Refused while locked. */
+  | { type: "keep"; lane: number; row: number }
+  /**
+   * Lock the deck for play (pads, keys and controllers play; the layout cannot change) or unlock it to edit.
+   * The deck locks itself when a session starts and unlocks when it ends; this is the DM's choice in between.
+   */
+  | { type: "lock"; locked: boolean }
+  /** The playlist pad in this slot skips to its next track. */
+  | { type: "nextTrack"; lane: number; row: number }
+  /** Write what this pad sounds like now (its live volume and effect, set in the mix) to the pad. */
+  | { type: "keepMix"; padId: string };
 
 export type DeckPadKind = "sound" | "scene" | "playlist";
+
+/** The word a pad face shows for how it plays. */
+export type DeckModeWord = "Loops" | "Plays through" | "Once" | "While held" | "Repeats";
+
+/** One layer of a scene: a bed that loops, or a one-shot that fires at random intervals. */
+export type DeckSceneLayer = "loop" | "random";
 
 /**
  * What a pad looks like right now, in the words every surface draws from: the
@@ -126,8 +141,11 @@ export interface DeckCellView {
   /** Whether it will loop, playing or not: the arrows show before you press. */
   loop: boolean;
   mode: LaunchMode;
-  /** True when `mode` is its kind's default, so Simple can hide the glyph. */
-  modeIsDefault: boolean;
+  /**
+   * How it plays, in the word every pad face shows beside its mode glyph, always (the default too):
+   * "Loops" (a toggle that loops), "Plays through" (a toggle that does not), "Once", "While held", "Repeats".
+   */
+  modeWord: DeckModeWord;
   /** Number of takes; 0 for a scene or playlist pad. */
   takes: number;
   /** Which take the next press plays, 0-based. */
@@ -143,6 +161,18 @@ export interface DeckCellView {
   art: string | null;
   /** A scene's layers or a playlist's tracks, shown on the kind icon; null for a sound. */
   count: number | null;
+  /**
+   * A scene's layers in order, `random` for one that fires at random (a generator) and `loop` for a bed; the pad
+   * draws them as bars and says "N of M fire at random". Null for anything but a scene, and while its tracks load.
+   */
+  sceneLayers: readonly DeckSceneLayer[] | null;
+  /** The track a playing playlist pad is on; null otherwise. */
+  trackName: string | null;
+  /**
+   * What the pad sounds like now differs from what it is saved with (its volume or its effect was changed in the
+   * mix while it plays). The pad shows a dot; `keepMix` writes the live values to it. False while silent.
+   */
+  mixDiffers: boolean;
   /** A short line under the name: "3/12" while a playlist plays, "Spotify: this device only". */
   meta: string | null;
   /** 1 to 8 for the top row, the key that fires it; null elsewhere. */
@@ -181,4 +211,9 @@ export interface DeckSnapshot {
   /** Sounds, scenes and playlists audible, the deck's own and anything a trigger started. */
   audibleCount: number;
   masterVolume: number;
+  /**
+   * Locked for play: pads, keys and controllers play, the layout cannot change (no drag, no add, no Keep of a
+   * guest), and editing a pad asks to unlock. Locks itself when a session starts.
+   */
+  locked: boolean;
 }

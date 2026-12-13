@@ -17,7 +17,7 @@ import { watercolorAsset, watercolorSrc } from "@/data/watercolorAssets";
 import { followsBlock, placeAtAnchor, topPct } from "@/scriptorium/lib/furniture/anchorOffset";
 import { fillsPage } from "@/scriptorium/lib/furniture/model";
 import { artBlend } from "@/scriptorium/lib/furniture/blend";
-import { recipeForHtml } from "@/scriptorium/illuminator/lib/treatment";
+import { recipeForHtml } from "@/illuminator/public/lib/treatment";
 import type { Dressing, PageKind } from "@/scriptorium/dressing/dressing";
 import { buildDressingLayer, DRESSING_CLASS } from "@/scriptorium/dressing/dressingLayer";
 import { BLANK_PAGE_ATTR } from "@/scriptorium/lib/pageNumbering";
