@@ -179,6 +179,10 @@ async function writeItems(
   for (const entry of entries) {
     const item = library.get(entry.library_item_id);
     if (!item || !isGearGrant(entry)) throw new Error("Invalid starting equipment reference");
+    // Every reference is checked before the first row is written, so a broken one never leaves part of a grant behind.
+    if (item.bundle_items?.some((child) => !childLibrary.has(child.library_item_id))) {
+      throw new Error("Invalid starting pack reference");
+    }
     if (item.bundle_items?.length) packs.push({ item, quantity: entry.quantity });
     else rows.push(equipmentRow(item, entry.quantity, characterId));
   }
@@ -245,6 +249,12 @@ export async function replayStartingGrants(
   const choices = classChoicesOf(row.class_choices);
   const plan = parseStartingEquipmentPlan(choices.starting_grants);
   if (!plan) return false;
+  // An entry the parser could not read is gear the player chose. Fail before claiming, so the marker stays for a
+  // retry and the failure is reported, rather than seating the character without it.
+  const stored = (choices.starting_grants as { background_items?: unknown } | undefined)?.background_items;
+  if (Array.isArray(stored) && !stored.every(isGearGrant)) {
+    throw new Error("The starting equipment holds an entry that is not a library item reference.");
+  }
 
   const { starting_grants: marker, ...rest } = choices;
   const { data: claimed, error: claimError } = await supabase

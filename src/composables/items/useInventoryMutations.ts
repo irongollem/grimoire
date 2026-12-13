@@ -1,5 +1,6 @@
 import { ref, computed, type Ref, type ComputedRef } from "vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useToast } from "@/composables/useToast";
 import { entryIdOf, inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
 import {
   useAddInventoryItem,
@@ -49,6 +50,7 @@ export function useInventoryMutations({
   selectedInv,
 }: UseInventoryMutationsOptions) {
   const { confirm } = useConfirm();
+  const toast = useToast();
   const { mutateAsync: addInventoryItem } = useAddInventoryItem();
   const { mutateAsync: addInventoryItems } = useAddInventoryItems();
   const { mutateAsync: updateInventoryItem } = useUpdateInventoryItem();
@@ -297,11 +299,16 @@ export function useInventoryMutations({
       // still resolve when a book is disabled or a same-named vault item shadows it.
       const { libraryIds } = splitItemIds(bundleItems.map((part) => part.library_item_id));
       const byId = new Map((await fetchItemsByIds(libraryIds)).map((item) => [item.id, item]));
-      const parts = bundleItems.map((part) => {
+      const parts = bundleItems.flatMap((part) => {
         const item = byId.get(part.library_item_id);
-        if (!item) throw new Error("A pack item is unavailable.");
-        return { item, quantity: part.quantity ?? 1 };
+        return item ? [{ item, quantity: part.quantity ?? 1 }] : [];
       });
+      const missing = bundleItems.length - parts.length;
+      if (missing > 0) {
+        // Nothing is written yet, and the inserts' own error toast never runs: say so here.
+        toast.error(`Couldn't add ${name}: ${missing === 1 ? "one of its items is" : `${missing} of its items are`} no longer in the library.`);
+        throw new Error("A pack item is unavailable.");
+      }
       const packRow = await addInventoryItem({
         name,
         quantity: qty,

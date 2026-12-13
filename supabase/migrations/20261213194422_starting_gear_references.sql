@@ -154,14 +154,21 @@ returns jsonb language sql stable as $$
   order by (lower(li.name) = input.key) desc, li.ruleset nulls last, li.id limit 1
 $$;
 
+-- Repeats of one item (a pack listing Rope twice) become one entry with the summed quantity:
+-- an id is a row's identity in the editor, and the total granted stays the same.
 create function pg_temp.gear_entries(entries jsonb, edition text)
 returns jsonb language sql stable as $$
-  select coalesce(jsonb_agg(item order by ord) filter (where item is not null), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('library_item_id', id, 'quantity', quantity) order by first), '[]'::jsonb)
   from (
-    select ord, case when e ? 'library_item_id' then e
-      else pg_temp.gear_entry(coalesce(e->>'name', e #>> '{}'), edition, coalesce((e->>'quantity')::int,1)) end item
-    from jsonb_array_elements(entries) with ordinality as x(e,ord)
-  ) resolved
+    select item->>'library_item_id' as id, sum(coalesce((item->>'quantity')::int, 1)) as quantity, min(ord) as first
+    from (
+      select ord, case when e ? 'library_item_id' then e
+        else pg_temp.gear_entry(coalesce(e->>'name', e #>> '{}'), edition, coalesce((e->>'quantity')::int,1)) end item
+      from jsonb_array_elements(entries) with ordinality as x(e,ord)
+    ) resolved
+    where item is not null
+    group by item->>'library_item_id'
+  ) merged
 $$;
 
 update public.library_items set bundle_items = pg_temp.gear_entries(bundle_items, ruleset)
@@ -198,17 +205,41 @@ update public.items i set bundle_items = c.entries,
 from converted c where c.id = i.id;
 
 -- Pending grants already contain the chosen list. Never credit coins again.
+-- A plan with any name that does not resolve is left as it was: the client refuses to grant it
+-- (and reports it) rather than seat the character with part of the gear the player chose.
 update public.party_members p set class_choices = jsonb_set(p.class_choices,
   '{starting_grants,background_items}',
   pg_temp.gear_entries(p.class_choices #> '{starting_grants,background_items}', p.ruleset))
-where jsonb_typeof(p.class_choices #> '{starting_grants,background_items}') = 'array';
+where jsonb_typeof(p.class_choices #> '{starting_grants,background_items}') = 'array'
+  and not exists (
+    select 1 from jsonb_array_elements(p.class_choices #> '{starting_grants,background_items}') e
+    where not e ? 'library_item_id'
+      and pg_temp.gear_entry(coalesce(e->>'name', e #>> '{}'), p.ruleset) is null);
 
--- Flatten editor paragraphs and bullets, keeping the original document unchanged.
+-- Flatten an editor document the way src/lib/tiptap/tiptapText.ts does: inline text runs on
+-- (a bold "15" and a plain " GP" stay "15 GP"), a block or a hard break ends a line.
+create function pg_temp.gear_walk(node jsonb) returns text language plpgsql as $$
+declare
+  out text := coalesce(node->>'text', '');
+  child jsonb;
+begin
+  if node->>'type' = 'hardBreak' then return E'\n'; end if;
+  if jsonb_typeof(node->'content') = 'array' then
+    for child in select c from jsonb_array_elements(node->'content') c loop
+      out := out || pg_temp.gear_walk(child);
+    end loop;
+  end if;
+  if node->>'type' in ('paragraph','heading','listItem') or node->>'type' like '%List' then
+    out := out || E'\n';
+  end if;
+  return out;
+end $$;
+
+-- Keeps the original document unchanged.
 create function pg_temp.gear_text(raw text) returns text language plpgsql as $$
 begin
   if left(ltrim(raw),1) <> '{' then return raw; end if;
-  return (select string_agg(t #>> '{}', E'\n')
-    from jsonb_path_query(raw::jsonb, 'strict $.**.text', '{}', true) t);
+  return pg_temp.gear_walk(raw::jsonb);
 exception when invalid_text_representation then return raw;
 end $$;
 
@@ -235,5 +266,5 @@ update public.backgrounds b set equipment_grants = jsonb_build_object(
   'b', case when c.parts is not null then pg_temp.gear_loadout(c.parts[2], c.ruleset) end)
 from choices c where c.id = b.id;
 
-drop function pg_temp.gear_note(text,text), pg_temp.gear_loadout(text,text), pg_temp.gear_text(text),
+drop function pg_temp.gear_note(text,text), pg_temp.gear_loadout(text,text), pg_temp.gear_text(text), pg_temp.gear_walk(jsonb),
   pg_temp.gear_entries(jsonb,text), pg_temp.gear_entry(text,text,int);

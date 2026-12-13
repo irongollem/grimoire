@@ -14,7 +14,7 @@ import { computed } from "vue";
 import LibraryGearPicker from "@/components/items/LibraryGearPicker.vue";
 import CoinInput from "@/components/currency/CoinInput.vue";
 import { useCurrency } from "@/composables/currency/useCurrency";
-import { addCoins, coinParts, type Coins } from "@/lib/currency/currency";
+import { addCoins, coinParts, coinText, type Coins } from "@/lib/currency/currency";
 import type { BackgroundLoadout } from "@/types/background.types";
 
 defineProps<{ label: string }>();
@@ -25,7 +25,7 @@ const unavailable = computed(() => loadout.value.coins.filter((entry) => parsePr
 const coins = computed<Coins>({
   get: () => loadout.value.coins.reduce<Coins>((total, entry) => addCoins(total, parsePrice(entry) ?? {}), {}),
   set: (value) => {
-    const amounts = coinParts(value, currency.value).map(({ count, denomination }) => `${count} ${denomination.abbr}`);
+    const amounts = coinParts(value, currency.value).map(({ count, denomination }) => coinText(count, denomination, currency.value));
     loadout.value = { ...loadout.value, coins: [...amounts, ...unavailable.value] };
   },
 });

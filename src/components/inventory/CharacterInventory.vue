@@ -151,7 +151,7 @@
     <!-- ═══ ADD ITEM (floating form) ═══ -->
     <PlayerAddItemPanel
       :all-items="catalogue ?? []"
-      @submit="addItem"
+      :add="addItem"
     />
 
     <!-- Item detail panel -->

@@ -19,8 +19,10 @@ const mocks = vi.hoisted(() => ({
   sendItemDrop: vi.fn(),
   sendPlayerOffer: vi.fn(),
   reportChatFailure: vi.fn(),
+  toastError: vi.fn(),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError }) }));
 vi.mock("@/composables/items/usePartyInventory", () => ({
   useAddInventoryItem: () => ({ mutateAsync: mocks.add }),
   useAddInventoryItems: () => ({ mutateAsync: mocks.addMany }),
@@ -87,9 +89,10 @@ describe("adding a pack", () => {
     expect(mocks.add).not.toHaveBeenCalled();
   });
 
-  it("leaves no empty pack behind if a referenced item disappeared", async () => {
+  it("leaves no empty pack behind if a referenced item disappeared, and tells the player why", async () => {
     await expect(setup([]).addItem("pack", "Travelling pack", 1)).rejects.toThrow("A pack item is unavailable.");
     expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining("Couldn't add Travelling pack"));
   });
 });
 

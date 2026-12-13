@@ -35,6 +35,7 @@ import type { AiProvenance } from "../_shared/provenance/types.ts";
 import { vetGeneratedSpell } from "../_shared/spellGeneration.ts";
 import { vetGeneratedItem } from "../_shared/itemGeneration.ts";
 import { ITEM_RULES_PROMPT } from "../../../src/ai/itemRulesPrompt.ts";
+import { BACKGROUND_EQUIPMENT_PROMPT } from "../../../src/ai/backgroundEquipmentPrompt.ts";
 import { SPELL_CONDITION_EFFECT_PROMPT } from "../../../src/lib/spells/spellConditionPrompt.ts";
 import { MONSTER_SPELLCASTING_PROMPT } from "../../../src/ai/monsterSpellcastingPrompt.ts";
 import { callText, NO_TEXT_PROVIDER_MESSAGE, resolveTextProvider, type TextOutputFormat, type TextResult } from "../_shared/textGen.ts";
@@ -82,7 +83,8 @@ const GENERATORS = {
   feature:         { promptKey: "feature",         reason: "feature_generation", fiveE: true },
   deity:           { promptKey: "deity",           reason: "deity_generation" },
   species:         { promptKey: "species",         reason: "species_generation", fiveE: true },
-  background:      { promptKey: "background",      reason: "background_generation", fiveE: true },
+  // The stored prompt asks for gear as prose only; a grant needs item names to resolve to library rows (#1443).
+  background:      { promptKey: "background",      reason: "background_generation", fiveE: true, extraInstructions: BACKGROUND_EQUIPMENT_PROMPT },
   custom_class:    { promptKey: "custom_class",    reason: "custom_class_generation", fiveE: true },
   custom_subclass: { promptKey: "custom_subclass", reason: "custom_subclass_generation", fiveE: true },
   class_feature:   { promptKey: "class_feature",   reason: "class_feature_generation", fiveE: true },

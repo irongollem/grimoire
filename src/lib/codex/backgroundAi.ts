@@ -2,7 +2,14 @@ import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import { LANGUAGE_GROUPS, TOOL_PROFICIENCY_GROUPS, type ProficiencyGroup } from "@/lib/proficiency-lists";
 import { originFeatByName, parseOriginFeatText } from "@/lib/library/originFeatByName";
 import type { ClassFeature } from "@/types/feature.types";
-import { ABILITY_SCORE_KEYS, type AbilityScoreKey, type BackgroundInsert } from "@/types/background.types";
+import {
+  ABILITY_SCORE_KEYS,
+  type AbilityScoreKey,
+  type BackgroundGrants,
+  type BackgroundInsert,
+  type GearGrant,
+} from "@/types/background.types";
+import type { ItemIndexEntry } from "@/types/item.types";
 import { SKILLS } from "@/types/party.types";
 import type { AiProvenance } from "@/ai/provenance";
 import type { RulesetKey } from "@/types/ruleset.types";
@@ -15,6 +22,10 @@ export interface BackgroundAiResult {
   tool_proficiencies?: unknown;
   languages?: unknown;
   equipment?: unknown;
+  /** `[{ name, quantity }]` in standard item names, asked for by `BACKGROUND_EQUIPMENT_PROMPT`. */
+  equipment_items?: unknown;
+  /** "10 gp", or null. */
+  equipment_coins?: unknown;
   feature_name?: unknown;
   feature_description?: unknown;
   feat_grant_name?: unknown;
@@ -86,6 +97,49 @@ function tags(raw: unknown): string[] {
   return out;
 }
 
+/** A library row the gear names resolve against: the table's edition, from the enabled books. */
+export type GearIndexEntry = Pick<ItemIndexEntry, "id" | "name" | "source_document_key">;
+
+const MAX_GEAR_QUANTITY = 99;
+const COIN_RE = /^(\d{1,4})\s*(cp|sp|ep|gp|pp)$/i;
+/** The 2024 rules give every background the same second choice: 50 GP instead of the gear. */
+const GOLD_INSTEAD_2024 = "50 GP";
+
+/**
+ * The model's gear names, resolved to library rows once, here, where the row is built (#1443). An exact name only,
+ * case-insensitive, preferring the core books when several books carry the name. A name no row has is left out of
+ * the grant: it is still in the equipment prose, and the DM can add it in the editor. Null when nothing resolves.
+ */
+export function gearGrantsFromAi(
+  ai: Pick<BackgroundAiResult, "equipment_items" | "equipment_coins">,
+  items: readonly GearIndexEntry[],
+  ruleset: RulesetKey,
+): BackgroundGrants | null {
+  const core = new Set(["grimoire-bundled", `srd-${ruleset}`]);
+  const byName = new Map<string, GearIndexEntry>();
+  for (const item of items) {
+    const key = item.name.trim().toLowerCase();
+    const held = byName.get(key);
+    if (!held || (!core.has(held.source_document_key ?? "") && core.has(item.source_document_key ?? ""))) byName.set(key, item);
+  }
+
+  const grants: GearGrant[] = [];
+  for (const entry of Array.isArray(ai.equipment_items) ? ai.equipment_items : []) {
+    if (!entry || typeof entry !== "object") continue;
+    const { name, quantity } = entry as { name?: unknown; quantity?: unknown };
+    const row = byName.get(text(name).toLowerCase());
+    if (!row) continue;
+    const count = typeof quantity === "number" && Number.isInteger(quantity) ? Math.min(Math.max(quantity, 1), MAX_GEAR_QUANTITY) : 1;
+    const held = grants.find((g) => g.library_item_id === row.id);
+    if (held) held.quantity = Math.min(held.quantity + count, MAX_GEAR_QUANTITY);
+    else grants.push({ library_item_id: row.id, quantity: count });
+  }
+  const coin = text(ai.equipment_coins).match(COIN_RE);
+  const coins = coin && Number(coin[1]) > 0 ? [`${Number(coin[1])} ${coin[2].toUpperCase()}`] : [];
+  if (grants.length === 0 && coins.length === 0) return null;
+  return { a: { items: grants, coins }, b: ruleset === "2024" ? { items: [], coins: [GOLD_INSTEAD_2024] } : null };
+}
+
 /**
  * Turn the model's background JSON into a row the backgrounds table accepts,
  * shaped for the table's edition. 2014: two skills, two tools or
@@ -98,6 +152,8 @@ export function backgroundInsertFromAi(
     ruleset: RulesetKey;
     /** The feats the origin feat is resolved against, at this boundary: the row's id is stored, never the model's spelling. */
     feats: readonly ClassFeature[];
+    /** The library items the gear names are resolved against, at this boundary, like the feat. */
+    items: readonly GearIndexEntry[];
   },
 ): BackgroundInsert {
   const is2024 = ctx.ruleset === "2024";
@@ -118,6 +174,7 @@ export function backgroundInsertFromAi(
     tool_proficiencies: tools,
     languages,
     equipment: richOrNull(ai.equipment),
+    equipment_grants: gearGrantsFromAi(ai, ctx.items, ctx.ruleset),
     // The model's feature is words only: its rules are the DM's to set in the editor.
     feature: featureName ? { name: featureName, description: richOrNull(ai.feature_description) ?? "", mechanics: {} } : null,
     asi_ability_trio: is2024 ? sanitizeAbilityTrio(ai.asi_ability_trio) : null,

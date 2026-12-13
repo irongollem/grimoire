@@ -144,6 +144,29 @@ const keysOf = () =>
     expect(fake.rows("party_inventory")).toEqual([]);
   });
 
+  it("checks a pack's contents before writing anything, so a failed cleanup cannot leave rows a retry duplicates", async () => {
+    seedLibrary([{ id: "kit", name: "Kit", bundle_items: [{ library_item_id: "gone" }] }]);
+    const plan = { ...marker, background_items: [...marker.background_items, { library_item_id: "kit", quantity: 1 }] };
+    seatCharacter({ starting_grants: plan });
+    // Without the check: the items, then the container, land before the missing child is found, and the cleanup (third call) fails.
+    fake.failNext("party_inventory", { message: "cleanup refused" }, { after: 2 });
+
+    await expect(replayStartingGrants("pm1", "camp-1", client)).rejects.toThrow("Invalid starting pack reference");
+
+    expect(fake.rows("party_inventory")).toEqual([]);
+    expect(choicesOf()).toEqual({ starting_grants: plan });
+  });
+
+  it("keeps a loadout holding an entry that is not an item reference, and fails instead of granting the rest", async () => {
+    const plan = { ...marker, background_items: [...marker.background_items, { name: "Torch", quantity: 1 }] };
+    seatCharacter({ starting_grants: plan });
+
+    await expect(replayStartingGrants("pm1", "camp-1", client)).rejects.toThrow("not a library item reference");
+
+    expect(fake.rows("party_inventory")).toEqual([]);
+    expect(choicesOf()).toEqual({ starting_grants: plan });
+  });
+
   it("a failed write puts the marker back beside the other choices and leaves no half-granted rows, then throws", async () => {
     seatCharacter({ starting_grants: marker, fighting_style: ["defense"] });
     fake.failNext("party_inventory", { message: "quota" });

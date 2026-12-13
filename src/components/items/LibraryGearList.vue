@@ -1,6 +1,6 @@
 <template>
   <ul v-if="items.length" class="flex flex-col gap-1.5">
-    <li v-for="(item, i) in items" :key="item.library_item_id" class="flex min-w-0 items-center gap-2 text-body">
+    <li v-for="(item, i) in items" :key="`${item.library_item_id}:${i}`" class="flex min-w-0 items-center gap-2 text-body">
       <AppInput
         v-if="editable"
         :model-value="item.quantity ?? 1"
