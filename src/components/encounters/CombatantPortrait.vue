@@ -1,0 +1,60 @@
+<template>
+  <span
+    class="portrait"
+    :class="sizeClass"
+    :style="{ borderColor: ringColor }"
+    data-testid="combatant-portrait"
+  >
+    <FocalImage
+      :src="portrait.src"
+      :placeholder="placeholder"
+      :alt="portrait.alt"
+      :focal-point="portrait.focalPoint"
+      format="token"
+      :lightbox="lightbox"
+    />
+  </span>
+</template>
+
+<script setup lang="ts">
+import { computed } from "vue";
+import FocalImage from "@/components/common/media/FocalImage.vue";
+import { useFormPortraits } from "@/composables/party/useFormPortraits";
+import { useRunnerCombatant } from "@/composables/encounters/useRunnerCombatant";
+import { placeholderUrl } from "@/lib/placeholderFocalPoints";
+import { placeholderKind } from "@/lib/wildshapePortrait";
+import { DEFAULT_FACTIONS, type FactionColor, type RunCombatant } from "@/types/encounter.types";
+
+/**
+ * One round portrait for every surface that draws a combatant: the faction's
+ * colour as its ring, a Wild Shape form's beast instead of the character, and
+ * the picture cropped to the face by its focal point. Hide AI art is applied
+ * inside FocalImage (a hidden picture falls back to the kind's placeholder (character, NPC or monster)), so it is
+ * not asked twice here. `lightbox` opens the full picture on click.
+ */
+const { combatant, factions, size = "md", lightbox = false } = defineProps<{
+  combatant: RunCombatant;
+  factions: readonly FactionColor[];
+  size?: "sm" | "md" | "lg";
+  lightbox?: boolean;
+}>();
+
+const { wildshape } = useRunnerCombatant(() => combatant);
+const portraitOf = useFormPortraits(() => [wildshape.value]);
+const portrait = computed(() => portraitOf(combatant, wildshape.value));
+const placeholder = computed(() => placeholderUrl(placeholderKind(combatant, portrait.value)));
+
+const ringColor = computed(() => {
+  const list = factions.length ? factions : DEFAULT_FACTIONS;
+  return list.find((f) => f.id === combatant.faction_id)?.color ?? "#3b82f6";
+});
+const sizeClass = computed(() => ({ sm: "size-8", md: "size-10", lg: "size-16" })[size]);
+</script>
+
+<style scoped>
+@reference "@/assets/main.css";
+
+.portrait {
+  @apply relative inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-secondary;
+}
+</style>

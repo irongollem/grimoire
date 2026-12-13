@@ -37,3 +37,32 @@ describe("RunnerInitiativeField in a fight under way", () => {
     expect(set).toHaveBeenCalledWith("p", 17);
   });
 });
+
+describe("RunnerInitiativeField read-only (editable=false)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    const store = useEncounterRunStore();
+    store.started = true;
+  });
+
+  // The card shows the order without an entry box; a tie must still be marked there or the DM cannot see a Dexterity call was made.
+  it("shows the number and the tie marker, with no input", () => {
+    const store = useEncounterRunStore();
+    vi.spyOn(store, "tiedInstanceIds", "get").mockReturnValue(new Set(["p"]));
+    const w = mount(RunnerInitiativeField, { props: { combatant: hero(14), editable: false } });
+    expect(w.find("input").exists()).toBe(false);
+    expect(w.get("[data-testid=row-init]").text()).toContain("14");
+    expect(w.text()).toContain("tie");
+  });
+
+  it("shows no tie marker for an untied value", () => {
+    const w = mount(RunnerInitiativeField, { props: { combatant: hero(14), editable: false } });
+    expect(w.text()).not.toContain("tie");
+  });
+
+  // A blank value in a read-only card must stay rollable, or a slow player is stuck without an initiative.
+  it("still offers the die for a blank value", () => {
+    const w = mount(RunnerInitiativeField, { props: { combatant: hero(null), editable: false } });
+    expect(w.find("button").exists()).toBe(true);
+  });
+});
