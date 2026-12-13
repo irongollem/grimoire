@@ -142,7 +142,7 @@
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
-import { ref, computed, onMounted, watchEffect } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRecordDraft } from "@/composables/useRecordDraft";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
 import { useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
@@ -316,15 +316,17 @@ function openChroniclerWrite() {
   openGenerator("chronicle", noteTarget());
 }
 
-// `?chronicler=1` ("Draft with the Chronicler", and a recap with no note yet) opens the card on arrival, once. The
-// provider resolves after mount, so this waits for it; setup has finished by then, so `noteTarget()` is complete.
-let chroniclerAsked = queryString("chronicler") === "1";
+// `?chronicler=1` ("Draft with the Chronicler", and a recap with no note yet) opens the card, once per time it is asked:
+// on arrival, or when a recap lands on the editor that is already open. The provider resolves after mount, so this
+// waits for it; setup has finished by then, so `noteTarget()` is complete.
 onMounted(() => {
-  watchEffect(() => {
-    if (!chroniclerAsked || !showWriteChronicle.value) return;
-    chroniclerAsked = false;
-    openChroniclerWrite();
-  });
+  watch(
+    () => queryString("chronicler") === "1" && showWriteChronicle.value,
+    (asked) => {
+      if (asked) openChroniclerWrite();
+    },
+    { immediate: true },
+  );
 });
 
 function onChroniclerStarted(job: { jobId: string; prompt: string; size: string }) {

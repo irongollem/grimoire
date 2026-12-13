@@ -20,6 +20,7 @@
       v-else
       class="flex items-center gap-2 rounded border border-primary/50 bg-primary/10"
       :class="size === 'md' ? 'px-3 py-2' : 'px-2 py-1 max-md:py-2'"
+      data-live
     >
       <AppButton
         variant="ghost"

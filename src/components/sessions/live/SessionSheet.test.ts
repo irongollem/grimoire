@@ -31,7 +31,7 @@ async function endWithRecap() {
     props: { open: true, title: "Session 7 live", elapsed: "0:08" },
     global: {
       stubs: {
-        AppModal: { template: "<div><slot /></div>" },
+        AppModal: { name: "AppModal", props: ["panelClass"], template: "<div><slot /></div>" },
         ModalHeader: true,
         SessionSheetMusic: true,
         WhoIsHereList: true,
@@ -40,6 +40,7 @@ async function endWithRecap() {
   });
   await wrapper.get('[data-test="end-with-recap"]').trigger("click");
   await flushPromises();
+  return wrapper;
 }
 
 beforeEach(() => {
@@ -60,5 +61,26 @@ describe("End session with recap", () => {
     h.endSession.mockResolvedValue(false);
     await endWithRecap();
     expect(h.push).not.toHaveBeenCalled();
+  });
+
+  it("opens a new note with the Chronicler when the session has none", async () => {
+    h.flush.mockResolvedValue({ saved: true, noteId: null });
+    h.endSession.mockResolvedValue(true);
+    await endWithRecap();
+    expect(h.push).toHaveBeenCalledWith({ path: "/notes/new", query: { session: "s1", chronicler: "1" } });
+  });
+
+  it("keeps the session running and says why when the note cannot be saved", async () => {
+    h.flush.mockResolvedValue({ saved: false, noteId: null });
+    const wrapper = await endWithRecap();
+    expect(h.endSession).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toContain("still running");
+  });
+
+  // A bare dvh cap ignores the room the keyboard leaves, so the panel runs off the top of the screen.
+  it("never grows past the room its container leaves", async () => {
+    h.endSession.mockResolvedValue(false);
+    const wrapper = await endWithRecap();
+    expect(wrapper.getComponent({ name: "AppModal" }).props("panelClass")).toContain("100%");
   });
 });

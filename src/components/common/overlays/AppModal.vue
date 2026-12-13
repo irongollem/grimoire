@@ -11,7 +11,7 @@
       <div
         v-if="open"
         :class="cn('fixed inset-0 flex justify-center', ALIGN[align].container)"
-        :style="[{ zIndex: zIndex ?? undefined, right: 'var(--dock-right, 0px)' }, align === 'sheet' ? keyboard.sheetStyle.value : undefined]"
+        :style="[{ zIndex: zIndex ?? undefined, right: 'var(--dock-right, 0px)' }, align === 'sheet' ? keyboardPadding : undefined]"
         @mousedown.self="onBackdropClick"
       >
         <!--
@@ -199,8 +199,19 @@ const emit = defineEmits<{
 
 const panelRef = ref<HTMLElement | null>(null);
 
-/** A sheet with a text box stays above a phone's on-screen keyboard. */
+/**
+ * A sheet with a text box stays above a phone's on-screen keyboard. Padding, not position: the container and its
+ * backdrop keep the whole screen, and only the panel is lifted into what can still be seen.
+ */
 const keyboard = useKeyboardSheet();
+const keyboardPadding = computed(() => {
+  if (!keyboard.open.value) return undefined;
+  const { top, bottom } = keyboard.insets.value;
+  return {
+    paddingTop: `calc(${top}px + env(safe-area-inset-top) + 0.5rem)`,
+    paddingBottom: `${bottom}px`,
+  };
+});
 
 /**
  * A `ModalHeader` in the slot registers its heading and subtitle ids here, so a

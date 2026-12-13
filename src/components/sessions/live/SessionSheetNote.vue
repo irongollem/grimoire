@@ -30,7 +30,8 @@ const legacy = computed(() => note.value !== null && !isEditorDocument(note.valu
 // Two autosaving editors on one note would overwrite each other.
 const openInEditor = computed(
   () =>
-    (route.name === "note-detail" && note.value !== null && route.params.id === note.value.id) ||
+    // The note page only edits under `?edit=true`; reading it there is no reason to refuse the box.
+    (route.name === "note-detail" && route.query.edit === "true" && note.value !== null && route.params.id === note.value.id) ||
     (route.name === "note-new" && route.query.session === session.id),
 );
 

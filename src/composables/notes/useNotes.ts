@@ -125,6 +125,21 @@ export async function createNote(note: NoteInsert): Promise<Note> {
   return data as Note;
 }
 
+/**
+ * The note a session already has, read from the database rather than the list cache: asked right before creating one,
+ * so a note written on another device a moment ago is found instead of doubled.
+ */
+export async function fetchSessionNote(sessionId: string): Promise<Note | null> {
+  const { data, error } = await supabase
+    .from("notes")
+    .select("*")
+    .eq("session_id", sessionId)
+    .order("updated_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  return (data as Note[])[0] ?? null;
+}
+
 async function updateNote(id: string, update: NoteUpdate): Promise<Note> {
   const { data, error } = await supabase
     .from("notes")

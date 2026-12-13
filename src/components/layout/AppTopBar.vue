@@ -25,7 +25,9 @@
          which meant two components rendering the same state and drifting. The
          control is already compact at rest ("Start session") and becomes a
          status once running, so the phone case needed nothing of its own. -->
-    <div v-if="isDm" :class="['shrink-0 md:w-44', { 'w-32': !isRunning }]">
+    <!-- A running session's chip is only as wide as its dot and clock on a phone. CSS, not the session state: this
+         bar is the players' too, and reading it here would fetch for them. -->
+    <div v-if="isDm" class="w-32 shrink-0 max-md:has-data-live:w-auto md:w-44">
       <SessionControl />
     </div>
 
@@ -38,7 +40,6 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { IconSearch } from '@/lib/icons';
-import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useAuthStore } from "@/stores/auth";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import { useCanLookUp } from "@/composables/layout/useCanLookUp";
@@ -56,6 +57,4 @@ const isDm = computed(() => auth.currentRole === "dm");
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? "Grimoire");
 const canAskHere = useCanAsk();
-// A running session's chip is only as wide as its dot and clock on a phone.
-const { isRunning } = useCampaignSession();
 </script>

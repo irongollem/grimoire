@@ -38,6 +38,7 @@
           type="button"
           class="flex flex-col items-center gap-0.5 py-1.5 transition-colors md:w-22 md:shrink-0"
           :class="moreActive ? 'text-primary' : 'text-muted-foreground'"
+          data-test="bar-more"
           @click="moreOpen = true"
         >
           <span class="relative flex h-6 w-6 items-center justify-center">

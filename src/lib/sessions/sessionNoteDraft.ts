@@ -31,3 +31,12 @@ export function newSessionNote(session: CampaignSession, content: string): Omit<
 export function isEditorDocument(content: string | null): boolean {
   return appendParagraph(content, "x") !== null;
 }
+
+/** `extra`'s blocks after `base`'s. Null when either is not an editor document. */
+export function appendDocument(base: string | null, extra: string): string | null {
+  if (!isEditorDocument(base) || !isEditorDocument(extra)) return null;
+  if (!base) return extra;
+  const doc = JSON.parse(base) as { content?: unknown[] };
+  const added = (JSON.parse(extra) as { content?: unknown[] }).content ?? [];
+  return JSON.stringify({ ...doc, content: [...(doc.content ?? []), ...added] });
+}

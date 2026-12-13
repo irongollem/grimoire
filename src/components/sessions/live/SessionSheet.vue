@@ -1,5 +1,5 @@
 <template>
-  <AppModal :open="open" align="sheet" panel-class="max-h-[85dvh]" @close="close">
+  <AppModal :open="open" align="sheet" panel-class="max-h-[min(85dvh,100%)]" @close="close">
     <ModalHeader :title="title" :subtitle="`Running for ${elapsed}`" closeable @close="close" />
 
     <div v-if="session" class="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-4">
@@ -21,6 +21,9 @@
     </div>
 
     <div class="shrink-0 border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <p v-if="noteUnsaved" role="alert" class="pb-2 text-caption text-destructive">
+        The note could not be saved, so the session is still running. Try again, or end it with the ✕ on the session pill.
+      </p>
       <AppButton
         variant="primary"
         size="lg"
@@ -80,6 +83,7 @@ const { summary, rows } = useWhoIsHereRows(
 
 const noteRef = ref<InstanceType<typeof SessionSheetNote> | null>(null);
 const ending = ref(false);
+const noteUnsaved = ref(false);
 
 const close = () => emit("update:open", false);
 // A link in the sheet (the note, the soundboard) leads away from it.
@@ -92,6 +96,7 @@ async function endWithRecap() {
   try {
     // The words still in the box are written first, so the recap opens the note that holds them.
     const note = await noteRef.value.flush();
+    noteUnsaved.value = !note.saved;
     if (!note.saved) return;
     if (!(await endSession())) return;
     close();

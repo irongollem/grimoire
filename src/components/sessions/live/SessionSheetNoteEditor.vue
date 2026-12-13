@@ -11,20 +11,29 @@
   </div>
 </template>
 
+<script lang="ts">
+/**
+ * Creates on their way, by session. Outlives the editor: closing and reopening the sheet while the first save is in
+ * flight must find that note, not make a second.
+ */
+const creating = new Map<string, Promise<Note>>();
+</script>
+
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import { isBlankNote } from "@/composables/notes/useMyEntityNote";
-import { useCreateNote, useUpdateNote } from "@/composables/notes/useNotes";
+import { fetchSessionNote, useCreateNote, useUpdateNote } from "@/composables/notes/useNotes";
 import { useAutosave } from "@/composables/useAutosave";
-import { newSessionNote } from "@/lib/sessions/sessionNoteDraft";
+import { appendDocument, newSessionNote } from "@/lib/sessions/sessionNoteDraft";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 
 /**
  * The session's own note, saving itself. The row is created on the first real
- * input, so opening the sheet writes nothing.
+ * input, so opening the sheet writes nothing. Words typed into a box that had no
+ * note are never written over one that turns up: they are added to its end.
  */
 const { session, note } = defineProps<{
   session: CampaignSession;
@@ -34,7 +43,7 @@ const { session, note } = defineProps<{
 
 interface Draft {
   content: string | null;
-  /** Null until the first save creates the note. */
+  /** Null until this box belongs to a note. */
   noteId: string | null;
 }
 
@@ -44,17 +53,49 @@ const updateMut = useUpdateNote();
 const fromRow = (row: Note | null): Draft => ({ content: row?.content ?? null, noteId: row?.id ?? null });
 const draft = reactive<Draft>(fromRow(note));
 
+// The editor reads its value once and then only emits, so text replaced from
+// here needs a new editor: bump the key when the text differs from what it shows.
+const revision = ref(0);
+
+/** Take over a note this box did not start from, putting the words typed here at its end. */
+function joinTo(row: Note) {
+  if (isBlankNote(draft.content)) draft.content = row.content;
+  else {
+    const merged = appendDocument(row.content, draft.content ?? "");
+    if (merged === null) throw new Error("This session's note is in an older format. Open it to add these words.");
+    draft.content = merged;
+  }
+  draft.noteId = row.id;
+  revision.value++;
+}
+
+/** The note was deleted under us: the row the update asked for is not there. */
+const isGone = (error: unknown) => (error as { code?: string } | null)?.code === "PGRST116";
+
 async function save(snapshot: Draft) {
-  const content = snapshot.content ?? "";
-  // A note made elsewhere since this box opened is still the session's one note.
-  const id = snapshot.noteId ?? note?.id;
-  if (id) {
-    await updateMut.mutateAsync({ id, update: { content } });
+  if (snapshot.noteId) {
+    try {
+      await updateMut.mutateAsync({ id: snapshot.noteId, update: { content: snapshot.content ?? "" } });
+      return;
+    } catch (error) {
+      if (!isGone(error)) throw error;
+      draft.noteId = null;
+    }
+  }
+  const existing = (await creating.get(session.id)?.catch(() => null)) ?? (await fetchSessionNote(session.id));
+  if (existing) {
+    // The watcher may have joined it while we were asking.
+    if (!draft.noteId) joinTo(existing);
+    await updateMut.mutateAsync({ id: draft.noteId ?? existing.id, update: { content: draft.content ?? "" } });
     return;
   }
-  const created = await createMut.mutateAsync(newSessionNote(session, content));
-  // The next save updates this note even before the refetch brings it back.
-  if (!draft.noteId) draft.noteId = created.id;
+  const request = createMut.mutateAsync(newSessionNote(session, draft.content ?? ""));
+  creating.set(session.id, request);
+  try {
+    draft.noteId = (await request).id;
+  } finally {
+    creating.delete(session.id);
+  }
 }
 
 const { status, saveError, dirty, saving, saveNow, reset } = useAutosave({
@@ -66,13 +107,25 @@ const { status, saveError, dirty, saving, saveNow, reset } = useAutosave({
   errorMessage: "Could not save the note",
 });
 
-// The editor reads its value once and then only emits, so text replaced from
-// here needs a new editor: bump the key when the saved copy differs from ours.
-const revision = ref(0);
 watch(
   () => note,
-  (row) => {
-    if (dirty.value || saving.value || !row) return;
+  (row, before) => {
+    // A save under way settles this itself, and the row arriving may be its own.
+    if (saving.value) return;
+    if (!row) {
+      if (!before || draft.noteId !== before.id) return;
+      // Deleted elsewhere. Unsaved words go into a new note; a saved box empties.
+      if (dirty.value) draft.noteId = null;
+      else {
+        reset(fromRow(null));
+        revision.value++;
+      }
+      return;
+    }
+    if (dirty.value) {
+      if (draft.noteId === null && !isBlankNote(row.content)) joinTo(row);
+      return;
+    }
     const next = fromRow(row);
     const replaced = next.content !== draft.content;
     reset(next);
@@ -83,7 +136,7 @@ watch(
 defineExpose({
   async flush() {
     await saveNow();
-    return { saved: !saveError.value, noteId: draft.noteId ?? note?.id ?? null };
+    return { saved: !saveError.value, noteId: draft.noteId };
   },
 });
 </script>

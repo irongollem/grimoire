@@ -51,4 +51,15 @@ describe("SessionControl running chip", () => {
     const wrapper = mount(SessionControl, { props: { size }, global: { stubs: { SessionStartDialog: true } } });
     expect(wrapper.get('[data-test="session-chip-label"]').classes().includes("max-md:hidden")).toBe(hidden);
   });
+
+  it("closes the sheet when the session ends elsewhere", async () => {
+    const wrapper = mount(SessionControl, { global: { stubs: { SessionStartDialog: true } } });
+    await wrapper.get('[data-test="session-chip"]').trigger("click");
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    state.running.value = false;
+    await flushPromises();
+    expect(wrapper.get('[data-test="sheet"]').attributes("data-open")).toBe("false");
+    state.running.value = true;
+  });
 });

@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn(), query: {} as Record<string, string> }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn(), }));
 const state = vi.hoisted(() => ({ aiEnabled: true }));
+const route = await vi.hoisted(async () => (await import("vue")).reactive({ query: {} as Record<string, string> }));
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: mocks.query }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/composables/useUnsavedGuard", () => ({ useUnsavedGuard: () => ({ allowLeave: vi.fn() }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: mocks.open }) }));
@@ -57,6 +58,8 @@ function mountEditor(n: Note | null) {
 }
 
 const press = (w: ReturnType<typeof mountEditor>, tooltip: string) => w.findAll("button").find((b) => b.attributes("data-tooltip") === tooltip || b.attributes("aria-label") === tooltip || b.attributes("title") === tooltip);
+
+enableAutoUnmount(afterEach);
 
 describe("NoteEditor and the Familiar's cards (#1270)", () => {
   beforeEach(() => {
@@ -109,12 +112,34 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
   });
 
   // Bug caught: the AI switched off but the cards still opening from a stray trigger.
-  it("opens the chronicle card on arrival when the link asked the Chronicler to draft", async () => {
-    mocks.query = { chronicler: "1" };
+  it("opens the chronicle card once on arrival when the link asked the Chronicler to draft", async () => {
+    route.query = { chronicler: "1" };
     mountEditor(null);
     await flushPromises();
+    route.query = { chronicler: "1", session: "s4" };
+    await flushPromises();
+    expect(mocks.open).toHaveBeenCalledTimes(1);
     expect(mocks.open).toHaveBeenCalledWith("chronicle", expect.anything());
-    mocks.query = {};
+    route.query = {};
+  });
+
+  it("opens the card when a recap lands on the editor already open", async () => {
+    mountEditor(null);
+    expect(mocks.open).not.toHaveBeenCalled();
+    route.query = { chronicler: "1" };
+    await flushPromises();
+    expect(mocks.open).toHaveBeenCalledTimes(1);
+    route.query = {};
+  });
+
+  it("does not open the chronicle card for a link when AI is off", async () => {
+    state.aiEnabled = false;
+    route.query = { chronicler: "1" };
+    mountEditor(null);
+    await flushPromises();
+    expect(mocks.open).not.toHaveBeenCalled();
+    state.aiEnabled = true;
+    route.query = {};
   });
 
   it("opens nothing while AI is off", async () => {
