@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-w-0 flex-1 items-center gap-1.5">
+  <div ref="root" class="flex min-w-0 flex-1 items-center gap-1.5">
     <component
       :is="silent ? IconMute : IconWind"
       class="h-3 w-3 shrink-0 text-muted-foreground/50"
@@ -36,7 +36,7 @@
       blank-title="Use the place above"
       :blank-detail="blankDetail"
       @update:model-value="pick"
-      @close="picking = false"
+      @close="closePicker"
     />
   </div>
 </template>
@@ -54,7 +54,7 @@
  * same cell renders both the site-default row and every room row beneath it
  * — one component with a `locationId` prop beats two copies of this branching.
  */
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ThemePickerDialog from "@/components/soundboard/picker/ThemePickerDialog.vue";
 import { IconEdit, IconMute, IconWind } from "@/lib/icons";
@@ -81,6 +81,28 @@ async function openPicker(): Promise<void> {
   await nextTick();
   picking.value = true;
 }
+
+// "Set…" turns into the pencil once the pick lands, so the button that had focus is
+// gone and the modal's hand-back would drop it to the page. Focus goes to whichever
+// action button the row shows, now and again when the saved value changes it.
+const root = ref<HTMLElement | null>(null);
+let refocus = false;
+function focusAction(): void {
+  root.value?.querySelector<HTMLElement>("button")?.focus();
+}
+function closePicker(): void {
+  picking.value = false;
+  refocus = true;
+  void nextTick(focusAction);
+}
+watch(
+  () => props.resolved.kind,
+  () => {
+    if (!refocus) return;
+    refocus = false;
+    void nextTick(focusAction);
+  },
+);
 
 function pick(theme: string | null): void {
   if (theme === props.ownTheme) return;

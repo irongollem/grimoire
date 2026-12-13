@@ -106,4 +106,21 @@ describe("RoomAmbienceCell", () => {
     await flushPromises();
     expect(picker.props("open")).toBe(false);
   });
+
+  // Bug: after a pick turns "Set…" into the pencil, focus is dropped to the page and a keyboard user loses their place.
+  it("moves focus to the edit control that replaces Set… after a pick", async () => {
+    const wrapper = mount(RoomAmbienceCell, {
+      attachTo: document.body,
+      props: { locationId: "room-1", ownTheme: null, resolved: resolved({ theme: "dungeon-wet", from: site, kind: "inherited" }), blankDetail: "x" },
+      global: { stubs: { ThemePickerDialog: true } },
+    });
+    const picker = await open(wrapper);
+    picker.vm.$emit("update:modelValue", "shrine-choral");
+    picker.vm.$emit("close");
+    await wrapper.setProps({ ownTheme: "shrine-choral", resolved: resolved({ theme: "shrine-choral", from: room, kind: "own" }) });
+    await flushPromises();
+    expect(wrapper.find("button").attributes("aria-label")).toBe("Edit ambience");
+    expect(document.activeElement).toBe(wrapper.find("button").element);
+    wrapper.unmount();
+  });
 });
