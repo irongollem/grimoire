@@ -2,6 +2,7 @@ import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { useMyUnread, unreadIdsOf, type UnreadRow } from "@/composables/player/useMyUnread";
 import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
+import { usePlayerRecapNoteIds } from "@/composables/sessions/useRecapNote";
 import { useTableQuestionAnswers, useTableQuestions } from "@/composables/tableQuestions/useTableQuestions";
 import { isWaitingOn } from "@/lib/tableQuestions/answers";
 import { useAuthStore } from "@/stores/auth";
@@ -18,19 +19,21 @@ export interface UnreadItem {
 }
 
 interface UnreadSources {
-  /** The shared notes the player can read: a note linked to a session is read in The World's Chronicle, the rest among DM Notes. */
-  notes: readonly { id: string; session_id: string | null }[] | undefined;
+  /** The shared notes the player can read: a session's recap is read in the Chronicle, the rest among DM Notes. */
+  notes: readonly { id: string }[] | undefined;
+  /** Which of them are recaps (`get_player_recap_note_ids`); undefined until answered. */
+  recapIds: ReadonlySet<string> | undefined;
   /** What was revealed to this player's character and not read since (`get_my_unread`), dated by the reveal. People and places are titled generically: their names are not read on every page. */
   unread?: readonly UnreadRow[] | undefined;
 }
 
 /**
  * Every unread thing, newest first, all from the one unread set the nav dots read. Puzzles and DM notes
- * have no detail route, so they open their Journal tab. A 'note' row is a Chronicle entry when that note is linked to a
- * session; one the player's note list does not hold (yet) is left out rather than filed in the wrong place.
+ * have no detail route, so they open their Journal tab. A 'note' row is a Chronicle entry when that note is a session's
+ * recap; one the player's note list does not hold (yet) is left out rather than filed in the wrong place.
  */
 export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
-  const sessionOfNote = new Map((src.notes ?? []).map((n) => [n.id, n.session_id]));
+  const held = new Set((src.notes ?? []).map((n) => n.id));
   const items: UnreadItem[] = (src.unread ?? []).flatMap((d): UnreadItem[] => {
     switch (d.kind) {
       case "canon_lore":
@@ -54,9 +57,8 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
       case "discovery":
         return []; // a discovered monster lights its Bestiary card; the Hearth lists no monster
       case "note": {
-        const session = sessionOfNote.get(d.entity_id);
-        if (session === undefined) return [];
-        const chronicle = session !== null;
+        if (!held.has(d.entity_id) || !src.recapIds) return [];
+        const chronicle = src.recapIds.has(d.entity_id);
         return [{ kind: chronicle ? "chronicle" : "note", id: d.entity_id, title: d.title ?? "A note", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: chronicle ? "sessions" : "dm-notes" } } }];
       }
     }
@@ -97,10 +99,13 @@ export function usePlayerUnread() {
   const newPeople = computed(() => (unread.value ?? []).some((d) => d.kind === "npc"));
   const newPlaces = computed(() => (unread.value ?? []).some((d) => d.kind === "location"));
   const newHandouts = computed(() => (unread.value ?? []).some((d) => d.kind === "handout"));
-  // A 'note' row is a Chronicle entry (the Sessions tab) or a DM note, by whether the note is linked to a session.
+  // A 'note' row is a Chronicle entry (the Sessions tab) or a DM note, by whether the note is a session's recap. Asked
+  // only when a note is unread, so a player with nothing new sends nothing for it.
   const noteIds = computed(() => unreadIdsOf(unread.value, "note"));
-  const newChronicle = computed(() => (allNotes.value ?? []).some((n) => n.session_id !== null && noteIds.value.has(n.id)));
-  const newDmNotes = computed(() => (allNotes.value ?? []).some((n) => n.session_id === null && noteIds.value.has(n.id)));
+  const { recapIds } = usePlayerRecapNoteIds(() => noteIds.value.size > 0);
+  const unreadNotes = computed(() => (allNotes.value ?? []).filter((n) => noteIds.value.has(n.id)));
+  const newChronicle = computed(() => !!recapIds.value && unreadNotes.value.some((n) => recapIds.value?.has(n.id)));
+  const newDmNotes = computed(() => !!recapIds.value && unreadNotes.value.some((n) => !recapIds.value?.has(n.id)));
 
   const sections = computed(() => ({
     quests: (unread.value ?? []).some((d) => d.kind === "quest"),
@@ -128,6 +133,7 @@ export function usePlayerUnread() {
   const items = computed(() =>
     collectUnreadItems({
       notes: allNotes.value,
+      recapIds: recapIds.value,
       unread: unread.value,
     }),
   );

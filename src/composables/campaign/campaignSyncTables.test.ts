@@ -14,6 +14,7 @@ import {
   CAMPAIGN_SECRETS_KEY,
   PLAYER_FACTIONS_KEY,
   PLAYER_NOTES_KEY,
+  PLAYER_RECAP_IDS_KEY,
   PLAYER_NPCS_KEY,
   PLAYER_KIN_KEY,
   LEVEL_MILESTONES_KEY,
@@ -125,7 +126,7 @@ describe("live sync registries", () => {
   // Fails too if a fight's map stays on a player's phone after the DM ends the session: ending writes
   // campaign_sessions only, and the map's readability follows it (private.place_is_live), hence "locations".
   it("tells players to re-read the running session and the session labels", () => {
-    expect([...(SIGNAL_KEYS.get("campaign_sessions") ?? [])].sort()).toEqual(["locations", "player-session-state", "player-sessions"]);
+    expect([...(SIGNAL_KEYS.get("campaign_sessions") ?? [])].sort()).toEqual(["locations", "player-recap-note-ids", "player-session-state", "player-sessions"]);
     expect(SIGNAL_KEYS.has("campaign_session_state")).toBe(false);
   });
 
@@ -182,7 +183,7 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, NEWCOMER_GAPS_KEY]);
     expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, NEWCOMER_GAPS_KEY]);
-    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, NEWCOMER_GAPS_KEY]);
+    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, PLAYER_RECAP_IDS_KEY, CAMPAIGN_SECRETS_KEY, NEWCOMER_GAPS_KEY]);
     // Bug caught (#1292 4d): a discovery shared or withdrawn leaving the Bestiary's dot stale.
     expect(SIGNAL_KEYS.get("discovered_monsters")).toEqual(["discovered-monsters", REVEALS_KEY, NEWCOMER_GAPS_KEY]);
     for (const signal of ["locations", "items", "puzzle_rooms"]) {

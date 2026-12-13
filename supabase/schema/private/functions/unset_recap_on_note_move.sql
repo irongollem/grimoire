@@ -12,7 +12,8 @@ begin
   update public.campaign_sessions
      set recap_note_id = null
    where recap_note_id = new.id
-     and id is distinct from new.session_id;
+     and (campaign_id is distinct from new.campaign_id
+          or (old.session_id is distinct from new.session_id and id is distinct from new.session_id));
   return null;
 end;
 $$;

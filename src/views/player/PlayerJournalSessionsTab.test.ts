@@ -8,6 +8,11 @@ const state = vi.hoisted(() => ({
   unread: [] as { kind: string; entity_id: string }[],
   marked: [] as { entityType: string; entityId: string }[],
   noteReads: 0,
+  recaps: [] as string[],
+}));
+
+vi.mock("@/composables/sessions/useRecapNote", () => ({
+  usePlayerRecapNoteIds: () => ({ recapIds: ref(new Set(state.recaps)), isLoading: ref(false) }),
 }));
 
 vi.mock("@/composables/notes/useNotes", () => ({
@@ -50,20 +55,24 @@ beforeEach(() => {
   state.unread = [];
   state.marked = [];
   state.noteReads = 0;
+  // "a" and "b" are recaps; "c" is a plain note.
+  state.recaps = ["a", "b"];
 });
 
 describe("PlayerJournalSessionsTab", () => {
-  it("lists shared session notes newest session first, and leaves notes without a session to DM Notes", () => {
+  it("lists shared recaps newest session first, and leaves every other note to DM Notes", () => {
     state.sessions = [session("s1", 1, "The Mere", "2026-10-01"), session("s2", 2, "The Guild", "2026-10-15")];
     state.notes = [
       note("a", { session_id: "s1", title: "Into the Mere" }),
       note("b", { session_id: "s2", title: "The Guild Falls" }),
       note("c", { title: "A plain note" }),
+      note("d", { session_id: "s2", title: "A handout from that evening" }),
     ];
     const text = mount(PlayerJournalSessionsTab).get("[data-testid=journal-sessions]").text();
     expect(text.indexOf("The Guild Falls")).toBeLessThan(text.indexOf("Into the Mere"));
     expect(text).toContain("Session 2: The Guild");
     expect(text).not.toContain("A plain note");
+    expect(text).not.toContain("A handout from that evening");
   });
 
   // Fails if a note on a still-planned session is chronicled: the evening has not happened.

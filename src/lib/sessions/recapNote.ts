@@ -39,3 +39,13 @@ export async function claimRecapNote(sessionId: string, noteId: string): Promise
   if (standing === null) throw new Error("The note could not be made this session's recap.");
   return standing;
 }
+
+/** The ids of the recap notes a player of this campaign may read (or the character the DM is playing). */
+export async function fetchPlayerRecapNoteIds(campaignId: string, playAsMemberId: string | null): Promise<string[]> {
+  const { data, error } = await supabase.rpc("get_player_recap_note_ids", {
+    p_campaign_id: campaignId,
+    p_play_as_member_id: playAsMemberId ?? undefined,
+  });
+  if (error) throw error;
+  return data;
+}

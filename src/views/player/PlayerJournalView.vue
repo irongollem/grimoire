@@ -174,7 +174,7 @@
     <!-- DM Notes tab -->
     <PlayerJournalDmNotesTab
       v-else-if="activeTab === 'dm-notes'"
-      :is-loading="loadingNotes"
+      :is-loading="loadingNotes || loadingRecaps"
       :dm-notes="dmNotes"
       :selected-note="selectedNote"
       :is-note-new="isNoteNew"
@@ -286,6 +286,7 @@ import PlayerJournalNoticeBoardsTab from "./PlayerJournalNoticeBoardsTab.vue";
 import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
 import { listedNotes } from "@/lib/notes/noteSessions";
 import { usePlayerCanon } from "@/composables/canon/usePlayerCanon";
+import { usePlayerRecapNoteIds } from "@/composables/sessions/useRecapNote";
 import { usePlayerHandouts } from "@/scriptorium/public/composables/usePlayerHandouts";
 import PlayerJournalQuestLogTab from "./PlayerJournalQuestLogTab.vue";
 import PlayerJournalPuzzlesTab from "./PlayerJournalPuzzlesTab.vue";
@@ -408,9 +409,11 @@ function categoryIcon(cat: string): Component {
 // The server projection: secret blocks stripped, and a DM playing a member
 // sees exactly that member's notes.
 const { data: notesRaw, isLoading: loadingNotes } = usePlayerVisibleNotes();
+const { recapIds, isLoading: loadingRecaps } = usePlayerRecapNoteIds();
 const dmNotes = computed(() => {
-  // Session notes are read on the Sessions tab, so DM Notes lists the rest.
-  const list = listedNotes(notesRaw.value ?? []);
+  // Session recaps are read on the Sessions tab, so DM Notes lists the rest.
+  if (!recapIds.value) return [];
+  const list = listedNotes(notesRaw.value ?? [], recapIds.value);
   // Pinned float to the top (except in manual mode, which is a pure user order);
   // within each group apply the chosen sort.
   if (sortBy.value === "manual") return sortEntities(list, "manual", sortDir.value);
@@ -498,8 +501,8 @@ const worldCount = computed(() => {
   const w = playerWorld.value;
   return w ? w.onlyMine.length + w.known.length + w.lore.length + w.premise.length + w.revealed.length : 0;
 });
-/** The Chronicle: the shared notes linked to a session, read on the Sessions tab. */
-const sessionCount = computed(() => (notesRaw.value ?? []).filter((n) => n.session_id !== null).length);
+/** The Chronicle: the shared session recaps, read on the Sessions tab. */
+const sessionCount = computed(() => (notesRaw.value ?? []).filter((n) => recapIds.value?.has(n.id)).length);
 
 const questGroups = computed<[string, Quest[]][]>(() => [
   ["Active",    (playerQuests.value ?? []).filter((q) => q.status === "active")],

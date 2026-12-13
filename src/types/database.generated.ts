@@ -17133,6 +17133,10 @@ export type Database = {
           session_id: string
         }[]
       }
+      get_player_recap_note_ids: {
+        Args: { p_campaign_id: string; p_play_as_member_id?: string }
+        Returns: string[]
+      }
       get_player_recipes: {
         Args: { p_campaign_id: string; p_play_as_member_id?: string }
         Returns: {

@@ -1013,7 +1013,8 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
             .update({ recap_note_id: row.id })
             .eq("id", row.session_id)
             .is("recap_note_id", null);
-          if (error) throw new Error(error.message);
+          // The note is written: throwing here would have the assistant retry and write it twice.
+          if (error) console.error("mcp: the note was not named the session's recap:", error.message);
         },
       };
     },

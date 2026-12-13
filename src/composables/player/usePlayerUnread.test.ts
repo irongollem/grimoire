@@ -4,6 +4,8 @@ const state = vi.hoisted(() => ({
   quests: [] as unknown[],
   puzzles: [] as unknown[],
   notes: [] as unknown[],
+  recaps: [] as string[],
+  recapsAsked: [] as boolean[],
   unread: [] as { kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board" | "canon_told" | "canon_lore" | "canon_backstory"; entity_id: string; revealed_at: string; read_at: string | null; title: string | null }[],
   questions: [] as { id: string; closed_at: string | null; mode: string; exclusive: boolean }[],
   questionAnswers: [] as { question_id: string; user_id: string; option_id: string | null }[],
@@ -12,6 +14,15 @@ const state = vi.hoisted(() => ({
 vi.mock("@/composables/notes/useNotes", async () => {
   const { ref: r } = await import("vue");
   return { usePlayerVisibleNotes: () => ({ data: r(state.notes) }) };
+});
+vi.mock("@/composables/sessions/useRecapNote", async () => {
+  const { computed: c, toValue } = await import("vue");
+  return {
+    usePlayerRecapNoteIds: (enabled: () => boolean) => {
+      state.recapsAsked.push(toValue(enabled));
+      return { recapIds: c(() => new Set(state.recaps)) };
+    },
+  };
 });
 vi.mock("@/composables/player/useMyUnread", async (importOriginal) => {
   const { ref: r } = await import("vue");
@@ -33,6 +44,8 @@ beforeEach(() => {
   state.quests = [];
   state.puzzles = [];
   state.notes = [];
+  state.recaps = [];
+  state.recapsAsked = [];
   state.unread = [];
   state.questions = [];
   state.questionAnswers = [];
@@ -110,7 +123,9 @@ describe("usePlayerUnread", () => {
   // Fails if one 'note' row set is not split by the note's session: a Chronicle entry lighting DM Notes, or the reverse; or
   // a session note lighting The World, where it no longer is (players never found the Chronicle there).
   it("lights Sessions, not DM Notes or The World, for a shared session note in the unread set, and DM Notes for a plain note", () => {
-    state.notes = [{ id: "n1", updated_at: "2026-11-02", session_id: "s1" }, { id: "n2", updated_at: "2026-11-02", session_id: null }];
+    // Both written during session 1; only n1 is its recap.
+    state.notes = [{ id: "n1", updated_at: "2026-11-02", session_id: "s1" }, { id: "n2", updated_at: "2026-11-02", session_id: "s1" }];
+    state.recaps = ["n1"];
     state.unread = [row("note", "n1", "2026-11-02T10:00:00Z", "Session 1")];
     let { sections } = usePlayerUnread();
     expect(sections.value.sessions).toBe(true);
@@ -189,6 +204,7 @@ describe("unread items", () => {
   // Fails if a path leaves a kind out, files a Chronicle entry among DM notes, or links somewhere the player cannot open it.
   it("lists the same things the section dots count, newest first, with routes", () => {
     state.notes = [{ id: "n1", session_id: null }, { id: "c1", session_id: "s3" }];
+    state.recaps = ["c1"];
     state.unread = [
       row("quest", "q1", "2026-10-02", "Quest"),
       row("puzzle", "p1", "2026-10-03", "Riddle"),
@@ -211,7 +227,16 @@ describe("unread items", () => {
     expect(Object.values(sections.value).every(Boolean)).toBe(true);
   });
 
+  // Fails if the recap ids are asked for on every player page: they only matter to an unread note.
+  it("asks which notes are recaps only when a note is unread", () => {
+    state.unread = [row("handout", "h1", "2026-10-04", "Map")];
+    usePlayerUnread();
+    state.unread = [row("note", "n1", "2026-10-01", "Rumour")];
+    usePlayerUnread();
+    expect(state.recapsAsked).toEqual([false, true]);
+  });
+
   it("is empty when everything is read, and tolerates undefined lists", () => {
-    expect(collectUnreadItems({ notes: undefined })).toEqual([]);
+    expect(collectUnreadItems({ notes: undefined, recapIds: undefined })).toEqual([]);
   });
 });

@@ -125,6 +125,7 @@ insert into definer_registry (name, kind, reason) values
   ('get_player_book_nook', 'refuses', null),
   ('get_player_visible_mini', 'refuses', null),
   ('get_player_visible_monsters', 'refuses', null),
+  ('get_player_recap_note_ids', 'refuses', null),
   ('get_player_visible_notes', 'refuses', null),
   ('get_player_visible_npcs', 'refuses', null),
   ('get_player_visible_puzzles', 'refuses', null),

@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 -- campaign_sessions.recap_note_id (#1437): the session's own note, apart from the notes merely written during it.
 
@@ -24,13 +24,18 @@ insert into public.notes (id, user_id, campaign_id, title, session_id, created_a
   ('98800000-0000-4000-8000-000000000030', '98800000-0000-4000-8000-000000000001', '98800000-0000-4000-8000-000000000010', 'First', '98800000-0000-4000-8000-000000000020', now() - interval '1 day'),
   ('98800000-0000-4000-8000-000000000032', '98800000-0000-4000-8000-000000000003', '98800000-0000-4000-8000-000000000011', 'Theirs', null, now());
 
+-- An even earlier note that has since left the campaign: it must not leave the session without a recap.
+insert into public.notes (id, user_id, campaign_id, title, session_id, created_at) values
+  ('98800000-0000-4000-8000-000000000034', '98800000-0000-4000-8000-000000000001', null, 'Gone', '98800000-0000-4000-8000-000000000020', now() - interval '2 days');
+
 -- The migration's fill, run again over this fixture: the earliest written of a session's notes.
 update public.campaign_sessions s
    set recap_note_id = n.id
-  from (select distinct on (session_id) session_id, campaign_id, id
-          from public.notes where session_id is not null
-         order by session_id, created_at, id) n
- where s.id = n.session_id and s.campaign_id = n.campaign_id
+  from (select distinct on (n.session_id) n.session_id, n.id
+          from public.notes n
+          join public.campaign_sessions c on c.id = n.session_id and c.campaign_id = n.campaign_id
+         order by n.session_id, n.created_at, n.id) n
+ where s.id = n.session_id
    and s.campaign_id = '98800000-0000-4000-8000-000000000010';
 select is((select recap_note_id from public.campaign_sessions where id = '98800000-0000-4000-8000-000000000020'),
   '98800000-0000-4000-8000-000000000030'::uuid, 'the fill takes the earliest note');
@@ -83,6 +88,38 @@ select lives_ok(
 reset role;
 select is((select recap_note_id from public.campaign_sessions where id = '98800000-0000-4000-8000-000000000020'),
   null, 'and it stops being the recap even though they may not update the session');
+
+-- Leaving the campaign ends being the recap, though the note still says it was written that evening.
+set local request.jwt.claims = '{"sub":"98800000-0000-4000-8000-000000000001","role":"authenticated"}';
+update public.campaign_sessions set recap_note_id = '98800000-0000-4000-8000-000000000031' where id = '98800000-0000-4000-8000-000000000021';
+update public.notes set session_id = '98800000-0000-4000-8000-000000000021' where id = '98800000-0000-4000-8000-000000000031';
+update public.notes set campaign_id = null where id = '98800000-0000-4000-8000-000000000031';
+select is((select recap_note_id from public.campaign_sessions where id = '98800000-0000-4000-8000-000000000021'),
+  null, 'a recap taken out of the campaign stops being it, its session_id untouched');
+
+-- ── get_player_recap_note_ids ───────────────────────────────────────────────────
+insert into public.party_members (id, user_id, campaign_id, name, ruleset) values
+  ('98800000-0000-4000-8000-000000000040', '98800000-0000-4000-8000-000000000002', '98800000-0000-4000-8000-000000000010', 'Pia', '2014');
+update public.campaign_members set party_member_id = '98800000-0000-4000-8000-000000000040'
+ where campaign_id = '98800000-0000-4000-8000-000000000010' and user_id = '98800000-0000-4000-8000-000000000002';
+insert into public.notes (id, user_id, campaign_id, title, session_id, audience) values
+  ('98800000-0000-4000-8000-000000000035', '98800000-0000-4000-8000-000000000001', '98800000-0000-4000-8000-000000000010', 'Shared recap', '98800000-0000-4000-8000-000000000020', 'party'),
+  ('98800000-0000-4000-8000-000000000036', '98800000-0000-4000-8000-000000000001', '98800000-0000-4000-8000-000000000010', 'Shared handout', '98800000-0000-4000-8000-000000000020', 'party'),
+  ('98800000-0000-4000-8000-000000000037', '98800000-0000-4000-8000-000000000001', '98800000-0000-4000-8000-000000000010', 'Unshared recap', '98800000-0000-4000-8000-000000000021', 'nobody');
+update public.campaign_sessions set recap_note_id = '98800000-0000-4000-8000-000000000035' where id = '98800000-0000-4000-8000-000000000020';
+update public.campaign_sessions set recap_note_id = '98800000-0000-4000-8000-000000000037' where id = '98800000-0000-4000-8000-000000000021';
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"98800000-0000-4000-8000-000000000002","role":"authenticated"}';
+select results_eq(
+  $$ select public.get_player_recap_note_ids('98800000-0000-4000-8000-000000000010') $$,
+  $$ values ('98800000-0000-4000-8000-000000000035'::uuid) $$,
+  'a player learns the recaps they may read, and nothing of other notes or unshared recaps');
+set local request.jwt.claims = '{"sub":"98800000-0000-4000-8000-000000000003","role":"authenticated"}';
+select throws_ok(
+  $$ select public.get_player_recap_note_ids('98800000-0000-4000-8000-000000000010') $$,
+  '42501', null, 'someone outside the campaign is refused');
+reset role;
 
 select * from finish();
 rollback;

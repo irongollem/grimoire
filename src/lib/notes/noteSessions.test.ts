@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chronicleNotes, noteHomeRoute, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
+import { chronicleNotes, listedNotes, noteHomeRoute, sessionOf, pickerName, previousSessionNote, sessionPickerOptions } from "./noteSessions";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 import { NO_PLAN } from "@/test/sessionPlan";
@@ -105,18 +105,27 @@ describe("chronicleNotes", () => {
   ];
   const n = (id: string, session_id: string | null) => ({ id, session_id, created_at: "2026-11-01T00:00:00Z" });
 
-  it("keeps only session-linked notes, newest session first, whatever order the notes arrive in", () => {
-    expect(chronicleNotes([n("a", "s1"), n("b", null), n("c", "s2")], sessions).map((x) => x.id)).toEqual(["c", "a"]);
+  const recaps = new Set(["a", "c", "p"]);
+
+  it("keeps only recaps, newest session first, whatever order the notes arrive in", () => {
+    expect(chronicleNotes([n("a", "s1"), n("b", null), n("h", "s2"), n("c", "s2")], recaps, sessions).map((x) => x.id)).toEqual(["c", "a"]);
   });
 
   // Fails if a planned session (status set, not started, not played) is chronicled like a held one.
   it("leaves out a note on a session that is only planned", () => {
     const withPlan = [...sessions, { id: "s3", started_at: null, played_on: null, schedule_status: "confirmed" as const }];
-    expect(chronicleNotes([n("a", "s1"), n("p", "s3")], withPlan).map((x) => x.id)).toEqual(["a"]);
+    expect(chronicleNotes([n("a", "s1"), n("p", "s3")], recaps, withPlan).map((x) => x.id)).toEqual(["a"]);
   });
 
   it("orders by the session's day, not by when the note was written", () => {
     const late = { ...n("a", "s1"), created_at: "2026-12-01T00:00:00Z" };
-    expect(chronicleNotes([late, n("c", "s2")], sessions).map((x) => x.id)).toEqual(["c", "a"]);
+    expect(chronicleNotes([late, n("c", "s2")], recaps, sessions).map((x) => x.id)).toEqual(["c", "a"]);
+  });
+});
+
+describe("listedNotes", () => {
+  // Fails if a note written during a session is hidden from DM Notes without being anyone's recap: seen nowhere.
+  it("leaves out the recaps only", () => {
+    expect(listedNotes([{ id: "recap" }, { id: "during" }], new Set(["recap"])).map((x) => x.id)).toEqual(["during"]);
   });
 });

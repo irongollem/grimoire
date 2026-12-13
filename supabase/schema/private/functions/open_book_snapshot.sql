@@ -212,7 +212,8 @@ begin
   end if;
 
   if 'chronicle' = any (v_book.chapters) then
-    -- The Chronicle: a note linked to a session is that session's chronicle entry (#1226 story 6), with the session.
+    -- The Chronicle: a session's recap is its chronicle entry (#1437), with the session. Other notes written during a
+    -- session are notes, not chapters.
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', n.id,
              'title', n.title,
@@ -228,9 +229,8 @@ begin
            ) order by cs.number nulls last, n.session_real_date nulls last, n.created_at), '[]'::jsonb)
       into v_sessions
       from public.notes n
-      left join public.campaign_sessions cs on cs.id = n.session_id
+      join public.campaign_sessions cs on cs.recap_note_id = n.id and cs.campaign_id = n.campaign_id
      where n.campaign_id = p_campaign_id
-       and n.session_id is not null
        and private.open_book_takes(p_campaign_id, 'note', n.id,
              n.audience = 'party', v_book.include_shared);
 

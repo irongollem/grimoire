@@ -1,8 +1,12 @@
-import { useQueryClient } from "@tanstack/vue-query";
+import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useCreateNote, useDeleteNote, useUpdateNote } from "@/composables/notes/useNotes";
 import { CAMPAIGN_SESSIONS_KEY } from "@/composables/sessions/useCampaignSessions";
-import { claimRecapNote, fetchRecapNote } from "@/lib/sessions/recapNote";
+import { PLAYER_RECAP_IDS_KEY } from "@/lib/campaignLiveSync/registry";
+import { claimRecapNote, fetchPlayerRecapNoteIds, fetchRecapNote } from "@/lib/sessions/recapNote";
 import { appendDocument, newSessionNote } from "@/lib/sessions/sessionNoteDraft";
+import { useCampaignStore } from "@/stores/campaign";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 
@@ -46,4 +50,26 @@ export function useStartRecapNote() {
     await remove.mutateAsync(mine.id);
     return { id: winner.id, winner };
   };
+}
+
+/**
+ * Which of the player's notes are a session's recap, so their Chronicle. A player cannot read the session log, so the
+ * server says (and only of notes they may read). Undefined until it answers: nothing is filed as one or the other
+ * before then. `enabled` lets a page that only needs it for unread notes send nothing when there are none.
+ */
+export function usePlayerRecapNoteIds(enabled: MaybeRefOrGetter<boolean> = true) {
+  const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
+  const query = useQuery({
+    queryKey: computed(() => [PLAYER_RECAP_IDS_KEY, campaign.activeCampaignId, previewMemberId.value] as const),
+    queryFn: ({ queryKey: [, campaignId, memberId] }) => {
+      if (!campaignId) throw new Error("usePlayerRecapNoteIds fetched without a campaign");
+      return fetchPlayerRecapNoteIds(campaignId, memberId);
+    },
+    enabled: () => !!campaign.activeCampaignId && toValue(enabled),
+  });
+  // The persisted and structurally shared value is the array; the set is what readers ask.
+  const recapIds = computed<ReadonlySet<string> | undefined>(() => (query.data.value ? new Set(query.data.value) : undefined));
+  return { recapIds, isLoading: query.isLoading };
 }

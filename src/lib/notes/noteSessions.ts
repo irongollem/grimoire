@@ -68,9 +68,12 @@ export function sessionPickerOptions(log: readonly CampaignSession[]): SessionPi
   }));
 }
 
-/** The player's DM Notes, and the notes a session may still take as its recap: those with no session. */
-export function listedNotes<T extends Pick<Note, "session_id">>(notes: readonly T[]): T[] {
-  return notes.filter((n) => n.session_id === null);
+/**
+ * The player's DM Notes: every shared note that is not a session's recap, one written during a session included
+ * (it carries its session's tag there). `recapIds` is `get_player_recap_note_ids`.
+ */
+export function listedNotes<T extends Pick<Note, "id">>(notes: readonly T[], recapIds: ReadonlySet<string>): T[] {
+  return notes.filter((n) => !recapIds.has(n.id));
 }
 
 /**
@@ -87,11 +90,12 @@ export function noteHomeRoute(
 }
 
 /**
- * The notes a player's Chronicle lists: the shared notes linked to a session, newest session first (the session's own
- * day, else the note's creation). The rest are the player's DM Notes (`listedNotes`).
+ * The notes a player's Chronicle lists: the shared session recaps, newest session first (the session's own day, else
+ * the note's creation). The rest are the player's DM Notes (`listedNotes`).
  */
-export function chronicleNotes<T extends Pick<Note, "session_id" | "created_at">>(
+export function chronicleNotes<T extends Pick<Note, "id" | "session_id" | "created_at">>(
   notes: readonly T[],
+  recapIds: ReadonlySet<string>,
   sessions: readonly Pick<PlayerSessionLabel, "id" | "started_at" | "played_on" | "schedule_status">[] | undefined,
 ): T[] {
   const when = (n: T): number => {
@@ -105,5 +109,5 @@ export function chronicleNotes<T extends Pick<Note, "session_id" | "created_at">
     const s = sessionOf(sessions, n.session_id);
     return s !== null && isPlanned(s);
   };
-  return notes.filter((n) => n.session_id !== null && !isPlan(n)).sort((a, b) => when(b) - when(a));
+  return notes.filter((n) => recapIds.has(n.id) && !isPlan(n)).sort((a, b) => when(b) - when(a));
 }

@@ -24,12 +24,11 @@ create unique index campaign_sessions_recap_note_id_key
 
 update public.campaign_sessions s
    set recap_note_id = n.id
-  from (select distinct on (session_id) session_id, campaign_id, id
-          from public.notes
-         where session_id is not null
-         order by session_id, created_at, id) n
- where s.id = n.session_id
-   and s.campaign_id = n.campaign_id;
+  from (select distinct on (n.session_id) n.session_id, n.id
+          from public.notes n
+          join public.campaign_sessions c on c.id = n.session_id and c.campaign_id = n.campaign_id
+         order by n.session_id, n.created_at, n.id) n
+ where s.id = n.session_id;
 
 create trigger zz_same_campaign_refs
   before insert or update of recap_note_id, campaign_id on public.campaign_sessions

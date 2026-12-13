@@ -151,7 +151,7 @@ CREATE TRIGGER notes_stamp_secret_ids BEFORE INSERT OR UPDATE OF content ON publ
 --
 -- Name: notes notes_unset_recap; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER notes_unset_recap AFTER UPDATE OF session_id ON public.notes FOR EACH ROW WHEN ((old.session_id IS DISTINCT FROM new.session_id)) EXECUTE FUNCTION private.unset_recap_on_note_move();
+CREATE TRIGGER notes_unset_recap AFTER UPDATE OF session_id, campaign_id ON public.notes FOR EACH ROW WHEN (((old.session_id IS DISTINCT FROM new.session_id) OR (old.campaign_id IS DISTINCT FROM new.campaign_id))) EXECUTE FUNCTION private.unset_recap_on_note_move();
 
 --
 -- Name: notes notes_updated_at; Type: TRIGGER; Schema: public; Owner: -
