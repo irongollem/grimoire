@@ -682,7 +682,7 @@ Live data arrives through the campaign doorbell (`player-notice-boards` key), ne
 
 Route: `/play/encounter` (`PlayerEncounterView.vue`)
 
-When the DM starts an encounter, the player portal reacts in real time:
+When the DM starts a fight while a session is running, the player portal reacts in real time (from round 1, and only while the session is open; there is no waiting lobby, and a test run is never shown):
 
 - A toast notification appears: "Encounter Started!" with a "Tap to join" link (mobile) or "Live encounter panel opened" (tablet)
 - A pulsing green "Live" button appears in the top bar
@@ -692,9 +692,8 @@ When the DM starts an encounter, the player portal reacts in real time:
 The `PlayerEncounterPanel` component (always subscribed in the layout via `usePlayerEncounterLive()`) shows:
 
 - Initiative order with all combatants
-- **Roll your own initiative** — the panel leads with "Roll for initiative" until the player has rolled (d20 + DEX, the label's modifier matches the roll's), then says what they rolled and that the DM starts. The roll goes through the shared dice system (chat + sound), then writes `party_members.current_initiative`; the DM's runner ingests that change live (`EncounterRunner.vue` `party_members` subscription) and pushes it into the shared encounter state, which loops back into the order. A local echo shows the value instantly before the round-trip. The stored value is cleared when an encounter goes live, ends or is abandoned (see combat-encounters.md), so the button is active each fight
-- **On a phone the panel is not mounted**, so a live encounter used to show only a "Live" pill. While you have not rolled (`useNeedsInitiativeRoll`) the go-live toast says "Roll your initiative" and the pill carries a dot
-- **Your companions** (#569, lobby only, and only if you own any that can fight; a pet is never listed, #1115) — a strip lets you toggle each companion Joining/Elsewhere before combat starts, writing `companions.combat_ready` directly (optimistic, reverts on failure). The DM's runner watches the same flag live while parked in the lobby, so a companion you bench never has to be removed by the DM by hand — see combat-encounters.md for the reconciliation mechanics
+- **Roll your own initiative** — the panel leads with "Roll for initiative" until the player has a number (d20 + DEX, the label's modifier matches the roll's); the roll takes its place in the order of the fight under way. The roll goes through the shared dice system (chat + sound), then writes `party_members.current_initiative`; the DM's runner sees the `party_members` ring and sends `sync_party`, so the server ingests it and pushes it into the shared encounter state, which loops back into the order. A local echo shows the value instantly before the round-trip. The stored value is cleared when a shared fight starts, ends or is abandoned (see combat-encounters.md), so the button is active each fight
+- **On a phone the panel is not mounted**, so a live encounter used to show only a "Live" pill. While you have not rolled (`useNeedsInitiativeRoll`) the toast for the new fight says "Roll your initiative" and the pill carries a dot
 - Current turn indicator; audio chime plays when it's the player's turn
 - The player's own HP/conditions updated live as the DM makes changes
 - Ability to view enemy stat blocks (for discovered monsters)

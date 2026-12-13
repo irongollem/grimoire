@@ -299,7 +299,7 @@ Second rule: a **release only takes effect from whoever currently owns the slot*
 
 Combat does not import the soundboard. The encounter runner has no idea which playlists exist or whether themed audio is even switched on, and giving it that knowledge would mean every future producer, locations, sessions, the calendar, grew the same dependency. Producers say what happened; the soundboard decides whether it means anything.
 
-The encounter trigger fires on **Start fight**, not on sharing the fight: sharing is about the player portal, and most tables running this are in one room.
+The encounter trigger fires on **Start fight**, shared or a test run: sharing is about the player portal, and most tables running this are in one room.
 
 ## Keyboard
 

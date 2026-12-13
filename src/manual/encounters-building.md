@@ -21,7 +21,7 @@ Use the Encounter Builder to prepare a fight before you run it: who's in it, wha
 
 ## Creating an encounter
 
-Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a fight under way (started or shared, and not yet ended) shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while the fight is under way) and **Edit**.
+Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a fight under way (started and not yet ended) shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while the fight is under way) and **Edit**.
 
 ### Saving
 
@@ -98,9 +98,9 @@ Use **Add trap or hazard…** to link entries from your Dungeon Craft trap list.
 
 ### Battlefield Setup
 
-**Battlefield Setup** lets you place enemy and NPC tokens on the battle map before the fight ever goes live, so it opens already arranged rather than as a pile of unplaced tokens. It only becomes usable once the encounter's location has a battle map Grimoire can draw: either its own calibrated map, or (for a room) a calibrated map on its parent site. If it isn't ready yet, the panel tells you why (e.g. "This room's map isn't calibrated yet: calibrate it to enable placement.") instead of showing the canvas.
+**Battlefield Setup** lets you place enemy and NPC tokens on the battle map before the fight starts, so it opens already arranged rather than as a pile of unplaced tokens. It only becomes usable once the encounter's location has a battle map Grimoire can draw: either its own calibrated map, or (for a room) a calibrated map on its parent site. If it isn't ready yet, the panel tells you why (e.g. "This room's map isn't calibrated yet: calibrate it to enable placement.") instead of showing the canvas.
 
-Once ready: drag any combatant's token to a cell on the map. Positions are saved with the encounter and used to seed the runner's starting layout for that combatant when combat begins. Party member tokens aren't pre-placed here: they're placed automatically into the encounter's room the first time you go live in the runner.
+Once ready: drag any combatant's token to a cell on the map. Positions are saved with the encounter and used to seed the runner's starting layout for that combatant when combat begins. Party member tokens aren't pre-placed here: they're placed automatically into the encounter's room when the fight starts.
 
 ### Difficulty Analysis
 

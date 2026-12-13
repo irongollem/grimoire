@@ -2,6 +2,7 @@ import {
   closeSoundboard,
   combatantWrap,
   damage,
+  handTurnToTop,
   KITCHEN_ID,
   listColumn,
   nextTurn,
@@ -136,7 +137,7 @@ export const ytCombat: Episode = {
       id: "build-run",
       caption: "Start fight",
       narration:
-        "When you are ready, press Start fight. It asks whether your players roll their own initiative or you do, and whether to share the fight with them. Your answers are remembered, and holding Shift skips the question. Start round 1 begins at once. This time we cancel, and go through the runner's lobby first, which is where Fight here on the explore map takes you.",
+        "When you are ready, press Start fight. It asks whether your players roll their own initiative or you do, and who is surprised. With no session running it also starts your session. Your answer about the heroes is remembered, and holding Shift skips the question. Start round 1 begins at once. This time we cancel.",
       async run({ page, scrollTo, focus, tap, hold }) {
         const start = page.getByRole("button", { name: "Start fight", exact: true });
         await scrollTo(start, 1200, 20);
@@ -151,22 +152,24 @@ export const ytCombat: Episode = {
       },
     },
 
-    // ── Chapter 2: going live and initiative ──────────────────────────────────────────────────────
+    // ── Chapter 2: starting the fight and initiative ──────────────────────────────────────────────
     {
-      id: "live-golive",
-      chapter: "Going live and initiative",
+      id: "live-start",
+      chapter: "Starting the fight and initiative",
       startAt: RUN_PATH,
-      caption: "Share the fight with your players",
+      caption: "Start the fight",
       narration:
-        "Before you start, open More and choose Share with players. That shows them the fight, and starts a session if one is not already running. Each player is told on their phone to roll their own initiative.",
-      async run({ page, tap, focus, hold }) {
-        await hold(2000);
-        await tap(page.getByRole("button", { name: "More combat actions" }), 800);
-        await tap(page.getByRole("button", { name: /^Share with players/ }), 800);
-        await page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
-        await hold(3000);
-        await focus(page.locator(".go-live-btn"), { padding: 140 });
-        await hold(5500);
+        "Opening a fight that has not begun asks the same questions. With no session running it says this also starts your session, so your players are in from round one. Tick Just me, a test run to keep it to yourself. Press Start round 1, and the header shows which of your heroes are here.",
+      async run({ page, tap, hold, focus }) {
+        const start = page.getByRole("button", { name: "Start round 1", exact: true });
+        await start.waitFor({ timeout: 20_000 });
+        await hold(8000);
+        await tap(start, 800);
+        await page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
+        await closeSoundboard(page);
+        await hold(1500);
+        await focus(page.getByRole("button", { name: /^Who is here/ }), { padding: 140 });
+        await hold(5000);
         await focus(null);
       },
     },
@@ -190,45 +193,18 @@ export const ytCombat: Episode = {
     },
     {
       id: "live-initiative",
-      caption: "Roll one by one, or type the numbers",
+      caption: "Type the numbers as they are called",
       narration:
-        "Now the order. Every box is editable, so you can type a number a player calls out, and the die beside it rolls just that creature. Players roll their own on their phones, and the lobby shows who is still to roll. Whoever is still blank when you start the fight is rolled for you, unless you leave the heroes to your players. Ties are marked, so you can settle them.",
-      async run({ page, tap, hold, focus }) {
+        "Now the order. Every box stays editable, so you can type a number a player calls out. A box that is still blank has a die beside it that rolls just that creature, and Roll initiative again, under More, rolls for everyone. Players roll their own on their phones. Ties are marked, so you can settle them.",
+      async run({ page, hold, focus }) {
         await focus(await listColumn(page), { padding: 0 });
         await hold(3500);
-        await tap(wrap(page, "Toffee Maw").locator(".init-roll-btn"), 1500);
-        // A manual-entry prompt would mean the dice mode is physical, not the app's own roller.
-        await page.waitForFunction(
-          `[...document.querySelectorAll("input")].some((i) => i.getAttribute("aria-label") === "Initiative for Toffee Maw" && i.value !== "")`,
-          undefined,
-          { timeout: 15_000 },
-        );
-        await hold(4500);
         // The numbers the rest of the video relies on, typed in as a DM would after a player calls theirs out.
         await setInitiatives(page, ORDER);
         await hold(8000);
         await focus(null);
-      },
-    },
-    {
-      id: "live-start",
-      caption: "Start fight",
-      narration:
-        "Press Start fight, then Start round 1. A number that is already there is never overwritten. The round counter starts at one and the top of the order is lit.",
-      async run({ page, tap, hold, focus }) {
-        const start = page.getByRole("button", { name: "Start fight", exact: true });
-        await focus(start, { padding: 120 });
-        await hold(3500);
-        await tap(start, 800);
-        await focus(null);
-        await hold(2000);
-        await tap(page.getByRole("button", { name: "Start round 1", exact: true }), 800);
-        await page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
-        await closeSoundboard(page);
-        await hold(1500);
-        await focus(await listColumn(page), { padding: 0 });
-        await hold(7500);
-        await focus(null);
+        // The next shot reloads the runner with the turn at the top of the typed order.
+        handTurnToTop();
       },
     },
 
@@ -236,6 +212,7 @@ export const ytCombat: Episode = {
     {
       id: "run-order",
       chapter: "Running the round",
+      startAt: RUN_PATH,
       caption: "Everyone in turn order",
       narration:
         "This is the initiative list, the heart of the runner. Each row shows initiative, name, hit points, armour class and conditions. The active turn is ringed, and each side wears its faction colour down the edge.",

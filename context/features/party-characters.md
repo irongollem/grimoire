@@ -43,7 +43,7 @@ When the optional house-rule `awareness_rolls` is enabled (DM only, registered i
 
 - The Party Tracker itself has no roll or clear control — `current_initiative` is set from the live encounter, not from here.
 - Each player rolls their own initiative (DEX mod + `initiative_bonus`, via `usePromptedRoll`) from `PlayerEncounterPanel` when an encounter starts (#504); the write lands on their own `party_members` row (RLS lets a player update their own character), and the DM's runner ingests the value live rather than writing it itself — see "Encounter Runner" in combat-encounters.md.
-- `current_initiative` does not outlive the fight. Going live, ending and abandoning an encounter all clear it, and the runner ingests a roll only while the encounter is live. Before this a PC's roll from last week was pulled into this week's fight on the first resync.
+- `current_initiative` does not outlive the fight. Starting a shared fight, ending and abandoning one all clear it (a test run leaves it alone), and the runner ingests a roll only while the fight is shared. Before this a PC's roll from last week was pulled into this week's fight on the first resync.
 - Cards automatically re-sort highest to lowest once every member has a value; anyone still unrolled falls back to `sort_order`.
 
 **HP Tracking:**

@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { aim, closeSoundboard, shareFight, startFromLobby } from "../setup/combat.ts";
+import { aim, closeSoundboard, startFromSheet } from "../setup/combat.ts";
 import { setupMapTable, standAtTheArch, teardownMapTable, prepareWalk, walkAsync, WALK, WALKER, type MapTableScene, type Walk } from "../setup/map-table.ts";
 import type { Episode, Shot } from "../types.ts";
 
@@ -43,15 +43,13 @@ const MAP_VIEW = { x: 256, y: 40, width: 979, height: 734 };
 /** The Table screen shows the whole plan and has no zoom of its own, so the camera looks at the courtyard and the hall (the rooms span x 143-465, y 105-528 on it) and keeps the initiative strip (y up to 145) out. */
 const TV_VIEW = { x: 30, y: 148, width: 548, height: 412 };
 
-/** The offstage DM lobbies the fight and starts it, then leaves the runner so no second window writes to the map. */
-async function lobbyAndStart(dm: { page: Page; base: string }): Promise<void> {
+/** The offstage DM starts the fight, then leaves the runner so no second window writes to the map. */
+async function startAndLeave(dm: { page: Page; base: string }): Promise<void> {
   await dm.page.goto(`${dm.base}/encounters/${scene.encounterId}/run`);
-  await dm.page.getByRole("button", { name: "More combat actions" }).waitFor({ timeout: 30_000 });
-  await dm.page.waitForTimeout(1500);
-  await shareFight(dm.page);
+  await dm.page.getByRole("button", { name: "Start round 1", exact: true }).waitFor({ timeout: 30_000 });
   await dm.page.waitForTimeout(1500);
   // Nobody is at a phone to roll here, so the DM rolls for the heroes too.
-  await startFromLobby(dm.page, true);
+  await startFromSheet(dm.page, true);
   await dm.page.waitForTimeout(1500);
   await closeSoundboard(dm.page);
   await dm.page.goto(`${dm.base}/npcs`);
@@ -113,7 +111,7 @@ export const mapTable: Episode = {
   },
   teardown: teardownMapTable,
   async prepare({ offstage }) {
-    await lobbyAndStart(await offstage("dm"));
+    await startAndLeave(await offstage("dm"));
     standAtTheArch(scene);
     walk = prepareWalk(scene);
   },

@@ -4,7 +4,7 @@ section: Encounters & Bestiary
 section_order: 5
 order: 4
 summary: Run live combat with initiative tracking, HP management, conditions, AI complications, and player sync.
-keywords: encounter, runner, combat, fight, initiative, roll initiative again, reroll, hp, conditions, turn, round, live, go live, share with players, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
+keywords: encounter, runner, combat, fight, initiative, roll initiative again, reroll, hp, conditions, turn, round, live, start fight, session, test run, who is here, restart, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
 ---
 
 Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or **Resume** for a fight you have started or shared and not ended) (`/encounters/:id/run`).
@@ -15,28 +15,29 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 | --- | --- |
 | **Round / turn** | Standard 5e structure: the initiative order repeats each round; `Next Turn` advances one combatant at a time. |
 | **Reveal state** | Hidden / Unseen / Revealed: what a monster combatant shows a player, and whether it's added to their Bestiary (see [Monster Discovery](#monster-discovery)). |
-| **Going Live** | Starts syncing this fight to players' own devices in real time. |
+| **Shared fight** | A fight your players see on their own devices. A fight started while a session runs is shared. |
 | **Faction** | A combatant's team, set in the builder: decides the coloured stripe on its row. |
 
 ## The header
 
-The header leads with the next step: **Start fight** before round 1, then the turn controls. Without a battle map these are **‹**, the round and **Next Turn**; on the Play screen, **‹**, the round and **Next turn**. The rare and the destructive actions are in **More**: **Roll initiative again** (once the fight has started), **Share with players** or **Stop sharing with players** (with no session running the entry reads **Share with players (starts the session)**), the two AI generators, and **Abandon fight…**. Without a battle map **More** also holds **Autopilot for monsters** and says why there is no **Battle map**. Ending the fight and saving the results has its own button, **End Combat** (**End fight** on the Play screen); on a phone it is the last entry under **More**. While the fight is shared the header shows **● Live**. That is a marker, not a button: stop sharing from **More**.
+The header leads with the turn controls. Without a battle map these are **‹**, the round and **Next Turn**; on the Play screen, **‹**, the round and **Next turn**. Beside them the heroes' portraits show who is at the table: full when their player is here, faded when they are away (a phone shows a count, such as 3/4). Tap it for the list. It says **Waiting for players** when none are connected and **Only you** for a test run. The rare and the destructive actions are in **More**: **Roll initiative again**, the two AI generators, and **Abandon fight…**. Without a battle map **More** also holds **Autopilot for monsters** and says why there is no **Battle map**. Ending the fight and saving the results has its own button, **End Combat** (**End fight** on the Play screen); on a phone it is the last entry under **More**.
 
-If sharing, stopping, ending or abandoning does not reach the server, the message says what did not happen and why, and offers **Try again**.
+If starting, ending or abandoning does not reach the server, the message says what did not happen and why, and offers **Try again**.
 
 ## Starting combat
 
-**Start fight** is the one button for this: on the Encounters list, on an encounter's page, in the editor, in the dashboard's **Encounters needing prep** widget, on the explore map when a fight is prepared in the room, and in the runner before round 1. It asks:
+**Start fight** is the one button for this: on the Encounters list, on an encounter's page, in the editor, in the dashboard's **Encounters needing prep** widget, on the explore map when a fight is prepared in the room, and at the bottom of the **Who's in this fight?** window. It asks:
 
 - **Heroes**: **Players roll** (they roll on their own devices) or **I roll**.
 - **Surprised**: tap **Party** (the heroes and their allies), **Enemies** (everyone hostile to them), both or neither. Neutral creatures are never included. Under the 2024 rules a surprised creature rolls initiative with disadvantage; under the 2014 rules it loses its first turn.
-- **Share with players**: makes the fight live for them (see **Going Live** below). Players can only roll in a shared fight. With no session running, ticking it starts one.
 
-**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero whose player is online is left without a number and joins the order when their roll arrives; the app rolls for heroes with no player online, or with an AI stand-in. Your answers about heroes and sharing are remembered per campaign; surprise is asked afresh each time. **Shift-click** on **Start fight** skips the questions, with nobody surprised.
+**Start round 1** then opens the fight. Monsters, and anyone else you are rolling for, get d20 + initiative modifier; a value a player already rolled, or one you typed by hand, is never overwritten. If the players roll, a hero whose player is online is left without a number and joins the order when their roll arrives; the app rolls for heroes with no player online, or with an AI stand-in. Your answer about heroes is remembered per campaign; surprise is asked afresh each time. **Shift-click** on **Start fight** skips the questions, with nobody surprised.
 
-1. To set things up before round 1, use the runner's lobby: you land there from **Fight here** or **Start a fight** on the explore map, and from **Restart** on a fight under way. There you can type initiative values, or click the die button next to any single row to roll just that one.
-2. To surprise only some creatures, mark them with the **✦?** toggle on their row before combat starts.
-3. Click **Start fight** to begin Round 1. The button shows while you are still at Round 0, live or not.
+**The session.** With a session running, your players see the fight. With none running, the window says **This also starts your session** and names it, filled in the same way as **Start session**. Tick **Just me, a test run** to try a fight on your own: no session starts, your players see nothing, you roll for the heroes and their character sheets are left alone.
+
+1. **Fight here** and **Start a fight** on the explore map, and **Start the fight** in the Ready check, first open **Who's in this fight?**, where you pick the creatures and then press **Start fight**. **Restart** on a fight under way asks the Start fight questions again.
+2. To surprise only some creatures, mark them with the **✦?** toggle on their row during round 1.
+3. A number you want to change can be typed into any row at any time. A row that is still blank also has a die button that rolls just that one.
 
 ## Initiative list
 
@@ -164,9 +165,9 @@ Three more rules from the same list put cards on the same waiting strip as **Put
 - **Morale**: a monster or NPC of the opposition that first drops below half its hit points, or whose side loses a creature, adds "Morale" with a Wisdom save (DC 10). Each creature is asked once for each cause, and one fall among friends makes one card for all of them. Undead, constructs, creatures of Intelligence 3 or less, those that cannot be frightened and those you set to fight on are left out. The card only asks: you decide what breaking means, and a creature the app plays still breaks by its own tactics.
 - **Lingering Injuries**: a character who takes a critical hit's damage or drops to 0 hit points adds "Lingering injury" (one per blow, no save) with a note to roll on your table's injuries.
 
-## Going Live (player sync)
+## What is shared with players
 
-Once a campaign is active, tick **Share with players** when you start the fight, or choose it under **More** in the runner. Players subscribed to the campaign see, in real time:
+Sharing follows your session, so there is nothing to switch on. A fight you start while a session runs is shared: your players see it from round 1 and only while a session is open. Ending the session hides it from them, and continuing the session shows it again. A test run is never shown. Your players see, in real time:
 
 - The combatant list, filtered to what you've revealed.
 - The current round and active combatant, with a pulsing "YOUR TURN!" banner on theirs.
@@ -190,7 +191,7 @@ Players who are subscribed to the campaign see a live encounter panel in their o
 > From tablet width up the runner and the map are one Play screen: the map sits in the middle, the initiative list on the left and the turn card on the right. Without a usable map the middle says what is missing; see [Encounter Map](#encounter-map-battle-map-fog-of-war) for exactly what that requires, how tokens move, and the turn card.
 
 - Rolls the runner makes for you (initiative, attacks, complications) are never posted individually to chat when they'd leak a hidden combatant's presence: the order and outcome reach players through the live state instead.
-- A companion benched from the party tracker or the player's own portal drops out of the roster automatically while the fight is still in its lobby; once combat starts, the roster locks.
+- A companion marked **Elsewhere** on the party tracker or by its player is left out of the fight. Once combat starts, the roster locks.
 
 ## Related
 

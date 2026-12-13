@@ -19,7 +19,7 @@ export const ORDER = {
   "Toddy Bellows": 6,
 };
 
-/** The monsters the DM reveals in the lobby, so the players see all of them. */
+/** The monsters the DM reveals once the fight has started, so the players see all of them. */
 export const MONSTERS = ["Marzipan Sentry", "Toffee Maw", "Spun Glass Hound 1", "Spun Glass Hound 2"];
 
 /** The HP box of a runner row. */

@@ -44,7 +44,7 @@ When you reveal a person or a place to a player, the People and Atlas tabs and t
 
 ## Live Encounter panel
 
-When you start a fight, a pulsing **Live** button appears in the player's top bar and the encounter panel shows initiative, turns, health, the battle map and companions. It has its own page: see [Fights on Your Phone](#fights-on-your-phone).
+When you start a fight during a session, a pulsing **Live** button appears in the player's top bar and the encounter panel shows initiative, turns, health, the battle map and companions. It has its own page: see [Fights on Your Phone](#fights-on-your-phone).
 
 ## Reliquary (rules reference)
 

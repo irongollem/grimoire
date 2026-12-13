@@ -2,9 +2,9 @@
  * The combat episodes' scene, in the local demo copy only.
  *
  * Both episodes film "The Working Kitchen" in the DM fixture's demo campaign. A take leaves a running fight
- * (an `encounter_state` row), an unnumbered open session (sharing the fight starts one), chat lines and wounded heroes, so
- * `setupCombat` clears all of that before a take and `teardownCombat` after it. The runner's own lobby
- * (sharing the fight, initiatives, reveals, Start fight) is driven in a browser by the helpers below, because a fight only
+ * (an `encounter_state` row), an unnumbered open session (starting a fight starts one), chat lines and wounded heroes, so
+ * `setupCombat` clears all of that before a take and `teardownCombat` after it. The fight itself
+ * (Start fight, then initiatives and reveals) is driven in a browser by the helpers below, because a fight only
  * exists once somebody has clicked through it; the episodes call them from `prepare` or from a shot.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -87,26 +87,36 @@ export function teardownCombat(): void {
 
 const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The DM's own page (never filmed) on the runner, in the lobby. */
+/** The DM's own page (never filmed) on the runner of a fight not begun, which shows the Start fight sheet. */
 export async function openRunner(dm: Offstage): Promise<void> {
   await dm.page.goto(`${dm.base}${RUN_PATH}`);
-  await dm.page.getByRole("button", { name: "More combat actions" }).waitFor({ timeout: 30_000 });
+  await dm.page.getByRole("button", { name: "Start round 1", exact: true }).waitFor({ timeout: 30_000 });
   await dm.page.waitForTimeout(1500);
 }
 
-/** Shares the lobby with the players, from the header's More menu. The entry also says when it starts the session. */
-export async function shareFight(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "More combat actions" }).click();
-  await page.getByRole("button", { name: /^Share with players/ }).click();
-  await page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
-}
-
-/** Start fight in the lobby, through its sheet, to round 1. `iRoll` has the DM roll for the heroes too. */
-export async function startFromLobby(page: Page, iRoll = false): Promise<void> {
-  await page.getByRole("button", { name: "Start fight", exact: true }).click();
+/**
+ * Confirms the open Start fight sheet, to round 1. With no session running this also starts one, so the players see
+ * the fight. `iRoll` has the DM roll for the heroes too; otherwise a hero whose player is online is left to roll.
+ */
+export async function startFromSheet(page: Page, iRoll = false): Promise<void> {
   if (iRoll) await page.getByRole("button", { name: "I roll", exact: true }).click();
   await page.getByRole("button", { name: "Start round 1", exact: true }).click();
   await page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
+}
+
+/**
+ * Gives the turn to the top of the order. Typing initiatives into a fight under way leaves the turn with whoever
+ * was acting, and the episodes need it on the first row. A runner that is open must be reloaded afterwards.
+ */
+export function handTurnToTop(): void {
+  runSqlFile(
+    localDb(),
+    `update public.encounter_state
+        set active_combatant_index = 0,
+            combatants_live = (select jsonb_agg(c - 'acted_round' order by ord)
+                                 from jsonb_array_elements(combatants_live) with ordinality e(c, ord))
+      where encounter_id = ${quote(KITCHEN_ID)};`,
+  );
 }
 
 /** Types each combatant's initiative into its INIT box. */
@@ -129,7 +139,7 @@ export async function revealMonster(page: Page, name: string): Promise<void> {
   throw new Error(`Could not reveal ${name}.`);
 }
 
-/** Stops the fight's music and closes the soundboard panel it opens (Start fight plays the encounter's theme). */
+/** Stops the fight's music and closes the soundboard panel it opens (starting a fight plays the encounter's theme). */
 export async function closeSoundboard(page: Page): Promise<void> {
   const stop = page.getByRole("button", { name: "Stop All" }).first();
   await stop.waitFor({ timeout: 1_500 }).catch(() => undefined);

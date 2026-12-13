@@ -4,10 +4,10 @@ section: Player Portal
 section_order: 15
 order: 6
 summary: What a player sees when the DM starts a fight, rolling initiative, taking your turn, moving your token on the battle map, and what stays hidden.
-keywords: encounter, combat, fight, live encounter, initiative, roll initiative, your turn, battle map, move token, follow, phone, tablet, hit points, hp, bloodied, companions, joining, elsewhere, enemies, hidden, ???
+keywords: session, encounter, combat, fight, live encounter, initiative, roll initiative, your turn, battle map, move token, follow, phone, tablet, hit points, hp, bloodied, enemies, hidden, ???
 ---
 
-When the DM starts a fight, your device finds out straight away. There is nothing to refresh.
+When the DM starts a fight during a session, your device finds out straight away. There is nothing to refresh.
 
 ## When the fight starts
 
@@ -20,11 +20,11 @@ The panel stays up to date even if you wander off to another page, and your devi
 
 ## Rolling initiative
 
-Until you have rolled, the panel leads with **Roll for initiative**, showing d20 plus your Dexterity modifier. Tap **Roll initiative**. The roll goes to chat like any other, and your number slots into the order. Afterwards the panel says **You rolled** your number and that it is waiting for the DM to start. If the DM has already started the fight, roll all the same: your number takes its place in the order. You roll again each fight.
+Until you have a number, the panel leads with **Roll for initiative**, showing d20 plus your Dexterity modifier. Tap **Roll initiative**. The roll goes to chat like any other, and your number takes its place in the order. You roll again each fight.
 
-## Before the first turn
+## Before the fight
 
-While the DM gathers the party, the panel says **Gathering Party…**. If you own companions that can fight, a strip lets you mark each one **Joining** or **Elsewhere** before the fight begins, so the DM does not have to take a benched companion out by hand. Once combat starts, that is locked.
+The fight appears once the DM starts round 1, so there is nothing to wait in beforehand. If you own companions that can fight, open yours on the **People** tab and set it to **Joining** or **Elsewhere** before the fight starts. Once combat starts, that is locked.
 
 ## During the fight
 
@@ -69,7 +69,7 @@ The map is fogged. You see the parts the party has explored and what the party c
 
 ## For the DM
 
-Players see this view of the fight as long as you have gone live. You can check what they see with **As players see it** on the Play screen. See [Encounter Runner](#encounter-runner) and [Encounter Map: Battle Map & Fog of War](#encounter-map-battle-map-fog-of-war).
+Players see this view of a fight from round 1 while your session is open. A test run is never shown to them. You can check what they see with **As players see it** on the Play screen. See [Encounter Runner](#encounter-runner) and [Encounter Map: Battle Map & Fog of War](#encounter-map-battle-map-fog-of-war).
 
 ## Related
 

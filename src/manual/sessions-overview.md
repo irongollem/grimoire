@@ -4,7 +4,7 @@ section: Running the Table
 section_order: 1
 order: 1
 summary: Start a session when the table sits down, and end it when they leave: what changes while it runs, how sessions are numbered, and the Sessions log that remembers every evening.
-keywords: session, sessions, start session, end session, go live, continue session, play, prep, live, broadcast, reveal, announce, start, end, encounter, soundboard, perform, quest drawer, log, session log, number, history, learned, recap, merge sessions, past session, still playing
+keywords: session, sessions, start session, end session, start fight, test run, continue session, play, prep, live, broadcast, reveal, announce, start, end, encounter, soundboard, perform, quest drawer, log, session log, number, history, learned, recap, merge sessions, past session, still playing
 ---
 
 Use sessions to tell Grimoire when your table is playing, so reveals reach your players and the evening is remembered in a log. Grimoire has two halves. Most of the time you are **preparing**: writing NPCs, drawing the map, laying out a quest. That is just the app; it needs no mode and no switch.
@@ -37,7 +37,7 @@ The number is yours. Grimoire suggests the next one, but never insists: you can 
 
 ### Starting one without meaning to
 
-Sharing a fight with your players (**Share with players** when you start it, or under **More** in the runner) starts a session automatically if one isn't already running, without asking for a number. You are at the table if you are running combat, and being made to say so twice is bookkeeping nobody thanks an app for. The session shows up in the log as unnumbered, so you can number it afterwards.
+Starting a fight also starts your session when none is running. The Start fight window says which one (**This also starts your session**), filled in the same way as **Start session**, so a session you planned is the one that starts. You are at the table if you are running combat, and being made to say so twice is bookkeeping nobody thanks an app for. To try a fight without starting a session, tick **Just me, a test run**: your players see nothing.
 
 ## What changes while a session runs
 

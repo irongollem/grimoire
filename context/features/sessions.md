@@ -67,11 +67,11 @@ The prefill is recomputed on each open, so a number set last week never outlives
 
 **Continue** (#1058). When the most recent run has ended (`continuableSession`), the dialog opens with a `SegmentedControl`: **Continue session 14** or **Start session 15**. Continue hides the number and title (they are the session's own), says how long ago it ended (`formatEndedAgo`), and confirms with `{ continueId }`, which `useCampaignSession().start` sends to `resume_campaign_session`; the table hears "The session continues." Continue is the default only when it is obviously the same evening (`prefersContinue`: ended within `CONTINUE_BREAK_HOURS`, 4, and started within `CONTINUE_RUN_HOURS`, 24, which keeps a forgotten Thursday session closed on Sunday by **Still playing?** from defaulting to Continue). The Sessions widget's button names the same default. Every End toast (`useSessionActions.endSession`, which the stale prompt now uses too) carries **Undo**, which continues the session it just ended. Ending stops nothing, so a fight in progress and every quest thread are exactly as they were; the End toast is a plain "Session ended." with Undo.
 
-**Implicit start** — Going live on an encounter (the runner's `handleGoLive`) calls `ensureCampaignSession`, which starts one if none is running, with no dialog and no number. It says so. A DM hitting **Run** is at the table; asking them to say so twice is bookkeeping. The log flags such a session as unnumbered so the DM can number or delete it.
+**Implicit start** (#1437) — **Start fight** with no session running also starts one. The Start fight sheet says so first ("This also starts your session: <title> (Session N)"), and the runner calls `ensureCampaignSession` with what **Start session** would propose (`useSessionStartTarget().options`), so a scheduled session is started instead of a second one being added. A failed start is reported and the fight does not start. **Just me, a test run** starts no session. A DM starting a fight is at the table; asking them to say so twice is bookkeeping.
 
 **Run** — `encounter_state.session_id` records which session a combat ran in, and every learned moment is stamped with the open session (below).
 
-**End** — explicit only, via `end_campaign_session`. It closes the session row and nothing else (`20261030230228`): a running encounter stays `is_running` across sessions until the DM presses End combat, so the runner rehydrates it mid-fight next session, and quest threads keep their cursor. `end_campaign_quest_session` was dropped along with the paused thread status.
+**End** — explicit only, via `end_campaign_session`. It closes the session row and nothing else (`20261030230228`): a running encounter stays `is_running` across sessions until the DM presses End combat, so the runner rehydrates it mid-fight next session, and quest threads keep their cursor. Players see a fight only while a session is open (read at query time, `private.campaign_in_session`, `20261213002444`), so ending the session hides it from them and continuing shows it again. `end_campaign_quest_session` was dropped along with the paused thread status.
 
 **Stale** — `StaleSessionPrompt` asks once per app load past six hours, and ends through `useSessionActions`, so a wrong answer has the same **Undo**. An alertdialog, because a toast that times out defaults to "keep broadcasting"; once per load rather than on a timer, because a dialog that fires at 3am is waiting on top of the app in the morning.
 
@@ -91,7 +91,7 @@ The docked DM scratchpad lists every entity the DM wrote a note on since the run
 
 Two signals, no controls.
 
-- **"⚔️ The session begins."** — posted by `announceSessionStart` on start, from the chrome control or from sharing a fight in the runner. Not repeated when an already-running session is re-started, and never allowed to fail the start.
+- **"⚔️ The session begins."** — posted by `announceSessionStart` on start, from the chrome control or from **Start fight** with no session running. Not repeated when an already-running session is re-started, and never allowed to fail the start.
 - **`get_player_session_state(uuid)`** — the open session's `is_running`, `started_at`, `session_id`, `number` and `title`. Never `user_id` (which DM started it is not a player's business, and it is a join key into `auth.users`) and never `ended_at` (a closed session projects nothing at all — a player asks one question). The DM-only policy on the table is unchanged; this sits beside it, as `get_player_encounter_state` does for combat.
 
 Read by `usePlayerSessionState`, refreshed by the campaign doorbell. Every write to the table rings it (`20260928225909`, re-created for `campaign_sessions` in `20261006072708`), which names the table and nothing else, so a start or end reaches players as it happens. This replaced a 60s poll.
@@ -109,7 +109,7 @@ Every moment the table learned something carries the session it belongs to (migr
 | Handouts | `reveals` (`document_id` set) | a Scriptorium document is first shared with a party member |
 | Creatures discovered | `discovered_monsters` (`session_id`) | the party discovers a monster |
 | Quests | `quest_beat_transitions` (`session_id`) | a quest step happens |
-| Combat | `encounter_state.session_id` | the `go_live` command (the runner passes the session it ensured), read-only on the page |
+| Combat | `encounter_state.session_id` | the `start` command (the runner passes the open session, or null for a test run), read-only on the page |
 
 - **Stamping.** `public.stamp_open_session()` is a `before insert` trigger on each table: if the row has no `session_id` it takes the campaign's open session. It is a trigger function, so it has no `EXECUTE` grant.
 - **Prep moments join the next session.** What is shared while no session is open has no session yet; `start_campaign_session` attaches every unstamped, non-approximate moment recorded since the last session ended. "Since" never reaches before `private.session_log_began()`, so older moments are never swept into the first session.
