@@ -43,7 +43,7 @@ The buttons above the roster (and on the Dashboard while a session runs) act on 
 - While a call is open you see who is still waiting. **Take it for them** rests that hero yourself, hit dice included, and **Cancel** withdraws the call. Use these for a hero with no player, or one whose player is away.
 - **Award XP** (only with the Experience Points rule) gives the number to **Each** ticked hero, or **Split** between them.
 
-If a rest fails for someone, the message says whether to try again (nothing happened) or to set their hit points on the sheet (the rest was taken). Dead heroes are not rested.
+If a rest fails for someone, the message says whether to try again (nothing happened) or to set their hit points on the sheet (the rest was taken). Dead heroes are not rested, from here or from their own sheet, and start unticked for **Award XP**.
 
 ## Acting on several heroes
 
