@@ -1,5 +1,5 @@
 <template>
-  <RestCallNotice :called="member.rest_called" :disabled="resting" @take="(mode) => (restDialog = mode)" />
+  <RestCallNotice :called="isDeadHero(member) ? null : member.rest_called" :disabled="resting" @take="openRest" />
   <div class="flex items-center gap-1">
     <AppButton
       variant="subtle"
@@ -9,7 +9,7 @@
       tooltip="Short Rest"
       aria-label="Rest"
       :disabled="resting"
-      @click="restDialog = 'short'"
+      @click="openRest('short')"
     >
       <span class="text-label">Rest</span>
     </AppButton>
@@ -23,7 +23,7 @@
       tooltip="Long Rest"
       aria-label="Sleep"
       :disabled="resting"
-      @click="restDialog = 'long'"
+      @click="openRest('long')"
     >
       <span class="text-label">Sleep</span>
     </AppButton>
@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { nextTick, ref, watch } from "vue";
 import { IconMoon, IconSun } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RestCallNotice from "@/components/player/RestCallNotice.vue";
@@ -53,6 +53,7 @@ import { useRestSaves } from "@/composables/party/useRestSaves";
 import { useTakeRest } from "@/composables/party/useTakeRest";
 import { useToast } from "@/composables/useToast";
 import type { EffectPrompt } from "@/rules/effectPrompts";
+import { isDeadHero } from "@/rules/heroHp";
 import type { ItemRecharged } from "@/rules/items/itemRules";
 import type { PartyMember } from "@/types/party.types";
 
@@ -68,6 +69,21 @@ const toast = useToast();
 const resting = ref(false);
 const restDialog = ref<"short" | "long" | null>(null);
 const recharged = ref<ItemRecharged[]>([]);
+/** Whether the open dialog answers a rest the DM called, however it was opened. */
+const answering = ref(false);
+
+function openRest(mode: "short" | "long") {
+  restDialog.value = mode;
+  answering.value = props.member.rest_called === mode;
+}
+
+// The DM took it, or cancelled it, while this dialog was open.
+watch(
+  () => props.member.rest_called,
+  (called) => {
+    if (answering.value && restDialog.value !== null && called !== restDialog.value) restDialog.value = null;
+  },
+);
 
 /** Opens the saves the rest calls for, when it calls for any. */
 async function askRestSaves(rest: "short" | "long") {
@@ -94,7 +110,7 @@ async function onRestConfirm(hitDice: Record<string, number>, healing: number | 
   if (rest === null) return;
   restDialog.value = null;
   resting.value = true;
-  const outcome = await takeRest(props.member, rest, { hitDice, healing });
+  const outcome = await takeRest(props.member, rest, { hitDice, healing }, { onlyIfCalled: answering.value });
   if (outcome.status === "rest-refused") {
     toast.error(toast.fromError(outcome.error, "Couldn't finish the rest."));
     resting.value = false;

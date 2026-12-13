@@ -316,12 +316,13 @@ export function useTakeSpellcastingRest() {
   const queryClient = useQueryClient();
   const run = useTestRun();
   return useMutation({
-    mutationFn: async ({ partyMemberId, rest, hitDice = {} }: { partyMemberId: string; rest: "short" | "long"; hitDice?: Record<string, number> }) => {
+    mutationFn: async ({ partyMemberId, rest, hitDice = {}, onlyIfCalled = false }: { partyMemberId: string; rest: "short" | "long"; hitDice?: Record<string, number>; onlyIfCalled?: boolean }) => {
       if (run.active()) return;
       const { data, error } = await supabase.rpc("take_spellcasting_rest", {
         p_party_member_id: partyMemberId,
         p_rest: rest,
         p_hit_dice: hitDice,
+        p_only_if_called: onlyIfCalled,
       });
       if (error) throw error;
       return data;

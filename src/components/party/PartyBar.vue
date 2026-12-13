@@ -10,7 +10,6 @@
       <AppButton variant="subtle" size="sm" :icon="IconMoon" label="Short rest" :disabled="blocked" @click="resting = 'short'" />
       <AppButton v-if="xpLevelling" variant="subtle" size="sm" label="Award XP" :disabled="blocked" @click="awarding = true" />
     </div>
-    <p v-if="testRunning" class="text-caption text-muted-foreground">A test run is on. Nothing is written to sheets.</p>
 
     <ul v-if="waiting.length" class="space-y-1" aria-label="Heroes still to take a called rest">
       <li v-for="hero in waiting" :key="hero.id" class="flex flex-wrap items-center gap-2" :data-waiting="hero.id">
@@ -33,15 +32,7 @@
 
     <PartyXpAward v-if="xpLevelling" :open="awarding" :party="party" :preset="preset" @close="awarding = false" />
 
-    <RestDialog
-      v-if="forHero"
-      :key="forHero.id"
-      :member="forHero"
-      :mode="forMode"
-      :effective-spell-slots="forHero.spell_slots"
-      @close="closeFor"
-      @confirm="onTakeFor"
-    />
+    <CalledRestDialog v-if="forHero" :key="forHero.id" :member="forHero" :mode="forMode" @close="closeFor" @confirm="onTakeFor" />
 
     <RestSaveDialog
       :open="rests.pendingSave.value !== null"
@@ -58,14 +49,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import RestDialog from "@/components/player/RestDialog.vue";
 import RestSaveDialog from "@/components/player/RestSaveDialog.vue";
-import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { usePartyRest } from "@/composables/party/usePartyRest";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { IconMoon, IconSun } from "@/lib/icons";
+import { isDeadHero } from "@/rules/heroHp";
 import type { PartyMember } from "@/types/party.types";
+import CalledRestDialog from "./CalledRestDialog.vue";
 import PartyRestDialog from "./PartyRestDialog.vue";
 import PartyXpAward from "./PartyXpAward.vue";
 
@@ -79,9 +70,7 @@ const { data: party, isError, refetch } = useActiveParty();
 const rests = usePartyRest();
 const xpLevelling = useIsRuleEnabled("xp_levelling");
 const slowHealing = useIsRuleEnabled("slow_natural_healing");
-const testRun = useTestRun();
-const testRunning = computed(() => testRun.active());
-const blocked = computed(() => testRunning.value || rests.busy.value);
+const blocked = computed(() => rests.busy.value);
 
 const preset = computed(() => {
   const ids = (party.value ?? []).map((m) => m.id);
@@ -97,7 +86,7 @@ function run(members: PartyMember[], action: (members: PartyMember[]) => Promise
   void action(members);
 }
 
-const waiting = computed(() => (party.value ?? []).filter((m) => m.rest_called));
+const waiting = computed(() => (party.value ?? []).filter((m) => m.rest_called && !isDeadHero(m)));
 
 const forId = ref<string | null>(null);
 const forMode = ref<"short" | "long" | null>(null);

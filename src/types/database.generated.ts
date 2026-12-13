@@ -18704,7 +18704,12 @@ export type Database = {
         Returns: undefined
       }
       take_spellcasting_rest: {
-        Args: { p_hit_dice?: Json; p_party_member_id: string; p_rest: string }
+        Args: {
+          p_hit_dice?: Json
+          p_only_if_called?: boolean
+          p_party_member_id: string
+          p_rest: string
+        }
         Returns: Json
       }
       tell_party_canon_truth: { Args: { p_entry_id: string }; Returns: number }

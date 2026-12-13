@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import PartyBar from "./PartyBar.vue";
-import { TEST_RUN } from "@/composables/encounters/useTestRun";
+import { useRuleset } from "@/composables/rules/useRuleset";
 import type { PartyMember } from "@/types/party.types";
 
 const mocks = vi.hoisted(() => ({
@@ -36,16 +36,17 @@ const RestDialogStub = defineComponent({
   props: { member: { type: Object, required: true }, mode: { type: String, default: null } },
   emits: ["confirm", "close"],
   setup(props, { emit }) {
-    return () => h("button", { class: "confirm", onClick: () => emit("confirm", { c1: 1 }, 5) }, `${(props.member as PartyMember).name} ${props.mode}`);
+    const { ruleset } = useRuleset();
+    return () =>
+      h("button", { class: "confirm", "data-ruleset": ruleset.value, onClick: () => emit("confirm", { c1: 1 }, 5) }, `${(props.member as PartyMember).name} ${props.mode}`);
   },
 });
 
-function mountBar(options: { selectedIds?: string[]; testRun?: boolean } = {}) {
+function mountBar(options: { selectedIds?: string[] } = {}) {
   return mount(PartyBar, {
     props: { selectedIds: options.selectedIds },
     global: {
       stubs: { RestDialog: RestDialogStub, RestSaveDialog: true, PartyXpAward: true, PartyRestDialog: true },
-      provide: options.testRun ? { [TEST_RUN as symbol]: { active: () => true, sheets: (m: PartyMember[]) => m } } : {},
     },
   });
 }
@@ -69,7 +70,7 @@ describe("PartyBar waiting line", () => {
     await w.find(".confirm").trigger("click");
     await flushPromises();
     expect(mocks.takeRest).toHaveBeenCalledTimes(1);
-    expect(mocks.takeRest.mock.calls[0]).toMatchObject([{ id: "Bo" }, "short", { hitDice: { c1: 1 }, healing: 5 }]);
+    expect(mocks.takeRest.mock.calls[0]).toMatchObject([{ id: "Bo" }, "short", { hitDice: { c1: 1 }, healing: 5 }, { onlyIfCalled: true }]);
     expect(w.find(".confirm").exists()).toBe(false);
   });
 
@@ -80,6 +81,22 @@ describe("PartyBar waiting line", () => {
     await flushPromises();
     expect(mocks.update).toHaveBeenCalledWith({ id: "Bo", update: { rest_called: null } });
     expect(mocks.takeRest).not.toHaveBeenCalled();
+  });
+});
+
+describe("PartyBar for a hero's own rest", () => {
+  // Bug caught: a 2014 hero at a 2024 table told the table's Wild Shape and rest wording in the DM's dialog.
+  it("opens the dialog in the hero's own edition", async () => {
+    mocks.party = [hero("Bo", { rest_called: "short", ruleset: "2014" })];
+    const w = mountBar();
+    await button(w, "Take it for them")?.trigger("click");
+    expect(w.find(".confirm").attributes("data-ruleset")).toBe("2014");
+  });
+
+  // Bug caught: the DM offered a rest for a dead hero, which would bring it back.
+  it("lists no waiting row for a dead hero", () => {
+    mocks.party = [hero("Bo", { rest_called: "short", current_hp: 0, death_save_failures: 3 })];
+    expect(mountBar().findAll("[data-waiting]")).toHaveLength(0);
   });
 });
 
@@ -96,15 +113,5 @@ describe("PartyBar", () => {
     const preset = (w: ReturnType<typeof mountBar>) => w.findComponent({ name: "PartyRestDialog" }).props("preset");
     expect(preset(mountBar({ selectedIds: ["Bo"] }))).toEqual(["Bo"]);
     expect(preset(mountBar())).toEqual(["Ash", "Bo"]);
-  });
-
-  // Bug caught: a rehearsal's bar resting the real party, or looking as if it had.
-  it("is disabled, with the reason, during a test run", () => {
-    mocks.rules = { xp_levelling: true };
-    const w = mountBar({ testRun: true });
-    for (const label of ["Long rest", "Short rest", "Award XP", "Take it for them", "Cancel"]) {
-      expect(button(w, label)?.attributes("disabled"), label).toBeDefined();
-    }
-    expect(w.text()).toContain("A test run is on. Nothing is written to sheets.");
   });
 });

@@ -43,10 +43,10 @@ vi.mock("@/composables/useToast", () => ({
 
 // The dialog is not under test: it confirms what `calls.dialog` says, by default a rest that rolled one die of class row c1 for 5.
 const Dialog = defineComponent({
-  props: { recharged: { type: Array, default: () => [] } },
+  props: { recharged: { type: Array, default: () => [] }, mode: { type: String, default: null } },
   emits: ["confirm", "close", "doneRecharged"],
-  setup(_p, { emit }) {
-    return () => h("button", { class: "confirm", onClick: () => emit("confirm", ...calls.dialog) }, "confirm");
+  setup(p, { emit }) {
+    return () => (p.mode ? h("button", { class: "confirm", onClick: () => emit("confirm", ...calls.dialog) }, "confirm") : null);
   },
 });
 
@@ -70,7 +70,7 @@ describe("RestButtons confirming a rest", () => {
   it("takes the rest first, with the dice rolled, then writes the healing", async () => {
     await shortRest(mountButtons());
     expect(calls.log).toEqual([
-      { rest: { partyMemberId: "pm1", rest: "short", hitDice: { c1: 1 } } },
+      { rest: { partyMemberId: "pm1", rest: "short", hitDice: { c1: 1 }, onlyIfCalled: false } },
       { update: { id: "pm1", update: { wildshapes_used: 0, current_hp: 15 } } },
     ]);
   });
@@ -191,7 +191,22 @@ describe("RestButtons with a rest the DM called", () => {
     await w.findAll("button").find((b) => b.text() === "Take long rest")?.trigger("click");
     await w.find(".confirm").trigger("click");
     await flushPromises();
-    expect(calls.log[0]).toMatchObject({ rest: { rest: "long" } });
+    expect(calls.log[0]).toMatchObject({ rest: { rest: "long", onlyIfCalled: true } });
+  });
+
+  // Bug caught: the sheet's dialog still open after the DM took the rest, so confirming rested the hero twice.
+  it("closes the dialog when the call it answers clears", async () => {
+    const w = mountButtons({ rest_called: "short" });
+    await w.findAll("button").find((b) => b.text() === "Take short rest")?.trigger("click");
+    expect(w.find(".confirm").exists()).toBe(true);
+    await w.setProps({ member: { ...w.props("member"), rest_called: null } });
+    expect(w.find(".confirm").exists()).toBe(false);
+  });
+
+  // Bug caught: a dead hero invited to rest, which would bring it back.
+  it("offers a dead hero no called rest", () => {
+    const w = mountButtons({ rest_called: "short", current_hp: 0, death_save_failures: 3 });
+    expect(w.text()).not.toContain("Your DM called");
   });
 });
 

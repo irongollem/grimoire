@@ -2,10 +2,14 @@
 // included, turned into the columns that change. One hero's controls and the party-wide bar both write through here.
 
 import { sameConditions } from "./conditions.ts";
-import { damageOutcome, healingOutcome, type DyingInput, type DyingOutcome } from "./dying.ts";
+import { damageOutcome, dyingStatus, healingOutcome, type DyingInput, type DyingOutcome } from "./dying.ts";
 import { formHpPools } from "./hitPoints.ts";
 import { ownPools } from "./hpMax.ts";
 import type { PartyMember, PartyMemberUpdate } from "../types/party.types.ts";
+
+/** A dead character takes no rest and no experience: only Revive brings it back. */
+export const isDeadHero = (member: Pick<PartyMember, "current_hp" | "death_save_successes" | "death_save_failures">): boolean =>
+  dyingStatus(member.current_hp, { successes: member.death_save_successes, failures: member.death_save_failures }) === "dead";
 
 /** `maxHp` is the worked-out maximum (`useHpMax`), never the stored column, and must be known before anything is written. */
 function dyingInput(member: PartyMember, maxHp: number): DyingInput {

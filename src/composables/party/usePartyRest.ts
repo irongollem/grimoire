@@ -1,22 +1,17 @@
 import { computed, nextTick, ref } from "vue";
-import { useTestRun } from "@/composables/encounters/useTestRun";
 import { HP_MAX_UNKNOWN, useHpMax } from "@/composables/party/useHpMax";
 import { useParty, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useRestSaves } from "@/composables/party/useRestSaves";
 import { useTakeRest, type RestOutcome, type RestSpend } from "@/composables/party/useTakeRest";
 import { isRuleEffectivelyEnabled, useOptionalRules } from "@/composables/rules/useOptionalRules";
 import { useToast } from "@/composables/useToast";
-import { dyingStatus } from "@/rules/dying";
 import type { EffectPrompt } from "@/rules/effectPrompts";
+import { isDeadHero } from "@/rules/heroHp";
 import { formatItemRecharged } from "@/rules/items/itemRules";
 import { useCampaignStore } from "@/stores/campaign";
 import type { PartyMember } from "@/types/party.types";
 
 type Rest = "short" | "long";
-
-/** A dead character takes no rest: a long one would give it back its hit points. Only Revive brings it back. */
-export const isDeadHero = (member: PartyMember): boolean =>
-  dyingStatus(member.current_hp, { successes: member.death_save_successes, failures: member.death_save_failures }) === "dead";
 
 const names = (members: readonly PartyMember[]) => members.map((m) => m.name || "Unnamed").join(", ");
 
@@ -33,7 +28,6 @@ export function usePartyRest() {
   const campaign = useCampaignStore();
   const rules = useOptionalRules();
   const toast = useToast();
-  const run = useTestRun();
 
   const busy = ref(false);
   const saveQueue = ref<{ member: PartyMember; prompts: EffectPrompt[] }[]>([]);
@@ -44,9 +38,9 @@ export function usePartyRest() {
 
   const current = (member: PartyMember): PartyMember => party.value?.find((m) => m.id === member.id) ?? member;
 
-  /** One action at a time, and none in a test run. */
+  /** One action at a time. */
   async function act(work: () => Promise<void>): Promise<void> {
-    if (busy.value || run.active()) return;
+    if (busy.value) return;
     busy.value = true;
     try {
       await work();
@@ -73,7 +67,7 @@ export function usePartyRest() {
   }
 
   /** One hero after another; a hero that fails is named at the end and the rest still get theirs. */
-  async function take(members: readonly PartyMember[], rest: Rest, spend?: RestSpend): Promise<void> {
+  async function take(members: readonly PartyMember[], rest: Rest, spend?: RestSpend, onlyIfCalled = false): Promise<void> {
     if (rest === "long" && !(await readyToWrite())) {
       toast.error(HP_MAX_UNKNOWN);
       return;
@@ -81,7 +75,7 @@ export function usePartyRest() {
     const done: { member: PartyMember; outcome: Exclude<RestOutcome, { status: "rest-refused" }> }[] = [];
     const refused: { member: PartyMember; error: unknown }[] = [];
     for (const member of members) {
-      const outcome = await takeRest(current(member), rest, spend);
+      const outcome = await takeRest(current(member), rest, spend, { onlyIfCalled });
       if (outcome.status === "rest-refused") refused.push({ member, error: outcome.error });
       else done.push({ member, outcome });
     }
@@ -150,7 +144,7 @@ export function usePartyRest() {
         toast.info(`${member.name} is no longer waiting for that rest.`);
         return;
       }
-      await take([member], rest, spend);
+      await take([member], rest, spend, true);
     });
 
   const cancelCall = (members: readonly PartyMember[]) =>

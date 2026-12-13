@@ -20,8 +20,8 @@ import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
-import { isDeadHero } from "@/composables/party/usePartyRest";
 import { IconMoon, IconSun } from "@/lib/icons";
+import { isDeadHero } from "@/rules/heroHp";
 import type { PartyMember } from "@/types/party.types";
 import PartyHeroChecklist from "./PartyHeroChecklist.vue";
 

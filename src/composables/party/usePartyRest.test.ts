@@ -90,6 +90,38 @@ describe("usePartyRest long rest", () => {
   });
 });
 
+describe("usePartyRest guards", () => {
+  const corpse = () => hero("Bo", { current_hp: 0, death_save_failures: 3 });
+
+  // Bug caught: "Take it now, no dice" or a call reaching a dead hero.
+  it("neither rests nor calls a rest for the dead", async () => {
+    await usePartyRest().restNow([hero("Ash"), corpse()], "short");
+    await usePartyRest().callRest([hero("Cy"), corpse()], "short");
+    expect(restedIds()).toEqual(["Ash"]);
+    expect(calls.update.mock.calls.map(([a]) => (a as { id: string }).id)).toEqual(["Cy"]);
+  });
+
+  // Bug caught: a double press resting everyone twice.
+  it("ignores a second press while the first is still resting", async () => {
+    let finish = () => {};
+    calls.takeRest.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(rested))));
+    const rests = usePartyRest();
+    const first = rests.longRest([hero("Ash")]);
+    await rests.longRest([hero("Ash")]);
+    await vi.waitFor(() => expect(calls.takeRest).toHaveBeenCalled());
+    finish();
+    await first;
+    expect(calls.takeRest).toHaveBeenCalledTimes(1);
+  });
+
+  // Bug caught: the DM's take not asking the server to check the call, so it lands beside the player's.
+  it("takes a called rest only if it is still called", async () => {
+    calls.party = [hero("Ash", { rest_called: "short" })];
+    await usePartyRest().takeFor(hero("Ash", { rest_called: "short" }), "short", { hitDice: {}, healing: 0 });
+    expect(calls.takeRest.mock.calls[0][3]).toEqual({ onlyIfCalled: true });
+  });
+});
+
 describe("usePartyRest calls", () => {
   // Bug caught: a short rest called by running the rest RPC, which the hero's own dice would then grant a second time.
   it("writes rest_called and takes no rest", async () => {

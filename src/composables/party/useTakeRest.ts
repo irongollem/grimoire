@@ -5,6 +5,7 @@ import { useTakeSpellcastingRest, useUpdatePartyMember } from "@/composables/par
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { parseItemsRecharged, type ItemRecharged } from "@/rules/items/itemRules";
 import { withoutCondition } from "@/rules/conditions";
+import { isDeadHero } from "@/rules/heroHp";
 import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
 import { wildShapeRulesFor } from "@/rules/wildshape";
 import { useCampaignStore } from "@/stores/campaign";
@@ -76,14 +77,22 @@ export function useTakeRest(sheet?: () => PartyMember) {
     return { hitDice: {}, healing: isRuleEffectivelyEnabled(rules.data.value, "slow_natural_healing") ? 0 : "full" };
   }
 
-  async function takeRest(member: PartyMember, rest: "short" | "long", spend?: RestSpend): Promise<RestOutcome> {
+  /** `onlyIfCalled`: this rest answers the DM's call, so the server refuses it when the call was already answered or cancelled. */
+  async function takeRest(
+    member: PartyMember,
+    rest: "short" | "long",
+    spend?: RestSpend,
+    { onlyIfCalled = false }: { onlyIfCalled?: boolean } = {},
+  ): Promise<RestOutcome> {
+    // Every rest goes through here, so this is where the dead are refused: a rest would give them hit points and clear the saves.
+    if (isDeadHero(member)) return { status: "rest-refused", error: new Error(`${member.name} is dead. Only Revive brings them back.`) };
     let recharged: ItemRecharged[];
     let used: RestSpend;
     try {
       used = spend ?? (await withoutDice(rest));
       // The rest comes first: it spends the hit dice and refuses what is not there, and the healing they rolled is written only
       // once it has succeeded (a refused die must not still heal).
-      recharged = parseItemsRecharged(await takeSpellcastingRest({ partyMemberId: member.id, rest, hitDice: used.hitDice }));
+      recharged = parseItemsRecharged(await takeSpellcastingRest({ partyMemberId: member.id, rest, hitDice: used.hitDice, onlyIfCalled }));
     } catch (error) {
       return { status: "rest-refused", error };
     }

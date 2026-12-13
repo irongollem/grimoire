@@ -2,7 +2,7 @@
 -- A short rest does not answer a called long rest.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(8);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('14370000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rest-call-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
@@ -34,6 +34,13 @@ select is(pg_temp.called(), null, 'a long rest answers a long call');
 update public.party_members set rest_called = 'short' where id = '14370000-0000-4000-8000-000000000051';
 select public.take_spellcasting_rest('14370000-0000-4000-8000-000000000051', 'long');
 select is(pg_temp.called(), null, 'a long rest answers a short call too');
+
+-- The second of two answers to one call is refused; the sheet's own uncalled rest is not.
+update public.party_members set rest_called = 'short' where id = '14370000-0000-4000-8000-000000000051';
+select public.take_spellcasting_rest('14370000-0000-4000-8000-000000000051', 'short', '{}'::jsonb, true);
+select throws_ok($$ select public.take_spellcasting_rest('14370000-0000-4000-8000-000000000051', 'short', '{}'::jsonb, true) $$,
+  'P0001', 'That rest was already taken or cancelled', 'a second answer to one call is refused');
+select lives_ok($$ select public.take_spellcasting_rest('14370000-0000-4000-8000-000000000051', 'short') $$, 'a rest nobody called is still the hero''s to take');
 
 select throws_ok($$ update public.party_members set rest_called = 'nap' where id = '14370000-0000-4000-8000-000000000051' $$,
   '23514', null, 'only a short or a long rest can be called');

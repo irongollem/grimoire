@@ -68,8 +68,26 @@ describe("useTakeRest", () => {
 
   // Bug caught: a downed hero resting back to full HP and staying Unconscious.
   it("wakes a hero the rest heals from 0", async () => {
-    await seam().takeRest(hero({ current_hp: 0, conditions: [{ name: "Unconscious" }] as never }), "long");
+    const downed = hero({ current_hp: 0, death_save_failures: 1, conditions: [{ name: "Unconscious" }] as never });
+    fake.reset();
+    fake.seed("party_members", [{ ...downed }]);
+    fake.onRpc("take_spellcasting_rest", () => ({ items_recharged: [] }));
+    await seam().takeRest(downed, "long");
     expect(row()).toMatchObject({ current_hp: 30, conditions: [], death_save_failures: 0 });
+  });
+
+  // Bug caught: any rest, the sheet's short one included, wiping three failed saves and raising the dead.
+  it.each(["short", "long"] as const)("refuses a dead hero a %s rest and writes nothing", async (rest) => {
+    const outcome = await seam().takeRest(hero({ current_hp: 0, death_save_failures: 3 }), rest, { hitDice: { c1: 1 }, healing: 5 });
+    expect(outcome.status).toBe("rest-refused");
+    expect(rpcCalls()).toHaveLength(0);
+    expect(fake.calls.filter((c) => c.kind === "table")).toEqual([]);
+  });
+
+  // Bug caught: a rest answering the DM's call running even after somebody else took it.
+  it("asks the server to run only if still called when it answers a call", async () => {
+    await seam().takeRest(hero(), "short", { hitDice: {}, healing: 0 }, { onlyIfCalled: true });
+    expect(JSON.stringify(rpcCalls()[0])).toContain('"p_only_if_called":true');
   });
 
   // Bug caught: a rest without dice healing in full under Slow Natural Healing, or on a short rest.
