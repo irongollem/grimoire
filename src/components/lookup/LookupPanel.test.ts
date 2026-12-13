@@ -8,6 +8,7 @@ import type { SearchGroup } from "@/lib/search/mergeSearchHits";
 
 const push = vi.fn();
 const canAsk = ref(true);
+const canLookUp = ref(true);
 const phone = ref(false);
 const groups = shallowRef<SearchGroup[]>([]);
 const fetching = ref(false);
@@ -18,6 +19,7 @@ const reshuffleInitiative = vi.fn();
 const endSession = vi.fn();
 
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
+vi.mock("@/composables/layout/useCanLookUp", () => ({ useCanLookUp: () => canLookUp }));
 vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => {
   const { computed } = await import("vue");
@@ -44,7 +46,7 @@ vi.mock("@/composables/sessions/useSessionActions", () => ({
   useSessionActions: () => ({ pending: ref(false), startSession: vi.fn(), endSession }),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm }) }));
-vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => ({ reshuffleInitiative }) }));
+vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => ({ reshuffleInitiative, encounterName: "Ambush" }) }));
 vi.mock("@/components/layout/SessionStartDialog.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/lookup/LookupDetail.vue", () => ({
   __esModule: true,
@@ -82,6 +84,7 @@ async function opened(query = "") {
 
 describe("LookupPanel", () => {
   beforeEach(() => {
+    canLookUp.value = true;
     setActivePinia(createPinia());
     canAsk.value = true;
     phone.value = false;
@@ -226,6 +229,8 @@ describe("LookupPanel", () => {
     await rowNamed("Roll initiative").trigger("click");
     await flushPromises();
     expect(confirm).toHaveBeenCalledTimes(1);
+    // Look up asks from any page, so the question has to say which fight it means.
+    expect(confirm).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ title: "Roll initiative again for Ambush?" }));
     expect(reshuffleInitiative).toHaveBeenCalledTimes(calls);
   });
 
@@ -245,5 +250,53 @@ describe("LookupPanel", () => {
     await rowNamed("Holds page").trigger("click");
     expect(push).toHaveBeenCalledWith("/x");
     expect(body().find('[data-testid="lookup-sheet"]').exists()).toBe(false);
+  });
+
+  // Bug caught: Enter on another tab runs a row nobody can see (type "end session", read the chat, press Enter).
+  it("only comes forward on Enter while another tab shows", async () => {
+    actions.value = [{ id: "run:end-session", kind: "action", label: "End session", detail: null, run: "end-session" }];
+    groups.value = [];
+    await opened("end session");
+    useAppUiStore().chatOpen = false;
+    await flushPromises();
+    useAppUiStore().chatOpen = true;
+    await flushPromises();
+    expect(useLookupUiStore().open).toBe(false);
+    await box().trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(endSession).not.toHaveBeenCalled();
+    expect(useLookupUiStore().open).toBe(true);
+  });
+
+  // Bug caught: the words stay after an action, so a second Enter runs the opposite one.
+  it("clears the box when an action runs", async () => {
+    actions.value = [{ id: "run:end-session", kind: "action", label: "End session", detail: null, run: "end-session" }];
+    groups.value = [];
+    await opened("session");
+    await rowNamed("End session").trigger("click");
+    await flushPromises();
+    expect(endSession).toHaveBeenCalledTimes(1);
+    expect(box().element.value).toBe("");
+  });
+
+  // Bug caught: Up from no focus skipping the last row (it landed on the one before it).
+  it("goes to the last row on Up from the box", async () => {
+    pages.value = [
+      { id: "page:/a", kind: "page", label: "Alpha", detail: null, to: "/a" },
+      { id: "page:/b", kind: "page", label: "Beta", detail: null, to: "/b" },
+    ];
+    canAsk.value = false;
+    await opened("al");
+    await box().trigger("keydown", { key: "ArrowUp" });
+    await box().trigger("keydown", { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/b");
+  });
+
+  // Bug caught: a player who reaches the DM layout getting the DM's search box.
+  it("shows a player no box", async () => {
+    canLookUp.value = false;
+    await opened();
+    expect(body().find('[data-testid="lookup-box"]').exists()).toBe(false);
+    expect(body().find('[data-testid="side-dock-tab-lookup"]').exists()).toBe(false);
   });
 });

@@ -7,6 +7,7 @@
     </h1>
 
     <AppButton
+      v-if="canLookUp"
       variant="ghost"
       size="inline"
       icon-size="lg"
@@ -39,6 +40,7 @@ import { useRoute } from "vue-router";
 import { IconSearch } from '@/lib/icons';
 import { useAuthStore } from "@/stores/auth";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
 import AskButton from "@/components/ask/AskButton.vue";
@@ -48,6 +50,7 @@ import SessionControl from "./SessionControl.vue";
 const route = useRoute();
 const auth = useAuthStore();
 const lookup = useLookupUiStore();
+const canLookUp = useCanLookUp();
 const isDm = computed(() => auth.currentRole === "dm");
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? "Grimoire");

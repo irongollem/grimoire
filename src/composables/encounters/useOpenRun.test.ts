@@ -149,7 +149,7 @@ describe("sendLeftBehind", () => {
     setActivePinia(createPinia());
     const store = useEncounterRunStore();
     store.startFight(
-      { encounterId: "enc-old", encounterName: "Old", factions: [], events: [], traps: [] },
+      { encounterId: "enc-old", encounterName: "Old", campaignId: "c1", factions: [], events: [], traps: [] },
       { combatants: [{ instance_id: "ogre", type: "monster", name: "ogre", faction_id: "f", initiative: 10, hp: 20, max_hp: 30, ac: "12", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 0 }], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
     );
     store.adjustHp("ogre", -4);

@@ -60,6 +60,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
 
   const encounterId = ref<string | null>(null);
   const encounterName = ref("");
+  /** Whose fight this is: the store outlives a campaign switch. */
+  const campaignId = ref<string | null>(null);
   const round = ref(1);
   const activeIndex = ref(0); // index into sortedCombatants
   const combatants = ref<RunCombatant[]>([]);
@@ -297,9 +299,10 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   }
 
   /** Attaches a fight the server holds: shows it, and from now on keeps what it confirmed beside what is pending. */
-  function startFight(meta: { encounterId: string; encounterName: string; factions: FactionDef[]; events: EncounterEvent[]; traps: TrapEntry[] }, confirmed: ConfirmedFight) {
+  function startFight(meta: { encounterId: string; encounterName: string; campaignId: string | null; factions: FactionDef[]; events: EncounterEvent[]; traps: TrapEntry[] }, confirmed: ConfirmedFight) {
     encounterId.value = meta.encounterId;
     encounterName.value = meta.encounterName;
+    campaignId.value = meta.campaignId;
     factions.value = meta.factions;
     events.value = meta.events;
     traps.value = meta.traps;
@@ -560,6 +563,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   function reset() {
     encounterId.value = null;
     encounterName.value = "";
+    campaignId.value = null;
     round.value = 0;
     activeIndex.value = 0;
     combatants.value = [];
@@ -673,6 +677,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   return {
     encounterId,
     encounterName,
+    campaignId,
     round,
     activeIndex,
     combatants,

@@ -245,7 +245,9 @@ watch([query, groups], () => {
 function moveFocus(delta: number) {
   const length = rows.value.length;
   if (lookup.subject || length === 0) return;
-  focusedIndex.value = (focusedIndex.value + delta + length) % length;
+  // Up from the box (no row focused) is the last row.
+  const from = focusedIndex.value < 0 && delta < 0 ? 0 : focusedIndex.value;
+  focusedIndex.value = (from + delta + length) % length;
 }
 
 function activate(index: number) {
@@ -278,6 +280,8 @@ function askFamiliar() {
 
 /** Mod+Enter asks; plain Enter takes the focused row, else the first one. It never asks without being aimed at. */
 function onEnter(event: KeyboardEvent) {
+  // Another tab has the dock: the rows are out of sight, so Enter only brings them forward.
+  if (docked && !lookup.open) return lookup.openPanel();
   if ((event.metaKey || event.ctrlKey) && canAsk.value) return askFamiliar();
   if (lookup.subject) return;
   if (focusedIndex.value >= 0) return activate(focusedIndex.value);

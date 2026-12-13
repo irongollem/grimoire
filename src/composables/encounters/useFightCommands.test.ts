@@ -74,7 +74,7 @@ function mountComposable(onLost = vi.fn(), idRef = ref("enc-1")) {
 function attach() {
   const store = useEncounterRunStore();
   store.startFight(
-    { encounterId: "enc-1", encounterName: "Ambush", factions: [], events: [], traps: [] },
+    { encounterId: "enc-1", encounterName: "Ambush", campaignId: "c1", factions: [], events: [], traps: [] },
     { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 5 },
   );
   return store;
@@ -103,7 +103,7 @@ function store2() {
   const store = useEncounterRunStore();
   store.reset();
   store.startFight(
-    { encounterId: "enc-2", encounterName: "Other", factions: [], events: [], traps: [] },
+    { encounterId: "enc-2", encounterName: "Other", campaignId: "c1", factions: [], events: [], traps: [] },
     { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
   );
   store.adjustHp("ogre", -2);

@@ -1,6 +1,7 @@
 // Look up (#1437): app-shell state of the side dock's third tab. It holds no query: what is typed lives in the panel.
 import { defineStore } from "pinia";
-import { ref, shallowRef } from "vue";
+import { ref, shallowRef, watch } from "vue";
+import { useCampaignStore } from "@/stores/campaign";
 import type { LookupSubject } from "@/lib/search/lookupSubject";
 
 export const useLookupUiStore = defineStore("lookup-ui", () => {
@@ -9,6 +10,15 @@ export const useLookupUiStore = defineStore("lookup-ui", () => {
   const focusRequest = ref(0);
   /** The record or condition being read, or null for the search itself. */
   const subject = shallowRef<LookupSubject | null>(null);
+
+  // What was read belongs to the campaign it was found in.
+  const campaign = useCampaignStore();
+  watch(
+    () => campaign.activeCampaignId,
+    () => {
+      subject.value = null;
+    },
+  );
 
   function openPanel() {
     open.value = true;

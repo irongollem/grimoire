@@ -1,6 +1,7 @@
 import { computed, type ComputedRef, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
+import { useAbove } from "@/composables/useBreakpoint";
 import { useSessionActions } from "@/composables/sessions/useSessionActions";
 import { createCommands, matchCommands, matchPages, type LookupCommand } from "@/lib/search/lookupCommands";
 import { useAuthStore } from "@/stores/auth";
@@ -19,7 +20,11 @@ export function useLookupCommands(query: Ref<string>): {
   const { items } = useVisibleNav();
   const { isRunning } = useSessionActions();
 
-  const reachable = computed(() => items.value.filter((item) => !item.requiresCampaign || !!campaign.activeCampaignId));
+  // Width is the nav's own call: what the phone's menu leaves out (`desktopOnly`), Look up leaves out too.
+  const wideEnough = useAbove("md");
+  const reachable = computed(() =>
+    items.value.filter((item) => (!item.requiresCampaign || !!campaign.activeCampaignId) && (!item.desktopOnly || wideEnough.value)),
+  );
 
   /** A route of its own: `/x/new` also matches `/x/:id`, which would open a record called "new". */
   const hasRoute = (path: string) => router.resolve(path).matched.at(-1)?.path === path;
@@ -38,7 +43,8 @@ export function useLookupCommands(query: Ref<string>): {
     if (campaign.activeCampaignId) {
       list.push(isRunning.value ? command("end-session", "End session") : command("start-session", "Start session"));
     }
-    if (run.started) list.push(command("reroll-initiative", "Roll initiative"));
+    // The run outlives a campaign switch, so it has to be this campaign's fight.
+    if (run.started && run.campaignId === campaign.activeCampaignId) list.push(command("reroll-initiative", "Roll initiative"));
     return list;
   });
 

@@ -5,10 +5,12 @@ import { NAV_ITEMS, type NavItem } from "@/lib/nav";
 
 const auth = reactive({ isDM: true });
 const campaign = reactive<{ activeCampaignId: string | null }>({ activeCampaignId: "c1" });
-const fight = reactive({ started: false });
+const fight = reactive({ started: false, campaignId: "c1" });
+const wide = ref(true);
 const isRunning = ref(false);
 const navItems = ref<NavItem[]>([]);
 
+vi.mock("@/composables/useBreakpoint", () => ({ useAbove: () => wide }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => fight }));
@@ -32,6 +34,8 @@ describe("useLookupCommands", () => {
     auth.isDM = true;
     campaign.activeCampaignId = "c1";
     fight.started = false;
+    fight.campaignId = "c1";
+    wide.value = true;
     isRunning.value = false;
     navItems.value = NAV_ITEMS;
   });
@@ -76,5 +80,23 @@ describe("useLookupCommands", () => {
   // Bug caught: the route check refusing real /new routes, so no create action ever shows.
   it("finds the create routes in the router", () => {
     expect(actionsFor("new npc")).toEqual(["New NPC"]);
+  });
+
+  // Bug caught: the run outlives a campaign switch, so campaign B's Look up rolls campaign A's fight again.
+  it("offers no initiative for another campaign's fight", () => {
+    fight.started = true;
+    fight.campaignId = "other";
+    expect(actionsFor("initiative")).toEqual([]);
+  });
+
+  // Bug caught: a phone offered the pages (and their New) that its own navigation leaves out.
+  it("leaves desktop-only pages out on a phone", () => {
+    const offered = () => {
+      query.value = "cartographer";
+      return [...useLookupCommands(query).pages.value, ...useLookupCommands(query).actions.value].map((row) => row.label);
+    };
+    expect(offered()).toContain("Cartographer");
+    wide.value = false;
+    expect(offered()).toEqual([]);
   });
 });

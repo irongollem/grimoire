@@ -15,7 +15,7 @@
         <div class="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
           <div class="flex min-w-0 flex-1 items-center gap-1" role="tablist" aria-label="Right-hand dock">
             <AppButton
-              v-if="!contained"
+              v-if="!contained && canLookUp"
               role="tab"
               variant="ghost"
               size="sm"
@@ -78,6 +78,7 @@ import { computed, onScopeDispose, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useAbove } from "@/composables/useBreakpoint";
 import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { railTransition } from "@/lib/motion";
 import { IconClose } from "@/lib/icons";
@@ -93,6 +94,7 @@ const appUi = useAppUiStore();
 const ask = useAskUiStore();
 const lookup = useLookupUiStore();
 const canAsk = useCanAsk();
+const canLookUp = useCanLookUp();
 const isDesktop = useAbove("md");
 const roomToPush = useMediaQuery("(min-width: 110rem)");
 

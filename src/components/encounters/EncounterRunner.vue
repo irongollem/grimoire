@@ -173,7 +173,7 @@ import { useRouter, useRoute } from "vue-router";
 import RunnerTopBar from "./RunnerTopBar.vue";
 import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 import { useRunnerPanelFollow } from "@/composables/encounters/useRunnerPanelFollow";
-import { REROLL_INITIATIVE_CONFIRM } from "@/lib/encounters/rerollInitiativeConfirm";
+import { rerollInitiativeConfirm } from "@/lib/encounters/rerollInitiativeConfirm";
 import { failureLine } from "@/lib/encounters/fightWire";
 import { useEncounter } from "@/composables/encounters/useEncounters";
 import { useCombatExploration } from "@/composables/encounters/useCombatExploration";
@@ -547,7 +547,8 @@ onUnmounted(() => {
 
 /** The server rolls for everyone (`reshuffle_initiative`): no dice prompts, and a typed number is replaced like any other. */
 async function handleRerollInitiative() {
-  const sure = await confirm(REROLL_INITIATIVE_CONFIRM.message, REROLL_INITIATIVE_CONFIRM.options);
+  const ask = rerollInitiativeConfirm();
+  const sure = await confirm(ask.message, ask.options);
   if (sure) store.reshuffleInitiative();
 }
 

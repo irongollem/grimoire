@@ -24,7 +24,7 @@ The sidebar, always visible on a wide pointer-driven window, has, top to bottom:
 1. **Grimoire** logo (click to go to the Dashboard) and the dice roller.
 2. The **session rail** (DM only): shows and controls the campaign session.
 3. The **campaign switcher**: see below.
-4. **Global search**, with the Familiar button beside it: see below and [Ask your Familiar](#ask-your-familiar).
+4. **Look up…**, with the Familiar button beside it: see below and [Ask your Familiar](#ask-your-familiar).
 5. The three nav groups (Campaign / Compendium / Publish): see [Welcome to Grimoire](#welcome-to-grimoire).
 6. Your account menu, at the bottom: click your name to open it.
 

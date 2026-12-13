@@ -45,7 +45,7 @@
             record
             :placeholder="placeholderUrl('monster')"
             class="rounded-lg overflow-hidden aspect-2/3"
-              :class="reader ? '' : 'max-h-112 lg:max-h-none'"
+            :class="reader ? '' : 'max-h-112 lg:max-h-none'"
             ai-badge="right"
           />
         </div>

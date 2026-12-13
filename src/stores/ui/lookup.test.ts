@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick, reactive } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { useLookupUiStore } from "./lookup";
+
+const campaign = reactive({ activeCampaignId: "c1" });
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 
 describe("useLookupUiStore", () => {
   beforeEach(() => setActivePinia(createPinia()));
@@ -19,5 +23,17 @@ describe("useLookupUiStore", () => {
     lookup.show({ kind: "condition", name: "Prone" });
     expect([lookup.open, lookup.focusRequest]).toEqual([true, 0]);
     expect(lookup.subject).toEqual({ kind: "condition", name: "Prone" });
+  });
+});
+
+describe("useLookupUiStore across campaigns", () => {
+  // Bug caught: the record read in one campaign still showing after switching to another.
+  it("drops what was being read when the campaign changes", async () => {
+    setActivePinia(createPinia());
+    const lookup = useLookupUiStore();
+    lookup.show({ kind: "npc", id: "n1" });
+    campaign.activeCampaignId = "c2";
+    await nextTick();
+    expect(lookup.subject).toBeNull();
   });
 });

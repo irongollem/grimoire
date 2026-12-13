@@ -182,6 +182,7 @@ export function useOpenRun(encounterId: Readonly<Ref<string>> | ComputedRef<stri
       {
         encounterId: enc.id,
         encounterName: enc.name,
+        campaignId: enc.campaign_id,
         factions: enc.factions.length ? enc.factions : [...DEFAULT_FACTIONS],
         events: enc.events ?? [],
         traps,

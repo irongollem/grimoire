@@ -32,7 +32,7 @@
 
     <!-- Look up (#1437) -->
     <div class="flex items-center gap-1.5 px-3 py-2 border-b border-border">
-      <AppButton variant="subtle" size="sm" class="min-w-0 flex-1 justify-start" :icon="IconSearch" data-testid="sidebar-lookup" @click="lookup.openPanel()">
+      <AppButton v-if="canLookUp" variant="subtle" size="sm" class="min-w-0 flex-1 justify-start" :icon="IconSearch" data-testid="sidebar-lookup" @click="lookup.openPanel()">
         <span class="flex-1 truncate text-left">Look up…</span>
         <KeyCap>{{ lookupCombo }}</KeyCap>
       </AppButton>
@@ -226,6 +226,7 @@ import KeyCap from "@/components/common/controls/KeyCap.vue";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { formatCombo, isMacPlatform } from "@/lib/hotkeys";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { cn } from "@/lib/utils";
 import AccountMenuItem from "./AccountMenuItem.vue";
 import NavItem from "./NavItem.vue";
@@ -266,6 +267,7 @@ onClickOutside(userMenuRef, (e) => {
 
 const { groups: visibleNavGroups } = useVisibleNav();
 const lookup = useLookupUiStore();
+const canLookUp = useCanLookUp();
 const lookupCombo = formatCombo("mod+k", isMacPlatform());
 const { mutateAsync: updateMember } = useUpdateCampaignMember();
 

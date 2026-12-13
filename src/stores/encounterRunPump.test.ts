@@ -35,7 +35,7 @@ function answer(hp: number, version: number): FightAnswer {
 
 function start(store: ReturnType<typeof useEncounterRunStore>, id: string) {
   store.startFight(
-    { encounterId: id, encounterName: id, factions: [], events: [], traps: [] },
+    { encounterId: id, encounterName: id, campaignId: "c1", factions: [], events: [], traps: [] },
     { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
   );
 }

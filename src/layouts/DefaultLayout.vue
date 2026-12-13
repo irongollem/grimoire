@@ -126,6 +126,7 @@ import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
 import LookupPanel from "@/components/lookup/LookupPanel.vue";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useHotkeys } from "@/composables/useHotkeys";
 import AiGenerationBadge from "@/components/common/ai/AiGenerationBadge.vue";
@@ -208,9 +209,10 @@ useHotkeys(
 );
 // Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
 const lookup = useLookupUiStore();
+const canLookUp = useCanLookUp();
 useHotkeys(
   [{ combo: "mod+k", description: "Look up anything", allowInTextEntry: true, handler: () => lookup.openPanel() }],
-  { layer: "global" },
+  { layer: "global", enabled: canLookUp },
 );
 // Fills the campaign's search index behind the DM's back, once per session.
 useBackgroundIndexing(isDm);
