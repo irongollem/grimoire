@@ -8,7 +8,7 @@
         size="sm"
         :icon="IconMinus"
         :aria-label="`Damage ${member.name}`"
-        @click="damage"
+        @click="damage(1)"
       />
       <AppInput
         v-model.number="amount"
@@ -29,7 +29,7 @@
         size="sm"
         :icon="IconAdd"
         :aria-label="`Heal ${member.name}`"
-        @click="heal"
+        @click="heal(1)"
       />
       <AppButton
         variant="tinted"
@@ -53,8 +53,8 @@
         :block="false"
         class="w-16"
       />
-      <AppButton variant="tinted" size="sm" label="Damage" tone="danger" emphasis="soft" @click="damage" />
-      <AppButton variant="tinted" size="sm" label="Heal" tone="success" emphasis="soft" @click="heal" />
+      <AppButton variant="tinted" size="sm" label="Damage" tone="danger" emphasis="soft" @click="damage()" />
+      <AppButton variant="tinted" size="sm" label="Heal" tone="success" emphasis="soft" @click="heal()" />
       <AppButton variant="tinted" size="sm" label="+Temp" tone="info" emphasis="soft" @click="addTemp" />
     </template>
     <!-- Damage to someone at 0 HP is a death save failure, two from a critical hit. -->

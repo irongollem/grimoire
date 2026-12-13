@@ -55,7 +55,7 @@ const control = useBelow("md");
 const controlSize = computed(() => (control.value ? "md" : "sm"));
 const toast = useToast();
 const { mutateAsync: updateMember } = useUpdatePartyMember();
-const { rollConcentrationSave, endConcentration } = useConcentration();
+const { concentrationAfterDamage } = useConcentration();
 
 const hpInput = ref<number | null>(null);
 
@@ -119,15 +119,7 @@ async function applyDamage() {
   const message = describeDamageOutcome(member.name, dmg, out.outcome);
   if (message) toast.info(message);
 
-  if (member.concentration) {
-    if (out.current_hp === 0) {
-      await endConcentration(member, { reason: "dropped to 0 HP" });
-    } else {
-      // Damage soaked by temp HP is still damage taken, so it still forces the
-      // save (SAC ruling) — and concentration survives Wild Shape.
-      await rollConcentrationSave(member, dmg);
-    }
-  }
+  await concentrationAfterDamage(member, dmg, out.current_hp);
 }
 async function applyHeal() {
   const val = await takeWritableAmount();

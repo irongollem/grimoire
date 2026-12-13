@@ -15,6 +15,10 @@
   <div v-else class="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
     <!-- Until the fights under way are read, one looks idle, so nothing is said or offered. -->
     <SkeletonBlock v-if="!runningLoaded || isLoading" class="h-9 w-full" />
+    <template v-else-if="isError && !options.length">
+      <span class="text-body text-destructive">Encounters could not be loaded.</span>
+      <AppButton label="Try again" size="sm" variant="destructive" @click="refetch()" />
+    </template>
     <template v-else>
       <IconLive class="h-4 w-4 text-muted-foreground shrink-0" />
       <span class="text-heading-sm font-semibold text-foreground">No fight running</span>
@@ -52,7 +56,7 @@ import { IconLive } from "@/lib/icons";
 import { lockedEncounterIds } from "@/lib/encounters/lockedEncounters";
 
 const { anyRunning, firstRunning, isEncounterUnderway, runningLoaded } = useRunningEncounters();
-const { data: encounters, isLoading } = useEncounters();
+const { data: encounters, isLoading, isError, refetch } = useEncounters();
 const { quota } = useQuota("encounters");
 
 const options = computed(() => {

@@ -1,5 +1,6 @@
 import { atTheirMaximum } from "@/rules/hpMax";
 import type { LookupReaderKind } from "@/lib/search/lookupSubject";
+import type { PartyMember } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { RunningEncounterState, RunCombatant } from "@/types/encounter.types";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
@@ -17,6 +18,10 @@ import { nextTurnIndex } from "@/rules/turnOrder";
  * would make "downed" mean two different things on the same card.
  */
 export type CombatantHpState = "healthy" | "bloodied" | "downed";
+
+type HeroSheet = Pick<PartyMember, "id" | "current_hp"> & {
+  wildshape_state?: Pick<NonNullable<PartyMember["wildshape_state"]>, "beast_hp" | "beast_max_hp"> | null;
+};
 
 export interface InitiativeMiniRow {
   instanceId: string;
@@ -73,12 +78,27 @@ function deriveHpState(hp: number, maxHp: number): CombatantHpState {
  * disagreeing with the runner about whose turn it visibly is, which is worse
  * than not showing a mini-tracker at all.
  */
-export function deriveInitiativeMiniState(state: RunningEncounterState | null, ruleset: RulesetKey): InitiativeMiniState | null {
+export function deriveInitiativeMiniState(
+  state: RunningEncounterState | null,
+  ruleset: RulesetKey,
+  sheets: readonly HeroSheet[] = [],
+): InitiativeMiniState | null {
   if (!state || !state.is_running) return null;
   const live = state.combatants_live;
   if (!live || live.length === 0) return null;
-  // Hit points are read against each maximum with its own conditions on it (2014 Exhaustion 4 halves it).
-  const combatants = atTheirMaximum(live, ruleset);
+  // A hero's hit points are the sheet's, as in the runner: a change made while the runner is closed never reaches the fight's copy.
+  const sheetOf = new Map(sheets.map((s) => [s.id, s]));
+  const heroSheet = (c: RunCombatant) => (c.type === "player" ? sheetOf.get(c.party_member_id ?? "") : undefined);
+  const current = live.map((c) => {
+    const sheet = heroSheet(c);
+    return sheet ? { ...c, hp: sheet.current_hp } : c;
+  });
+  // Hit points are read against each maximum with its own conditions on it (2014 Exhaustion 4 halves it); a beast
+  // form has its own pool.
+  const combatants = atTheirMaximum(current, ruleset).map((c) => {
+    const form = c.type === "player" ? heroSheet(c)?.wildshape_state : c.wildshape;
+    return form?.beast_hp != null ? { ...c, hp: form.beast_hp, max_hp: form.beast_max_hp ?? c.max_hp } : c;
+  });
 
   const sorted = sortCombatantsByInitiative(combatants);
 

@@ -207,3 +207,19 @@ describe("deriveInitiativeMiniState", () => {
     expect(deriveInitiativeMiniState(s, "2014")?.rows[0]?.subject).toEqual(subject);
   });
 });
+
+describe("deriveInitiativeMiniState and the character sheets", () => {
+  const combatants_live = [c({ instance_id: "p", type: "player", party_member_id: "m1", hp: 10, max_hp: 10 })];
+
+  it("shows a hero's hit points as their sheet has them, not the fight's older copy", () => {
+    const sheet = { id: "m1", current_hp: 4, wildshape_state: null };
+    const rows = deriveInitiativeMiniState(state({ combatants_live }), "2014", [sheet])!.rows;
+    expect(rows[0]).toMatchObject({ hp: 4, maxHp: 10, hpState: "bloodied" });
+  });
+
+  it("shows the beast's pool for a wild-shaped hero", () => {
+    const sheet = { id: "m1", current_hp: 4, wildshape_state: { monster_id: "w", beast_name: "Wolf", beast_hp: 9, beast_max_hp: 11 } };
+    const rows = deriveInitiativeMiniState(state({ combatants_live }), "2014", [sheet])!.rows;
+    expect(rows[0]).toMatchObject({ hp: 9, maxHp: 11 });
+  });
+});

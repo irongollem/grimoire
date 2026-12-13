@@ -27,12 +27,12 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { useHeroHp } from "@/composables/party/useHeroHp";
+import { useHeroHpShown } from "@/composables/party/useHeroHp";
 import type { PartyMember } from "@/types/party.types";
 
 const { member, density = "card" } = defineProps<{ member: PartyMember; density?: "card" | "compact" }>();
 
-const { displayHp, displayMaxHp, maxTip } = useHeroHp(() => member);
+const { displayHp, displayMaxHp, maxTip } = useHeroHpShown(() => member);
 
 /** Red at a quarter or below, amber to half, green above: one answer for the number and its bar. */
 function hpTone(current: number, max: number): { text: string; bar: string } {

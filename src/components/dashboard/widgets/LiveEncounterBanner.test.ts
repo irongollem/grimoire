@@ -13,6 +13,8 @@ const h = await vi.hoisted(async () => {
     running: vueRef<{ encounter_id: string; current_round: number } | null>(null),
     underway: new Set<string>(),
     runningLoaded: vueRef(true),
+    failed: vueRef(false),
+    retry: vi.fn(),
     quota: vueRef<{ unlimited: boolean; current: number; limit: number } | null>(null),
     encounters: shallowRef<{ id: string; name: string; created_at: string; is_finished: boolean }[]>([]),
   };
@@ -20,7 +22,7 @@ const h = await vi.hoisted(async () => {
 
 vi.mock("@/composables/encounters/useEncounters", async () => {
   const { ref: vueRef } = await import("vue");
-  return { useEncounters: () => ({ data: h.encounters, isLoading: vueRef(false) }) };
+  return { useEncounters: () => ({ data: h.encounters, isLoading: vueRef(false), isError: h.failed, refetch: h.retry }) };
 });
 vi.mock("@/composables/encounters/useEncounterLive", async () => {
   const { computed } = await import("vue");
@@ -45,6 +47,8 @@ beforeEach(() => {
   h.running.value = null;
   h.underway = new Set();
   h.runningLoaded.value = true;
+  h.failed.value = false;
+  h.retry.mockReset();
   h.quota.value = null;
   h.encounters.value = [encounter("ambush", "01"), encounter("done", "02", true), encounter("bandits", "03")];
 });
@@ -125,5 +129,17 @@ describe("LiveEncounterBanner with a fight running", () => {
     expect(wrapper.find("a").attributes("href")).toBe("/encounters/ambush/run");
     expect(wrapper.text()).toContain("Round 3");
     expect(wrapper.findComponent(EntityCombobox).exists()).toBe(false);
+  });
+});
+
+describe("LiveEncounterBanner when the encounters could not be read (#1437)", () => {
+  it("says so and offers a retry, not an invitation to build a first encounter", async () => {
+    h.failed.value = true;
+    h.encounters.value = [];
+    const wrapper = await mountBanner();
+    expect(wrapper.text()).not.toContain("No fight running");
+    expect(wrapper.text()).not.toContain("Build an encounter");
+    await wrapper.findAll("button").find((b) => b.text() === "Try again")!.trigger("click");
+    expect(h.retry).toHaveBeenCalled();
   });
 });

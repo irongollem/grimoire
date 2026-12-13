@@ -30,7 +30,7 @@ Note: the tracker sorts by rolled initiative once **every** member has one recor
 The Party page has two layouts, switched with the **List view** / **Grid view** buttons at the top right:
 
 - **Cards** show everything about a hero. This is what you get while preparing.
-- **Compact rows** show one line per hero, so the whole party fits on screen: hit points, **−** (damage), **+** (heal), **Temp**, AC, passive Perception (**PP**) and conditions. A hero at 0 HP shows their death saves under the row. This is what you get while a session runs.
+- **Compact rows** show one line per hero, so the whole party fits on screen: hit points, **−** (damage), **+** (heal), **Temp**, AC, passive Perception (**PP**) and conditions. **−** and **+** change one point, or the amount you typed. A hero at 0 HP shows their death saves under the row. This is what you get while a session runs.
 
 Each choice is remembered on its own: changing the layout during a session leaves your preparation layout as it was. Companions, the shared journal, inspiration and location are shown on the cards.
 
@@ -40,7 +40,7 @@ Hit points are measured against the maximum the rules give: the hit dice number 
 
 On each character's card:
 
-1. Enter an amount in the numeric field and click **Damage** or **Heal** to adjust current HP (damage draws from temporary HP first). **Heal** also clears recorded death saves.
+1. Enter an amount in the numeric field and click **Damage** or **Heal** to adjust current HP (damage draws from temporary HP first, and asks a concentrating hero for a Constitution save; at 0 HP concentration ends). **Heal** also clears recorded death saves.
 2. Click **+Temp** to grant temporary HP: it takes whichever is higher, the existing amount or the new one, rather than stacking them.
 3. When a character drops to 0 HP, three success pips and three failure pips appear: click them to record death saves. Three successes shows **Stable**. Three failures shows **Dead** with two buttons: **Revive**, and **Mark as fallen…**, which opens the Hall of the Fallen dialog. Nobody is marked fallen on their own: see [Hall of the Fallen](#hall-of-the-fallen). A **Critical hit** checkbox appears beside the HP controls while a character is at 0 HP, so a hit that counts double adds two failures.
 4. Click **Condition** to open the list of conditions not already applied, and add one. Under the heading **Spell effects**, the list also offers **Mage Armor**: put it on a character and their Armor Class becomes 13 plus Dexterity while they wear no armor (a shield is fine), and the Armor Class breakdown says so. Taking the chip off ends it. Pick **Cursed…** from the bottom of that list to name a custom curse and add it as its own chip.

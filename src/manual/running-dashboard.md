@@ -56,7 +56,7 @@ Click **Reset to default** (next to the widget picker, while customizing). Your 
 
 ## Using the board at the table
 
-- **Party:** change a hero's hit points on their card: type an amount, then press **−** (damage), **+** (heal) or **Temp** (temporary hit points). Damage follows the usual rules (temporary hit points first, a failed death save at 0), and a wild-shaped hero shows and loses the beast's hit points. Add, remove or step conditions and curses on the same card.
+- **Party:** change a hero's hit points on their card: press **−** (damage) or **+** (heal) for one point, or type an amount first to apply all of it; **Temp** grants the typed amount as temporary hit points. Damaging a concentrating hero asks for their Constitution save. Damage follows the usual rules (temporary hit points first, a failed death save at 0), and a wild-shaped hero shows and loses the beast's hit points. Add, remove or step conditions and curses on the same card.
 - **Live encounter:** while a fight runs, it takes you back to it. With no fight running it lets you pick an encounter and press **Start fight** (**Resume** for one already under way).
 - **Names:** the name of a hero, monster, NPC or item in a widget opens a peek in Look up, so you stay on the board. Other names link to their page.
 

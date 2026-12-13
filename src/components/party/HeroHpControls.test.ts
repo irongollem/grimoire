@@ -7,8 +7,11 @@ import type { PartyMember } from "@/types/party.types";
 
 const update = vi.hoisted(() => vi.fn());
 const grantsState = vi.hoisted(() => ({ ready: true }));
+const told = vi.hoisted(() => vi.fn());
+const afterDamage = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ concentrationAfterDamage: afterDamage }) }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: update }) }));
-vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: told, success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => ({ ...(await orig<object>()), useCampaignGrants: () => ({ ready: { get value() { return grantsState.ready; } }, grantedFor: () => [], settled: () => Promise.resolve() }) }));
 vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: { value: true } }) }));
 
@@ -53,6 +56,8 @@ beforeEach(() => {
   setActivePinia(createPinia());
   useCampaignStore().activeCampaignId = "c1";
   update.mockReset();
+  told.mockReset();
+  afterDamage.mockReset();
   update.mockResolvedValue(undefined);
   grantsState.ready = true;
 });
@@ -67,7 +72,7 @@ describe("HeroHpControls", () => {
   it("clears the amount box after a damage, so the next click does not repeat it", async () => {
     const w = mountControls(hero());
     await press(w, 2, "Damage");
-    expect((w.find("input[type=number]").element as HTMLInputElement).value).toBe("0");
+    expect((w.find("input[type=number]").element as HTMLInputElement).value).toBe("");
   });
 
   it("writes nothing for a zero or negative amount", async () => {
@@ -86,6 +91,7 @@ describe("HeroHpControls", () => {
   it("refuses to heal the dead without writing", async () => {
     await press(mountControls(hero({ current_hp: 0, death_save_failures: 3 })), 6, "Heal");
     expect(update).not.toHaveBeenCalled();
+    expect(told).toHaveBeenCalledWith(expect.stringContaining("Mira is dead"));
   });
 
   it.each([
@@ -120,8 +126,10 @@ describe("HeroHpControls", () => {
     [{ current_hp: 0, death_save_failures: 1 }, true],
     [{ current_hp: 0, death_save_failures: 3 }, false],
     [{ current_hp: 5 }, false],
+    // A beast form is hit on the beast's pool, so there is no dying body to crit.
+    [{ current_hp: 0, wildshape_state: { monster_id: "wolf", beast_name: "Wolf", beast_hp: 11, beast_max_hp: 11 } }, false],
   ])("offers the critical hit only to the dying: %o", (state, offered) => {
-    expect(mountControls(hero(state), "compact").find("input[type=checkbox]").exists()).toBe(offered);
+    expect(mountControls(hero(state as Partial<PartyMember>), "compact").find("input[type=checkbox]").exists()).toBe(offered);
   });
 
   // Bug: the icon buttons are wired the wrong way round, so plus takes hit points away.
@@ -138,5 +146,60 @@ describe("HeroHpControls", () => {
     grantsState.ready = false;
     await press(mountControls(hero()), 3, label);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  const WOLF = { monster_id: "wolf", beast_name: "Wolf", beast_hp: 11, beast_max_hp: 11 } as PartyMember["wildshape_state"];
+  const DOWN = { name: "Unconscious" } as PartyMember["conditions"][number];
+
+  async function click(w: Controls, label: string) {
+    await w.find(`button[aria-label="${label}"]`).trigger("click");
+    await flushPromises();
+  }
+
+  it.each([
+    ["Damage Mira", 4],
+    ["Heal Mira", 6],
+  ])("compact %s with nothing typed steps one point", async (label, hp) => {
+    await click(mountControls(hero(), "compact"), label);
+    expect(written().current_hp).toBe(hp);
+  });
+
+  it("compact damage with a typed zero writes nothing", async () => {
+    await press(mountControls(hero(), "compact"), 0, "Damage Mira");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("damage puts the concentration rule to the hit and the hit points it left", async () => {
+    const member = hero({ concentration: { spellName: "Bless" } as PartyMember["concentration"] });
+    await press(mountControls(member), 4, "Damage");
+    expect(afterDamage).toHaveBeenCalledWith(member, 4, 1);
+  });
+
+  it("a beast form damaged past its pool reverts", async () => {
+    await press(mountControls(hero({ wildshape_state: WOLF })), 12, "Damage");
+    expect(written().wildshape_state).toBeNull();
+  });
+
+  it("healing a beast form writes the beast's pool and leaves the druid's own hit points", async () => {
+    await press(mountControls(hero({ wildshape_state: { ...WOLF!, beast_hp: 2 } })), 5, "Heal");
+    expect(written()).toEqual({ wildshape_state: expect.objectContaining({ beast_hp: 7 }) });
+  });
+
+  it("healing from 0 clears the death saves and Unconscious", async () => {
+    await press(mountControls(hero({ current_hp: 0, death_save_failures: 2, death_save_successes: 1, conditions: [DOWN] })), 3, "Heal");
+    expect(written()).toMatchObject({ current_hp: 3, death_save_failures: 0, death_save_successes: 0, conditions: [] });
+  });
+
+  it("damage that drops a hero writes Unconscious", async () => {
+    await press(mountControls(hero()), 5, "Damage");
+    expect(written().conditions).toEqual([expect.objectContaining({ name: "Unconscious" })]);
+  });
+
+  it("a critical ticked before the hero changed into a beast form does not count", async () => {
+    const w = mountControls(hero({ current_hp: 0 }), "compact");
+    await w.find("input[type=checkbox]").setValue(true);
+    await w.setProps({ member: hero({ current_hp: 0, wildshape_state: { ...WOLF!, beast_hp: null, beast_max_hp: null } as unknown as PartyMember["wildshape_state"] }) });
+    await press(w, 3, "Damage Mira");
+    expect(written().death_save_failures).toBe(1);
   });
 });

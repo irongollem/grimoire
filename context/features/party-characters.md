@@ -24,7 +24,7 @@ The Party Tracker is the DM's primary combat dashboard. It lists every party mem
 
 `PartyView` keeps two remembered choices (`useListLayout("party", "grid")` for prep, `useListLayout("party-session", "rows")` while `sessionRunning`), so starting a session never overwrites the prep choice.
 
-Hit points are shared by both layouts and meant for reuse: `useHeroHp(member)` (the dying rules, wild-shape beast pool, refusal while the maximum is unknown), `HeroHpReadout` and `HeroHpControls` (`member`, `density: "card" | "compact"`; key them by member, the typed amount is theirs).
+Hit points are shared by both layouts and meant for reuse: `useHeroHp(member)` (the dying rules, wild-shape beast pool, refusal while the maximum is unknown), `HeroHpReadout` and `HeroHpControls` (`member`, `density: "card" | "compact"`; key them by member, the typed amount is theirs). Damage puts `concentrationAfterDamage` (`useConcentration`, the sheet's own rule) to a concentrating hero; in the compact form − and + with nothing typed step one point. A readout alone takes `useHeroHpShown`.
 
 ### Experience Points (XP levelling)
 
