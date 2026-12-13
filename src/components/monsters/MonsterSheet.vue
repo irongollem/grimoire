@@ -22,7 +22,7 @@
     <!-- Top: portrait | stat block | lore (two tracks in low art) -->
     <div
       class="grid grid-cols-1 gap-6"
-      :class="lowArt ? 'lg:grid-cols-2' : 'lg:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)]'"
+      :class="reader ? '' : lowArt ? 'lg:grid-cols-2' : 'lg:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)]'"
     >
       <!-- Left: portrait, in its own 2:3 shape at every width (#1193).
            It used to be a 12.5rem column stretched to the stat block's height,
@@ -42,7 +42,8 @@
           :render-width="600"
           record
           :placeholder="placeholderUrl('monster')"
-          class="w-full rounded-lg overflow-hidden aspect-2/3 max-h-112 lg:max-h-none"
+          class="rounded-lg overflow-hidden aspect-2/3"
+          :class="reader ? 'w-32' : 'w-full max-h-112 lg:max-h-none'"
           ai-badge="right"
         />
         <TagChips :tags="monster.tags" />
@@ -91,7 +92,7 @@
          boxes so a vampire's six traits do not leave a hole beside two
          reactions; `break-inside-avoid` on each box keeps it whole, and the
          columns fill top to bottom, so reading order stays the book's. -->
-    <div class="columns-1 lg:columns-2 gap-4 *:mb-4 -mb-4">
+    <div class="columns-1 gap-4 *:mb-4 -mb-4" :class="{ 'lg:columns-2': !reader }">
       <TraitList title="Special Abilities" :traits="monster.stat_block.special_abilities" />
       <SpellcastingList :spellcasting="(monster.stat_block as MonsterStatBlock).spellcasting" />
       <TraitList title="Actions" :traits="monster.stat_block.actions" />
@@ -112,7 +113,7 @@
     </div>
 
     <!-- Featured in encounters -->
-    <div v-if="featuredIn.length" class="flex flex-col gap-2">
+    <div v-if="!reader && featuredIn.length" class="flex flex-col gap-2">
       <h3 class="text-label-lg font-bold text-muted-foreground uppercase">
         Featured In
       </h3>
@@ -129,7 +130,7 @@
     </div>
 
     <!-- Loot tables -->
-    <div v-if="lootTables.length" class="flex flex-col gap-2">
+    <div v-if="!reader && lootTables.length" class="flex flex-col gap-2">
       <h3 class="text-label-lg font-bold text-muted-foreground uppercase">
         Loot Tables
       </h3>
@@ -172,7 +173,11 @@ import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import type { Monster, MonsterStatBlock } from "@/types/monster.types";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
-const props = defineProps<{ monster: Monster }>();
+const props = defineProps<{
+  monster: Monster;
+  /** The one-column reading of a narrow panel (the Look up tab, #1437): no cross-references. */
+  reader?: boolean;
+}>();
 /** The bestiary's word on a mount or a draught animal (#1222): "Can be ridden, pulls a load, at home on snow". */
 const onTheRoad = computed(() => creatureOnTheRoad(props.monster));
 

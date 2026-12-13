@@ -32,17 +32,7 @@
 
     <!-- Combat tab -->
     <div v-else-if="activeTab === 'combat'" class="space-y-4">
-      <template v-if="npc.stat_block">
-        <StatBlockPanel :sb="npc.stat_block" :name="npc.name" />
-        <TraitList title="Special Abilities" :traits="npc.stat_block.special_abilities" />
-        <SpellcastingList :spellcasting="npc.stat_block.spellcasting" />
-        <TraitList title="Actions" :traits="npc.stat_block.actions" />
-        <TraitList title="Bonus Actions" :traits="npc.stat_block.bonus_actions" />
-        <TraitList title="Reactions" :traits="npc.stat_block.reactions" />
-        <TraitList title="Legendary Actions" :traits="npc.stat_block.legendary_actions" />
-        <TraitList title="Lair Actions" :traits="npc.stat_block.lair_actions" />
-        <TraitList title="How it fights"><StatBlockTacticsSummary :sb="npc.stat_block" :creature-type="null" /></TraitList>
-      </template>
+      <NpcStatBlockSections v-if="npc.stat_block" :stat-block="npc.stat_block" :name="npc.name" />
       <p v-else class="text-body text-muted-foreground italic">No stat block defined for this NPC.</p>
     </div>
 
@@ -57,12 +47,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, ref } from "vue";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import NpcLoreSections from "@/components/npcs/NpcLoreSections.vue";
 import TabBar from "@/components/common/controls/TabBar.vue";
-import TraitList from "@/components/common/statblock/TraitList.vue";
-import SpellcastingList from "@/components/common/statblock/SpellcastingList.vue";
+import NpcStatBlockSections from "@/components/npcs/NpcStatBlockSections.vue";
 import NpcInventorySection from "@/components/npcs/NpcInventorySection.vue";
 import NpcMemoryTab from "@/components/npcs/NpcMemoryTab.vue";
 import NpcPartyTab from "@/components/npcs/NpcPartyTab.vue";
@@ -72,11 +61,6 @@ import NpcVoiceCoach from "@/components/npcs/NpcVoiceCoach.vue";
 import EntityBacklinks from "@/components/common/entity/EntityBacklinks.vue";
 import { getNpcDisplayName } from "@/lib/npcDisplay";
 import type { Npc, NpcListRow } from "@/types/npc.types";
-
-// Fetched when the Combat tab is first shown: it brings the tactics rules with it, which the rest of the NPC page never reads.
-const StatBlockTacticsSummary = defineAsyncComponent(() => import("@/components/common/statblock/StatBlockTacticsSummary.vue"));
-// The stat block too: only the Combat tab draws it, and it is its own chunk (the bestiary and Wild Shape share it).
-const StatBlockPanel = defineAsyncComponent(() => import("@/components/common/statblock/StatBlockPanel.vue"));
 
 const { npc } = defineProps<{
   /** What the list already knew: everything but the prose. */

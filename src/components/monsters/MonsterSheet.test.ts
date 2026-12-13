@@ -106,6 +106,15 @@ describe("MonsterSheet connections", () => {
     expect(w.text()).toContain("Loot Tables");
   });
 
+  // Bug: the Look up tab's reader (#1437) lists cross-references that lead away from the page being run.
+  it("leaves both lists out of the reader", () => {
+    encounters.value = [{ id: "e1", name: "Ambush at the Ford", is_finished: false }];
+    lootTables.value = [{ id: "t1", name: "Owlbear nest" }];
+    const w = mount(MonsterSheet, { props: { monster: monster({ id: "m1", is_shared: false }), reader: true }, global: { stubs } });
+    expect(w.text()).not.toContain("Featured In");
+    expect(w.text()).not.toContain("Loot Tables");
+  });
+
   it("prints neither heading when it appears nowhere", () => {
     encounters.value = [];
     lootTables.value = [];

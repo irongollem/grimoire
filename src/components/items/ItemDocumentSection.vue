@@ -28,9 +28,9 @@
             <span class="text-caption-sm font-normal text-muted-foreground/60"> · {{ formatChatTimestamp(entry.created_at) }}</span>
           </span>
           <div v-if="editingId !== entry.id" class="flex items-center gap-3">
-            <AppButton v-if="isOwn(entry)" variant="ghost" size="inline-xs" label="Edit" @click="startEdit(entry)" />
+            <AppButton v-if="!readOnly && isOwn(entry)" variant="ghost" size="inline-xs" label="Edit" @click="startEdit(entry)" />
             <AppButton
-              v-if="isOwn(entry) || canModerate"
+              v-if="!readOnly && (isOwn(entry) || canModerate)"
               variant="ghost"
               size="inline-xs"
               label="Delete"
@@ -119,6 +119,7 @@ const {
   authorPartyMemberId,
   canModerate,
   hideContent = false,
+  readOnly = false,
 } = defineProps<{
   item: Item;
   /** Entries scope; null when the DM is browsing /vault with no active
@@ -132,6 +133,8 @@ const {
    *  so it suppresses the read-only content block that every other parent
    *  wants. */
   hideContent?: boolean;
+  /** No edit or delete on anyone's entry, the reader's own included (#1437). */
+  readOnly?: boolean;
 }>();
 
 const auth = useAuthStore();

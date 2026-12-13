@@ -90,17 +90,7 @@
     <AccordionSection v-model:open="openSections.combat" title="Combat">
       <!-- AccordionSection hides its body with v-show, so it is mounted at once: the body is only built once Combat has been opened (and stays, so
            closing it does not empty the panel before its collapse animation ends). Until then neither async chunk is asked for. -->
-      <div v-if="npc.stat_block && combatSeen" class="flex flex-col gap-4">
-        <StatBlockPanel :sb="npc.stat_block" :name="npc.name" />
-        <TraitList title="Special Abilities" :traits="npc.stat_block.special_abilities" />
-        <SpellcastingList :spellcasting="npc.stat_block.spellcasting" />
-        <TraitList title="Actions" :traits="npc.stat_block.actions" />
-        <TraitList title="Bonus Actions" :traits="npc.stat_block.bonus_actions" />
-        <TraitList title="Reactions" :traits="npc.stat_block.reactions" />
-        <TraitList title="Legendary Actions" :traits="npc.stat_block.legendary_actions" />
-        <TraitList title="Lair Actions" :traits="npc.stat_block.lair_actions" />
-        <TraitList title="How it fights"><StatBlockTacticsSummary :sb="npc.stat_block" :creature-type="null" /></TraitList>
-      </div>
+      <NpcStatBlockSections v-if="npc.stat_block && combatSeen" :stat-block="npc.stat_block" :name="npc.name" />
       <p v-else-if="!npc.stat_block" class="text-body italic text-muted-foreground">No stat block defined for this NPC.</p>
     </AccordionSection>
 
@@ -183,13 +173,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import EntitySheetMobile from "@/components/common/entity/EntitySheetMobile.vue";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import NpcLoreSections from "@/components/npcs/NpcLoreSections.vue";
-import TraitList from "@/components/common/statblock/TraitList.vue";
-import SpellcastingList from "@/components/common/statblock/SpellcastingList.vue";
+import NpcStatBlockSections from "@/components/npcs/NpcStatBlockSections.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import NpcInventorySection from "@/components/npcs/NpcInventorySection.vue";
 import NpcPartyTab from "@/components/npcs/NpcPartyTab.vue";
@@ -221,11 +210,6 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useCalendarStore } from "@/stores/calendar";
 import { displayAge, displayBirth, displayDeath, isDeadRow } from "@/lib/calendar/age";
 import { NPC_RELATIONSHIP_LABELS, type Npc, type NpcListRow } from "@/types/npc.types";
-
-// Fetched when the Combat section is first opened (its body is not mounted before, `combatSeen`): it brings the tactics rules with it, which the rest of the NPC page never reads.
-const StatBlockTacticsSummary = defineAsyncComponent(() => import("@/components/common/statblock/StatBlockTacticsSummary.vue"));
-// The stat block too: only the Combat section draws it, and it is its own chunk (the bestiary and Wild Shape share it), fetched on the same first opening.
-const StatBlockPanel = defineAsyncComponent(() => import("@/components/common/statblock/StatBlockPanel.vue"));
 
 const { npc } = defineProps<{
   /** Paints at once from the list row; the prose waits for `full` (#999). */
