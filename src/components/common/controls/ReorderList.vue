@@ -13,14 +13,19 @@
           class="absolute inset-x-1 top-0 h-0.5 rounded-full bg-primary z-10"
           style="transform: translateY(-50%)"
         />
-        <!-- Drag handle -->
-        <span
+        <!-- Drag handle; with focus, the arrow keys move the row -->
+        <button
+          type="button"
           data-testid="reorder-handle"
+          :data-handle="item.id"
+          :aria-label="`Reorder ${item.label}: up and down arrow keys move it`"
           class="cursor-grab active:cursor-grabbing text-muted-foreground touch-none"
           @pointerdown.prevent="onHandlePointerDown(i, $event)"
+          @keydown.up.prevent="step(i, -1)"
+          @keydown.down.prevent="step(i, 1)"
         >
           <IconDrag class="h-4 w-4 shrink-0" />
-        </span>
+        </button>
         <component :is="item.icon" class="h-4 w-4 shrink-0 text-muted-foreground" />
         <span class="text-label-lg flex-1">{{ item.label }}</span>
         <span
@@ -55,7 +60,7 @@
 
 <script setup lang="ts" generic="T extends { id: string; label: string; icon: Component }">
 /** A list reordered by dragging each row's handle; it holds no order of its own. */
-import { ref, computed, onBeforeUnmount, type Component } from "vue";
+import { ref, computed, nextTick, onBeforeUnmount, type Component } from "vue";
 import { IconDrag } from "@/lib/icons";
 
 const { items, badgeCount = 0, badgeLabel } = defineProps<{
@@ -95,15 +100,35 @@ function onMove(e: PointerEvent) {
   ghostY.value  = e.clientY;
 }
 
+function move(from: number, to: number) {
+  const ids = items.map((item) => item.id);
+  const [moved] = ids.splice(from, 1);
+  ids.splice(to, 0, moved);
+  emit("reorder", ids);
+}
+
 function onUp() {
   const from = draggingIdx.value;
   const to = overIdx.value;
   endDrag();
   if (from === null || to === null || from === to) return;
-  const ids = items.map((item) => item.id);
-  const [moved] = ids.splice(from, 1);
-  ids.splice(to, 0, moved);
-  emit("reorder", ids);
+  move(from, to);
+}
+
+/** Puts focus on a row's handle once the list has redrawn. */
+async function focusHandle(id: string) {
+  await nextTick();
+  dragListRef.value?.querySelector<HTMLElement>(`[data-handle="${CSS.escape(id)}"]`)?.focus();
+}
+defineExpose({ focusHandle });
+
+/** One place up or down by keyboard; focus stays with the row, which the redraw would drop. */
+function step(index: number, by: -1 | 1) {
+  const to = index + by;
+  const item = items[index];
+  if (!item || to < 0 || to >= items.length) return;
+  move(index, to);
+  void focusHandle(item.id);
 }
 
 /** Ends the drag without moving anything; also what a cancelled pointer does. */

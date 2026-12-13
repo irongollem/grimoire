@@ -1,7 +1,7 @@
 <template>
   <MobileSheet :open="open" title="Edit bar" show-until="sidenav" @update:open="emit('update:open', $event)">
     <SegmentedControl v-model="mode" :options="MODES" block class="mb-3" />
-    <ReorderList :items="rows" :badge-count="barSize" badge-label="bar" @reorder="save(mode, $event)">
+    <ReorderList ref="list" :items="rows" :badge-count="barSize" badge-label="bar" @reorder="save(mode, $event)">
       <template #trailing="{ item, badged }">
         <AppButton
           v-if="!badged"
@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ReorderList from "@/components/common/controls/ReorderList.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
@@ -53,10 +53,14 @@ watch(
 // A row's id is its route, which is also what gets saved.
 const rows = computed(() => barItems(mode.value).map((item) => ({ id: item.to, label: item.label, icon: item.icon })));
 
+const list = useTemplateRef("list");
+
 /** Takes the last bar slot, pushing what was there off the bar. Also the way in without a pointer. */
 function toBar(route: string): void {
   const routes = rows.value.map((row) => row.id).filter((id) => id !== route);
   routes.splice(barSize.value - 1, 0, route);
   save(mode.value, routes);
+  // The button pressed is gone with the move; focus follows the row.
+  void list.value?.focusHandle(route);
 }
 </script>

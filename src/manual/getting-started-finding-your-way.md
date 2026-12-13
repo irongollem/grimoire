@@ -84,7 +84,7 @@ You don't choose Prep or Play directly: the bar switches automatically based on 
 
 ### Choosing what is on the bar
 
-Open **More** and tap **Edit bar**. Pick **Prep** or **At the table**, then drag pages into the order you want: the ones marked **bar** are the ones that show at your screen's width. **To bar** puts a page in the last bar slot without dragging, and **Reset to default** brings back the original order. Each device keeps its own order for your account, so your phone and your tablet can differ.
+Open **More** and tap **Edit bar**. Pick **Prep** or **At the table**, then drag pages into the order you want: the ones marked **bar** are the ones that show at your screen's width. **To bar** puts a page in the last bar slot without dragging, with a keyboard the up and down arrow keys move the page whose handle has focus, and **Reset to default** brings back the original order. Each device keeps its own order for your account, so your phone and your tablet can differ.
 
 ## Getting help on any screen
 

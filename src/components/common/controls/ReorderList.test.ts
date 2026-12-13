@@ -66,6 +66,24 @@ describe("ReorderList", () => {
     expect(wrapper.emitted("reorder")).toBeUndefined();
   });
 
+  // Bug caught: the order can only be changed with a pointer, or focus is left behind after a move.
+  it("moves a row with the arrow keys and keeps focus on it", async () => {
+    const wrapper = mountList();
+    const handle = (id: string) => wrapper.get(`[data-handle="${id}"]`);
+    await handle("b").trigger("keydown", { key: "ArrowUp" });
+    await handle("b").trigger("keydown", { key: "ArrowDown" });
+    expect(wrapper.emitted("reorder")).toEqual([[["b", "a", "c"]], [["a", "c", "b"]]]);
+    expect(document.activeElement).toBe(handle("b").element);
+  });
+
+  // Bug caught: the first row moved "up" (or the last "down") wraps around or saves an order.
+  it("does nothing past either end", async () => {
+    const wrapper = mountList();
+    await wrapper.get('[data-handle="a"]').trigger("keydown", { key: "ArrowUp" });
+    await wrapper.get('[data-handle="c"]').trigger("keydown", { key: "ArrowDown" });
+    expect(wrapper.emitted("reorder")).toBeUndefined();
+  });
+
   // Bug caught: the badge off by one, or the slot told a different row is badged.
   it("badges exactly the first badgeCount rows and tells the trailing slot which they are", () => {
     const rows = mountList({ badgeCount: 2, badgeLabel: "bar" }).findAll("li");
