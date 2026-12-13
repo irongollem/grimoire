@@ -7,7 +7,7 @@ summary: What Grimoire is, how it's organized, and where to go first.
 keywords: overview, introduction, grimoire, what is, new dm, getting started, start, begin, nav, navigation, sidebar, tutorial, first steps, player portal, tour
 ---
 
-Grimoire is a campaign manager for Dungeons & Dragons 5e (and, with the Generic game system, for other tabletop games too). It gives you, the Dungeon Master, one place to build your world, prep sessions, run live combat, and hand your players a view of the campaign that updates as you play. You're reading this manual inside the app itself: **Compendium → Reliquary**, **DM Manual** tab. The Familiar, an assistant beside the search box, answers questions from this manual: see [Ask your Familiar](#ask-your-familiar). Most screens also carry a small ⓘ icon next to their title that jumps straight to the matching page here.
+Grimoire is a campaign manager for Dungeons & Dragons 5e (and, with the Generic game system, for other tabletop games too). It gives you, the Dungeon Master, one place to build your world, prep sessions, run live combat, and hand your players a view of the campaign that updates as you play. You're reading this manual inside the app itself: **Compendium → Reliquary**, **DM Manual** tab. The Familiar, an assistant beside Look up, answers questions from this manual: see [Ask your Familiar](#ask-your-familiar). Most screens also carry a small ⓘ icon next to their title that jumps straight to the matching page here.
 
 ## Key ideas
 
