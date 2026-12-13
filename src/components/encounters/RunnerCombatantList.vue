@@ -1,4 +1,18 @@
 <template>
+  <GroupActionBar
+    v-if="selection.selecting.value"
+    :targets="targets"
+    :busy="busy"
+    @damage="damage"
+    @heal="heal"
+    @condition="condition"
+    @clear="selection.clear()"
+    @stop="selection.stop()"
+  />
+  <div v-else-if="store.sortedCombatants.length" class="flex justify-end px-3 py-1">
+    <AppButton variant="ghost" size="xs" label="Select" @click="selection.selecting.value = true" />
+  </div>
+
   <!-- Desktop: fixed-column grid with a shared header row -->
   <template v-if="!isMobile">
     <div class="combatant-header">
@@ -10,7 +24,14 @@
       <span>CONDITIONS</span>
     </div>
     <template v-for="combatant in store.sortedCombatants" :key="combatant.instance_id">
-      <RunnerCombatantRow :combatant="combatant" :selected-id="selectedId" @select="emit('select', $event)" />
+      <RunnerCombatantRow
+        :combatant="combatant"
+        :selected-id="selectedId"
+        :selecting="selection.selecting.value"
+        :picked="selection.isSelected(combatant.instance_id)"
+        @select="emit('select', $event)"
+        @pick="selection.toggle(combatant.instance_id)"
+      />
       <RunnerFallenOffer
         v-if="offered(combatant)"
         :combatant="combatant"
@@ -23,7 +44,14 @@
   <!-- Mobile: stacked card per combatant -->
   <template v-else>
     <template v-for="combatant in store.sortedCombatants" :key="combatant.instance_id">
-      <RunnerCombatantCard :combatant="combatant" :data-row-id="combatant.instance_id" @open="openSheet" />
+      <RunnerCombatantCard
+        :combatant="combatant"
+        :data-row-id="combatant.instance_id"
+        :selecting="selection.selecting.value"
+        :picked="selection.isSelected(combatant.instance_id)"
+        @open="openSheet"
+        @pick="selection.toggle(combatant.instance_id)"
+      />
       <RunnerFallenOffer
         v-if="offered(combatant)"
         :combatant="combatant"
@@ -51,6 +79,9 @@
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
 import { useParty } from "@/composables/party/useParty";
+import { useRunnerGroupActions } from "@/composables/encounters/useRunnerGroupActions";
+import AppButton from "@/components/common/controls/AppButton.vue";
+import GroupActionBar from "@/components/party/GroupActionBar.vue";
 import SetDownDialog from "@/components/memorials/SetDownDialog.vue";
 import { useTestRun } from "@/composables/encounters/useTestRun";
 import RunnerFallenOffer from "@/components/encounters/RunnerFallenOffer.vue";
@@ -71,6 +102,7 @@ const store = useEncounterRunStore();
 const { data: party } = useParty();
 const { data: memorials } = useCampaignMemorials();
 const testRun = useTestRun();
+const { selection, targets, busy, damage, heal, condition } = useRunnerGroupActions();
 
 /** "Not yet" lasts for this run: the offer is not remembered anywhere else. */
 const dismissed = reactive(new Set<string>());

@@ -45,6 +45,9 @@
 
       <!-- Name + type badge -->
       <div class="name-cell">
+        <span v-if="selecting" class="flex" @click.stop>
+          <AppCheckbox :model-value="picked" size="sm" :aria-label="`Select ${combatant.name}`" @update:model-value="emit('pick')" />
+        </span>
         <span class="combatant-name">{{ combatant.name }}</span>
         <RunnerStandInTag :combatant="combatant" />
         <span class="type-badge" :class="combatant.type">{{ combatant.type === 'player' ? 'PC' : combatant.npc_id ? 'NPC' : 'Monster' }}</span>
@@ -166,12 +169,20 @@ import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { placeholderKind } from "@/lib/wildshapePortrait";
 import { computed } from "vue";
 
-const { combatant, selectedId } = defineProps<{
+const {
+  combatant,
+  selectedId,
+  selecting = false,
+  picked = false,
+} = defineProps<{
   combatant: RunCombatant;
   selectedId: string | null;
+  /** Several are being picked for one action; apart from which one's panel is open. */
+  selecting?: boolean;
+  picked?: boolean;
 }>();
 
-const emit = defineEmits<{ select: [id: string | null] }>();
+const emit = defineEmits<{ select: [id: string | null]; pick: [] }>();
 
 const store = useEncounterRunStore();
 

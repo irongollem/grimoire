@@ -14,6 +14,32 @@ import { useToast } from "@/composables/useToast";
 import type { RunCombatant, RevealState } from "@/types/encounter.types";
 
 /**
+ * A hit on one combatant, for a row's quick damage and for the hit on several at once. The fight takes it at once, so
+ * several hits made in one synchronous loop join one batch; `concentrate` is the sheet's part (a save asked, or the
+ * spell ended at 0 hit points), left for the caller to run when it is ready for a prompt.
+ */
+export function useCombatantDamage() {
+  const store = useEncounterRunStore();
+  const { data: partyList } = useParty();
+  const { concentrationAfterDamage } = useConcentration();
+
+  function damageCombatant(c: RunCombatant, amount: number, options: { critical?: boolean } = {}) {
+    const member = c.party_member_id ? (partyList.value?.find((m) => m.id === c.party_member_id) ?? null) : null;
+    const outcome = store.adjustHp(c.instance_id, -amount, { critical: options.critical ?? false });
+    // Temp HP, then beast HP, soak damage before the character's own, so the REAL HP after this hit is worked out by
+    // the same rules store.adjustHp applies, from the sheet as it was before it.
+    const concentrate = async () => {
+      if (!member?.concentration || amount <= 0) return;
+      const pools = formHpPools(member, member.wildshape_state);
+      await concentrationAfterDamage(member, amount, applyDamage(pools, amount).current_hp);
+    };
+    return { outcome, concentrate };
+  }
+
+  return { damageCombatant };
+}
+
+/**
  * Per-combatant logic for the encounter runner. Intended to be called once per
  * RunnerCombatantRow / RunnerCombatantCard instance so each component owns its
  * own flash state, pending HP timer, and quick-amount field.
@@ -23,7 +49,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   const { data: partyList } = useParty();
   // Resolving a combatant needs everyone; discovery goes to who is playing.
   const { mutateAsync: autoDiscover } = useAutoDiscoverMonsters();
-  const { rollConcentrationSave, endConcentration } = useConcentration();
+  const { damageCombatant } = useCombatantDamage();
   const { acFor } = useArmorClass();
   // A combatant's maximum is the one the fight holds (a character's seeded from its rules, or set by the DM), with its own conditions on it.
   const { maxOf, hpOf } = useCombatantHpMax();
@@ -196,30 +222,13 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     const amt = quickAmount.value;
     if (!amt) return;
     const c = combatant.value;
-    const memberBefore = c.party_member_id
-      ? (partyList.value?.find((m) => m.id === c.party_member_id) ?? null)
-      : null;
-    const outcome = store.adjustHp(c.instance_id, -amt, { critical: canCrit.value && quickCritical.value });
+    const { outcome, concentrate } = damageCombatant(c, amt, { critical: canCrit.value && quickCritical.value });
     showFlash(-amt);
     quickAmount.value = null;
     quickCritical.value = false;
     const message = describeDamageOutcome(c.name, amt, outcome);
     if (message) toast.info(message);
-    if (memberBefore?.concentration && amt > 0) {
-      // A hit is still "taking damage" for the concentration-save prompt even
-      // when temp HP fully absorbs it (5e RAW) — that check uses the raw
-      // amount. But the auto-end-on-0 check must respect absorption: temp HP
-      // (then beast HP, if wildshaped) soaks up damage before the character's
-      // own HP, so route through the same applyDamage logic store.adjustHp
-      // uses to find the character's REAL HP after this hit.
-      const pools = formHpPools(memberBefore, memberBefore.wildshape_state);
-      const realHpAfter = applyDamage(pools, amt).current_hp;
-      if (realHpAfter === 0) {
-        await endConcentration(memberBefore, { reason: "dropped to 0 HP" });
-      } else {
-        await rollConcentrationSave(memberBefore, amt);
-      }
-    }
+    await concentrate();
   }
 
   function quickHeal() {

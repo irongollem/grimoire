@@ -9,6 +9,42 @@ import type { AppliedCondition } from "@/types/condition.types";
 import type { RunCombatant } from "@/types/encounter.types";
 
 /**
+ * Putting a condition on a combatant, for a row's picker and for the condition given to several at once. The fight's
+ * part happens at once (so several made in one synchronous loop join one batch), including what a monster was holding;
+ * the returned function ends a party member's concentration on their sheet. A party member's sheet is the authority
+ * for what they already have.
+ */
+export function useCombatantConditions() {
+  const store = useEncounterRunStore();
+  const { data: partyList } = useParty();
+  const { endConcentration } = useConcentration();
+
+  function memberOf(c: RunCombatant) {
+    return c.party_member_id ? (partyList.value?.find((m) => m.id === c.party_member_id) ?? null) : null;
+  }
+
+  /** What the DM sees on a combatant: a party member's from their sheet, everyone else's from the run. */
+  function conditionsOf(c: RunCombatant): AppliedCondition[] {
+    const member = memberOf(c);
+    return c.type === "player" && member ? member.conditions : c.conditions;
+  }
+
+  /** A concentration-breaking condition new to the combatant ends its concentration. */
+  function applyConditionTo(c: RunCombatant, record: AppliedCondition): () => Promise<void> {
+    const member = memberOf(c);
+    const isNew = !hasCondition(conditionsOf(c), record.name);
+    store.applyCondition(c.instance_id, record);
+    const breaks = isNew && CONCENTRATION_BREAKING_CONDITIONS.includes(record.name as ConditionName);
+    if (breaks && !member?.concentration && !c.party_member_id) store.endConcentration(c.instance_id);
+    return async () => {
+      if (breaks && member?.concentration) await endConcentration(member, { reason: record.name.toLowerCase() });
+    };
+  }
+
+  return { conditionsOf, applyConditionTo };
+}
+
+/**
  * A combatant's conditions in the runner (#1018): what to show, and how the DM
  * adds, edits, removes and ends them. Called once per row or card, beside
  * `useRunnerCombatant`, which owns the HP side.
@@ -17,6 +53,7 @@ export function useRunnerConditions(getCombatant: MaybeRefOrGetter<RunCombatant>
   const store = useEncounterRunStore();
   const { data: partyList } = useParty();
   const { endConcentration } = useConcentration();
+  const { conditionsOf, applyConditionTo } = useCombatantConditions();
 
   const combatant = computed(() => toValue(getCombatant));
 
@@ -26,9 +63,7 @@ export function useRunnerConditions(getCombatant: MaybeRefOrGetter<RunCombatant>
   });
 
   /** A party member's sheet is the authority for its conditions; everyone else's live in the run. */
-  const displayConditions = computed((): AppliedCondition[] =>
-    combatant.value.type === "player" && member.value ? member.value.conditions : combatant.value.conditions,
-  );
+  const displayConditions = computed(() => conditionsOf(combatant.value));
 
   const nonExhaustion = computed(() => displayConditions.value.filter((c) => !isExhaustion(c)));
 
@@ -49,22 +84,13 @@ export function useRunnerConditions(getCombatant: MaybeRefOrGetter<RunCombatant>
     return pmId ? (partyList.value?.find((m) => m.id === pmId)?.concentration?.spellName ?? null) : null;
   }
 
-  async function breakConcentration(reason: string) {
-    if (member.value?.concentration) await endConcentration(member.value, { reason });
-    else if (!combatant.value.party_member_id) store.endConcentration(combatant.value.instance_id);
-  }
-
   function onExhaustionChange(newLevel: number) {
     store.setConditions(combatant.value.instance_id, setExhaustionLevel(displayConditions.value, newLevel));
   }
 
-  /** Applies a record (the editor's save, or a plain pick); a concentration-breaking condition new to the combatant ends its concentration. */
+  /** Applies a record (the editor's save, or a plain pick). */
   async function applyRecord(record: AppliedCondition) {
-    const isNew = !hasCondition(displayConditions.value, record.name);
-    store.applyCondition(combatant.value.instance_id, record);
-    if (isNew && CONCENTRATION_BREAKING_CONDITIONS.includes(record.name as ConditionName)) {
-      await breakConcentration(record.name.toLowerCase());
-    }
+    await applyConditionTo(combatant.value, record)();
   }
 
   function removeByName(name: string) {

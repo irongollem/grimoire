@@ -35,6 +35,11 @@ vi.mock("@/composables/memorials/useMemorials", () => ({
   useCampaignMemorials: () => ({ data: { value: mocks.memorials } }),
 }));
 
+vi.mock("@/composables/party/useConcentration", () => ({
+  CONCENTRATION_BREAKING_CONDITIONS: [],
+  useConcentration: () => ({ concentrationAfterDamage: vi.fn(), endConcentration: vi.fn() }),
+}));
+
 // Mounted lists keep watching the shared store; leave none behind for the next test.
 enableAutoUnmount(afterEach);
 
@@ -186,5 +191,33 @@ describe("RunnerCombatantList on a phone", () => {
     await w.vm.$nextTick();
     const scrolled = (scroll.mock.contexts as HTMLElement[]).map((el) => el.dataset.rowId);
     expect(scrolled).toEqual(["m1"]);
+  });
+});
+
+describe("RunnerCombatantList picking several", () => {
+  const goblin = { ...downed, instance_id: "m1", type: "monster", name: "Goblin", death_saves: { successes: 0, failures: 0 } } as unknown as RunCombatant;
+
+  beforeEach(() => {
+    mocks.mobile = true;
+    mocks.party = [];
+    mocks.memorials = [];
+    mocks.store.sortedCombatants = [downed, goblin];
+  });
+  afterEach(() => {
+    mocks.mobile = false;
+  });
+
+  // Bug caught: a picked card was not the one counted in the bar, or Done left the pick behind.
+  it("counts the card that was picked and forgets the pick on Done", async () => {
+    const w = mount(RunnerCombatantList, { props: { selectedId: null }, global: { stubs } });
+    const button = (label: string) => w.findAll("button").find((b) => b.text() === label)!;
+    await button("Select").trigger("click");
+    const cards = () => w.findAllComponents({ name: "RunnerCombatantCard" });
+    cards()[1].vm.$emit("pick");
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "GroupActionBar" }).props("targets")).toEqual([{ id: "m1", name: "Goblin" }]);
+    await button("Done").trigger("click");
+    await button("Select").trigger("click");
+    expect(w.findComponent({ name: "GroupActionBar" }).props("targets")).toEqual([]);
   });
 });

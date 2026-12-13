@@ -72,6 +72,14 @@ describe("RunnerCombatantCard (phone row)", () => {
     expect(w.emitted("open")).toEqual([["m1"]]);
   });
 
+  // Bug caught: picking several on a phone opened the sheet for each one tapped.
+  it("picks instead of opening while several are being picked", async () => {
+    const w = mount(RunnerCombatantCard, { props: { combatant: goblin, selecting: true }, global: { stubs } });
+    await w.trigger("click");
+    expect(w.emitted("pick")).toHaveLength(1);
+    expect(w.emitted("open")).toBeUndefined();
+  });
+
   // The row is a role="button", and a keyboard user presses Space on a button.
   it("opens the sheet from the keyboard with Space as well as Enter", async () => {
     const w = mountRow();

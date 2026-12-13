@@ -22,7 +22,7 @@ vi.mock("@/composables/party/useParty", async () => {
 });
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: discover }) }));
 vi.mock("@/composables/party/useConcentration", () => ({
-  useConcentration: () => ({ rollConcentrationSave: vi.fn(), endConcentration: vi.fn() }),
+  useConcentration: () => ({ concentrationAfterDamage: vi.fn() }),
 }));
 // The sheet AC with the conditions it is asked with: one more for each condition on the combatant.
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: (_m: unknown, conditions: unknown[] = []) => 10 + conditions.length }) }));

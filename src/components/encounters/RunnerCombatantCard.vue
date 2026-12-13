@@ -1,16 +1,20 @@
 <template>
   <div
     class="mc-row"
-    :class="{ 'is-active': active, 'is-dead': dead }"
+    :class="{ 'is-active': active, 'is-dead': dead, 'is-selecting': selecting }"
     :style="{ '--faction-color': factionColor() }"
     role="button"
     tabindex="0"
-    :aria-label="`${combatant.name}, open`"
+    :aria-label="`${combatant.name}, ${selecting ? (picked ? 'selected' : 'select') : 'open'}`"
     :data-active="active || undefined"
-    @click="emit('open', combatant.instance_id)"
-    @keydown.enter.self="emit('open', combatant.instance_id)"
-    @keydown.space.self.prevent="emit('open', combatant.instance_id)"
+    @click="activate"
+    @keydown.enter.self="activate"
+    @keydown.space.self.prevent="activate"
   >
+    <span v-if="selecting" class="flex justify-center" @click.stop>
+      <AppCheckbox :model-value="picked" :aria-label="`Select ${combatant.name}`" @update:model-value="emit('pick')" />
+    </span>
+
     <div class="mc-init" @click.stop>
       <RunnerInitiativeField v-if="combatant.initiative === null" :combatant="combatant" />
       <span v-else class="mc-init-num" data-testid="row-init">
@@ -77,6 +81,7 @@
 import { computed, ref, watch } from "vue";
 import { IconHide, IconReveal } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import RunnerStandInTag from "@/components/encounters/RunnerStandInTag.vue";
 import RunnerInitiativeField from "@/components/encounters/RunnerInitiativeField.vue";
@@ -94,9 +99,23 @@ import { placeholderKind } from "@/lib/wildshapePortrait";
 // RunnerCombatantSheet. The init field and the reveal button act in place and
 // stop the click so they do not open the sheet. (No comment in the template:
 // it would make a second root and drop the list's data-row-id.)
-const { combatant } = defineProps<{ combatant: RunCombatant }>();
+const {
+  combatant,
+  selecting = false,
+  picked = false,
+} = defineProps<{
+  combatant: RunCombatant;
+  /** Several are being picked for one action: a tap on the row picks instead of opening the sheet. */
+  selecting?: boolean;
+  picked?: boolean;
+}>();
 
-const emit = defineEmits<{ open: [id: string] }>();
+const emit = defineEmits<{ open: [id: string]; pick: [] }>();
+
+function activate() {
+  if (selecting) emit("pick");
+  else emit("open", combatant.instance_id);
+}
 
 const store = useEncounterRunStore();
 
@@ -174,6 +193,8 @@ watch([displayHp, inBeastForm], ([now, shaped], [before, wasShaped]) => {
   cursor: pointer;
   transition: background-color 0.15s;
 }
+
+.mc-row.is-selecting { grid-template-columns: 1.25rem minmax(2rem, auto) 2.5rem minmax(0, 1fr) 4.75rem; }
 
 .mc-row::before {
   content: "";
