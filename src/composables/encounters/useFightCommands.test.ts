@@ -267,6 +267,22 @@ describe("useFightCommands", () => {
       expect(sent().map((b) => b.commands)).toEqual([[{ type: "take_turn", instanceId: "ogre", playedMemberId: "pm-fresco" }]]);
     });
 
+    // Bug caught: the DM's "Rolls hidden" chip never reaching the server, so hidden rolls were posted to the players anyway.
+    it("fails if hideRolls is not sent with take_turn and answer_reaction", async () => {
+      attach();
+      net.invoke.mockResolvedValue({ data: answer(20, 5), error: null });
+      const { api } = mountComposable();
+      await flushPromises();
+      net.invoke.mockClear();
+      net.invoke.mockResolvedValue({ data: answer(20, 6, { effects: [{ type: "turn_taken", turn }] }), error: null });
+      await api.takeTurn("ogre", undefined, { hideRolls: true });
+      await api.answerReaction("pass", "batch-7", { hideRolls: true });
+      expect(sent().map((b) => b.commands)).toEqual([
+        [{ type: "take_turn", instanceId: "ogre", hideRolls: true }],
+        [{ type: "answer_reaction", answer: "pass", offerId: "batch-7", hideRolls: true }],
+      ]);
+    });
+
     it("fails if a replayed batch (no turn_taken effect) is answered with an invented turn", async () => {
       attach();
       net.invoke.mockResolvedValue({ data: answer(20, 5), error: null });

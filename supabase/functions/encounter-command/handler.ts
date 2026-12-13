@@ -96,7 +96,7 @@ const REDUCER_COMMAND_TYPES = [
   "set_temp_hp", "apply_condition", "remove_condition", "set_conditions", "resolve_condition_save", "settle_ongoing_damage",
   "end_concentration", "start_concentration", "enter_wildshape", "revert_wildshape", "set_size_override", "toggle_surprised", "toggle_reaction", "set_reaction_used",
   "record_move", "undo_move", "set_action_used", "set_bonus_used", "prime_legendary_actions", "spend_legendary_actions",
-  "mark_lair_fired", "set_boss_mechanics", "remove_combatant", "use_action", "restore_action",
+  "mark_lair_fired", "set_boss_mechanics", "remove_combatant", "set_death_saves", "use_action", "restore_action",
 ] as const satisfies readonly EncounterTurnCommand["type"][];
 
 type MissingCommandTypes = Exclude<EncounterTurnCommand["type"], (typeof REDUCER_COMMAND_TYPES)[number]>;
@@ -291,6 +291,12 @@ export function validateRequest(body: unknown): CommandRequest {
   }
   // The checks above proved the shape the type describes; deep fields are the reducer's to read.
   return { encounterId, batchId, commands: commands as BatchCommand[] };
+}
+
+/** The command as the fight keeps it: `hideRolls` is how one request is delivered, not part of the turn. */
+function withoutDelivery(command: TakeTurnCommand): TakeTurnCommand {
+  const { hideRolls: _delivery, ...rest } = command;
+  return rest;
 }
 
 /** The live row, as far as a batch reads it. */
@@ -1110,7 +1116,9 @@ async function runBatchOnce(request: CommandRequest, loadedDeps: BatchDeps, sett
     if (answering !== null && (waiting === null || waiting === "malformed")) throw new FightCommandError(409, "Nothing is waiting for a reaction.");
     const turn: PendingReaction["command"] | null = answering !== null && waiting !== null && waiting !== "malformed"
       ? waiting.command
-      : only !== null && isTakeTurnCommand(only) && only.playedMemberId !== undefined ? (only as PendingReaction["command"]) : null;
+      : only !== null && isTakeTurnCommand(only) && only.playedMemberId !== undefined ? (withoutDelivery(only) as PendingReaction["command"]) : null;
+    // Delivery of this request only: asked per command, so a paused turn's saved command never carries it (the answer brings its own).
+    const hideRolls = only !== null && (isTakeTurnCommand(only) || isAnswerReactionCommand(only)) && only.hideRolls === true;
     const run = turn === null ? null : answering !== null && waiting !== null && waiting !== "malformed"
       ? playedRunOf([...waiting.answers, answering.answer], waiting.tape, waiting.sheets)
       : playedRunOf([], []);
@@ -1146,7 +1154,8 @@ async function runBatchOnce(request: CommandRequest, loadedDeps: BatchDeps, sett
 
     const effectFailures = await perform(effects, deps);
     // The rolls are the log's record of what the fight now holds, so they are posted only for the attempt that was saved.
-    effectFailures.push(...(await performAll(rolls.map((roll) => ({ name: "roll", run: () => deps.postRoll(roll) })))));
+    // The DM's "Rolls hidden" turns the log's rows off for this request; the effects (and the results in them) are still returned.
+    if (!hideRolls) effectFailures.push(...(await performAll(rolls.map((roll) => ({ name: "roll", run: () => deps.postRoll(roll) })))));
     // The rulings those rolls took up are spent with them, once per member: a ruling the DM gave for the character's next roll is used by this one.
     effectFailures.push(...(await performAll([...claimed].map(([memberId, ids]) => ({ name: "next_roll", run: () => deps.spendNextRoll(memberId, [...ids]) })))));
     // What the allies' attacks used up, after the save like the rolls. The weapon is put on the ground before the stack is

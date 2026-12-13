@@ -107,6 +107,8 @@ export type EncounterTurnCommand =
   | { type: "mark_lair_fired" }
   | { type: "set_boss_mechanics"; lairEnabled: boolean; lairOwnerInstanceId: string | null }
   | { type: "remove_combatant"; instanceId: string }
+  /** The DM records the death saves a player rolled in real dice. Each tally is clamped to 0..3; refused (no change) while the creature is above 0 HP. */
+  | { type: "set_death_saves"; instanceId: string; successes: number; failures: number }
   /** Marks one use of a limited ability. `limit` is copied onto the combatant so the reducer knows what recharges. */
   | { type: "use_action"; instanceId: string; action: string; limit: ActionLimit }
   /** DM override: the ability is available again (clears its use count). */
@@ -926,6 +928,13 @@ export function reduceEncounterTurn(
         if (prior) c.action_uses = { ...c.action_uses, [command.action]: { ...prior, used: 0 } };
       }));
     }
+    case "set_death_saves":
+      return done(editCombatant(state, command.instanceId, (c) => {
+        // Only a creature at 0 HP has saves to tell; the stable/dead consequence is derived from the tally by `dyingStatus`.
+        if (c.hp > 0) return;
+        const clamp = (n: number) => Math.min(3, Math.max(0, Math.trunc(n)));
+        persist(events, c, adoptDying(c, { successes: clamp(command.successes), failures: clamp(command.failures) }, c.conditions));
+      }));
     case "remove_combatant": {
       // `activeIndex` indexes the sorted order, so re-derive the removed
       // entry's sorted position first and shift/clamp accordingly.

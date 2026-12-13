@@ -12,6 +12,7 @@ import {
 } from "@/rules/encounterTurn";
 import type { AppliedCondition } from "@/types/condition.types";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
+import { dyingStatus } from "@/rules/dying";
 import type { RunCombatant, WildshapeState } from "@/types/encounter.types";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 
@@ -514,6 +515,44 @@ describe("remove_combatant", () => {
   it("ignores unknown ids", () => {
     const start = stateOf(list());
     expect(run(start, { type: "remove_combatant", instanceId: "zz" }).state).toEqual(start);
+  });
+});
+
+describe("set_death_saves", () => {
+  const set = (c: ReturnType<typeof pc>, successes: number, failures: number) =>
+    run(stateOf([c]), { type: "set_death_saves", instanceId: c.instance_id, successes, failures });
+
+  // Bug: no way to record a death save the player rolled in real dice.
+  it("records the tally the DM entered and writes it to the sheet", () => {
+    const { state, events } = set(pc("p-1", { hp: 0 }), 2, 1);
+    expect(find(state, "p-1").death_saves).toEqual({ successes: 2, failures: 1 });
+    expect(events.find((e) => e.type === "player_persist")).toMatchObject({ patch: { death_save_successes: 2, death_save_failures: 1 } });
+  });
+
+  // Bug: an out-of-range tally (a 9) made dyingStatus read an impossible state.
+  it("clamps each tally to 0..3, and three failures read as dead", () => {
+    const { state } = set(pc("p-1", { hp: 0 }), -4, 9);
+    expect(find(state, "p-1").death_saves).toEqual({ successes: 0, failures: 3 });
+    expect(dyingStatus(find(state, "p-1").hp, find(state, "p-1").death_saves)).toBe("dead");
+  });
+
+  it("three successes read as stable", () => {
+    const { state } = set(pc("p-1", { hp: 0 }), 3, 0);
+    expect(dyingStatus(find(state, "p-1").hp, find(state, "p-1").death_saves)).toBe("stable");
+  });
+
+  // Bug: saves written to a conscious character would survive into its next drop.
+  it("refuses a creature above 0 HP", () => {
+    const start = stateOf([pc("p-1", { hp: 5 })]);
+    const { state, events } = run(start, { type: "set_death_saves", instanceId: "p-1", successes: 2, failures: 2 });
+    expect(find(state, "p-1").death_saves).toEqual({ successes: 0, failures: 0 });
+    expect(types(events)).not.toContain("player_persist");
+  });
+
+  // Bug: the ingest compares the row to sheet_death_saves; moving it would make the next sync re-ingest the old row over the DM's entry.
+  it("leaves sheet_death_saves, the ingest's last-seen row value, alone", () => {
+    const { state } = set(pc("p-1", { hp: 0, sheet_death_saves: { successes: 0, failures: 0 } }), 1, 2);
+    expect(find(state, "p-1").sheet_death_saves).toEqual({ successes: 0, failures: 0 });
   });
 });
 

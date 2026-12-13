@@ -12,7 +12,7 @@ import { isReactionAnswer, type ReactionAnswer, type ReactionOffer } from "../..
 import type { PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import type { JudgeResult } from "../_shared/typesafe.ts";
 import { FightCommandError } from "./commandError.ts";
-import { validateTakeTurnCommand, type TakeTurnCommand } from "./takeTurn.ts";
+import { validateHideRolls, validateTakeTurnCommand, type TakeTurnCommand } from "./takeTurn.ts";
 
 /** An offer id is the id of the batch that raised it (`PendingReaction.offerId`), so it is as long as a batch id may be. */
 export const MAX_OFFER_ID_LENGTH = 80;
@@ -21,7 +21,7 @@ export const MAX_OFFER_ID_LENGTH = 80;
  * The request type that answers a waiting Reaction. Sent alone. `offerId` names the offer the person saw: a late answer from a tab that
  * showed an earlier offer of the same turn is refused, never taken for the answer to the next one.
  */
-export type AnswerReactionCommand = { type: "answer_reaction"; answer: ReactionAnswer; offerId: string };
+export type AnswerReactionCommand = { type: "answer_reaction"; answer: ReactionAnswer; offerId: string; hideRolls?: boolean };
 
 export function isAnswerReactionCommand(command: { type: string }): command is AnswerReactionCommand {
   return command.type === "answer_reaction";
@@ -29,6 +29,7 @@ export function isAnswerReactionCommand(command: { type: string }): command is A
 
 /** Shape only: an answer is `cast` or `pass`, to the offer `offerId` names. */
 export function validateAnswerReactionCommand(command: Record<string, unknown>): void {
+  validateHideRolls(command);
   if (!isReactionAnswer(command.answer)) throw new FightCommandError(400, "answer_reaction: answer is \"cast\" or \"pass\".");
   if (typeof command.offerId !== "string" || command.offerId.length === 0 || command.offerId.length > MAX_OFFER_ID_LENGTH) {
     throw new FightCommandError(400, `answer_reaction: offerId is the id of the offer answered, at most ${MAX_OFFER_ID_LENGTH} characters.`);
