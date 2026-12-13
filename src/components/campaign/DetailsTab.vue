@@ -1,6 +1,8 @@
 <template>
   <DemoCampaignPanel class="max-w-lg mb-6" />
 
+  <WorldAndCalendarSection v-if="campaign" :campaign="campaign" class="max-w-lg mb-6" />
+
   <form class="space-y-6 max-w-lg" @submit.prevent="submitForm">
     <!-- Name -->
     <div>
@@ -111,6 +113,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
+import WorldAndCalendarSection from "@/components/campaign/WorldAndCalendarSection.vue";
 import DemoCampaignPanel from "@/components/campaign/DemoCampaignPanel.vue";
 
 const { themes, setTheme } = useTheme();
