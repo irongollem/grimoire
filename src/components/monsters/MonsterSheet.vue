@@ -34,18 +34,21 @@
            width of a modal and a full 2:3 would push the stat block off the
            bottom; it is a fixed cap rather than a `vh` for the same reason. -->
       <div v-if="!lowArt" class="flex flex-col gap-3 self-start">
-        <FocalImage
-          :src="monster.image_url"
-          :focal-point="monster.portrait_focal_point"
-          format="portrait"
-          :lightbox="true"
-          :render-width="600"
-          record
-          :placeholder="placeholderUrl('monster')"
-          class="rounded-lg overflow-hidden aspect-2/3"
-          :class="reader ? 'w-32' : 'w-full max-h-112 lg:max-h-none'"
-          ai-badge="right"
-        />
+        <!-- The width is the wrapper's: FocalImage is `w-full` itself. -->
+        <div :class="reader ? 'w-32' : 'w-full'">
+          <FocalImage
+            :src="monster.image_url"
+            :focal-point="monster.portrait_focal_point"
+            format="portrait"
+            :lightbox="true"
+            :render-width="600"
+            record
+            :placeholder="placeholderUrl('monster')"
+            class="rounded-lg overflow-hidden aspect-2/3"
+              :class="reader ? '' : 'max-h-112 lg:max-h-none'"
+            ai-badge="right"
+          />
+        </div>
         <TagChips :tags="monster.tags" />
         <p v-if="monster.habitat" class="text-caption text-muted-foreground italic">
           Habitat: {{ monster.habitat }}
