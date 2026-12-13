@@ -649,9 +649,10 @@ export async function executeImport(
     // taken before slots were derived: its spent slots move to `spell_slots_used`; and the stored pools of one taken before they were derived:
     // what is spent of each moves to `resources_used`. What lasted on a character (`active_effects`, #911 wave 10) is not restored: it names the
     // characters of the old table that cast it, a restored character starts with nothing on it, and the database blanks the column anyway.
+    // A rest the DM called (`rest_called`) was called at that table, not this one.
     await batchInsert(
       "party_members",
-      backup.party_members.map(({ class: _class, subclass: _subclass, active_effects: _lasting, ...ownRow }) => upgradePartyMemberResources(upgradePartyMemberSpellSlots(fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow))).map((own) => ({
+      backup.party_members.map(({ class: _class, subclass: _subclass, active_effects: _lasting, rest_called: _called, ...ownRow }) => upgradePartyMemberResources(upgradePartyMemberSpellSlots(fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow))).map((own) => ({
         // A character's own edition rides along in this spread, including one
         // the restored campaign would not admit at its door: a table that
         // switched edition keeps its characters, flagged, and a restore puts

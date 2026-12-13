@@ -214,8 +214,10 @@ describe("executeImport what lasts on a character (#911 wave 10)", () => {
   // Bug caught: a backup restoring `active_effects` whose `by_member` ids name the old table's characters, which no character of the new campaign has.
   it("restores a character with nothing on it", async () => {
     const lasting = [{ id: "e1", label: "Longstrider", spell_id: "srd_srd_longstrider", by_member: "pm-9", ends: "short_rest", effects: [] }];
-    await executeImport(backupWith({ party_members: [{ ...member, active_effects: lasting }] }), "Restored");
+    await executeImport(backupWith({ party_members: [{ ...member, active_effects: lasting, rest_called: "short" }] }), "Restored");
     expect(inserted.find((i) => i.table === "party_members")!.rows[0]).not.toHaveProperty("active_effects");
+    // Bug caught: a restored hero still asked to take a rest called at the old table.
+    expect(inserted.find((i) => i.table === "party_members")!.rows[0]).not.toHaveProperty("rest_called");
   });
 
   // Bug caught: a backup written before the column existed failing the restore.
