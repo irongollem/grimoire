@@ -121,7 +121,7 @@ column itself).
 
 ## Player Navigation
 
-Navigation is a fixed bottom bar with mobile-optimised slot counts: **4 items on mobile**, **7 on tablet**. Items beyond the slot limit are accessible via a "More" bottom sheet. Players can reorder nav items in Settings to promote their most-used sections to the quick bar.
+Navigation is a fixed bottom bar with mobile-optimised slot counts: **4 items on mobile**, **7 on tablet**. Items beyond the slot limit are accessible via a "More" bottom sheet. Players can reorder nav items in Settings to promote their most-used sections to the quick bar (the drag list is `components/common/controls/ReorderList.vue`, and `applySavedOrder` in `lib/savedOrder.ts` places a tab the saved order does not mention).
 
 **No-membership state (#729/#730):** a player-mode user with no campaign
 membership sees a single nav tab — **Home** (`/play/home`, "Adventurer's

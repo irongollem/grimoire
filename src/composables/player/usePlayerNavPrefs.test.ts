@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
-import { ALL_PLAYER_NAV } from "@/lib/playerNav";
 import { useTableUiStore } from "@/aiTable/public/table";
 import type { CampaignRule } from "@/types/rule.types";
 
@@ -20,10 +19,7 @@ vi.mock("@/composables/rules/useOptionalRules", async () => {
   return { ...actual, useOptionalRules: () => ({ data: ref(rules.rows) }) };
 });
 
-import { applyNavOrder, loadNavOrder, usePlayerNavPrefs } from "./usePlayerNavPrefs";
-
-const ids = (order: readonly string[]) => applyNavOrder(ALL_PLAYER_NAV, order).map((i) => i.id);
-const defaults = ALL_PLAYER_NAV.map((i) => i.id);
+import { loadNavOrder, usePlayerNavPrefs } from "./usePlayerNavPrefs";
 
 beforeEach(() => localStorage.clear());
 
@@ -31,9 +27,8 @@ beforeEach(() => localStorage.clear());
 afterEach(() => safeSessionStorage().clear());
 
 describe("loadNavOrder", () => {
-  it("is empty for a fresh user, giving defaults", () => {
+  it("is empty for a fresh user", () => {
     expect(loadNavOrder()).toEqual([]);
-    expect(ids([])).toEqual(defaults);
   });
 
   it("converts the legacy path order once: /play is the character, hearth goes first", () => {
@@ -59,21 +54,6 @@ describe("loadNavOrder", () => {
     expect(loadNavOrder()).toEqual([]);
     localStorage.setItem("grimoire_nav_order_v2", JSON.stringify(["atlas", 5, null, "hearth"]));
     expect(loadNavOrder()).toEqual(["atlas", "hearth"]);
-  });
-});
-
-describe("applyNavOrder", () => {
-  it("drops unknown ids and keeps saved order", () => {
-    const out = ids(["ghost", "atlas", "hearth"]);
-    expect(out.indexOf("atlas")).toBeLessThan(out.indexOf("hearth"));
-    expect(out).not.toContain("ghost");
-    expect(out).toHaveLength(defaults.length);
-  });
-
-  it("places a newly added item after its default predecessor", () => {
-    const saved = defaults.filter((id) => id !== "calendar").reverse();
-    const out = ids(saved);
-    expect(out.indexOf("calendar")).toBe(out.indexOf("inventory") + 1);
   });
 });
 
@@ -112,6 +92,14 @@ describe("usePlayerNavPrefs visible tabs", () => {
     session.isPlayer = false;
     useTableUiStore().enterTablePlay("m1");
     expect(usePlayerNavPrefs().sortedNav.value.map((i) => i.id)).toContain("hearth");
+  });
+
+  // Bug caught: the tab bar reading the default list, so a reorder changes nothing.
+  it("lists the tabs in the saved order", () => {
+    const prefs = usePlayerNavPrefs();
+    prefs.setNavOrder(["atlas", "hearth"]);
+    expect(prefs.sortedNav.value[0].id).toBe("atlas");
+    prefs.setNavOrder([]);
   });
 
   // Bug caught: the player tab bar ignoring the campaign's system, so a Generic

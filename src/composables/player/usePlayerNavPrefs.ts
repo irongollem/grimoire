@@ -1,7 +1,8 @@
 // Module-level state is intentional — singleton shared between PlayerLayout and PlayerSettingsView.
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
+import { applySavedOrder } from "@/lib/savedOrder";
 import { ref, computed } from "vue";
-import { ALL_PLAYER_NAV, playerNavItemOffered, type PlayerNavItem } from "@/lib/playerNav";
+import { ALL_PLAYER_NAV, playerNavItemOffered } from "@/lib/playerNav";
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useAuthStore } from "@/stores/auth";
@@ -48,31 +49,9 @@ export function loadNavOrder(): string[] {
   return ids;
 }
 
-/**
- * Applies a saved id order. Listed items come first in saved order; items the
- * order does not mention (new tabs) keep their default relative order after the
- * last listed item that precedes them by default, so the result is deterministic.
- */
-export function applyNavOrder(items: readonly PlayerNavItem[], order: readonly string[]): PlayerNavItem[] {
-  if (order.length === 0) return [...items];
-  const saved = new Map(order.map((id, i) => [id, i]));
-  const result: PlayerNavItem[] = [];
-  const known = items.filter((item) => saved.has(item.id));
-  known.sort((a, b) => (saved.get(a.id) ?? 0) - (saved.get(b.id) ?? 0));
-  result.push(...known);
-  // Insert each unlisted item right after the item that precedes it by default.
-  items.forEach((item, i) => {
-    if (saved.has(item.id)) return;
-    const prev = i > 0 ? items[i - 1] : null;
-    const at = prev ? result.findIndex((r) => r.id === prev.id) : -1;
-    result.splice(at + 1, 0, item);
-  });
-  return result;
-}
-
 const navOrder = ref<string[]>(loadNavOrder());
 
-const sortedNav = computed(() => applyNavOrder(ALL_PLAYER_NAV, navOrder.value));
+const sortedNav = computed(() => applySavedOrder(ALL_PLAYER_NAV, navOrder.value, (item) => item.id));
 
 export function usePlayerNavPrefs() {
   // A tab for a module the DM has switched off must not appear in the portal.
