@@ -1,25 +1,29 @@
 <template>
-  <span
-    class="portrait"
-    :class="sizeClass"
-    :style="{ borderColor: ringColor }"
-    data-testid="combatant-portrait"
-  >
-    <FocalImage
-      :src="portrait.src"
-      :placeholder="placeholder"
-      :alt="portrait.alt"
-      :focal-point="portrait.focalPoint"
-      format="token"
-      :lightbox="lightbox"
-      :ai-badge="aiBadge"
-    />
+  <!-- The host is not clipped: the AI-art label sits on its corner, outside the round crop, so it is never cut off. -->
+  <span class="portrait-host" :class="sizeClass">
+    <span
+      class="portrait"
+      :style="{ borderColor: ringColor }"
+      data-testid="combatant-portrait"
+    >
+      <FocalImage
+        :src="portrait.src"
+        :placeholder="placeholder"
+        :alt="portrait.alt"
+        :focal-point="portrait.focalPoint"
+        format="token"
+        :lightbox="lightbox"
+      />
+    </span>
+    <AiImageBadge v-if="aiBadge && artShown" :src="portrait.src" :corner="aiBadge" />
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
+import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { useRunnerCombatant } from "@/composables/encounters/useRunnerCombatant";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
@@ -47,6 +51,10 @@ const portraitOf = useFormPortraits(() => [wildshape.value]);
 const portrait = computed(() => portraitOf(combatant, wildshape.value));
 const placeholder = computed(() => placeholderUrl(placeholderKind(combatant, portrait.value)));
 
+// A picture the viewer hides is not drawn, so its label goes with it (FocalImage applies the same rule inside the crop).
+const { artState } = useHideAiArt();
+const artShown = computed(() => artState(portrait.value.src) === "show");
+
 const ringColor = computed(() => {
   const list = factions.length ? factions : DEFAULT_FACTIONS;
   return list.find((f) => f.id === combatant.faction_id)?.color ?? "#3b82f6";
@@ -57,7 +65,10 @@ const sizeClass = computed(() => ({ sm: "size-8", md: "size-10", lg: "size-16" }
 <style scoped>
 @reference "@/assets/main.css";
 
+.portrait-host {
+  @apply relative inline-flex aspect-square shrink-0;
+}
 .portrait {
-  @apply relative inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-secondary;
+  @apply relative inline-flex size-full items-center justify-center overflow-hidden rounded-full border-2 bg-secondary;
 }
 </style>

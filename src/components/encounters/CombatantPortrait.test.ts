@@ -9,6 +9,8 @@ const wildshape = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock("@/composables/encounters/useRunnerCombatant", () => ({
   useRunnerCombatant: () => ({ wildshape: { get value() { return wildshape.value; } } }),
 }));
+const artState = vi.hoisted(() => ({ value: "show" as "show" | "wait" | "hide" }));
+vi.mock("@/composables/ai/useHideAiArt", () => ({ useHideAiArt: () => ({ artState: () => artState.value }) }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: ref(new Map()) }),
 }));
@@ -22,13 +24,14 @@ const FocalImage = {
   props: ["src", "placeholder", "alt", "focalPoint", "format", "lightbox", "aiBadge"],
   template: "<img :src='src || placeholder' :alt='alt' :data-focal='focalPoint ? focalPoint.x + \",\" + focalPoint.y : \"\"' :data-lightbox='lightbox' :data-ai-badge='aiBadge' :data-has-src='!!src' />",
 };
+const AiImageBadge = { props: ["src", "corner"], template: "<i data-testid='ai-badge' :data-corner='corner' />" };
 const druid = {
   instance_id: "d", type: "player", party_member_id: "pm", name: "Mira", faction_id: "players",
   portrait_url: "https://img/mira.webp", portrait_focal_point: { x: 30, y: 20 },
 } as unknown as RunCombatant;
 const factions = [{ id: "players", color: "#112233" }, { id: "enemy", color: "#aa0000" }];
 const mountIt = (combatant: RunCombatant, props: Record<string, unknown> = {}) =>
-  mount(CombatantPortrait, { props: { combatant, factions, ...props }, global: { stubs: { FocalImage } } });
+  mount(CombatantPortrait, { props: { combatant, factions, ...props }, global: { stubs: { FocalImage, AiImageBadge } } });
 
 describe("CombatantPortrait", () => {
   it("crops to the face with the portrait's focal point", () => {
@@ -62,8 +65,17 @@ describe("CombatantPortrait", () => {
     expect(mountIt(druid, { lightbox: true }).get("img").attributes("data-lightbox")).toBe("true");
   });
 
-  it("hands the AI-art label corner to the picture", () => {
-    // Bug caught: the card head losing its AI label when its picture moved to this component.
-    expect(mountIt(druid, { aiBadge: "right" }).get("img").attributes("data-ai-badge")).toBe("right");
+  // Bug caught: the label sat inside the round crop, so its corner was cut off. It must be a sibling of the clipped circle.
+  it("draws the AI-art label outside the round crop", () => {
+    const w = mountIt(druid, { aiBadge: "right" });
+    expect(w.get("[data-testid=ai-badge]").attributes("data-corner")).toBe("right");
+    expect(w.get("[data-testid=combatant-portrait]").find("[data-testid=ai-badge]").exists()).toBe(false);
+  });
+
+  it("draws no label when the viewer hides AI art, or when none was asked for", () => {
+    artState.value = "hide";
+    expect(mountIt(druid, { aiBadge: "right" }).find("[data-testid=ai-badge]").exists()).toBe(false);
+    artState.value = "show";
+    expect(mountIt(druid).find("[data-testid=ai-badge]").exists()).toBe(false);
   });
 });
