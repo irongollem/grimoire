@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive, ref } from "vue";
+import { nextTick, reactive, ref } from "vue";
+import { useHotkeys } from "@/composables/useHotkeys";
 
 const snapshot = ref({ pages: [{ id: "p", name: "Mill" }], pageIndex: 0, lanes: [], rows: 1, cells: [], tool: "play", lockedTool: "play", hush: false, paused: false, audibleCount: 1, masterVolume: 1 });
 // Refs inside a reactive object, as a Pinia store holds its state, so storeToRefs sees them.
@@ -85,5 +86,20 @@ describe("DeckPhoneSheet during a fight", () => {
     ui.deckDuringFight = null;
     const elsewhere = mount(DeckPhoneSheet, { global: { stubs } }).get("[data-testid='deck-phone']").classes();
     expect(elsewhere).not.toContain("bottom-0");
+  });
+
+  // Fails if the open sheet has no Escape of its own: the overlay layer cuts every page and global binding off while it is
+  // open, so without one the only way to close the deck is its grabber.
+  it("closes on Escape while open, even with a page-level Escape bound beneath it", async () => {
+    const pageEscape = vi.fn();
+    const page = mount({ template: "<i />", setup() { useHotkeys([{ combo: "escape", description: "Un-pick", handler: pageEscape }], { layer: "page" }); } });
+    ui.deckDuringFight = "open";
+    const w = mount(DeckPhoneSheet, { global: { stubs } });
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(ui.deckDuringFight).toBe("closed");
+    expect(pageEscape).not.toHaveBeenCalled();
+    w.unmount();
+    page.unmount();
   });
 });
