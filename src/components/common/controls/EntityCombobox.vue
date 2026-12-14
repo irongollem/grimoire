@@ -197,7 +197,8 @@ function selectFirst() {
 
 /** Escape puts away the open list only; a dialog around the field takes the next press. */
 function onEscape(event: KeyboardEvent) {
-  if (!open.value) return;
+  // Open with no options and nothing typed renders no popup, so Escape belongs to whatever is around the field.
+  if (!open.value || !(filtered.value.length || query.value)) return;
   event.stopPropagation();
   event.preventDefault();
   close();

@@ -176,6 +176,15 @@ describe("EntityCombobox", () => {
       w.unmount();
     });
 
+    // Bug: a field with no options swallowed the first Escape, with no list on screen to close.
+    it("lets Escape through when the open list renders nothing", async () => {
+      const w = mountAttached();
+      await w.setProps({ options: [] });
+      await w.get("input").trigger("focus");
+      expect(await press(w, "Escape")).toEqual({ reachedDocument: true, prevented: false });
+      w.unmount();
+    });
+
     // Bug: Enter after a pick replaced it with the first option.
     it("leaves the pick alone on Enter once the list has closed, without submitting the form", async () => {
       const w = mountAttached();
