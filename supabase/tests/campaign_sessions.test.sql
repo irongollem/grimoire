@@ -248,7 +248,7 @@ select is((public.start_campaign_session('98500000-0000-4000-8000-000000000010')
   'a session may start with no number');
 select public.end_campaign_session('98500000-0000-4000-8000-000000000010');
 
--- ── Starting a plan, an evening, or nothing (#1437 n4, 20261212142053) ───────
+-- ── Starting a plan, an evening, or nothing (#1437 n4, 20261214094436) ───────
 
 insert into public.campaign_sessions (id, user_id, campaign_id, played_on)
 values ('98500000-0000-4000-8000-000000000053', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', current_date - 1);
