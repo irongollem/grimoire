@@ -1,7 +1,7 @@
 import { ref } from "vue";
+import { blankEncounter } from "@/lib/encounters/blankEncounter";
 import { useCreateEncounter } from "@/composables/encounters/useEncounters";
 import { useToast } from "@/composables/useToast";
-import { DEFAULT_FACTIONS } from "@/types/encounter.types";
 
 /**
  * A fight where the party stands (#1125 decision 9): a new, empty encounter anchored at a place (the site, or the
@@ -17,12 +17,7 @@ export function useStartFight() {
   async function startFightAt(placeId: string, name: string): Promise<string | null> {
     starting.value = true;
     try {
-      const created = await create.mutateAsync({
-        name, description: null, party_member_ids: [], companion_ids: [],
-        party_member_factions: {}, combatants: [], factions: DEFAULT_FACTIONS, item_ids: [], trap_ids: [],
-        reward_currency_pools: [], location_id: placeId, is_finished: false, events: [],
-        lair_enabled: false, lair_owner_def_id: null,
-      });
+      const created = await create.mutateAsync(blankEncounter(name, placeId));
       return created.id;
     } catch (e) {
       toast.error(toast.fromError(e));

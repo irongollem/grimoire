@@ -43,6 +43,7 @@ import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
 import { IconClose } from "@/lib/icons";
 import type { LookupCommand } from "@/lib/search/lookupCommands";
 import { rerollInitiativeConfirm } from "@/lib/encounters/rerollInitiativeConfirm";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 
@@ -73,6 +74,7 @@ onMounted(() => {
 
 const { pending, startSession, endSession } = useSessionActions();
 const { confirm } = useConfirm();
+const quickCreate = useQuickCreate();
 const encounterRun = useEncounterRunStore();
 const confirmOpen = ref(false);
 
@@ -80,6 +82,7 @@ async function run(name: NonNullable<LookupCommand["run"]>) {
   if (isMobile.value) lookup.closePanel();
   if (name === "start-session") confirmOpen.value = true;
   else if (name === "end-session") await endSession();
+  else if (name === "quick-create") quickCreate.open();
   else {
     const ask = rerollInitiativeConfirm(encounterRun.encounterName);
     if (await confirm(ask.message, ask.options)) encounterRun.reshuffleInitiative();

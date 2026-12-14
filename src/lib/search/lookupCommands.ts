@@ -7,7 +7,7 @@ export type LookupCommand = {
   label: string;
   detail: string | null;
   to?: string;
-  run?: "start-session" | "end-session" | "reroll-initiative";
+  run?: "start-session" | "end-session" | "reroll-initiative" | "quick-create";
 };
 
 const PAGE_LIMIT = 5;

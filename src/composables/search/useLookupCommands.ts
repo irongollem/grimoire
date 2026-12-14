@@ -41,6 +41,7 @@ export function useLookupCommands(query: Ref<string>): {
     if (!auth.isDM) return [];
     const list = createCommands(reachable.value, hasRoute);
     if (campaign.activeCampaignId) {
+      list.push(command("quick-create", "Quick create"));
       list.push(isRunning.value ? command("end-session", "End session") : command("start-session", "Start session"));
     }
     // The run outlives a campaign switch, so it has to be this campaign's fight.

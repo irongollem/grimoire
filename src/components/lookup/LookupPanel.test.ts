@@ -58,6 +58,7 @@ import SideDock from "@/components/layout/SideDock.vue";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
 const hit = (id: string, name: string, route: string, detail?: string) => ({ id, name, route, detail, matchedBy: "name" as const });
 const HOLD: SearchGroup[] = [
@@ -232,6 +233,17 @@ describe("LookupPanel", () => {
     // Look up asks from any page, so the question has to say which fight it means.
     expect(confirm).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ title: "Roll initiative again for Ambush?" }));
     expect(reshuffleInitiative).toHaveBeenCalledTimes(calls);
+  });
+
+  // Bug caught: "Quick create" falling through to the initiative question, or opening nothing.
+  it("opens the quick-create sheet and asks nothing about initiative", async () => {
+    useQuickCreate().close();
+    actions.value = [{ id: "run:quick-create", kind: "action", label: "Quick create", detail: null, run: "quick-create" }];
+    await opened("quick");
+    await rowNamed("Quick create").trigger("click");
+    await flushPromises();
+    expect(useQuickCreate().request.value).not.toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   // Bug caught: the phone given the desktop's dock (which renders nothing there), so nothing appears at all.

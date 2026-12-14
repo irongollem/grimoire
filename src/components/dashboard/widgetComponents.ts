@@ -1,5 +1,6 @@
 import type { Component } from "vue";
 import type { DashboardWidgetId } from "@/lib/dashboard/widgetCatalog";
+import BareRecordsWidget from "@/components/dashboard/widgets/BareRecordsWidget.vue";
 import LiveEncounterBanner from "@/components/dashboard/widgets/LiveEncounterBanner.vue";
 import PartyWidget from "@/components/dashboard/widgets/PartyWidget.vue";
 import QuestsWidget from "@/components/dashboard/widgets/QuestsWidget.vue";
@@ -54,6 +55,7 @@ export const WIDGET_COMPONENTS: Record<DashboardWidgetId, Component> = {
   session: SessionWidget,
   unidentified: UnidentifiedWidget,
   "prep-gaps": PrepGapsWidget,
+  "to-flesh-out": BareRecordsWidget,
   "next-session": NextSessionWidget,
   "recent-npcs": RecentNpcsWidget,
   "pinned-notes": PinnedNotesWidget,

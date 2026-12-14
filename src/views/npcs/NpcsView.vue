@@ -34,6 +34,7 @@
       />
       <ListCreateButton
         label="New NPC"
+        quick="npc"
         mobile-label="NPC"
         @click="handleNew"
       />
@@ -417,7 +418,7 @@ const layout = useNpcListLayout();
 // and revealed page — untouched underneath.
 const { showList } = useDetailModal("/npcs");
 // The phone layout has no header "New NPC"; the bottom bar's "+" is its create.
-useBarCreate(() => (isMobile.value && showList.value ? { label: "New NPC", run: handleNew } : null));
+useBarCreate(() => (isMobile.value && showList.value ? { label: "New NPC", run: handleNew, quick: "npc" } : null));
 
 const filtersOpen = ref(false);
 const overflowOpen = ref(false);

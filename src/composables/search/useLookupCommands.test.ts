@@ -44,7 +44,7 @@ describe("useLookupCommands", () => {
   it("offers a player no actions", () => {
     auth.isDM = false;
     fight.started = true;
-    expect(["new", "session", "initiative"].flatMap(actionsFor)).toEqual([]);
+    expect(["new", "session", "initiative", "quick"].flatMap(actionsFor)).toEqual([]);
   });
 
   // Bug caught: "Roll initiative" with no fight on, a command with nothing to roll for.
@@ -52,6 +52,13 @@ describe("useLookupCommands", () => {
     expect(actionsFor("initiative")).toEqual([]);
     fight.started = true;
     expect(actionsFor("initiative")).toEqual(["Roll initiative"]);
+  });
+
+  // Bug caught: Look up with no way to the quick-create sheet, or offering it with no campaign to file into.
+  it("offers Quick create only with a campaign", () => {
+    expect(actionsFor("quick")).toEqual(["Quick create"]);
+    campaign.activeCampaignId = null;
+    expect(actionsFor("quick")).toEqual([]);
   });
 
   // Bug caught: the two session commands swapped, or both offered.

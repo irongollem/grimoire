@@ -61,6 +61,9 @@
 
     <CampaignChat />
 
+    <!-- Quick create (#1437): mounted the first time a DM asks for it, then kept, so a save outlives the sheet. -->
+    <QuickCreateSheet v-if="isDm && quickCreateWanted" />
+
     <!-- Ask Grimoire: mounted the first time it is opened, then kept, so a run started in it outlives the panel,
          and its notice, even when the DM loses the right to ask meanwhile (the panel is then closed, not unmounted). -->
     <AskPanel v-if="ask.everOpened" />
@@ -157,6 +160,7 @@ import { provideSecretDisclosures } from "@/composables/npcs/useCampaignSecrets"
 import { useCanAsk } from "@/composables/ask/useCanAsk";
 import { useSoundboardUiStore } from "@/stores/ui/soundboard";
 import { useLazyMount } from "@/composables/useLazyMount";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
 // Look up brings the fight store and its rules with it, so it loads when first asked for.
 const LookupPanel = defineAsyncComponent(() => import("@/components/lookup/LookupPanel.vue"));
@@ -169,6 +173,13 @@ const AddSoundDialog = defineAsyncComponent(
 );
 const { addSoundDialogOpen } = storeToRefs(useSoundboardUiStore());
 const mountedAddSoundDialog = useLazyMount(addSoundDialogOpen);
+
+// Quick create carries five create mutations, so it too loads when first asked for.
+const QuickCreateSheet = defineAsyncComponent(
+  () => import("@/quickCreate/public/components/QuickCreateSheet.vue"),
+);
+const quickCreate = useQuickCreate();
+const quickCreateWanted = useLazyMount(computed(() => quickCreate.request.value !== null));
 
 // Background work starts after first paint and an idle moment (#999): the
 // admin-configured placeholder focal points (only a fallback for FocalImage's

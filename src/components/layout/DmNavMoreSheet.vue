@@ -5,20 +5,34 @@
          Full-bleed to align with the sheet's title divider. -->
     <CampaignSwitcher class="-mx-4 mb-4" />
 
-    <!-- Context-aware create — the create path in Play mode (whose center FAB
-         is the dice roller, not "+"). Shown whenever the page on screen offers
-         one (useBarCreate). -->
-    <AppButton
-      v-if="create"
-      variant="primary"
-      size="lg"
-      block
-      class="mb-4 font-bold"
-      :icon="IconAdd"
-      icon-size="md"
-      :label="create.label"
-      @click="onCreate"
-    />
+    <!-- The create path in Play mode, whose center FAB is the dice roller, not
+         "+". Quick create stays on the page; the page's own "New …" (from
+         useBarCreate) shows beside it only where the sheet does not cover it. -->
+    <div v-if="pageCreate || hasCampaign" class="mb-4 flex flex-col gap-2">
+      <AppButton
+        v-if="pageCreate"
+        variant="primary"
+        size="lg"
+        block
+        class="font-bold"
+        :icon="IconAdd"
+        icon-size="md"
+        :label="pageCreate.label"
+        @click="onCreate"
+      />
+      <AppButton
+        v-if="hasCampaign"
+        :variant="pageCreate ? 'outline' : 'primary'"
+        size="lg"
+        block
+        class="font-bold"
+        :icon="IconAdd"
+        icon-size="md"
+        label="Quick create"
+        data-test="quick-create"
+        @click="onQuickCreate"
+      />
+    </div>
 
     <!-- The campaign session -->
     <div class="mb-4">
@@ -222,6 +236,7 @@ import { useScratchpadStore } from "@/stores/scratchpad";
 import { useAbove } from "@/composables/useBreakpoint";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 import type { BarCreateAction } from "@/composables/useBarCreate";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
 const { open = false, barRoutes = [], create = null } = defineProps<{
   open?: boolean;
@@ -255,6 +270,9 @@ const { isPro } = useSubscription();
 const { canInstall, hasNativePrompt, install } = usePwaInstall();
 
 const hasCampaign = computed(() => !!campaignStore.activeCampaignId);
+const quickCreate = useQuickCreate();
+/** The page's own create, where Quick create does not stand in for it. */
+const pageCreate = computed(() => (create?.quick ? null : create));
 
 // Drive the grid off the real nav registry. `desktopOnly` items (A4/letter
 // output tools) are impractical on phone-sized viewports but a tablet has the
@@ -295,8 +313,12 @@ async function signOut() {
 }
 
 function onCreate() {
-  if (!create) return;
   emit("update:open", false);
-  create.run();
+  pageCreate.value?.run();
+}
+
+function onQuickCreate() {
+  emit("update:open", false);
+  quickCreate.open(create?.quick, create?.run);
 }
 </script>

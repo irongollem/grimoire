@@ -76,9 +76,9 @@ Shortcuts never fire while you're typing in a text field, with the one deliberat
 
 On a touch device, the sidebar is replaced by a bottom bar:
 
-- The centre button is a gold **+** (Prep mode) to create something in the section you're viewing, or the dice roller (Play mode).
+- The centre button is a gold **+** (Prep mode) or the dice roller (Play mode). On the NPCs, Quests, Notes, Encounters and Atlas lists, and on pages with nothing of their own to create, **+** opens **Quick create**: a name, one line and a place, saved without leaving the page. Its **Full form** link opens the whole editor. On other lists **+** creates something in that section.
 - A handful of tabs sit either side of it. Out of the box they are the busiest sections for whichever mode you're in, ranked by how often you'd reach for them, not by the sidebar's grouping: at the table a phone shows Dashboard, Party and Encounters. More tabs appear as the window gets wider.
-- **More** opens the "All sections" sheet: the campaign switcher, a context-aware create button, the session rail, and every nav item as a grid of tiles, grouped the same way the sidebar is. A small gold dot marks which tiles are on the bar.
+- **More** opens the "All sections" sheet: the campaign switcher, a **Quick create** button and, in sections with their own create, that button, the session rail, and every nav item as a grid of tiles, grouped the same way the sidebar is. A small gold dot marks which tiles are on the bar.
 
 You don't choose Prep or Play directly: the bar switches automatically based on whether your campaign session is running (see [Running a Session](#running-a-session)).
 

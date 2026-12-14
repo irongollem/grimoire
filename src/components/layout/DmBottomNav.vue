@@ -80,8 +80,8 @@
     </div>
   </nav>
 
-  <!-- More sheet — every section, grouped, with the Prep/Play toggle + a
-       context-aware "New …" action (the only create path in Play mode). -->
+  <!-- More sheet — every section, grouped, with the Prep/Play toggle + the
+       create actions (the only create path in Play mode). -->
   <DmNavMoreSheet
     v-if="isDm"
     v-model:open="moreOpen"
@@ -100,11 +100,13 @@ import {
   IconAdd,
 } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
+import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { type NavItem } from "@/lib/nav";
 import { useDmBarPrefs } from "@/composables/nav/useDmBarPrefs";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { barCreateAction, barNavMounted } from "@/composables/useBarCreate";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
 import DmNavMoreSheet from "./DmNavMoreSheet.vue";
@@ -114,6 +116,8 @@ const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const appUi = useAppUiStore();
+const campaignStore = useCampaignStore();
+const quickCreate = useQuickCreate();
 
 const isDm = computed(() => auth.currentRole === "dm");
 
@@ -221,12 +225,16 @@ function go(to: string) {
   if (!isActive(to)) router.push(to);
 }
 
-// The center "+" creates in the section on screen, through the page's own
-// handler (`useBarCreate`). A section with nothing to create opens the More
-// grid instead.
+// The center "+" creates without leaving the page where the quick-create sheet
+// covers the section (its "Full form" is the page's own handler), through that
+// handler where it does not (`useBarCreate`), and opens the sheet on the last
+// type where the page offers nothing. With no campaign there is nothing to put
+// a record in, so that last case opens the More grid.
 function onCreate() {
   const action = barCreateAction.value;
-  if (action) action.run();
+  if (action?.quick) quickCreate.open(action.quick, action.run);
+  else if (action) action.run();
+  else if (campaignStore.activeCampaignId) quickCreate.open();
   else moreOpen.value = true;
 }
 </script>

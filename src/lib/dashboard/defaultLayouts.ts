@@ -99,9 +99,11 @@ export const DEFAULT_LAYOUTS: Record<DashboardSurface, DashboardLayout> = {
   prep: {
     widgets: [
       entry("prep-gaps", "cell"),
+      entry("to-flesh-out", "cell"),
       entry("quests", "cell"),
       entry("next-session", "cell"),
       entry("unidentified", "cell"),
+      entry("quick-create", "cell"),
       entry("party", "full"),
       entry("level-up", "wide"),
       entry("pinned-notes", "full"),
@@ -117,6 +119,7 @@ export const DEFAULT_LAYOUTS: Record<DashboardSurface, DashboardLayout> = {
       entry("quests", "cell"),
       entry("session", "cell"),
       entry("unidentified", "cell"),
+      entry("quick-create", "cell"),
       entry("recent-npcs", "full"),
       entry("pinned-notes", "full"),
       entry("stats", "full"),

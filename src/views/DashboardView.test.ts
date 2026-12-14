@@ -239,14 +239,14 @@ describe("DashboardView", () => {
     await nextTick();
 
     const keys = frames().map((frame) => frame.props("entry").key);
-    expect(keys.slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+    expect(keys.slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
 
     await pressCustomize(wrapper);
     expect(frames()).toHaveLength(0);
     // Saved on the way out rather than lost with the pending debounce.
     expect(mocks.saveLayout).toHaveBeenCalled();
     const saved = mocks.saveLayout.mock.calls.at(-1)?.[0] as DashboardLayoutEntry[];
-    expect(saved.map((entry) => entry.key).slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+    expect(saved.map((entry) => entry.key).slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
   });
 
   // The aria-live region is the only feedback a screen-reader user gets, and
@@ -257,7 +257,7 @@ describe("DashboardView", () => {
     await pressCustomize(wrapper);
     wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("move", "prep-gaps", 1);
     await nextTick();
-    expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 8.");
+    expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 10.");
   });
 
   // Removing takes the widget off the grid; nothing is deleted, so it has to
@@ -360,7 +360,7 @@ describe("DashboardView", () => {
 
         wrapper.unmount();
         expect(mocks.saveLayout).toHaveBeenCalledTimes(1);
-        expect(savedKeys().slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+        expect(savedKeys().slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
       } finally {
         vi.useRealTimers();
       }
@@ -385,7 +385,7 @@ describe("DashboardView", () => {
       await nextTick();
 
       const keys = wrapper.findAllComponents(DashboardCustomizeFrame).map((frame) => frame.props("entry").key);
-      expect(keys.slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+      expect(keys.slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
     });
   });
 

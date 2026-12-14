@@ -45,6 +45,7 @@ export type DashboardWidgetId =
   | "session"
   | "unidentified"
   | "prep-gaps"
+  | "to-flesh-out"
   | "next-session"
   | "recent-npcs"
   | "pinned-notes"
@@ -155,7 +156,16 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetDef[] = [
   {
     id: "prep-gaps",
     title: "Needs prep",
-    description: "Quest beats that are not ready to run.",
+    description: "Quests with no beats, and beats that are not ready to run.",
+    widths: LIST_WIDTHS,
+    defaultWidth: "cell",
+    surfaces: BOTH_SURFACES,
+    maxInstances: 1,
+  },
+  {
+    id: "to-flesh-out",
+    title: "To flesh out",
+    description: "NPCs and places with nothing written yet.",
     widths: LIST_WIDTHS,
     defaultWidth: "cell",
     surfaces: BOTH_SURFACES,

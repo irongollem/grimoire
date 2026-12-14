@@ -32,6 +32,7 @@
       />
       <ListCreateButton
         label="New Location"
+        quick="location"
         mobile-label="Location"
         @click="handleNew"
       />

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const app = await vi.hoisted(async () => (await import("vue")).reactive({ dmMode: "prep" }));
+const campaign = await vi.hoisted(async () => (await import("vue")).reactive<{ activeCampaignId: string | null }>({ activeCampaignId: "c" }));
 vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/" }), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => app }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: false, isAppAdmin: false }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c" }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 vi.mock("@/stores/scratchpad", () => ({ useScratchpadStore: () => ({ toggle: vi.fn() }) }));
 vi.mock("@/composables/nav/useVisibleNav", () => ({ useVisibleNav: () => ({ groups: { value: [] } }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ isPro: { value: false } }) }));
@@ -20,17 +21,70 @@ vi.mock("./ModeToggle.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/layout/CampaignSwitcher.vue", () => ({ default: { render: () => null } }));
 
 import DmNavMoreSheet from "./DmNavMoreSheet.vue";
+import type { BarCreateAction } from "@/composables/useBarCreate";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
+
+const quickCreate = useQuickCreate();
 
 enableAutoUnmount(afterEach);
 
-const open = async () => {
-  const wrapper = mount(DmNavMoreSheet, { props: { open: true }, attachTo: document.body, global: { directives: { prefetch: {} } } });
+const open = async (create: BarCreateAction | null = null) => {
+  const wrapper = mount(DmNavMoreSheet, { props: { open: true, create }, attachTo: document.body, global: { directives: { prefetch: {} } } });
   await flushPromises();
   return wrapper;
 };
 const body = () => new DOMWrapper(document.body);
 
+const quickButton = () => body().find('[data-test="quick-create"]');
+const buttonNamed = (name: string) => body().findAll("button").find((b) => b.text() === name);
+
 describe("DmNavMoreSheet", () => {
+  beforeEach(() => {
+    app.dmMode = "prep";
+    campaign.activeCampaignId = "c";
+    quickCreate.close();
+    quickCreate.remember("npc");
+  });
+
+  // Bug caught: play mode, whose centre button is the dice roller, left with no way to create.
+  it("offers Quick create in play mode on a page with nothing of its own", async () => {
+    app.dmMode = "play";
+    const wrapper = await open();
+    await quickButton().trigger("click");
+    expect(quickCreate.request.value).toEqual({ type: "npc", fullForm: null });
+    expect(wrapper.emitted("update:open")).toEqual([[false]]);
+  });
+
+  // Bug caught: two buttons for one record on a quick page, or the sheet losing the page's own create.
+  it("folds a quick page's New into Quick create", async () => {
+    const run = vi.fn();
+    await open({ label: "New Quest", run, quick: "quest" });
+    expect(buttonNamed("New Quest")).toBeUndefined();
+    await quickButton().trigger("click");
+    expect(quickCreate.request.value?.type).toBe("quest");
+    expect(quickCreate.request.value?.fullForm).toBe(run);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a page the sheet does not cover losing its New, or its create posing as the sheet's full form.
+  it("keeps the page's own New beside Quick create where the sheet does not cover it", async () => {
+    const run = vi.fn();
+    await open({ label: "New Set", run });
+    await quickButton().trigger("click");
+    expect(quickCreate.request.value?.fullForm).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    await buttonNamed("New Set")!.trigger("click");
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  // Bug caught: Quick create offered with no campaign to file the record under.
+  it("offers no Quick create without a campaign", async () => {
+    campaign.activeCampaignId = null;
+    await open({ label: "New Set", run: vi.fn() });
+    expect(buttonNamed("New Set")).toBeDefined();
+    expect(quickButton().exists()).toBe(false);
+  });
+
   // Bug caught: "Edit bar" leaves this sheet open under the editor.
   it("closes itself and asks for the bar editor", async () => {
     const wrapper = await open();
