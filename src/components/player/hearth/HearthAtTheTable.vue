@@ -12,7 +12,7 @@
     <div class="hearth-turn">
       <div class="hearth-col hearth-turn-waiting">
         <!-- t7's claim cards join the rest card in this slot (#1437). -->
-        <HearthWaiting :started-at="startedAt">
+        <HearthWaiting>
           <template #cards>
             <HearthRestCard v-if="restMounted" :member="member" />
           </template>

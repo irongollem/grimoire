@@ -579,10 +579,15 @@ export function useCampaignMessages() {
     isIdentified?: boolean;
     /** A thrown weapon's: the character it stays attuned to. */
     attunedMemberId?: string | null;
-    /** The DM's answer to the Need or Greed prompt; `give` goes through `giveTo` instead. */
-    rollMode?: "roll" | "free";
-    /** A party member id: the drop is posted already claimed for them (`give_item_drop`). */
+    /** With `mode: "hero"`, the party member who gets it. */
     giveTo?: string;
+    /**
+     * The DM's "Give to…" choice: the hand-out goes through `give_item`, which posts, rolls or claims it in one
+     * transaction. Absent for a player's Drop to chat and for a thrown weapon, which are plain posts.
+     */
+    mode?: "free" | "roll" | "stash" | "hero";
+    /** A pack row being handed out: the server rebuilds the item from it and consumes it in the same transaction. */
+    source?: { kind: "party" | "npc"; id: string };
   }
 
   /**
@@ -593,7 +598,7 @@ export function useCampaignMessages() {
    * every other write path does.
    */
   async function sendItemDrop(itemName: string, itemId: string | null, quantity: number, rarity: string | null, opts: ItemDropOptions = {}) {
-    const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, attunedMemberId, rollMode, giveTo } = opts;
+    const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, attunedMemberId, giveTo, source, mode } = opts;
     const cid = campaign.activeCampaignId;
     if (testRun.active() || !cid || !auth.user?.id) return;
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
@@ -604,7 +609,6 @@ export function useCampaignMessages() {
       ...(thrown ? { thrown: true } : {}),
       ...(isIdentified === undefined ? {} : { is_identified: isIdentified }),
       ...(attunedMemberId ? { attuned_member_id: attunedMemberId } : {}),
-      ...(rollMode ? { roll_mode: rollMode } : {}),
       quantity_remaining: quantity,
       claims: [],
       image_url: imageUrl ?? null,
@@ -613,14 +617,18 @@ export function useCampaignMessages() {
       ...forTag(speaker),
     };
     const message = `dropped ${quantity > 1 ? `${quantity}x ` : ""}${itemName}`;
-    if (giveTo) {
-      // Post and claim in one transaction, so a give can never be left half done.
-      const { data, error } = await supabase.rpc("give_item_drop", {
+    if (mode) {
+      if (mode === "hero" && !giveTo) throw new Error("Giving to a hero needs the hero's id");
+      // One transaction: the post, the claim and (with a source) the pack row leaving its owner.
+      const { data, error } = await supabase.rpc("give_item", {
         p_campaign_id: cid,
-        p_party_member_id: giveTo,
+        p_mode: mode,
+        // Null for every mode but hero; the generated types cannot say a function argument may be null.
+        p_party_member_id: (mode === "hero" ? giveTo : null) as string,
+        p_quantity: quantity,
         p_sender_name: speaker.name,
-        p_message: message,
         p_metadata: metadata,
+        ...(source ? { p_source_kind: source.kind, p_source_id: source.id } : {}),
       });
       if (error) throw error;
       if (data) _optimisticPush(data as CampaignMessage);
@@ -642,7 +650,7 @@ export function useCampaignMessages() {
 
   async function sendCurrencyDrop(coins: Coins, label?: string) {
     const cid = campaign.activeCampaignId;
-    if (!cid || !auth.user?.id) return;
+    if (testRun.active() || !cid || !auth.user?.id) return;
     // Clamp every coin to a non-negative integer at the source — a negative drop
     // would subtract from the claimer's purse, and fractional coins corrupt wallets.
     const clean = wholeCoins(coins);
@@ -665,6 +673,41 @@ export function useCampaignMessages() {
       metadata,
     };
     const { data, error } = await supabase.from("campaign_messages").insert(insert).select().single();
+    if (error) throw error;
+    if (data) _optimisticPush(data as CampaignMessage);
+  }
+
+  /** An even split into every living purse; what does not divide stays with the DM (`split_coins`). */
+  async function splitCoins(coins: Coins, label?: string) {
+    const cid = campaign.activeCampaignId;
+    if (testRun.active() || !cid || !auth.user?.id) return;
+    const clean = wholeCoins(coins);
+    if (!formatCoins(clean)) return;
+    const { data, error } = await supabase.rpc("split_coins", {
+      p_campaign_id: cid,
+      p_coins: clean,
+      // The server reads a blank label as none.
+      p_label: label ?? "",
+      p_sender_name: currentSpeaker().name,
+    });
+    if (error) throw error;
+    if (data) _optimisticPush(data as CampaignMessage);
+  }
+
+  /** Coin straight into one hero's purse, posted already claimed (`give_coins_drop`). */
+  async function giveCoinsTo(memberId: string, coins: Coins, label?: string) {
+    const cid = campaign.activeCampaignId;
+    if (testRun.active() || !cid || !auth.user?.id) return;
+    const clean = wholeCoins(coins);
+    if (!formatCoins(clean)) return;
+    const { data, error } = await supabase.rpc("give_coins_drop", {
+      p_campaign_id: cid,
+      p_party_member_id: memberId,
+      p_coins: clean,
+      // The server reads a blank label as none.
+      p_label: label ?? "",
+      p_sender_name: currentSpeaker().name,
+    });
     if (error) throw error;
     if (data) _optimisticPush(data as CampaignMessage);
   }
@@ -908,5 +951,5 @@ export function useCampaignMessages() {
     if (idx >= 0 && data) messages.value[idx] = { ...messages.value[idx], metadata: data as PlayerOfferMetadata };
   }
 
-  return { messages: visibleMessages, unreadMessages, loading, loadingOlder, hasOlder, loadOlder, ensureMessage, sendMessage, askCharacterReply, sendFlavorMessage, sendNarrativeEvent, sendSystemMessage, sendSystemMessages, sendRoll, sendItemDrop, claimItemDrop, grabItemDrop, chooseLootRoll, resolveLootRoll, sendCurrencyDrop, claimCurrencyDrop, sendLootChest, claimLootChestAtom, sendVendorOffer, claimVendorOffer, sendPlayerOffer, claimPlayerOffer, deleteMessage, deleteAllMessages, myUserId };
+  return { messages: visibleMessages, unreadMessages, loading, loadingOlder, hasOlder, loadOlder, ensureMessage, sendMessage, askCharacterReply, sendFlavorMessage, sendNarrativeEvent, sendSystemMessage, sendSystemMessages, sendRoll, sendItemDrop, claimItemDrop, grabItemDrop, chooseLootRoll, resolveLootRoll, sendCurrencyDrop, splitCoins, giveCoinsTo, claimCurrencyDrop, sendLootChest, claimLootChestAtom, sendVendorOffer, claimVendorOffer, sendPlayerOffer, claimPlayerOffer, deleteMessage, deleteAllMessages, myUserId };
 }

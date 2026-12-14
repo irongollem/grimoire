@@ -91,8 +91,8 @@ Two checkboxes per event:
 
 ### Loot
 
-- Linked vault items, each with quantity **+**/**−** and a **Drop to chat** button.
-- Currency pools: a label (placeholder "Label (e.g. Iron Chest)…") plus an amount for each of the campaign's coins, and a **Drop** button to post the pool to chat (disabled while every coin value is 0).
+- Linked vault items, each with quantity **+**/**−** and **Give to…** (free to grab, Need or Greed, the party stash or one hero).
+- Currency pools: a label (placeholder "Label (e.g. Iron Chest)…") plus an amount for each of the campaign's coins, and **Give coins…** to split the pool between the party, leave it as one pile for the first to take, or give it to one hero (disabled while every coin value is 0).
 
 Use **Add loot item…** or **Add currency pool** to add either.
 

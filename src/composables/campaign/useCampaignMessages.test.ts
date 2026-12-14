@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   /** When set, the next windowed read starts now but answers only when this resolves. */
   hold: null as Promise<void> | null,
   sent: 0,
+  testRun: false,
   ui: { playingAs: false, dmTalkAsNpcId: "", dmTalkAsNpcName: null as string | null, dmTalkAsNpcFace: null as { portrait: string | null; focal: { x: number; y: number } | null } | null },
 }));
 
@@ -47,6 +48,7 @@ function wrap(builder: object): Chain {
   });
 }
 
+vi.mock("@/composables/encounters/useTestRun", () => ({ useTestRun: () => ({ active: () => mocks.testRun }) }));
 vi.mock("@/lib/supabase", () => ({
   supabase: { from: (table: string) => wrap(fake.client.from(table) as object), rpc: vi.fn() },
 }));
@@ -361,30 +363,73 @@ describe("sendItemDrop hands the DM's Need or Greed choice to the server", () =>
     vi.mocked(supabase.rpc).mockReset();
   });
 
-  // Fails if rollMode is dropped from the metadata: the server would roll a drop the DM called free.
-  it("a free drop is inserted with roll_mode free in its metadata", async () => {
+
+  const posted = { id: "m9", campaign_id: "c1", user_id: "u1", recipient_user_id: null, type: "item_drop", sender_name: "DM", message: "dropped Rope", metadata: null, created_at: "2026-01-01T00:00:00Z" };
+
+  // Fails if a pack source is dropped from the call: the row would stay in the pack and the item be duplicated.
+  it("a give from a pack row names the source so the server consumes it", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: posted, error: null } as never);
     const { sendItemDrop } = useCampaignMessages();
-    await sendItemDrop("Rope", null, 1, null, { rollMode: "free" });
-    expect(fake.rows("campaign_messages")).toMatchObject([{ type: "item_drop", metadata: { roll_mode: "free" } }]);
+    await sendItemDrop("Rope", null, 1, null, { mode: "stash", source: { kind: "npc", id: "row1" } });
+    expect(supabase.rpc).toHaveBeenCalledWith("give_item", expect.objectContaining({ p_mode: "stash", p_party_member_id: null, p_source_kind: "npc", p_source_id: "row1" }));
   });
 
-  // Fails if giveTo falls through to the plain insert: the item would sit in chat unclaimed.
-  it("a give goes through give_item_drop with the member id and is not inserted", async () => {
-    const posted = { id: "m9", campaign_id: "c1", user_id: "u1", recipient_user_id: null, type: "item_drop", sender_name: "DM", message: "dropped Rope", metadata: null, created_at: "2026-01-01T00:00:00Z" };
-    vi.mocked(supabase.rpc).mockResolvedValue({ data: posted, error: null } as never);
-    const { sendItemDrop, messages } = useCampaignMessages();
-    await sendItemDrop("Rope", null, 2, null, { giveTo: "pm7" });
-    expect(supabase.rpc).toHaveBeenCalledWith("give_item_drop", expect.objectContaining({
-      p_campaign_id: "c1", p_party_member_id: "pm7", p_message: "dropped 2x Rope",
-      p_metadata: expect.objectContaining({ item_name: "Rope", quantity: 2 }),
-    }));
-    expect(fake.rows("campaign_messages")).toEqual([]);
-    expect(messages.value.map((m) => m.id)).toContain("m9");
+  // Fails if the hero guard is gone: the server would be asked to give to nobody.
+  it("a hero give without a hero is refused before any call", async () => {
+    const { sendItemDrop } = useCampaignMessages();
+    await expect(sendItemDrop("Rope", null, 1, null, { mode: "hero" })).rejects.toThrow();
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   it("a refused give throws instead of vanishing", async () => {
     vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: { message: "Not authorized" } } as never);
     const { sendItemDrop } = useCampaignMessages();
-    await expect(sendItemDrop("Rope", null, 1, null, { giveTo: "pm7" })).rejects.toMatchObject({ message: "Not authorized" });
+    await expect(sendItemDrop("Rope", null, 1, null, { mode: "free" })).rejects.toMatchObject({ message: "Not authorized" });
+  });
+});
+
+describe("coin gives", () => {
+  beforeEach(() => {
+    mocks.campaignStore.activeCampaignId = "c1";
+    vi.mocked(supabase.rpc).mockReset();
+  });
+  const posted = { id: "m10", campaign_id: "c1", user_id: "u1", recipient_user_id: null, type: "currency_drop", sender_name: "DM", message: "x", metadata: null, created_at: "2026-01-01T00:00:00Z" };
+
+  // Fails if fractional or negative coins reach the server: purses would be corrupted.
+  it("a split sends whole non-negative coins and posts the returned row", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: posted, error: null } as never);
+    const { splitCoins, messages } = useCampaignMessages();
+    await splitCoins({ gp: 12.7, sp: -3 });
+    expect(supabase.rpc).toHaveBeenCalledWith("split_coins", expect.objectContaining({ p_coins: { gp: 12 } }));
+    expect(messages.value.map((m) => m.id)).toContain("m10");
+  });
+
+  // Fails if an empty pile is sent: the server would raise on a zero give.
+  it("an empty split or give sends nothing", async () => {
+    const { splitCoins, giveCoinsTo } = useCampaignMessages();
+    await splitCoins({ gp: 0 });
+    await giveCoinsTo("pm1", {});
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it("a give to one hero names the hero; a refusal throws", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: posted, error: null } as never);
+    const { giveCoinsTo } = useCampaignMessages();
+    await giveCoinsTo("pm1", { gp: 5 }, "Reward");
+    expect(supabase.rpc).toHaveBeenCalledWith("give_coins_drop", expect.objectContaining({ p_party_member_id: "pm1", p_label: "Reward" }));
+    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: null, error: { message: "Not authorized" } } as never);
+    await expect(giveCoinsTo("pm1", { gp: 5 })).rejects.toMatchObject({ message: "Not authorized" });
+  });
+
+  // Fails if the runner's rehearsal can pay out: the loot panel there offers the same dialog.
+  it("a test run gives no coin by any of the three ways", async () => {
+    mocks.testRun = true;
+    const { splitCoins, giveCoinsTo, sendCurrencyDrop } = useCampaignMessages();
+    await splitCoins({ gp: 5 });
+    await giveCoinsTo("pm1", { gp: 5 });
+    await sendCurrencyDrop({ gp: 5 });
+    mocks.testRun = false;
+    expect(supabase.rpc).not.toHaveBeenCalled();
+    expect(fake.rows("campaign_messages").filter((m) => m.type === "currency_drop")).toEqual([]);
   });
 });

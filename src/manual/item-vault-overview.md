@@ -80,13 +80,16 @@ Your own items also have a **DM notes** box on their page: private to you, never
 
 ## Handing items to players
 
-On an item's **view page**, the **Hand out…** menu gives you three ways to put it in front of the table:
+On an item's **view page**, **Give to…** puts it in front of the table:
 
-1. **Add to Party Stash**: adds it to the shared party inventory (no specific carrier).
-2. **Assign to Player**: pick a party member from the list; it lands in their backpack.
-3. **Drop in Chat**: posts the item to the campaign feed as a claimable drop. If it's a magic item, only its mundane appearance and description are shown until claimed and identified.
+- **Free to grab**: posts it to the campaign chat and to every player's Hearth; the first to tap takes one.
+- **Roll Need or Greed**: shown when your table uses that rule.
+- **Party stash**: adds it to the shared party inventory.
+- **One hero**: straight into that character's backpack.
 
-A shared/library item is cloned into your own Vault automatically the first time you hand it out this way, so the inventory entry always points at something you own.
+**How many** sets the count, and **Quality** the state it arrives in. Every give leaves a line in the chat. A magic item shows only its mundane appearance and description there until it is identified. The same menu is on encounter loot, an NPC's pack and the party's packs.
+
+A shared/library item is cloned into your own Vault automatically the first time you give it this way, so the inventory entry always points at something you own.
 
 ## Copying and re-scoping in bulk
 
@@ -99,7 +102,7 @@ The same **Copy to campaign…** action is available for a single item from its 
 
 ## Header actions on an existing item
 
-- **View mode**: **Hand out…** (above), then **Edit**.
+- **View mode**: **Give to…** (above), then **Edit**.
 - **Edit mode**: **View** (back to reading), **Send to…** (Scriptorium export, Copy to campaign…), **Clone** (a same-scope duplicate, suffixed "- Clone"), **Delete**, and **Save**.
 - **Shared item from a book**: only **Clone to customize** is offered (plus **Copy to campaign…**); it can't be edited or deleted directly.
 

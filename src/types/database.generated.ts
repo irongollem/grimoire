@@ -16153,6 +16153,7 @@ export type Database = {
         Args: { p_credits: number; p_session_id: string }
         Returns: number
       }
+      ack_coin_split: { Args: { p_message_id: string }; Returns: Json }
       acknowledge_ai_generation_job: {
         Args: { p_job_id: string }
         Returns: undefined
@@ -17762,6 +17763,33 @@ export type Database = {
         }
         Returns: undefined
       }
+      give_coins_drop: {
+        Args: {
+          p_campaign_id: string
+          p_coins: Json
+          p_label: string
+          p_party_member_id: string
+          p_sender_name: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string | null
+          id: string
+          message: string
+          metadata: Json | null
+          recipient_user_id: string | null
+          sender_name: string | null
+          server_rolled: boolean
+          type: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaign_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       give_inventory_item: {
         Args: {
           p_item_id: string
@@ -17770,13 +17798,16 @@ export type Database = {
         }
         Returns: string
       }
-      give_item_drop: {
+      give_item: {
         Args: {
           p_campaign_id: string
-          p_message: string
           p_metadata: Json
+          p_mode: string
           p_party_member_id: string
+          p_quantity: number
           p_sender_name: string
+          p_source_id?: string
+          p_source_kind?: string
         }
         Returns: {
           campaign_id: string
@@ -18646,6 +18677,32 @@ export type Database = {
           p_slot_pool: string
         }
         Returns: Json
+      }
+      split_coins: {
+        Args: {
+          p_campaign_id: string
+          p_coins: Json
+          p_label: string
+          p_sender_name: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string | null
+          id: string
+          message: string
+          metadata: Json | null
+          recipient_user_id: string | null
+          sender_name: string | null
+          server_rolled: boolean
+          type: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaign_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       start_campaign_session: {
         Args: {

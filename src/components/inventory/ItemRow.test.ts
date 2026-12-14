@@ -1,7 +1,12 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import ItemRow from "./ItemRow.vue";
+import { ROW_LOOT, rowGiveDescriptor } from "./rowLoot";
 import type { PartyInventoryItem } from "@/types/inventory.types";
+
+vi.mock("@/components/items/GiveToMenu.vue", () => ({
+  default: { name: "GiveToMenu", props: ["item"], template: "<div class='give-to' />" },
+}));
 
 function makeItem(overrides: Partial<PartyInventoryItem> = {}): PartyInventoryItem {
   return {
@@ -212,5 +217,37 @@ describe("ItemRow actions and labels", () => {
     const w = mountRow(makeItem());
     await byTip(w, "Drop to chat").trigger("click");
     expect(w.emitted("drop-to-chat")).toHaveLength(1);
+  });
+});
+
+describe("ItemRow for the DM (#1437 t7)", () => {
+  // Fails if "Give to…" joins the old actions instead of replacing them, or a container's header menu loses it.
+  it.each([false, true])("offers Give to… in place of Drop to chat and the Give to list (container header: %s)", async (asContainer) => {
+    const item = makeItem({ carried_by: "m1", location: "backpack", is_container: asContainer });
+    const wrapper = mount(ItemRow, {
+      props: { item, allContainers: [], giveTargets: [{ id: "m2", name: "Bram" }] },
+      global: { provide: { [ROW_LOOT as symbol]: (row: PartyInventoryItem) => rowGiveDescriptor(row, null) } },
+      attachTo: document.body,
+    });
+    expect(wrapper.findComponent({ name: "GiveToMenu" }).props("item")).toMatchObject({ source: { kind: "party", id: "inv-1" } });
+    expect(wrapper.findAllComponents({ name: "AppButton" }).map((b) => b.props("tooltip"))).not.toContain("Drop to chat");
+
+    await wrapper.find("[aria-label^='More actions']").trigger("click");
+    const menu = document.querySelector("[role='dialog']")!.textContent;
+    expect(menu).not.toContain("Drop to chat");
+    expect(menu).not.toContain("Bram");
+    expect(menu).toContain("Remove");
+    wrapper.unmount();
+  });
+
+  it("keeps a player's Give to list", async () => {
+    const wrapper = mount(ItemRow, {
+      props: { item: makeItem({ carried_by: "m1" }), allContainers: [], giveTargets: [{ id: "m2", name: "Bram" }] },
+      attachTo: document.body,
+    });
+    await wrapper.find("[aria-label^='More actions']").trigger("click");
+    expect(document.querySelector("[role='dialog']")!.textContent).toContain("Bram");
+    expect(wrapper.findComponent({ name: "GiveToMenu" }).exists()).toBe(false);
+    wrapper.unmount();
   });
 });

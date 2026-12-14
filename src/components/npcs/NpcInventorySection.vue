@@ -24,13 +24,13 @@
         <span v-if="item.notes" class="text-caption text-muted-foreground italic truncate max-w-32">
           {{ item.notes }}
         </span>
-        <AppButton
+        <!-- The server takes the row out of the pack as it gives, so nothing is removed here. -->
+        <GiveToMenu
+          :item="giveDescriptor(item)"
+          :disabled="awaitingDetails(item)"
           variant="ghost"
           size="icon-xs"
-          tooltip="Drop to chat"
-          :icon="IconLoot"
-          class="shrink-0"
-          @click="dropToChat(item)"
+          icon-only
         />
         <AppButton
           variant="ghost"
@@ -71,23 +71,24 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { IconAdd, IconDelete, IconLoot } from '@/lib/icons';
+import { IconAdd, IconDelete } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import GiveToMenu from "@/components/items/GiveToMenu.vue";
+import type { GiveItemDescriptor } from "@/composables/campaign/useGiveLoot";
+import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { useNpcInventory, useAddNpcInventoryItem, useRemoveNpcInventoryItem } from "@/composables/items/useNpcInventory";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import { useHeldName } from "@/composables/items/useHeldName";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
-import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { entryIdOf, inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
 import type { NpcInventoryItem } from "@/types/npc-inventory.types";
 
 /** `npcName` is the players' name for this NPC — an unrevealed alter ego's
- *  cover, never the true name behind it. It is the chat `sender_name` on the
- *  drop, so a parent passing `npc.name` raw spoils the disguise. Nullable:
- *  `getNpcDisplayName` is honestly null for a player projection, and the drop
+ *  cover, never the true name behind it. It is the chat `sender_name` on a
+ *  give, so a parent passing `npc.name` raw spoils the disguise. Nullable:
+ *  `getNpcDisplayName` is honestly null for a player projection, and the give
  *  then falls back to the DM's own sender name rather than inventing one. */
 const props = defineProps<{ npcId: string; npcName?: string | null }>();
 
@@ -95,9 +96,9 @@ const { data: rawItems } = useNpcInventory(props.npcId);
 const items = computed(() => rawItems.value ?? []);
 const { mutateAsync: addItem } = useAddNpcInventoryItem();
 const { mutateAsync: removeItem } = useRemoveNpcInventoryItem();
-const { dropItem } = useDropItem();
-const { reportChatFailure } = useChatSendFailure();
 const { data: vaultItems } = useItemIndex();
+// The held items themselves: what the chat card may show turns on their rarity.
+const { data: held, isLoading: lookingUp } = useItemsByIds(() => items.value.map(inventoryItemRef));
 
 const selectedVaultId = ref("");
 // An entry with bases is added on one of them (#1359).
@@ -129,17 +130,28 @@ async function remove(item: NpcInventoryItem) {
   await removeItem({ id: item.id, npcId: props.npcId });
 }
 
-async function dropToChat(item: NpcInventoryItem) {
-  // `inventoryItemRef`, not `item.item_id`: a library-sourced row keeps its
-  // reference in the other column, and reading the raw one dropped it.
-  // Post first, remove after: a failed post must not cost the NPC the item.
-  try {
-    // False: the DM cancelled the Need or Greed prompt; nothing was posted, so the item stays.
-    if (!(await dropItem(item.name, inventoryItemRef(item), item.quantity, null, { senderName: props.npcName ?? undefined }))) return;
-  } catch (e) {
-    reportChatFailure(e, "drop the item to the chat");
-    return;
-  }
-  await removeItem({ id: item.id, npcId: props.npcId });
+// Until the item is read its rarity is unknown, and a mundane one would arrive unidentified.
+function awaitingDetails(row: NpcInventoryItem): boolean {
+  const ref = inventoryItemRef(row);
+  return ref !== null && lookingUp.value && !held.value.has(ref);
+}
+
+function giveDescriptor(row: NpcInventoryItem): GiveItemDescriptor {
+  // `inventoryItemRef`, not `row.item_id`: a library-sourced row keeps its reference in the other column.
+  const ref = inventoryItemRef(row);
+  const item = ref === null ? undefined : held.value.get(ref);
+  return {
+    name: row.name,
+    itemRef: ref,
+    rarity: item?.rarity ?? null,
+    imageUrl: item?.image_url ?? null,
+    description: item?.description ?? null,
+    mundaneImageUrl: item?.mundane_image_url ?? null,
+    mundaneDescription: item?.mundane_description ?? null,
+    isContainer: item?.tags?.includes("container") ?? false,
+    quantity: row.quantity,
+    source: { kind: "npc", id: row.id },
+    senderName: props.npcName ?? undefined,
+  };
 }
 </script>

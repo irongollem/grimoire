@@ -92,7 +92,12 @@
                   label="Consume"
                   @click="consume"
                 />
+                <!-- The DM gives (#1437 t7); a player drops. -->
+                <div v-if="loot" class="[&>div]:w-full [&_button]:w-full">
+                  <GiveToMenu :item="loot" :disabled="catalogueBusy" @given="emit('given')" />
+                </div>
                 <AppButton
+                  v-else
                   variant="subtle"
                   size="md"
                   label="Drop to chat"
@@ -431,6 +436,8 @@ import { useLowArt } from "@/composables/useLowArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import ItemStatBlock from "@/components/inventory/ItemStatBlock.vue";
+import GiveToMenu from "@/components/items/GiveToMenu.vue";
+import { rowGiveDescriptor } from "@/components/inventory/rowLoot";
 import { itemSummaryLine, type EquipOption } from "@/components/inventory/itemDetailSummary";
 import LibraryGearList from "@/components/items/LibraryGearList.vue";
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
@@ -472,6 +479,8 @@ const emit = defineEmits<{
   unequip: [];
   equip: [slot: InventorySlot];
   dropToChat: [];
+  /** The DM's "Give to…" handed the row out: it has left this pack. */
+  given: [];
   sell: [price: Coins];
   consume: [id: string]; // scroll fully used up — parent should remove the inventory row
 }>();
@@ -486,6 +495,11 @@ const tableUi = useTableUiStore();
 const { activeCampaignId } = storeToRefs(useCampaignStore());
 
 const isRealDm = computed(() => auth.isDM && !tableUi.playingAs);
+// `localIdentified`, not the row's own flag: the panel holds the row as it was opened, and an item just
+// hidden here must not reach the chat with its true art and text.
+const loot = computed(() =>
+  isRealDm.value && props.inv ? rowGiveDescriptor({ ...props.inv, is_identified: localIdentified.value }, props.vaultItem) : null,
+);
 const authorPartyMemberId = computed(() =>
   isRealDm.value ? null : (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId),
 );

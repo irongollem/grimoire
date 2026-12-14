@@ -1,16 +1,22 @@
 <template>
-  <div ref="triggerRef" class="flex w-fit">
-    <AppButton
-      variant="ghost"
-      size="icon-xs"
-      :class="ICON_TOUCH_TARGET"
-      :icon="IconMore"
-      icon-size="xs"
-      :aria-label="`More actions for ${item.name}`"
-      aria-haspopup="dialog"
-      :aria-expanded="open"
-      @click="toggle"
-    />
+  <div class="flex w-fit items-center gap-1">
+    <!-- The DM's "Give to…" (#1437 t7) sits beside the trigger, not inside the menu: its panel would count as a click outside and shut this one. -->
+    <div v-if="loot" class="pointer-coarse:[&_button]:min-w-11">
+      <GiveToMenu :item="loot" variant="ghost" size="icon-xs" icon-only />
+    </div>
+    <div ref="triggerRef" class="flex w-fit">
+      <AppButton
+        variant="ghost"
+        size="icon-xs"
+        :class="ICON_TOUCH_TARGET"
+        :icon="IconMore"
+        icon-size="xs"
+        :aria-label="`More actions for ${item.name}`"
+        aria-haspopup="dialog"
+        :aria-expanded="open"
+        @click="toggle"
+      />
+    </div>
   </div>
 
   <!-- Teleported: a pack column scrolls sideways and clips what overflows it. -->
@@ -37,19 +43,21 @@
       />
 
       <template v-else>
-        <p class="px-3 pt-1.5 pb-1 text-label text-muted-foreground">Give to</p>
-        <AppButton
-          v-for="target in giveTargets"
-          :key="target.id ?? 'stash'"
-          variant="menu"
-          size="sm"
-          block
-          class="rounded-none"
-          :label="target.name"
-          @click="give(target)"
-        />
+        <template v-if="!loot">
+          <p class="px-3 pt-1.5 pb-1 text-label text-muted-foreground">Give to</p>
+          <AppButton
+            v-for="target in giveTargets"
+            :key="target.id ?? 'stash'"
+            variant="menu"
+            size="sm"
+            block
+            class="rounded-none"
+            :label="target.name"
+            @click="give(target)"
+          />
+        </template>
 
-        <div v-if="!item.is_container" class="mt-1 flex items-center justify-between gap-2 border-t border-border px-3 py-1.5">
+        <div v-if="!item.is_container" class="flex items-center justify-between gap-2 px-3 py-1.5" :class="loot ? '' : 'mt-1 border-t border-border'">
           <span class="text-body text-foreground">Count</span>
           <span class="flex items-center gap-1.5">
             <AppButton variant="subtle" size="icon-xs" :icon="IconMinus" icon-size="xs" aria-label="One fewer" @click="$emit('count', -1)" />
@@ -58,7 +66,7 @@
           </span>
         </div>
 
-        <div class="mt-1 border-t border-border">
+        <div :class="loot && item.is_container ? '' : 'mt-1 border-t border-border'">
           <AppButton
             variant="menu"
             size="sm"
@@ -69,7 +77,7 @@
           >
             <template #icon><IconStar class="h-3.5 w-3.5 shrink-0 text-muted-foreground" /></template>
           </AppButton>
-          <AppButton variant="menu" size="sm" block class="rounded-none" label="Drop in chat" @click="pick('drop')">
+          <AppButton v-if="!loot" variant="menu" size="sm" block class="rounded-none" label="Drop in chat" @click="pick('drop')">
             <template #icon><IconArrowUp class="h-3.5 w-3.5 shrink-0 text-muted-foreground" /></template>
           </AppButton>
           <AppButton
@@ -116,11 +124,16 @@
  * The DM's menu on a row in the Packs section (#1112): hand it to another pack, change
  * the count, attune, drop it in chat, open the carrier's pack, remove it. It is also the
  * keyboard and phone route to everything a drag does.
+ *
+ * With `loot` (the DM, #1437 t7) "Give to…" stands beside the trigger and takes the place
+ * of the menu's "Give to" list and "Drop in chat"; anyone else keeps both.
  */
 import { ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
 import GiveCountPicker from "@/components/inventory/GiveCountPicker.vue";
+import GiveToMenu from "@/components/items/GiveToMenu.vue";
+import type { GiveItemDescriptor } from "@/composables/campaign/useGiveLoot";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { IconAdd, IconArrowUp, IconDelete, IconExternalLink, IconMinus, IconMore, IconStar } from "@/lib/icons";
 import { inventoryItemRef } from "@/lib/itemRef";
@@ -132,8 +145,10 @@ export interface PackGiveTarget {
   name: string;
 }
 
-const { item, packLink = null, canConvert = false } = defineProps<{
+const { item, packLink = null, canConvert = false, loot = null } = defineProps<{
   item: PartyInventoryItem;
+  /** The row as "Give to…" takes it; null for anyone but the DM. */
+  loot?: GiveItemDescriptor | null;
   /** Everywhere this row can go: the stash and each member but its carrier. */
   giveTargets: PackGiveTarget[];
   carrierName: string | null;

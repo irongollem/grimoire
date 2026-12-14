@@ -158,8 +158,7 @@
             :currency-pools="form.reward_currency_pools"
             @update:item-ids="form.item_ids = $event"
             @update:currency-pools="form.reward_currency_pools = $event"
-            @drop-pool="handleDropLootPool($event)"
-            @drop-item="handleDropLootItem($event.item, $event.qty)"
+            @given-item="handleGivenLootItem($event.id, $event.count)"
           />
         </EncounterFold>
 
@@ -202,7 +201,7 @@
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
-import { ref, computed } from "vue";
+import { ref, computed, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { IconChevronLeft, IconPlay, IconReset, IconStop } from '@/lib/icons';
 import { useEncounterRoster } from "@/composables/encounters/useEncounterRoster";
@@ -215,16 +214,12 @@ import { useEncounterEditor } from "@/composables/encounters/useEncounterEditor"
 import { useEntityCalendarEvents } from "@/composables/calendar/useCalendarEvents";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useQuestsForEncounter } from "@/composables/quests/useQuests";
-import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
-import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { abandonFight } from "@/composables/encounters/abandonFight";
 import { useToast } from "@/composables/useToast";
 import { failureLine } from "@/lib/encounters/fightWire";
 import type { Encounter } from "@/types/encounter.types";
 import { DEFAULT_FACTIONS } from "@/types/encounter.types";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
-import type { RewardCurrencyPool } from "@/types/quest.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
@@ -257,9 +252,6 @@ const route  = useRoute();
 
 const { data: allItems } = useItemIndex();
 const { data: pickableTraps } = useTrapIndex();
-const { sendCurrencyDrop } = useCampaignMessages();
-const { dropItem } = useDropItem();
-const { reportChatFailure } = useChatSendFailure();
 const { data: allLocations } = useAllLocations();
 const { data: linkedQuests } = useQuestsForEncounter(
   computed(() => props.encounter?.id ?? ""),
@@ -404,33 +396,15 @@ async function toggleFinished() {
   });
 }
 
-async function handleDropLootPool(pool: RewardCurrencyPool) {
-  try {
-    await sendCurrencyDrop(pool.coins, pool.label || undefined);
-  } catch (e) {
-    reportChatFailure(e, "drop the coins to the chat");
-  }
-}
-
-async function handleDropLootItem(
-  item: import("@/types/item.types").Item,
-  qty: number,
-) {
-  // Post first, remove after: a failed post must not drop the item from the encounter's loot.
-  try {
-    // False: the DM cancelled the Need or Greed prompt; the item stays in the loot.
-    if (!(await dropItem(item.name, item.id, qty, item.rarity ?? null))) return;
-  } catch (e) {
-    reportChatFailure(e, "drop the item to the chat");
-    return;
-  }
-  removeAllOfItem(item.id);
-  // At once, not on the debounce: the item is already in the chat. A new encounter has no row to write yet.
-  if (autosave) await save();
-}
-
-function removeAllOfItem(id: string) {
-  form.item_ids = form.item_ids.filter((i) => i !== id);
+// The item is already with the table; the loot keeps whatever of it was not given.
+async function handleGivenLootItem(id: string, count: number) {
+  let left = count;
+  form.item_ids = form.item_ids.filter((i) => i !== id || left-- <= 0);
+  // At once, not on the debounce: the give is already in the chat. A new encounter has no row to write yet.
+  if (!autosave) return;
+  // Autosave learns of an edit from a watcher: asked before it has run, save() sees nothing to write.
+  await nextTick();
+  await save();
 }
 
 async function handleDelete() {

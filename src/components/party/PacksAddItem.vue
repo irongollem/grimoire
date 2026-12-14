@@ -77,7 +77,17 @@
     />
     <div class="ml-auto flex gap-1.5">
       <AppButton variant="subtle" size="sm" label="Cancel" @click="$emit('close')" />
+      <!-- The DM gives a conjured item (#1437 t7); a player drops it. -->
+      <GiveToMenu
+        v-if="loot"
+        :item="loot"
+        variant="subtle"
+        size="sm"
+        :disabled="!itemName || !baseSettled"
+        @given="$emit('close')"
+      />
       <AppButton
+        v-else
         variant="tinted"
         size="sm"
         label="Drop in Chat"
@@ -101,6 +111,10 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import GiveToMenu from "@/components/items/GiveToMenu.vue";
+import type { GiveItemDescriptor } from "@/composables/campaign/useGiveLoot";
+import { useAuthStore } from "@/stores/auth";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { IconClose, IconExternalLink } from "@/lib/icons";
 import { useAddInventoryItem } from "@/composables/items/usePartyInventory";
 import { useItemIndex } from "@/composables/items/useItemIndex";
@@ -108,7 +122,7 @@ import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import { useHeldName } from "@/composables/items/useHeldName";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroadcast";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
+import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useCampaignStore } from "@/stores/campaign";
 import { useToast } from "@/composables/useToast";
@@ -121,7 +135,9 @@ const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
 const campaign = useCampaignStore();
 const toast = useToast();
-const { dropItem } = useDropItem();
+const auth = useAuthStore();
+const tableUi = useTableUiStore();
+const { sendItemDrop } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { mutateAsync: addInventoryItem, isPending: adding } = useAddInventoryItem();
 const { data: catalogItems } = useItemIndex();
@@ -145,6 +161,23 @@ watch(
 const picked = computed(() => (catalogItems.value ?? []).find((i) => i.id === draft.selectedItemId));
 const heldName = useHeldName(reference);
 const itemName = computed(() => draft.customName || heldName.value || picked.value?.name || "");
+
+/** What "Give to…" hands out: nothing from a pack, so there is no row to consume. Null for anyone but the DM. */
+const loot = computed((): GiveItemDescriptor | null => {
+  if (!auth.isDM || tableUi.playingAs) return null;
+  const item = reference.value === null ? undefined : pickedItems.value.get(reference.value);
+  return {
+    name: itemName.value.trim(),
+    itemRef: reference.value,
+    rarity: picked.value?.rarity ?? null,
+    imageUrl: item?.image_url ?? null,
+    description: item?.description ?? null,
+    mundaneImageUrl: item?.mundane_image_url ?? null,
+    mundaneDescription: item?.mundane_description ?? null,
+    isContainer: item?.tags.includes("container") ?? false,
+    quantity: Number(draft.quantity) || 1,
+  };
+});
 
 const focusName = () => void nextTick(() => nameField.value?.querySelector("input")?.focus());
 onMounted(focusName);
@@ -203,8 +236,7 @@ async function dropToChat() {
   if (!name) return;
   const rarity = picked.value?.rarity ?? null;
   try {
-    // False: the DM cancelled the Need or Greed prompt; keep the form as typed.
-    if (!(await dropItem(name, reference.value, draft.quantity, rarity))) return;
+    await sendItemDrop(name, reference.value, draft.quantity, rarity);
   } catch (e) {
     // Keep the form as typed so the DM can retry.
     reportChatFailure(e, "drop the item to the chat");

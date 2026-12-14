@@ -28,14 +28,15 @@
         <AppButton variant="ghost" fill="muted" size="icon-xs" :icon="IconAdd" icon-size="xs" aria-label="Increase quantity" @click="incrementItem(item.id)" />
       </div>
 
-      <AppButton
-        variant="ghost"
-        size="icon-xs"
-        :icon="IconLoot"
-        tooltip="Drop to chat"
-        class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-        @click="emit('drop-item', { item, qty })"
-      />
+      <span class="shrink-0 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <GiveToMenu
+          :item="giveDescriptor(item, qty)"
+          variant="ghost"
+          size="icon-xs"
+          icon-only
+          @given="(count) => emit('given-item', { id: item.id, count })"
+        />
+      </span>
       <AppButton
         variant="ghost"
         tone="danger"
@@ -69,11 +70,11 @@
           size="inline-xs"
           :icon="IconCoins"
           icon-size="xs"
-          label="Drop"
+          label="Give coins…"
           class="shrink-0"
           :disabled="!hasCoins(pool.coins)"
-          :tooltip="`Drop '${pool.label || 'Pool'}' to chat`"
-          @click="emit('drop-pool', pool)"
+          :tooltip="`Give the coins in '${pool.label || 'Pool'}'`"
+          @click="givingPoolId = pool.id"
         />
         <AppButton
           variant="ghost"
@@ -128,6 +129,13 @@
         @click="addPool"
       />
     </div>
+
+    <GiveCoinsDialog
+      :open="givingPool !== undefined"
+      :coins="givingPool?.coins"
+      :label="givingPool?.label || undefined"
+      @close="givingPoolId = null"
+    />
   </div>
 </template>
 
@@ -135,9 +143,12 @@
 import { entryIdOf } from "@/lib/itemRef";
 import { ref, computed } from "vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
-import { IconAdd, IconClose, IconCoins, IconLoot, IconMinus, IconPackage } from '@/lib/icons';
+import { IconAdd, IconClose, IconCoins, IconMinus, IconPackage } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import BasePicker from "@/components/items/BasePicker.vue";
+import GiveToMenu from "@/components/items/GiveToMenu.vue";
+import GiveCoinsDialog from "@/components/party/GiveCoinsDialog.vue";
+import type { GiveItemDescriptor } from "@/composables/campaign/useGiveLoot";
 import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
@@ -156,9 +167,25 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  "drop-pool": [pool: RewardCurrencyPool];
-  "drop-item": [payload: { item: Item; qty: number }];
+  "given-item": [payload: { id: string; count: number }];
 }>();
+
+const givingPoolId = ref<string | null>(null);
+const givingPool = computed(() => currencyPools.value.find((p) => p.id === givingPoolId.value));
+
+function giveDescriptor(item: Item, qty: number): GiveItemDescriptor {
+  return {
+    name: item.name,
+    itemRef: item.id,
+    rarity: item.rarity,
+    imageUrl: item.image_url,
+    description: item.description,
+    mundaneImageUrl: item.mundane_image_url,
+    mundaneDescription: item.mundane_description,
+    isContainer: item.tags?.includes("container") ?? false,
+    quantity: qty,
+  };
+}
 
 const itemCounts = computed(() => {
   const counts = new Map<string, number>();

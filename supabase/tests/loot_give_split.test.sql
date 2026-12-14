@@ -1,0 +1,263 @@
+-- #1437: give_item, split_coins, give_coins_drop, ack_coin_split.
+--
+-- Each function has a positive control from the rightful DM in the same fixture, and its
+-- refusals come from a player and from the DM of ANOTHER campaign (a legitimate user of a
+-- campaign of their own), so a refusal proves authorization and not a broken fixture.
+-- Every assertion names the bug it fails on.
+--
+--   u1 DM of c1   u2 player (owns e1)   u3 player (owns e2)   u4 player, no character
+--   u5 DM of c2
+--   e1 e2 e3 living heroes of c1 (e3 has no owner)   e4 fallen hero of c1   e5 hero of c2
+
+begin;
+
+create extension if not exists pgtap with schema extensions;
+select plan(65);
+
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
+select ('94370000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
+       'authenticated', 'authenticated', 'loot-give-split-' || n || '@example.invalid', '', '{}'::jsonb, '{}'::jsonb
+from generate_series(1, 5) as n;
+
+insert into public.campaigns (id, user_id, name, game_system) values
+  ('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Give c1', 'dnd5e-2014'),
+  ('94370000-0000-4000-8000-0000000000c2', '94370000-0000-4000-8000-000000000005', 'Give c2', 'dnd5e-2014');
+
+insert into public.campaign_members (campaign_id, user_id, role, display_name) values
+  ('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'dm', 'DM one'),
+  ('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000002', 'player', 'Player two'),
+  ('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000003', 'player', 'Player three'),
+  ('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000004', 'player', 'Player four'),
+  ('94370000-0000-4000-8000-0000000000c2', '94370000-0000-4000-8000-000000000005', 'dm', 'DM two')
+on conflict (campaign_id, user_id) do update set role = excluded.role;
+
+-- Need or Greed is ON at c1 and absent (off) at c2.
+insert into public.campaign_rules (campaign_id, rule_key, enabled, config)
+values ('94370000-0000-4000-8000-0000000000c1', 'need_or_greed', true, '{"seconds": 30}');
+
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, coins, ruleset) values
+  ('94370000-0000-4000-8000-0000000000e1', '94370000-0000-4000-8000-000000000002', '94370000-0000-4000-8000-000000000002', '94370000-0000-4000-8000-0000000000c1', 'Hero one', '{}', '2014'),
+  ('94370000-0000-4000-8000-0000000000e2', '94370000-0000-4000-8000-000000000003', '94370000-0000-4000-8000-000000000003', '94370000-0000-4000-8000-0000000000c1', 'Hero two', '{}', '2014'),
+  ('94370000-0000-4000-8000-0000000000e3', '94370000-0000-4000-8000-000000000001', null,   '94370000-0000-4000-8000-0000000000c1', 'Hero three', '{}', '2014'),
+  ('94370000-0000-4000-8000-0000000000e4', '94370000-0000-4000-8000-000000000001', null,   '94370000-0000-4000-8000-0000000000c1', 'Hero fallen', '{}', '2014'),
+  ('94370000-0000-4000-8000-0000000000e5', '94370000-0000-4000-8000-000000000005', '94370000-0000-4000-8000-000000000005', '94370000-0000-4000-8000-0000000000c2', 'Hero elsewhere', '{}', '2014');
+insert into public.character_memorials (party_member_id, campaign_id, kind, character_name, campaign_name)
+values ('94370000-0000-4000-8000-0000000000e4', '94370000-0000-4000-8000-0000000000c1', 'fallen', 'Hero fallen', 'Give c1');
+
+insert into public.party_inventory (id, campaign_id, user_id, name, quantity, carried_by, is_container) values
+  ('94370000-0000-4000-8000-0000000000f1', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Rope',     5, null,   false),
+  ('94370000-0000-4000-8000-0000000000f2', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Lantern',  1, '94370000-0000-4000-8000-0000000000e1', false),
+  ('94370000-0000-4000-8000-0000000000f3', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Arrow',    4, null,   false),
+  ('94370000-0000-4000-8000-0000000000f4', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Potion',   3, null,   false),
+  ('94370000-0000-4000-8000-0000000000f6', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Chest',    2, '94370000-0000-4000-8000-0000000000e1', true),
+  ('94370000-0000-4000-8000-0000000000f7', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'Cup',      1, '94370000-0000-4000-8000-0000000000e3', false),
+  ('94370000-0000-4000-8000-0000000000f9', '94370000-0000-4000-8000-0000000000c2', '94370000-0000-4000-8000-000000000005', 'Spy glass', 2, null,  false);
+
+insert into public.npcs (id, user_id, campaign_id, name) values ('94370000-0000-4000-8000-0000000000a1', '94370000-0000-4000-8000-000000000001', '94370000-0000-4000-8000-0000000000c1', 'The fence');
+insert into public.npc_inventory (id, campaign_id, user_id, npc_id, name, quantity) values
+  ('94370000-0000-4000-8000-0000000000b1', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', '94370000-0000-4000-8000-0000000000a1', 'Dagger', 3),
+  ('94370000-0000-4000-8000-0000000000b2', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', '94370000-0000-4000-8000-0000000000a1', 'Coin purse', 1);
+
+create temporary table res (tag text primary key, id uuid not null) on commit drop;
+grant select, insert, delete on res to authenticated;
+create temporary table snap (n int) on commit drop;
+grant select, insert, delete on snap to authenticated;
+
+create function pg_temp.as_user(p_n int) returns void language sql as $$
+  select set_config('request.jwt.claims',
+    format('{"sub":"94370000-0000-4000-8000-00000000000%s","role":"authenticated"}', p_n), true);
+$$;
+create function pg_temp.meta(p_tag text) returns jsonb language sql as $$
+  select m.metadata from public.campaign_messages m where m.id = (select r.id from res r where r.tag = p_tag);
+$$;
+create function pg_temp.n_drops() returns int language sql as $$
+  select count(*)::int from public.campaign_messages where campaign_id = '94370000-0000-4000-8000-0000000000c1' and type = 'item_drop';
+$$;
+
+select hasnt_function('public', 'give_item_drop', 'the old give_item_drop is gone: no surpassed path stays callable');
+
+set local role authenticated;
+
+-- ── give_item: who ──────────────────────────────────────────────────────────
+select pg_temp.as_user(2);
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'P', '{"item_name":"Gem"}') $$,
+  '42501', 'Only the DM can give a drop', 'give_item: a player cannot give (fails if the DM guard is removed)');
+select pg_temp.as_user(5);
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM two', '{"item_name":"Gem"}') $$,
+  '42501', 'Only the DM can give a drop', 'give_item: the DM of another campaign cannot give here (fails if the guard checks any DM, not this campaign''s)');
+select lives_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c2', 'free', null, 1, 'DM two', '{"item_name":"Gem"}') $$,
+  'give_item: that other DM can give at their own table (so the refusal above was authorization)');
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c2', 'roll', null, 1, 'DM two', '{"item_name":"Gem"}') $$,
+  '22023', 'Need or Greed is off', 'give_item roll: refused where the rule is off (fails if the rule check is dropped: the drop would sit unrollable)');
+
+-- ── give_item: modes, from nothing ──────────────────────────────────────────
+select pg_temp.as_user(1);
+insert into res select 'free', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', jsonb_build_object('item_name', 'Gem',
+  'roll', jsonb_build_object('seconds', 1, 'closes_at', '2000-01-01T00:00:00Z', 'entries', '[]'::jsonb, 'resolved_at', null, 'outcome', null)))).id;
+select is(pg_temp.meta('free') ->> 'roll_mode', 'free',
+  'give_item free: posted as a free grab (fails if roll_mode is not set, so the trigger would roll it)');
+select ok(not (pg_temp.meta('free') ? 'roll'),
+  'give_item free: never rolls though the rule is on and the client sent a roll (fails if roll_mode is not forced or the client roll is not stripped)');
+
+insert into res select 'roll', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'roll', null, 1, 'DM', '{"item_name":"Ruby","roll_mode":"free"}')).id;
+select ok(pg_temp.meta('roll') ? 'roll',
+  'give_item roll: the Need or Greed roll is stamped (fails if the client-sent roll_mode is kept or the stamp is skipped)');
+
+insert into res select 'stash', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'stash', null, 2, 'DM', '{"item_name":"Fresh stash"}')).id;
+select is(pg_temp.meta('stash') ->> 'claimed_by_user_id', '94370000-0000-4000-8000-000000000001',
+  'give_item stash: posted already claimed (fails if the claim step is skipped)');
+select ok(not (pg_temp.meta('stash') ? 'roll') and pg_temp.meta('stash') ->> 'quantity_remaining' = '0',
+  'give_item stash: no roll and nothing left to grab');
+select is((select count(*)::int from public.party_inventory
+           where campaign_id = '94370000-0000-4000-8000-0000000000c1' and name = 'Fresh stash' and carried_by is null and quantity = 2), 1,
+  'give_item stash: the item is in the stash, once');
+
+insert into res select 'hero', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e1', 1, 'DM', '{"item_name":"Fresh hero"}')).id;
+select is((select count(*)::int from public.party_inventory
+           where campaign_id = '94370000-0000-4000-8000-0000000000c1' and name = 'Fresh hero' and carried_by = '94370000-0000-4000-8000-0000000000e1'), 1,
+  'give_item hero: lands in that hero''s pack, once');
+select is(jsonb_array_length(pg_temp.meta('hero') -> 'claims'), 1,
+  'give_item hero: the line records the claim');
+
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e4', 1, 'DM', '{"item_name":"Gem"}') $$,
+  '22023', 'That character is no longer in the party', 'give_item hero: a fallen hero cannot receive (fails if the memorial check is dropped)');
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e5', 1, 'DM', '{"item_name":"Gem"}') $$,
+  '22023', 'That character is not in this campaign', 'give_item hero: a hero of another campaign cannot receive');
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'stash', '94370000-0000-4000-8000-0000000000e1', 1, 'DM', '{"item_name":"Gem"}') $$,
+  '22023', 'Only a hero can be named for this', 'give_item stash: naming a hero is refused rather than ignored');
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Gem"}', 'chest', '94370000-0000-4000-8000-0000000000f1') $$,
+  '22023', 'Unknown place to give from', 'give_item: an unknown source kind is refused');
+
+-- ── give_item: from a party row ─────────────────────────────────────────────
+insert into res select 'move', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e2', 1, 'DM', '{"item_name":"LIES"}', 'party', '94370000-0000-4000-8000-0000000000f2')).id;
+select is((select carried_by from public.party_inventory where id = '94370000-0000-4000-8000-0000000000f2'), '94370000-0000-4000-8000-0000000000e2'::uuid,
+  'party row to a hero: the SAME row moves (fails if the row is re-created instead of moved)');
+select is((select count(*)::int from public.party_inventory where campaign_id = '94370000-0000-4000-8000-0000000000c1' and name = 'Lantern'), 1,
+  'party row to a hero: no duplicate (fails if the move is also delivered as a drop)');
+select is(pg_temp.meta('move') ->> 'item_name', 'Lantern',
+  'party row: item identity comes from the row, not the client (fails if client item_name is trusted)');
+select is(pg_temp.meta('move') ->> 'claimed_party_member_id', '94370000-0000-4000-8000-0000000000e2',
+  'party row to a hero: the line is posted claimed for that hero');
+
+insert into res select 'part', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e2', 2, 'DM', '{"item_name":"Rope"}', 'party', '94370000-0000-4000-8000-0000000000f1')).id;
+select is((select quantity from public.party_inventory where id = '94370000-0000-4000-8000-0000000000f1'), 3,
+  'party row partial: the source keeps the rest (fails if the source is not decremented)');
+select is((select count(*)::int from public.party_inventory
+           where campaign_id = '94370000-0000-4000-8000-0000000000c1' and name = 'Rope' and carried_by = '94370000-0000-4000-8000-0000000000e2' and quantity = 2), 1,
+  'party row partial: the hero carries the given part');
+
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e3', 1, 'DM', '{"item_name":"Cup"}', 'party', '94370000-0000-4000-8000-0000000000f7') $$,
+  '22023', 'They already carry that', 'party row: giving to the carrier is refused (fails if a no-op move still posts a line)');
+
+delete from snap;
+insert into snap select pg_temp.n_drops();
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 9, 'DM', '{"item_name":"Arrow"}', 'party', '94370000-0000-4000-8000-0000000000f3') $$,
+  '22023', 'Give between 1 and 4 of these', 'party row: more than the row holds is refused (fails if the quantity bound is dropped)');
+select is(pg_temp.n_drops(), (select n from snap),
+  'party row: a refused give posts NOTHING (fails if the line is posted before the checks)');
+select is((select quantity from public.party_inventory where id = '94370000-0000-4000-8000-0000000000f3'), 4,
+  'party row: a refused give leaves the row alone');
+
+delete from snap;
+insert into snap select pg_temp.n_drops();
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Spy glass"}', 'party', '94370000-0000-4000-8000-0000000000f9') $$,
+  '22023', 'That item is not in this campaign', 'party row: a row of another campaign is refused (fails if the campaign is not part of the lookup)');
+select is(pg_temp.n_drops(), (select n from snap), 'party row of another campaign: nothing posted');
+
+insert into res select 'pfree', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Arrow"}', 'party', '94370000-0000-4000-8000-0000000000f3')).id;
+select is((select quantity from public.party_inventory where id = '94370000-0000-4000-8000-0000000000f3'), 3,
+  'party row free: consumed at post time (fails if the row stays on the sheet while on the table)');
+select is(pg_temp.meta('pfree') ->> 'roll_mode', 'free', 'party row free: a free line');
+
+insert into res select 'proll', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'roll', null, 3, 'DM', '{"item_name":"Potion"}', 'party', '94370000-0000-4000-8000-0000000000f4')).id;
+select is((select count(*)::int from public.party_inventory where id = '94370000-0000-4000-8000-0000000000f4'), 0,
+  'party row roll, whole stack: the row is deleted, not left at zero');
+select ok(pg_temp.meta('proll') ? 'roll', 'party row roll: the roll is stamped');
+
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Chest"}', 'party', '94370000-0000-4000-8000-0000000000f6') $$,
+  '22023', 'A container is given whole', 'party row: part of a container is refused (fails if the container guard is dropped)');
+select lives_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'stash', null, 2, 'DM', '{"item_name":"Chest"}', 'party', '94370000-0000-4000-8000-0000000000f6') $$, 'the give goes through');
+select ok((select carried_by from public.party_inventory where id = '94370000-0000-4000-8000-0000000000f6') is null,
+  'party row: a whole container moves to the stash');
+
+-- ── give_item: from an NPC row ──────────────────────────────────────────────
+insert into res select 'npc', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'stash', null, 2, 'DM', '{"item_name":"LIES"}', 'npc', '94370000-0000-4000-8000-0000000000b1')).id;
+select is(pg_temp.meta('npc') ->> 'item_name', 'Dagger', 'npc row: item identity comes from the row');
+select is((select quantity from public.npc_inventory where id = '94370000-0000-4000-8000-0000000000b1'), 1, 'npc row: decremented');
+select is((select count(*)::int from public.party_inventory
+           where campaign_id = '94370000-0000-4000-8000-0000000000c1' and name = 'Dagger' and carried_by is null and quantity = 2), 1,
+  'npc row to the stash: delivered once under the row''s name');
+select is((select count(*)::int from public.party_inventory where name = 'LIES'), 0, 'npc row: the client''s name never reaches the pack');
+select lives_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"x"}', 'npc', '94370000-0000-4000-8000-0000000000b2') $$, 'the give goes through');
+select is((select count(*)::int from public.npc_inventory where id = '94370000-0000-4000-8000-0000000000b2'), 0, 'npc row, whole: deleted');
+
+-- ── split_coins ─────────────────────────────────────────────────────────────
+select pg_temp.as_user(2);
+select throws_ok($$ select public.split_coins('94370000-0000-4000-8000-0000000000c1', '{"gp":10}', 'Spoils', 'P') $$,
+  '42501', 'Only the DM can split coins', 'split_coins: a player cannot split (fails if the guard is dropped)');
+select pg_temp.as_user(5);
+select throws_ok($$ select public.split_coins('94370000-0000-4000-8000-0000000000c1', '{"gp":10}', 'Spoils', 'DM two') $$,
+  '42501', 'Only the DM can split coins', 'split_coins: the DM of another campaign cannot split here');
+select pg_temp.as_user(1);
+insert into res select 'split', (public.split_coins('94370000-0000-4000-8000-0000000000c1', '{"gp":10}', 'Spoils', 'DM')).id;
+select is(pg_temp.meta('split') -> 'split' -> 'share', '{"gp":3}'::jsonb, 'split 10 gp between 3: each gets 3 (fails on an off-by-one in the share)');
+select is(pg_temp.meta('split') -> 'split' -> 'remainder', '{"gp":1}'::jsonb, 'split: the 1 gp that does not divide is recorded as the remainder');
+select is(pg_temp.meta('split') -> 'coins', '{"gp":9}'::jsonb, 'split: coins is what was given out (9), not the 10 offered');
+select is((select count(*)::int from public.party_members where id in ('94370000-0000-4000-8000-0000000000e1', '94370000-0000-4000-8000-0000000000e2', '94370000-0000-4000-8000-0000000000e3') and coins = '{"gp":3}'), 3,
+  'split: every living hero''s purse got 3 gp');
+select is((select coins from public.party_members where id = '94370000-0000-4000-8000-0000000000e4'), '{}'::jsonb,
+  'split: the fallen hero is skipped (fails if the memorial filter is dropped)');
+select ok(not exists (select 1 from jsonb_array_elements(pg_temp.meta('split') -> 'split' -> 'members') m where m ->> 'party_member_id' = '94370000-0000-4000-8000-0000000000e4')
+          and jsonb_array_length(pg_temp.meta('split') -> 'split' -> 'members') = 3,
+  'split: the card lists the three recipients and not the fallen hero');
+select throws_ok($$ select public.split_coins('94370000-0000-4000-8000-0000000000c1', '{"gp":2}', 'Crumbs', 'DM') $$,
+  '22023', 'Nothing to give each of them', 'split: coins that cannot reach everyone are refused, not posted as an empty card');
+select is((select coins from public.party_members where id = '94370000-0000-4000-8000-0000000000e1'), '{"gp":3}'::jsonb, 'split: a refused split changes no purse');
+select throws_ok($$ select public.split_coins('94370000-0000-4000-8000-0000000000c1', '{"zz":9}', 'Odd', 'DM') $$,
+  '22023', 'Invalid coins', 'split: a coin the campaign does not have is refused');
+select pg_temp.as_user(2);
+select throws_ok($$ select public.claim_currency_drop((select id from res where tag = 'split'), 'Player two', '94370000-0000-4000-8000-0000000000e1') $$,
+  'P0001', 'Already claimed', 'a split card cannot be claimed again (fails if split_coins leaves it unclaimed: a hero could take a second share)');
+
+-- A client can never write a split card.
+select pg_temp.as_user(1);
+insert into public.campaign_messages (id, campaign_id, user_id, message, type, metadata)
+values ('94370000-0000-4000-8000-0000000000d1', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', 'forged', 'currency_drop',
+  '{"coins":{"gp":1},"split":{"share":{"gp":1},"remainder":{},"members":[],"acks":[]}}');
+select ok(not (select metadata ? 'split' from public.campaign_messages where id = '94370000-0000-4000-8000-0000000000d1'),
+  'a client-written currency_drop loses its split (fails if the strip trigger is removed)');
+
+-- ── give_coins_drop ─────────────────────────────────────────────────────────
+select pg_temp.as_user(2);
+select throws_ok($$ select public.give_coins_drop('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-0000000000e1', '{"gp":5}', 'Reward', 'P') $$,
+  '42501', 'Only the DM can give coins', 'give_coins_drop: a player cannot mint coins for themselves');
+select pg_temp.as_user(5);
+select throws_ok($$ select public.give_coins_drop('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-0000000000e1', '{"gp":5}', 'Reward', 'DM two') $$,
+  '42501', 'Only the DM can give coins', 'give_coins_drop: the DM of another campaign cannot give here');
+select pg_temp.as_user(1);
+insert into res select 'coins', (public.give_coins_drop('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-0000000000e1', '{"gp":5}', 'Reward', 'DM')).id;
+select is((select coins from public.party_members where id = '94370000-0000-4000-8000-0000000000e1'), '{"gp":8}'::jsonb,
+  'give_coins_drop: the hero''s purse is credited (3 from the split + 5)');
+select is(pg_temp.meta('coins') ->> 'claimed_party_member_id', '94370000-0000-4000-8000-0000000000e1',
+  'give_coins_drop: the line is claimed for that hero in the same call');
+select throws_ok($$ select public.give_coins_drop('94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-0000000000e4', '{"gp":5}', 'Reward', 'DM') $$,
+  '22023', 'That character is no longer in the party', 'give_coins_drop: a fallen hero cannot be paid');
+
+-- ── ack_coin_split ──────────────────────────────────────────────────────────
+select pg_temp.as_user(4);
+select throws_ok($$ select public.ack_coin_split((select id from res where tag = 'split')) $$,
+  '42501', 'You are not part of this split', 'ack_coin_split: a member with no listed character cannot acknowledge (fails if any member may)');
+select pg_temp.as_user(5);
+select throws_ok($$ select public.ack_coin_split((select id from res where tag = 'split')) $$,
+  '42501', 'Not a campaign member', 'ack_coin_split: the DM of another campaign cannot acknowledge');
+select pg_temp.as_user(3);
+select ok(public.ack_coin_split((select id from res where tag = 'split')) -> 'split' -> 'acks' ? '94370000-0000-4000-8000-0000000000e2',
+  'ack_coin_split: the owner of a listed hero acknowledges for that hero');
+select is(jsonb_array_length(public.ack_coin_split((select id from res where tag = 'split')) -> 'split' -> 'acks'), 1,
+  'ack_coin_split: acknowledging twice does not duplicate (fails if the append is not idempotent)');
+select pg_temp.as_user(2);
+select is(jsonb_array_length(public.ack_coin_split((select id from res where tag = 'split')) -> 'split' -> 'acks'), 2,
+  'ack_coin_split: a second recipient adds theirs and keeps the first');
+
+select * from finish();
+rollback;

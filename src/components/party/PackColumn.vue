@@ -39,6 +39,7 @@
           <PackRowMenu
             v-if="section.container"
             :item="section.container"
+            :loot="lootFor?.(section.container) ?? null"
             :give-targets="giveTargetsFor(section.container)"
             :carrier-name="column.title"
             :pack-link="column.link"
@@ -85,6 +86,7 @@
             >DM</span>
             <PackRowMenu
               :item="row"
+              :loot="lootFor?.(row) ?? null"
               :give-targets="giveTargetsFor(row)"
               :carrier-name="column.title"
               :pack-link="column.link"
@@ -137,6 +139,7 @@ import { RARITY_SURFACE_BG, type ItemRarity } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import PackHighlight from "./PackHighlight.vue";
 import PackRowMenu, { type PackGiveTarget } from "./PackRowMenu.vue";
+import type { RowLootLookup } from "@/components/inventory/rowLoot";
 
 export interface PackColumnData {
   /** `stash` or the member id. */
@@ -153,7 +156,7 @@ export interface PackColumnData {
   hidden: number;
 }
 
-const { column, query, stacked, faded, startOpen, canConvert = false, rarityOf, isDmOnly, giveTargetsFor } = defineProps<{
+const { column, query, stacked, faded, startOpen, canConvert = false, rarityOf, isDmOnly, giveTargetsFor, lootFor } = defineProps<{
   column: PackColumnData;
   query: string;
   /** Phone layout: the head folds the pack open and shut, and dragging is off. */
@@ -164,6 +167,8 @@ const { column, query, stacked, faded, startOpen, canConvert = false, rarityOf, 
   rarityOf: (row: PartyInventoryItem) => ItemRarity | null;
   isDmOnly: (row: PartyInventoryItem) => boolean;
   giveTargetsFor: (row: PartyInventoryItem) => PackGiveTarget[];
+  /** Set for the DM: each row's menu then offers "Give to…" (#1437 t7). */
+  lootFor?: RowLootLookup;
 }>();
 
 const emit = defineEmits<{

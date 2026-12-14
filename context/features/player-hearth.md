@@ -62,10 +62,14 @@ changing a section's composition.
   Compact rows and `flat` controls draw no frame of their own: the section's
   paper is the card. Do not copy any roll into a Hearth component. Spells stay
   on the Spellbook.
-- **Loot stays in chat.** Players love the drop race. "Waiting for you" only
-  points at an open drop, chest or offer from this session (`openTableItems`,
-  `src/lib/hearth/waitingItems.ts`) and opens the chat at it
-  (`ui.openChatAt`). Never claim from Hearth.
+- **Loot is claimed where it waits** (#1437 t7). "Waiting for you" holds the claim
+  itself: Take one, Need/Greed/Pass, Add to purse, "Got it" on a coin split. It
+  calls the same handlers as the chat card (`useLootClaims`), so whichever is
+  tapped first wins and the other updates; claim state stays in the message's
+  `metadata`, with no table of its own. Chests and offers only link to the chat
+  (`ui.openChatAt`): a chest claim still writes the inventory from the client, and
+  a second caller would double that gap. Until #1437 the Hearth only pointed at
+  the chat.
 - **RSVP is yes or no.** `session_availability.available` is a boolean; there
   is no "maybe", so Hearth offers "I'm in" / "Can't make it".
 
@@ -89,7 +93,7 @@ changing a section's composition.
 | Spellcasting | `member.concentration` + `useConcentration`, `PlayerSpellSlotStrip` + `useSpellSlotWrite` |
 | While you were away (#1059) | Owner only. `useWhileAway` (`src/composables/player/`): the character's newest hand-over (`useCharacterCaretakers`) while it is in force or for 7 days after it ends, and the caretaker's lines tagged `metadata.for_party_member_id` in `campaign_messages`; `src/lib/hearth/whileAway.ts` words the headline and the summary. Root `WHILE_AWAY_KEY`, refreshed by the `character_caretakers` and `campaign_messages` rings. First in the between-sessions stack, and in the at-the-table stack only while in force. While the hand-over runs it is titled "While you're away" and drops its headline, because the caretaking notice at the top of the Hearth (`CharacterCaretakingNotice`, the sheet's own, via `useCaretaking`) already says who has the character and carries **Take back** (to the owner) or **Hand back** (to the caretaker) |
 | Checks | folded behind "Checks, saves and skills"; the board's `useCharacterRolls` (`src/composables/party/`) + `SkillRollList` + `AbilityScoreTable layout="sheet"`: the character sheet's own paths; pure scores and saves in `src/rules/characterChecks.ts` |
-| Waiting for you | `useHearthWaiting` (`src/composables/player/`), shared with the badge on the Hearth tab (which counts no loot: that is read from the chat history, which a page without the Hearth must not load, #999): unread handouts (from `get_my_unread`, titled by the row) + `openTableItems(messages, me, startedAt)` + a rest the DM called. Table questions are not counted. With nothing waiting a phone leaves the section out, so Attacks reach its first screen |
+| Waiting for you | `useHearthWaiting` (`src/composables/player/`), shared with the badge on the Hearth tab, so the badge equals the number of cards: unread handouts (from `get_my_unread`, titled by the row) + the session's open loot (`useOpenLoot`, one narrow `campaign_messages` read of the five loot types since the session began, never the chat history, #999; refreshed by the doorbell as `open-loot`; `openTableItems` decides what is still open for this character) + a rest the DM called. Table questions are not counted. With nothing waiting a phone leaves the section out, so Attacks reach its first screen |
 | Rest card (#1437 y3) | `HearthRestCard`, drawn from `party_members.rest_called`, inside Waiting at the table and at the top of the page between sessions. What comes back is `useRestComesBack` (`src/composables/party/`, over `restComesBack` in `src/rules/rest/`), the same list `RestDialog` shows; **Spend a hit die** opens that dialog, **Done resting** takes the rest with no dice (`useCharacterRest`, which the sheet's `RestButtons` also uses). Keep it mounted whether or not a rest is called: the saves and recharged items that follow belong to it |
 | Session notes | one `player_journal_entries` row per session (category `session`), found again by `findSessionNote` (`src/lib/hearth/sessionNote.ts`), saved by `useAutosave`. The pad stays shut until the journal has loaded and the session has a start (`canEditSessionNote`), or an early keystroke would create a second entry; when playing a character at the AI table a notice replaces it |
 

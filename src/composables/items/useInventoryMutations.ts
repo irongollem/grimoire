@@ -10,7 +10,6 @@ import {
   useReorderInventoryItems,
 } from "@/composables/items/usePartyInventory";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import type {
   PartyInventoryItem,
@@ -56,8 +55,7 @@ export function useInventoryMutations({
   const { mutateAsync: updateInventoryItem } = useUpdateInventoryItem();
   const { mutateAsync: removeInventoryItem } = useRemoveInventoryItem();
   const { mutate: reorderInventoryItems } = useReorderInventoryItems();
-  const { sendPlayerOffer } = useCampaignMessages();
-  const { dropItem } = useDropItem();
+  const { sendItemDrop, sendPlayerOffer } = useCampaignMessages();
   const { reportChatFailure } = useChatSendFailure();
 
   // ── Container picker ──────────────────────────────────────────────────────────
@@ -190,6 +188,7 @@ export function useInventoryMutations({
     await removeInventoryItem(id);
   }
 
+  /** A player's "Drop to chat"; the DM gives with "Give to…" instead (#1437 t7). */
   async function dropItemToChat(inv: PartyInventoryItem) {
     if (
       !(await confirm(
@@ -203,8 +202,7 @@ export function useInventoryMutations({
       : null;
     // Post first, remove after: a failed post must not cost the player the item.
     try {
-      // False: the DM cancelled the Need or Greed prompt; nothing was posted, so the row stays.
-      const dropped = await dropItem(
+      await sendItemDrop(
         inv.name,
         // `ref`, not `inv.item_id` — it is resolved two lines up and was then
         // ignored here. A library-sourced row keeps its reference in
@@ -216,7 +214,6 @@ export function useInventoryMutations({
         linkedItem?.rarity ?? null,
         { quality: inv.quality },
       );
-      if (!dropped) return;
     } catch (e) {
       reportChatFailure(e, "drop the item to the chat");
       return;
