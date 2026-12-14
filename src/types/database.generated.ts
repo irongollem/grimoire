@@ -936,6 +936,7 @@ export type Database = {
           created_at: string
           description: string | null
           equipment: string | null
+          equipment_grants: Json | null
           features: Json
           focal_point: Json | null
           id: string
@@ -968,6 +969,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
+          equipment_grants?: Json | null
           features?: Json
           focal_point?: Json | null
           id?: string
@@ -1000,6 +1002,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
+          equipment_grants?: Json | null
           features?: Json
           focal_point?: Json | null
           id?: string
@@ -7000,6 +7003,7 @@ export type Database = {
           created_at: string
           description: string | null
           equipment: string | null
+          equipment_grants: Json | null
           features: Json
           focal_point: Json | null
           focal_point_checked_at: string | null
@@ -7030,6 +7034,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
+          equipment_grants?: Json | null
           features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
@@ -7060,6 +7065,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
+          equipment_grants?: Json | null
           features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null

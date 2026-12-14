@@ -81,7 +81,8 @@ import { useUpdateCampaign } from "@/composables/campaign/useCampaigns";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
 import { IconAdd, IconUndo } from "@/lib/icons";
-import { parsePrice, validateCurrency, type CurrencyConfig, type Denomination } from "@/lib/currency/currency";
+import { parsePrice, type CurrencyConfig, type Denomination } from "@/lib/currency/currency";
+import { validateCurrency } from "@/lib/currency/validateCurrency";
 import { useCampaignStore } from "@/stores/campaign";
 import { activeGameSystem, defaultCurrencyFor } from "@/systems/registry";
 

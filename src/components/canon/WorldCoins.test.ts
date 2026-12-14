@@ -104,7 +104,7 @@ describe("WorldCoins", () => {
       await row[1].setValue(abbr);
       await row[2].setValue(String(value));
     };
-    await add("Cent", 500);
+    await add("Cent!", 500);
     await add("Cent.", 1000);
     await (await saveButton(w)).trigger("click");
     await flushPromises();

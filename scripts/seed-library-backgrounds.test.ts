@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ImportedBackground } from "@/lib/library/open5eBackgroundImport";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { ClassFeature } from "@/types/feature.types";
-import { buildSeededBackgroundRow as buildRow, featureRecordKey, deleteStaleFeatureRows, isSeedableDocument, saveFeatureRow } from "./seed-library-backgrounds";
+import { backgroundSeedBatches, buildSeededBackgroundRow as buildRow, featureRecordKey, deleteStaleFeatureRows, isSeedableDocument, saveFeatureRow } from "./seed-library-backgrounds";
 
 const FEATS: ClassFeature[] = [{
   id: "feat-alert", user_id: null, campaign_id: null, name: "Alert", description: null, kind: "feat", feat_category: "origin",
@@ -85,6 +85,20 @@ describe("buildSeededBackgroundRow", () => {
   it("refuses a document with no supported ruleset", () => {
     expect(buildSeededBackgroundRow(mapped({ ruleset: null, provenance: { document: { gamesystem: { key: "pf2e" } } } }))).toBeNull();
   });
+});
+
+it("seeds loadouts by record ID and omits the grants column entirely when refreshing a curated row", () => {
+  // SRD 5.2, Criminal. A renamed or translated record must still grant two daggers.
+  const criminal = buildSeededBackgroundRow(mapped({
+    source_document_key: "srd-2024", source_record_key: "srd-2024_criminal",
+    name: "Translated", ruleset: "2024", equipment: null,
+  }))!;
+  const sage = { ...criminal, id: "srd_srd_2024_sage" };
+  const { fresh, refresh } = backgroundSeedBatches([criminal, sage], new Set([sage.id]));
+  expect(fresh.map((r) => r.id)).toEqual([criminal.id]);
+  expect(fresh[0]?.equipment_grants?.a.items).toContainEqual({ library_item_id: "srd_srd_2024_dagger", quantity: 2 });
+  expect(refresh).toEqual([sage]);
+  expect(refresh[0]).not.toHaveProperty("equipment_grants");
 });
 
 describe("the origin feat is resolved at import", () => {

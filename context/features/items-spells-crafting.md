@@ -700,7 +700,7 @@ A player asks what the materials on the bench could make ("Ask what these could 
 | `bases`                     | jsonb              | `{name?, items: [{item, image_url?, focal_point?}]}`: the library items this entry comes on, null for an item that is its own thing (see "An entry on its bases") |
 | `mechanics`                 | jsonb              | what the item does while held: `{ passive?: PassiveEffect[], weapon?: WeaponMagic }` (`weapon`: the item's own attack and damage magic, see above), the same effects a feature has, each with optional item `when.attuned` / `when.equipped`; `{}` for none. Validated by `parseItemMechanics` |
 | `spell_ids`                 | string[]           | linked Vault spells                                                                                    |
-| `bundle_items`              | {name, quantity}[] | pack expansion                                                                                         |
+| `bundle_items`              | {library_item_id, quantity}[] | pack expansion                                                                                         |
 | `description`               | Tiptap JSON        | rich text, post-identification                                                                         |
 | `mundane_description`       | Tiptap JSON        | rich text, pre-identification                                                                          |
 | `content`                   | Tiptap JSON        | in-world text the item itself carries; NULL = not a document item. Distinct from `description`         |

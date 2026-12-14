@@ -15,7 +15,16 @@ vi.mock("@/composables/rules/useBackgrounds", async (orig) => ({
   useBackgroundFeatures: () => ({ featureOf: () => null, originFeatOf: () => null }),
 }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/items/usePartyInventory", () => ({ useAddInventoryItem: () => ({ mutateAsync: vi.fn() }) }));
+const grant = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useCharacterEquipmentSeeding", () => ({ grantEquipmentItems: grant }));
+vi.mock("@/composables/items/usePartyInventory", () => ({ PARTY_INVENTORY_QUERY_KEY: "party-inventory" }));
+vi.mock("@tanstack/vue-query", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/vue-query")>()),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock("@/composables/items/useItemsByIds", () => ({
+  useItemsByIds: () => ({ data: ref(new Map([["map", { name: "Chart" }], ["book", { name: "Journal" }]])) }),
+}));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 
 function background(overrides: Partial<Background> = {}): Background {
@@ -58,4 +67,20 @@ describe("BackgroundSheet in low art (#1179)", () => {
     expect(w.findComponent(FocalImage).props("record")).toBe(true);
     expect(w.text()).not.toContain("Portrait");
   });
+});
+
+it("manual grants send only the chosen IDs and edited quantities, leaving the background and its notes alone", async () => {
+  const bg = background({
+    equipment: "A trinket, a letter",
+    equipment_grants: {
+      a: { items: [{ library_item_id: "map", quantity: 1 }], coins: [] },
+      b: { items: [{ library_item_id: "book", quantity: 1 }], coins: ["2 gp"] },
+    },
+  });
+  const w = mount(BackgroundSheet, { props: { background: bg }, global });
+  await w.findAll("button").filter((b) => b.text() === "Grant items")[1].trigger("click");
+  await w.get("input[aria-label='Quantity of Journal']").setValue("4");
+  await w.findAll("button").find((b) => b.text() === "Add to inventory")!.trigger("click");
+  expect(grant).toHaveBeenCalledWith([{ library_item_id: "book", quantity: 4 }], null, "c1");
+  expect(bg.equipment_grants?.b?.items[0].quantity).toBe(1);
 });
