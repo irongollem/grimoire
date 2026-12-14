@@ -152,6 +152,19 @@ begin
     raise exception 'Unknown place to give from' using errcode = '22023';
   end if;
 
+  -- A definer skips the "shown to this campaign" triggers on messages and packs, so the
+  -- check is made here: an item id the DM could not have put in a pack by hand would
+  -- otherwise make another member's private item readable by the whole table. A party row
+  -- is in a pack already. A campaign's own item counts, so a co-DM can give it.
+  if p_source_kind is distinct from 'party'
+     and nullif(v_meta ->> 'item_id', '') is not null
+     and not private.item_shown_to_campaign((v_meta ->> 'item_id')::uuid, p_campaign_id)
+     and not exists (select 1 from public.items i
+                      where i.id = (v_meta ->> 'item_id')::uuid and i.campaign_id = p_campaign_id)
+  then
+    raise exception 'That item has not been shown to this campaign' using errcode = '42501';
+  end if;
+
   -- The row is on the table now: consume it in this transaction, so a failure below
   -- leaves the pack as it was. A party row handed to a hero or the stash is MOVED instead
   -- (give_inventory_item keeps its charges, notes and curse state) and the claimed line is

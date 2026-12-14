@@ -12,7 +12,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(70);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('94370000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -57,6 +57,13 @@ insert into public.npcs (id, user_id, campaign_id, name) values ('94370000-0000-
 insert into public.npc_inventory (id, campaign_id, user_id, npc_id, name, quantity) values
   ('94370000-0000-4000-8000-0000000000b1', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', '94370000-0000-4000-8000-0000000000a1', 'Dagger', 3),
   ('94370000-0000-4000-8000-0000000000b2', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', '94370000-0000-4000-8000-0000000000a1', 'Coin purse', 1);
+
+-- A player's private item (never shown to c1) and the DM's own.
+insert into public.items (id, user_id, name) values
+  ('94370000-0000-4000-8000-0000000000d1', '94370000-0000-4000-8000-000000000002', 'Player keepsake'),
+  ('94370000-0000-4000-8000-0000000000d2', '94370000-0000-4000-8000-000000000001', 'DM relic');
+insert into public.npc_inventory (id, campaign_id, user_id, npc_id, item_id, name, quantity) values
+  ('94370000-0000-4000-8000-0000000000b3', '94370000-0000-4000-8000-0000000000c1', '94370000-0000-4000-8000-000000000001', '94370000-0000-4000-8000-0000000000a1', '94370000-0000-4000-8000-0000000000d1', 'Keepsake', 1);
 
 create temporary table res (tag text primary key, id uuid not null) on commit drop;
 grant select, insert, delete on res to authenticated;
@@ -127,6 +134,18 @@ select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c
   '22023', 'Only a hero can be named for this', 'give_item stash: naming a hero is refused rather than ignored');
 select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Gem"}', 'chest', '94370000-0000-4000-8000-0000000000f1') $$,
   '22023', 'Unknown place to give from', 'give_item: an unknown source kind is refused');
+
+-- ── give_item: only an item the DM may put in this campaign ─────────────────
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Peek","item_id":"94370000-0000-4000-8000-0000000000d1"}') $$,
+  '42501', 'That item has not been shown to this campaign', 'give_item free: a player''s private item is refused (fails if the shown check is dropped, and the drop would expose it)');
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'stash', null, 1, 'DM', '{"item_name":"Peek","item_id":"94370000-0000-4000-8000-0000000000d1"}') $$,
+  '42501', 'That item has not been shown to this campaign', 'give_item stash: a player''s private item cannot be delivered into a pack');
+select throws_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"Peek"}', 'npc', '94370000-0000-4000-8000-0000000000b3') $$,
+  '42501', 'That item has not been shown to this campaign', 'give_item from an NPC pack: the row''s item is checked too (the pack has no shown guard of its own)');
+select is((select quantity from public.npc_inventory where id = '94370000-0000-4000-8000-0000000000b3'), 1,
+  'give_item: a refused give leaves the NPC pack row');
+select lives_ok($$ select public.give_item('94370000-0000-4000-8000-0000000000c1', 'free', null, 1, 'DM', '{"item_name":"DM relic","item_id":"94370000-0000-4000-8000-0000000000d2"}') $$,
+  'give_item: the DM''s own vault item is given (positive control)');
 
 -- ── give_item: from a party row ─────────────────────────────────────────────
 insert into res select 'move', (public.give_item('94370000-0000-4000-8000-0000000000c1', 'hero', '94370000-0000-4000-8000-0000000000e2', 1, 'DM', '{"item_name":"LIES"}', 'party', '94370000-0000-4000-8000-0000000000f2')).id;
