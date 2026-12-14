@@ -1,5 +1,33 @@
 <template>
   <div class="detail-scroll">
+    <AbilityScoreTable
+      :scores="monsterScores"
+      :saves="monsterSaves"
+      @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
+      @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
+    />
+    <!-- Monster skills -->
+    <template v-if="skillEntries.length">
+      <p class="detail-section-label">Skills</p>
+      <div class="detail-check-grid">
+        <button
+          v-for="sk in skillEntries"
+          :key="sk.label"
+          type="button"
+          class="detail-check-btn"
+          @click="emit('roll-d20', statBlockSkillAsk(sk.key, sk.label, sk.bonus))"
+        >
+          <span>{{ sk.label }}</span>
+          <em>{{ sk.bonus >= 0 ? '+' : '' }}{{ sk.bonus }}</em>
+        </button>
+      </div>
+    </template>
+    <template v-if="monster.stat_block">
+      <p v-if="monster.stat_block.defenses.resistances.length" class="detail-line"><span>Resistances</span>{{ formatDefenseList(monster.stat_block.defenses.resistances) }}</p>
+      <p v-if="monster.stat_block.defenses.vulnerabilities.length" class="detail-line"><span>Vulnerabilities</span>{{ formatDefenseList(monster.stat_block.defenses.vulnerabilities) }}</p>
+      <p v-if="monster.stat_block.defenses.immunities.length" class="detail-line"><span>Immunities</span>{{ formatDefenseList(monster.stat_block.defenses.immunities) }}</p>
+      <p v-if="monster.stat_block.defenses.condition_immunities.length" class="detail-line"><span>Cond. Immune</span>{{ formatConditionImmunities(monster.stat_block.defenses.condition_immunities) }}</p>
+    </template>
     <RunnerRunForMe v-if="canRun" :combatant="combatant" />
     <RunnerActionList :combatant="combatant" :sections="actionSections" />
     <template v-if="monster.stat_block?.spellcasting?.entries?.length">
@@ -15,45 +43,15 @@
         @spend="emit('spend-legendary', $event)"
       />
     </template>
-    <RunnerPanelDetails>
-      <p v-if="monster.alignment" class="detail-line"><span>Alignment</span>{{ monster.alignment }}</p>
-      <AbilityScoreTable
-        :scores="monsterScores"
-        :saves="monsterSaves"
-        @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
-        @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
-      />
-      <!-- Monster skills -->
-      <template v-if="skillEntries.length">
-        <p class="detail-section-label">Skills</p>
-        <div class="detail-check-grid">
-          <button
-            v-for="sk in skillEntries"
-            :key="sk.label"
-            type="button"
-            class="detail-check-btn"
-            @click="emit('roll-d20', statBlockSkillAsk(sk.key, sk.label, sk.bonus))"
-          >
-            <span>{{ sk.label }}</span>
-            <em>{{ sk.bonus >= 0 ? '+' : '' }}{{ sk.bonus }}</em>
-          </button>
-        </div>
-      </template>
-      <p v-if="monster.stat_block?.senses" class="detail-line"><span>Senses</span>{{ monster.stat_block.senses }}</p>
-      <p v-if="monster.stat_block?.languages" class="detail-line"><span>Languages</span>{{ monster.stat_block.languages }}</p>
-      <template v-if="monster.stat_block">
-        <p v-if="monster.stat_block.defenses.resistances.length" class="detail-line"><span>Resistances</span>{{ formatDefenseList(monster.stat_block.defenses.resistances) }}</p>
-        <p v-if="monster.stat_block.defenses.vulnerabilities.length" class="detail-line"><span>Vulnerabilities</span>{{ formatDefenseList(monster.stat_block.defenses.vulnerabilities) }}</p>
-        <p v-if="monster.stat_block.defenses.immunities.length" class="detail-line"><span>Immunities</span>{{ formatDefenseList(monster.stat_block.defenses.immunities) }}</p>
-        <p v-if="monster.stat_block.defenses.condition_immunities.length" class="detail-line"><span>Cond. Immune</span>{{ formatConditionImmunities(monster.stat_block.defenses.condition_immunities) }}</p>
-      </template>
-    </RunnerPanelDetails>
+    <!-- Senses, languages and alignment close the block, as in a printed stat block. -->
+    <p v-if="monster.alignment" class="detail-line"><span>Alignment</span>{{ monster.alignment }}</p>
+    <p v-if="monster.stat_block?.senses" class="detail-line"><span>Senses</span>{{ monster.stat_block.senses }}</p>
+    <p v-if="monster.stat_block?.languages" class="detail-line"><span>Languages</span>{{ monster.stat_block.languages }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import RunnerPanelDetails from "@/components/encounters/RunnerPanelDetails.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import type { SaveEntry } from "@/rules/characterChecks";
 import SpellcastingList from "@/components/common/statblock/SpellcastingList.vue";
@@ -140,7 +138,7 @@ const actionSections = computed(() => {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply p-3 flex flex-col gap-2;
 }
 
 .detail-divider {

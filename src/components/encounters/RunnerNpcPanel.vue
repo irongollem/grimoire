@@ -1,6 +1,24 @@
 <template>
   <div class="detail-scroll">
     <template v-if="npc.stat_block">
+      <AbilityScoreTable
+        :scores="{
+          str: npc.stat_block.str ?? 10,
+          dex: npc.stat_block.dex ?? 10,
+          con: npc.stat_block.con ?? 10,
+          int: npc.stat_block.int ?? 10,
+          wis: npc.stat_block.wis ?? 10,
+          cha: npc.stat_block.cha ?? 10,
+        }"
+        @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
+        @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
+      />
+      <p v-if="npc.stat_block.defenses.resistances.length" class="detail-line"><span>Resistances</span>{{ formatDefenseList(npc.stat_block.defenses.resistances) }}</p>
+      <p v-if="npc.stat_block.defenses.vulnerabilities.length" class="detail-line"><span>Vulnerabilities</span>{{ formatDefenseList(npc.stat_block.defenses.vulnerabilities) }}</p>
+      <p v-if="npc.stat_block.defenses.immunities.length" class="detail-line"><span>Immunities</span>{{ formatDefenseList(npc.stat_block.defenses.immunities) }}</p>
+      <p v-if="npc.stat_block.defenses.condition_immunities.length" class="detail-line"><span>Cond. Immune</span>{{ formatConditionImmunities(npc.stat_block.defenses.condition_immunities) }}</p>
+    </template>
+    <template v-if="npc.stat_block">
       <RunnerRunForMe v-if="canRun" :combatant="combatant" />
       <RunnerActionList :combatant="combatant" :sections="actionSections" />
       <template v-if="npc.stat_block.spellcasting?.entries?.length">
@@ -9,35 +27,17 @@
       </template>
     </template>
     <p v-else class="text-caption text-muted-foreground italic px-1 pt-2">No stat block defined for this NPC.</p>
-    <RunnerPanelDetails v-if="npc.stat_block || meta">
-      <p v-if="meta" class="detail-meta">{{ meta }}</p>
-      <template v-if="npc.stat_block">
-        <AbilityScoreTable
-          :scores="{
-            str: npc.stat_block.str ?? 10,
-            dex: npc.stat_block.dex ?? 10,
-            con: npc.stat_block.con ?? 10,
-            int: npc.stat_block.int ?? 10,
-            wis: npc.stat_block.wis ?? 10,
-            cha: npc.stat_block.cha ?? 10,
-          }"
-          @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
-          @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
-        />
-        <p v-if="npc.stat_block.senses" class="detail-line"><span>Senses</span>{{ npc.stat_block.senses }}</p>
-        <p v-if="npc.stat_block.languages" class="detail-line"><span>Languages</span>{{ npc.stat_block.languages }}</p>
-        <p v-if="npc.stat_block.defenses.resistances.length" class="detail-line"><span>Resistances</span>{{ formatDefenseList(npc.stat_block.defenses.resistances) }}</p>
-        <p v-if="npc.stat_block.defenses.vulnerabilities.length" class="detail-line"><span>Vulnerabilities</span>{{ formatDefenseList(npc.stat_block.defenses.vulnerabilities) }}</p>
-        <p v-if="npc.stat_block.defenses.immunities.length" class="detail-line"><span>Immunities</span>{{ formatDefenseList(npc.stat_block.defenses.immunities) }}</p>
-        <p v-if="npc.stat_block.defenses.condition_immunities.length" class="detail-line"><span>Cond. Immune</span>{{ formatConditionImmunities(npc.stat_block.defenses.condition_immunities) }}</p>
-      </template>
-    </RunnerPanelDetails>
+    <!-- The NPC's line and the plain lines close the block, as in a printed stat block. -->
+    <p v-if="meta" class="detail-meta">{{ meta }}</p>
+    <template v-if="npc.stat_block">
+      <p v-if="npc.stat_block.senses" class="detail-line"><span>Senses</span>{{ npc.stat_block.senses }}</p>
+      <p v-if="npc.stat_block.languages" class="detail-line"><span>Languages</span>{{ npc.stat_block.languages }}</p>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import RunnerPanelDetails from "@/components/encounters/RunnerPanelDetails.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import SpellcastingList from "@/components/common/statblock/SpellcastingList.vue";
 import RunnerRunForMe from "@/components/encounters/RunnerRunForMe.vue";
@@ -79,7 +79,7 @@ const actionSections = computed(() => {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply p-3 flex flex-col gap-2;
 }
 
 .detail-meta {
