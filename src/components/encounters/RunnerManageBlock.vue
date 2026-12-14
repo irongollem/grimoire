@@ -3,21 +3,24 @@
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <span data-testid="vitals-ac"><b>AC</b> {{ displayAc }}</span>
       <span data-testid="vitals-speed" :title="speed.tip"><b>Speed</b> {{ speed.text }}</span>
-      <RunnerSpentChip
-        v-if="store.started"
-        label="Reaction"
-        :used="!!combatant.reactionUsed"
-        data-testid="vitals-reaction"
-        @toggle="store.toggleReaction(combatant.instance_id)"
-      />
+      <!-- One group, so Init and Reaction wrap together and share a line. -->
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1 text-caption text-muted-foreground">
+          Init
+          <RunnerInitiativeField :combatant="combatant" />
+        </label>
+        <RunnerSpentChip
+          v-if="store.started"
+          label="Reaction"
+          :used="!!combatant.reactionUsed"
+          data-testid="vitals-reaction"
+          @toggle="store.toggleReaction(combatant.instance_id)"
+        />
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <span :title="hpTip" data-testid="vitals-hp"><CombatantHpBox :combatant="combatant" size="md" /></span>
-      <label class="flex items-center gap-1 text-caption text-muted-foreground">
-        Init
-        <RunnerInitiativeField :combatant="combatant" />
-      </label>
     </div>
 
     <CombatantQuickHp :combatant="combatant" size="md" />
