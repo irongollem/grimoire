@@ -467,7 +467,7 @@ const area = useAreaTool({
   creatures: () => areaCreatures.value,
   // The creatures inside become the selection, so they are ringed and the group bar acts on them.
   pick: (ids) => {
-    emit("update:groupIds", ids.length > 1 ? ids : []);
+    emit("update:groupIds", ids);
     emit("select", ids.length > 0 ? ids[0] : null);
   },
 });

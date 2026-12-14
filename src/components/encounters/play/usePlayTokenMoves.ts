@@ -99,7 +99,7 @@ export function usePlayTokenMoves(input: {
     }
     const current = [...selection.value];
     const next = current.includes(instanceId) ? current.filter((id) => id !== instanceId) : [...current, instanceId];
-    input.selectGroup(next.length > 1 ? next : []);
+    input.selectGroup(next);
     const primary = toValue(input.selectedId);
     input.select(next.length === 0 ? null : primary !== null && next.includes(primary) ? primary : next[0]);
   }
@@ -116,7 +116,7 @@ export function usePlayTokenMoves(input: {
     });
     if (inside.length === 0) return;
     const ids = inside.map((c) => c.instance_id);
-    input.selectGroup(ids.length > 1 ? ids : []);
+    input.selectGroup(ids);
     const turn = state.activeInstanceId.value;
     input.select(turn !== null && ids.includes(turn) ? turn : ids[0]);
   }

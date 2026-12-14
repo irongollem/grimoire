@@ -685,6 +685,14 @@ describe("PlayMap table tools (#1125 frame 11)", () => {
       expect(w.emitted("update:groupIds")).toEqual([[["a", "b"]]]);
     });
 
+    // Bug caught: an area that caught exactly one creature reported an empty group, which wiped the DM's roster ticks.
+    it("reports a lone creature in the area as the pick instead of clearing the group", async () => {
+      const w = mountMap();
+      await armTool(w, "Area");
+      await press(w, 85, 85);
+      expect(w.emitted("update:groupIds")?.at(-1)).toEqual([["c"]]);
+    });
+
     // Bug caught (#1437 decision 11): a second damage surface beside the group bar, which saved nobody and ran apart from it.
     it("has no Damage all of its own, and points to the group bar", async () => {
       const store = useEncounterRunStore();
