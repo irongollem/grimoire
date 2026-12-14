@@ -83,6 +83,11 @@ export type TakeTurnCommand = {
    * played, so every player who may strike is reported as `provoked_player`.
    */
   playedMemberId?: string;
+  /**
+   * Delivery only, never stored: when true the turn's dice are not posted to the campaign log (the DM chose to hide rolls from the players).
+   * The effects and results still come back in the reply.
+   */
+  hideRolls?: boolean;
 };
 
 export const MAX_OPTION_ID_LENGTH = 300;
@@ -92,8 +97,16 @@ export function isTakeTurnCommand(command: { type: string }): command is TakeTur
   return command.type === "take_turn";
 }
 
+/** `hideRolls` on a command that plays a turn: absent or a boolean. */
+export function validateHideRolls(command: Record<string, unknown>): void {
+  if (command.hideRolls !== undefined && typeof command.hideRolls !== "boolean") {
+    throw new FightCommandError(400, `${String(command.type)}: hideRolls must be true or false.`);
+  }
+}
+
 /** Shape only: whether the creature may act and whether the option is on offer are checked as the command is applied. */
 export function validateTakeTurnCommand(command: Record<string, unknown>): void {
+  validateHideRolls(command);
   if (typeof command.instanceId !== "string" || command.instanceId.length === 0) throw new FightCommandError(400, "take_turn needs an instanceId.");
   const { optionId } = command;
   if (optionId !== undefined && (typeof optionId !== "string" || optionId.length === 0 || optionId.length > MAX_OPTION_ID_LENGTH)) {
@@ -373,7 +386,9 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const escape = option.kind === "escape" ? option.escape : undefined;
   // A move over a map the rules can read nothing on (a picture with no walls, rock or difficult ground drawn): say so.
   const bare = env.map !== null && option.feet !== null && option.feet > 0 && env.map.occluders.segments.length === 0 && env.map.solid.size === 0 && env.map.difficult.size === 0;
-  const turnTaken: TurnTaken = { instanceId: mover.instance_id, optionId: option.id, kind: option.kind, summary: option.summary, reason: bonusReason === null ? chosen.reason : `${chosen.reason} ${bonusReason}`, picked, ...(speaksInAFight(block, creatureTypeOf(mover, env)) ? { speaks: true as const } : {}), ...(ruledOutByNote === undefined ? {} : { ruledOutByNote }), ...(leaves && escape === undefined ? { leftTheMap: true as const } : {}), ...(escape === undefined ? {} : { escapedWith: escape.name, escapeEffect: escape.effect }), ...(bare ? { bareMap: true as const } : {}) };
+  // The cells it walked, start included: told to the screen (reply effects only, never saved), and only when it moved.
+  const walked = option.path !== null && steps.some((s) => s.type === "move") ? option.path.map(({ x, y }) => ({ x, y })) : null;
+  const turnTaken: TurnTaken = { instanceId: mover.instance_id, optionId: option.id, kind: option.kind, summary: option.summary, reason: bonusReason === null ? chosen.reason : `${chosen.reason} ${bonusReason}`, picked, ...(speaksInAFight(block, creatureTypeOf(mover, env)) ? { speaks: true as const } : {}), ...(ruledOutByNote === undefined ? {} : { ruledOutByNote }), ...(leaves && escape === undefined ? { leftTheMap: true as const } : {}), ...(escape === undefined ? {} : { escapedWith: escape.name, escapeEffect: escape.effect }), ...(bare ? { bareMap: true as const } : {}), ...(walked === null ? {} : { path: walked }) };
   const effects: FightEffect[] = [{ type: "turn_taken", turn: turnTaken }];
   effects.push(...sheetEffects);
   let next = state;

@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { ref } from "vue";
+import { inject, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
+import { useRunnerRollVisibility } from "@/composables/encounters/useRunnerRollVisibility";
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import type { PartyMember } from "@/types/party.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import type { TrapEntry } from "@/types/trap.types";
 import RunnerEntityDetail from "./RunnerEntityDetail.vue";
 
-const mocks = vi.hoisted(() => ({ promptRoll: vi.fn(), companions: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ promptRoll: vi.fn(), companions: [] as unknown[], confirm: vi.fn() }));
+vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: mocks.promptRoll }) }));
 vi.mock("@/composables/rules/useRuleset", async (orig) => ({ ...(await orig<object>()), useTableRuleset: () => ({ ruleset: ref("2014") }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendRoll: vi.fn(), sendSystemMessage: vi.fn() }) }));
@@ -52,7 +56,16 @@ function combatant(id: string): RunCombatant {
   };
 }
 
-function mountPanel(traps: TrapEntry[] = []) {
+/** Shows what the card provides to its action list, as the real list reads it. */
+const ActionListProbe = {
+  setup() {
+    const ctx = inject(RUNNER_ROLL_CONTEXT);
+    return { ctx };
+  },
+  template: "<div data-testid='action-list'>{{ ctx?.rollMode.value }}|{{ ctx?.silent.value }}</div>",
+};
+
+function mountPanel(traps: TrapEntry[] = [], extraStubs: Record<string, unknown> = {}) {
   const store = useEncounterRunStore();
   store.combatants = [combatant("captain"), combatant("wolf")];
   store.availableMonsters = monsters;
@@ -62,8 +75,10 @@ function mountPanel(traps: TrapEntry[] = []) {
     global: {
       stubs: {
         RunnerPanelHead: true,
-        RunnerVitalsLine: true,
+        RunnerManageBlock: true,
+        RunnerTurnSection: true,
         DmNoteBox: true,
+        ...extraStubs,
         RunnerResolvePanel: { props: ["attacker", "entry"], template: "<div data-testid='resolve'>{{ attacker.name }} {{ entry.name }}</div>" },
       },
     },
@@ -75,6 +90,8 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
     setActivePinia(createPinia());
     mocks.promptRoll.mockReset();
     mocks.companions = [];
+    mocks.confirm.mockReset();
+    useRunnerRollVisibility().hidden.value = false;
   });
 
   it.each(["npc", "companion"] as const)("fails if a resolve panel opened on one %s survives onto the next", async (kind) => {
@@ -118,15 +135,17 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
     const w = mountPanel();
     const toggle = w.findComponent({ name: "RunnerRollModeToggle" });
     toggle.vm.$emit("update:rollMode", "advantage");
-    toggle.vm.$emit("update:chatMode", "silent");
+    useRunnerRollVisibility().hidden.value = true;
     w.findComponent({ name: "RunnerMonsterPanel" }).vm.$emit("roll-d20", { label: "STR check", modifier: 2, test: { roll: "check", ability: "str" } });
     await flushPromises();
     expect(w.find(".roll-result-banner").exists()).toBe(true);
+    // Bug caught: a roll made while rolls were hidden showed no "hidden" mark.
+    expect(w.findComponent({ name: "RunnerRollBanner" }).props("lastCheck")).toMatchObject({ hidden: true });
     await w.setProps({ selectedId: "wolf" });
     expect(w.findComponent({ name: "RunnerRollBanner" }).props("lastCheck")).toBeNull();
     expect(toggle.props("rollMode")).toBe("normal");
-    // The chat setting is the DM's for the whole fight.
-    expect(toggle.props("chatMode")).toBe("silent");
+    // Whether rolls are hidden is the DM's for the whole fight.
+    expect(useRunnerRollVisibility().hidden.value).toBe(true);
   });
 
   // A trap has no mode toggle, so a mode left over from a creature would bear on the trap's roll unseen.
@@ -136,7 +155,117 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
     const w = mountPanel([trap]);
     w.findComponent({ name: "RunnerRollModeToggle" }).vm.$emit("update:rollMode", "advantage");
     await w.setProps({ selectedId: null, selectedTrapId: "t1" });
-    await w.get(".detail-check-btn").trigger("click");
+    await w.get("[data-testid=trap-check-detect]").trigger("click");
     expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ mode: "normal" }));
+  });
+
+  // The turn moves under a pinned card: store.round/activeIndex change while the same creature stays on show.
+  it("fails if Advantage survives into the next turn on a pinned card", async () => {
+    mocks.promptRoll.mockResolvedValue({ total: 17, breakdown: [{ val: 15 }], isCrit: false, isFumble: false });
+    const w = mountPanel();
+    const toggle = w.findComponent({ name: "RunnerRollModeToggle" });
+    toggle.vm.$emit("update:rollMode", "advantage");
+    w.findComponent({ name: "RunnerMonsterPanel" }).vm.$emit("roll-d20", { label: "STR check", modifier: 2, test: { roll: "check", ability: "str" } });
+    await flushPromises();
+    expect(toggle.props("rollMode")).toBe("advantage");
+    useEncounterRunStore().activeIndex = 1;
+    await flushPromises();
+    expect(toggle.props("rollMode")).toBe("normal");
+    expect(w.findComponent({ name: "RunnerRollBanner" }).props("lastCheck")).toBeNull();
+  });
+
+  it("fails if a round turning over leaves Advantage on the card", async () => {
+    const w = mountPanel();
+    const toggle = w.findComponent({ name: "RunnerRollModeToggle" });
+    toggle.vm.$emit("update:rollMode", "disadvantage");
+    await flushPromises();
+    useEncounterRunStore().round = 2;
+    await flushPromises();
+    expect(toggle.props("rollMode")).toBe("normal");
+  });
+
+  describe("the turn section", () => {
+    function startFight(w: ReturnType<typeof mountPanel>) {
+      const store = useEncounterRunStore();
+      store.combatants = [{ ...combatant("captain"), initiative: 15 }, { ...combatant("wolf"), initiative: 5 }];
+      store.started = true;
+      store.activeIndex = 0;
+      return { store, w };
+    }
+
+    // Bug caught: the section showed on whoever was picked, so a Move bar and Next turn sat on a creature whose turn it is not.
+    it("fails if the section shows for a creature whose turn it is not, or before the fight starts", async () => {
+      const w = mountPanel();
+      const { store } = startFight(w);
+      await flushPromises();
+      expect(w.findComponent({ name: "RunnerTurnSection" }).exists()).toBe(true);
+      await w.setProps({ selectedId: "wolf" });
+      expect(w.findComponent({ name: "RunnerTurnSection" }).exists()).toBe(false);
+      store.started = false;
+      await w.setProps({ selectedId: "captain" });
+      expect(w.findComponent({ name: "RunnerTurnSection" }).exists()).toBe(false);
+    });
+
+    it("hands hasMap and back-to-start through", async () => {
+      const w = mountPanel();
+      startFight(w);
+      await w.setProps({ hasMap: true });
+      const section = w.findComponent({ name: "RunnerTurnSection" });
+      expect(section.props("hasMap")).toBe(true);
+      section.vm.$emit("back-to-start");
+      expect(w.emitted("back-to-start")).toHaveLength(1);
+    });
+
+    // Bug caught (the old turn card): the active creature's actions rolled plain and public whatever the DM had set.
+    it("fails if the active creature's action list rolls without the DM's mode and hidden setting", async () => {
+      const w = mountPanel([], { RunnerActionList: ActionListProbe });
+      startFight(w);
+      await flushPromises();
+      expect(w.get("[data-testid=action-list]").text()).toBe("normal|false");
+      w.findComponent({ name: "RunnerRollModeToggle" }).vm.$emit("update:rollMode", "advantage");
+      useRunnerRollVisibility().hidden.value = true;
+      await flushPromises();
+      expect(w.get("[data-testid=action-list]").text()).toBe("advantage|true");
+    });
+
+    // Bug caught: the legendary tracker lived only in the type panel the turn card replaced, so the active boss lost it.
+    it("fails if the active creature's card has no legendary tracker", async () => {
+      const w = mountPanel();
+      const { store } = startFight(w);
+      store.combatants = store.combatants.map((c) => (c.instance_id === "captain" ? { ...c, legendary_action_cap: 3, legendary_actions_remaining: 3 } : c));
+      await flushPromises();
+      expect(w.findComponent({ name: "RunnerTurnSection" }).exists()).toBe(true);
+      expect(w.findComponent({ name: "RunnerLegendaryActions" }).exists()).toBe(true);
+    });
+
+    // Bug caught: a hero's DM ruling control sat in the type panel, so an active hero card without it left the ruling unreachable.
+    it("fails if the active hero's card drops the type panel that holds the DM ruling", async () => {
+      const member = { id: "m1", name: "Bram" } as unknown as PartyMember;
+      const w = mountPanel([], { RunnerPcPanel: { props: ["member"], template: "<div data-testid='pc-panel'>{{ member.name }}</div>" } });
+      const store = useEncounterRunStore();
+      store.combatants = [{ ...combatant("bram"), type: "player", monster_id: undefined, party_member_id: "m1", initiative: 20 }];
+      store.started = true;
+      await w.setProps({ selectedId: "bram", partyMembers: [member] });
+      expect(w.findComponent({ name: "RunnerTurnSection" }).exists()).toBe(true);
+      expect(w.get("[data-testid=pc-panel]").text()).toBe("Bram");
+    });
+  });
+
+  describe("Remove from the fight", () => {
+    // Bug caught: Remove acted on a click with no confirm, and a cancelled one still took the creature out.
+    it("fails if a cancelled confirm removes the creature, or a confirmed one does not", async () => {
+      const w = mountPanel();
+      const store = useEncounterRunStore();
+      const remove = vi.spyOn(store, "removeCombatant").mockImplementation(() => {});
+      mocks.confirm.mockResolvedValue(false);
+      w.findComponent({ name: "RunnerPanelHead" }).vm.$emit("remove");
+      await flushPromises();
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.stringContaining("captain from this fight"), expect.anything());
+      expect(remove).not.toHaveBeenCalled();
+      mocks.confirm.mockResolvedValue(true);
+      w.findComponent({ name: "RunnerPanelHead" }).vm.$emit("remove");
+      await flushPromises();
+      expect(remove).toHaveBeenCalledWith("captain");
+    });
   });
 });

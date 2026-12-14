@@ -18,8 +18,10 @@ const s = vi.hoisted(() => ({
   startMeasure: vi.fn(),
   clearUnpinned: vi.fn(),
   clearAll: vi.fn(),
+  sendWalk: vi.fn(),
   moveCombatant: vi.fn(),
   placeAll: vi.fn(),
+  placed: null as { value: RunCombatant[] } | null,
   unplaced: null as { value: RunCombatant[] } | null,
   fightKey: null as { value: string | null } | null,
   active: null as { value: string | null } | null,
@@ -48,10 +50,12 @@ vi.mock("./usePlayMapState", async () => {
   } satisfies RunCombatant;
   const buddy = { ...combatant, instance_id: "b", name: "Bram", type: "player", position: { x: 2, y: 1 } } satisfies RunCombatant;
   const lurker = { ...combatant, instance_id: "c", name: "Lurk", position: { x: 8, y: 8 } } satisfies RunCombatant;
+  const placed = r<RunCombatant[]>([combatant, buddy, lurker]);
+  s.placed = placed;
   return {
     usePlayMapState: () => ({
       surface, location: r({ id: "l1" }), focusRoom: r(null), terrainZones: r([]), isLive: r(true), following: r(false),
-      combatants: r([combatant, buddy, lurker]), round: r(1), placed: r([combatant, buddy, lurker]), unplaced, fightKey, placeAll: s.placeAll, rooms: r([]), scatterInRoom: vi.fn(), activeInstanceId: active,
+      combatants: r([combatant, buddy, lurker]), round: r(1), placed, unplaced, fightKey, placeAll: s.placeAll, rooms: r([]), scatterInRoom: vi.fn(), activeInstanceId: active,
       moveTerrain: r({ difficult: new Set<string>(), walls: [] }),
       factions: r([]), monsters: r([]), moveCombatant: s.moveCombatant, memory: r(new Set<string>(s.memory)), sight: r(new Set<string>(s.sight)), viewers: r([]), paintFog: s.paintFog,
       revealAll: vi.fn(), hideAll: vi.fn(), revealRoomAt: s.revealRoomAt, darknessZones: r([]), toggleDarknessAt: s.toggleDarknessAt, doorStates: r([]),
@@ -64,7 +68,7 @@ vi.mock("@/composables/table/useTableChannel", async () => {
   return {
     useTableChannel: () => ({
       pings: r([]), measures: r([]), drawings: r([]), connected: r(false), sendPing: s.sendPing, startMeasure: s.startMeasure,
-      updateMeasure: vi.fn(), endMeasure: vi.fn(), draw: vi.fn(), clearDrawing: vi.fn(), clearAll: s.clearAll, clearUnpinned: s.clearUnpinned,
+      updateMeasure: vi.fn(), endMeasure: vi.fn(), draw: vi.fn(), clearDrawing: vi.fn(), clearAll: s.clearAll, clearUnpinned: s.clearUnpinned, sendWalk: s.sendWalk,
     }),
   };
 });
@@ -93,10 +97,13 @@ vi.mock("@/composables/encounters/useCombatantMinis", () => ({ useCombatantMinis
 import PlayMap from "./PlayMap.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { DEFAULT_PLAY_VIEW } from "./playTypes";
+import { RUNNER_PLAYBACK, type TurnPlayback } from "@/composables/encounters/useTurnPlayback";
+import { TEST_RUN } from "@/composables/encounters/useTestRun";
+import { shallowRef } from "vue";
 
 const TokenLayer = defineComponent({
   name: "BattleMapTokenLayer",
-  props: ["draggableInstanceIds", "combatants", "selectedInstanceIds", "onSelect", "onPositionChange", "onDragPreview"],
+  props: ["draggableInstanceIds", "combatants", "selectedInstanceIds", "onSelect", "onPositionChange", "onDragPreview", "walks", "onSlideEnd"],
   template: "<div data-testid='tokens' />",
 });
 const stubs = {
@@ -105,8 +112,8 @@ const stubs = {
 };
 
 const mounted: ReturnType<typeof mount>[] = [];
-function mountMap(props: Record<string, unknown> = {}) {
-  const w = mount(PlayMap, { props: { encounterId: "e1", ...props }, global: { stubs }, attachTo: document.body });
+function mountMap(props: Record<string, unknown> = {}, provide: Record<symbol, unknown> = {}) {
+  const w = mount(PlayMap, { props: { encounterId: "e1", ...props }, global: { stubs, provide }, attachTo: document.body });
   mounted.push(w);
   return w;
 }
@@ -671,32 +678,31 @@ describe("PlayMap table tools (#1125 frame 11)", () => {
 
   describe("Area", () => {
     // Both tokens sit at 1,1 and 2,1; a 20 ft sphere set on 1.5,1.5 snaps to the corner between them and covers both.
-    it("picks the creatures inside a placed sphere, and Damage all hits exactly the selected ones", async () => {
-      const store = useEncounterRunStore();
-      const adjust = vi.spyOn(store, "adjustHp");
+    it("picks the creatures inside a placed sphere into the one selection", async () => {
       const w = mountMap();
       await armTool(w, "Area");
       await press(w, 15, 15);
       expect(w.emitted("update:groupIds")).toEqual([[["a", "b"]]]);
-      // The parent turns the pick into the selection; only "a" is in it after the DM drops "b" with a click.
-      await w.setProps({ groupIds: [], selectedId: "a" });
-      const amount = w.find("[aria-label='Damage amount']");
-      await amount.setValue("6");
-      const damage = w.findAll("button").find((b) => b.text().startsWith("Damage all"));
-      expect(damage?.text()).toBe("Damage all 1");
-      await damage?.trigger("click");
-      expect(adjust.mock.calls).toEqual([["a", -6]]);
     });
 
-    it("Damage all is off until there is a selection and an amount", async () => {
+    // Bug caught: an area that caught exactly one creature reported an empty group, which wiped the DM's roster ticks.
+    it("reports a lone creature in the area as the pick instead of clearing the group", async () => {
       const w = mountMap();
       await armTool(w, "Area");
-      const damage = () => w.findAll("button").find((b) => b.text().startsWith("Damage all"));
-      expect(damage()?.attributes("disabled")).toBeDefined();
-      await w.setProps({ selectedId: "a" });
-      expect(damage()?.attributes("disabled")).toBeDefined();
-      await w.find("[aria-label='Damage amount']").setValue("3");
-      expect(damage()?.attributes("disabled")).toBeUndefined();
+      await press(w, 85, 85);
+      expect(w.emitted("update:groupIds")?.at(-1)).toEqual([["c"]]);
+    });
+
+    // Bug caught (#1437 decision 11): a second damage surface beside the group bar, which saved nobody and ran apart from it.
+    it("has no Damage all of its own, and points to the group bar", async () => {
+      const store = useEncounterRunStore();
+      const adjust = vi.spyOn(store, "adjustHp");
+      const w = mountMap({ selectedId: "a" });
+      await armTool(w, "Area");
+      expect(w.findAll("button").some((b) => b.text().startsWith("Damage all"))).toBe(false);
+      expect(w.find("[aria-label='Damage amount']").exists()).toBe(false);
+      expect(w.find("[data-testid=play-tool-options]").text()).toContain("Damage them from the bar above.");
+      expect(adjust).not.toHaveBeenCalled();
     });
 
     it("reads the length and the count of the area it is showing", async () => {
@@ -706,5 +712,85 @@ describe("PlayMap table tools (#1125 frame 11)", () => {
       expect(w.find("[data-testid=area-readout]").text()).toBe("20 ft · 2 inside");
     });
   });
-});
 
+  // ── A server-played turn's walk (#1437 decision 6) ──
+  const slideEnded = vi.fn();
+  const walk = shallowRef<{ id: string; path: { x: number; y: number }[] } | null>(null);
+  const playback = { walk, slideEnded } as unknown as TurnPlayback;
+  const PATH = [{ x: 1, y: 1 }, { x: 2, y: 1 }];
+  const withPlayback = (testRun = false) => ({ [RUNNER_PLAYBACK as symbol]: playback, [TEST_RUN as symbol]: { active: () => testRun, sheets: (m: unknown) => m } });
+
+  it("hands the token layer the playback's walk and its slide-end callback", async () => {
+    walk.value = null;
+    const w = mountMap({}, withPlayback());
+    expect(w.findComponent(TokenLayer).props("walks").size).toBe(0);
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(w.findComponent(TokenLayer).props("walks").get("a")).toEqual(PATH);
+    expect(w.findComponent(TokenLayer).props("onSlideEnd")).toBe(slideEnded);
+  });
+
+  it("sends a revealed mover's route to the table, once", async () => {
+    walk.value = null;
+    s.memory = ["1,1", "2,1"];
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).toHaveBeenCalledTimes(1);
+    expect(s.sendWalk).toHaveBeenCalledWith("a", [[1, 1], [2, 1]]);
+  });
+
+  // Bug caught: a walk through fog told the players which way a creature went in ground they cannot see.
+  it("sends nothing when any square of the route is on ground the players cannot see", async () => {
+    walk.value = null;
+    s.memory = ["1,1"];
+    s.sight = [];
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).not.toHaveBeenCalled();
+    s.memory = [];
+  });
+
+  it("counts a square seen right now, not only remembered ones", async () => {
+    walk.value = null;
+    s.memory = ["1,1"];
+    s.sight = ["2,1"];
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).toHaveBeenCalledTimes(1);
+    s.memory = [];
+    s.sight = [];
+  });
+
+  // Bug caught: a rehearsal's walk reached the players' screens.
+  it("sends nothing from a test run", async () => {
+    walk.value = null;
+    const w = mountMap({}, withPlayback(true));
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: players learned where an unseen creature went.
+  it.each(["hidden", "unseen"] as const)("sends nothing for a %s mover", async (state) => {
+    walk.value = null;
+    s.placed!.value = s.placed!.value.map((c) => (c.instance_id === "a" ? { ...c, reveal_state: state } : c));
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).not.toHaveBeenCalled();
+    s.placed!.value = s.placed!.value.map((c) => ({ ...c, reveal_state: undefined }));
+  });
+
+  it("sends nothing for a creature that took the Hide action and has not been found", async () => {
+    walk.value = null;
+    s.placed!.value = s.placed!.value.map((c) => (c.instance_id === "a" ? { ...c, conditions: [{ name: "Hidden" }] as never } : c));
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).not.toHaveBeenCalled();
+    s.placed!.value = s.placed!.value.map((c) => ({ ...c, conditions: [] }));
+  });
+});

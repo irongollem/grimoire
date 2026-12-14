@@ -94,6 +94,8 @@
         :on-position-change="moves.commitMove"
         :on-select="moves.onTokenSelect"
         :on-drag-preview="moves.onDragPreview"
+        :walks="walks"
+        :on-slide-end="playback.slideEnded"
       />
 
       <!-- The path a move would take, while a token is dragged or a square is hovered (frames 10 and 11). -->
@@ -186,12 +188,10 @@
       v-model:draw-pinned="drawPinned"
       :as-player="view.asPlayer"
       :area-readout="areaReadout"
-      :selected-count="selection.size"
       class="absolute bottom-3 left-1/2 -translate-x-1/2"
       @reveal-all="state.revealAll(imageNaturalW, imageNaturalH)"
       @hide-all="state.hideAll()"
       @toggle-as-player="emit('update:view', { ...view, asPlayer: !view.asPlayer })"
-      @damage-all="onDamageAll"
       @clear-drawings="table.clearAll()"
     />
   </div>
@@ -202,10 +202,14 @@ import { computed, ref, watch } from "vue";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { useCombatantMinis } from "@/composables/encounters/useCombatantMinis";
 import { useHotkeys } from "@/composables/useHotkeys";
+import { useInjectedTurnPlayback } from "@/composables/encounters/useTurnPlayback";
+import { useTestRun } from "@/composables/encounters/useTestRun";
+import { hiddenFromPlayers } from "@/rules/fight/stances";
 import { useTableChannel } from "@/composables/table/useTableChannel";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { senderColor } from "@/lib/table/identity";
+import type { Point } from "@/lib/table/messages";
 import { isMacPlatform } from "@/lib/hotkeys";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import BattleMapTokenLayer from "@/components/encounters/BattleMapTokenLayer.vue";
@@ -225,7 +229,6 @@ import PlayTableMarks from "./PlayTableMarks.vue";
 import PlayPlacementPrompt from "./PlayPlacementPrompt.vue";
 import { useAreaTool } from "./useAreaTool";
 import { usePlayTableTools } from "./usePlayTableTools";
-import { damageAll } from "./playArea";
 import { footprintOf } from "./playRoster";
 import { usePlayMapState } from "./usePlayMapState";
 import { usePlayTokenMoves } from "./usePlayTokenMoves";
@@ -421,6 +424,30 @@ const tableTools = usePlayTableTools({
   color: () => identity.value?.color ?? senderColor(""),
   pinned: drawPinned,
 });
+
+// ── A server-played turn's walk (#1437 decision 6) ──
+// The token layer slides along it; the table hears the route too, except for a creature the players must not learn
+// about or across ground they cannot see, and never from a rehearsal. A moment: nothing is stored.
+const playback = useInjectedTurnPlayback();
+const testRun = useTestRun();
+const walks = computed(() => {
+  const w = playback.walk.value;
+  return new Map<string, readonly { x: number; y: number }[]>(w ? [[w.id, w.path]] : []);
+});
+watch(
+  () => playback.walk.value,
+  (w) => {
+    if (!w || !canEdit.value || testRun.active()) return;
+    const mover = state.placed.value.find((c) => c.instance_id === w.id);
+    if (!mover || mover.reveal_state === "hidden" || mover.reveal_state === "unseen" || hiddenFromPlayers(mover)) return;
+    // A route through ground the players cannot see would show them where the creature went in the dark: their token
+    // jumps instead. Same ground as the players' own map shows (what the map remembers plus what is seen now).
+    const shown = shownCells(state.memory.value, state.sight.value);
+    if (!w.path.every((cell) => shown.has(`${cell.x},${cell.y}`))) return;
+    table.sendWalk(w.id, w.path.map((cell): Point => [cell.x, cell.y]));
+  },
+);
+
 // A turn change is every screen's cue to wipe what was sketched in it, pinned strokes aside.
 watch(
   () => state.activeInstanceId.value,
@@ -442,17 +469,14 @@ const area = useAreaTool({
     return c ? { position: c.position, footprint: c.footprint } : null;
   },
   creatures: () => areaCreatures.value,
-  // The creatures inside become the selection, so they are ringed and Damage all hits them.
+  // The creatures inside become the selection, so they are ringed and the group bar acts on them.
   pick: (ids) => {
-    emit("update:groupIds", ids.length > 1 ? ids : []);
+    emit("update:groupIds", ids);
     emit("select", ids.length > 0 ? ids[0] : null);
   },
 });
 const areaReadout = computed(() => (area.shown.value ? `${area.shown.value.feet} ft · ${area.inside.value.length} inside` : null));
 
-function onDamageAll(amount: number) {
-  damageAll(selection.value, amount, (id, delta) => store.adjustHp(id, delta));
-}
 
 // Setting down another shape, or leaving the tool, leaves no stale template or half-measured line behind.
 watch([areaShape, areaFeet, tool], () => area.clear());

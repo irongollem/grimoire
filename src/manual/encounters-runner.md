@@ -4,7 +4,7 @@ section: Encounters & Bestiary
 section_order: 5
 order: 4
 summary: Run live combat with initiative tracking, HP management, conditions, AI complications, and player sync.
-keywords: encounter, runner, combat, fight, initiative, roll initiative again, reroll, hp, conditions, turn, round, live, start fight, session, test run, who is here, restart, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat
+keywords: encounter, runner, combat, play screen, death saves, remove from the fight, players see rolls, rolls hidden, fight, initiative, roll initiative again, reroll, hp, conditions, turn, round, live, start fight, session, test run, who is here, restart, more menu, pin, side panel, sync, player, wildshape, complication, reinforcements, ai, autopilot, run this turn for me, hazard, lair, legendary, ammo, thrown, table screen, abandon, end combat, end fight
 ---
 
 Use the Encounter Runner when the fight starts. It is the full-screen live combat tracker: initiative order, HP, conditions, rollable stat blocks, and real-time sync to your players' own screens, all in one place. Open it with **Start fight** on an encounter (or **Resume** for a fight you have started or shared and not ended) (`/encounters/:id/run`).
@@ -13,14 +13,14 @@ Use the Encounter Runner when the fight starts. It is the full-screen live comba
 
 | Term | Meaning |
 | --- | --- |
-| **Round / turn** | Standard 5e structure: the initiative order repeats each round; `Next Turn` advances one combatant at a time. |
+| **Round / turn** | Standard 5e structure: the initiative order repeats each round; `Next turn` advances one combatant at a time. |
 | **Reveal state** | Hidden / Unseen / Revealed: what a monster combatant shows a player, and whether it's added to their Bestiary (see [Monster Discovery](#monster-discovery)). |
 | **Shared fight** | A fight your players see on their own devices. A fight started while a session runs is shared. |
 | **Faction** | A combatant's team, set in the builder: decides the coloured stripe on its row. |
 
 ## The header
 
-The header leads with the turn controls. Without a battle map these are **‹**, the round and **Next Turn**; on the Play screen, **‹**, the round and **Next turn**. Beside them the heroes' portraits show who is at the table: full when their player is here, faded when they are away (a phone shows a count, such as 3/4). Tap it for the list. It says **Waiting for players** when none are connected and **Only you** for a test run. The rare and the destructive actions are in **More**: **Roll initiative again**, the two AI generators, and **Abandon fight…**. Without a battle map **More** also holds **Autopilot for monsters** and says why there is no **Battle map**. Ending the fight and saving the results has its own button, **End Combat** (**End fight** on the Play screen); on a phone it is the last entry under **More**.
+Every fight runs on one screen, at every width: a bar across the top, the initiative list, the map when the fight has one, and one card for whoever you have picked. The bar leads with the turn controls: **‹**, the round and **Next turn** (on a phone they sit in a bar at the foot of the screen). Beside them the heroes' portraits show who is at the table: full when their player is here, faded when they are away (a phone shows a count, such as 3/4). Tap it for the list. Next to them a chip says **Players see rolls** or **Rolls hidden**; tap it to switch (see **Rolls hidden** below). It says **Waiting for players** when none are connected and **Only you** for a test run. The rare and the destructive actions are in **More**: **Roll initiative again**, **Autopilot for monsters**, the two AI generators, and **Abandon fight…**. A **Tools** button opens the sheet with events, traps, spawning and your note, and a **Table screen** button opens the players' view. Ending the fight and saving the results has its own button, **End fight**; on a phone it, and **Table screen**, are the last entries under **More**. From tablet width up the screen fills the whole window; **Encounters** (the back button) is the way out.
 
 If starting, ending or abandoning does not reach the server, the message says what did not happen and why, and offers **Try again**.
 
@@ -41,7 +41,7 @@ If starting, ending or abandoning does not reach the server, the message says wh
 
 ## Test runs
 
-A test run is a fight you can play from the first turn to **End combat** without changing anything outside the fight itself. The turns, hit points, conditions and everything else on the battlefield work as usual and are kept while the run lasts. Nothing else is written:
+A test run is a fight you can play from the first turn to **End fight** without changing anything outside the fight itself. The turns, hit points, conditions and everything else on the battlefield work as usual and are kept while the run lasts. Nothing else is written:
 
 - **Characters and companions** keep their hit points, conditions, curses, death saves, initiative, spell slots, resources, innate uses, Wild Shape uses, gear and ammunition. The runner shows each hero's hit points and conditions as the run has them. Spell slots, resources and concentration are not counted, so a cast only rolls.
 - **No XP** is awarded, and the party's place on the explore map is left as it was.
@@ -55,34 +55,34 @@ Starting a session during a test run changes nothing: it stays a test run to its
 
 ## Initiative list
 
-Each row is one combatant; the active combatant gets a highlighted row and gold ring on its portrait, and a coloured left stripe shows its faction.
+Each row is one combatant, with a round portrait that shows the form a Wild Shaped druid is in and a ring in its faction's colour. The active combatant gets a highlighted row with a **Now** tag. The same rows are used at every width: a short row (initiative, name, a line of conditions, HP and AC) in the narrow list beside the map or on a phone, and a full row with the condition chips and an editable HP box where there is room, such as the whole centre of a fight with no battle map. A fight with no map shows only the list, with a slim line, **No battle map for this fight · Choose a map**, above it; **Choose a map** links the fight to a place.
 
 **Per-row controls:**
 
 - **INIT**: editable directly.
 - **Reveal toggle** (monsters only): cycles Hidden → Unseen → Revealed; see [Monster Discovery](#monster-discovery) for what each state shows players and when it shares the creature to their Bestiary.
-- **HP**: click to edit inline, or expand the row's quick panel for **Dmg**, **Heal**, and **+Temp** buttons with an amount field.
+- **HP**: on a full row, click to edit inline. For **Dmg**, **Heal**, **Critical** and **+Temp** with an amount field, click the row: the card opens with them at the top. A row flashes whenever its HP changes.
 - **AC**: read-only (shows the beast's AC while a player is wildshaped).
-- **Conditions**: click a condition chip to remove it; the **+** button opens a picker to add one. Exhaustion shows as a pip-level control; **Concentration** appears as an indigo "✦" chip and clears automatically when a concentration-breaking condition lands; a **⚡** chip tracks the creature's reaction and resets every round.
+- **Conditions**: on a full row, click a condition chip to remove it; the **+** button opens a picker to add one. A short row shows them as one line of text. Exhaustion shows as a pip-level control; **Concentration** appears as an indigo "✦" chip and clears automatically when a concentration-breaking condition lands; a **⚡** chip tracks the creature's reaction and resets every round.
 - **Surprised**: a toggleable chip, available before combat and during Round 1 only; it clears itself automatically at the end of that creature's first turn.
 
 ## Turn management
 
-- **Next Turn ›** advances to the next combatant, automatically skipping dead monsters (players are never skipped). It goes to the highest in the initiative order who has not had a turn this round, so nobody acts twice and a hero who rolls late above the current turn goes next. When everyone has had a turn, the next round starts at the top. A creature that joins mid-round above the current turn waits for the next round.
-- **‹** (Previous Turn) steps back, also into the previous round, so that **Next Turn** brings you to where you were. It does nothing on the first turn of the fight.
+- **Next turn ›** advances to the next combatant, automatically skipping dead monsters (players are never skipped). It goes to the highest in the initiative order who has not had a turn this round, so nobody acts twice and a hero who rolls late above the current turn goes next. When everyone has had a turn, the next round starts at the top. A creature that joins mid-round above the current turn waits for the next round.
+- **‹** (Previous Turn) steps back, also into the previous round, so that **Next turn** brings you to where you were. It does nothing on the first turn of the fight.
 - At the start of each combatant's turn, its reaction is restored and, if it has legendary actions, its pool refills.
 
 **Roll initiative again**, under **More**, re-rolls a fight that is under way, after a question to confirm it. Grimoire rolls for everyone, heroes included, with no prompts even in physical-dice mode, and the numbers players typed or rolled are replaced. If someone has not had a turn this round, the current turn ends (with whatever happens at the end of it) and the highest of them goes next; otherwise the turn stays where it is. Nobody gets a second turn in the round.
 
 ## Acting on several combatants
 
-Press **Select** above the list and tick combatants (on a phone, tap the cards). The bar at the top damages or heals all of them by the amount you type, or adds one condition to each. With an amount typed, mark who made the save and they take half, rounded down. Critical hits and resistances are not applied in bulk. A concentrating character who is hurt is asked for their save afterwards, one at a time. **Done** goes back to picking one combatant.
+Tick the box on each row you want, or hold **Shift** and click tokens on the map, or Shift-drag a box round them: the map and the list share one selection. A bar above the map damages or heals all of them by the amount you type, or adds one condition to each; it is the only place a group is changed. Setting an area down on the map selects the creatures inside it too. With an amount typed, mark who made the save and they take half, rounded down. Critical hits and resistances are not applied in bulk. A concentrating character who is hurt is asked for their save afterwards, one at a time. **Clear** drops the selection, and **Done** closes the bar. Clicking a row that is already picked does nothing.
 
 ## HP and temp HP rules
 
 - Damage hits temp HP first; anything left over carries through to real HP.
 - Temp HP doesn't stack: a new source only replaces the pool if it's larger.
-- When a player character's real HP hits 0, death-save pips appear on their row (three success / three failure, clickable).
+- When a player character's real HP hits 0, death-save pips appear in their card's manage block (three success / three failure, clickable). They are saved as you tap them.
 
 ## Wildshape (Druid/Ranger)
 
@@ -101,13 +101,13 @@ A player's row exposes their actual weapons and features as roll buttons: melee,
 
 ## Let the app run a monster's turn
 
-On a monster or NPC with actions, **Run this turn for me** (above its action list, in the side panel and on the Play screen's turn card) asks the server to play that creature's turn. It picks one thing to do, moves the token on your map if the turn includes a move, makes the attack rolls itself, and posts them to the chat like any other roll. It never ends the turn: you read what happened and press **Next turn** yourself, and you can run a creature out of turn, because nothing is tied to whose turn it is.
+On a monster or NPC with actions, **Run this turn for me** (above its action list, in the creature's card) asks the server to play that creature's turn. It picks one thing to do, moves the token on your map if the turn includes a move, makes the attack rolls itself, and posts them to the chat like any other roll. It never ends the turn: you read what happened and press **Next turn** yourself, and you can run a creature out of turn, because nothing is tied to whose turn it is.
 
 A creature that has a way out uses it when it breaks, before it runs or gives up. A night hag with Etherealness steps into the Ethereal Plane and is out of the fight; a green hag with Invisible Passage turns Invisible. A creature that has already used up its way out falls back to running or yielding as usual.
 
 Under the button you see what it did, one line on why it chose that, and a line for each roll (hit or miss, damage, a save made or failed). The result stays for that creature until you run it again, even if you close the panel and open it later.
 
-**Autopilot** does this for every creature in turn. Without a battle map, tick **Autopilot for monsters** under **More**; the header then says **Autopilot on**. On a phone and on the Play screen, tick **Autopilot** in the combat tools. The app plays each creature's turn and passes it on after a short pause. It stops at a player's turn, at a creature it cannot play, when a turn could not be run (the reason shows on that creature's panel) and when a creature walks out of a player's reach, so you can settle that opportunity attack first. It stops by itself when you leave the runner or untick it. The switch is remembered on this device.
+**Autopilot** does this for every creature in turn. Tick **Autopilot for monsters** under **More**; **Autopilot on** then shows beside **Next turn** (and in the phone's turn bar). The app plays each creature's turn and passes it on after a short pause. What you see is paced so you can follow it: the token slides along its path (your players' maps slide it too), then the dice appear, then the damage lands. That pacing is only on your screen: your players see the token slide, but the dice and the damage reach them at once, and a creature that walks through ground they cannot see jumps instead of sliding. The turn is already decided. It stops at a player's turn, at a creature it cannot play, when a turn could not be run (the reason shows on that creature's card) and when a creature walks out of a player's reach, so you can settle that opportunity attack first. It stops by itself when you leave the runner or untick it. The switch is remembered on this device.
 
 - A creature that is badly hurt flees. If a way off the map is within reach (a **Way in or out** zone, or the edge of open country) it leaves by it and is gone from the fight: it is not counted as slain and drops no loot.
 - A monster's note, set on the monster form under **How it fights**, can rule turns out when AI is on for the campaign. The result then says "Its note ruled out" and names the turns it skipped. Without a note, or with AI off, the app uses its rules alone.
@@ -130,12 +130,12 @@ The panel says that no creature or NPC by that name is in your campaign or its b
 
 ## Events and traps
 
-If the encounter has scripted events or linked traps, they sit in one slim strip above the initiative list; a fight with neither shows no strip at all, so the list keeps the whole width. On a phone the same strip is in **Combat tools**.
+If the encounter has scripted events or linked traps, they are in the **Tools** sheet. The **Tools** button toggles it, and its badge counts events not yet fired plus traps and anything waiting for an answer.
 
 - **Events**: each one waiting to go off is a chip with a ▶ and its trigger ("Round 3", "On death", "Manual"). Click it to fire it now, whatever its trigger. Auto-triggered events also fire on their own as combat state changes. Once a fire-once event has gone off its chip turns into a plain ✓ and its name; a repeatable event keeps its ▶.
-- **Traps**: a chip per trap with its save DC and damage. Click it to open the trap's detail beside the list; click it again to close it. A pinned creature stays pinned while you look and is back when you close the trap.
+- **Traps**: a chip per trap with its save DC and damage. Click it to open the trap's detail in the card; click it again to close it. A pinned creature stays pinned while you look and is back when you close the trap.
 - **Hazards in play**: a hazard an event left behind is written out in full under the chips for the rest of the fight.
-- **Rules on creatures**: an event with the **Put rules on creatures** action does nothing when it fires. It waits as a card under the top bar (and on a phone it adds to the **Combat tools** badge) showing its name, what it does and who it is meant for, each with a checkbox to leave one out. Without a save the card has **Skip** and **Apply**. With a save, **Ask for saves** sends it to the ticked creatures; then each row shows who has rolled. A player rolls their own on their phone and the total arrives by itself ("waiting for Mira" until it does). The **Passed** and **Failed** buttons are always there, for a player at the table with no phone. A monster, or a character nobody plays, has a **Roll** button for you. **Apply to N who failed** puts the rules on exactly those creatures; anyone with no result yet is left out, and the card says how many. Applied effects show as a label on the creature's row, and the strip lists each one with an **End** button, which takes it off everyone at once. They also end when the fight does.
+- **Rules on creatures**: an event with the **Put rules on creatures** action does nothing when it fires. It waits as a card under the top bar (and it adds to the **Tools** badge) showing its name, what it does and who it is meant for, each with a checkbox to leave one out. Without a save the card has **Skip** and **Apply**. With a save, **Ask for saves** sends it to the ticked creatures; then each row shows who has rolled. A player rolls their own on their phone and the total arrives by itself ("waiting for Mira" until it does). The **Passed** and **Failed** buttons are always there, for a player at the table with no phone. A monster, or a character nobody plays, has a **Roll** button for you. **Apply to N who failed** puts the rules on exactly those creatures; anyone with no result yet is left out, and the card says how many. Applied effects show as a label on the creature's row, and the strip lists each one with an **End** button, which takes it off everyone at once. They also end when the fight does.
 
 ## AI complications and reinforcements
 
@@ -168,16 +168,14 @@ A few honest limits:
 
 ## Stat block detail panel
 
-The panel on the right shows whoever is acting: once the fight has started it follows the turn, so **Next Turn** opens the next creature. Click any other combatant to look at it instead; **Back to (name)'s turn** returns, and so does the next turn. **Pin** keeps a creature open across turns until you press **Pin** again, go back to the turn or pick someone else. Looking at a trap does not release it: closing the trap brings it back. Before round 1 the panel opens only when you click someone. On a phone it opens when you ask for it and stays on that creature. Without a battle map you can drag its left edge to resize it.
+The card shows whoever is acting: once the fight has started it follows the turn, so **Next turn** opens the next creature. It is one card for everybody; the creature whose turn it is also has a **This turn** section in it (see [Encounter Map](#encounter-map-battle-map-fog-of-war)). Click any other combatant to look at it instead; **Back to (name)'s turn** returns, and so does the next turn. **Pin** keeps a creature open across turns until you press **Pin** again, go back to the turn or pick someone else. Looking at a trap does not release it: closing the trap brings it back. Before round 1 the card opens only when you click someone. From a wide window it is a column on the right and you can drag its left edge to resize it. On a portrait tablet it slides in over the right edge of the map when you pick someone. On a phone it fills the screen when you ask for it and stays on that creature.
 
-At the top are the thumbnail (click it for the full picture), the name and what the creature is. Under that, one line with **AC**, **HP** (with **−** and **+**), **Speed** and, once the fight has started, the **Reaction** chip, all as they stand in the fight now. Then come the actions, with attack and damage roll buttons. **Abilities, saves, skills and senses** folds out the rest: ability scores and saves; a monster's or NPC's skills, senses, languages and defenses; and a player's skills, defenses and notes.
-
-On the Play screen the creature whose turn it is gets the turn card instead, with its own **Pin**; see [Encounter Map](#encounter-map-battle-map-fog-of-war).
+At the top are the thumbnail (click it for the full picture), the name and what the creature is, and a menu with **Remove from the fight…** for a creature that should not be there (it asks first). Under that, the manage block: **AC**, **HP**, **Speed**, initiative and, once the fight has started, the **Reaction** chip, all as they stand in the fight now, with **Dmg**, **Heal**, **Critical** and **+Temp** and an amount field. Then the roll mode, and, for the creature whose turn it is, **This turn**: how far it has moved, its Action and Bonus action, and **Next turn**. Then come the actions, with attack and damage roll buttons. **Abilities, saves, skills and senses** folds out the rest: ability scores and saves; a monster's or NPC's skills, senses, languages and defenses; and a player's skills, defenses and notes.
 
 Inside that fold a player's panel also shows a **Defenses** line when the character has any: what it resists, is immune to or is vulnerable to, and the conditions it cannot be given, from its species, class features, worn items and conditions (a raging Barbarian resists bludgeoning, piercing and slashing unless wearing heavy armor; a petrified creature resists all damage). Hover an item to see what gives it. Damage you apply from the runner is halved, doubled or removed by these automatically, the same way it is for a monster, and a save that would impose a condition the target cannot be given leaves it off. A condition you add by hand is never refused.
 
-- **Roll mode**: a three-way toggle (**DIS** / Normal / **ADV**) applies to every roll button in the panel. What the creature suffers is added for you: a Poisoned goblin rolls its checks and attacks at disadvantage without the toggle, and the result says why. Any advantage together with any disadvantage is a normal roll. When an effect depends on something Grimoire cannot see, it is offered as a tick before the roll.
-- **Chat mode**: a two-way toggle between **📢 Public** and **🔇 Silent**, controlling whether rolls post to the campaign chat.
+- **Roll mode**: a three-way toggle (**DIS** / Normal / **ADV**) applies to every roll button in the card, and goes back to Normal at the start of each turn. What the creature suffers is added for you: a Poisoned goblin rolls its checks and attacks at disadvantage without the toggle, and the result says why. Any advantage together with any disadvantage is a normal roll. When an effect depends on something Grimoire cannot see, it is offered as a tick before the roll.
+- **Rolls hidden**: the chip in the bar says **Players see rolls** or **Rolls hidden**. While rolls are hidden, the rolls you make are marked "hidden" and are not posted to the campaign chat, and neither are the rolls of a turn the app plays for you (autopilot, **Run this turn for me**). The choice is remembered on this device.
 
 ## Optional combat rules
 
@@ -204,7 +202,7 @@ In a shared fight HP syncs both ways: your changes in the runner reach the party
 
 ## Ending combat
 
-- **End Combat** (**End fight** on the Play screen): syncs every player's HP, conditions, death saves and curses back to their record, then returns you to the encounter sheet. Companion HP and conditions are written back the same way. A test run writes nothing back (see **Test runs** above).
+- **End fight**: syncs every player's HP, conditions, death saves and curses back to their record, then returns you to the encounter sheet. Companion HP and conditions are written back the same way. A test run writes nothing back (see **Test runs** above).
 - **Abandon fight…** (under **More**): ends the fight without writing any of that back. Use it for a test combat or a false start.
 
 Rooms the party walked into during the fight were already marked explored as they went, so ending combat asks nothing about them. It leaves the party standing where the fight left them on the site's explore screen: see [Encounter Map](#encounter-map-battle-map-fog-of-war).
@@ -215,7 +213,7 @@ Players who are subscribed to the campaign see a live encounter panel in their o
 
 ## Tips
 
-> From tablet width up the runner and the map are one Play screen: the map sits in the middle, the initiative list on the left and the turn card on the right. Without a usable map the middle says what is missing; see [Encounter Map](#encounter-map-battle-map-fog-of-war) for exactly what that requires, how tokens move, and the turn card.
+> The runner and the map are one screen: from a wide window the map sits in the middle, the initiative list on the left and the card on the right; on a portrait tablet the card slides over the map; on a phone a **List | Map** switch picks the pane. Without a usable map the list fills the middle; see [Encounter Map](#encounter-map-battle-map-fog-of-war) for exactly what that requires, how tokens move, and the **This turn** section.
 
 - Rolls the runner makes for you (initiative, attacks, complications) are never posted individually to chat when they'd leak a hidden combatant's presence: the order and outcome reach players through the live state instead.
 - A companion marked **Elsewhere** on the party tracker or by its player is left out of the fight. Once combat starts, the roster locks.

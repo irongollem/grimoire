@@ -11,14 +11,17 @@
  *
  * Hold-versus-tap is the rule the MIDI driver uses (`lib/audio/deck/holdTap.ts`).
  * Bound on the global layer, so they work on every page; /soundboard adds only
- * a page-layer Space (pause all) while the deck is locked for play.
+ * a page-layer Space (pause all) while the deck is locked for play. With
+ * `overlay` true the same bindings move to the overlay layer instead (the
+ * fight's open drawer, #1437): overlay is a hard cutoff, so the deck's keys beat
+ * the map's V, F, P and D while it is open, and the registry does the arbitrating.
  *
  * No Space here, on purpose: the registry claims a key the moment a binding
  * matches, so a global Space would stop Space pressing buttons and scrolling
  * pages across the whole app. Pause all keeps its button.
  */
 
-import { computed, type MaybeRefOrGetter } from "vue";
+import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useHotkeys, type HotkeyBinding } from "@/composables/useHotkeys";
 import { useDeck } from "@/composables/soundboard/useDeck";
 import { DECK_LANES, type DeckAction, type DeckPhase, type DeckTool } from "@/lib/audio/deck/deckSurface";
@@ -39,6 +42,8 @@ export interface DeckHotkeyOptions {
   /** Milliseconds, injectable for tests. */
   now?: () => number;
   enabled?: MaybeRefOrGetter<boolean>;
+  /** True: the keys are on the overlay layer (win over page bindings); false: global (page bindings win). */
+  overlay?: MaybeRefOrGetter<boolean>;
 }
 
 const TOOL_KEYS: ReadonlyArray<{ key: string; tool: DeckTool; label: string }> = [
@@ -124,5 +129,10 @@ export function useDeckHotkeys(target: DeckHotkeyTarget = deckTarget(), options:
     return list;
   });
 
-  useHotkeys(bindings, { layer: "global", enabled: options.enabled });
+  // One binding list, two registrations: only the one for the current layer is
+  // enabled, so a key is never claimed twice and no listener of our own exists.
+  const on = () => toValue(options.enabled) ?? true;
+  const raised = () => toValue(options.overlay) === true;
+  useHotkeys(bindings, { layer: "global", enabled: () => on() && !raised() });
+  useHotkeys(bindings, { layer: "overlay", enabled: () => on() && raised() });
 }

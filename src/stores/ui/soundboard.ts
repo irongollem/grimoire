@@ -39,6 +39,13 @@ export const useSoundboardUiStore = defineStore("ui:soundboard", () => {
   // laptop can keep the deck open while the phone keeps it tucked.
   const deckSize = useStorage<DeckSize>("grimoire_deck_size", "row", safeLocalStorage());
 
+  // The deck during a fight (#1437): null outside the run screen; 'closed' (the
+  // tucked handle) or 'open' (the drawer) while it runs. The run screen sets it
+  // on mount and clears it on unmount. A plain ref on purpose, never saved: a
+  // fight's open and close must not write `deckSize`, which is the DM's
+  // per-device choice for every other page.
+  const deckDuringFight = ref<null | "closed" | "open">(null);
+
   // Simple or Full; null until settled. New DMs get Simple and anyone who
   // already had sounds when the deck first loaded gets Full, so an existing
   // board does not lose the controls it had. Settled ONCE and remembered: a new
@@ -100,6 +107,7 @@ export const useSoundboardUiStore = defineStore("ui:soundboard", () => {
     addSoundDialogOpen,
     soundboardSettingsOpen,
     deckSize,
+    deckDuringFight,
     deckControls,
     settleDeckControls,
     setDeckControls,

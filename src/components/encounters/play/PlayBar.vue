@@ -13,6 +13,7 @@
 
     <div class="flex items-center gap-2">
       <AppButton
+        v-if="!narrow"
         variant="outline"
         size="sm"
         :icon="IconChevronLeft"
@@ -25,9 +26,10 @@
         data-testid="play-round-chip"
         class="rounded-full border border-border bg-secondary px-3 py-1 text-label-lg font-semibold text-foreground"
       >
-        Fighting · Round {{ store.round }}
+        Round {{ store.round }}
       </span>
       <AppButton
+        v-if="!narrow"
         variant="primary"
         size="md"
         label="Next turn"
@@ -35,15 +37,22 @@
         :loading="store.busy"
         @click="store.nextTurn()"
       />
+      <!-- The switch is in More, so the bar says while it is on. -->
+      <span
+        v-if="autopilot && !narrow"
+        class="text-label-lg text-muted-foreground"
+        data-testid="play-autopilot-on"
+      >Autopilot on</span>
       <TurnTimer v-if="turnTimerSeconds !== null" :seconds="turnTimerSeconds" :reset-key="turnResetKey" />
     </div>
 
-    <ManualHelpLink page="encounter-runner" />
+    <ManualHelpLink v-if="!narrow" page="encounter-runner" />
 
     <div class="ml-auto flex flex-wrap items-center gap-2">
-      <LookUpButton testid="play-lookup" />
+      <LookUpButton v-if="!narrow" testid="play-lookup" />
       <RunnerWhoIsHere :heroes="heroes" :test-run="testRun" />
       <AppButton
+        v-if="hasMap && !narrow"
         variant="outline"
         size="sm"
         :icon="IconMonitor"
@@ -51,9 +60,19 @@
         tooltip="Open the table screen for this map in a new window (for the TV)"
         @click="emit('table-screen')"
       />
-      <PlayViewMenu v-model="view" @reset-view="emit('reset-view')" />
+      <PlayViewMenu v-if="hasMap" v-model="view" @reset-view="emit('reset-view')" />
+      <RunnerRollVisibilityChip />
+      <!-- A toggle: pressing it while the sheet is open closes it (the parent flips on each emit). -->
       <span class="relative inline-flex">
-        <AppButton variant="outline" size="sm" :icon="IconTool" label="Tools" @click="emit('tools')" />
+        <AppButton
+          variant="outline"
+          size="sm"
+          :icon="IconTool"
+          label="Tools"
+          :active="toolsOpen"
+          :aria-pressed="toolsOpen"
+          @click="emit('tools')"
+        />
         <span
           v-if="toolsBadge > 0"
           data-testid="tools-badge"
@@ -62,9 +81,10 @@
       </span>
       <OverflowMenu label="More combat actions" text="More" :items="moreItems" @select="onMore" />
 
-      <span class="mx-1 h-6 w-px bg-border" aria-hidden="true"></span>
+      <span v-if="!narrow" class="mx-1 h-6 w-px bg-border" aria-hidden="true"></span>
 
       <AppButton
+        v-if="!narrow"
         variant="tinted"
         tone="danger"
         emphasis="outline"
@@ -82,24 +102,29 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
-import { runnerMoreItems } from "@/lib/encounters/runnerMenu";
+import { runnerMoreItems, toolsBadgeCount } from "@/lib/encounters/runnerMenu";
 import { IconChevronLeft, IconChevronRight, IconFlag, IconMonitor, IconTool } from "@/lib/icons";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import { useRunnerBack } from "@/composables/encounters/useRunnerBack";
 import { FIRST_TURN_NOTE } from "@/lib/encounters/runnerBack";
+import { useIsMobile } from "@/composables/useBreakpoint";
+import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
 import TurnTimer from "../TurnTimer.vue";
+import RunnerRollVisibilityChip from "../RunnerRollVisibilityChip.vue";
 import RunnerWhoIsHere from "../RunnerWhoIsHere.vue";
 import PlayViewMenu from "./PlayViewMenu.vue";
 import type { PlayViewState } from "./playTypes";
 
 /**
- * The Play screen's bar (#1125 frame 10): where we are and the turn controls, then the few things a
- * DM reaches for mid-fight and, apart from everything, End fight (#1437 t10). The rest is in the View
- * menu, the Tools sheet or More.
+ * The one bar for every fight and width (#1437 run screen): where we are and the turn controls, then the few things a
+ * DM reaches for mid-fight and, apart from everything, End fight. The rest is in the View menu, the Tools sheet or
+ * More. Below md the turn controls move to `PlayTurnBar` in the foot and End fight and Table screen go into More.
+ * Lair, legendary and surprise mechanics are a strip in the bar slot beside `RunnerDueConditions`, mounted by the
+ * layout (it can hold a whole row, which a header cannot).
  */
-const { encounterId, heroes, testRun, canGenerate, turnTimerSeconds, turnResetKey } = defineProps<{
+const { encounterId, heroes, testRun, canGenerate, turnTimerSeconds, turnResetKey, hasMap, toolsOpen } = defineProps<{
   encounterId: string;
   /** The heroes in the fight, for "who is here". */
   heroes: InstanceType<typeof RunnerWhoIsHere>["$props"]["heroes"];
@@ -109,6 +134,10 @@ const { encounterId, heroes, testRun, canGenerate, turnTimerSeconds, turnResetKe
   canGenerate: boolean;
   turnTimerSeconds: number | null;
   turnResetKey: string | number;
+  /** The fight has a battle map: Table screen and View are the map's, so they are absent without one. */
+  hasMap: boolean;
+  /** The Tools sheet is open, so the button shows pressed. */
+  toolsOpen: boolean;
 }>();
 
 const view = defineModel<PlayViewState>("view", { required: true });
@@ -125,17 +154,27 @@ const emit = defineEmits<{
 const store = useEncounterRunStore();
 const back = useRunnerBack(() => encounterId);
 
-/** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the Tools sheet. */
-const toolsBadge = computed(
-  () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length + store.pendingEvents.length,
-);
+/** Below md the turn controls sit in the foot bar and End fight is in More. */
+const narrow = useIsMobile();
+const autopilot = useRunnerAutopilot();
+
+const toolsBadge = computed(() => toolsBadgeCount(store));
 
 const moreItems = computed(() =>
-  runnerMoreItems({ canGenerate }),
+  runnerMoreItems({
+    canGenerate,
+    autopilot: autopilot.value,
+    // On the wide bar Table screen has a button of its own.
+    tableScreen: hasMap && narrow.value,
+    endInMenu: narrow.value,
+  }),
 );
 
 function onMore(key: string) {
-  if (key === "reroll-initiative") emit("reroll-initiative");
+  if (key === "autopilot") autopilot.value = !autopilot.value;
+  else if (key === "table-screen") emit("table-screen");
+  else if (key === "end-fight") emit("end-fight");
+  else if (key === "reroll-initiative") emit("reroll-initiative");
   else if (key === "generate-complication") emit("generate", "complication");
   else if (key === "generate-reinforcements") emit("generate", "reinforcements");
   else if (key === "abandon") emit("abandon");

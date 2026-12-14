@@ -54,6 +54,7 @@
     />
 
     <template v-else>
+      <RunnerHiddenTag v-if="rolledHidden" class="self-start" />
       <RunnerAttackOutcome :outcome="outcome" :locked="appliedResult !== null || riderApplied" @choose="choose" />
 
       <template v-if="outcome.hit === true">
@@ -135,6 +136,7 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import RunnerAppliedLine from "@/components/encounters/RunnerAppliedLine.vue";
 import RunnerAttackOutcome, { type AttackChoice } from "@/components/encounters/RunnerAttackOutcome.vue";
+import RunnerHiddenTag from "@/components/encounters/RunnerHiddenTag.vue";
 import RunnerDamageAmounts from "@/components/encounters/RunnerDamageAmounts.vue";
 import RunnerResolveTargets from "@/components/encounters/RunnerResolveTargets.vue";
 import RunnerSaveFlow from "@/components/encounters/RunnerSaveFlow.vue";
@@ -262,6 +264,8 @@ const outcome = ref<AttackOutcome | null>(null);
 const amounts = ref<EditableAmount[] | null>(null);
 const appliedResult = ref<DamageApplied | null>(null);
 const concentration = ref<ConcentrationCheck | null>(null);
+/** Whether the attack roll was made hidden: remembered at the roll, so the chip changing later never rewrites it. */
+const rolledHidden = ref(false);
 const rolling = ref(false);
 const locked = computed(() => outcome.value !== null);
 
@@ -279,6 +283,7 @@ async function roll() {
   const t = target.value;
   if (!t || rolling.value) return;
   rolling.value = true;
+  const hiddenNow = silent;
   try {
     const result = await resolution.resolveAttack({
       attacker,
@@ -289,11 +294,12 @@ async function roll() {
       ...rangedFacts.value,
       ...(attack.delivery === "melee_or_ranged" ? { delivery: delivery.value } : {}),
       accepted: accepted.value,
-      silent,
+      silent: hiddenNow,
     });
     // A cancelled prompt leaves the panel where it was.
     if (!result) return;
     outcome.value = result;
+    rolledHidden.value = hiddenNow;
     emit("first-roll");
   } finally {
     rolling.value = false;

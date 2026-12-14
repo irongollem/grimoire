@@ -174,3 +174,39 @@ describe("creatures made up or saved mid-fight (#1437)", () => {
     expect(store.sortedCombatants[store.activeIndex].name).toBe("bandit");
   });
 });
+
+describe("runner remove combatant and death saves", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("removing the acting creature passes the turn on and keeps the others in order", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 20), monster("b", 15), monster("c", 5)];
+    store.started = true;
+    store.round = 1;
+    store.activeIndex = 0;
+    store.removeCombatant("a");
+    expect(store.combatants.map((c) => c.instance_id)).toEqual(["b", "c"]);
+    expect(store.activeCombatant?.instance_id).toBe("b");
+  });
+
+  it("setDeathSaves records the tally on a downed creature and clamps it to 0..3", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [{ ...monster("a", 10), hp: 0, type: "player", party_member_id: "pm-a" }];
+    store.setDeathSaves("a", 2, 9);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 2, failures: 3 });
+  });
+
+  it("setDeathSaves leaves a monster at 0 HP alone", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [{ ...monster("a", 10), hp: 0 }];
+    store.setDeathSaves("a", 2, 1);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
+  });
+
+  it("setDeathSaves leaves a creature above 0 HP alone", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 10)];
+    store.setDeathSaves("a", 2, 1);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
+  });
+});

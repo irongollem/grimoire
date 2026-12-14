@@ -24,7 +24,7 @@ const NAMES_A_COMBATANT: ReadonlySet<string> = new Set([
   "set_initiative", "adjust_hp", "set_hp", "set_max_hp", "set_temp_hp", "apply_condition", "remove_condition", "set_conditions",
   "resolve_condition_save", "settle_ongoing_damage", "end_concentration", "enter_wildshape", "revert_wildshape", "set_size_override",
   "toggle_surprised", "toggle_reaction", "set_reaction_used", "record_move", "undo_move", "set_action_used", "set_bonus_used",
-  "spend_legendary_actions", "remove_combatant", "use_action", "restore_action",
+  "spend_legendary_actions", "remove_combatant", "set_death_saves", "use_action", "restore_action",
 ]);
 
 function validCondition(value: unknown): boolean {
@@ -48,6 +48,9 @@ export function validateReducerCommand(command: Record<string, unknown>): void {
     case "set_max_hp":
     case "set_temp_hp":
       if (!isCount(command.value)) refuse(`${type} needs a whole number value of 0 or more.`);
+      break;
+    case "set_death_saves":
+      if (!isCount(command.successes) || !isCount(command.failures)) refuse("set_death_saves needs whole-number successes and failures of 0 or more.");
       break;
     case "apply_condition":
       if (!validCondition(command.condition)) refuse("apply_condition needs a condition with a name.");

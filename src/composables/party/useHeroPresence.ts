@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { standInIdsOf } from "@/components/encounters/runnerResolve";
+import { standInIdsOf } from "@/lib/encounters/standIns";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence";
 import { useActiveParty } from "@/composables/party/useActiveParty";

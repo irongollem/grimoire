@@ -107,6 +107,8 @@ export interface TurnTaken {
    * walk through a painted table is not taken for a judgement.
    */
   bareMap?: true;
+  /** Only when the creature moved: the cells it walked, start included. Told to the screen in the reply and never saved with the fight. */
+  path?: Array<{ x: number; y: number }>;
 }
 
 /** The reducer's events, told apart from the effects a fight adds. */

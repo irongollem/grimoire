@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { effectScope, nextTick } from "vue";
+import { createApp, defineComponent, effectScope, h, nextTick, watch } from "vue";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 
 const mocks = vi.hoisted(() => ({
   store: undefined as unknown as {
     sortedCombatants: unknown[];
+    activeIndex: number;
     adjustHp: ReturnType<typeof vi.fn>;
     applyCondition: ReturnType<typeof vi.fn>;
     setConditions: ReturnType<typeof vi.fn>;
@@ -21,6 +22,7 @@ vi.mock("@/stores/encounterRun", async () => {
   const { reactive } = await import("vue");
   mocks.store = reactive({
     sortedCombatants: [] as unknown[],
+    activeIndex: 0,
     adjustHp: vi.fn(() => null),
     applyCondition: vi.fn(),
     setConditions: vi.fn(),
@@ -47,7 +49,7 @@ vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ ac
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }));
 
-import { useRunnerGroupActions } from "./useRunnerGroupActions";
+import { provideRunnerGroupActions, useInjectedRunnerGroupActions, useRunnerGroupActions } from "./useRunnerGroupActions";
 
 const monster = (id: string): RunCombatant =>
   ({ instance_id: id, type: "monster", name: id, hp: 20, max_hp: 20, conditions: [] }) as unknown as RunCombatant;
@@ -157,5 +159,53 @@ describe("useRunnerGroupActions selection", () => {
     mocks.store.sortedCombatants = [monster("c")];
     await nextTick();
     expect([...api.selection.selectedIds.value]).toEqual(["c"]);
+  });
+});
+
+describe("useRunnerGroupActions one shared pick", () => {
+  // Bug caught: the map's pick replaced by ids that are not in the fight left a ghost counted and acted on.
+  it("selectAll replaces the pick and ignores ids not in the fight", () => {
+    const api = setup([monster("a"), monster("b"), monster("c")], [monster("a")]);
+    api.selectAll(["c", "ghost", "b"]);
+    expect(api.ids.value).toEqual(["b", "c"]);
+    expect([...api.selection.selectedIds.value].sort()).toEqual(["b", "c"]);
+  });
+
+  // Bug caught: selectAll writing a new Set for an unchanged pick, so map update -> read back -> update loops forever.
+  it("selectAll with the same ids does not wake a watcher", async () => {
+    const api = setup([monster("a"), monster("b")], [monster("a"), monster("b")]);
+    const seen = vi.fn();
+    effectScope().run(() => watch(api.selection.selectedIds, seen));
+    api.selectAll(["b", "a"]);
+    await nextTick();
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the pick cleared when the turn moved on, so the DM lost a group mid-round.
+  it("keeps the pick through a turn change", async () => {
+    const api = setup([monster("a"), monster("b")], [monster("a")]);
+    mocks.store.activeIndex = 1;
+    await nextTick();
+    expect(api.ids.value).toEqual(["a"]);
+  });
+
+  // Bug caught: the roster and the map each building their own pick, so a tick in one never showed in the other.
+  it("hands every descendant the one pick the ancestor made", () => {
+    mocks.store.sortedCombatants = [monster("a"), monster("b")];
+    let provided: ReturnType<typeof provideRunnerGroupActions> | undefined;
+    let injected: ReturnType<typeof useInjectedRunnerGroupActions> | undefined;
+    const Child = defineComponent({ setup: () => ((injected = useInjectedRunnerGroupActions()), () => h("i")) });
+    const Parent = defineComponent({ setup: () => ((provided = provideRunnerGroupActions()), () => h(Child)) });
+    createApp(Parent).mount(document.createElement("div"));
+    provided!.selectAll(["b"]);
+    expect(injected!.ids.value).toEqual(["b"]);
+  });
+
+  // Bug caught: a screen without the provider silently getting no pick instead of failing loudly.
+  it("throws when nothing provided the pick", () => {
+    const Lonely = defineComponent({ setup: () => (useInjectedRunnerGroupActions(), () => h("i")) });
+    const app = createApp(Lonely);
+    app.config.warnHandler = () => {};
+    expect(() => app.mount(document.createElement("div"))).toThrow(/provideRunnerGroupActions/);
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope } from "vue";
 import type { createRealtimeChannel } from "@/lib/campaignLiveSync/realtimeChannel";
 import { MAX_POINTS, type TableSender } from "@/lib/table/messages";
-import { MEASURE_THROTTLE_MS, MEASURE_TTL_MS, PING_MS, useTableChannel } from "./useTableChannel";
+import { MEASURE_THROTTLE_MS, MEASURE_TTL_MS, PING_MS, WALK_TTL_MS, useTableChannel } from "./useTableChannel";
 
 const ME: TableSender = { id: "u1", name: "Ayla", color: "#ff0000" };
 const OTHER: TableSender = { id: "u2", name: "Bram", color: "#00ff00" };
@@ -210,5 +210,37 @@ describe("useTableChannel", () => {
   it("opens no channel without a campaign", () => {
     const { f } = setup(null);
     expect(f.topics()).toEqual([]);
+  });
+
+  describe("walks", () => {
+    const walk = { event: "walk", id: "m-1", path: [[0, 0], [1, 0]], at: 1 };
+
+    it("takes a walk from the DM's topic only: a player on the shared topic cannot make a token slide", () => {
+      const { f, t } = setup("c1");
+      f.deliverOn("table:c1", walk);
+      expect(t.walks.value.size).toBe(0);
+      f.deliverOn("table-dm:c1", walk);
+      expect(t.walks.value.get("m-1")).toEqual([[0, 0], [1, 0]]);
+    });
+
+    it("sends a walk on the DM's topic and never the shared one", () => {
+      const { f, t } = setup("c1");
+      t.sendWalk("m-1", [[0, 0], [1, 0]]);
+      expect(f.sentOn("table-dm:c1")).toHaveLength(1);
+      expect(f.sentOn("table:c1")).toHaveLength(0);
+    });
+
+    it("forgets a walk after three seconds, and cancels the timer when the scope ends", () => {
+      const { f, t, scope } = setup("c1");
+      f.deliverOn("table-dm:c1", walk);
+      vi.advanceTimersByTime(WALK_TTL_MS - 1);
+      expect(t.walks.value.has("m-1")).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(t.walks.value.has("m-1")).toBe(false);
+      f.deliverOn("table-dm:c1", walk);
+      scope.stop();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(t.walks.value.size).toBe(0);
+    });
   });
 });

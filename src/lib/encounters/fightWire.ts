@@ -22,11 +22,11 @@ export type FightLifecycleCommand =
   | { type: "make_live"; sessionId: string }
   | { type: "end_combat"; siteId?: string | null }
   | { type: "abandon" }
-  /** Asks the server to play a creature's turn (#1203). Never ends the turn; the creature need not be the active one. */
-  | { type: "take_turn"; instanceId: string; optionId?: string; playedMemberId?: string }
+  /** Asks the server to play a creature's turn (#1203). Never ends the turn; the creature need not be the active one. `hideRolls`: post no roll rows to the log (delivery only, never stored); the effects still come back. */
+  | { type: "take_turn"; instanceId: string; optionId?: string; playedMemberId?: string; hideRolls?: boolean }
   | { type: "provoke"; moverId: string; path: Array<{ x: number; y: number }> }
   /** The person's answer to a `reaction_offered` (`offerId` is that effect's); sent alone, it replays the paused turn with the answer (#1021). */
-  | { type: "answer_reaction"; answer: ReactionAnswer; offerId: string }
+  | { type: "answer_reaction"; answer: ReactionAnswer; offerId: string; hideRolls?: boolean }
   /** The AI table's answer to a `rule:` card (Massive Damage, Morale, Lingering Injuries): the server rolls its saves and applies or skips it (#1393). A resolving command, sent alone here. */
   | { type: "settle_rule_event"; id: string };
 

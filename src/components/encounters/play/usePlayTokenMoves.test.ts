@@ -11,6 +11,7 @@ const at = (id: string, x: number, y: number, type: RunCombatant["type"] = "mons
 /** Three tokens on open ground: "turn" has the turn, "friend" stands beside it, "far" is out of the way. */
 function table(selected: string | null, extra: RunCombatant[] = []) {
   const moved: [string, Cell][] = [];
+  const groups: string[][] = [];
   const tokens = [at("turn", 1, 1), at("friend", 2, 1), at("far", 8, 8), ...extra];
   const state: MoveMapState = {
     placed: computed(() => tokens),
@@ -35,10 +36,12 @@ function table(selected: string | null, extra: RunCombatant[] = []) {
       tool: ref<PlayTool>("move"),
       placing: () => false,
       select: () => {},
-      selectGroup: () => {},
+      selectGroup: (ids) => {
+        groups.push(ids);
+      },
     }),
   )!;
-  return { moves, moved };
+  return { moves, moved, groups };
 }
 
 describe("usePlayTokenMoves: nothing picked", () => {
@@ -104,5 +107,20 @@ describe("usePlayTokenMoves: landing on an occupied square", () => {
     const { moves, moved } = table("turn");
     moves.stepSelected(1, 0);
     expect(moved).toEqual([["turn", { x: 2, y: 1 }]]);
+  });
+});
+
+describe("usePlayTokenMoves: a pick of exactly one creature", () => {
+  // Bug caught: a Shift-click or box that ended on one creature told the roster "no group", which wiped the DM's ticks.
+  it("a Shift-click that leaves one creature picked reports that one, not an empty group", () => {
+    const { moves, groups } = table(null);
+    moves.onTokenSelect("friend", true);
+    expect(groups).toEqual([["friend"]]);
+  });
+
+  it("a box around exactly one creature reports that one", () => {
+    const { moves, groups } = table(null);
+    moves.selectBox({ x: 7, y: 7 }, { x: 9, y: 9 });
+    expect(groups).toEqual([["far"]]);
   });
 });

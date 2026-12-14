@@ -158,3 +158,29 @@ describe("useRunnerRolls: a trap's roll has no creature behind it", () => {
     expect(args.reasons).toBeUndefined();
   });
 });
+
+describe("useRunnerRolls: the hidden mark", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    promptRoll.mockReset().mockResolvedValue(d20(10));
+  });
+
+  // Bug caught: the mark read when the banner is drawn, so it followed the switch instead of the roll.
+  it("sets hidden from the silent option at the moment of the roll, for a d20, a trap d20 and damage", async () => {
+    let silent = true;
+    const store = useEncounterRunStore();
+    store.combatants = [goblin()];
+    const r = useRunnerRolls({ senderName: () => "Goblin", rollMode: ref("normal"), silent: () => silent, combatant: () => goblin() });
+    await r.rollD20(abilityCheckAsk("dex", "DEX", 2));
+    expect(r.lastCheck.value?.hidden).toBe(true);
+    expect(promptRoll.mock.calls[0][0].silent).toBe(true);
+    await r.rollTrapD20(3, "Trap");
+    expect(r.lastCheck.value?.hidden).toBe(true);
+    await r.rollActionDamage("1d6+2", "Bite");
+    expect(r.lastCheck.value?.hidden).toBe(true);
+    silent = false;
+    expect(r.lastCheck.value?.hidden).toBe(true);
+    await r.rollTrapD20(3, "Trap");
+    expect(r.lastCheck.value?.hidden).toBe(false);
+  });
+});

@@ -8,7 +8,7 @@ import type { RunCombatant } from "@/types/encounter.types";
 
 const h = await vi.hoisted(async () => {
   const { ref: vueRef } = await import("vue");
-  return { panX: vueRef(0), panY: vueRef(0), pings: vueRef<unknown[]>([]) };
+  return { panX: vueRef(0), panY: vueRef(0), pings: vueRef<unknown[]>([]), walks: vueRef(new Map<string, readonly (readonly [number, number])[]>()) };
 });
 
 vi.mock("@/composables/encounters/useMapCanvas", () => ({
@@ -19,7 +19,7 @@ vi.mock("@/composables/encounters/useMapCanvas", () => ({
 }));
 vi.mock("@/composables/encounters/useCombatantMinis", () => ({ useCombatantMinis: () => ref(new Map()) }));
 vi.mock("@/composables/table/useTableChannel", () => ({
-  useTableChannel: () => ({ pings: h.pings, measures: ref([]), drawings: ref([]), connected: ref(true) }),
+  useTableChannel: () => ({ pings: h.pings, measures: ref([]), drawings: ref([]), walks: h.walks, connected: ref(true) }),
 }));
 // A reduced-motion screen jumps instead of gliding, which is what lets the test read the pan straight away.
 vi.mock("@/lib/motion", () => ({ prefersReducedMotion: () => true }));
@@ -32,7 +32,7 @@ const surface = {
 } as unknown as BattleSurface;
 
 const FogStub = defineComponent({ name: "BattleMapFogLayer", props: ["opaque", "mask", "seen"], template: "<div data-testid='fog' />" });
-const TokensStub = defineComponent({ name: "BattleMapTokenLayer", props: ["combatants", "hideHidden", "silhouetteUnseen"], template: "<div data-testid='tokens' />" });
+const TokensStub = defineComponent({ name: "BattleMapTokenLayer", props: ["combatants", "hideHidden", "silhouetteUnseen", "walks"], template: "<div data-testid='tokens' />" });
 const StackStub = defineComponent({ name: "BattleMapStack", props: ["viewers"], template: "<div />" });
 
 const orc: RunCombatant = {
@@ -53,6 +53,7 @@ describe("TableScreen", () => {
     h.panX.value = 0;
     h.panY.value = 0;
     h.pings.value = [];
+    h.walks.value = new Map();
   });
 
   // #1125 frame 13: the fog on the table is black, not the DM's see-through veil.
@@ -60,6 +61,13 @@ describe("TableScreen", () => {
     const w = mountScreen();
     expect(w.findComponent({ name: "BattleMapFogLayer" }).props("opaque")).toBe(true);
     expect(w.findComponent({ name: "BattleMapTokenLayer" }).props()).toMatchObject({ hideHidden: true, silhouetteUnseen: true });
+  });
+
+  // #1437: the DM's autopilot walked a token; without this the TV showed it jumping across the room.
+  it("hands the token layer the walk moments the DM sent, as cells", () => {
+    h.walks.value = new Map([["g1", [[1, 1], [2, 1]]]]);
+    const walks = mountScreen().findComponent({ name: "BattleMapTokenLayer" }).props("walks") as Map<string, { x: number; y: number }[]>;
+    expect(walks.get("g1")).toEqual([{ x: 1, y: 1 }, { x: 2, y: 1 }]);
   });
 
   // Seen on the TV, 3 Nov 2026: the party stood in an unlit room and their coins vanished under the black.

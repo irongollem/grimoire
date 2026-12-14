@@ -25,7 +25,13 @@ vi.mock("@/lib/tokenRenderer", () => ({
   drawToken: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock("@/lib/motion", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/motion")>()),
+  travel: vi.fn(() => Promise.resolve()),
+}));
+
 import { drawToken } from "@/lib/tokenRenderer";
+import { travel } from "@/lib/motion";
 import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 import BattleMapTokenLayer from "./BattleMapTokenLayer.vue";
 import type { RunCombatant, FactionDef } from "@/types/encounter.types";
@@ -585,5 +591,97 @@ describe("BattleMapTokenLayer and Hide AI art (#1178)", () => {
     await nextTick();
     await nextTick();
     expect(lastImageUrl()).toBe(HUMAN);
+  });
+});
+
+describe("BattleMapTokenLayer: sliding to a new square (#1437)", () => {
+  const travelMock = vi.mocked(travel);
+  beforeEach(() => travelMock.mockClear());
+
+  function mountOne(extra: Record<string, unknown> = {}) {
+    const props = baseProps();
+    const c = { ...props.combatants[0], position: { x: 2, y: 2 } };
+    const wrapper = mount(BattleMapTokenLayer, { props: { ...props, combatants: [c], ...extra }, attachTo: document.body });
+    return { wrapper, c };
+  }
+  const movedTo = (c: RunCombatant, x: number, y: number) => ({ ...c, position: { x, y } });
+
+  it("slides a token whose square changed, in from where it stood", async () => {
+    const { wrapper, c } = mountOne();
+    await wrapper.setProps({ combatants: [movedTo(c, 4, 2)] });
+    await nextTick();
+    expect(travelMock).toHaveBeenCalledTimes(1);
+    expect(travelMock.mock.calls[0][1]).toEqual([{ x: -100, y: 0 }]);
+    wrapper.unmount();
+  });
+
+  // Fails if the watch keys on pixels: zooming moves every token's left/top without anyone having moved.
+  it("does not slide when only the zoom changes", async () => {
+    const { wrapper } = mountOne();
+    await wrapper.setProps({ cellPx: 80 });
+    await nextTick();
+    expect(travelMock).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("does not slide a token the user is dragging, nor the one they just dropped", async () => {
+    const onPositionChange = vi.fn();
+    const { wrapper, c } = mountOne({ onPositionChange });
+    const el = wrapper.find(".token").element as HTMLElement;
+    el.setPointerCapture = vi.fn();
+    const ev = (type: string, clientX: number, clientY: number) => {
+      const e = new MouseEvent(type, { clientX, clientY, bubbles: true, cancelable: true });
+      Object.defineProperty(e, "pointerId", { value: 1 });
+      return e;
+    };
+    el.dispatchEvent(ev("pointerdown", 0, 0));
+    window.dispatchEvent(ev("pointermove", 100, 0));
+    window.dispatchEvent(ev("pointerup", 100, 0));
+    expect(onPositionChange).toHaveBeenCalled();
+    await wrapper.setProps({ combatants: [movedTo(c, 4, 2)] });
+    await nextTick();
+    expect(travelMock).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("does not slide a token that has just appeared", async () => {
+    const { wrapper, c } = mountOne();
+    const props = baseProps();
+    await wrapper.setProps({ combatants: [c, { ...props.combatants[1], position: { x: 5, y: 5 } }] });
+    await nextTick();
+    expect(travelMock).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("follows the walk when it ends on the square the token moved to", async () => {
+    const walk = [{ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }];
+    const { wrapper, c } = mountOne({ walks: new Map([["m-1-0", walk]]) });
+    await wrapper.setProps({ combatants: [movedTo(c, 3, 3)] });
+    await nextTick();
+    expect(travelMock.mock.calls[0][1]).toEqual([
+      { x: -50, y: -50 },
+      { x: 0, y: -50 },
+      { x: 0, y: 0 },
+    ]);
+    wrapper.unmount();
+  });
+
+  // Fails if a stale walk (an earlier move's) is trusted: the token would slide along a path it never took.
+  it("ignores a walk that ends somewhere else and slides straight", async () => {
+    const walk = [{ x: 2, y: 2 }, { x: 2, y: 3 }];
+    const { wrapper, c } = mountOne({ walks: new Map([["m-1-0", walk]]) });
+    await wrapper.setProps({ combatants: [movedTo(c, 4, 2)] });
+    await nextTick();
+    expect(travelMock.mock.calls[0][1]).toEqual([{ x: -100, y: 0 }]);
+    wrapper.unmount();
+  });
+
+  it("reports the slide's end once it settles", async () => {
+    const onSlideEnd = vi.fn();
+    const { wrapper, c } = mountOne({ onSlideEnd });
+    await wrapper.setProps({ combatants: [movedTo(c, 4, 2)] });
+    await flushPromises();
+    expect(onSlideEnd).toHaveBeenCalledWith("m-1-0");
+    wrapper.unmount();
   });
 });

@@ -1738,6 +1738,45 @@ describe("take_turn", () => {
     expect(result.state.current_round).toBe(before.current_round);
   });
 
+  // Bug caught: a hidden roll still posted to the campaign log the players read (the chip would only be a label).
+  it("fails if hideRolls still posts the turn's rolls, or drops the effects, or hiding changes what the turn did", async () => {
+    const shown = harness(duel(), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const shownResult = await runBatch(batch("b1", takeTurn()), shown.deps);
+    const hidden = harness(duel(), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const hiddenResult = await runBatch(batch("b1", takeTurn({ hideRolls: true })), hidden.deps);
+    expect(shown.posted).toHaveLength(2);
+    expect(hidden.posted).toEqual([]);
+    expect(hiddenResult.effects).toEqual(shownResult.effects);
+    expect(hiddenResult.effects.some((e) => e.type === "resolved")).toBe(true);
+    expect(hpOf(stored(hidden), "victim")).toBe(33);
+  });
+
+  // Bug caught: hideRolls typed loosely ("false" is truthy to a careless check), so a string hid or showed rolls by accident.
+  it("fails if a non-boolean hideRolls is accepted on take_turn or answer_reaction", () => {
+    const send = (command: unknown) => () => validateRequest({ encounterId: "e", batchId: "b", commands: [command] });
+    for (const bad of ["true", 1, null]) {
+      expect(send({ type: "take_turn", instanceId: "wolf", hideRolls: bad }), `take_turn ${String(bad)}`).toThrow(FightCommandError);
+      expect(send({ type: "answer_reaction", answer: "pass", offerId: "o1", hideRolls: bad }), `answer_reaction ${String(bad)}`).toThrow(FightCommandError);
+    }
+    expect(send({ type: "take_turn", instanceId: "wolf", hideRolls: false })).not.toThrow();
+    expect(send({ type: "answer_reaction", answer: "pass", offerId: "o1", hideRolls: true })).not.toThrow();
+  });
+
+  // The wolf walks (0,0) to (3,-1) and bites. Bug caught: the walk not reaching the screen (the token jumps instead of sliding), a path sent for a turn
+  // that did not move, or the path saved into the fight, where every later read of the row would carry it.
+  it("fails if a moving turn omits its path (start included), a standing turn reports one, or the path is saved with the fight", async () => {
+    const h = harness(duel(), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const result = await runBatch(batch("b1", takeTurn()), h.deps);
+    const taken = result.effects[0] as { type: "turn_taken"; turn: { path?: Array<{ x: number; y: number }> } };
+    expect(taken.turn.path?.[0]).toEqual({ x: 0, y: 0 });
+    expect(taken.turn.path?.at(-1)).toEqual({ x: 3, y: -1 });
+    expect(JSON.stringify(stored(h))).not.toContain("\"path\"");
+    // Standing next to the ox already: it bites without walking.
+    const near = harness(duel({ wolf: { position: { x: 3, y: 0 } } }), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const standing = await runBatch(batch("b1", takeTurn()), near.deps);
+    expect((standing.effects[0] as unknown as { turn: Record<string, unknown> }).turn).not.toHaveProperty("path");
+  });
+
   // App convention (`src/rules/fight/sides.ts`): the encounter's factions say who fights whom. Bug caught: the server
   // taking "a different faction" for a foe, so a wolf fighting on the Ally side bit the party it stands with.
   it("fails if a creature on the Ally side attacks the Players instead of the Enemy", async () => {
@@ -3009,6 +3048,9 @@ describe("a batch that must be refused before anything is saved", () => {
       ["remove_condition with no name", { type: "remove_condition", instanceId: "a" }],
       ["set_action_used with a string", { type: "set_action_used", instanceId: "a", used: "true" }],
       ["remove_combatant with no instanceId", { type: "remove_combatant" }],
+      ["set_death_saves with a string tally", { type: "set_death_saves", instanceId: "a", successes: "2", failures: 0 }],
+      ["set_death_saves with no failures", { type: "set_death_saves", instanceId: "a", successes: 1 }],
+      ["set_death_saves with a negative tally", { type: "set_death_saves", instanceId: "a", successes: -1, failures: 0 }],
       ["set_boss_mechanics with a string flag", { type: "set_boss_mechanics", lairEnabled: "yes", lairOwnerInstanceId: null }],
       ["prime_legendary_actions with a string cap", { type: "prime_legendary_actions", caps: { a: "3" } }],
     ];
@@ -3021,6 +3063,7 @@ describe("a batch that must be refused before anything is saved", () => {
     const fine: Record<string, unknown>[] = [
       { type: "adjust_hp", instanceId: "a", delta: -4, critical: true },
       { type: "set_hp", instanceId: "a", value: 0 },
+      { type: "set_death_saves", instanceId: "a", successes: 2, failures: 1 },
       { type: "set_initiative", instanceId: "a", value: null },
       { type: "set_initiative", instanceId: "a", value: 17 },
       { type: "record_move", instanceId: "a", feet: 15 },
@@ -6160,6 +6203,21 @@ describe("the person's own Reaction: Shield and Counterspell pause the turn", ()
     expect(pendingOf(h)).toBeNull();
     expect(stored(h).applied_command_ids).toEqual(["a1"]);
     expect(totals(h)).toEqual([12]);
+  });
+
+  // Bug caught: answer_reaction ignoring hideRolls (the replay of a paused turn posted its rolls anyway), or the paused take_turn's saved command keeping hideRolls.
+  it("fails if an answer with hideRolls posts the replay's rolls, drops its effects, or the saved pause keeps hideRolls", async () => {
+    const h = at({ dieFaces: [8] });
+    await runBatch(batch("t1", wolfBites({ hideRolls: true })), h.deps);
+    expect(pendingOf(h)?.command).not.toHaveProperty("hideRolls");
+    const result = await runBatch(batch("a1", { ...answer("cast", "t1"), hideRolls: true } as never), h.deps);
+    expect(result.applied).toBe(true);
+    expect(result.effects.find((e) => e.type === "resolved")).toBeDefined();
+    expect(h.posted).toEqual([]);
+    const shown = at({ dieFaces: [8] });
+    await runBatch(batch("t1", wolfBites()), shown.deps);
+    await runBatch(batch("a1", answer("cast", "t1")), shown.deps);
+    expect(totals(shown)).toEqual([12]);
   });
 
   // "pass": the hit lands as it was rolled, with the damage dice an unpaused run throws: d20 8, then 1d6+2 with a 4 is 6 (20 -> 14), the Reaction and slot untouched.

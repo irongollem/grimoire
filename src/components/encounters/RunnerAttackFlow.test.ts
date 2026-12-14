@@ -23,11 +23,11 @@ const entry: StatBlockEntry = { name: "Shortbow", description: "", structured: {
 // A feature whose advantage waits on the attack being a spell attack, which the fight does not state: it is offered, not applied.
 const spellSight = { feature: { id: "ss", name: "Spell Sight" }, classLevel: 1, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "attack", with: "spell" }, mode: "advantage" }] } };
 
-function mountFlow(attack: AttackStructure = bow, dmMode: "normal" | "advantage" = "normal", features: unknown[] = []) {
+function mountFlow(attack: AttackStructure = bow, dmMode: "normal" | "advantage" = "normal", features: unknown[] = [], silent = false, rolled: unknown = null) {
   const store = useEncounterRunStore();
-  const resolution = { armorClassFor: () => 12, creatureFor: (c: RunCombatant) => (c.instance_id === "archer" ? { features } : {}), resolveAttack: vi.fn().mockResolvedValue(null) };
+  const resolution = { armorClassFor: () => 12, creatureFor: (c: RunCombatant) => (c.instance_id === "archer" ? { features } : {}), resolveAttack: vi.fn().mockResolvedValue(rolled) };
   const wrapper = mount(RunnerAttackFlow, {
-    props: { attacker: store.combatants[0], entry: { ...entry, structured: { ...entry.structured, attack } }, attack, resolution: resolution as never, dmMode, silent: false },
+    props: { attacker: store.combatants[0], entry: { ...entry, structured: { ...entry.structured, attack } }, attack, resolution: resolution as never, dmMode, silent },
     global: { stubs: { RunnerResolveTargets: true, RunnerAttackOutcome: true, RunnerSaveFlow: true, RunnerDamageAmounts: true, RunnerAppliedLine: true } },
   });
   return { wrapper, resolution };
@@ -156,5 +156,30 @@ describe("RunnerAttackFlow: the weapon's own magic (#1359)", () => {
     expect(magicalTicked(magic)).toBe(true);
     const plain = mountFlow({ ...bow, weapon: { magical: false, critFrom: 20, extra: [] } }).wrapper;
     expect(magicalTicked(plain)).toBe(false);
+  });
+});
+
+describe("RunnerAttackFlow: the hidden mark", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useEncounterRunStore().combatants = [creature("archer", { initiative: 15 }), creature("hero", { faction_id: "players", type: "player" })];
+  });
+  const miss = () => ({ hit: false, critical: false, mode: "normal", reasons: [] as string[], target: useEncounterRunStore().combatants[1] });
+
+  // Bug caught: the mark read live from the switch, so flipping it back after a hidden roll wiped the mark (or flipping it on tagged a posted roll).
+  it("tags an attack rolled hidden and keeps the tag when the switch is turned back", async () => {
+    const { wrapper } = mountFlow(bow, "normal", [], true, miss());
+    await wrapper.get("[data-testid='roll-attack']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='hidden-tag']").exists()).toBe(true));
+    await wrapper.setProps({ silent: false });
+    expect(wrapper.find("[data-testid='hidden-tag']").exists()).toBe(true);
+  });
+
+  it("does not tag an attack that was posted, even if the switch is turned on afterwards", async () => {
+    const { wrapper } = mountFlow(bow, "normal", [], false, miss());
+    await wrapper.get("[data-testid='roll-attack']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='attack-mode']").exists()).toBe(false));
+    await wrapper.setProps({ silent: true });
+    expect(wrapper.find("[data-testid='hidden-tag']").exists()).toBe(false);
   });
 });

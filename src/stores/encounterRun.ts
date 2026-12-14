@@ -484,6 +484,16 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     dispatch({ type: "set_reveal_state", instanceId, revealState });
   }
 
+  /** Takes a creature out of the fight; when it was acting, the turn passes on (the reducer decides). */
+  function removeCombatant(instanceId: string) {
+    dispatch({ type: "remove_combatant", instanceId });
+  }
+
+  /** Records the death saves a player rolled in real dice; the reducer clamps each tally to 0..3 and ignores a creature above 0 HP. */
+  function setDeathSaves(instanceId: string, successes: number, failures: number) {
+    dispatch({ type: "set_death_saves", instanceId, successes, failures });
+  }
+
   function cycleRevealState(instanceId: string) {
     const c = combatants.value.find((x) => x.instance_id === instanceId);
     if (!c) return;
@@ -740,6 +750,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     showDeed,
     removeCurse,
     setRevealState,
+    removeCombatant,
+    setDeathSaves,
     cycleRevealState,
     enterWildshape,
     setSizeOverride,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { effectScope, nextTick, reactive } from "vue";
 import { useCreatureTurns, type TurnHolder } from "@/composables/encounters/useCreatureTurns";
-import { autopilotDownTakesTurn, autopilotStopsAt, standInIdsOf } from "./runnerResolve";
+import { standInIdsOf } from "@/lib/encounters/standIns";
+import { autopilotDownTakesTurn, autopilotStopsAt } from "./runnerResolve";
 
 const tam: TurnHolder = { instance_id: "p-tam", party_member_id: "pm-tam", type: "player", hp: 12 };
 const pip: TurnHolder = { instance_id: "p-pip", party_member_id: "pm-pip", type: "player", hp: 12 };
