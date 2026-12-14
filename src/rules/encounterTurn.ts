@@ -107,7 +107,7 @@ export type EncounterTurnCommand =
   | { type: "mark_lair_fired" }
   | { type: "set_boss_mechanics"; lairEnabled: boolean; lairOwnerInstanceId: string | null }
   | { type: "remove_combatant"; instanceId: string }
-  /** The DM records the death saves a player rolled in real dice. Each tally is clamped to 0..3; refused (no change) while the creature is above 0 HP. */
+  /** The DM records the death saves a player rolled in real dice. Each tally is clamped to 0..3; refused (no change) while the creature is above 0 HP or is not a party member. */
   | { type: "set_death_saves"; instanceId: string; successes: number; failures: number }
   /** Marks one use of a limited ability. `limit` is copied onto the combatant so the reducer knows what recharges. */
   | { type: "use_action"; instanceId: string; action: string; limit: ActionLimit }
@@ -930,10 +930,13 @@ export function reduceEncounterTurn(
     }
     case "set_death_saves":
       return done(editCombatant(state, command.instanceId, (c) => {
-        // Only a creature at 0 HP has saves to tell; the stable/dead consequence is derived from the tally by `dyingStatus`.
-        if (c.hp > 0) return;
+        // Only a party member at 0 HP has saves to tell (a monster at 0 is dead, a companion has none here); the
+        // stable/dead consequence is derived from the tally by `dyingStatus`.
+        if (!usesDeathSaves(c) || c.hp > 0) return;
         const clamp = (n: number) => Math.min(3, Math.max(0, Math.trunc(n)));
-        persist(events, c, adoptDying(c, { successes: clamp(command.successes), failures: clamp(command.failures) }, c.conditions));
+        const patch = adoptDying(c, { successes: clamp(command.successes), failures: clamp(command.failures) }, c.conditions);
+        // A tick that changes nothing writes nothing to the sheet.
+        if (Object.keys(patch).length > 0) persist(events, c, patch);
       }));
     case "remove_combatant": {
       // `activeIndex` indexes the sorted order, so re-derive the removed

@@ -549,6 +549,20 @@ describe("set_death_saves", () => {
     expect(types(events)).not.toContain("player_persist");
   });
 
+  // Bug: a monster or companion at 0 HP took a tally, which then read as a death-saving hero.
+  it("refuses a creature that is not a party member, even at 0 HP", () => {
+    const monster = combatant("m-1", { hp: 0 });
+    const { state, events } = run(stateOf([monster]), { type: "set_death_saves", instanceId: "m-1", successes: 1, failures: 2 });
+    expect(find(state, "m-1").death_saves).toEqual({ successes: 0, failures: 0 });
+    expect(types(events)).not.toContain("player_persist");
+  });
+
+  // Bug: re-ticking the same tally wrote the sheet again for nothing.
+  it("writes nothing to the sheet when the tally does not change", () => {
+    const { events } = set(pc("p-1", { hp: 0, death_saves: { successes: 2, failures: 1 } }), 2, 1);
+    expect(types(events)).not.toContain("player_persist");
+  });
+
   // Bug: the ingest compares the row to sheet_death_saves; moving it would make the next sync re-ingest the old row over the DM's entry.
   it("leaves sheet_death_saves, the ingest's last-seen row value, alone", () => {
     const { state } = set(pc("p-1", { hp: 0, sheet_death_saves: { successes: 0, failures: 0 } }), 1, 2);
