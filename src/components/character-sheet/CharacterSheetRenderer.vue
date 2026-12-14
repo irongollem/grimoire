@@ -83,7 +83,7 @@
         <div class="cs-section cs-passive-row">
           <div class="cs-section-body">
             <span class="cs-passive-label">Passive Wisdom (Perception)</span>
-            <span class="cs-passive-value">{{ passivePerception }}</span>
+            <span class="cs-passive-value">{{ numbers.passivePerception }}</span>
           </div>
         </div>
 
@@ -307,7 +307,7 @@ import { sheetClassLine } from "@/components/character-sheet/illustrated/sheetDa
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { SKILLS, type PartyMember, type SkillProficiencies } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
-import { passiveScore, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
+import { skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDiceLeft, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -394,7 +394,6 @@ function computedSkillBonus(sk: typeof SKILLS[number]): number {
   return skillCheckBonus(member, sk.key, jack, scores.value);
 }
 
-const passivePerception = computed(() => passiveScore(member, "perception", jack, scores.value));
 
 const castingAbility = computed(() => sheetCastingAbility(member, classInput, member.ruleset));
 const castingMod = computed(() =>

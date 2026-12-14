@@ -33,7 +33,8 @@ import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
 import { useCreationOriginFeat } from "@/composables/party/useCreationOriginFeat";
-import { passiveScore, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
+import { skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
+import { useMemberPassives } from "@/composables/party/usePassiveScores";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import {
   ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL, WIZARD_STEPS,
@@ -595,9 +596,10 @@ export function useCharacterCreationForm() {
     proficiency_bonus: profBonus.value,
     skill_proficiencies: f.skill_proficiencies,
   }));
-  const passivePerception    = computed(() => passiveScore(skillSource.value, "perception", jack.value));
-  const passiveInsight       = computed(() => passiveScore(skillSource.value, "insight", jack.value));
-  const passiveInvestigation = computed(() => passiveScore(skillSource.value, "investigation", jack.value));
+  const { passive } = useMemberPassives(() => existingMember.value);
+  const passivePerception    = computed(() => passive("perception", skillSource.value));
+  const passiveInsight       = computed(() => passive("insight", skillSource.value));
+  const passiveInvestigation = computed(() => passive("investigation", skillSource.value));
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   // Creating is two acts. Leaving Background saves the character as a classless level 1: its species,

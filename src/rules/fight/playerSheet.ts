@@ -13,6 +13,7 @@ import type { CharacterClass } from "../../types/multiclass.types.ts";
 import type { SpellcastingClassDefinitions } from "../spellcastingByClass.ts";
 import type { SaveAbility } from "../../types/statBlock.types.ts";
 import type { EngineFeature } from "../../systems/dnd5e/engine/subject.types.ts";
+import type { Sourced } from "../../systems/dnd5e/engine/effects.types.ts";
 import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
@@ -20,7 +21,7 @@ import { monsterArmorClass } from "./targeting.ts";
 import { calculateAc, characterScores, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
 import { savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
-import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
+import { NO_JACK, passiveScore, skillCheckBonus } from "../skillCheck.ts";
 import type { D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
 import { ruleExtrasOf } from "../ruleEffects.ts";
@@ -220,6 +221,19 @@ export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: 
   if (!member || !scores) return null;
   const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
   return skillCheckBonus(source, skill, NO_JACK, scores);
+}
+
+/**
+ * This player's passive score for a skill, by the same derivation the sheet uses (`passiveScore`, #1439): their features,
+ * worn gear and custom rules in it, a DM's ruling for their next roll not. `rules` are what a fight adds on top (an applied
+ * event's effects). Null when the character's row was not read.
+ */
+export function playerPassiveScore(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies, rules: readonly Sourced[] = []): number | null {
+  const member = memberRow(sheets, memberId);
+  if (!member) return null;
+  const creature = playerD20Extras(sheets, memberId);
+  const source = { ...scoresOfRow(sheets, member), proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
+  return passiveScore(source, skill, member.ruleset, { ...creature, rules: [...(creature.rules ?? []), ...rules] });
 }
 
 /**

@@ -53,9 +53,8 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { useHeroAc } from "@/composables/party/useHeroAc";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { useMemberScores } from "@/composables/party/useMemberScores";
+import { useCampaignPassives } from "@/composables/party/usePassiveScores";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
-import { passiveScore } from "@/rules/skillCheck";
 import type { PartyMember } from "@/types/party.types";
 import AwarenessRollButton from "./AwarenessRollButton.vue";
 import HeroHpControls from "./HeroHpControls.vue";
@@ -77,9 +76,8 @@ provideCharacterRuleset(() => member);
 const { ac, acTitle } = useHeroAc(() => member);
 const { jackFor } = useCampaignJackOfAllTrades();
 const jack = computed(() => jackFor(member));
-// The scores in effect (gear and features over the stored ones): a passive score reads these.
-const { scoresOf } = useMemberScores();
-const passivePerception = computed(() => passiveScore(member, "perception", jack.value, scoresOf(member)));
+const { passiveOf } = useCampaignPassives();
+const passivePerception = computed(() => passiveOf(member, "perception"));
 
 const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();

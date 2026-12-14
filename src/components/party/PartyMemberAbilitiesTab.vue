@@ -142,7 +142,7 @@ import { computed } from "vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import type { AbilitiesFormSlice } from "./partyMemberForm.types";
 import type { SkillProficiencies } from "@/types/party.types";
-import { passiveScore, type JackOfAllTrades } from "@/rules/skillCheck";
+import type { SkillCheckSource } from "@/rules/skillCheck";
 import type { AcBreakdown } from "@/rules/armorClass";
 import AcBreakdownField from "./AcBreakdownField.vue";
 
@@ -155,7 +155,7 @@ const ABILITY_STATS = [
   { key: "cha" as const, label: "CHA" },
 ];
 
-const { form, skillProficiencies, profBonus, jack, acBreakdown, speciesDarkvisionFeet = 0 } = defineProps<{
+const { form, skillProficiencies, profBonus, passive, acBreakdown, speciesDarkvisionFeet = 0 } = defineProps<{
   form: AbilitiesFormSlice;
   /** The AC as the character is right now, from `useArmorClass().acBreakdownFor`. */
   acBreakdown: AcBreakdown;
@@ -163,7 +163,8 @@ const { form, skillProficiencies, profBonus, jack, acBreakdown, speciesDarkvisio
   speciesDarkvisionFeet?: number;
   skillProficiencies: SkillProficiencies;
   profBonus: number;
-  jack: JackOfAllTrades;
+  /** The saved character's passive derivation (`useMemberPassives`), scoring the scores and proficiencies being edited. */
+  passive: (skill: keyof SkillProficiencies, source: SkillCheckSource) => number;
 }>();
 
 const emit = defineEmits<{
@@ -184,9 +185,9 @@ const checkSource = computed(() => ({
   skill_proficiencies: skillProficiencies,
 }));
 
-const passivePerception = computed(() => passiveScore(checkSource.value, "perception", jack));
-const passiveInsight = computed(() => passiveScore(checkSource.value, "insight", jack));
-const passiveInvestigation = computed(() => passiveScore(checkSource.value, "investigation", jack));
+const passivePerception = computed(() => passive("perception", checkSource.value));
+const passiveInsight = computed(() => passive("insight", checkSource.value));
+const passiveInvestigation = computed(() => passive("investigation", checkSource.value));
 </script>
 
 <style scoped>

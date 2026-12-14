@@ -4,7 +4,7 @@ import type { AbilityScores } from "../types/multiclass.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { MonsterStatBlock } from "../types/monster.types.ts";
 import { abilityMod } from "./abilityScore.ts";
-import { d20Subject, type D20Creature } from "./d20.ts";
+import { d20Subject, type D20Creature, type D20Extras } from "./d20.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
 import { subjectOf } from "./features/classEngine.ts";
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
@@ -141,7 +141,7 @@ export function skillCheckAnswer(
   source: SkillCheckSource,
   skillKey: keyof SkillProficiencies,
   jack: JackOfAllTrades,
-  extra: { conditions?: readonly AppliedCondition[]; level?: number; toggles?: readonly string[]; overrideScores?: AbilityScores; dmMode?: RollMode; playerMode?: RollMode; situation?: readonly Sourced[]; accepted?: readonly Sourced[] } = {},
+  extra: { gear?: Parameters<typeof checkAnswer>[0]["gear"]; conditions?: readonly AppliedCondition[]; level?: number; toggles?: readonly string[]; overrideScores?: AbilityScores; dmMode?: RollMode; playerMode?: RollMode; situation?: readonly Sourced[]; accepted?: readonly Sourced[] } = {},
 ): CheckAnswer | null {
   const skill = SKILLS.find((s) => s.key === skillKey);
   if (!skill) return null;
@@ -155,7 +155,7 @@ export function skillCheckAnswer(
  * STR/DEX/CON etc. while keeping the member's proficiency bonus and proficiencies: the wildshape case. Returns 0 for an
  * unknown skill key.
  *
- * The one place a static skill number is scored: the sheet, Hearth, the Hide action, passive scores and the DM's forms and
+ * The one place a static skill number is scored: the sheet, Hearth, the Hide action and the DM's forms and
  * runner read it. A check that is rolled now asks `skillCheckAnswer`, which adds the conditions as well.
  */
 export function skillCheckBonus(
@@ -169,17 +169,27 @@ export function skillCheckBonus(
 }
 
 /**
- * Passive score for a skill (passive Perception is `passiveScore(m, "perception", jack)`):
- * 10 plus the skill's check bonus. Same inputs as `skillCheckBonus`, so a
- * wild-shaped character's beast scores flow through `overrideScores`.
+ * A character's passive score for a skill (PHB 2014 ch. 7 "Passive Checks": 10 plus everything added to the check), and
+ * the one place it is worked out (#1439): the sheet, the party pages, Hearth and the fight server all ask this. `creature`
+ * is what the character brings to a d20 (`memberD20Extras` in the browser, `playerD20Extras` on the server): features,
+ * worn gear, custom rules and rulings. It is required so that no reader can leave a bonus out. No die and no
+ * conditions are in it, and a DM's ruling for the next roll must not be (both builders leave it off by default).
+ * `creature.abilityScores` (a Wild Shape form's, gear's) replace the source's when given.
  */
 export function passiveScore(
   source: SkillCheckSource,
   skillKey: keyof SkillProficiencies,
-  jack: JackOfAllTrades,
-  overrideScores?: AbilityScores,
+  ruleset: RulesetKey,
+  creature: D20Extras,
 ): number {
-  return 10 + skillCheckBonus(source, skillKey, jack, overrideScores);
+  const { features, level, toggles, abilityScores, items, wearing, rules, trackers, burden } = creature;
+  const answer = skillCheckAnswer(source, skillKey, jackOfAllTrades(features ?? [], ruleset), {
+    ...(level === undefined ? {} : { level }),
+    ...(toggles === undefined ? {} : { toggles }),
+    ...(abilityScores === undefined ? {} : { overrideScores: abilityScores }),
+    gear: { items, wearing, rules, trackers, burden },
+  });
+  return 10 + (answer === null ? 0 : answer.modifier);
 }
 
 /** The bonus a stat block lists for a skill ("skills": { "athletics": "+5" }), or null when it lists none. Keys are matched loosely. */

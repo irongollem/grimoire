@@ -240,8 +240,7 @@ import KeyStatGrid from "./KeyStatGrid.vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
 import type { PartyMember } from "@/types/party.types";
-import { passiveScore } from "@/rules/skillCheck";
-import { useMemberScores } from "@/composables/party/useMemberScores";
+import { useCampaignPassives } from "@/composables/party/usePassiveScores";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import type { Companion } from "@/types/companion.types";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
@@ -353,16 +352,14 @@ const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();
 const { jackFor } = useCampaignJackOfAllTrades();
 const jack = computed(() => jackFor(member));
-// The scores in effect (gear and features over the stored ones): a passive score reads these.
-const { scoresOf } = useMemberScores();
-const scores = computed(() => scoresOf(member));
-const passivePerception = computed(() => passiveScore(member, "perception", jack.value, scores.value));
-const passiveInsight = computed(() => passiveScore(member, "insight", jack.value, scores.value));
-const passiveInvestigation = computed(() => passiveScore(member, "investigation", jack.value, scores.value));
-const passiveArcana = computed(() => passiveScore(member, "arcana", jack.value, scores.value));
-const passiveHistory = computed(() => passiveScore(member, "history", jack.value, scores.value));
-const passiveNature = computed(() => passiveScore(member, "nature", jack.value, scores.value));
-const passiveReligion = computed(() => passiveScore(member, "religion", jack.value, scores.value));
+const { passiveOf } = useCampaignPassives();
+const passivePerception = computed(() => passiveOf(member, "perception"));
+const passiveInsight = computed(() => passiveOf(member, "insight"));
+const passiveInvestigation = computed(() => passiveOf(member, "investigation"));
+const passiveArcana = computed(() => passiveOf(member, "arcana"));
+const passiveHistory = computed(() => passiveOf(member, "history"));
+const passiveNature = computed(() => passiveOf(member, "nature"));
+const passiveReligion = computed(() => passiveOf(member, "religion"));
 
 function companionSourceName(c: Companion): string {
   if (c.source_type === "monster" && c.source_monster_id) {

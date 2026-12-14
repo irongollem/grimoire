@@ -50,7 +50,8 @@ import { searchFinds } from "../../../src/rules/hide.ts";
 import { hideResult, searchable, watchersOf } from "../../../src/rules/fight/hiding.ts";
 import { isHostileTo } from "../../../src/rules/fight/sides.ts";
 import { isOnBoard } from "../../../src/rules/fight/terrain/options/scene.ts";
-import { playerSkillBonus } from "../../../src/rules/fight/playerSheet.ts";
+import { playerPassiveScore, playerSkillBonus } from "../../../src/rules/fight/playerSheet.ts";
+import { fightEffectExtras } from "../../../src/rules/fight/fightEffects.ts";
 import { keptD20 } from "../../../src/rules/fight/resolution/context.ts";
 import { statBlockSkillBonus } from "../../../src/rules/skillCheck.ts";
 import type { AppliedCondition } from "../../../src/types/condition.types.ts";
@@ -133,7 +134,7 @@ function creatureTypeOf(c: RunCombatant, env: ResolveEnv) {
  * A creature's bonus on a skill check: a character's from their sheet, anyone else's from its stat block (the listed skill, else the ability
  * modifier). Null when neither can be read.
  */
-function skillBonusOf(c: RunCombatant, skill: keyof SkillProficiencies, env: ResolveEnv): number | null {
+function skillBonusOf(c: RunCombatant, skill: keyof SkillProficiencies, env: Pick<ResolveEnv, "players" | "sources">): number | null {
   if (c.type === "player" && c.party_member_id !== undefined) {
     const sheet = playerSkillBonus(env.players, c.party_member_id, skill);
     if (sheet !== null) return sheet;
@@ -142,8 +143,18 @@ function skillBonusOf(c: RunCombatant, skill: keyof SkillProficiencies, env: Res
   return block === null ? null : statBlockSkillBonus(block, skill);
 }
 
-/** PHB 2014 ch. 7 "Passive Perception": 10 plus the Perception bonus. A creature the server cannot read watches with 10, the score of a creature with no bonus. */
-const passivePerceptionOf = (c: RunCombatant, env: ResolveEnv): number => 10 + (skillBonusOf(c, "perception", env) ?? 0);
+/**
+ * PHB 2014 ch. 7 "Passive Perception": 10 plus everything added to a Perception check. A character's is the sheet's own derivation
+ * (`playerPassiveScore`), with what the fight's applied events add; anyone else's is 10 plus their stat block's bonus. A creature the
+ * server cannot read watches with 10, the score of a creature with no bonus.
+ */
+export function passivePerceptionOf(c: RunCombatant, env: Pick<ResolveEnv, "players" | "sources">): number {
+  if (c.type === "player" && c.party_member_id !== undefined) {
+    const sheet = playerPassiveScore(env.players, c.party_member_id, "perception", fightEffectExtras(c));
+    if (sheet !== null) return sheet;
+  }
+  return 10 + (skillBonusOf(c, "perception", env) ?? 0);
+}
 
 /**
  * A creature's skill check (Stealth to hide, Perception to search) as the server's own roll, posted to the campaign log like any other; returns

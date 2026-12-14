@@ -11,6 +11,7 @@ import {
   type SkillCheckSource,
 } from "@/rules/skillCheck";
 import { ANY_CHECK, NO_JACK, SKILL_CHECK } from "@/test/jackOfAllTrades";
+import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
 
 const TENS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 
@@ -64,17 +65,29 @@ describe("passiveScore", () => {
   // PHB 2014 "Passive Checks": 10 + all modifiers that normally apply to the check.
   it("is 10 plus the check bonus", () => {
     // WIS 14 → +2, proficient (+3).
-    expect(passiveScore(source({ skill_proficiencies: { perception: "proficient" } }), "perception", NO_JACK)).toBe(15);
+    expect(passiveScore(source({ skill_proficiencies: { perception: "proficient" } }), "perception", "2014", {})).toBe(15);
   });
 
   it("takes Jack of All Trades, so a 2014 Bard 2 unproficient in Perception sees 10 + 2 + 1", () => {
     // PHB 2014 "Passive Checks": every modifier that applies to the check applies; WIS +2, half of PB 3 is 1.
-    expect(passiveScore(source(), "perception", ANY_CHECK)).toBe(13);
+    expect(passiveScore(source(), "perception", "2014", { features: ANY_CHECK.features })).toBe(13);
   });
 
   it("honours override scores", () => {
     const beast = { str: 12, dex: 12, con: 12, int: 3, wis: 6, cha: 6 }; // WIS 6 → -2
-    expect(passiveScore(source(), "perception", NO_JACK, beast)).toBe(8);
+    expect(passiveScore(source(), "perception", "2014", { abilityScores: beast })).toBe(8);
+  });
+
+  // #1439: a custom rule's +N to Perception counted on the active roll and not on the passive score.
+  it("adds what a custom rule and a worn item give a Perception check, and nothing for another skill", () => {
+    const bonus = (id: string, value: number): Sourced => ({
+      effect: { kind: "d20_bonus", test: { roll: "check", skills: ["perception"] }, add: [{ kind: "flat", value }] },
+      source: { kind: "rule", id, label: id },
+    });
+    const creature = { rules: [bonus("keen-eyed", 3)], items: [bonus("lantern", 1)] };
+    // WIS +2, rule +3, item +1.
+    expect(passiveScore(source(), "perception", "2014", creature)).toBe(16);
+    expect(passiveScore(source(), "insight", "2014", creature)).toBe(12);
   });
 });
 

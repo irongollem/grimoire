@@ -3,12 +3,12 @@ import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
+import { useMemberPassives } from "@/composables/party/usePassiveScores";
 import { useHpDisplay } from "@/composables/player/useHpDisplay";
 import { useCharacterD20 } from "@/composables/party/useCharacterRolls";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
 import { characterInitiativeSource, initiativeModifier } from "@/rules/initiative";
-import { passiveScore } from "@/rules/skillCheck";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -42,9 +42,8 @@ export function useMemberVitals(member: MaybeRefOrGetter<PartyMember>) {
       }),
     );
   });
-  const passivePerception = computed(() =>
-    passiveScore(toValue(member), "perception", jack.value, scores.value),
-  );
+  const { passive } = useMemberPassives(member);
+  const passivePerception = computed(() => passive("perception"));
 
   const { hp: memberHp } = useMemberHpMax(member);
   const current = computed(() => wildshape.value?.beast_hp ?? memberHp.value.current);

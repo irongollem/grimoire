@@ -54,7 +54,7 @@
           :species-darkvision-feet="speciesDarkvisionFeet"
           :skill-proficiencies="form.skill_proficiencies"
           :prof-bonus="profBonus"
-          :jack="jack"
+          :passive="passive"
           @update:form="applyAbilitiesPatch"
         />
 
@@ -125,6 +125,7 @@ import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { holdsUnlock } from "@/rules/features/unlocks";
 import { activeEffectsOf } from "@/rules/activeEffects";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useMemberPassives } from "@/composables/party/usePassiveScores";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
@@ -173,6 +174,7 @@ const memberId = computed(() => props.member.id);
 const { data: characterClassRows } = useCharacterClasses(memberId);
 // Jack of All Trades from the saved class rows; "none" until they load.
 const { jack } = useJackOfAllTrades(() => props.member);
+const { passive } = useMemberPassives(() => props.member);
 const multiclassLabel = computed(() => classLabel(characterClassRows.value, { subclass: true }));
 const multiclassTotal = computed(() => levelsSpent(characterClassRows.value));
 // Pickers offer only what the campaign permits; `allSpecies` (ungated) still
