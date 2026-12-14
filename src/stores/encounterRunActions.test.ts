@@ -191,9 +191,16 @@ describe("runner remove combatant and death saves", () => {
 
   it("setDeathSaves records the tally on a downed creature and clamps it to 0..3", () => {
     const store = useEncounterRunStore();
-    store.combatants = [{ ...monster("a", 10), hp: 0 }];
+    store.combatants = [{ ...monster("a", 10), hp: 0, type: "player", party_member_id: "pm-a" }];
     store.setDeathSaves("a", 2, 9);
     expect(store.combatants[0].death_saves).toEqual({ successes: 2, failures: 3 });
+  });
+
+  it("setDeathSaves leaves a monster at 0 HP alone", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [{ ...monster("a", 10), hp: 0 }];
+    store.setDeathSaves("a", 2, 1);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
   });
 
   it("setDeathSaves leaves a creature above 0 HP alone", () => {
