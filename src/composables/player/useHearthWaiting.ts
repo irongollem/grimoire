@@ -27,11 +27,13 @@ const EYEBROW: Record<WaitingItem["kind"], string> = {
 };
 
 /**
- * What is waiting for this player, shared by the Hearth's section and the Hearth tab's badge so the two cannot disagree.
+ * What is waiting for this player, shared by the Hearth's section and the Hearth tab's badge.
  * `startedAt` is the running session's start, null between sessions: table loot is only what was posted since then.
+ * Only the Hearth passes it. Loot is read from the chat history, which the app defers until something shows it (#999),
+ * and the badge is on every player page: there it counts handouts and a called rest, never loot.
  * A rest the DM called is counted but is no row; the section shows it as a card. Table questions are not counted.
  */
-export function useHearthWaiting(startedAt: () => string | null) {
+export function useHearthWaiting(startedAt: () => string | null = () => null) {
   const campaign = useCampaignStore();
   const { memberId, member } = useSeatMember();
   const { items: unread } = usePlayerUnread();

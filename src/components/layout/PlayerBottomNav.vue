@@ -50,9 +50,7 @@ import { useRoute } from "vue-router";
 import { IconGridView } from '@/lib/icons';
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
-import { usePlayerSessionState } from "@/composables/campaign/useCampaignSession";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
-import { useCampaignStore } from "@/stores/campaign";
 import { MOBILE_NAV_SLOTS, TABLET_NAV_SLOTS, isNavItemActive } from "@/lib/playerNav";
 
 const { showMore, unreadPaths } = defineProps<{
@@ -69,10 +67,8 @@ const vPrefetch = usePrefetchOnIntent();
 const route = useRoute();
 const { sortedNav } = usePlayerNavPrefs();
 
-const campaign = useCampaignStore();
-const { data: session } = usePlayerSessionState(() => campaign.activeCampaignId);
-// Loot is only on the table during a session, and reading it loads the chat history the app otherwise defers (#999).
-const { count } = useHearthWaiting(() => (session.value?.isRunning ? session.value.startedAt : null));
+// No session start: the badge leaves loot out rather than load the chat history on every player page (#999).
+const { count } = useHearthWaiting();
 
 const mobileNav = computed(() => sortedNav.value.slice(0, MOBILE_NAV_SLOTS));
 const tabletNav = computed(() => sortedNav.value.slice(0, TABLET_NAV_SLOTS));

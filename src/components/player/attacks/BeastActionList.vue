@@ -1,5 +1,5 @@
 <template>
-  <div v-if="sections.length" :class="compact ? 'rounded-lg border border-border bg-card overflow-hidden divide-y divide-border' : 'space-y-3'">
+  <div v-if="sections.length" :class="compact ? 'divide-y divide-border' : 'space-y-3'">
     <div
       v-for="section in sections"
       :key="section.label"
@@ -9,7 +9,7 @@
         <p class="text-label-lg font-semibold text-primary/80">{{ section.label }}</p>
       </div>
       <div class="divide-y divide-border">
-        <div v-for="action in section.entries" :key="action.name" :class="compact ? 'px-3 py-2' : 'px-4 py-3'">
+        <div v-for="action in section.entries" :key="action.name" :class="compact ? 'py-2' : 'px-4 py-3'">
           <div :class="compact ? 'flex flex-wrap items-center gap-x-2 gap-y-1.5' : 'flex items-start justify-between gap-2 mb-1.5'">
             <div v-if="compact" class="min-w-0 flex-1 basis-28">
               <p class="text-body text-foreground font-semibold">{{ action.name }}</p>

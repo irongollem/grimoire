@@ -4,7 +4,7 @@
       <span class="text-label-lg font-semibold text-muted-foreground">LOADOUT</span>
       <RouterLink
         :to="inventoryLink"
-        class="flex items-center gap-1 text-label text-primary hover:opacity-80 transition-opacity"
+        class="flex items-center gap-1 text-label text-primary hover:opacity-80 transition-opacity pointer-coarse:min-h-11"
       >
         <IconInventory class="h-3 w-3" />
         Manage

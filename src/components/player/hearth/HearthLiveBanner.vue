@@ -14,7 +14,7 @@
           <span class="hearth-eyebrow">Round {{ turn.round }}</span>
           <span class="text-body font-semibold">{{ turn.text }}</span>
         </div>
-        <AppButton variant="primary" size="md" :to="{ name: 'player-encounter' }" label="Join the fight" />
+        <AppButton variant="primary" size="md" :to="{ name: 'player-encounter' }" label="Join the fight" class="pointer-coarse:min-h-11" />
       </div>
     </div>
   </section>

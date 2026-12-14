@@ -1,6 +1,7 @@
 <template>
   <HearthSection title="Vitals">
-    <div class="flex flex-col gap-3">
+    <!-- Most players hold a tablet: every control here is 44px under a finger (#1437 y2). -->
+    <div class="flex flex-col gap-3 max-sm:[&_input]:w-12 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:min-h-11">
       <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div class="flex items-baseline gap-1.5" :aria-label="`Hit points ${hp.current} of ${hp.max}`">
           <span class="hearth-num" :class="hp.textClass">{{ hp.current }}</span>
@@ -39,7 +40,7 @@
       </div>
 
       <!-- Beside the conditions, so a player sees why a roll has disadvantage (#1437 y2). -->
-      <PlayerRollModeControl :creature="rolls.creature()" :rulings="dmRulingsOf(member)" :shown="ROLL_TARGETS" />
+      <PlayerRollModeControl flat :creature="rolls.creature()" :rulings="dmRulingsOf(member)" :shown="ROLL_TARGETS" />
 
       <RouterLink :to="{ name: 'play-character' }" class="hearth-link">Full character sheet</RouterLink>
     </div>

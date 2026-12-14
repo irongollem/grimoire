@@ -1,7 +1,7 @@
 <template>
   <HearthSection title="Your quests">
     <template #end>
-      <RouterLink to="/play/journal" class="text-eyebrow text-primary hover:underline">Journal</RouterLink>
+      <RouterLink to="/play/journal" class="text-eyebrow text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">Journal</RouterLink>
     </template>
 
     <ul v-if="rows.length" class="-mx-3 divide-y divide-border/60">

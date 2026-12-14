@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterLinkStub } from "@/test/routerLinkStub";
 import { ALL_PLAYER_NAV } from "@/lib/playerNav";
@@ -7,20 +7,15 @@ import PlayerBottomNav from "./PlayerBottomNav.vue";
 
 const state = vi.hoisted(() => ({
   count: 0,
-  isRunning: false,
-  startedAt: [] as Array<() => string | null>,
+  args: [] as unknown[][],
   order: [] as string[],
 }));
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/play/journal" }) }));
 vi.mock("@/composables/usePrefetchOnIntent", () => ({ usePrefetchOnIntent: () => ({}) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
-vi.mock("@/composables/campaign/useCampaignSession", () => ({
-  usePlayerSessionState: () => ({ data: ref({ isRunning: state.isRunning, startedAt: "2026-12-14T18:00:00Z" }) }),
-}));
 vi.mock("@/composables/player/useHearthWaiting", () => ({
-  useHearthWaiting: (startedAt: () => string | null) => {
-    state.startedAt.push(startedAt);
+  useHearthWaiting: (...args: unknown[]) => {
+    state.args.push(args);
     return { count: computed(() => state.count) };
   },
 }));
@@ -41,8 +36,7 @@ const EIGHT = ["hearth", "character", "inventory", "journal", "spells", "calenda
 
 beforeEach(() => {
   state.count = 0;
-  state.isRunning = false;
-  state.startedAt = [];
+  state.args = [];
   state.order = EIGHT;
 });
 
@@ -72,13 +66,9 @@ describe("PlayerBottomNav waiting badge (#1437)", () => {
     expect(more(render()).findAll('[aria-label="New"]')).toHaveLength(2);
   });
 
-  // Bug caught: the start time of a session that is over still loading the chat history (#999).
-  it.each([
-    [false, null],
-    [true, "2026-12-14T18:00:00Z"],
-  ])("reads loot only while a session runs (running: %s)", (isRunning, expected) => {
-    state.isRunning = isRunning;
+  // Bug caught: the badge passing a session start, which loads the chat history on every player page (#999).
+  it("asks for no loot count", () => {
     render();
-    expect(state.startedAt[0]()).toBe(expected);
+    expect(state.args).toEqual([[]]);
   });
 });

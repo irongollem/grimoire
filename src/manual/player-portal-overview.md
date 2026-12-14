@@ -27,7 +27,7 @@ A player with no campaign membership at all (they haven't joined anything yet) s
 
 The portal's layout is built for a phone: a fixed **bottom bar** rather than a sidebar, with iOS safe-area support and PWA installability. It carries up to **4 tabs on a phone** and **7 on a tablet**; anything past that slot count lives in a **More** sheet. Players can drag-reorder their own tabs in Settings to promote what they use most into the quick bar.
 
-Which tabs come first depends on the character: one with spell slots gets Hearth, Character, Spellbook and Inventory on a phone, everyone else Hearth, Character, Inventory and Journal. A player who has reordered keeps their own order, and **Reset to default** in Settings returns to this one. The number on **Hearth** is how many things are waiting there.
+Which tabs come first depends on the character: one with spell slots gets Hearth, Character, Spellbook and Inventory on a phone, everyone else Hearth, Character, Inventory and Journal. A player who has reordered keeps their own order, and **Reset to default** in Settings returns to this one. The number on **Hearth** counts new handouts and a rest your DM has called; loot on the table is listed on the Hearth itself.
 
 The full set of tabs. A tab is hidden entirely if you've switched off its optional rule or if the campaign's game system doesn't offer it:
 
@@ -83,7 +83,7 @@ A few surfaces aren't tabs at all. They're reached from inside another page: **C
 - **Session notes**: a note for this session that saves itself as they type, private unless they tick **Share with DM**.
 - **While you're away** and **Your DM asks…** appear here as well when they apply.
 
-On a tablet held sideways these stand in three columns: what is waiting, then how you are, then what you can do.
+On a tablet held sideways these stand in three columns: what is waiting, then how you are, then what you can do. With a fight open beside the page there are two: what you can do, then the rest.
 
 When you call a rest for the party, each player gets a card on their Hearth, also between sessions: what comes back and their hit dice, with **Spend a hit die** and **Done resting**.
 

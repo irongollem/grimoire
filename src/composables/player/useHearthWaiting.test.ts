@@ -69,6 +69,13 @@ describe("useHearthWaiting", () => {
     expect(state.loadChatHistory).not.toHaveBeenCalled();
   });
 
+  // Bug caught: the no-argument call the badge makes reading loot, or fetching the history for it.
+  it("leaves loot out when no session start is given", () => {
+    const { count } = useHearthWaiting();
+    expect(count.value).toBe(1);
+    expect(state.loadChatHistory).not.toHaveBeenCalled();
+  });
+
   // Bug caught: no history asked for when a session starts while the page is open, so the drops never appear.
   it("asks for the chat history when a session starts", async () => {
     const live = reactive({ startedAt: null as string | null });

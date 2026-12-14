@@ -5,7 +5,7 @@
       variant="ghost"
       size="body"
       block
-      class="min-h-11 justify-start rounded-lg border border-border bg-card text-left"
+      class="min-h-11 justify-start px-0 text-left"
       :aria-expanded="open"
       :aria-controls="panelId"
       @click="open = !open"
@@ -27,7 +27,7 @@
           @roll-ability="sheet.rollAbility"
           @roll-save="sheet.rollSave"
         />
-        <div class="border-t border-border px-3 pt-2.5 pb-2">
+        <div class="border-t border-border pt-2.5 pb-2">
           <p class="hearth-skills-label">Skills</p>
           <SkillRollList
             density="compact"

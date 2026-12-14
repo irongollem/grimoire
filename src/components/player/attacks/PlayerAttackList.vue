@@ -1,8 +1,8 @@
 <template>
   <BeastActionList v-if="wildshapeMonster" :monster="wildshapeMonster" :attacks="attacks" :density="density" />
 
-  <!-- Compact is one card with rules between the rows; full is a card per group. -->
-  <div v-else :class="compact ? CARD : 'space-y-3'">
+  <!-- Compact is flat rows with rules between them, on the caller's own card; full is a card per group. -->
+  <div v-else :class="compact ? 'divide-y divide-border' : 'space-y-3'">
     <!-- Equipped weapon list: the rows the DM's runner and the fight server list (usePcAttackRows), one card per held weapon -->
     <div v-if="attacks.weaponCards.value.length" :class="compact ? 'divide-y divide-border' : CARD">
       <WeaponAttackCard

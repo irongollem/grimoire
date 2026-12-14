@@ -1,5 +1,6 @@
 <template>
-  <div class="space-y-4 pb-8">
+  <!-- Most players hold a tablet: every button on the sheet is 44px under a finger (#1437 y3). -->
+  <div class="space-y-4 pb-8 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input[inputmode]]:min-h-11 pointer-coarse:[&_input[type=number]]:min-h-11">
     <!-- Hit points follow the player down the page once the header's own row is gone. -->
     <PlayerHpStrip
       v-if="member"
@@ -104,8 +105,8 @@
             />
           </div>
           <div v-if="!hidePlayerActions && !isMindingThis && member" class="flex items-center gap-2 sm:justify-end">
-            <AppButton v-if="!tableUi.playingAs" to="/play/champions" variant="subtle" size="sm" class="max-sm:flex-1" label="My Characters" />
-            <AppButton :to="{ name: 'play-character-sheet' }" variant="subtle" size="sm" class="max-sm:flex-1" label="Export Sheet" />
+            <AppButton v-if="!tableUi.playingAs" to="/play/champions" variant="subtle" size="sm" class="max-sm:flex-1 pointer-coarse:min-h-11" label="My Characters" />
+            <AppButton :to="{ name: 'play-character-sheet' }" variant="subtle" size="sm" class="max-sm:flex-1 pointer-coarse:min-h-11" label="Export Sheet" />
             <OverflowMenu
               v-if="ownerMenuItems.length"
               :label="`More actions for ${member.name}`"

@@ -1,7 +1,8 @@
 <template>
   <section
     v-if="rows.length"
-    class="@container mb-3 overflow-hidden rounded-lg border border-border bg-card"
+    class="@container"
+    :class="flat ? undefined : 'mb-3 overflow-hidden rounded-lg border border-border bg-card'"
     aria-label="Spell slots"
   >
     <!--
@@ -14,7 +15,8 @@
       <div
         v-for="row in rows"
         :key="row.key"
-        class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 pt-2 @min-[23rem]:flex @min-[23rem]:pt-0 @2xl:border-b @2xl:border-border @2xl:odd:border-r"
+        class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 pt-2 @min-[23rem]:flex @min-[23rem]:pt-0 @2xl:border-b @2xl:border-border @2xl:odd:border-r"
+        :class="flat ? undefined : 'px-3'"
       >
         <span class="shrink-0 text-label-lg font-bold text-foreground @min-[23rem]:w-28">{{ row.label }}</span>
         <!-- On its own line the first ring lines up with the label, not its hit area. -->
@@ -42,9 +44,11 @@ import { spellSlotKey, type SpellSlotPool } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 import { ordinal } from "@/lib/ordinal";
 
-const { spellSlots, disabled = false } = defineProps<{
+const { spellSlots, disabled = false, flat = false } = defineProps<{
   spellSlots: SpellSlotEntry[];
   disabled?: boolean;
+  /** Drawn on a card of the surface's own (the Hearth): no frame or side padding. */
+  flat?: boolean;
 }>();
 
 const emit = defineEmits<{ "set-used": [slot: SpellSlotEntry, used: number] }>();

@@ -117,7 +117,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/play/character",
     name: "play-character",
     component: () => import("@/views/player/PlayerCharacterView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Your Character" },
+    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Character" },
   },
   {
     path: "/play/home",

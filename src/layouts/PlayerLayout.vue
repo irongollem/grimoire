@@ -4,7 +4,7 @@
     <!-- Top bar: branding + character + sign out. A full-screen phone route
          (meta.fullscreenMobile, e.g. a handout in the reader) brings its own
          header and back button, as it does under DefaultLayout. -->
-    <header v-if="!fullscreenMobile" class="relative h-14 border-b border-border bg-card flex items-center px-4 gap-3 shrink-0">
+    <header v-if="!fullscreenMobile" class="relative h-14 border-b border-border bg-card flex items-center px-3 gap-2 md:px-4 md:gap-3 shrink-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-h-11 md:pointer-coarse:[&_button]:min-w-11">
       <!-- The page's name lives here and nowhere else: a player page draws no
            heading of its own, so its content starts under this bar instead of
            under a title block a third of a screen tall (the maintainer, 14 Nov

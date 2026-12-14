@@ -1,6 +1,6 @@
 <template>
   <!-- Compact (the Hearth): name and caption beside the buttons, wrapping under them when the phone is too narrow. -->
-  <div v-if="density === 'compact'" class="px-3 py-2">
+  <div v-if="density === 'compact'" class="py-2">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       <div class="min-w-0 flex-1 basis-28">
         <p class="text-body text-foreground font-semibold">{{ name }}</p>

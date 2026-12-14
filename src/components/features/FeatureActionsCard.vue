@@ -1,5 +1,5 @@
 <template>
-  <div v-if="hasRows" class="min-w-0 max-w-full rounded-lg border border-border bg-card overflow-hidden">
+  <div v-if="hasRows" class="min-w-0 max-w-full" :class="compact ? undefined : 'rounded-lg border border-border bg-card overflow-hidden'">
     <div v-if="!compact" class="px-4 py-2.5 border-b border-border">
       <p class="text-label-lg font-semibold text-muted-foreground">Feature actions</p>
     </div>
@@ -10,9 +10,10 @@
           <li
             v-for="entry in group.entries"
             :key="`${entry.featureId}:${entry.name}`"
-            class="flex min-w-0 max-w-full items-center gap-x-3 gap-y-1 px-4 py-2 flex-wrap"
+            class="flex min-w-0 max-w-full items-center gap-x-3 gap-y-1 py-2 flex-wrap"
+            :class="compact ? undefined : 'px-4'"
           >
-            <div class="min-w-0 flex-1 basis-40">
+            <div class="min-w-0 flex-1" :class="compact ? 'basis-28' : 'basis-40'">
               <p class="text-body text-foreground leading-snug break-words">{{ rowName(entry) }}</p>
               <template v-if="compact">
                 <p v-if="captionOf(entry)" class="text-caption leading-snug text-muted-foreground">{{ captionOf(entry) }}</p>
@@ -127,8 +128,8 @@
             />
           </li>
           <!-- Pools no row above counts: dice and points that are spent as the player chooses. -->
-          <li v-for="row in poolRows" :key="row.pool.key" class="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-            <div class="min-w-0 flex-1 basis-40">
+          <li v-for="row in poolRows" :key="row.pool.key" class="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <div class="min-w-0 flex-1 basis-28">
               <p class="text-body text-foreground leading-snug break-words">{{ row.pool.label }}</p>
               <p class="text-caption leading-snug text-muted-foreground">{{ row.caption }}</p>
             </div>

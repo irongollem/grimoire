@@ -149,16 +149,21 @@ function mountView() {
   return mount(PlayerHearthView, { global: { stubs: { HearthLevelToSpend: true, ...stubs } } });
 }
 
-/** The rest card is loaded on demand: wait for its chunk, then for the render. */
+/** The session board and the rest card are loaded on demand: wait for their chunks, then for the render. */
 async function settle() {
-  await vi.dynamicImportSettled();
-  await flushPromises();
+  // Twice: the board's chunk asks for the rest card's.
+  for (let i = 0; i < 2; i++) {
+    await vi.dynamicImportSettled();
+    await flushPromises();
+  }
 }
 
-function mountAtTheTable() {
+async function mountAtTheTable() {
   state.linkedPartyMemberId = "pm-1";
   state.isRunning = true;
-  return mountView();
+  const wrapper = mountView();
+  await settle();
+  return wrapper;
 }
 
 const FIGHTER = { class_name: "Fighter", subclass_name: "Battle Master", levels: 4, is_primary: true, sort_order: 0 };
@@ -246,8 +251,7 @@ describe("PlayerHearthView", () => {
   // #1437 y2, the Hearth frame: the phone reads in the order of a turn, not vitals and eighteen skills first.
   it("reads at the table in the order of a turn, the eighteen skills after what a player does with their turn",  async () => {
     state.restCalled = "short";
-    const wrapper = mountAtTheTable();
-    await settle();
+    const wrapper = await mountAtTheTable();
     expect(sections(wrapper)).toEqual([
       "HearthLiveBanner", "CharacterCaretakingNotice", "HearthTableQuestions",
       "HearthWaiting", "HearthRestCard", "HearthWhileAway", "HearthVitals",
@@ -276,27 +280,28 @@ describe("PlayerHearthView", () => {
     expect(sections(wrapper)).toContain("HearthRestCard");
   });
 
-  it("leaves the character's features out in a beast form, as the Combat tab does",  () => {
+  it("leaves the character's features out in a beast form, as the Combat tab does",  async () => {
     state.beast = { name: "Brown Bear" };
-    const names = sections(mountAtTheTable());
+    const names = sections(await mountAtTheTable());
     expect(names).toContain("HearthAttacks");
     expect(names).not.toContain("HearthFeatures");
   });
 
-  it("asks for no rolls, features or attack items between sessions, and does at the table",  () => {
+  it("asks for no rolls, features or attack items between sessions, and does at the table", async () => {
     state.linkedPartyMemberId = "pm-1";
     mountView();
-    expect(turn.rollsMember[0]!()).toBeNull();
-    expect(turn.featuresMember[0]!()).toBeNull();
-    expect(turn.projectionEnabled[0]!()).toBe(false);
-    mountAtTheTable();
-    expect(turn.rollsMember[1]!()).toMatchObject({ id: "pm-1" });
-    expect(turn.featuresMember[1]!()).toMatchObject({ id: "pm-1" });
-    expect(turn.projectionEnabled[1]!()).toBe(true);
+    await settle();
+    expect(turn.rollsMember).toHaveLength(0);
+    expect(turn.featuresMember).toHaveLength(0);
+    expect(turn.projectionEnabled).toHaveLength(0);
+    await mountAtTheTable();
+    expect(turn.rollsMember[0]!()).toMatchObject({ id: "pm-1" });
+    expect(turn.featuresMember[0]!()).toMatchObject({ id: "pm-1" });
+    expect(turn.projectionEnabled[0]!()).toBe(true);
   });
 
   it("shows the toast for a roll a section reports, so a condition's save is not silent", async () => {
-    const wrapper = mountAtTheTable();
+    const wrapper = await mountAtTheTable();
     await wrapper.find('[data-section="HearthVitals"]').trigger("click");
     expect(wrapper.find('[data-testid="toast"]').text()).toBe("Poisoned");
   });
