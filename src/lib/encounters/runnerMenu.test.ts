@@ -22,6 +22,25 @@ describe("runnerMoreItems", () => {
     expect(entry({ ...base, endInMenu: true }, "end-fight")?.label).toBe("End fight");
   });
 
+  // Bug caught: Look up and the View toggles lost on a compact bar that has no button for them.
+  it("lists Look up and the View toggles (ticked as set) with Reset view, before Abandon, for a bar without their buttons", () => {
+    const state: RunnerMoreState = { ...base, lookUp: true, view: [{ key: "showGrid", label: "Grid", checked: true }, { key: "showFog", label: "Fog", checked: false }] };
+    expect(keys(state)).toEqual(["reroll-initiative", "autopilot", "look-up", "view:showGrid", "view:showFog", "reset-view", "abandon"]);
+    expect(entry(state, "view:showGrid")?.checked).toBe(true);
+    expect(entry(state, "view:showFog")?.checked).toBe(false);
+    expect(keys(base)).not.toContain("look-up");
+    expect(keys(base)).not.toContain("reset-view");
+  });
+
+  // Bug caught: Previous turn lost on a tablet whose compact bar has no button for it.
+  it("leads with Previous turn when the bar has no button for it, disabled with its reason on the first turn", () => {
+    expect(keys({ ...base, prevTurn: { disabled: false } })[0]).toBe("prev-turn");
+    const first = entry({ ...base, prevTurn: { disabled: true, reason: "First turn" } }, "prev-turn");
+    expect(first?.disabled).toBe(true);
+    expect(first?.reason).toBe("First turn");
+    expect(keys(base)).not.toContain("prev-turn");
+  });
+
   it("offers no generators while the campaign's AI is off", () => {
     expect(keys(base).filter((k) => k.startsWith("generate"))).toEqual([]);
   });

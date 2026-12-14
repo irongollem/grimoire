@@ -128,6 +128,14 @@ describe("PlayRosterRow", () => {
       expect(mountRow().get("[data-testid=row-detail]").text()).toBe("Prone · Poisoned · +1");
     });
 
+    // Bug caught: a long name cut to one line with an ellipsis in the full row (the centre of a no-map fight, and a wide column).
+    it("clamps a name at two lines in the compact row and in the full row", () => {
+      const src = readFileSync("src/components/encounters/play/PlayRosterRow.vue", "utf8");
+      const full = src.match(/@container roster-row \(min-width: 30rem\)\s*\{[\s\S]*?\.row-name\s*\{([^}]*)\}/)![1];
+      const compact = src.match(/\n\.row-name\s*\{([^}]*)\}/)![1];
+      for (const rule of [compact, full]) expect(rule).toMatch(/line-clamp:\s*2/);
+    });
+
     // Bug caught: the swap fired on the page's width, so a narrow column on a wide screen drew the full row.
     it("swaps at 30rem of the row's own container, not the viewport", () => {
       const src = readFileSync("src/components/encounters/play/PlayRosterRow.vue", "utf8");

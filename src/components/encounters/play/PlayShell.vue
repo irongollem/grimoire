@@ -10,19 +10,20 @@
       <main class="relative min-w-0 flex-1">
         <slot name="map" />
 
-        <!-- A slip: the card lies over the centre's right edge, so a portrait tablet keeps the map's width. -->
-        <Transition v-if="cardMode === 'slip'" v-bind="railTransition()">
-          <aside
-            v-if="cardOpen"
-            data-slip
-            data-testid="play-card-slip"
-            class="absolute inset-y-0 right-0 z-40 flex w-[min(22rem,calc(100%-3rem))] min-h-0 flex-col overflow-hidden border-l border-border bg-popover shadow-2xl"
-            :aria-label="rightLabel"
-          >
-            <slot name="right" />
-          </aside>
-        </Transition>
       </main>
+
+      <!-- A slip: the card lies over the roster's edge, from the left, so a portrait tablet keeps the whole map in view. -->
+      <Transition v-if="cardMode === 'slip'" v-bind="railTransition()">
+        <aside
+          v-if="cardOpen"
+          data-slip
+          data-testid="play-card-slip"
+          class="absolute inset-y-0 left-0 z-40 flex w-[min(22rem,calc(100%-3rem))] min-h-0 flex-col overflow-hidden border-r border-border bg-popover shadow-2xl"
+          :aria-label="rightLabel"
+        >
+          <slot name="right" />
+        </aside>
+      </Transition>
 
       <template v-if="cardMode === 'column' && cardOpen">
         <ResizeHandle @mousedown="startMouse" @touchstart="startTouch" />
@@ -64,8 +65,8 @@ import { useAppUiStore } from "@/stores/ui/app";
  * fill the slots, which is what lets the one screen turn from one into the other without the frame moving.
  *
  * With no props it is the three columns of a wide screen (the right one resizable). The fight narrows it: `showLeft`
- * drops the left column, and `cardMode` says where the card goes: `column` (beside the map), `slip` (over the map's
- * right edge, for a portrait tablet) or `full` (a sheet over the window, for a phone), shown only while `cardOpen`.
+ * drops the left column, and `cardMode` says where the card goes: `column` (beside the map), `slip` (over the roster,
+ * from the left, for a portrait tablet) or `full` (a sheet over the window, for a phone), shown only while `cardOpen`.
  * The `foot` slot sits under everything (the phone's turn bar).
  */
 const { showLeft = true, cardOpen = true, cardMode = "column" } = defineProps<{
