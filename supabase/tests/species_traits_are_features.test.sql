@@ -76,7 +76,7 @@ select is(
   'a renamed trait (Heavy Frame) carries the effect: it was found by its flag, never by its name (#1288)'
 );
 select is(
-  (select (pg_temp.library_trait('Firbolg', '2014', 'Grove Craft')).mechanics), '{}'::jsonb,
+  (select (pg_temp.library_trait('Firbolg', '2014', 'Tongue of Branch and Beast')).mechanics), '{}'::jsonb,
   'a trait that carried no rule has no mechanics'
 );
 select is(
@@ -120,7 +120,13 @@ select is(
 select is(
   (select count(*)::int from public.class_features cf
     where cf.kind = 'species_trait' and cf.user_id is null and cf.mechanics <> '{}'::jsonb
-      and not (cf.mechanics -> 'passive' @> '[{"kind":"size"}]' or cf.mechanics -> 'passive' @> '[{"kind":"ac_base"}]'
+      -- A spell the trait grants is one its words name (the id's words, since a database built from migrations holds no
+      -- library spells to join): "srd_srd_2024_enlargereduce" is stated by "Enlarge/Reduce".
+      and (exists (
+             select 1 from jsonb_array_elements(cf.mechanics #> '{grants,spells}') as g(spell)
+              where regexp_replace(lower(cf.description), '[^a-z]', '', 'g')
+                    not like '%' || regexp_replace(regexp_replace(g.spell ->> 'spell_id', '^(srd_)+(2024_)?', ''), '[^a-z]', '', 'g') || '%')
+       or (cf.mechanics ? 'passive' and not coalesce(cf.mechanics -> 'passive' @> '[{"kind":"size"}]' or cf.mechanics -> 'passive' @> '[{"kind":"ac_base"}]'
                -- A switched-on trait (Draw In, #911 wave 5a): its effects hold only while its own toggle is on.
                or (cf.mechanics ? 'toggle' and not exists (
                      select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect)
@@ -139,7 +145,18 @@ select is(
                or (cf.mechanics -> 'passive' @> '[{"kind":"armor_speed_exempt"}]' and cf.description ~* 'speed is not reduced by wearing heavy armor')
                -- A disguise (#911 wave 9): the words say the holder's appearance changes.
                or (cf.mechanics -> 'passive' @> '[{"kind":"unlocks","system":"disguise"}]' and cf.description ~* '(appearance|look|face|shape)')
-               or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and (cf.description ~* '(darkvision|blindsight|tremorsense|truesight)' or cf.name ~* '(darkvision|blindsight|tremorsense|truesight)')))),
+               or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and (cf.description ~* '(darkvision|blindsight|tremorsense|truesight)' or cf.name ~* '(darkvision|blindsight|tremorsense|truesight)'))
+               -- Advantage on saving throws the trait states: the words name what each is against, or each ability.
+               or (cf.mechanics -> 'passive' @> '[{"kind":"d20_mode","mode":"advantage"}]' and cf.description ~* 'advantage'
+                   and not exists (
+                     select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect),
+                                   jsonb_array_elements_text(
+                                     coalesce(e.effect #> '{test,against}', '[]'::jsonb) || coalesce(e.effect #> '{test,abilities}', '[]'::jsonb)
+                                   ) as w(word)
+                      where e.effect ->> 'kind' = 'd20_mode'
+                        and cf.description !~* case w.word when 'int' then 'intelligence' when 'wis' then 'wisdom' when 'cha' then 'charisma'
+                                                           when 'con' then 'constitution' when 'str' then 'strength' when 'dex' then 'dexterity'
+                                                           when 'magic' then '(magic|spell)' else w.word end)), false)))),
   0, 'no library trait gained an effect its own words do not state'
 );
 
