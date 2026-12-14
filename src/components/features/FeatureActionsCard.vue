@@ -133,17 +133,32 @@
               <p class="text-body text-foreground leading-snug break-words">{{ row.pool.label }}</p>
               <p class="text-caption leading-snug text-muted-foreground">{{ row.caption }}</p>
             </div>
-            <FeatureUsesControl
-              bare
-              :label="row.pool.label"
-              :remaining="row.remaining"
-              :max="row.pool.max"
-              :recharge="row.pool.recharge"
-              :pool="row.pool.pool"
-              :readonly="readonly"
-              @spend="(amount: number) => spendPool(row.pool, amount)"
-              @restore="(amount: number) => restorePool(row.pool, amount)"
-            />
+            <!-- Together, so a narrow row wraps the count and its button as one. -->
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <FeatureUsesControl
+                bare
+                :label="row.pool.label"
+                :remaining="row.remaining"
+                :max="row.pool.max"
+                :recharge="row.pool.recharge"
+                :pool="row.pool.pool"
+                :readonly="readonly"
+                @spend="(amount: number) => spendPool(row.pool, amount)"
+                @restore="(amount: number) => restorePool(row.pool, amount)"
+              />
+              <!-- Rings alone do not read as "spend one" at the table (Hearth frame); the other controls bring their own button. -->
+              <AppButton
+                v-if="!readonly && showsPips(row.pool.pool, row.pool.max)"
+                variant="subtle"
+                fill="muted"
+                size="md"
+                :class="touch"
+                :disabled="uses.isSaving.value || row.remaining === 0"
+                label="Use"
+                :aria-label="`Use ${row.pool.label}`"
+                @click="spendPool(row.pool, 1)"
+              />
+            </div>
           </li>
         </ul>
       </section>

@@ -277,6 +277,23 @@ describe("FeatureActionsCard", () => {
       expect((full.vm as unknown as { hasRows: boolean }).hasRows).toBe(true);
     });
 
+    // Bug caught: a Battle Master's Superiority Dice with rings only and no way that reads as spending one (maintainer,
+    // #1437), a Use that wrote nothing, or one still offered with no die left.
+    it("spends a die from a pool row's Use, and offers none when they are gone", async () => {
+      left.value = 3;
+      const dice = [pool("superiority", "Superiority Dice", 4)];
+      await mountCompact({}, dice).get('button[aria-label="Use Superiority Dice"]').trigger("click");
+      expect(spend).toHaveBeenCalledWith({ key: "superiority", amount: 1 });
+      left.value = 0;
+      expect(mountCompact({}, dice).get('button[aria-label="Use Superiority Dice"]').attributes("disabled")).toBeDefined();
+    });
+
+    // Bug caught: a second button beside a point pool's own Spend.
+    it("adds no Use to a pool spent in amounts", () => {
+      const w = mountCompact({}, [pool("lay", "Lay on Hands", 20, { pool: true })]);
+      expect(w.find('button[aria-label="Use Lay on Hands"]').exists()).toBe(false);
+    });
+
     // Bug caught: a read-only viewer could spend the character's dice from the pool rows.
     it("has no buttons when read only", () => {
       const w = mountCompact({ bonus_action: [windEntry] }, [pool("wind", "Second Wind", 2), pool("dice", "Superiority Dice", 4)], { readonly: true });
