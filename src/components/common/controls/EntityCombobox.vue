@@ -21,7 +21,7 @@
         @click="onFocus"
         @input="onInput"
         @blur="onBlur"
-        @keydown.escape="close"
+        @keydown.escape="onEscape"
         @keydown.enter.prevent="selectFirst"
         @keydown.arrow-down.prevent="open = true"
       />
@@ -191,7 +191,16 @@ function select(opt: T) {
 }
 
 function selectFirst() {
-  if (filtered.value.length) select(filtered.value[0]);
+  // Closed, Enter has nothing to choose from: it would replace the pick already made with the first option.
+  if (open.value && filtered.value.length) select(filtered.value[0]);
+}
+
+/** Escape puts away the open list only; a dialog around the field takes the next press. */
+function onEscape(event: KeyboardEvent) {
+  if (!open.value) return;
+  event.stopPropagation();
+  event.preventDefault();
+  close();
 }
 
 function clear() {
