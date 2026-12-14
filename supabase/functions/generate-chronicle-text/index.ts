@@ -288,13 +288,12 @@ serve(serveUser(async ({ user, req, report }) => {
         p_owner_id:        campaign.user_id,
         p_embedding_model: embedProvider.model,
         p_exclude_id:      exclude_note_id,
-        // Notes linked to a session ONLY, though every note is embedded. A chronicle
-        // is player-facing prose; a session's note narrates what already happened
-        // at the table, while every other note is the DM's planning material, so
-        // an unrevealed twist retrieved from one would surface in the recap as a
-        // "callback", leaking the spoiler in the DM's own voice. Spoiler
-        // containment, not relevance tuning: do not widen this without a per-note
-        // "revealed" signal.
+        // Session recaps ONLY, though every note is embedded. A chronicle is player-facing prose;
+        // a session's recap narrates what already happened at the table, while every
+        // other note is the DM's planning material, so an unrevealed twist retrieved
+        // from one would surface in the recap as a "callback", leaking the spoiler in
+        // the DM's own voice. Spoiler containment, not relevance tuning: do not widen
+        // this without a per-note "revealed" signal.
         ...CHRONICLER_NOTE_SCOPE,
         match_count:       PRIOR_NOTE_MATCH_COUNT,
       });
@@ -302,15 +301,22 @@ serve(serveUser(async ({ user, req, report }) => {
       const matchedIds = ((noteMatch.data ?? []) as { id: string }[]).map((r) => r.id);
 
       if (matchedIds.length > 0) {
-        type NoteContentRow = { id: string; title: string; content: string | null; created_at: string; session: { number: number | null; title: string | null; played_on: string | null; started_at: string | null } | null };
-        // overrideTypes: without generated types supabase-js reads the many-to-one
-        // `session` embed as an array; PostgREST returns one object (or null).
-        const { data: noteRows, error: noteError } = await admin
+        type RecapRow = { recap_note_id: string; number: number | null; title: string | null; played_on: string | null; started_at: string | null };
+        const { data: recapRows, error: recapError } = await admin
+          .from("campaign_sessions")
+          .select("recap_note_id, number, title, played_on, started_at")
+          .eq("campaign_id", campaign_id)
+          .in("recap_note_id", matchedIds);
+        if (recapError) throw new Error(recapError.message);
+        const sessionOfNote = new Map((recapRows as RecapRow[]).map((r) => [r.recap_note_id, r]));
+
+        type NoteContentRow = { id: string; title: string; content: string | null; created_at: string };
+        const { data: matchedRows, error: noteError } = await admin
           .from("notes")
-          .select("id, title, content, created_at, session:campaign_sessions(number, title, played_on, started_at)")
-          .in("id", matchedIds)
-          .overrideTypes<NoteContentRow[], { merge: false }>();
+          .select("id, title, content, created_at")
+          .in("id", [...sessionOfNote.keys()]);
         if (noteError) throw new Error(noteError.message);
+        const noteRows = (matchedRows as NoteContentRow[]).map((n) => ({ ...n, session: sessionOfNote.get(n.id) ?? null }));
 
         // Re-sorted into chronological order for presentation -- the RPC's
         // relevance ranking above only decided WHICH notes to include, not
@@ -319,7 +325,7 @@ serve(serveUser(async ({ user, req, report }) => {
         // session's date (started_at, else played_on). Notes with no linked
         // session or no date (matched by relevance rather than being an actual
         // past session) sort last, since they aren't part of the sequence.
-        const sessionWhen = (r: NoteContentRow): string | null => r.session?.started_at ?? r.session?.played_on ?? null;
+        const sessionWhen = (r: (typeof noteRows)[number]): string | null => r.session?.started_at ?? r.session?.played_on ?? null;
         const sorted = noteRows.slice().sort((a, b) => {
           const wa = sessionWhen(a);
           const wb = sessionWhen(b);

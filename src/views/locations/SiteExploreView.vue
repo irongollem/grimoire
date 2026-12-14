@@ -40,6 +40,7 @@
           />
         </div>
       </header>
+      <FightSetupDialog :encounter-id="setupFightId" discard-if-empty @close="setupFightId = null" />
     </template>
 
     <template #left>
@@ -76,7 +77,7 @@
       >
         <!-- Walking into a room moves the party there. A room with a fight set up in it offers to start it. -->
         <div
-          v-if="offered"
+          v-if="offered && !setupFightId"
           data-slip
           data-testid="explore-encounter-slip"
           class="absolute left-1/2 top-3 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-md border border-border bg-popover px-4 py-2 shadow-lg"
@@ -84,7 +85,8 @@
           <p class="text-body text-foreground">
             <strong>{{ offered.name }}</strong> is set here.<span v-if="morePrepared > 0" class="text-muted-foreground"> +{{ morePrepared }} more</span>
           </p>
-          <AppButton variant="live" size="sm" label="Start it" @click="startPrepared(offered.id)" />
+          <!-- Keyed, so a sheet left open never starts the fight of the room walked into since. -->
+          <StartFightButton :key="offered.id" :encounter-id="offered.id" :encounter-name="offered.name" size="sm" />
           <AppButton variant="ghost" size="sm" label="Not now" @click="notNow" />
         </div>
       </ExploreMap>
@@ -147,7 +149,9 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import PlayShell from "@/components/encounters/play/PlayShell.vue";
+import StartFightButton from "@/components/encounters/StartFightButton.vue";
 import PlayViewMenu from "@/components/encounters/play/PlayViewMenu.vue";
 import { DEFAULT_PLAY_VIEW, type PlayViewState } from "@/components/encounters/play/playTypes";
 import ExploreMap from "@/components/locations/explore/ExploreMap.vue";
@@ -353,9 +357,6 @@ const morePrepared = computed(() => Math.max(prepared.value.length - 1, 0));
 function notNow() {
   notNowRoomId.value = currentRoomId.value;
 }
-function startPrepared(encounterId: string) {
-  void router.push({ path: `/encounters/${encounterId}/run`, query: { live: "1" } });
-}
 
 // ── What the map paints ─────────────────────────────────────────────────────
 const roomLabels = computed(() =>
@@ -453,9 +454,10 @@ function openTableScreen() {
 
 // A fight starts where the party stands: in their room when they are in one, else at the site.
 const { startFightAt, starting } = useStartFight();
-function startFight() {
+const setupFightId = ref<string | null>(null);
+async function startFight() {
   const where = currentRoom.value ?? site.value;
-  if (where) void startFightAt(where.id, `${where.name} fight`);
+  if (where) setupFightId.value = await startFightAt(where.id, `${where.name} fight`);
 }
 
 /** Back to the site's Map tab, where the way into exploring started. */

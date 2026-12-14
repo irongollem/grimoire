@@ -17,9 +17,7 @@ export type RsvpState =
   | "confirm"
   /** POST, the answer is stored. */
   | "recorded"
-  /** POST on a date the DM has since called off. */
-  | "cancelled"
-  /** The token names no invitation — re-issued, or the proposal was deleted. */
+  /** The token names no invitation: re-issued, or the planned session was deleted (its invites go with it). */
   | "not_found"
   /** No token, no answer, or one that is not a uuid / yes / no. */
   | "invalid"
@@ -33,9 +31,8 @@ export type RsvpAnswer = "yes" | "no";
 export interface RsvpInvite {
   campaign_name?: string | null;
   title?: string | null;
-  proposed_date?: string | null;
-  proposed_time?: string | null;
-  status?: string | null;
+  scheduled_on?: string | null;
+  scheduled_time?: string | null;
   is_past?: boolean | null;
 }
 
@@ -84,7 +81,7 @@ export function formatWhen(date?: string | null, time?: string | null): string {
 
 function sessionLine(invite: RsvpInvite | null): string {
   if (!invite) return "";
-  const when = formatWhen(invite.proposed_date, invite.proposed_time);
+  const when = formatWhen(invite.scheduled_on, invite.scheduled_time);
   const parts = [invite.title, when].filter(Boolean) as string[];
   if (!parts.length) return "";
   const campaign = invite.campaign_name ? `${invite.campaign_name} — ` : "";
@@ -127,14 +124,6 @@ function copyFor(state: RsvpState, answer: RsvpAnswer | null, invite: RsvpInvite
           : coming
             ? "Your DM can see you're available. Change your mind? Open the link again and pick the other answer."
             : "Your DM can see this one doesn't work. Change your mind? Open the link again and pick the other answer.",
-      };
-    case "cancelled":
-      return {
-        status: 200,
-        title: "That date is off",
-        body:
-          "Your DM has cancelled this date, so there is nothing left to answer. " +
-          "Any replacement will arrive as its own invitation.",
       };
     case "not_found":
       return {

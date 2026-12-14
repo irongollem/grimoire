@@ -69,7 +69,7 @@ const button = (w: ReturnType<typeof mountIt>, label: string) =>
 beforeEach(() => {
   mocks.available.value = true;
   mocks.list.value = [];
-  mocks.requireCredits.mockReturnValue(true);
+  mocks.requireCredits.mockResolvedValue(true);
   mocks.confirm.mockResolvedValue(true);
   for (const f of [mocks.inventFromIdea, mocks.revise, mocks.submit, mocks.discard]) f.mockReset();
   mocks.query = {};
@@ -97,7 +97,7 @@ describe("InventorNotebook", () => {
   });
 
   it("does not ask when the player cannot pay", async () => {
-    mocks.requireCredits.mockReturnValue(false);
+    mocks.requireCredits.mockResolvedValue(false);
     const w = mountIt();
     await w.find("textarea").setValue("a lantern");
     await button(w, "Invent")?.trigger("click");
@@ -172,7 +172,7 @@ describe("InventorNotebook", () => {
     const noteBox = () => w.findAll("textarea").at(-1)!;
     await noteBox().setValue("  lighter  ");
 
-    mocks.requireCredits.mockReturnValueOnce(false);
+    mocks.requireCredits.mockResolvedValueOnce(false);
     await button(w, "Revise")?.trigger("click");
     expect(mocks.revise).not.toHaveBeenCalled();
 

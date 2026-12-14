@@ -43,7 +43,7 @@
       <div class="flex-1" :class="pageTitle && !onHome ? 'hidden md:block' : ''" />
 
       <!-- In-game today date. From lg: at md the centred title needs the room. -->
-      <span class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
+      <span v-if="todayLabel" class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
         <IconCalendarDays class="h-3 w-3 text-primary shrink-0" />
         {{ todayLabel }}
       </span>
@@ -111,6 +111,9 @@
 
       <!-- Only for someone looking after another player's character (#1059). -->
       <CharacterSwitcher />
+
+      <!-- The advantage pick, from any player page (#1437 t11). -->
+      <RollWithChip />
 
       <DiceRoller />
 
@@ -266,6 +269,10 @@
        references, group portrait, NPC disguise) -->
   <LikenessNoticeGate />
 
+  <!-- EU AI Act Art 50(1) AI-use notice — asked by useAiUseGate before a DM's first AI action; here
+       for a DM playing a character at the AI table -->
+  <AiUseFirstActionGate />
+
   <!-- Blocking re-consent gate for an account whose terms_version predates
        the current one (#919) — also the only path by which a pre-existing
        account discovers it needs to become parent-managed. -->
@@ -365,6 +372,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { IconBug, IconCalendarDays, IconChevronLeft, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconSettingsAlt } from '@/lib/icons';
 import { useCalendarStore } from "@/stores/calendar";
+import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RouteSkeleton from "@/components/common/feedback/RouteSkeleton.vue";
 import { navigationPending } from "@/router/navigationPending";
@@ -388,6 +396,7 @@ import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence"
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
 import PlayerBottomNav from "@/components/layout/PlayerBottomNav.vue";
+import RollWithChip from "@/components/player/RollWithChip.vue";
 import PlayerNavGrid from "@/components/layout/PlayerNavGrid.vue";
 import { usePlayerUnread } from "@/composables/player/usePlayerUnread";
 import ModeToggle from "@/components/layout/ModeToggle.vue";
@@ -395,6 +404,7 @@ import BrandIcon from "@/components/brand/BrandIcon.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
 import { useLazyMount } from "@/composables/useLazyMount";
 import LikenessNoticeGate from "@/components/campaign/LikenessNoticeGate.vue";
+import AiUseFirstActionGate from "@/components/campaign/AiUseFirstActionGate.vue";
 import TermsGate from "@/components/account/TermsGate.vue";
 import PlayerAudioStream from "@/components/soundboard/PlayerAudioStream.vue";
 import { activeThemeId } from "@/lib/themeRuntime";
@@ -521,7 +531,7 @@ function startEncounterResizeTouch(e: TouchEvent) {
   document.addEventListener("touchend", onEnd);
 }
 
-// Auto-open the encounter panel when an encounter goes live.
+// Auto-open the encounter panel when a fight reaches the players.
 // On the initial page load (oldVals undefined/falsy) just open the panel silently.
 // Mid-session transitions also show the toast so the player is notified.
 watch([runningLoaded, anyRunning], ([loaded, isRunning], oldVals) => {
@@ -540,11 +550,10 @@ const backTo = computed(() => (typeof route.meta.back === "string" ? route.meta.
 const campaignName = computed(() => campaign.activeCampaign?.name ?? "Campaign");
 
 const calendarStore = useCalendarStore();
-const todayLabel = computed(() => {
-  const m = calendarStore.adapter.months.find((mo) => mo.num === campaign.todayMonth);
-  const monthName = m?.name ?? m?.alias ?? `Month ${campaign.todayMonth}`;
-  return `${monthName} ${campaign.todayDay}, ${campaign.todayYear}`;
-});
+// Hidden until the DM has chosen a calendar (#1437 y7).
+const todayLabel = computed(() =>
+  campaignDateLabel(calendarStore.adapter, campaign.todayYear, campaign.todayMonth, campaign.todayDay),
+);
 const characterName = computed(() => {
   if (!auth.linkedPartyMemberId || !partyMembers.value) return null;
   return partyMembers.value.find((m) => m.id === auth.linkedPartyMemberId)?.name ?? null;

@@ -25,6 +25,32 @@ describe("wornForm and memberD20Extras", () => {
   });
 });
 
+describe("memberD20Extras and a DM's ruling for the next roll (#1437 t11)", () => {
+  const ruling = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm" as const, reason: "High ground", once_for: "m1" };
+  const withRuling = { ...member, rule_effects: [ruling] } as typeof member;
+  const ask = abilityCheckAsk("Check", "str", 0);
+
+  // Bug caught: a ruling reaching a number that is only shown (or a fight the server resolves), where nothing would ever claim it.
+  it("counts only for a roll that asks for it", () => {
+    expect(memberD20Extras(withRuling, [], null, NO_GEAR).rules).toEqual([]);
+    expect(memberD20Extras(withRuling, [], null, NO_GEAR, { nextRoll: true }).rules).toHaveLength(1);
+  });
+
+  // Bug caught: the runner's PC roll applying the ruling without handing the prompt its claim, so it never ran out.
+  it("reaches the prompt as a one-shot to claim, not as a standing mode", () => {
+    const creature = { ...memberD20Extras(withRuling, [], null, NO_GEAR, { nextRoll: true }), conditions: [] };
+    const { prompt } = composeD20({ ask, creature, ruleset: "2014", dmMode: "normal" });
+    expect(prompt.oneShots.map((o) => o.claim)).toEqual([{ member: "m1", effect: "e1" }]);
+    expect(prompt.modes).toEqual([]);
+  });
+
+  // Bug caught: a runner roll (a monster's, or a character the DM rolls for) taking the pick made on the DM's device; the DM's mode is the runner's own source.
+  it("is not marked as the character's own roll, so it leaves the device's pick alone", () => {
+    const { prompt } = composeD20({ ask, creature: { conditions: [] }, ruleset: "2014", dmMode: "advantage" });
+    expect("ownRoll" in prompt).toBe(false);
+  });
+});
+
 describe("memberD20Extras toggles", () => {
   // Bug caught: a runner roll for a character that has Rage or Draw In on ignoring the toggle.
   it("lists the toggles the character has switched on, and none otherwise", () => {

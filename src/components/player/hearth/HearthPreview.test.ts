@@ -29,11 +29,19 @@ vi.mock("@/composables/notes/useMyRecentNotes", () => ({
 }));
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/calendar/useLocalToday", () => ({ useLocalToday: () => ref("2026-10-06") }));
-vi.mock("@/composables/calendar/useScheduling", () => ({
-  useSessionProposals: () => ({
-    data: ref([{ id: "s1", status: "confirmed", proposed_date: "2026-10-10", proposed_time: null, duration_minutes: 180, title: "", notes: null, min_attendance: 2, replaces_date: null }]),
+vi.mock("@/composables/sessions/usePlayerSessions", () => ({
+  usePlayerSessions: () => ({
+    data: ref([
+      {
+        id: "s1", number: null, title: null, played_on: null, started_at: null, ended_at: null,
+        scheduled_on: "2026-10-10", scheduled_time: null, duration_minutes: 180, schedule_status: "confirmed",
+        replaces_date: null, min_attendance: 2, schedule_note: null,
+      },
+    ]),
     isLoading: ref(false),
   }),
+}));
+vi.mock("@/composables/sessions/useSessionSchedule", () => ({
   useAllSessionAvailability: () => ({ data: ref([]), isLoading: ref(false) }),
   useSessionCadence: () => ({ data: ref(null), isLoading: ref(false) }),
   useSessionAbsences: () => ({ data: ref([]) }),

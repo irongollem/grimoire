@@ -72,7 +72,7 @@ import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts"
 import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, seatedCompanionRows, seatRows } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
 import { nameCore } from "../_shared/agent/nameCheck.ts";
-import { nextSessionNumber, openedSession, prologueFrom, sessionRow } from "./sessionRows.ts";
+import { openedSession, prologueFrom, sessionRow, tonightsStart } from "./sessionRows.ts";
 import { appendAgentTurns, saveAgentSummary } from "../_shared/agent/conversation/turnStore.ts";
 import { insertAgentSession } from "../_shared/agent/conversation/session.ts";
 import { eventStreamResponse, refusalResponse } from "../_shared/agent/conversation/stream.ts";
@@ -303,7 +303,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
 
     // Through the caller's own client: `start_campaign_session` is the function the app's Start button calls, it
     // checks that the caller is this campaign's DM, and it returns the open session untouched when there is one
-    // (a DM already running an evening keeps it, and the table joins it). A new session takes the next number.
+    // (a DM already running an evening keeps it, and the table joins it). Otherwise it starts tonight's planned
+    // evening, as Start would (`tonightsStart`), else a new session with the next number.
     async openPlaySession(campaignId): Promise<{ id: string; opened: boolean } | null> {
       // Read before the call: the function answers the open session untouched, so the answer alone cannot say who started it.
       const { data: running, error: runningError } = await supabase
@@ -314,16 +315,24 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         .is("ended_at", null)
         .limit(1);
       if (runningError) throw runningError;
-      const { data: last, error: lastError } = await supabase
+      const { data: rows, error: rowsError } = await supabase
         .from("campaign_sessions")
-        .select("number")
+        .select("id, number, title, scheduled_on, scheduled_time, replaces_date, started_at, played_on")
+        .eq("campaign_id", campaignId);
+      if (rowsError) throw rowsError;
+      const { data: cadence, error: cadenceError } = await supabase
+        .from("session_cadences")
+        .select("*")
         .eq("campaign_id", campaignId)
-        .not("number", "is", null)
-        .order("number", { ascending: false })
-        .limit(1)
         .maybeSingle();
-      if (lastError) throw lastError;
-      const { data, error } = await supabase.rpc("start_campaign_session", { p_campaign_id: campaignId, p_number: nextSessionNumber(last) });
+      if (cadenceError) throw cadenceError;
+      // The server's day (UTC). That is the planned date of a European evening; a late evening further west may
+      // already be tomorrow in UTC, and then the table starts a new session rather than a wrong plan.
+      const today = new Date().toISOString().slice(0, 10);
+      const { data, error } = await supabase.rpc("start_campaign_session", {
+        p_campaign_id: campaignId,
+        ...tonightsStart(rows, cadence, today),
+      });
       if (error) throw error;
       return openedSession(data, running);
     },

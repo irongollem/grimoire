@@ -149,6 +149,11 @@ CREATE TRIGGER notes_signal_update AFTER UPDATE ON public.notes REFERENCING OLD 
 CREATE TRIGGER notes_stamp_secret_ids BEFORE INSERT OR UPDATE OF content ON public.notes FOR EACH ROW EXECUTE FUNCTION private.stamp_secret_block_ids('content');
 
 --
+-- Name: notes notes_unset_recap; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER notes_unset_recap AFTER UPDATE OF session_id, campaign_id ON public.notes FOR EACH ROW WHEN (((old.session_id IS DISTINCT FROM new.session_id) OR (old.campaign_id IS DISTINCT FROM new.campaign_id))) EXECUTE FUNCTION private.unset_recap_on_note_move();
+
+--
 -- Name: notes notes_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER notes_updated_at BEFORE UPDATE ON public.notes FOR EACH ROW WHEN (((old.title IS DISTINCT FROM new.title) OR (old.content IS DISTINCT FROM new.content) OR (old.tags IS DISTINCT FROM new.tags) OR (old.session_id IS DISTINCT FROM new.session_id) OR (old.is_pinned IS DISTINCT FROM new.is_pinned) OR (old.session_start_year IS DISTINCT FROM new.session_start_year) OR (old.session_start_month IS DISTINCT FROM new.session_start_month) OR (old.session_start_day IS DISTINCT FROM new.session_start_day) OR (old.session_end_year IS DISTINCT FROM new.session_end_year) OR (old.session_end_month IS DISTINCT FROM new.session_end_month) OR (old.session_end_day IS DISTINCT FROM new.session_end_day) OR (old.session_real_date IS DISTINCT FROM new.session_real_date) OR (old.linked_calendar_event_id IS DISTINCT FROM new.linked_calendar_event_id))) EXECUTE FUNCTION public.update_updated_at();

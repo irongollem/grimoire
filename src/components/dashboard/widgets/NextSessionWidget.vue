@@ -1,15 +1,15 @@
 <template>
   <DashboardWidget
     title="Next session"
-    to="/campaign/settings?tab=scheduling"
-    action-label="Scheduling →"
+    to="/sessions"
+    action-label="Sessions →"
     :loading="isLoading"
     :empty="!next"
     empty-text="No date on the calendar yet."
     max-height="none"
   >
     <div v-if="next" class="px-4 py-3">
-      <p class="text-heading-sm font-semibold text-foreground">{{ next.title }}</p>
+      <p class="text-heading-sm font-semibold text-foreground">{{ next.title ?? "No title" }}</p>
       <p class="text-body text-muted-foreground">{{ formatted }}</p>
       <!-- A regular evening is not asked, so the only news about it is who
            said, unasked, that they cannot come (#1213). -->
@@ -28,22 +28,23 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { useSessionAbsences, useSessionCadence, useSessionProposals } from "@/composables/calendar/useScheduling";
+import { useSessionAbsences, useSessionCadence } from "@/composables/sessions/useSessionSchedule";
+import { useAllCampaignSessions } from "@/composables/sessions/useCampaignSessions";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
-import { countdownLabel, daysUntil, pickNextSession, sessionTimeRange } from "@/lib/calendar/nextSession";
+import { countdownLabel, daysUntil, pickNextSession, sessionTimeRange } from "@/lib/sessions/sessionSchedule";
 import DashboardWidget from "../DashboardWidget.vue";
 
 /** The next evening: a regular one from the cadence (#1213) or a scheduled
  *  date. Distinct from the live session (#758): this is when you will next
  *  play, that is whether you are playing right now. */
-const { data: proposals, isLoading } = useSessionProposals();
+const { data: rows, isLoading } = useAllCampaignSessions();
 const { data: cadence } = useSessionCadence();
 const { data: absences } = useSessionAbsences();
 const { data: members } = useCampaignMembers();
 
 const today = useLocalToday();
-const next = computed(() => pickNextSession(cadence.value, proposals.value ?? [], today.value));
+const next = computed(() => pickNextSession(cadence.value, rows.value ?? [], today.value));
 
 const daysAway = computed(() => (next.value ? daysUntil(next.value.date, today.value) : 0));
 

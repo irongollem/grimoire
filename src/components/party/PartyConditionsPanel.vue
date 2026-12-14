@@ -118,6 +118,7 @@ import ActiveEffectChips from "@/components/party/ActiveEffectChips.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useHeroCondition } from "@/composables/party/useHeroCondition";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import {
@@ -138,6 +139,7 @@ import type { PartyMember } from "@/types/party.types";
 
 const { member } = defineProps<{ member: PartyMember }>();
 const { mutateAsync: updateMember } = useUpdatePartyMember();
+const { addHeroCondition } = useHeroCondition();
 const { ruleset } = useTableRuleset();
 
 const conditionOpen = ref(false);
@@ -166,11 +168,7 @@ const availableSpellEffects = computed(() => SPELL_EFFECT_CONDITIONS.filter((c) 
 
 async function addCondition(condition: string) {
   conditionOpen.value = false;
-  if (condition === "Exhaustion") {
-    await setExhaustion(1);
-    return;
-  }
-  await updateMember({ id: member.id, update: { conditions: withCondition(member.conditions, { name: condition }) } });
+  await addHeroCondition(member, condition);
 }
 
 async function removeCondition(condition: string) {

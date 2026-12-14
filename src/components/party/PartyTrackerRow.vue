@@ -28,6 +28,12 @@
 
         <div class="flex flex-col gap-0.5 px-3 py-2.5">
           <div class="flex items-center gap-1">
+            <AppCheckbox
+              v-if="selectable"
+              :model-value="selected"
+              :aria-label="`Select ${member.name}`"
+              @update:model-value="emit('toggle-select')"
+            />
             <RouterLink
               :to="`/party/${member.id}`"
               class="text-heading-sm font-bold text-foreground leading-tight underline-offset-2 hover:text-primary hover:underline transition-colors flex-1"
@@ -100,84 +106,27 @@
       <div class="flex-1 p-4 flex flex-col gap-3">
         <!-- HP section -->
         <div class="flex flex-col gap-2">
-          <div class="flex items-center gap-2">
-            <span class="text-label-lg font-semibold text-muted-foreground flex-1">
-              HP
-              <span class="ml-2 text-sm font-bold" :class="hpColor(displayHp, displayMaxHp)">{{ displayHp }}</span>
-              <span class="text-muted-foreground font-normal" :title="member.wildshape_state ? '' : memberHp.tip"> / {{ displayMaxHp }}</span>
-              <span v-if="member.temp_hp > 0" class="ml-1 text-ink-info font-bold">+{{ member.temp_hp }} tmp</span>
-              <span
-                v-if="member.wildshape_state"
-                class="ml-1 font-normal italic text-elven-green"
-              >({{ member.wildshape_state.beast_name }})</span>
-            </span>
-            <button
-              type="button"
-              :class="[
-                'w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0',
-                member.inspiration
-                  ? 'bg-tone-caution/20 text-ink-caution'
-                  : 'text-muted-foreground/40 hover:text-ink-caution',
-              ]"
-              title="Toggle inspiration"
-              @click="toggleInspiration"
-            >
-              <IconGenerate class="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div class="h-2 rounded-full bg-muted overflow-hidden">
-            <div
-              class="h-full rounded-full transition-all duration-300"
-              :class="hpBarColor(displayHp, displayMaxHp)"
-              :style="{ width: `${Math.max(0, Math.min(100, (displayHp / displayMaxHp) * 100))}%` }"
-            />
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <AppInput
-              v-model.number="hpInput"
-              type="number"
-              min="0"
-              placeholder="Amt"
-              tone="filled"
-              size="body-xs"
-              align="center"
-              :block="false"
-              class="w-16"
-            />
-            <AppButton
-              variant="tinted"
-              size="sm"
-              label="Damage"
-              tone="danger"
-              emphasis="soft"
-              @click="dealDamage"
-            />
-            <AppButton
-              variant="tinted"
-              size="sm"
-              label="Heal"
-              tone="success"
-              emphasis="soft"
-              @click="heal"
-            />
-            <AppButton
-              variant="tinted"
-              size="sm"
-              label="+Temp"
-              tone="info"
-              emphasis="soft"
-              @click="addTemp"
-            />
-            <!-- Damage to someone at 0 HP is a death save failure, two from a critical hit. -->
-            <AppCheckbox v-if="hitsDyingBody" v-model="criticalHit" size="sm" label-role="label" label="Critical hit" />
-          </div>
+          <HeroHpReadout :member="member">
+            <template #end>
+              <AppButton
+                :variant="member.inspiration ? 'tinted' : 'ghost'"
+                tone="caution"
+                size="icon-xs"
+                shape="pill"
+                :icon="IconGenerate"
+                tooltip="Toggle inspiration"
+                aria-label="Toggle inspiration"
+                :aria-pressed="member.inspiration"
+                @click="toggleInspiration"
+              />
+            </template>
+          </HeroHpReadout>
+          <HeroHpControls :member="member" />
         </div>
 
         <!-- Key stats grid -->
         <KeyStatGrid>
-          <KeyStat label="AC" :value="displayAc" :title="acTitle" />
+          <KeyStat label="AC" :value="ac" :title="acTitle" />
           <KeyStat label="Speed" :value="displaySpeed.text" :title="displaySpeed.tip" />
           <KeyStat label="Perception" :value="passivePerception">
             <AwarenessRollButton
@@ -221,7 +170,7 @@
           variant="link"
           size="inline-xs"
           label="+ Add"
-          @click="emit('open-companion-form', { companion: null, ownerId: member.id })"
+          @click="emit('open-companion-form', null, member.id)"
         />
       </div>
       <CompanionCard
@@ -230,7 +179,7 @@
         :companion="comp"
         :source-name="companionSourceName(comp)"
         :source-link="companionSourceLink(comp)"
-        @edit="emit('open-companion-form', { companion: $event })"
+        @edit="emit('open-companion-form', $event)"
         @delete="emit('delete-companion', $event)"
       />
     </div>
@@ -241,7 +190,7 @@
         tone="primary"
         size="inline-xs"
         label="+ Add Companion"
-        @click="emit('open-companion-form', { companion: null, ownerId: member.id })"
+        @click="emit('open-companion-form', null, member.id)"
       />
     </div>
   </div>
@@ -258,15 +207,12 @@
 import { ref, computed } from "vue";
 import { IconGenerate, IconLocation, IconScrollText } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AppInput from "@/components/common/controls/AppInput.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
-import { useToast } from "@/composables/useToast";
-import { sameConditions } from "@/rules/conditions";
-import { damageOutcome, describeDamageOutcome, healingOutcome } from "@/rules/dying";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { provideCharacterRuleset, useTableRuleset } from "@/composables/rules/useRuleset";
-import { useArmorClass } from "@/composables/party/useArmorClass";
-import { describeAc } from "@/rules/armorClass";
+import { useHeroAc } from "@/composables/party/useHeroAc";
+import HeroHpControls from "./HeroHpControls.vue";
+import HeroHpReadout from "./HeroHpReadout.vue";
 import { useReadItems } from "@/composables/player/useReadItems";
 import AwarenessRollButton from "./AwarenessRollButton.vue";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
@@ -293,10 +239,7 @@ import KeyStat from "./KeyStat.vue";
 import KeyStatGrid from "./KeyStatGrid.vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
-import { betterTempHp, formHpPools } from "@/rules/hitPoints";
-import { ownPools } from "@/rules/hpMax";
-import { HP_MAX_UNKNOWN, useHpMax } from "@/composables/party/useHpMax";
-import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
+import type { PartyMember } from "@/types/party.types";
 import { passiveScore } from "@/rules/skillCheck";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -312,6 +255,8 @@ const {
   companions,
   dmSharedJournal = [],
   dmPlayerName = "",
+  selectable = false,
+  selected = false,
 } = defineProps<{
   member: PartyMember;
   speciesName: string | null;
@@ -323,14 +268,18 @@ const {
   dmPlayerName?: string;
   /** Who is playing this character for its owner right now (#1059). */
   caretakerName?: string | null;
+  /** The list is picking heroes for a group action: show this one's box. */
+  selectable?: boolean;
+  selected?: boolean;
 }>();
 
 // One row per member: conditions and anything else below resolve per character.
 provideCharacterRuleset(() => member);
 
 const emit = defineEmits<{
-  'open-companion-form': [payload: { companion: Companion | null; ownerId?: string }];
+  'open-companion-form': [companion: Companion | null, ownerId?: string];
   'delete-companion': [companion: Companion];
+  'toggle-select': [];
 }>();
 
 const { lowArt } = useLowArt();
@@ -368,14 +317,7 @@ const { data: storedMonsters } = useMonstersByIds(
 );
 const { data: allNpcs } = useNpcs();
 
-const hpInput = ref(0);
-
-function getHpAmount(): number {
-  return Math.max(0, hpInput.value ?? 0);
-}
-
-// While wildshaped the tracker reads (and damages) the beast's pool — otherwise
-// the DM would hit Damage and watch nothing move.
+// A wild-shaped character shows the beast's face.
 const portrait = computed(() => {
   const form = member.wildshape_state;
   return formPortrait(member, form, form ? storedMonsters.value.get(form.monster_id)?.image_url : null);
@@ -401,104 +343,11 @@ const displaySpeed = computed(() => {
     }),
   );
 });
-// The maximum is the rules' answer (the stored hit dice number plus what its features and gear add, halved by 2014 Exhaustion 4).
-const { hpFor, readyToWrite } = useHpMax();
-const memberHp = computed(() => hpFor(member));
-const displayHp = computed(() => member.wildshape_state?.beast_hp ?? memberHp.value.current);
-const displayMaxHp = computed(() => member.wildshape_state?.beast_max_hp ?? memberHp.value.max);
-
-/** HP pools as the shared arithmetic sees them — beast form included, so a
- *  wildshaped druid takes damage on the beast's HP here too, not their own. */
-const hpPools = computed(() => formHpPools(ownPools(member, memberHp.value.max), member.wildshape_state));
-
-const toast = useToast();
-const criticalHit = ref(false);
-/** The critical-hit choice shows only for a dying character (0 HP, not yet dead) not in a beast form. */
-const hitsDyingBody = computed(() => member.current_hp <= 0 && member.death_save_failures < 3 && !member.wildshape_state);
-const dyingInput = computed(() => ({
-  pools: hpPools.value,
-  saves: { successes: member.death_save_successes, failures: member.death_save_failures },
-  conditions: member.conditions,
-}));
-
-/** Whether the maximum is known, saying so when it is not: the typed amount stays in the box for another try. */
-async function canWriteHp(): Promise<boolean> {
-  if (await readyToWrite()) return true;
-  toast.error(HP_MAX_UNKNOWN);
-  return false;
-}
-
-/**
- * Applies the typed damage through the dying rules: temp HP first, a beast form's pool, and at
- * 0 HP a failed death save (two on a critical hit) instead of further loss.
- */
-async function dealDamage() {
-  const amount = getHpAmount();
-  if (!amount || !(await canWriteHp())) return;
-  const critical = hitsDyingBody.value && criticalHit.value;
-  const out = damageOutcome(dyingInput.value, { amount, critical });
-  const update: PartyMemberUpdate = { current_hp: out.current_hp, temp_hp: out.temp_hp };
-  if (member.wildshape_state) {
-    // A 2024 form has no beast pool: it stays until the character drops to 0.
-    if (out.reverted) update.wildshape_state = null;
-    else if (out.beast_hp !== null) update.wildshape_state = { ...member.wildshape_state, beast_hp: out.beast_hp };
-  }
-  if (out.saves.successes !== member.death_save_successes) update.death_save_successes = out.saves.successes;
-  if (out.saves.failures !== member.death_save_failures) update.death_save_failures = out.saves.failures;
-  if (!sameConditions(out.conditions, member.conditions)) update.conditions = out.conditions;
-  await updateMember({ id: member.id, update });
-  hpInput.value = 0;
-  criticalHit.value = false;
-  const message = describeDamageOutcome(member.name, amount, out.outcome);
-  if (message) toast.info(message);
-}
-
-async function heal() {
-  const amount = getHpAmount();
-  if (!amount || !(await canWriteHp())) return;
-  const out = healingOutcome(dyingInput.value, amount);
-  if (out.outcome === "healing-refused-dead") {
-    toast.info(`${member.name} is dead. Healing cannot bring them back. Use Revive.`);
-    hpInput.value = 0;
-    return;
-  }
-  if (member.wildshape_state && out.beast_hp !== null) {
-    await updateMember({ id: member.id, update: {
-      wildshape_state: { ...member.wildshape_state, beast_hp: out.beast_hp },
-    }});
-    hpInput.value = 0;
-    return;
-  }
-  const update: PartyMemberUpdate = { current_hp: out.current_hp };
-  // Only healing from 0 ends the dying state; healing a standing character leaves the saves alone.
-  if (out.outcome === "revived-by-healing") {
-    update.death_save_successes = 0;
-    update.death_save_failures = 0;
-    update.conditions = out.conditions;
-  }
-  await updateMember({ id: member.id, update });
-  hpInput.value = 0;
-}
-
-async function addTemp() {
-  const amount = getHpAmount();
-  if (!amount) return;
-  await updateMember({ id: member.id, update: { temp_hp: betterTempHp(member.temp_hp, amount) } });
-  hpInput.value = 0;
-}
-
 async function toggleInspiration() {
   await updateMember({ id: member.id, update: { inspiration: !member.inspiration } });
 }
 
-const { acFor, acBreakdownFor } = useArmorClass();
-// Hover shows how the number is made, so a DM can see why it is what it is.
-const acTitle = computed(() =>
-  member.wildshape_state ? `Wild Shape: ${member.wildshape_state.beast_name}` : describeAc(acBreakdownFor(member)),
-);
-const displayAc = computed(
-  () => member.wildshape_state?.beast_ac ?? acFor(member),
-);
+const { ac, acTitle } = useHeroAc(() => member);
 
 const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();
@@ -514,22 +363,6 @@ const passiveArcana = computed(() => passiveScore(member, "arcana", jack.value, 
 const passiveHistory = computed(() => passiveScore(member, "history", jack.value, scores.value));
 const passiveNature = computed(() => passiveScore(member, "nature", jack.value, scores.value));
 const passiveReligion = computed(() => passiveScore(member, "religion", jack.value, scores.value));
-
-function hpColor(current: number, max: number) {
-  const pct = current / max;
-  if (current <= 0) return "text-destructive";
-  if (pct <= 0.25) return "text-destructive";
-  if (pct <= 0.5) return "text-ink-caution";
-  return "text-ink-success";
-}
-
-function hpBarColor(current: number, max: number) {
-  const pct = current / max;
-  if (current <= 0) return "bg-destructive";
-  if (pct <= 0.25) return "bg-tone-danger";
-  if (pct <= 0.5) return "bg-tone-caution";
-  return "bg-tone-success";
-}
 
 function companionSourceName(c: Companion): string {
   if (c.source_type === "monster" && c.source_monster_id) {

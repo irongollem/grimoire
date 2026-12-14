@@ -657,7 +657,7 @@ async function submitUpload() {
 }
 
 async function onStartExtraction(row: DocumentImport) {
-  if (!costEstimate.value || !requireCredits(costEstimate.value.totalCredits)) return;
+  if (!costEstimate.value || !(await requireCredits(costEstimate.value.totalCredits))) return;
   pendingStartError.value = null;
   try {
     const outcome = await startExtraction.mutateAsync(row.id);
@@ -689,7 +689,7 @@ const abandonError = ref<string | null>(null);
 const failedActionError = ref<string | null>(null);
 
 async function retryFailedImport(view: { id: string }) {
-  if (!costEstimate.value || !requireCredits(costEstimate.value.totalCredits)) return;
+  if (!costEstimate.value || !(await requireCredits(costEstimate.value.totalCredits))) return;
   failedActionError.value = null;
   pendingStartError.value = null;
   try {

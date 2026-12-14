@@ -22,6 +22,8 @@ export interface SharedJournalInput {
   title: string | null;
   content: string;
   user_id: string;
+  /** Set on a character note only. */
+  party_member_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -30,6 +32,8 @@ export interface SharedJournalRow {
   id: string;
   /** The author's display name, or a marker when the writer has left. */
   authorName: string;
+  /** The character the note belongs to; null when only a player account is behind it. */
+  partyMemberId: string | null;
   title: string;
   updatedAt: string;
 }
@@ -64,6 +68,7 @@ export function buildSharedJournalRows(
     .map((entry) => ({
       id: entry.id,
       authorName: authorNames.get(entry.user_id) ?? UNKNOWN_AUTHOR,
+      partyMemberId: entry.party_member_id ?? null,
       // A journal entry's title is optional; the list it comes from calls an
       // untitled one exactly this, and two surfaces should not disagree.
       title: entry.title === null || entry.title.trim() === "" ? UNTITLED : entry.title,
@@ -78,6 +83,7 @@ export function toSharedJournalInput(entry: PlayerJournalEntry): SharedJournalIn
     title: entry.title,
     content: entry.content,
     user_id: entry.user_id,
+    party_member_id: entry.party_member_id,
     created_at: entry.created_at,
     updated_at: entry.updated_at,
   };

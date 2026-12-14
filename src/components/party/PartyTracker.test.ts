@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { ref } from "vue";
+import { ref, shallowRef } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import PartyTracker from "./PartyTracker.vue";
@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
    *  undefined data is the disabled/in-flight case this bug was about. */
   partyData: undefined as PartyMember[] | undefined,
   partyIsError: false,
+  /** Set by a test that changes the roster after mounting. */
+  roster: undefined as { value: PartyMember[] } | undefined,
   companions: [] as unknown[],
   classes: [] as unknown[],
   monsters: new Map<string, { name: string }>(),
@@ -41,7 +43,7 @@ vi.mock("@/composables/party/useParty", () => ({
   // ref-unwrapping — a non-ref mock renders truthy-object nonsense instead
   // (and fails the `PartyPacks :party="..."` array prop check).
   useParty: () => ({
-    data: ref(mocks.partyData),
+    data: mocks.roster ?? ref(mocks.partyData),
     isError: ref(mocks.partyIsError),
     refetch: mocks.refetch,
   }),
@@ -73,12 +75,17 @@ vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: mocks.monsters } }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: { value: mocks.npcs } }) }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => ({ value: false }) }));
+const groupDamage = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/usePartyGroupActions", () => ({
+  usePartyGroupActions: () => ({ busy: { value: false }, damage: groupDamage, heal: vi.fn(), condition: vi.fn() }),
+}));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 
 const globalStubs = {
   RouterLink: true,
   PartyTrackerRow: true,
-  PartyXpAward: true,
+  PartyCompactRow: true,
+  PartyBar: true,
   CompanionCard: true,
   CompanionForm: true,
   PartyPacks: true,
@@ -209,5 +216,48 @@ describe("PartyTracker", () => {
     ];
     const w = mount(PartyTracker, { global: { stubs: globalStubs } });
     expect(rows(w).map((r) => (r.props("companions") as { id: string }[]).map((c) => c.id))).toEqual([["c1"], ["c2"]]);
+  });
+
+  // Bug: the compact layout still draws the full cards, so a session opens on two heroes a screen (#1437).
+  it("draws one compact row per hero, in table order, in the rows layout", () => {
+    mocks.partyData = [partyMember({ id: "b", sort_order: 1 }), partyMember({ id: "a", sort_order: 0 })];
+    const w = mount(PartyTracker, { props: { layout: "rows" }, global: { stubs: globalStubs } });
+    expect(w.findAllComponents({ name: "PartyCompactRow" }).map((r) => r.props("member").id)).toEqual(["a", "b"]);
+    expect(rows(w)).toHaveLength(0);
+  });
+
+  // Bug: the hero whose card asked for a companion is dropped on the way to the form (#1437).
+  it("opens the companion form for the hero whose card asked, and for nobody from the unassigned list", async () => {
+    mocks.partyData = [partyMember({ id: "m1", sort_order: 0 }), partyMember({ id: "m2", sort_order: 1 })];
+    const w = mount(PartyTracker, { global: { stubs: globalStubs } });
+    rows(w)[1]!.vm.$emit("open-companion-form", null, "m2");
+    await w.vm.$nextTick();
+    const form = () => w.findComponent({ name: "CompanionForm" });
+    expect(form().props("defaultOwnerId")).toBe("m2");
+    (w.vm as unknown as { openCompanionForm: (c: null) => void }).openCompanionForm(null);
+    await w.vm.$nextTick();
+    expect(form().props("defaultOwnerId")).toBeNull();
+  });
+
+  // Bug: a hero who left the roster stays picked and is damaged with the rest.
+  it("drops a picked hero who leaves the roster from the group action", async () => {
+    mocks.partyData = [partyMember({ id: "a", sort_order: 0 }), partyMember({ id: "b", sort_order: 1 })];
+    const roster = shallowRef(mocks.partyData);
+    mocks.roster = roster;
+    const w = mount(PartyTracker, { global: { stubs: globalStubs } });
+    await w.findAll("button").find((x) => x.text() === "Select")!.trigger("click");
+    rows(w)[0]!.vm.$emit("toggle-select");
+    rows(w)[1]!.vm.$emit("toggle-select");
+    roster.value = [roster.value[1]!];
+    await w.vm.$nextTick();
+    const bar = w.findComponent({ name: "GroupActionBar" });
+    bar.vm.$emit("damage", { amount: 4, savedIds: [] });
+    // Back again (revived, returned): not still picked.
+    roster.value = [partyMember({ id: "a", sort_order: 0 }), ...roster.value];
+    await w.vm.$nextTick();
+    bar.vm.$emit("damage", { amount: 4, savedIds: [] });
+    const picked = (call: number) => groupDamage.mock.calls[call]![0].map((m: PartyMember) => m.id);
+    expect([picked(0), picked(1)]).toEqual([["b"], ["b"]]);
+    mocks.roster = undefined;
   });
 });

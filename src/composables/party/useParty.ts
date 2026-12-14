@@ -1,4 +1,5 @@
 import { computed } from "vue";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
@@ -76,11 +77,14 @@ export function useParty(enabled?: () => boolean) {
   const campaign = useCampaignStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   const options = computed(() => partyListQuery(campaignId.value));
-  return useQuery({
+  const run = useTestRun();
+  const query = useQuery({
     queryKey: computed(() => options.value.queryKey),
     queryFn: () => options.value.queryFn(),
     enabled: () => !!campaignId.value && (enabled?.() ?? true),
   });
+  // A test run writes no sheet, so under its runner the sheets read as the fight has them.
+  return { ...query, data: computed(() => query.data.value && run.sheets(query.data.value)) };
 }
 
 export function useCreatePartyMember() {
@@ -96,9 +100,10 @@ export function useCreatePartyMember() {
 
 export function useUpdatePartyMember() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
-    mutationFn: ({ id, update }: { id: string; update: PartyMemberUpdate }) =>
-      updatePartyMember(id, update),
+    mutationFn: async ({ id, update }: { id: string; update: PartyMemberUpdate }) =>
+      run.active() ? undefined : updatePartyMember(id, update),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
   });
 }
@@ -110,6 +115,7 @@ export function useUpdatePartyMember() {
  */
 export function useSetSpellSlotUsed() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({
       partyMemberId,
@@ -122,6 +128,7 @@ export function useSetSpellSlotUsed() {
       level: number;
       used: number;
     }) => {
+      if (run.active()) return;
       const { data, error } = await supabase
         .rpc("set_spell_slot_used", { p_member_id: partyMemberId, p_pool: pool, p_level: level, p_used: used })
         .overrideTypes<SpellSlotEntry[], { merge: false }>();
@@ -129,6 +136,7 @@ export function useSetSpellSlotUsed() {
       return data;
     },
     onSuccess: (slots, { partyMemberId }) => {
+      if (slots === undefined) return;
       const put = (rows: unknown) =>
         Array.isArray(rows) ? rows.map((row: PartyMember) => (row.id === partyMemberId ? { ...row, spell_slots: slots } : row)) : rows;
       queryClient.setQueriesData({ queryKey: [QUERY_KEY] }, put);
@@ -156,6 +164,7 @@ function isResourceAnswer(value: Json | null): value is Json & ResourceAnswer {
  */
 export function useResource() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({
       partyMemberId,
@@ -176,6 +185,7 @@ export function useResource() {
       toggle?: string;
       on?: boolean;
     }) => {
+      if (run.active()) return;
       const { data, error } = await supabase
         .rpc("use_resource", {
           p_member_id: partyMemberId,
@@ -192,6 +202,7 @@ export function useResource() {
       return data;
     },
     onSuccess: (answer, { partyMemberId }) => {
+      if (answer === undefined) return;
       const put = (rows: unknown) =>
         Array.isArray(rows)
           ? rows.map((row: PartyMember) =>
@@ -208,6 +219,7 @@ export function useResource() {
 /** Atomic cast mutation: slot, Metamagic, and concentration commit together. */
 export function useCastCharacterSpell() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({
       partyMemberId,
@@ -230,6 +242,7 @@ export function useCastCharacterSpell() {
       characterSpellId?: string | null;
       parentCastId?: string | null;
     }) => {
+      if (run.active()) return;
       const { data, error } = await supabase.rpc("cast_character_spell_v4", {
         p_party_member_id: partyMemberId,
         p_slot_level: slotLevel,
@@ -254,8 +267,10 @@ export function useCastCharacterSpell() {
  */
 export function usePutSpellEffect() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({ casterId, spellId, targetId }: { casterId: string; spellId: string; targetId: string }) => {
+      if (run.active()) return;
       const { error } = await supabase.rpc("put_spell_effect", { p_caster_id: casterId, p_spell_id: spellId, p_target_id: targetId });
       if (error) throw error;
     },
@@ -266,8 +281,10 @@ export function usePutSpellEffect() {
 /** Ends what lasts on a character: its player, the player of whoever cast it, or the DM. */
 export function useEndActiveEffect() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({ memberId, effectId }: { memberId: string; effectId: string }) => {
+      if (run.active()) return;
       const { error } = await supabase.rpc("end_active_effect", { p_member_id: memberId, p_effect_id: effectId });
       if (error) throw error;
     },
@@ -297,12 +314,15 @@ export function useRestoreSorceryPoints() { return useSorcererRpc("restore_sorce
  */
 export function useTakeSpellcastingRest() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
-    mutationFn: async ({ partyMemberId, rest, hitDice = {} }: { partyMemberId: string; rest: "short" | "long"; hitDice?: Record<string, number> }) => {
+    mutationFn: async ({ partyMemberId, rest, hitDice = {}, onlyIfCalled = false }: { partyMemberId: string; rest: "short" | "long"; hitDice?: Record<string, number>; onlyIfCalled?: boolean }) => {
+      if (run.active()) return;
       const { data, error } = await supabase.rpc("take_spellcasting_rest", {
         p_party_member_id: partyMemberId,
         p_rest: rest,
         p_hit_dice: hitDice,
+        p_only_if_called: onlyIfCalled,
       });
       if (error) throw error;
       return data;
@@ -362,7 +382,7 @@ export function useDeletePartyMember() {
   });
 }
 
-const MY_CHARS_KEY = "my-characters";
+export const MY_CHARS_KEY = "my-characters";
 
 async function fetchMyCharacters(
   campaignId: string,

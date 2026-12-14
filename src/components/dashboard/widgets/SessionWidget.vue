@@ -6,7 +6,7 @@
       <div class="flex flex-col gap-1.5">
         <p class="text-eyebrow text-muted-foreground uppercase">Game Day</p>
         <template v-if="!editingDate">
-          <p class="text-heading-sm font-semibold text-foreground">{{ todayFormatted }}</p>
+          <p class="text-heading-sm font-semibold text-foreground">{{ todayFormatted ?? "No calendar chosen yet" }}</p>
           <p v-if="todayWeather" class="flex items-center gap-1.5 text-caption text-muted-foreground">
             <IconWeather class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {{ describeWeather(todayWeather.weather) }}
@@ -100,6 +100,7 @@ import { computed, reactive, ref } from "vue";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useSetCampaignToday, useSetCampaignLocation } from "@/composables/campaign/useCampaigns";
 import { useTodayWeather } from "@/composables/calendar/useTodayWeather";
+import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import { describeWeather } from "@/lib/calendar/weather";
 import { IconWeather } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
@@ -126,10 +127,8 @@ const adapter = computed(() =>
 );
 const calendarMonths = computed(() => adapter.value.months);
 
-const todayFormatted = computed(() => {
-  const monthName = calendarMonths.value[campaign.todayMonth - 1]?.name ?? "";
-  return `${campaign.todayDay} ${monthName}, ${campaign.todayYear} ${adapter.value.epochName}`;
-});
+// Null until the DM has chosen a calendar: the blank one's "Month 1" is not a date.
+const todayFormatted = computed(() => campaignDateLabel(adapter.value, campaign.todayYear, campaign.todayMonth, campaign.todayDay));
 
 const editingDate = ref(false);
 const dateForm = reactive({ year: campaign.todayYear, month: campaign.todayMonth, day: campaign.todayDay });

@@ -1,6 +1,7 @@
 // How fast a combatant is, as the fight asks it: the base its stat block, its sheet or its Wild Shape form gives, then
 // what the rule engine finds on it (`creatureSpeeds`). One answer for the browser's runner, the AI table and the fight
 // server. Pure and edge-importable (relative `.ts` imports only).
+import type { Companion } from "../../types/companion.types.ts";
 import type { RunCombatant } from "../../types/encounter.types.ts";
 import type { Monster } from "../../types/monster.types.ts";
 import type { NpcListRow } from "../../types/npc.types.ts";
@@ -17,6 +18,8 @@ export interface SpeedSources {
   monsters: readonly Pick<Monster, "id" | "stat_block">[];
   npcs: readonly Pick<NpcListRow, "id" | "stat_block">[];
   members: readonly SpeedMember[];
+  /** A screen that has not read the companions passes none, and a companion's speed is then unknown. */
+  companions?: readonly Pick<Companion, "id" | "stat_block">[];
 }
 
 /** The base a combatant starts from, or null when nothing on the board says. A wild-shaped character starts from the form's block, never its own sheet. */
@@ -29,7 +32,8 @@ function baseOf(c: RunCombatant, sources: SpeedSources): BaseSpeeds | null {
   }
   if (c.monster_id) return printedSpeeds(sources.monsters.find((m) => m.id === c.monster_id)?.stat_block?.speed);
   if (c.npc_id) return printedSpeeds(sources.npcs.find((n) => n.id === c.npc_id)?.stat_block?.speed);
-  return null;
+  if (c.companion_id) return printedSpeeds(sources.companions?.find((x) => x.id === c.companion_id)?.stat_block?.speed);
+  return c.stat_block ? printedSpeeds(c.stat_block.speed) : null;
 }
 
 /**

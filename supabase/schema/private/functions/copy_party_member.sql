@@ -18,7 +18,7 @@ begin
   insert into public.party_members
   select (jsonb_populate_record(null::public.party_members,
             to_jsonb(pm)
-            || jsonb_build_object('id', v_new_id, 'created_at', now(), 'updated_at', now())
+            || jsonb_build_object('id', v_new_id, 'created_at', now(), 'updated_at', now(), 'rest_called', null)
             || p_overrides)).*
     from public.party_members pm
    where pm.id = p_source_id;

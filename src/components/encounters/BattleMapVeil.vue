@@ -261,6 +261,12 @@ function stop(): void {
 function draw(): void {
   const ctx = canvasEl.value?.getContext("2d");
   if (!ctx) return;
+  // A map column squeezed shut (a phone's explore map) has nothing to paint, and drawImage throws on a canvas of no
+  // width: an uncaught throw from the mounted hook took the page's dialogs down with it (#1437).
+  if (hostW <= 0 || hostH <= 0) {
+    stop();
+    return;
+  }
   if (!animating()) {
     stop();
     paintStatic(ctx);

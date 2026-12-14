@@ -72,6 +72,10 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
       const m = toValue(member);
       return m ? d20GearOf(wornGearFor(m.id), { ready: isReady.value, shaped: activeWildshape.value !== null, burden: burdenFor(m, features.value === undefined ? [] : features.value) }) : {};
     },
+    surprised: () => {
+      const id = toValue(member)?.id;
+      return id !== undefined && liveState.value?.combatants_live.some((c) => c.party_member_id === id && c.initiative === null && c.surprised === true) === true;
+    },
     settled: async () => {
       await settled();
       await gearSettled(isReady);

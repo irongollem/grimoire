@@ -23,7 +23,8 @@ import type { D20Extras } from "@/rules/d20";
 import type { WeaponDiceRules } from "@/rules/features/resolve";
 import { applyDieRules } from "@/lib/dice/dieRules";
 import type { RolledFaces } from "@/lib/dice/diceRules";
-import { rollPromptArgs } from "@/rules/rollPrompt";
+import { rollPromptArgs, type RollPromptArgs } from "@/rules/rollPrompt";
+import { claimedExtras } from "@/aiTable/lib/tableRoll";
 import { sourceKey } from "@/systems/dnd5e/engine/compose";
 import type { RollOffer } from "@/lib/dice/diceRules";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -65,6 +66,8 @@ export interface ToHitAnswer {
   mode: RollMode;
   /** The ids of the offers the player ticked on the card (`toHitCard.offers`): they join the engine's one composition. */
   accepted?: readonly string[];
+  /** The effect ids of the DM's next-roll rulings the card won the claim of (`RollPick.won`). A ruling not named here is not part of this roll; absent means none. */
+  won?: readonly string[];
 }
 
 export type DamageAnswer = { faces: number[]; atTable: boolean } | { roll: true };
@@ -107,7 +110,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
    * defenses (from the loaded stat block), the live combatant and the one command an attack gives (hit points).
    * Left to the rules' defaults: cover (`coverFor` is absent, so none), and the save bonus (an attack rolls no save).
    */
-  function context(dice: (ask: DiceAsk) => ReturnType<ResolutionContext["dice"]>): ResolutionContext {
+  function context(dice: (ask: DiceAsk) => ReturnType<ResolutionContext["dice"]>, won: readonly string[] = []): ResolutionContext {
     const lookup: DefenseLookup = {
       monsters: store.availableMonsters,
       npcs: store.availableNpcs,
@@ -122,7 +125,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
       defensesFor: (c) => combatantDefenses(ctx, c, lookup),
       saveBonusFor: () => null,
       // The played character's features join its d20 rolls; nobody else in a solo fight has any.
-      creatureFor: (c) => (c.instance_id === options.attackerId() ? (options.extras() ?? {}) : {}),
+      creatureFor: (c) => (c.instance_id === options.attackerId() ? claimedExtras(options.extras() ?? {}, won) : {}),
       live: (c) => store.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
       ...flanking,
       // What a hit's damage limited to a kind of creature ("an extra 3d6 against dragons") is judged by: the monster row behind the creature.
@@ -240,13 +243,13 @@ export function useSoloAttack(options: SoloAttackOptions) {
     return { answer, attacker, bonus: facts.attack.bonus };
   }
 
-  const toHitCard = computed<{ bonus: number; modes: RollMode[]; reasons: string[]; offers: RollOffer[] } | null>(() => {
+  const toHitCard = computed<{ bonus: number; modes: RollMode[]; reasons: string[]; offers: RollOffer[]; oneShots: RollPromptArgs["oneShots"] } | null>(() => {
     const current = state.value;
     if (current.step !== "to_hit") return null;
     const asked = attackAnswer(current.row, current.targetId);
     if (!asked) return null;
     const args = rollPromptArgs(asked.answer, asked.attacker);
-    return { bonus: asked.bonus + asked.answer.bonus, modes: args.modes, reasons: args.reasons, offers: args.offers };
+    return { bonus: asked.bonus + asked.answer.bonus, modes: args.modes, reasons: args.reasons, offers: args.offers, oneShots: args.oneShots };
   });
 
   /** The engine's own offers the player ticked, mapped back from the card's ids. A tick for an offer that is no longer there is dropped. */
@@ -271,7 +274,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
       const ctx = context(async (ask) =>
         ask.counts[20] === undefined
           ? { result: rollWithRules(dnd5eDiceRules, ask.counts, ask.modifier, NORMAL_ROLL, rollDie), byPerson: false }
-          : { result: d20FromFaces(answer.faces, ask.mode ?? "normal", ask.modifier, ask.label), byPerson: answer.atTable });
+          : { result: d20FromFaces(answer.faces, ask.mode ?? "normal", ask.modifier, ask.label), byPerson: answer.atTable }, answer.won ?? []);
       const near = withinFiveFeet(attacker, target) ?? before.row.kind === "melee";
       const outcome = await rollToHit(ctx, { attacker, entry, target, withinFiveFeet: near, ...rangedFor(attacker, target, entry), dmMode: answer.mode, accepted: acceptedOffers(before.row, before.targetId, answer.accepted), silent: true });
       if (!outcome) throw new Error("The roll to hit came back empty");

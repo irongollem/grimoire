@@ -7,6 +7,7 @@
       </p>
       <p class="text-caption text-muted-foreground">Running for {{ elapsed }}</p>
     </RouterLink>
+    <AppButton :to="`/sessions/${session.id}`" variant="subtle" size="sm" label="Open" />
     <AppButton variant="outline" size="sm" label="End" :disabled="pending" @click="emit('end')" />
   </div>
 </template>

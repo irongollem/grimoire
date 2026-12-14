@@ -140,9 +140,11 @@ export function useStartNook() {
   }
 
   /** Paints an empty room from `subject`; shown at `place` when one is given. Null when the DM is out of credits. */
-  function startFromPainted(place: StartPlace | null, subject: string): Promise<string | null> {
+  async function startFromPainted(place: StartPlace | null, subject: string): Promise<string | null> {
+    // The gate may open the AI-use notice, so it runs before `guarded` raises `starting`.
+    if (starting.value) return null;
+    if (!(await requireCredits(paintCost.value))) return null;
     return guarded(async () => {
-      if (!requireCredits(paintCost.value)) return null;
       const url = await generateImage({
         ...(await captureImageGenerationContext()),
         purpose: "location",

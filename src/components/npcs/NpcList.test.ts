@@ -128,6 +128,8 @@ vi.mock("@/composables/useToast", () => ({
 // this file assert the props NpcList hands it and drive its `copied` /
 // `quota-exceeded` events (#885).
 vi.mock("@/components/common/overlays/CopyToCampaignDialog.vue", () => ({
+  // The list loads it on first use, and only a module shaped as one is unwrapped.
+  __esModule: true,
   default: defineComponent({
     name: "CopyToCampaignDialog",
     props: ["open", "table", "ids", "label"],
@@ -308,6 +310,7 @@ describe("NpcList — copy to campaign (#885)", () => {
 
     const copyBtn = wrapper.findAll("button").find((b) => b.text() === "Copy to campaign…");
     await copyBtn!.trigger("click");
+    await vi.dynamicImportSettled();
 
     const dialog = wrapper.findComponent({ name: "CopyToCampaignDialog" });
     expect(dialog.props("open")).toBe(true);
@@ -324,6 +327,7 @@ describe("NpcList — copy to campaign (#885)", () => {
     await selectAllBtn!.trigger("click");
     const copyBtn = wrapper.findAll("button").find((b) => b.text() === "Copy to campaign…");
     await copyBtn!.trigger("click");
+    await vi.dynamicImportSettled();
 
     const dialog = wrapper.findComponent({ name: "CopyToCampaignDialog" });
     await dialog.vm.$emit("copied", { copied: 3, linked: 0, targetName: "Neverwinter" });
@@ -340,6 +344,7 @@ describe("NpcList — copy to campaign (#885)", () => {
     await selectAllBtn!.trigger("click");
     const copyBtn = wrapper.findAll("button").find((b) => b.text() === "Copy to campaign…");
     await copyBtn!.trigger("click");
+    await vi.dynamicImportSettled();
 
     const dialog = wrapper.findComponent({ name: "CopyToCampaignDialog" });
     await dialog.vm.$emit("quota-exceeded");

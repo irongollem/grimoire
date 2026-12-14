@@ -151,6 +151,8 @@ function assertCampaign(campaignId: string) {
 async function submit() {
   if (!ready.value || busy.value) return;
   const campaignId = props.campaignId;
+  // The gate may open the AI-use notice, so it runs before `busy` shows the form as working.
+  if (props.mode === "ai" && !pending.value && !(await requireCredits(textCost.value))) return;
   busy.value = true;
   emit("busy", true);
   error.value = null;
@@ -161,7 +163,6 @@ async function submit() {
       throw new Error("Enter valid damage dice, such as 1d8.");
     }
     if (props.mode === "ai" && !pending.value) {
-      if (!requireCredits(textCost.value)) return;
       const result = await generate(concept.value.trim(), { generateImage: generateImage.value });
       if (!result) throw new Error(generatorError.value ?? "Item generation could not start. Try again.");
       pending.value = generatedItemPayload(result, campaignId);

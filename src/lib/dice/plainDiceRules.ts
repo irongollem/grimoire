@@ -35,4 +35,5 @@ export const plainDiceRules: DiceRules = {
   },
   combine: () => NORMAL_ROLL,
   tagLabel: (label) => label,
+  explain: () => "",
 };

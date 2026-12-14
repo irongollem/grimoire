@@ -21,7 +21,7 @@
         <PortraitOnRequest :src="shown.mundane_image_url" :alt="`${shown.name}, unidentified`" label="Mundane" />
       </SheetFactLine>
     </template>
-    <div class="grid grid-cols-1 gap-6" :class="{ 'lg:grid-cols-[18.75rem_1fr]': !lowArt }">
+    <div class="grid grid-cols-1 gap-6" :class="{ 'lg:grid-cols-[18.75rem_1fr]': !lowArt && !reader }">
       <!-- Left: image(s) -->
       <div v-if="!lowArt" class="flex flex-col gap-3">
         <!-- Tabbed art (identified / mundane) when both exist; otherwise single image -->
@@ -37,7 +37,7 @@
               @click="sheetArtTab = tab"
             >{{ tab }}</button>
           </div>
-          <div class="w-full rounded-lg overflow-hidden" style="aspect-ratio: 2/3; max-height: 75vh">
+          <div class="rounded-lg overflow-hidden" :class="pictureWidth" style="aspect-ratio: 2/3; max-height: 75vh">
             <FocalImage
               record
               :src="sheetArtTab === 'identified' ? shown.image_url : shown.mundane_image_url"
@@ -51,7 +51,8 @@
         </template>
         <div
           v-else
-          class="w-full rounded-lg overflow-hidden"
+          class="rounded-lg overflow-hidden"
+          :class="pictureWidth"
           style="aspect-ratio: 2/3; max-height: 75vh"
         >
           <FocalImage
@@ -222,9 +223,10 @@
         <ItemDocumentSection
           :item="documentItem"
           :campaign-id="activeCampaignId"
-          :can-write-entries="canWriteEntries"
+          :can-write-entries="!reader && canWriteEntries"
           :author-party-member-id="authorPartyMemberId"
           :can-moderate="!playerView"
+          :read-only="reader"
         />
 
         <!-- Curse (DM always sees it; players never see it from this template view) -->
@@ -256,17 +258,17 @@
     </div>
 
     <!-- The clues the canon placed in this item: a letter, a locket (#1258 item 30). DM only; a library item has no row. -->
-    <CanonHere v-if="!playerView && isUuid(entryId)" kind="item" :id="entryId" />
+    <CanonHere v-if="!reader && !playerView && isUuid(entryId)" kind="item" :id="entryId" />
 
     <!-- Who carries it, who seeks it, whose relic it is (DM only; #1084). A library item has no row to tie to. -->
     <ConnectionsSection
-      v-if="!playerView && isUuid(entryId)"
+      v-if="!reader && !playerView && isUuid(entryId)"
       :subject="{ kind: 'item', id: entryId }"
       :subject-name="shown.name"
     />
 
     <!-- Contained in loot tables (DM only) -->
-    <div v-if="!playerView && containedIn.length" class="flex flex-col gap-2">
+    <div v-if="!reader && !playerView && containedIn.length" class="flex flex-col gap-2">
       <h3 class="text-label-lg font-bold text-muted-foreground uppercase">
         Contained In
       </h3>
@@ -328,7 +330,11 @@ const props = defineProps<{
   item: Item;
   playerView?: boolean;
   priceOverride?: string | null;
+  /** Reading only, in a narrow panel (the Look up tab, #1437): one column, nothing to write, tie or follow. */
+  reader?: boolean;
 }>();
+
+const pictureWidth = computed(() => (props.reader ? "mx-auto w-40" : "w-full"));
 
 // An entry with bases can be previewed on one of them (#1359). A held item (its id is `entry@base`) is already composed: it shows as
 // it is, and everything that is about the entry (canon clues, connections, loot tables) asks for the entry's id.

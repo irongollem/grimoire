@@ -63,6 +63,11 @@ export const CALENDAR_REGISTRY: Record<string, CalendarAdapter> = Object.fromEnt
  *  Deliberately not in CALENDAR_REGISTRY (that list is what a DM can pick and what the DB mirrors). */
 const BLANK_CALENDAR: CalendarAdapter = calendarDefToAdapter("blank", createDefaultCustomCalendarDef());
 
+/** Whether `adapter` is the blank calendar, i.e. the campaign has not chosen one. */
+export function isBlankCalendar(adapter: Pick<CalendarAdapter, "id">): boolean {
+  return adapter.id === BLANK_CALENDAR.id;
+}
+
 /** Get a CalendarAdapter by ID. A missing, null or unknown id (or 'custom' without a
  *  definition) is the blank calendar, never a built-in setting's.
  *  Pass a `customDef` to resolve id === 'custom' to a runtime adapter built from that JSON. */

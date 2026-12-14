@@ -14,33 +14,29 @@ begin
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
     raise exception 'get_session_rsvp_invite can only be called by service_role';
   end if;
-
   if p_token is null then
     return null;
   end if;
-
   select c.name as campaign_name,
-         sp.title, sp.proposed_date, sp.proposed_time, sp.status,
+         s.title, s.scheduled_on, s.scheduled_time,
+         (s.started_at is not null or s.played_on is not null) as played,
          sa.available
-  into v_row
-  from public.session_proposal_invites spi
-  join public.session_proposals sp on sp.id = spi.session_proposal_id
-  join public.campaigns c on c.id = spi.campaign_id
-  left join public.session_availability sa
-    on sa.session_proposal_id = spi.session_proposal_id and sa.user_id = spi.user_id
-  where spi.token = p_token;
-
+    into v_row
+    from public.session_rsvp_invites sri
+    join public.campaign_sessions s on s.id = sri.session_id
+    join public.campaigns c on c.id = sri.campaign_id
+    left join public.session_availability sa
+      on sa.session_id = sri.session_id and sa.user_id = sri.user_id
+   where sri.token = p_token;
   if not found then
     return null;
   end if;
-
   return jsonb_build_object(
     'campaign_name', v_row.campaign_name,
     'title', v_row.title,
-    'proposed_date', v_row.proposed_date,
-    'proposed_time', v_row.proposed_time,
-    'status', v_row.status,
-    'is_past', v_row.proposed_date < current_date,
+    'scheduled_on', v_row.scheduled_on,
+    'scheduled_time', v_row.scheduled_time,
+    'is_past', coalesce(v_row.played or v_row.scheduled_on < current_date, false),
     'available', v_row.available
   );
 end;

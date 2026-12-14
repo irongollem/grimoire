@@ -24,7 +24,7 @@ The sidebar, always visible on a wide pointer-driven window, has, top to bottom:
 1. **Grimoire** logo (click to go to the Dashboard) and the dice roller.
 2. The **session rail** (DM only): shows and controls the campaign session.
 3. The **campaign switcher**: see below.
-4. **Global search**, with the Familiar button beside it: see below and [Ask your Familiar](#ask-your-familiar).
+4. **Look up…**, with the Familiar button beside it: see below and [Ask your Familiar](#ask-your-familiar).
 5. The three nav groups (Campaign / Compendium / Publish): see [Welcome to Grimoire](#welcome-to-grimoire).
 6. Your account menu, at the bottom: click your name to open it.
 
@@ -42,9 +42,20 @@ Click the campaign name at the top of the sidebar to open the switcher. It lists
 
 A green dot next to the campaign name shows how many other members are currently online in it.
 
-## Searching the campaign
+## Looking things up
 
-Click the search box (or press **⌘K** / **Ctrl+K** from anywhere, it works even while you're typing in another field) to jump straight to an NPC, a Bestiary entry, a Note, a Spell, an Item, a Location, a Quest, a Faction or a Canon entry by name. Type at least two characters; results are grouped by type, and you can move between them with the arrow keys and open one with Enter.
+Press **⌘K** / **Ctrl+K** from anywhere (it works while you're typing in another field), or click **Look up…** in the sidebar (the search icon on a phone or tablet). **Look up** opens as a tab of the panel on the right, beside the Familiar and Chat; on a phone it is a full-screen sheet. The page you were on keeps running beside it, so a fight is never left.
+
+Type at least two characters. You get:
+
+- **Rules**: spells, monsters, items and conditions.
+- **In this campaign**: your NPCs, notes, locations, quests, factions and the rest.
+- **Pages** and **Actions** (DM only for actions): "tokens" finds The Mint, and "new npc", "start session" or "roll initiative" do the thing.
+- **Ask the Familiar**, always the last row, which switches to the Familiar and takes your words with it (only where AI is available).
+
+Move with the arrow keys and pick with Enter; **⌘Enter** / **Ctrl+Enter** asks the Familiar. A spell, monster, NPC, item or condition is read right there, with **Open page** if you want the full page. **Back** returns to your results.
+
+In a fight, the underlined names (a creature, a hero's spell) open in Look up, and the condition editor shows the condition's rule.
 
 ## Keyboard shortcuts
 
@@ -54,7 +65,7 @@ These shortcuts work from anywhere in the app:
 
 | Shortcut | Does |
 | --- | --- |
-| **⌘K** / **Ctrl+K** | Focus the search box (see above). |
+| **⌘K** / **Ctrl+K** | Open Look up (see above). |
 | **⌘⇧K** / **Ctrl+Shift+K** | Open the sound palette to fire a sound or scene from wherever you are, without leaving the screen you're on. |
 | **⌘J** / **Ctrl+J** | Open the Familiar, the assistant that answers questions about your campaign, the rules and Grimoire itself. |
 | **?** | Open the keyboard shortcuts cheat sheet. |

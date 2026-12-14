@@ -2,8 +2,11 @@
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import type { NpcSpeechFace } from "@/lib/chat/npcSpeech";
-import { useStorage } from "@vueuse/core";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
+import { useAuthStore } from "@/stores/auth";
+
+/** The lens's storage key; each account's lens lives under `<key>:<user id>`. */
+const USER_MODE_KEY = "grimoire:user-mode";
 
 /** A stored lens, or "" (never chosen) for anything the app does not write. */
 export function readUserMode(raw: string): "dm" | "player" | "" {
@@ -71,19 +74,49 @@ export const useAppUiStore = defineStore("ui:app", () => {
   // `campaign_members.role` stays the per-campaign truth that RLS and the
   // router's capability checks (playingAs, ?memberId=) key off; this only
   // decides which home the user lands on and which of their campaigns are in
-  // view. Empty string = never chosen → the /welcome first-run modal. For
-  // accounts that predate the mode, the router guard infers it once from the
-  // loaded membership's role. Switch via useModeSwitch(), never by writing
-  // this ref directly — the switch also swaps the per-mode active campaign.
+  // view. Empty string = never chosen: the router guard takes it from the
+  // account's memberships (`lensFromMemberships`), and an account in no
+  // campaign gets the /welcome first-run choice. Switch via useModeSwitch(),
+  // never by writing this directly — the switch also swaps the per-mode
+  // active campaign.
+  //
+  // Kept per account, not per device (#1437 y1). It was one key for the whole
+  // browser, so whoever used it last chose the lens for the next account: a
+  // player signing in after their DM landed on the DM dashboard. Signed out,
+  // nothing is read or written.
   //
   // Read through a guard: anything stored that is not a mode reads as "never
   // chosen". The lens fence (#847) acts only on a known mode, so a value the
   // app never writes (a quoted `"dm"` left by hand-edited storage was seen
   // locally) would otherwise switch the fence off while the shell still
-  // rendered the DM side. Unknown falls back to the inference above instead.
-  const userMode = useStorage<"dm" | "player" | "">("grimoire:user-mode", "", safeLocalStorage(), {
-    serializer: { read: readUserMode, write: (mode) => mode },
+  // rendered the DM side. Unknown is read from the memberships instead.
+  //
+  // The watch runs synchronously: between a sign-in and the next tick the key would
+  // name the new account while the value was still the last one's, and the router
+  // guard, which runs in that gap, would route the new account by the old lens.
+  const auth = useAuthStore();
+  const userModeKey = computed(() => (auth.user ? `${USER_MODE_KEY}:${auth.user.id}` : null));
+  const storedUserMode = ref<"dm" | "player" | "">("");
+  watch(
+    userModeKey,
+    (key) => {
+      storedUserMode.value = key ? readUserMode(safeLocalStorage().getItem(key) ?? "") : "";
+    },
+    { immediate: true, flush: "sync" },
+  );
+  const userMode = computed<"dm" | "player" | "">({
+    get: () => storedUserMode.value,
+    set: (mode) => {
+      storedUserMode.value = mode;
+      const key = userModeKey.value;
+      if (!key) return;
+      if (mode) safeLocalStorage().setItem(key, mode);
+      else safeLocalStorage().removeItem(key);
+    },
   });
+  // The device-wide key this replaced. Its value belongs to whichever account
+  // last used the browser, so it is dropped, never carried over.
+  safeLocalStorage().removeItem(USER_MODE_KEY);
 
   // Whether the campaign's session is live (#758). A *mirror* of
   // "a session in `campaign_sessions` is open" (#985), owned by `useCampaignSession()` and

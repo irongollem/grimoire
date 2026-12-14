@@ -181,13 +181,14 @@ export function canonStore(input: {
     },
 
     async previously(campaignId, runningSessionId) {
-      const [sessions, notes] = await Promise.all([
-        supabase.from("campaign_sessions").select("id, number, started_at, played_on, created_at").eq("campaign_id", campaignId),
-        supabase.from("notes").select("session_id, content, created_at").eq("campaign_id", campaignId).not("session_id", "is", null),
-      ]);
+      // Held sittings only: a planned evening has no chronicle and is not "the last sitting".
+      const sessions = await supabase.from("campaign_sessions").select("id, number, started_at, played_on, created_at, recap_note_id").eq("campaign_id", campaignId).or("started_at.not.is.null,played_on.not.is.null");
       if (sessions.error) throw sessions.error;
-      if (notes.error) throw notes.error;
       const over = ((sessions.data ?? []) as SittingRow[]).filter((s) => s.id !== runningSessionId);
+      const recapIds = over.flatMap((s) => (s.recap_note_id ? [s.recap_note_id] : []));
+      if (recapIds.length === 0) return "";
+      const notes = await supabase.from("notes").select("id, content").eq("campaign_id", campaignId).in("id", recapIds);
+      if (notes.error) throw notes.error;
       const chronicle = latestChronicle(over, (notes.data ?? []) as ChronicleRow[]);
       return chronicle === null ? "" : chronicleExcerpt(chronicle.content);
     },

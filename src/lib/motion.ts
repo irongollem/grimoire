@@ -497,3 +497,37 @@ export function playBlockResize(el: HTMLElement, from: number, done: () => void 
     done();
   });
 }
+
+/** A token crosses 64 px in 140 ms, within a floor and a ceiling so one square and a whole map both read. */
+const TRAVEL_MS_PER_64_PX = 140;
+const TRAVEL_MIN_MS = 260;
+const TRAVEL_MAX_MS = 900;
+
+/** How long a token takes to travel `distancePx`: "distance wants duration", as arithmetic. */
+export function travelMs(distancePx: number): number {
+  const ms = (Math.abs(distancePx) / 64) * TRAVEL_MS_PER_64_PX;
+  return Math.round(Math.min(TRAVEL_MAX_MS, Math.max(TRAVEL_MIN_MS, ms)));
+}
+
+/**
+ * Slides an element that has already been placed at its destination along `points`: pixel offsets from that
+ * resting position (so `{x: -64, y: 0}` starts one cell to the left), ending at rest. Presentation only; the
+ * element's real position never changes.
+ *
+ * Resolves when the slide settles, a cancelled one included, and at once where nothing can animate (reduced
+ * motion, or the test DOM, which has no Web Animations), so a caller can chain "then the dice roll" on it
+ * without a second code path.
+ */
+export function travel(
+  el: HTMLElement,
+  points: readonly { x: number; y: number }[],
+  ms: number,
+): Promise<void> {
+  if (points.length === 0 || !canAnimate(el)) return Promise.resolve();
+  const frames: Keyframe[] = points.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)` }));
+  const last = points[points.length - 1];
+  if (last.x !== 0 || last.y !== 0) frames.push({ transform: "translate(0px, 0px)" });
+  return new Promise((resolve) => {
+    whenSettled(el.animate(frames, { duration: ms, easing: "ease-in-out" }), resolve);
+  });
+}

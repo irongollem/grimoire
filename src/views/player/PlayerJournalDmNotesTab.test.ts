@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 import { mount } from "@vue/test-utils";
+
+vi.mock("@/composables/sessions/usePlayerSessions", () => ({
+  usePlayerSessions: () => ({ data: ref([{ id: "s1", number: 7, title: "The Guild" }]) }),
+}));
+
 import PlayerJournalDmNotesTab from "./PlayerJournalDmNotesTab.vue";
 import type { Note } from "@/types/notes.types";
 
@@ -11,21 +17,19 @@ const mountTab = (dmNotes: Note[]) =>
     global: {
       stubs: {
         VirtualGrid: { props: ["items"], template: "<div><slot v-for='item in items' :item='item' /></div>" },
-        JournalCard: { props: ["title"], template: "<article data-testid='card'>{{ title }}</article>" },
+        JournalCard: { props: ["title", "categoryLabel"], template: "<article data-testid='card'>{{ categoryLabel }}: {{ title }}</article>" },
       },
     },
   });
 
 describe("PlayerJournalDmNotesTab", () => {
-  // Bug caught: a shared session note listed here as well as in The World's Chronicle.
-  it("lists a plain shared note and leaves out one linked to a session", () => {
+  // Bug caught: a handout shared during a session losing which evening it came from, now that it is listed here.
+  it("tags a note written during a session with that session, and a plain one as a note", () => {
     const w = mountTab([note("plain", null), note("sess", "s1")]);
-    const cards = w.findAll("[data-testid=card]").map((c) => c.text());
-    expect(cards).toEqual(["Title plain"]);
+    expect(w.findAll("[data-testid=card]").map((c) => c.text())).toEqual(["Note: Title plain", "Session 7: Title sess"]);
   });
 
-  // Bug caught: the empty state missing when only session notes were shared.
-  it("shows the empty words when only session notes were shared", () => {
-    expect(mountTab([note("sess", "s1")]).text()).toContain("No notes shared by your DM yet.");
+  it("shows the empty words when there is nothing to list", () => {
+    expect(mountTab([]).text()).toContain("No notes shared by your DM yet.");
   });
 });

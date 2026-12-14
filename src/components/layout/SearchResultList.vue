@@ -3,6 +3,7 @@
     <template v-if="groups.length > 0">
       <template v-for="(group, g) in groups" :key="group.type">
         <div
+          v-if="!kindLabels"
           class="border-b border-border/50 bg-secondary/30 py-1.5 text-eyebrow uppercase text-muted-foreground/60"
           :class="padding"
         >
@@ -51,6 +52,7 @@
                 <span class="sr-only">Found by meaning: </span>{{ reason(item) }}
               </span>
             </span>
+            <span v-if="kindLabels" class="shrink-0 text-caption text-muted-foreground">{{ kindLabel(kindOf(item, group.type)) }}</span>
           </component>
           <SearchDrillIn
             v-if="isDrillInKind(kindOf(item, group.type))"
@@ -80,8 +82,8 @@
 
 <script setup lang="ts">
 /**
- * The result rows of the campaign search, shared by the ⌘K dropdown, the phone
- * overlay and the Jump to… card (#1031). They each hand-rendered this list and
+ * The result rows of the campaign search, shared by Look up (#1437), the pickers
+ * and the Jump to… card (#1031). Surfaces once hand-rendered this list and
  * drifted; now a surface keeps its frame, input and its loading, empty and
  * error states, and this owns everything from the first group header down.
  *
@@ -103,6 +105,8 @@ import SearchDrillIn from "@/components/layout/SearchDrillIn.vue";
 import SearchProUpsellRow from "@/components/layout/SearchProUpsellRow.vue";
 import { isDrillInKind, type DrillInKind } from "@/composables/connections/useConnectionDrillIn";
 import type { SearchGroup, SearchHit, SearchThumbnails } from "@/composables/useGlobalSearch";
+import { LOOKUP_KIND_LABELS } from "@/lib/search/lookupSubject";
+import type { SearchKind } from "@/lib/search/searchRoute";
 
 const {
   groups,
@@ -115,13 +119,16 @@ const {
   focusedIndex = -1,
   selectable = false,
   exclude = null,
+  kindLabels = false,
 } = defineProps<{
   groups: SearchGroup[];
   thumbnails: SearchThumbnails;
   isSemanticPending?: boolean;
   failedMessage?: string | null;
   showProUpsell?: boolean;
-  /** `touch` is the phone overlay: rows at least 2.75rem tall. */
+  /** No group headings; each row names its kind at the right (Look up, which has its own headings). */
+  kindLabels?: boolean;
+  /** `touch` is the phone sheet: rows at least 2.75rem tall. */
   density?: "compact" | "touch";
   /** Horizontal padding, 0.75rem or 1rem, matching the host's frame. */
   inset?: "sm" | "md";
@@ -143,7 +150,7 @@ const emit = defineEmits<{
 
 const padding = computed(() => (inset === "md" ? "px-4" : "px-3"));
 
-/** Flat index of each group's first row: the numbering ↑/↓/Enter walk in `GlobalSearch`. */
+/** Flat index of each group's first row: the numbering ↑/↓/Enter walk in Look up. */
 const offsets = computed(() => {
   let total = 0;
   return groups.map((group) => {
@@ -156,6 +163,10 @@ const offsets = computed(() => {
 /** What a row stands for: its own kind (a tie's far end), else its group's. */
 function kindOf(item: SearchHit, groupType: string): string {
   return item.kind ?? groupType;
+}
+
+function kindLabel(kind: string): string {
+  return LOOKUP_KIND_LABELS[kind as SearchKind];
 }
 
 function hasThumbnail(kind: string): boolean {

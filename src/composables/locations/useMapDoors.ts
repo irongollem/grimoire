@@ -1,3 +1,4 @@
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
@@ -24,6 +25,7 @@ function isDoorStates(value: Json): value is MapLiveDoorState[] {
  */
 export function useMapDoors(campaignId: MaybeRefOrGetter<string | null>, placeId: MaybeRefOrGetter<string | null>) {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   const key = computed(() => ["map-doors", toValue(campaignId), toValue(placeId)] as const);
 
   const query = useQuery({
@@ -59,6 +61,7 @@ export function useMapDoors(campaignId: MaybeRefOrGetter<string | null>, placeId
     if (!cid || !pid) throw new Error("Cannot change a door without a campaign and a place");
     const cacheKey = ["map-doors", cid, pid] as const;
     queryClient.setQueryData<MapLiveDoorState[]>(cacheKey, (doors) => [...(doors ?? []).filter((d) => d.id !== id), { id, open }]);
+    if (run.active()) return;
     const { data, error } = await supabase.rpc("set_map_door", { p_campaign_id: cid, p_location_id: pid, p_door_id: id, p_open: open });
     if (error) {
       // What this screen showed early was never saved: read the row again rather than keep showing it.

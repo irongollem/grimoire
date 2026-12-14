@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+
+// The AI-use notice is not what these tests are about: the DM has acknowledged it.
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => true }) }));
 import { ref } from "vue";
 import { WALK_SKIPPABLE, type WalkStepId, type WalkStopRef } from "@/lib/canon/canonWalk";
 import { PITCH, fakeWalkPorts } from "@/test/askWalkPorts";
@@ -162,6 +165,18 @@ describe("the walk: Enhance with AI", () => {
     await s.walk.enhance(s.lastBlock().id);
     expect(s.draft).not.toHaveBeenCalled();
     expect(s.lastBlock().error).toMatch(/Another generation/);
+  });
+
+  // Bug caught: the helper drafting (and spending) after the DM chose "Not now" on the AI-use notice, or the block
+  // showing "drafting" and an error for a choice that is not a failure.
+  it("drafts nothing and leaves the block alone when the AI-use notice is declined", async () => {
+    const s = await openBlock();
+    const before = s.lastBlock().phase;
+    s.state.notice = false;
+    await s.walk.enhance(s.lastBlock().id);
+    expect(s.draft).not.toHaveBeenCalled();
+    expect(s.lastBlock().phase).toBe(before);
+    expect(s.lastBlock().error).toBeUndefined();
   });
 
   // Bug caught: a draft before the pitch, written cold.

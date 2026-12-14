@@ -535,7 +535,7 @@ serve(serveUser(async ({ user, req, report }) => {
           ),
           readRows<{ id: string; name: string; status: string; loose_end_left_at: string | null }>(admin.from("canon_arcs").select("id, name, status, loose_end_left_at").eq("campaign_id", campaign.id)),
           readRows<{ status: string; arc_id: string | null }>(admin.from("quests").select("status, arc_id").eq("campaign_id", campaign.id)),
-          readRows<{ created_at: string }>(admin.from("campaign_sessions").select("created_at").eq("campaign_id", campaign.id)),
+          readRows<{ created_at: string }>(admin.from("campaign_sessions").select("created_at").eq("campaign_id", campaign.id).or("started_at.not.is.null,played_on.not.is.null")),
         ]);
         const loose = looseEndFindings({ entries, clues, steps, entryQuests, links, arcs, quests, sessions });
         const listed = entries.slice(0, MAX_READ_ENTRIES);

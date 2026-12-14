@@ -170,6 +170,8 @@ export function memberD20Extras(
   granted: readonly GrantedFeature[] | undefined,
   form: Pick<AbilityScores, "str" | "dex" | "con"> | null,
   gear: { worn: readonly WornGear[]; ready: boolean; /** How burdened the character is under the Encumbrance rule (`useCarryBurden`); absent: the rule is off or the pack could not be weighed. */ burden?: BurdenLevel | undefined },
+  /** `nextRoll`: the extras are for a roll the character makes now, so a DM's ruling for its next roll counts (#1437 t11). Left off, they are for a number that is shown or a fight resolved by the server, which a ruling must not touch. */
+  options: { nextRoll?: boolean } = {},
 ): D20Extras {
   const features = granted === undefined ? [] : engineFeaturesOf(granted);
   const levelsSpent = levelsSpentOf(member);
@@ -186,6 +188,6 @@ export function memberD20Extras(
     ...gearOf,
     ...(conHp.length === 0 ? {} : { items: [...(gearOf.items ?? []), ...conHp] }),
     // A custom rule is on the person, not on what they wear, so a Wild Shape form keeps it.
-    ...ruleExtrasOf(member.rule_effects),
+    ...ruleExtrasOf(member.rule_effects, options.nextRoll === true ? { nextRoll: true } : {}),
   };
 }

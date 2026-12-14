@@ -1,6 +1,6 @@
 <template>
   <span
-    class="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-secondary text-label font-bold text-muted-foreground"
+    class="relative inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-secondary text-label font-bold text-muted-foreground"
     :class="sizeClass"
     :style="{ borderColor: ringColor }"
     aria-hidden="true"
@@ -14,6 +14,7 @@
 import { computed } from "vue";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { DEFAULT_FACTIONS, type FactionColor, type RunCombatant } from "@/types/encounter.types";
+import { DEFAULT_TOKEN_RING_COLOR } from "@/lib/tokenRenderer";
 
 /** A round portrait ringed in its faction's colour, the way the token wears it on the map. */
 const { combatant, factions, size = "md" } = defineProps<{
@@ -26,7 +27,7 @@ const { shownArt } = useHideAiArt();
 
 const ringColor = computed(() => {
   const list = factions.length ? factions : DEFAULT_FACTIONS;
-  return list.find((f) => f.id === combatant.faction_id)?.color ?? "#3b82f6";
+  return list.find((f) => f.id === combatant.faction_id)?.color ?? DEFAULT_TOKEN_RING_COLOR;
 });
 const sizeClass = computed(() => (size === "sm" ? "size-8" : "size-9"));
 </script>

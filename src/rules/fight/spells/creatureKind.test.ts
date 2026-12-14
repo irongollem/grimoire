@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
 import { creatureKindOf, kindAllowed, kindLimitOf, kindPhrase } from "./creatureKind.ts";
 import { holdPerson, holdPersonEffect } from "./spellTestKit.ts";
+import { madeUpStatBlock, typicalForCr } from "../madeUpCreature.ts";
 
 const who = (over: Partial<RunCombatant>): RunCombatant => ({
   instance_id: "c", type: "monster", name: "C", faction_id: "m", initiative: null, hp: 10, max_hp: 10, ac: "12", conditions: [], curses: [],
@@ -23,6 +24,11 @@ describe("creatureKindOf", () => {
   // Bug caught: a player character is "not known", so Hold Person is left to the table against every PC.
   it("takes a player character for a humanoid", () => {
     expect(creatureKindOf(who({ type: "player", party_member_id: "pm" }), SOURCES)).toBe("humanoid");
+  });
+
+  // Bug caught: Hold Person refuses a creature the DM made up, which has no monster row (#1437).
+  it("takes a made-up creature for a humanoid", () => {
+    expect(creatureKindOf(who({ stat_block: madeUpStatBlock({ name: "Thug", ...typicalForCr("1") }) }), SOURCES)).toBe("humanoid");
   });
 
   // Bug caught: a kind guessed from an NPC's free-text race (an "elf" is not a creature kind of the rules).

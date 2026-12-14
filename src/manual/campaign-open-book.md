@@ -40,7 +40,7 @@ Past releases are listed on the right under **Releases**: the live one is marked
 A book never runs ahead of your table. An entry can go in only when every character in the party can read it, and the party is not empty. Anything the whole party cannot see yet is left out, however you tick.
 
 - **Everything the whole party can see** is on by default, so new reveals join the next release by themselves. Switch it off to choose entry by entry.
-- The chapters are **The Atlas**, **Folk**, **Factions and Houses**, **The Pantheon**, **Lore and Legend** and **The Chronicle** (your session reports), plus an index of names. Each chapter has a tick box; the list shows how many entries each holds.
+- The chapters are **The Atlas**, **Folk**, **Factions and Houses**, **The Pantheon**, **Lore and Legend** and **The Chronicle** (your session recaps), plus an index of names. Each chapter has a tick box; the list shows how many entries each holds.
 - **Choose entries…** opens a picker where you take single entries in or out.
 
 ### The eye on a record

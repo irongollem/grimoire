@@ -3,11 +3,11 @@ title: "Encounter Map: Battle Map & Fog of War"
 section: Encounters & Bestiary
 section_order: 5
 order: 5
-summary: The map on the Play screen: tokens and their sizes, moving by the book, the turn card, fog of war, and how it borrows a site's own Atlas plan.
-keywords: measure, area of effect, ping, draw, damage all, encounter, map, battle map, play, fog of war, fog, brush, reveal, hide, token, size, move, movement, turn card, room, site, cartographer, difficult terrain, legend
+summary: The map on the Play screen: tokens and their sizes, moving by the book, the card's This turn section, fog of war, and how it borrows a site's own Atlas plan.
+keywords: measure, area of effect, ping, draw, group bar, encounter, map, battle map, play, fog of war, fog, brush, reveal, hide, token, size, move, movement, this turn, card, room, site, cartographer, difficult terrain, legend
 ---
 
-The map is part of the Play screen, the one screen that runs a fight. From tablet width up it is full screen: the initiative list (and any unplaced combatants) on the left, the map in the middle with its toolbelt along the bottom, and the turn card or a character sheet on the right. Open it from an encounter with **Run Encounter** (`/encounters/:id/run`). **Table screen** (always available) opens the map's one Table screen in the players' eyes on a second monitor (`/locations/:id/table`); it follows the party while you explore and shows the fight while one is live. On a phone the runner has a **List | Map** switch instead.
+The map is part of the Play screen, the one screen that runs a fight. It fills the whole window at every width: from a wide window the initiative list (and any unplaced combatants) is on the left, the map in the middle with its toolbelt along the bottom, and one card on the right for the creature whose turn it is or whoever you have picked. On a portrait tablet the card slides in over the map's right edge when you pick someone, so the map keeps its width. Open it from an encounter with **Start fight**, or **Resume** while it is under way (`/encounters/:id/run`). **Table screen** (always available) opens the map's one Table screen in the players' eyes on a second monitor (`/locations/:id/table`); it follows the party while you explore and shows the fight while one is live. On a phone a **List | Map** switch picks the pane, the card fills the screen when you open it, and **Next turn** is in a bar at the foot.
 
 ## Key ideas
 
@@ -25,13 +25,13 @@ The Play screen draws a map only once Grimoire can resolve one, and it works out
 
 1. **The location has its own calibrated map.** Nothing special needed: the Play screen opens on that image.
 2. **The location is a room (or open grounds) with no map of its own, but its site has a published, calibrated Atlas plan.** The battle map opens on that site plan automatically, dimmed everywhere except this room's traced outline, at the grid scale the site publish already established. There's nothing to upload, calibrate, or toggle: a traced room on a calibrated site plan is already a legal battle map.
-3. **Neither applies.** The middle of the screen tells you exactly what's missing: link a location, calibrate its map, upload a map for it, or trace and publish the site's plan first (see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon)).
+3. **Neither applies.** The fight still runs, with the initiative list filling the middle and a slim line, **No battle map for this fight · Choose a map**, that says exactly what's missing: link a location, calibrate its map, upload a map for it, or trace and publish the site's plan first (see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon)). **Choose a map** opens a window to link the fight to a place; it saves as you pick.
 
 ## The toolbar and menus
 
 - **Toolbelt** (along the bottom of the map): **Move** (V), **Measure** (M), **Area** (T), **Fog** (F), **Darkness** (K), **Ping** (P) and **Draw** (D); see Table tools below. Fog is **Room**, **Brush** or **Hide**, with the brush's shape (round or square) and size (`1`, `3` or `5` cells), **Reveal all**, **Hide all** and **As players see it**. Darkness shows its radius. Doors flip when you click them, and tokens move when you drag them, under any tool.
 - **View** menu (in the bar): **As players see it**, **Grid**, **Zones**, **Tokens**, **Fog**, **Follow the turn** and **Legend**, and **Reset view**. The legend is hidden until you turn it on here.
-- **Tools** button (in the bar): opens a sheet with surprise, lair and legendary mechanics, events, traps, spawning and your note, so the map keeps the screen.
+- **Tools** button (in the bar): opens a sheet with events, traps, spawning and your note (and Look up), so the map keeps the screen. Lair and legendary mechanics stay in a strip under the bar.
 - Zoom and pan work as on any map: wheel to zoom, drag empty ground with the Move tool to pan.
 
 ## Reading the legend
@@ -40,10 +40,10 @@ A bar under the map explains what you're looking at: **Party** (the ring colour 
 
 ## Placing tokens
 
-A creature's size sets its footprint, for every kind of creature: **Tiny** shares a square (up to four to a square), **Small** and **Medium** take one, **Large** 2 x 2, **Huge** 3 x 3, **Gargantuan** 4 x 4. A monster takes its stat block's size, an NPC its **Size** field, a companion its own size, a character its species' size, and a Wild Shaped druid the beast's. **Enlarge** and **Reduce** (and anything else that changes size) are set per fight in the turn card's **Size** menu.
+A creature's size sets its footprint, for every kind of creature: **Tiny** shares a square (up to four to a square), **Small** and **Medium** take one, **Large** 2 x 2, **Huge** 3 x 3, **Gargantuan** 4 x 4. A monster takes its stat block's size, an NPC its **Size** field, a companion its own size, a character its species' size, and a Wild Shaped druid the beast's. **Enlarge** and **Reduce** (and anything else that changes size) are set per fight in the **Size** menu of the card's **This turn** section.
 
 - **Before combat**, from the builder's Battlefield Setup panel: place enemy and NPC tokens ahead of time; their positions are saved with the encounter. See [Encounter Builder](#encounter-builder).
-- **On the Play screen**, combatants without a place wait in the **Not on the map yet** tray under the initiative list: drag one onto the map, or click it and then click a square. To seat every waiting foe at once, use **Scatter in a room** under the tray and pick a room (the fight's own room comes first): Grimoire spreads them out across it, clear of everyone already on the map, with big creatures placed first. Anyone the room has no space for stays in the tray. Party tokens are dropped for you onto a free square inside the focus room the moment you go live, and Grimoire only fills tokens that have no position, so it never disturbs one you've moved.
+- **On the Play screen**, combatants without a place wait in the **Not on the map yet** tray under the initiative list: drag one onto the map, or click it and then click a square. To seat every waiting foe at once, use **Scatter in a room** under the tray and pick a room (the fight's own room comes first): Grimoire spreads them out across it, clear of everyone already on the map, with big creatures placed first. Anyone the room has no space for stays in the tray. Party tokens are dropped for you onto a free square inside the focus room when the fight starts, and Grimoire only fills tokens that have no position, so it never disturbs one you've moved.
 
 ## Moving tokens
 
@@ -56,18 +56,18 @@ The counts follow the book:
 - **Squeezing** through a gap one size too small costs double too (both PHBs, "Squeezing into a Smaller Space"); with difficult ground that stacks to 15 ft a square.
 - A move past the creature's speed reads "a Dash", and past twice the speed "past a Dash" (the Dash action doubles your movement).
 
-**Nothing is ever refused.** The counter warns and you decide, because the DM is never blocked. **Back to start** on the turn card takes the turn's moves back until the turn ends.
+**Nothing is ever refused.** The counter warns and you decide, because the DM is never blocked. **Back to start** in the card's **This turn** section takes the turn's moves back until the turn ends.
 
-## The turn card
+## The card and its This turn section
 
-On someone's turn the right-hand card reads top to bottom: **1 Move** (how far, as a bar two speeds long, or "Speed unknown" when no speed is on the board), **2 Act** (tap Action, Bonus action and Reaction as they are spent; who the token is next to; the attacks to roll, characters' included, with the same rolls as the full sheet; and the Size menu) and **3 Next turn**. It always shows whose turn it is; select anyone else and their sheet opens in its place. **Open the full sheet** is one click away.
+There is one card for every creature, and it is the same card for the one whose turn it is. It shows whose turn it is; pick anyone else (a row, a token) and their card opens in its place, with **Back to (name)'s turn** above it. **Pin** keeps that creature open when the turn moves on. Its **This turn** section appears only on the card of the creature whose turn it is: how far it has moved (a bar two speeds long, or "Speed unknown" when no speed is on the board) with **Back to start**, its Action and Bonus action (tap them as they are spent; the Reaction chip is higher up in the card), who the token is next to, the Size menu, and **Next turn**. The attacks to roll are lower in the same card, with the same rolls as the full sheet. Quick **Dmg**, **Heal**, **Critical** and **+Temp** are at the top of the card, and a hero at 0 hit points has their death-save pips there. **Remove from the fight…** is in the menu in the card's head.
 
 ## Table tools
 
 Everything you do with these shows on your players' screens too.
 
 - **Measure** (M): drag from anywhere, or click to keep the line and click again to bend it round a pillar. Click the square it already ends at, or press Esc, to let it go. It reads the length by the book, 5 ft a square with diagonals included. While it is there the players see the line.
-- **Area** (T): pick **Sphere**, **Cone**, **Line** or **Cube** and a size in feet. A sphere or cube follows the pointer and a click sets it down. A cone or line starts from the selected token and points where you aim; with nobody selected, click once to set where it starts. The squares it covers are tinted, and the creatures inside are ringed and selected for you, so the slip reads, for example, "20 ft · 3 inside". Type an amount and press **Damage all 3** to take it off everyone selected; click tokens first if you want to add someone or leave someone out. You still roll their saves your own way. A square counts as covered when the area covers at least half of it.
+- **Area** (T): pick **Sphere**, **Cone**, **Line** or **Cube** and a size in feet. A sphere or cube follows the pointer and a click sets it down. A cone or line starts from the selected token and points where you aim; with nobody selected, click once to set where it starts. The squares it covers are tinted, and the creatures inside are ringed and selected for you, so the slip reads, for example, "20 ft · 3 inside". The group bar above the map then damages, heals or gives a condition to everyone selected; click tokens or tick rows first if you want to add someone or leave someone out. You still roll their saves your own way. A square counts as covered when the area covers at least half of it.
 - **Fog** (F): **Room** reveals a whole traced room with one click, **Brush** and **Hide** paint as before. Your brush reveals stay on the map. **As players see it** shows the map the way your players see it.
 - **Ping** (P): click or hold anywhere. Everyone sees a gilt ripple with "your name pinged". On a phone a player pings by holding a finger on the map for half a second.
 - **Draw** (D): draw freehand in your own colour. Strokes fade when the turn ends unless **Pin drawings** is on; **Clear drawings** wipes them all.
@@ -76,7 +76,7 @@ The map you use while exploring a site has Move, Measure, Ping and Draw. Its fog
 
 ## Fog of war
 
-The fog belongs to the map, so going live does not wipe it: whatever the party has already seen of this map, while exploring or in an earlier fight, is still revealed. As characters move, what they can see lifts the fog by itself. You can still reveal or hide by hand:
+The fog belongs to the map, so starting a fight does not wipe it: whatever the party has already seen of this map, while exploring or in an earlier fight, is still revealed. As characters move, what they can see lifts the fog by itself. You can still reveal or hide by hand:
 
 1. Pick **Brush** (reveal) or **Hide** (re-hide), a shape, and a size. Or pick **Room** and click a traced room to reveal all of it.
 2. Paint over the map. Every stroke reaches players in real time, and stays on the map after the fight.
@@ -100,7 +100,7 @@ When you end combat, the party is left standing where the fight left them, so th
 
 ## The Table screen
 
-The Table screen is the map as your players see it, for a TV or second monitor at the table. Open it with **Table screen** in the Play screen's bar, or while exploring a site; it opens in its own window, so drag it onto the TV and make it full screen. Each map has one Table screen (`/locations/:id/table`), and you can leave it open all session: it shows the party exploring, switches to the fight when one goes live on that map, and goes back to exploring when the fight ends.
+The Table screen is the map as your players see it, for a TV or second monitor at the table. Open it with **Table screen** in the Play screen's bar, or while exploring a site; it opens in its own window, so drag it onto the TV and make it full screen. Each map has one Table screen (`/locations/:id/table`), and you can leave it open all session: it shows the party exploring, switches to the fight when one starts on that map, and goes back to exploring when the fight ends.
 
 It always shows what the players would see, never your view: the fog is solid rather than see-through, monsters show no hit points, every player character's token is shown, and other tokens appear only where the party can see them. It follows whoever's turn it is, and it shows pings, measure lines and drawings as you make them. A moving map plays there too, as long as the window is on the same computer that holds the map's file.
 

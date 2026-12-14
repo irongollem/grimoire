@@ -19,6 +19,7 @@ CREATE TABLE public.session_cadences (
     ends_on date,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    skipped_dates date[] DEFAULT '{}'::date[] NOT NULL,
     CONSTRAINT session_cadences_duration_minutes_check CHECK ((duration_minutes > 0)),
     CONSTRAINT session_cadences_ends_after_start CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT session_cadences_every_weeks_check CHECK (((every_weeks >= 1) AND (every_weeks <= 8))),
@@ -111,6 +112,11 @@ CREATE POLICY session_cadences_select ON public.session_cadences FOR SELECT USIN
 -- Name: session_cadences session_cadences_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY session_cadences_update ON public.session_cadences FOR UPDATE USING (private.is_campaign_dm(campaign_id)) WITH CHECK (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN session_cadences.skipped_dates; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.session_cadences.skipped_dates IS 'Regular evenings the DM cancelled. A deviation of the rule, so it lives on the rule; a moved or named evening is a campaign_sessions row with replaces_date instead.';
 
 --
 -- Name: TABLE session_cadences; Type: ACL; Schema: public; Owner: -

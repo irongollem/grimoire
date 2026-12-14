@@ -6,6 +6,7 @@ import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import { abilityMod } from "@/rules/abilityScore";
+import { concentrationDc } from "@/rules/combat/concentration";
 import type { ConcentrationState, PartyMember } from "@/types/party.types";
 import type { Spell } from "@/types/spell.types";
 
@@ -20,11 +21,6 @@ export const CONCENTRATION_BREAKING_CONDITIONS = [
   "Petrified",
   "Incapacitated",
 ];
-
-/** DC for a concentration check after taking `damage` HP of damage. */
-export function concentrationSaveDC(damage: number): number {
-  return Math.max(10, Math.floor(damage / 2));
-}
 
 export function useConcentration() {
   const { mutateAsync: updateMember } = useUpdatePartyMember();
@@ -106,7 +102,7 @@ export function useConcentration() {
     damage: number,
   ): Promise<boolean> {
     if (!member.concentration || damage <= 0) return true;
-    const dc = concentrationSaveDC(damage);
+    const dc = concentrationDc(damage, member.ruleset);
     const pb = member.saving_throw_proficiencies?.includes("con") ? member.proficiency_bonus : 0;
     const spellName = member.concentration.spellName;
     const label = `Con Save (concentration on ${spellName}, DC ${dc})`;
@@ -127,7 +123,16 @@ export function useConcentration() {
     return success;
   }
 
+  /** What damage does to a character's concentration: gone at 0 hit points, else a Constitution save. */
+  async function concentrationAfterDamage(member: PartyMember, damage: number, hpLeft: number): Promise<void> {
+    if (!member.concentration) return;
+    if (hpLeft === 0) await endConcentration(member, { reason: "dropped to 0 HP" });
+    // Damage soaked by temporary hit points is still damage taken (SAC ruling), and concentration survives Wild Shape.
+    else await rollConcentrationSave(member, damage);
+  }
+
   return {
+    concentrationAfterDamage,
     prepareConcentration,
     startConcentration,
     endConcentration,

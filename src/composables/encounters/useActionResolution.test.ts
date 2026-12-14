@@ -112,6 +112,29 @@ describe("useActionResolution", () => {
   });
 
   describe("resolveAttack", () => {
+    // Bug caught: a DM's ruling for a character's next roll left out of the attack (the extras read without `nextRoll`), or kept in `modes`
+    // so the prompt never claims it: the ruling is then applied for good, or not at all.
+    it("hands a character's next-roll ruling to the prompt as a one-shot to claim, and not as a standing mode", async () => {
+      promptRoll.mockResolvedValue(d20(10, 5));
+      const ruling = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm", reason: "High ground", once_for: "pm-1" };
+      Object.assign(party.value[0], { rule_effects: [ruling] });
+      try {
+        await useActionResolution().resolveAttack({
+          attacker: combatant("pc", { type: "player", party_member_id: "pm-1" }),
+          entry: bite,
+          target: combatant("wolf", { ac: "15" }),
+          withinFiveFeet: true,
+        });
+      } finally {
+        Object.assign(party.value[0], { rule_effects: undefined });
+      }
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({
+        modes: [],
+        modeReasons: [],
+        oneShots: [{ mode: "advantage", reason: "Advantage: DM's ruling (High ground)", claim: { member: "pm-1", effect: "e1" } }],
+      }));
+    });
+
     it("hits on the total, passes the bonus and mode, and offers the damage parts", async () => {
       promptRoll.mockResolvedValue(d20(10, 5));
       const { resolveAttack } = useActionResolution();
@@ -478,6 +501,13 @@ describe("useActionResolution condition saves (#1018)", () => {
     promptRoll.mockResolvedValue(d20(15));
     const pass = await useActionResolution().rollConditionSave({ target: goblin(), ability: "wis", dc: 14, label: "Paralyzed" });
     expect(pass).toEqual({ total: 15, success: true });
+  });
+
+  // Bug caught: a made-up creature's block (#1437) is not found, so its save is left to "the player" and never rolled.
+  it("rolls a made-up creature's save from the block it carries", async () => {
+    promptRoll.mockResolvedValue(d20(15));
+    const thug = combatant("thug", { stat_block: monsterSource("x").stat_block });
+    expect(await useActionResolution().rollConditionSave({ target: thug, ability: "wis", dc: 14, label: "Paralyzed" })).toEqual({ total: 15, success: true });
   });
 
   it("fails automatically, without a die, a paralyzed creature's Strength or Dexterity save", async () => {

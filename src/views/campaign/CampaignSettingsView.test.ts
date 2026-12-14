@@ -35,7 +35,6 @@ const stubs = {
   DetailsTab: stub("DetailsTab"),
   MembersTab: true,
   InvitesTab: true,
-  SchedulingTab: true,
   RulesTab: true,
   ClassesTab: true,
   SpeciesTab: true,
@@ -97,7 +96,7 @@ describe("CampaignSettingsView tabs", () => {
     expect(l).not.toContain("AI Assistant");
     expect(l).not.toContain("Danger Zone");
     expect(l).toContain("AI Connections");
-    expect(l).toContain("Scheduling");
+    expect(l).toContain("Rules");
   });
 
   it("falls back to Details when a co-DM deep-links to the Danger Zone (#590)", () => {
@@ -146,10 +145,18 @@ describe("CampaignSettingsView tabs", () => {
     expect(mountView().find('[data-stub="DetailsTab"]').exists()).toBe(true);
   });
 
+  // Fails if the Scheduling tab comes back, or if its old deep link stops falling through to Details (no redirect: scheduling moved to /sessions).
+  it("has no Scheduling tab any more: its old link opens Details", () => {
+    mocks.query = { tab: "scheduling" };
+    const w = mountView();
+    expect(w.find('[data-stub="DetailsTab"]').exists()).toBe(true);
+    expect(w.findAllComponents({ name: "AppButton" }).some((b) => b.props("label") === "Scheduling")).toBe(false);
+  });
+
   it("choosing a tab switches the route's tab and keeps the other query parameters", async () => {
     mocks.query = { tab: "details", from: "x" };
     const w = mountView();
-    await w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === "Scheduling")!.trigger("click");
-    expect(mocks.replace).toHaveBeenCalledWith({ query: { tab: "scheduling", from: "x" } });
+    await w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === "Rules")!.trigger("click");
+    expect(mocks.replace).toHaveBeenCalledWith({ query: { tab: "rules", from: "x" } });
   });
 });

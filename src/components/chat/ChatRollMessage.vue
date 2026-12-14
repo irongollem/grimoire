@@ -49,6 +49,7 @@
                 : 'text-ink-arcane '
           "
         >{{ roll.total ?? "?" }}</span>
+        <span v-if="roll.correction" class="text-caption-sm text-muted-foreground line-through" data-testid="roll-was-total">{{ roll.correction.was.total }}</span>
         <span v-if="roll.isCrit" class="text-eyebrow text-ink-caution mt-0.5">CRIT</span>
         <span v-else-if="roll.isFumble" class="text-eyebrow text-destructive mt-0.5">FAIL</span>
       </div>
@@ -65,16 +66,7 @@
             class="text-label text-ink-arcane  px-1"
           >{{ roll.modifier > 0 ? `+${roll.modifier}` : roll.modifier }}</span>
         </div>
-        <p class="text-caption-sm text-muted-foreground/50">
-          <span
-            v-if="serverRolled"
-            data-testid="server-rolled-mark"
-            title="Rolled by Grimoire"
-            class="inline-flex items-center gap-0.5"
-          >
-            <IconShieldCheck class="h-3 w-3 shrink-0" aria-hidden="true" />Rolled by Grimoire<span aria-hidden="true"> · </span>
-          </span>{{ timeLabel }}
-        </p>
+        <ChatRollFooter :roll="roll" :time-label="timeLabel" :server-rolled="serverRolled" :can-correct="canCorrect" :message-id="messageId" />
       </div>
     </div>
   </div>
@@ -120,6 +112,7 @@
                 : 'text-foreground'
           "
         >{{ roll.total ?? "?" }}</span>
+        <span v-if="roll.correction" class="text-caption-sm text-muted-foreground line-through" data-testid="roll-was-total">{{ roll.correction.was.total }}</span>
         <span
           v-if="roll.isCrit"
           class="text-eyebrow text-ink-caution mt-0.5"
@@ -156,23 +149,15 @@
             }}
           </span>
         </div>
-        <p class="text-caption-sm text-muted-foreground/50">
-          <span
-            v-if="serverRolled"
-            data-testid="server-rolled-mark"
-            title="Rolled by Grimoire"
-            class="inline-flex items-center gap-0.5"
-          >
-            <IconShieldCheck class="h-3 w-3 shrink-0" aria-hidden="true" />Rolled by Grimoire<span aria-hidden="true"> · </span>
-          </span>{{ timeLabel }}
-        </p>
+        <ChatRollFooter :roll="roll" :time-label="timeLabel" :server-rolled="serverRolled" :can-correct="canCorrect" :message-id="messageId" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { IconHide, IconShieldCheck } from '@/lib/icons';
+import { IconHide } from '@/lib/icons';
+import ChatRollFooter from './ChatRollFooter.vue';
 import type { RollMetadata } from '@/types/chat.types';
 
 const {
@@ -180,6 +165,8 @@ const {
   isOwn = false,
   isWhisper = false,
   serverRolled = false,
+  canCorrect = false,
+  messageId = null,
   senderName,
   roll,
   flavorSkillLabel = null,
@@ -191,6 +178,9 @@ const {
   isWhisper?: boolean;
   /** A roll the server made (#1204): shows the "Rolled by Grimoire" mark. */
   serverRolled?: boolean;
+  /** The DM may correct this card (#1437 t11). */
+  canCorrect?: boolean;
+  messageId?: string | null;
   senderName: string | null;
   roll: RollMetadata;
   /** For dm_roll: skill label from the preceding system/flavor message. */

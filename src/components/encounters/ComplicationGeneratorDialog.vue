@@ -1,201 +1,223 @@
 <template>
-  <Transition name="fade">
-    <div
-      v-if="open"
-      class="fixed inset-0 bg-black/60 z-40"
-      @click="handleClose"
-    />
-  </Transition>
+  <!-- A request from the spawn form comes from inside the phone's tools sheet (z-50, on body), so it goes above it. -->
+  <Teleport to="body" :disabled="!madeUp.request">
+    <Transition name="fade">
+      <div
+        v-if="open"
+        class="fixed inset-0 bg-black/60"
+        :class="madeUp.request ? 'z-60' : 'z-40'"
+        @click="handleClose"
+      />
+    </Transition>
 
-  <Transition name="slide-right">
-    <aside
-      v-if="open"
-      class="fixed right-0 top-0 bottom-0 w-full max-w-md bg-card border-l border-border z-50 flex flex-col"
-    >
-      <!-- Header -->
-      <div class="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
-        <h2 class="text-heading-sm font-semibold text-foreground">{{ dialogTitle }}</h2>
-        <AppButton variant="ghost" size="inline-xs" icon-size="lg" :icon="IconClose" tooltip="Close" aria-label="Close" @click="handleClose" />
-      </div>
-
-      <!-- Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-5">
-        <!-- Generating state -->
-        <div v-if="isGenerating" class="flex flex-col items-center gap-3 py-4">
-          <IconGenerate class="h-7 w-7 text-primary animate-pulse" />
-          <p class="text-body text-muted-foreground italic text-center">
-            {{ currentLoadingQuote }}
-          </p>
-          <AppButton
-            variant="ghost"
-            size="inline-caption"
-            class="mt-1 underline underline-offset-2"
-            label="Continue in background"
-            @click="dismissToBackground"
-          />
+    <Transition name="slide-right">
+      <aside
+        v-if="open"
+        class="fixed right-0 top-0 bottom-0 w-full max-w-md bg-card border-l border-border flex flex-col"
+        :class="madeUp.request ? 'z-60' : 'z-50'"
+      >
+        <!-- Header -->
+        <div class="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+          <h2 class="text-heading-sm font-semibold text-foreground">{{ dialogTitle }}</h2>
+          <AppButton variant="ghost" size="inline-xs" icon-size="lg" :icon="IconClose" tooltip="Close" aria-label="Close" @click="handleClose" />
         </div>
 
-        <!-- Error state -->
-        <div
-          v-else-if="genError"
-          class="rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2"
-        >
-          <p class="text-caption text-destructive">{{ genError }}</p>
-        </div>
-
-        <!-- Preview state: exactly what firing this event would do — nothing here
-             has touched the encounter yet (see handleAddToEvents). -->
-        <template v-else-if="resolved">
-          <p class="text-label-lg font-semibold text-muted-foreground">{{ previewLabel }}</p>
-
-          <div class="rounded-md border border-border bg-muted/30 p-4 space-y-3">
-            <h3 class="text-heading-sm font-bold text-foreground leading-tight">{{ resolved.name }}</h3>
-            <p class="text-body text-foreground italic border-l-2 border-primary/40 pl-3">
-              {{ resolved.narration }}
+        <!-- Body -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+          <!-- Generating state -->
+          <div v-if="isGenerating" class="flex flex-col items-center gap-3 py-4">
+            <IconGenerate class="h-7 w-7 text-primary animate-pulse" />
+            <p class="text-body text-muted-foreground italic text-center">
+              {{ currentLoadingQuote }}
             </p>
-
-            <ul v-if="resolved.reinforcements.length" class="space-y-1.5">
-              <li
-                v-for="(r, i) in resolved.reinforcements"
-                :key="i"
-                class="flex items-start gap-2 text-caption"
-                :class="r.kind === 'unmatched' ? 'text-muted-foreground' : 'text-foreground'"
-              >
-                <template v-if="r.kind !== 'unmatched'">
-                  <span class="text-label text-primary font-semibold shrink-0 mt-0.5 w-8 text-right">{{ r.count }}×</span>
-                  <span class="min-w-0">
-                    <span class="font-semibold">{{ r.name }}</span>
-                    <span class="text-muted-foreground">, {{ r.factionName }}</span>
-                    <span v-if="r.role" class="italic text-muted-foreground/70"> ({{ r.role }})</span>
-                  </span>
-                </template>
-                <template v-else>
-                  <span class="text-label shrink-0 mt-0.5 w-8 text-right">—</span>
-                  <span class="min-w-0">
-                    <span class="line-through">{{ r.name }}</span>
-                    <span class="italic text-muted-foreground/70">, {{ r.reason }}, will not be added</span>
-                  </span>
-                </template>
-              </li>
-            </ul>
-
-            <div v-if="resolved.environment" class="rounded-md border border-tone-caution/30 bg-tone-caution/10 p-2.5 space-y-1">
-              <p class="text-label-lg font-semibold text-ink-caution flex items-center gap-1">
-                <IconWarning class="h-3.5 w-3.5 shrink-0" />
-                {{ resolved.environment.label }}
-              </p>
-              <p class="text-caption text-foreground">{{ resolved.environment.description }}</p>
-            </div>
-          </div>
-
-          <!-- Anything silently impossible, made loud — see resolveGeneratedComplication. -->
-          <div v-if="resolved.warnings.length" class="rounded-md border border-border bg-muted/30 px-3 py-2 space-y-1.5">
-            <div v-for="(w, i) in resolved.warnings" :key="i" class="flex gap-2">
-              <IconWarning class="h-3.5 w-3.5 text-ink-caution shrink-0 mt-0.5" />
-              <p class="text-caption text-muted-foreground">{{ w }}</p>
-            </div>
-          </div>
-
-          <div v-if="result?.grounded === false" class="rounded-md border border-border bg-muted/30 px-3 py-2 flex gap-2">
-            <IconWarning class="h-3.5 w-3.5 text-ink-caution shrink-0 mt-0.5" />
-            <p class="text-caption text-muted-foreground">
-              This generation ran without your bestiary/cast index (the semantic index isn't available), so any
-              unresolved creature name above is the model guessing rather than checked against your roster.
-            </p>
-          </div>
-        </template>
-
-        <!-- Form state -->
-        <template v-else>
-          <div>
-            <label class="block text-label-lg font-semibold text-muted-foreground mb-1.5">
-              STEER
-              <span class="font-fell normal-case tracking-normal text-muted-foreground/60 ml-1">(optional, AI will use this)</span>
-            </label>
-            <textarea
-              v-model="steer"
-              rows="2"
-              :maxlength="STEER_LIMIT"
-              :placeholder="steerPlaceholder"
-              class="w-full bg-muted border border-border rounded-md px-3 py-2 text-body text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
-            />
-            <div class="flex justify-end mt-1">
-              <span
-                class="text-caption"
-                :class="steer.length >= STEER_LIMIT * 0.9 ? 'text-destructive' : 'text-muted-foreground/50'"
-              >{{ steer.length }} / {{ STEER_LIMIT }}</span>
-            </div>
-          </div>
-
-          <div class="gold-divider" />
-
-          <AppCheckbox
-            v-model="isPlayerVisible"
-            label="Show to players when fired"
-            label-role="caption"
-          />
-        </template>
-      </div>
-
-      <!-- Footer -->
-      <div class="px-5 py-4 border-t border-border shrink-0 flex flex-col gap-2">
-        <!-- Preview: approve, retry, or abandon -->
-        <template v-if="resolved">
-          <p v-if="persistError" class="text-caption text-destructive text-center">{{ persistError }}</p>
-          <AppButton
-            variant="primary"
-            size="md"
-            block
-            :icon="IconAdd"
-            :disabled="addingToEvents"
-            :label="addingToEvents ? 'Adding…' : 'Add to Events'"
-            @click="handleAddToEvents"
-          />
-          <div class="flex gap-2">
             <AppButton
-              variant="subtle"
-              size="caption"
-              class="flex-1"
-              :icon="IconRefresh"
-              icon-size="xs"
-              :disabled="addingToEvents || isAnyAiGenerating"
-              label="Regenerate"
+              v-if="!madeUp.request"
+              variant="ghost"
+              size="inline-caption"
+              class="mt-1 underline underline-offset-2"
+              label="Continue in background"
+              @click="dismissToBackground"
+            />
+          </div>
+
+          <!-- Error state -->
+          <div
+            v-else-if="genError"
+            class="rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2"
+          >
+            <p class="text-caption text-destructive">{{ genError }}</p>
+          </div>
+
+          <!-- Preview state: exactly what firing this event would do — nothing here
+               has touched the encounter yet (see handleAddToEvents). -->
+          <template v-else-if="resolved">
+            <p class="text-label-lg font-semibold text-muted-foreground">{{ previewLabel }}</p>
+
+            <div class="rounded-md border border-border bg-muted/30 p-4 space-y-3">
+              <h3 class="text-heading-sm font-bold text-foreground leading-tight">{{ resolved.name }}</h3>
+              <p class="text-body text-foreground italic border-l-2 border-primary/40 pl-3">
+                {{ resolved.narration }}
+              </p>
+
+              <ul v-if="resolved.reinforcements.length" class="space-y-1.5">
+                <li
+                  v-for="(r, i) in resolved.reinforcements"
+                  :key="i"
+                  class="flex items-start gap-2 text-caption"
+                  :class="r.kind === 'unmatched' ? 'text-muted-foreground' : 'text-foreground'"
+                >
+                  <template v-if="r.kind !== 'unmatched'">
+                    <span class="text-label text-primary font-semibold shrink-0 mt-0.5 w-8 text-right">{{ r.count }}×</span>
+                    <span class="min-w-0">
+                      <span class="font-semibold">{{ r.name }}</span>
+                      <span class="text-muted-foreground">, {{ r.factionName }}</span>
+                      <span v-if="r.role" class="italic text-muted-foreground/70"> ({{ r.role }})</span>
+                    </span>
+                  </template>
+                  <!-- Asked for by the spawn form, a new name is what the DM wants: it goes to the form. -->
+                  <span v-else-if="madeUp.request" class="min-w-0">
+                    <span class="font-semibold">{{ r.name }}</span>
+                    <span class="italic">, new</span>
+                  </span>
+                  <template v-else>
+                    <span class="text-label shrink-0 mt-0.5 w-8 text-right">—</span>
+                    <span class="min-w-0">
+                      <span class="line-through">{{ r.name }}</span>
+                      <span class="italic text-muted-foreground/70">, {{ r.reason }}, will not be added</span>
+                    </span>
+                  </template>
+                </li>
+              </ul>
+
+              <div v-if="resolved.environment" class="rounded-md border border-tone-caution/30 bg-tone-caution/10 p-2.5 space-y-1">
+                <p class="text-label-lg font-semibold text-ink-caution flex items-center gap-1">
+                  <IconWarning class="h-3.5 w-3.5 shrink-0" />
+                  {{ resolved.environment.label }}
+                </p>
+                <p class="text-caption text-foreground">{{ resolved.environment.description }}</p>
+              </div>
+            </div>
+
+            <!-- Anything silently impossible, made loud — see resolveGeneratedComplication. -->
+            <div v-if="resolved.warnings.length" class="rounded-md border border-border bg-muted/30 px-3 py-2 space-y-1.5">
+              <div v-for="(w, i) in resolved.warnings" :key="i" class="flex gap-2">
+                <IconWarning class="h-3.5 w-3.5 text-ink-caution shrink-0 mt-0.5" />
+                <p class="text-caption text-muted-foreground">{{ w }}</p>
+              </div>
+            </div>
+
+            <div v-if="result?.grounded === false" class="rounded-md border border-border bg-muted/30 px-3 py-2 flex gap-2">
+              <IconWarning class="h-3.5 w-3.5 text-ink-caution shrink-0 mt-0.5" />
+              <p class="text-caption text-muted-foreground">
+                This generation ran without your bestiary/cast index (the semantic index isn't available), so any
+                unresolved creature name above is the model guessing rather than checked against your roster.
+              </p>
+            </div>
+          </template>
+
+          <!-- Form state -->
+          <template v-else>
+            <div>
+              <label class="block text-label-lg font-semibold text-muted-foreground mb-1.5">
+                STEER
+                <span class="font-fell normal-case tracking-normal text-muted-foreground/60 ml-1">(optional, AI will use this)</span>
+              </label>
+              <textarea
+                v-model="steer"
+                rows="2"
+                :maxlength="STEER_LIMIT"
+                :placeholder="steerPlaceholder"
+                class="w-full bg-muted border border-border rounded-md px-3 py-2 text-body text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+              />
+              <div class="flex justify-end mt-1">
+                <span
+                  class="text-caption"
+                  :class="steer.length >= STEER_LIMIT * 0.9 ? 'text-destructive' : 'text-muted-foreground/50'"
+                >{{ steer.length }} / {{ STEER_LIMIT }}</span>
+              </div>
+            </div>
+
+            <div v-if="!madeUp.request" class="gold-divider" />
+
+            <AppCheckbox
+              v-if="!madeUp.request"
+              v-model="isPlayerVisible"
+              label="Show to players when fired"
+              label-role="caption"
+            />
+          </template>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-5 py-4 border-t border-border shrink-0 flex flex-col gap-2">
+          <!-- Preview: approve, retry, or abandon -->
+          <template v-if="resolved">
+            <p v-if="persistError" class="text-caption text-destructive text-center">{{ persistError }}</p>
+            <AppButton
+              v-if="madeUp.request"
+              variant="primary"
+              size="md"
+              block
+              :disabled="!resolved.reinforcements.length"
+              :label="resolved.reinforcements[0] && resolved.reinforcements[0].kind !== 'unmatched' ? 'Select it in the picker' : 'Check it in the form'"
+              @click="handleUseInForm"
+            />
+            <AppButton
+              v-else
+              variant="primary"
+              size="md"
+              block
+              :icon="IconAdd"
+              :disabled="addingToEvents"
+              :label="addingToEvents ? 'Adding…' : 'Add to Events'"
+              @click="handleAddToEvents"
+            />
+            <div class="flex gap-2">
+              <AppButton
+                variant="subtle"
+                size="caption"
+                class="flex-1"
+                :icon="IconRefresh"
+                icon-size="xs"
+                :disabled="addingToEvents || isAnyAiGenerating"
+                label="Regenerate"
+                @click="runGenerate"
+              />
+              <AppButton
+                variant="subtle"
+                size="caption"
+                class="flex-1"
+                :disabled="addingToEvents"
+                label="Discard"
+                @click="handleDiscard"
+              />
+            </div>
+          </template>
+
+          <!-- Form: generate -->
+          <template v-else>
+            <GenerationCostBadge
+              v-if="isAiEnabled"
+              :credits="textCreditCost"
+              class="self-center"
+            />
+            <AppButton
+              v-if="isAiEnabled"
+              variant="primary"
+              size="md"
+              block
+              :icon="IconGenerate"
+              :disabled="isAnyAiGenerating"
+              :tooltip="isAnyAiGenerating && !isGenerating ? 'Another generation is already in progress' : undefined"
+              :label="isGenerating ? 'Generating…' : 'Generate'"
               @click="runGenerate"
             />
-            <AppButton
-              variant="subtle"
-              size="caption"
-              class="flex-1"
-              :disabled="addingToEvents"
-              label="Discard"
-              @click="handleDiscard"
-            />
-          </div>
-        </template>
-
-        <!-- Form: generate -->
-        <template v-else>
-          <GenerationCostBadge
-            v-if="isAiEnabled"
-            :credits="textCreditCost"
-            class="self-center"
-          />
-          <AppButton
-            v-if="isAiEnabled"
-            variant="primary"
-            size="md"
-            block
-            :icon="IconGenerate"
-            :disabled="isAnyAiGenerating"
-            :tooltip="isAnyAiGenerating && !isGenerating ? 'Another generation is already in progress' : undefined"
-            :label="isGenerating ? 'Generating…' : 'Generate'"
-            @click="runGenerate"
-          />
-          <AiOffNotice v-else />
-        </template>
-      </div>
-    </aside>
-  </Transition>
+            <AiOffNotice v-else />
+          </template>
+        </div>
+      </aside>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -205,6 +227,8 @@ import { IconAdd, IconClose, IconGenerate, IconRefresh, IconWarning } from "@/li
 import { useCampaignStore } from "@/stores/campaign";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
+import { typicalForCr } from "@/rules/fight/madeUpCreature";
+import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 import { useComplicationGeneration, type ComplicationMode } from "@/ai/useComplicationGeneration";
 import { resolveGeneratedComplication, buildComplicationEvent } from "@/ai/resolveGeneratedComplication";
 import { currentLoadingQuote } from "@/ai/aiGenerationState";
@@ -238,6 +262,7 @@ const open = defineModel<boolean>({ required: true });
 
 const campaign = useCampaignStore();
 const store = useEncounterRunStore();
+const madeUp = useMadeUpDraftStore();
 // Names the model wrote are matched against what the DM can pick from (the slim
 // index); a spawn that fires later reads its full row through the runner surface.
 const { data: monsterIndex } = useMonsterIndex();
@@ -302,7 +327,7 @@ function dismissToBackground() {
 }
 
 async function runGenerate() {
-  if (!requireCredits(textCreditCost.value)) return;
+  if (!(await requireCredits(textCreditCost.value))) return;
   await generate(mode, steer.value.trim());
 }
 
@@ -324,6 +349,40 @@ watch(
     persistError.value = null;
   },
   { immediate: true },
+);
+
+/**
+ * The preview answers the spawn form (#1437), and no event is made. A creature the campaign already has goes back to
+ * the panel's picker by id, so it joins as itself; a new name lands in the form with the usual numbers for the CR asked.
+ */
+function handleUseInForm() {
+  const request = madeUp.request;
+  const first = resolved.value?.reinforcements[0];
+  if (!request || !first) return;
+  if (first.kind === "unmatched") {
+    madeUp.deliver({ name: first.name, ...typicalForCr(request.cr) }, result.value?.ai_provenance ?? null);
+  } else {
+    madeUp.deliverPick({ kind: first.kind, id: first.id, name: first.name });
+  }
+  clearResult();
+  open.value = false;
+}
+
+// Closing the dialog drops the request; a request dropped by its form (the panel closed) closes the dialog.
+watch(open, (isOpen) => {
+  if (!isOpen && madeUp.request) {
+    madeUp.clear();
+    clearResult();
+  }
+});
+watch(
+  () => madeUp.request,
+  (request, before) => {
+    if (!request && before && open.value) {
+      clearResult();
+      open.value = false;
+    }
+  },
 );
 
 /**

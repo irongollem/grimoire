@@ -451,6 +451,9 @@ select is((select private.sorcery_points_left(pm)
 
 -- Arcane Apotheosis is a 2024 level-18 feature (not level 20); verify the
 -- free option triggers as soon as an active encounter turn exists.
+-- Players are in a fight only while a session is open (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-000000000549', now());
 insert into public.encounters (id, user_id, campaign_id, name)
 values ('00000000-0000-4000-8000-000000000586', '00000000-0000-4000-8000-000000000549',
   '00000000-0000-4000-8000-000000000543', 'Apotheosis threshold test');

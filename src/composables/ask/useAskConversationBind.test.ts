@@ -1,5 +1,8 @@
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+
+// The AI-use notice is not what these tests are about: the DM has acknowledged it.
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => true }) }));
 import type { AskAdapter, AskRunResult } from "@/lib/ask/askAdapter";
 import type { AskBind, AskBinder } from "@/lib/ask/askBind";
 import { fakeWalkPorts } from "@/test/askWalkPorts";

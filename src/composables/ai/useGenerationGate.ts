@@ -31,7 +31,8 @@ export function useGenerationGate(resource?: QuotaResource) {
   const { requireCredits } = useOutOfCredits();
   const showQuotaPaywall = ref(false);
 
-  function canSpend(cost: number | null): boolean {
+  /** Await it before showing progress: through `requireCredits` it may ask the AI-use notice first. */
+  async function canSpend(cost: number | null): Promise<boolean> {
     if (quota && !quota.canCreate.value) {
       showQuotaPaywall.value = true;
       return false;

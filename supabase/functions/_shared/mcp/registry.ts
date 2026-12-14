@@ -232,7 +232,7 @@ export interface EntityDef {
 }
 
 /** The named type-specific create steps tools.ts implements. */
-export type CreateStepName = "npc_memory_session";
+export type CreateStepName = "npc_memory_session" | "note_recap";
 
 /** Which embedding edge function owns an entity's corpus — see `EntityDef.embedOnWrite`. */
 export type EmbedOnWriteTarget =
@@ -1090,9 +1090,10 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     searchFields: ["title", "content"],
     // The session's number and title read through the notes.session_id link;
     // rows carry them as `session: { number, title }` (null when unlinked).
-    extraListColumns: ["session:campaign_sessions(number,title)"],
+    extraListColumns: ["session:campaign_sessions!notes_session_id_fkey(number,title)"],
     campaignScope: "owned",
     embedOnWrite: { fn: "embed-content", entity: "note" },
+    createStep: "note_recap",
     create: {
       fields: {
         title: { type: "text", required: true },
@@ -1100,7 +1101,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         content: { type: "text" },
         session_id: {
           type: "uuid",
-          description: "Id of an existing session in the campaign this note belongs to. The session's number is read from the session itself.",
+          description: "Id of an existing session in the campaign this note was written during. The session's number is read from the session itself.",
         },
         tags: { type: "text[]" },
       },

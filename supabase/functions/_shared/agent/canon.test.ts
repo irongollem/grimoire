@@ -195,33 +195,18 @@ describe("the lookup", () => {
 });
 
 describe("latestChronicle", () => {
-  const sitting = (id: string, started_at: string, number: number | null = null) => ({ id, number, started_at, played_on: null, created_at: started_at });
-  // Bug caught: the newest note won over the latest sitting.
-  it("picks the latest sitting's note, even when an earlier sitting's note was written later", () => {
-    const sessions = [sitting("a", "2026-10-01T00:00:00Z"), sitting("b", "2026-10-08T00:00:00Z")];
-    const notes = [
-      { session_id: "a", content: "A", created_at: "2026-11-01T00:00:00Z" },
-      { session_id: "b", content: "B", created_at: "2026-10-09T00:00:00Z" },
-    ];
-    expect(latestChronicle(sessions, notes)?.content).toBe("B");
+  const sitting = (id: string, started_at: string, recap_note_id: string | null = null) => ({ id, number: null, started_at, played_on: null, created_at: started_at, recap_note_id });
+  const notes = [{ id: "na", content: "A" }, { id: "nb", content: "B" }];
+
+  // Bug caught: the sessions taken in the order the database answered, not the latest first.
+  it("picks the latest sitting's recap", () => {
+    expect(latestChronicle([sitting("a", "2026-10-01T00:00:00Z", "na"), sitting("b", "2026-10-08T00:00:00Z", "nb")], notes)?.content).toBe("B");
   });
 
-  // Bug caught: the sort inside a sitting was a no-op (`sort(() => 0)`), so "its newest note" was whichever row the
-  // database happened to answer first.
-  it("takes the newest note of the sitting whatever order the rows arrive in", () => {
-    const sessions = [sitting("a", "2026-10-01T00:00:00Z")];
-    const old = { session_id: "a", content: "OLD", created_at: "2026-10-02T00:00:00Z" };
-    const mid = { session_id: "a", content: "MID", created_at: "2026-10-03T00:00:00Z" };
-    const fresh = { session_id: "a", content: "NEW", created_at: "2026-10-05T00:00:00Z" };
-    for (const order of [[old, mid, fresh], [fresh, old, mid], [mid, fresh, old], [old, fresh, mid]]) {
-      expect(latestChronicle(sessions, order)?.content).toBe("NEW");
-    }
-  });
-
-  it("goes back to an earlier sitting when the latest has no chronicle, and to nothing when none has", () => {
-    const sessions = [sitting("a", "2026-10-01T00:00:00Z"), sitting("b", "2026-10-08T00:00:00Z")];
-    expect(latestChronicle(sessions, [{ session_id: "a", content: "A", created_at: "2026-10-02T00:00:00Z" }])?.content).toBe("A");
-    expect(latestChronicle(sessions, [])).toBeNull();
+  it("goes back to an earlier sitting when the latest has no recap, and to nothing when none has", () => {
+    const sessions = [sitting("a", "2026-10-01T00:00:00Z", "na"), sitting("b", "2026-10-08T00:00:00Z")];
+    expect(latestChronicle(sessions, notes)?.content).toBe("A");
+    expect(latestChronicle([sitting("b", "2026-10-08T00:00:00Z")], notes)).toBeNull();
   });
 });
 

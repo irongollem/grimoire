@@ -36,7 +36,7 @@ function confirmed(version: number, combatants: RunCombatant[], over: Partial<Co
   return { combatants, round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version, ...over };
 }
 
-const meta = { encounterId: "enc-1", encounterName: "Ambush", factions: [], events: [], traps: [] };
+const meta = { encounterId: "enc-1", encounterName: "Ambush", campaignId: "c1", factions: [], events: [], traps: [] };
 const hpOf = (store: ReturnType<typeof useEncounterRunStore>, id: string) => store.combatants.find((c) => c.instance_id === id)?.hp;
 
 describe("the store with a fight attached (#1201 stage 2c)", () => {

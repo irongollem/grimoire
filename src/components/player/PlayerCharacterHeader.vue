@@ -286,6 +286,7 @@ import { ref, computed, nextTick, type ComponentPublicInstance } from "vue";
 import { IconAdd, IconStar } from '@/lib/icons';
 import { useCampaignStore } from "@/stores/campaign";
 import { useCalendarStore } from "@/stores/calendar";
+import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useMemberArmorClass } from "@/composables/party/useArmorClass";
@@ -369,13 +370,11 @@ const sensesText = computed(() =>
 const campaignStore = useCampaignStore();
 const calendarStore = useCalendarStore();
 
-/** "Flamerule 12, 1495", on the character's own campaign only: the date the table is playing in. */
+/** "12 Flamerule 1495 DR", on the character's own campaign only: the date the table is playing in. None until the DM chooses a calendar (#1437 y7). */
 const inGameDate = computed(() => {
   const campaign = campaignStore.activeCampaign;
   if (!campaign || props.member.campaign_id !== campaign.id) return null;
-  const month = calendarStore.adapter.months.find((m) => m.num === campaign.current_month);
-  const monthName = month?.name ?? month?.alias ?? `Month ${campaign.current_month}`;
-  return `${monthName} ${campaign.current_day}, ${campaign.current_year}`;
+  return campaignDateLabel(calendarStore.adapter, campaign.current_year, campaign.current_month, campaign.current_day);
 });
 const xpLevellingEnabled = useIsRuleEnabled("xp_levelling");
 const { mutateAsync: updateMember } = useUpdatePartyMember();

@@ -301,14 +301,14 @@ const cutoutDisabled = computed(() => isCutoutGenerating.value || disabled || !c
 
 async function runCutoutGenerate() {
   if (!cutoutFrom) return;
-  if (!requireCredits(cutoutCost.value)) return;
+  if (!(await requireCredits(cutoutCost.value))) return;
   const url = await generateCutout({ table: cutoutFrom.table, id: cutoutFrom.id, bucket });
   if (url) emit("update:modelValue", url);
 }
 
 async function runGenerate() {
   if (!aiKind || !aiContext?.trim()) return;
-  if (!requireCredits(imageCost.value)) return;
+  if (!(await requireCredits(imageCost.value))) return;
   const url = await generate({ kind: aiKind, context: aiContext, targetId: aiTargetId ?? null });
   if (url) {
     emit("update:modelValue", url);

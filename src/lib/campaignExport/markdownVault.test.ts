@@ -7,6 +7,7 @@ import type { Note } from "@/types/notes.types";
 import type { PartyMember } from "@/types/party.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { Quest, QuestObjective } from "@/types/quest.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 function tiptapDoc(text: string): string {
   return JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -525,7 +526,7 @@ describe("buildMarkdownVault — Notes", () => {
 
   const SESSION = {
     id: "s3", campaign_id: "c1", user_id: "u1", number: 3, title: "The Vale",
-    played_on: null, started_at: null, ended_at: null,
+    played_on: null, started_at: null, ended_at: null, ...NO_PLAN,
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   };
 

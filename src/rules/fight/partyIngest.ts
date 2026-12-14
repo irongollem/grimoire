@@ -36,7 +36,7 @@ export interface PartyIngestRow {
 
 /** What the fight last knew that the row cannot say. */
 export interface PartyIngestContext {
-  /** Whether the encounter is live. A row read before the lobby opens still carries last session's initiative. */
+  /** Whether the encounter is live. A sheet read before the fight starts still carries last session's initiative. */
   live: boolean;
   /** The spell this member was last read concentrating on: null for none, undefined when never read before. */
   lastConcentration: string | null | undefined;
@@ -187,13 +187,12 @@ export function ingestPartyRow(
   }
 
   // Ingest player-rolled initiative (#504). Only apply a fresh non-null value
-  // that differs: this keeps the player's own roll and lets "Roll Initiative"
-  // skip anyone who already rolled. Only while live: a row read before the
-  // lobby opens still carries last session's roll, and the runner blanks it as
-  // the lobby opens.
-  // Remembered whether live or not, so a roll read before the lobby opened is not mistaken for news when the lobby's own
-  // clearing has reached the fight but not yet the row, and a number the DM set for the fight is not overwritten by the
-  // roll the row still holds.
+  // that differs: this keeps the player's own roll, and the DM's roll for the blanks
+  // skips anyone who already rolled. Only while live: `start` reads the sheets
+  // before the fight is shared, and what they hold then is last session's roll,
+  // which it blanks once saved.
+  // Remembered whether live or not, so that roll is not mistaken for news when the blanking failed or has not landed, and
+  // a number the DM set for the fight is not overwritten by the roll the row still holds.
   if (live().sheet_initiative !== row.current_initiative) {
     if (context.live && row.current_initiative !== null && live().initiative !== row.current_initiative) {
       const set = applyFightCommand(current, { type: "set_initiative", instanceId: id, value: row.current_initiative }, deps);

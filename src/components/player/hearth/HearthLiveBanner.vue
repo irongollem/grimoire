@@ -11,7 +11,7 @@
       </div>
       <div v-if="turn" class="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
         <div class="flex flex-col">
-          <span v-if="turn.round > 0" class="hearth-eyebrow">Round {{ turn.round }}</span>
+          <span class="hearth-eyebrow">Round {{ turn.round }}</span>
           <span class="text-body font-semibold">{{ turn.text }}</span>
         </div>
         <AppButton variant="primary" size="md" :to="{ name: 'player-encounter' }" label="Join the fight" />
@@ -26,19 +26,16 @@ import { computed } from "vue";
 import { useIntervalFn, useNow } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { formatSessionElapsed } from "@/composables/campaign/useCampaignSession";
-import { useSessionCadence, useSessionProposals } from "@/composables/calendar/useScheduling";
-import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { useNeedsInitiativeRoll } from "@/composables/encounters/useNeedsInitiativeRoll";
 import { liveState } from "@/composables/encounters/useEncounterLive";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
-import { todaysScheduledSession } from "@/lib/calendar/nextSession";
 import { combatTurnLine } from "@/lib/hearth/turnLine";
 
 /**
  * The oxblood band across the top of the table layout: the session is running,
  * for how long, and where the player stands in combat. It words the session the
  * way the layout's own live chip does ("Running for 1:47" / "The table is
- * sitting"), and names it by its number and title, or by the confirmed proposal dated today. Joining the
+ * sitting"), and names it by its own number and title. Joining the
  * fight is the one action: the encounter has its own page.
  */
 const { startedAt, memberId, number, title: sessionTitle } = defineProps<{
@@ -60,22 +57,19 @@ const since = computed(() => {
   return elapsed ? `Running for ${elapsed}` : "The table is sitting";
 });
 
-const { data: proposals } = useSessionProposals();
-const { data: cadence } = useSessionCadence();
-const today = useLocalToday();
-// The session's own name wins; an unnamed one falls back to today's confirmed
-// proposal, then to the plain fact.
-const title = computed(() => {
-  if (number !== null || sessionTitle) return sessionLabel({ number, title: sessionTitle });
-  return todaysScheduledSession(cadence.value, proposals.value ?? [], today.value)?.title ?? "The session is underway";
-});
+// The running row is the evening's own record since #1437 t8 (Start attaches to the plan), so its number and
+// title are the evening's; an unnamed one is just the plain fact.
+const title = computed(() =>
+  number !== null || sessionTitle ? sessionLabel({ number, title: sessionTitle }) : "The session is underway",
+);
 
 const needsRoll = useNeedsInitiativeRoll(() => liveState.value?.combatants_live, () => memberId);
 const turn = computed(() => {
   const line = combatTurnLine(liveState.value, memberId);
   if (!line) return null;
+  // A hero still without initiative is asked for it in any round (#1437).
+  if (needsRoll.value) return { round: line.round, text: "Roll for initiative" };
   const text = {
-    lobby: needsRoll.value ? "Roll for initiative" : "Combat is about to begin",
     "your-turn": "It's your turn",
     "up-next": "You're up next",
     waiting: line.afterName ? `You're up after ${line.afterName}` : "Waiting for your turn",

@@ -68,7 +68,7 @@ async function run() {
     confirmLabel: "Replace",
     danger: false,
   }))) return;
-  if (!canSpend(creditCost.value)) return;
+  if (!(await canSpend(creditCost.value))) return;
   const result = await generate(questId, context, steer.value);
   if (result) emit("filled", { ...result, overwrite });
 }

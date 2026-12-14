@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { effectScope, nextTick, reactive } from "vue";
-import { useCreatureTurns, type TurnHolder } from "./useCreatureTurns";
+import { SOLO_TURN_PAUSE_MS, useCreatureTurns, type TurnHolder } from "./useCreatureTurns";
 
 const ME = "member-1";
 const rosie: TurnHolder = { instance_id: "p-rosie", party_member_id: ME, hp: 20 };
 const hound = (n: number, hp = 10): TurnHolder => ({ instance_id: `hound-${n}`, hp });
 
 /** A fight as the composable sees it: an order, whose turn it is, and what was run. */
-function fight(order: TurnHolder[], over: { memberId?: string | null; started?: boolean; runs?: (id: string) => boolean; downTakesTurn?: (now: TurnHolder) => boolean } = {}) {
+function fight(order: TurnHolder[], over: { memberId?: string | null; started?: boolean; runs?: (id: string) => boolean; downTakesTurn?: (now: TurnHolder) => boolean; pauseMs?: number } = {}) {
   const state = reactive({ index: 0, round: 1, started: over.started ?? true, memberId: over.memberId === undefined ? ME : over.memberId });
   const ran: string[] = [];
   const waits: number[] = [];
@@ -16,6 +16,7 @@ function fight(order: TurnHolder[], over: { memberId?: string | null; started?: 
     useCreatureTurns({
       memberId: () => state.memberId,
       downTakesTurn: over.downTakesTurn,
+      pauseMs: over.pauseMs,
       started: () => state.started,
       active: () => order[state.index] ?? null,
       turnKey: () => `${state.round}:${state.index}`,
@@ -42,6 +43,22 @@ function fight(order: TurnHolder[], over: { memberId?: string | null; started?: 
 }
 
 describe("useCreatureTurns", () => {
+  // Bug caught: the runner's shorter pause changing the AI table's, which passes none.
+  it("pauses SOLO_TURN_PAUSE_MS after a turn unless the caller asks for another", async () => {
+    const f = fight([hound(1), rosie]);
+    await f.settle();
+    expect(f.waits).toEqual([SOLO_TURN_PAUSE_MS]);
+    f.stop();
+  });
+
+  // Bug caught: the runner's paced autopilot still waiting the AI table's 2.5 s after its own playback.
+  it("honours pauseMs", async () => {
+    const f = fight([hound(1), rosie], { pauseMs: 1200 });
+    await f.settle();
+    expect(f.waits).toEqual([1200]);
+    f.stop();
+  });
+
   // Bug caught: a solo player left pressing "Run this turn for me" and "Next turn" for every creature.
   it("plays each creature's turn and stops at the player's", async () => {
     const f = fight([hound(1), hound(2), rosie, hound(3)]);

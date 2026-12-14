@@ -5,21 +5,21 @@ import type { RunCombatant, FactionDef, RevealState, EncounterEvent, PendingEven
 import type { Monster, MonsterSize } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
 import type { TrapEntry } from "@/types/trap.types";
-import type { Companion } from "@/types/companion.types";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
 import { initiativeRoll } from "@/rules/initiative";
 import { DEFAULT_RULESET, type RulesetKey } from "@/types/ruleset.types";
 import type { DyingOutcome } from "@/rules/dying";
 import type { AppliedCondition } from "@/types/condition.types";
 import { holdsConcentration, type ConditionEndReason } from "@/rules/conditionDurations";
-import type { ActionLimit, EncounterTurnEvent } from "@/rules/encounterTurn";
+import { canStepBack, type ActionLimit, type EncounterTurnEvent } from "@/rules/encounterTurn";
 import { rollInitiativeValue, adoptedStatsFor } from "@/rules/encounterCombatLogic";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
 import type { FightDeps } from "@/rules/fight/fightEvents";
 import { heldFightEffects } from "@/rules/fight/heldEffects";
 import { isTurnEvent, type FightEffect, type FightState } from "@/rules/fight/fightState";
-import { companionCombatant, idClock, spawnMonsters, spawnNpcs } from "@/rules/fight/fightSpawn";
+import { atInitiative, idClock, spawnMadeUp, spawnMonsters, spawnNpcs } from "@/rules/fight/fightSpawn";
+import type { MadeUpDraft } from "@/rules/fight/madeUpCreature";
 import type { ConfirmedFight, FightFrame } from "@/lib/encounters/fightSync";
 import type { ShownDefense } from "@/rules/fight/tactics/shownDefenses";
 import type { ShownDeedDelta } from "@/rules/fight/tactics/shownThreat";
@@ -60,6 +60,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
 
   const encounterId = ref<string | null>(null);
   const encounterName = ref("");
+  /** Whose fight this is: the store outlives a campaign switch. */
+  const campaignId = ref<string | null>(null);
   const round = ref(1);
   const activeIndex = ref(0); // index into sortedCombatants
   const combatants = ref<RunCombatant[]>([]);
@@ -297,18 +299,18 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   }
 
   /** Attaches a fight the server holds: shows it, and from now on keeps what it confirmed beside what is pending. */
-  function startFight(meta: { encounterId: string; encounterName: string; factions: FactionDef[]; events: EncounterEvent[]; traps: TrapEntry[] }, confirmed: ConfirmedFight) {
+  function startFight(meta: { encounterId: string; encounterName: string; campaignId: string | null; factions: FactionDef[]; events: EncounterEvent[]; traps: TrapEntry[] }, confirmed: ConfirmedFight) {
     encounterId.value = meta.encounterId;
     encounterName.value = meta.encounterName;
+    campaignId.value = meta.campaignId;
     factions.value = meta.factions;
     events.value = meta.events;
     traps.value = meta.traps;
     link.attach(confirmed, meta.encounterId);
   }
 
-  /** Re-roll everyone's initiative silently (auto d20 — never a physical-dice
-   *  prompt, since this fires once per round) and hand the turn to the top of
-   *  the freshly-sorted order. */
+  /** The DM's "Roll initiative again": the server rolls for everyone (never a physical-dice prompt), and where
+   *  someone has not had a turn this round, the current turn ends and passes to the highest of them. */
   function reshuffleInitiative() {
     dispatch({ type: "reshuffle_initiative" });
   }
@@ -319,8 +321,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   const rollingInitiative = ref(false);
 
   /** Rolls (or re-rolls) one combatant — the per-row button. Unlike
-   *  `rollAllInitiatives` this is an explicit request, so it does replace an
-   *  existing value. */
+   *  the roll at the start of a fight this is an explicit request, so it does
+   *  replace an existing value. */
   async function rollInitiative(instanceId: string) {
     const c = combatants.value.find((x) => x.instance_id === instanceId);
     if (!c || rollingInitiative.value) return;
@@ -333,36 +335,28 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     }
   }
 
-  /** Fills in everyone who doesn't have an initiative yet. Never overwrites a
-   *  value that's already there: a player's own roll, a monster the DM rolled
-   *  or typed by hand. Rolls sequentially because physical-dice mode prompts the
-   *  DM once per combatant; cancelling stops the run and leaves the rest blank
-   *  so the button can be pressed again to pick up where it left off.
-   *
-   *  Rolling is not starting: `started` is only set by `startCombat`, so the
-   *  lobby stays a lobby (round 0, re-roll buttons on every row) until the DM
-   *  says go. Returns whether everyone ended up with a value. */
-  async function rollAllInitiatives(): Promise<boolean> {
-    if (rollingInitiative.value) return false;
+  /** Fills in who has no initiative yet; the player characters in `leaveFor` stay blank for their players to roll.
+   *  Never overwrites a value that is there. Sequential, because physical-dice mode prompts the DM once per
+   *  combatant; cancelling a prompt leaves the rest blank. The instance ids in `surprised` roll as surprised before
+   *  the server has marked them: it does so as it starts the fight, and the roll is made before that. */
+  async function rollBlanks(leaveFor: ReadonlySet<string>, surprised: ReadonlySet<string> = new Set()): Promise<void> {
+    if (rollingInitiative.value) return;
     rollingInitiative.value = true;
+    const fight = encounterId.value;
     try {
       // Each rolled value is a command, which replaces `combatants.value` with a new array; this loop keeps walking the old one.
       for (const c of combatants.value) {
         if (c.initiative !== null) continue;
-        const rolled = await rollOneInitiative(c);
-        if (rolled === null) return false;
+        if (c.type === "player" && c.party_member_id && leaveFor.has(c.party_member_id)) continue;
+        const rolled = await rollOneInitiative(surprised.has(c.instance_id) ? { ...c, surprised: true } : c);
+        // A prompt can be answered after another fight took over the store.
+        if (rolled === null || encounterId.value !== fight) return;
         dispatch({ type: "set_initiative", instanceId: c.instance_id, value: rolled });
       }
-      return true;
     } finally {
       rollingInitiative.value = false;
     }
   }
-
-  /** Player characters who have not rolled yet: the ones Start Combat asks about. */
-  const unrolledPlayers = computed(() =>
-    combatants.value.filter((c) => c.type === "player" && c.party_member_id && c.initiative === null),
-  );
 
   /** Instance ids sharing an initiative total with someone else. The comparator
    *  already orders a tie by modifier, so this only makes the tie visible: the
@@ -377,8 +371,11 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     return new Set([...byTotal.values()].filter((ids) => ids.length > 1).flat());
   });
 
-  async function startCombat() {
-    if (!started.value) await rollAllInitiatives();
+  /** Round 1. `leaveFor` (party member ids) stay blank: a roll their player makes later slots into the order. */
+  async function startCombat({ leaveFor = new Set<string>() }: { leaveFor?: ReadonlySet<string> } = {}) {
+    const fight = encounterId.value;
+    if (!started.value) await rollBlanks(leaveFor);
+    if (encounterId.value !== fight) return;
     // Combat starts even if the DM cancelled a manual-entry prompt: anyone left
     // without a value sorts to the end of the order and can be typed in there.
     dispatch({ type: "start_combat" });
@@ -391,6 +388,9 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   function nextTurn() {
     dispatch({ type: "next_turn" });
   }
+
+  /** False on the first turn of the fight, where Previous turn would do nothing (the reducer's own test). */
+  const canPrevTurn = computed(() => canStepBack(snapshot()));
 
   function prevTurn() {
     dispatch({ type: "prev_turn" });
@@ -484,6 +484,16 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     dispatch({ type: "set_reveal_state", instanceId, revealState });
   }
 
+  /** Takes a creature out of the fight; when it was acting, the turn passes on (the reducer decides). */
+  function removeCombatant(instanceId: string) {
+    dispatch({ type: "remove_combatant", instanceId });
+  }
+
+  /** Records the death saves a player rolled in real dice; the reducer clamps each tally to 0..3 and ignores a creature above 0 HP. */
+  function setDeathSaves(instanceId: string, successes: number, failures: number) {
+    dispatch({ type: "set_death_saves", instanceId, successes, failures });
+  }
+
   function cycleRevealState(instanceId: string) {
     const c = combatants.value.find((x) => x.instance_id === instanceId);
     if (!c) return;
@@ -500,6 +510,17 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
 
   function addMonster(monsterId: string, factionId: string, count: number, customName?: string) {
     join(spawnMonsters(fightDeps(), started.value, monsterId, { factionId, count, customName }, true));
+  }
+
+  /** A creature the DM made up on the spot (#1437), with no bestiary row. */
+  function addMadeUp(draft: MadeUpDraft, factionId: string, count: number, initiative?: number | null) {
+    join(spawnMadeUp(fightDeps(), started.value, draft, { factionId, count, initiative }));
+  }
+
+  /** A bestiary row saved a moment ago, which `availableMonsters` may not hold yet. */
+  function addSavedMonster(monster: Monster, factionId: string, count: number, initiative?: number | null) {
+    const sources = { ...fightDeps(), monsters: [monster] };
+    join(atInitiative(spawnMonsters(sources, started.value, monster.id, { factionId, count }, true), initiative));
   }
 
   function addNpc(npcId: string, factionId: string, count: number, customName?: string) {
@@ -530,22 +551,6 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     if (!kept) endConcentration(check.instanceId);
   }
 
-  /** Removes a combatant from the roster entirely — used to pull a benched
-   *  companion out of the lobby (round 0). */
-  function removeCombatant(instanceId: string) {
-    dispatch({ type: "remove_combatant", instanceId });
-  }
-
-  /** Adds a companion combatant to the roster — the counterpart to the
-   *  companion-seeding loop in EncounterRunView's initStore, used when a
-   *  benched companion is flipped back to "with the party" mid-lobby. No-op if
-   *  the companion is already present. */
-  function addCompanionCombatant(comp: Companion, factionId: string) {
-    // The command refuses a duplicate id too; this keeps the no-op from building the combatant at all.
-    if (combatants.value.some((c) => c.instance_id === `c-${comp.id}`)) return;
-    join([companionCombatant(comp, factionId)]);
-  }
-
   function fireEvent(eventId: string) {
     dispatch({ type: "fire_event", eventId });
   }
@@ -571,6 +576,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   function reset() {
     encounterId.value = null;
     encounterName.value = "";
+    campaignId.value = null;
     round.value = 0;
     activeIndex.value = 0;
     combatants.value = [];
@@ -684,6 +690,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   return {
     encounterId,
     encounterName,
+    campaignId,
     round,
     activeIndex,
     combatants,
@@ -718,14 +725,14 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     setRuleset,
     reshuffleInitiative,
     rollInitiative,
-    rollAllInitiatives,
-    unrolledPlayers,
     tiedInstanceIds,
     setInitiativeRoller,
+    rollBlanks,
     startCombat,
     setInitiative,
     nextTurn,
     prevTurn,
+    canPrevTurn,
     adjustHp,
     setHp,
     setMaxHp,
@@ -743,16 +750,18 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     showDeed,
     removeCurse,
     setRevealState,
+    removeCombatant,
+    setDeathSaves,
     cycleRevealState,
     enterWildshape,
     setSizeOverride,
     revertWildshape,
     addMonster,
+    addMadeUp,
+    addSavedMonster,
     addNpc,
     adoptStatBlocks,
     join,
-    removeCombatant,
-    addCompanionCombatant,
     fireEvent,
     addGeneratedEvent,
     checkEvents,

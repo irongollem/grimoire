@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 /**
@@ -9,6 +10,7 @@ import type { SpellSlotEntry } from "@/types/party.types";
  */
 export function useSpendFeatureSpellSlot() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
     mutationFn: async ({
       partyMemberId,
@@ -19,6 +21,7 @@ export function useSpendFeatureSpellSlot() {
       slotLevel: number;
       pool: "spellcasting" | "pact";
     }) => {
+      if (run.active()) return;
       const { data, error } = await supabase.rpc("spend_feature_spell_slot", {
         p_party_member_id: partyMemberId,
         p_slot_level: slotLevel,

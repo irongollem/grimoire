@@ -29,6 +29,7 @@
     />
 
     <template v-else>
+      <RunnerHiddenTag v-if="rolledHidden" class="self-start" />
       <RunnerSaveOutcome :results="results" :locked="applied !== null" @override="override" @settle="settle" />
 
       <template v-if="save.fail.length > 0">
@@ -92,6 +93,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import RunnerAppliedLine from "@/components/encounters/RunnerAppliedLine.vue";
 import RunnerDamageAmounts from "@/components/encounters/RunnerDamageAmounts.vue";
+import RunnerHiddenTag from "@/components/encounters/RunnerHiddenTag.vue";
 import RunnerResolveTargets from "@/components/encounters/RunnerResolveTargets.vue";
 import RunnerSaveOutcome from "@/components/encounters/RunnerSaveOutcome.vue";
 import {
@@ -146,6 +148,8 @@ const results = ref<SaveTargetResult[] | null>(null);
 const amounts = ref<EditableAmount[] | null>(null);
 const applied = ref<SaveApplied[] | null>(null);
 const concentration = reactive<Record<string, ConcentrationCheck | undefined>>({});
+/** Whether the saves were rolled hidden: remembered at the roll, so the chip changing later never rewrites it. */
+const rolledHidden = ref(false);
 const rolling = ref(false);
 
 const failedIds = computed(() => new Set((results.value ?? []).filter((r) => r.success === false).map((r) => r.target.instance_id)));
@@ -166,8 +170,10 @@ async function rollSaves() {
   const targets = target ? [target] : candidates.value.filter((c) => selected.value.includes(c.instance_id));
   if (targets.length === 0 || rolling.value) return;
   rolling.value = true;
+  const hiddenNow = silent;
   try {
-    results.value = await resolution.resolveSaves({ entry, targets, silent });
+    results.value = await resolution.resolveSaves({ entry, targets, silent: hiddenNow });
+    rolledHidden.value = hiddenNow;
     emit("first-roll");
   } finally {
     rolling.value = false;

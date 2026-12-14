@@ -36,7 +36,7 @@ to re-film.
 - Say the name on screen. A viewer has no time to read a panel's heading
   while the voice is already explaining it, so the first time the camera
   lands on a part, the line names it by the app's own label, word for word
-  ("Under Equipped, ...", "Press Run Encounter"), not by a description of it
+  ("Under Equipped, ...", "Press Start fight"), not by a description of it
   ("the paper doll", "the green button"). Check the label in the code; a
   part with no heading needs no name.
 - A DM episode may film the laptop (`device: "desktop"`). The Reel shows it

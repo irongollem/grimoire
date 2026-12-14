@@ -1,51 +1,8 @@
 <template>
   <div class="detail-scroll">
-    <RunnerPortrait :src="portrait.src" :alt="combatant.name" :focal-point="portrait.focalPoint" />
-    <p class="detail-meta">
-      {{ [speciesName, className].filter(Boolean).join(' · ') }}
-      <span v-if="member.level"> · Level {{ member.level }}</span>
-    </p>
-    <div class="detail-divider" />
-    <div class="detail-stats">
-      <div class="detail-stat"><span>AC</span><strong>{{ acFor(member, combatant.conditions) }}</strong></div>
-      <div class="detail-stat">
-        <span>HP</span>
-        <strong>
-          <span :title="memberHp.tip">{{ memberHp.current }}/{{ memberHp.max }}</span>
-          <span v-if="member.temp_hp > 0" class="text-ink-info">+{{ member.temp_hp }}</span>
-        </strong>
-      </div>
-      <div class="detail-stat" :title="speed.tip"><span>Speed</span><strong>{{ speed.text }}</strong></div>
-      <div class="detail-stat"><span>Prof</span><strong>+{{ profBonus }}</strong></div>
-    </div>
-    <CharacterDefenses :grants="defenseGrants" class="mt-2" />
-    <div class="detail-divider" />
-    <AbilityScoreTable
-      :scores="scores"
-      :saves="playerSaves"
-      :check-bonus="abilityCheckBonus"
-      @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
-    />
-    <!-- Skills -->
-    <div class="detail-divider" />
-    <p class="detail-section-label">Skills</p>
-    <div class="detail-check-grid">
-      <button
-        v-for="sk in SKILLS"
-        :key="sk.key"
-        type="button"
-        class="detail-check-btn"
-        :class="{ 'check-proficient': skillProf(sk.key) !== 'none', 'check-expertise': skillProf(sk.key) === 'expertise' }"
-        @click="rollSkillCheck(sk.key, sk.label)"
-      >
-        <span>{{ sk.label }}</span>
-        <em>{{ skillBonus(sk.key) >= 0 ? '+' : '' }}{{ skillBonus(sk.key) }}</em>
-      </button>
-    </div>
-
+    <!-- The runner is the DM's screen. The preview is judged by the same creature the saves are. -->
+    <DmRulingControl :member="member" :creature="{ conditions: member.conditions, ...extras }" />
     <!-- Feature actions. The campaign DM may write the character (party_members_player_update), so the buttons stay on. -->
-    <div class="detail-divider" />
     <FeatureActionsCard :member="member" :features="features" />
 
     <!-- Attacks (melee + ranged + ammo) -->
@@ -59,6 +16,24 @@
       @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-damage="(desc, name) => emit('roll-damage', desc, name)"
       @damage-rolled="(result) => emit('damage-rolled', result)"
+    />
+
+    <!-- Prepared / Known Spells -->
+    <RunnerPcSpells
+      v-if="preparedOrKnownSpells.length"
+      :member="member"
+      :spells="preparedOrKnownSpells"
+      :caster-type="casterType"
+      :spell-save-dc="spellSaveDc"
+      :spell-attack-bonus="spellAttackBonus"
+      :spellcasting-by-class="spellcastingByClass"
+      :features="features"
+      :sender-name="combatant.name"
+      :silent="chatSilent"
+      @roll-spell="(spell) => emit('roll-spell', spell)"
+      @damage-rolled="(result) => emit('damage-rolled', result)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
+      @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
     />
 
     <!-- Curses -->
@@ -79,36 +54,47 @@
       @enter-wildshape="handleWildshape"
     />
 
-    <template v-if="member.notes">
-      <div class="detail-divider" />
-      <!-- Notes are rich text; printed as plain text they showed the stored document itself. -->
-      <RichTextViewer :content="member.notes" class="detail-notes" />
-    </template>
-
-    <!-- Prepared / Known Spells -->
-    <RunnerPcSpells
-      v-if="preparedOrKnownSpells.length"
-      :member="member"
-      :spells="preparedOrKnownSpells"
-      :caster-type="casterType"
-      :spell-save-dc="spellSaveDc"
-      :spell-attack-bonus="spellAttackBonus"
-      :spellcasting-by-class="spellcastingByClass"
-      :features="features"
-      :sender-name="combatant.name"
-      :silent="chatSilent"
-      @roll-spell="(spell) => emit('roll-spell', spell)"
-      @damage-rolled="(result) => emit('damage-rolled', result)"
-      @roll-d20="(ask) => emit('roll-d20', ask)"
-      @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
-    />
+    <RunnerPanelDetails>
+      <p class="detail-meta">
+        <template v-if="speciesName">{{ speciesName }} · </template>Proficiency +{{ profBonus }}
+      </p>
+      <CharacterDefenses :grants="defenseGrants" />
+      <AbilityScoreTable
+        :scores="scores"
+        :saves="playerSaves"
+        :check-bonus="abilityCheckBonus"
+        @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
+        @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
+      />
+      <!-- Skills -->
+      <p class="detail-section-label">Skills</p>
+      <div class="detail-check-grid">
+        <button
+          v-for="sk in SKILLS"
+          :key="sk.key"
+          type="button"
+          class="detail-check-btn"
+          :class="{ 'check-proficient': skillProf(sk.key) !== 'none', 'check-expertise': skillProf(sk.key) === 'expertise' }"
+          @click="rollSkillCheck(sk.key, sk.label)"
+        >
+          <span>{{ sk.label }}</span>
+          <em>{{ skillBonus(sk.key) >= 0 ? '+' : '' }}{{ skillBonus(sk.key) }}</em>
+        </button>
+      </div>
+      <template v-if="member.notes">
+        <div class="detail-divider" />
+        <!-- Notes are rich text; printed as plain text they showed the stored document itself. -->
+        <RichTextViewer :content="member.notes" class="detail-notes" />
+      </template>
+    </RunnerPanelDetails>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRunnerPcAttacks } from "@/composables/encounters/useRunnerPcAttacks";
-import RunnerPortrait from "@/components/encounters/RunnerPortrait.vue";
+import DmRulingControl from "@/components/party/DmRulingControl.vue";
+import RunnerPanelDetails from "@/components/encounters/RunnerPanelDetails.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
@@ -135,18 +121,12 @@ import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
 import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
-import { combatantSpeeds } from "@/rules/fight/combatantSpeeds";
-import { speedLine } from "@/rules/fight/creatureSpeed";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { classLabel } from "@/lib/party/classLabel";
-import { useArmorClass } from "@/composables/party/useArmorClass";
-import { useHpMax } from "@/composables/party/useHpMax";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { wildshapeStateFor } from "@/rules/wildshape";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
-import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { useToast } from "@/composables/useToast";
 import { fetchArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
@@ -165,9 +145,6 @@ const { combatant, member, monsters, chatSilent = false } = defineProps<{
 // One feature graph for the panel: the action card and every rider picker read it.
 const { features, profBonus, abilityMod } = useRunnerPcAttacks(() => member);
 
-const portraitOf = useFormPortraits(() => [combatant.wildshape]);
-const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
-
 const emit = defineEmits<{
   "roll-d20": [ask: RunnerD20Ask];
   "roll-damage": [desc: string, name: string];
@@ -184,17 +161,12 @@ provideCharacterRuleset(() => member);
 const store = useEncounterRunStore();
 const { data: speciesById } = useSpeciesByIds(() => [member.species_id]);
 const speciesName = computed(() => (member.species_id ? (speciesById.value.get(member.species_id)?.name ?? null) : null));
-const { acFor } = useArmorClass();
-// The maximum the rules give, with the conditions the combatant carries in this fight.
-const { hpFor } = useHpMax();
-const memberHp = computed(() => hpFor(member, combatant.conditions));
 const { ruleset } = useRuleset();
 
 const memberId = computed(() => member.id);
 
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
-const className = computed(() => classLabel(characterClasses.value));
 const { jack } = useJackOfAllTrades(() => member);
 // The character's own definitions by id, not an edition-filtered list.
 const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
@@ -216,7 +188,6 @@ const primaryCasting = computed(() => pickSpellcastingStats(spellcastingByClass.
 const casterType = computed(() => primaryCasting.value ? primaryCasting.value.casterType : "none");
 
 // ── Proficiency bonus ─────────────────────────────────────────────────────────
-
 
 const ABILITY_KEYS = [
   { key: "str" as const, label: "STR" },
@@ -247,10 +218,6 @@ const playerSaves = computed<Record<string, SaveEntry>>(() => {
     }),
   );
 });
-
-// How fast the character is on the board: the sheet's walk (or the form's speeds while shaped), then its features, gear and the
-// conditions it carries in this fight (`combatantSpeeds`).
-const speed = computed(() => speedLine(combatantSpeeds(combatant, { monsters, npcs: [], members: [member] }, { extras: extras.value, ruleset: ruleset.value })));
 
 // What the character resists and is immune to, as a damage roll asks it (`creatureDefenses`): its features, gear and conditions, and the
 // Wild Shape form's own while shaped. The same creature the saves above are judged by.
@@ -341,9 +308,8 @@ async function handleWildshape(monster: Monster) {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply flex-1 min-w-0 max-w-full overflow-x-hidden overflow-y-auto p-3 flex flex-col gap-2;
 }
-
 
 .detail-meta {
   @apply text-caption text-muted-foreground italic capitalize;
@@ -351,22 +317,6 @@ async function handleWildshape(monster: Monster) {
 
 .detail-divider {
   @apply border-t border-border/60 my-1;
-}
-
-.detail-stats {
-  @apply grid grid-cols-2 gap-1;
-}
-
-.detail-stat {
-  @apply flex flex-col bg-muted/40 rounded px-2 py-1;
-}
-
-.detail-stat span {
-  @apply text-eyebrow text-muted-foreground;
-}
-
-.detail-stat strong {
-  @apply text-heading-sm font-bold text-foreground;
 }
 
 .detail-check-grid {

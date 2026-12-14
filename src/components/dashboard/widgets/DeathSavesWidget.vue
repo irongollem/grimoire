@@ -26,7 +26,9 @@
           />
         </div>
         <div class="min-w-0 flex-1">
-          <p class="truncate text-heading-xs font-semibold text-foreground">{{ member.name }}</p>
+          <p class="truncate text-heading-xs font-semibold text-foreground">
+            <DashboardName kind="party_member" :id="member.id" :name="member.name" class="text-heading-xs font-semibold text-foreground" />
+          </p>
           <p v-if="member.isDead" class="text-caption font-bold uppercase tracking-wide text-destructive">Dead</p>
           <p v-else class="text-caption text-muted-foreground">Making death saves</p>
         </div>
@@ -55,6 +57,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { deriveDyingPartyMembers } from "@/lib/dashboard/deathSaves";
 import FocalImage from "@/components/common/media/FocalImage.vue";

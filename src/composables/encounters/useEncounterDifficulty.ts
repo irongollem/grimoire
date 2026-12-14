@@ -5,9 +5,9 @@ import { crToXp } from "@/types/encounter.types";
 import {
   difficultyLookups,
   encounterDifficulty,
-  enemyFactionIds,
   type DifficultyLookups,
 } from "@/lib/encounters/difficulty";
+import { enemyFactionIds } from "@/rules/fight/sides";
 import type { CombatantDef, FactionDef } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";

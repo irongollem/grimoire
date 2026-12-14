@@ -1,9 +1,10 @@
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
+import { nextTurnIndex } from "@/rules/turnOrder";
 import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 
 export interface CombatTurnLine {
   round: number;
-  status: "lobby" | "your-turn" | "up-next" | "waiting";
+  status: "your-turn" | "up-next" | "waiting";
   /** The visible combatant acting immediately before me; null when that one is hidden, unknown, or I am not in the order. */
   afterName: string | null;
 }
@@ -31,7 +32,6 @@ export function combatTurnLine(
 ): CombatTurnLine | null {
   if (!state || !state.is_running) return null;
   const round = state.current_round;
-  if (round === 0) return { round, status: "lobby", afterName: null };
 
   const sorted = sortCombatantsByInitiative(state.combatants_live);
   const activeId = state.active_combatant_instance_id;
@@ -49,6 +49,6 @@ export function combatTurnLine(
 
   if (active?.instance_id === mine.instance_id) return { round, status: "your-turn", afterName };
   const activeIdx = active ? sorted.indexOf(active) : -1;
-  const isNext = activeIdx !== -1 && (activeIdx + 1) % sorted.length === myIdx;
+  const isNext = activeIdx !== -1 && nextTurnIndex(sorted, activeIdx, round)?.sortedIndex === myIdx;
   return { round, status: isNext ? "up-next" : "waiting", afterName };
 }

@@ -83,7 +83,7 @@
  * already on the page — the sidebar in CompendiumTab is exactly that, which
  * is why `rulesUi.compendiumSearch` exists. This card is the opposite shape: a
  * query box that surfaces a small popup of candidates and then sends you
- * *away* to a different page entirely, same as `GlobalSearch.vue` (an
+ * *away* to a different page entirely, same as Look up's box (an
  * explicitly sanctioned exemption) and `EntityCombobox`. Persisting it would
  * mean the widget still showed last session's search after a page reload,
  * with no list on screen it was ever filtering.

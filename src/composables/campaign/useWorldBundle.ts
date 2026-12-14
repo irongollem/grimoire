@@ -300,6 +300,8 @@ export function stripPartyMemberRow(row: Row): Row {
   delete copy.owner_user_id;
   // What lasts on a character names the characters of this table that cast it: a bundle carries none of it.
   delete copy.active_effects;
+  // A rest the DM called was called at this table.
+  delete copy.rest_called;
   return copy;
 }
 
@@ -780,7 +782,7 @@ export const remapSpellForImport = remapLibraryRowForImport;
  * whose spent uses move to `resources_used` (`legacyResources`).
  */
 export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx): Row {
-  const { class: _class, subclass: _subclass, level: _level, unspent_levels: _unspent, level_choices: _choices, active_effects: _lasting, ...own } = upgradePartyMemberResources(upgradePartyMemberSpellSlots(pm));
+  const { class: _class, subclass: _subclass, level: _level, unspent_levels: _unspent, level_choices: _choices, active_effects: _lasting, rest_called: _called, ...own } = upgradePartyMemberResources(upgradePartyMemberSpellSlots(pm));
   return {
     ...own,
     id: freshId(pm.id, ctx.idMap),

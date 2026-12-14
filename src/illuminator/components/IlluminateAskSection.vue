@@ -64,6 +64,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
 import PanelField from "@/components/common/controls/PanelField.vue";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { useIlluminatePicture, useIlluminatePictureCost, type IlluminateAction } from "@/illuminator/composables/useIlluminatePicture";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useConfirm } from "@/composables/useConfirm";
@@ -102,6 +103,7 @@ const { confirm } = useConfirm();
 const { affordable } = useAiCredits();
 const { costFor } = useIlluminatePictureCost();
 const illuminate = useIlluminatePicture();
+const { ensureAiNotice } = useAiUseGate();
 
 const EDGE_OPTIONS: SegmentedOption<PageEdge>[] = [
   { value: "top", label: "Top" },
@@ -160,6 +162,8 @@ async function ask(action: IlluminateAction) {
     toast.error("Sign in again to use this.");
     return;
   }
+  // The AI-use notice (#1437 l5), before any progress shows; "Not now" drops the press without a word.
+  if (!(await ensureAiNotice())) return;
   running.value = action;
   try {
     const url = await illuminate.run({

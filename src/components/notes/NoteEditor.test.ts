@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
-import { mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn() }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn(), claim: vi.fn(), }));
 const state = vi.hoisted(() => ({ aiEnabled: true }));
+const route = await vi.hoisted(async () => (await import("vue")).reactive({ query: {} as Record<string, string> }));
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/composables/useUnsavedGuard", () => ({ useUnsavedGuard: () => ({ allowLeave: vi.fn() }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: mocks.open }) }));
@@ -19,7 +20,12 @@ vi.mock("@/composables/notes/useNotes", () => ({
   useCreateNote: () => ({ mutateAsync: mocks.create }), useUpdateNote: () => ({ mutateAsync: mocks.update }), useDeleteNote: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/composables/notes/useEntityMentionItems", () => ({ useEntityMentionItems: () => ({ mentionItems: ref([]) }) }));
-vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useCampaignSessions: () => ({ data: ref([{ id: "s4", number: 4 }]) }) }));
+vi.mock("@/composables/sessions/useCampaignSessions", () => ({
+  useCampaignSessions: () => ({ data: ref([{ id: "s4", number: 4 }]) }),
+  useAllCampaignSessions: () => ({ data: ref([{ id: "s4", number: 4, recap_note_id: null }]) }),
+}));
+vi.mock("@/composables/sessions/useRecapNote", () => ({ useClaimRecapNote: () => mocks.claim }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
 vi.mock("@/composables/notes/useNoteSession", () => ({ useNoteSession: (id: () => string | null) => ({ get value() { return id() === "s4" ? { number: 4 } : null; } }) }));
 vi.mock("@/composables/notes/useNoteCalendarSync", () => ({ useNoteCalendarSync: () => ({ syncSessionCalendarEvent: vi.fn() }) }));
 vi.mock("@/composables/calendar/useCalendarEvents", () => ({ useDeleteCalendarEvent: () => ({ mutateAsync: vi.fn() }) }));
@@ -58,6 +64,8 @@ function mountEditor(n: Note | null) {
 
 const press = (w: ReturnType<typeof mountEditor>, tooltip: string) => w.findAll("button").find((b) => b.attributes("data-tooltip") === tooltip || b.attributes("aria-label") === tooltip || b.attributes("title") === tooltip);
 
+enableAutoUnmount(afterEach);
+
 describe("NoteEditor and the Familiar's cards (#1270)", () => {
   beforeEach(() => {
     mocks.open.mockReset();
@@ -65,6 +73,7 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
     mocks.insertChronicle.mockReset();
     mocks.update.mockReset();
     mocks.create.mockReset();
+    mocks.claim.mockReset();
     state.aiEnabled = true;
   });
 
@@ -89,6 +98,23 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
     expect(mocks.create.mock.calls[0][0]).toMatchObject({ audience: "nobody", audience_members: [] });
   });
 
+  // Bug caught (#1437): "Write the notes" saved a note the session never pointed at; or any note given a session in
+  // the picker took the recap.
+  it.each([
+    [{ session: "s4", recap: "1" }, [["s4", "new"]]],
+    [{ session: "s4" }, []],
+  ])("names the new note as recap only when the link %o asked for one", async (query, claims) => {
+    route.query = query;
+    mocks.create.mockResolvedValue({ id: "new", title: "Fresh" });
+    mocks.claim.mockResolvedValue("new");
+    const wrapper = mountEditor(null);
+    await wrapper.get("input").setValue("Fresh");
+    await press(wrapper, "Create")?.trigger("click");
+    await flushPromises();
+    expect(mocks.claim.mock.calls).toEqual(claims);
+    route.query = {};
+  });
+
   // Bug caught: the toolbar's Write Chronicle opening a card with no note to write into.
   it("opens the chronicle card with this note as its target, by the name on the editor", async () => {
     const wrapper = mountEditor(note());
@@ -109,6 +135,36 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
   });
 
   // Bug caught: the AI switched off but the cards still opening from a stray trigger.
+  it("opens the chronicle card once on arrival when the link asked the Chronicler to draft", async () => {
+    route.query = { chronicler: "1" };
+    mountEditor(null);
+    await flushPromises();
+    route.query = { chronicler: "1", session: "s4" };
+    await flushPromises();
+    expect(mocks.open).toHaveBeenCalledTimes(1);
+    expect(mocks.open).toHaveBeenCalledWith("chronicle", expect.anything());
+    route.query = {};
+  });
+
+  it("opens the card when a recap lands on the editor already open", async () => {
+    mountEditor(null);
+    expect(mocks.open).not.toHaveBeenCalled();
+    route.query = { chronicler: "1" };
+    await flushPromises();
+    expect(mocks.open).toHaveBeenCalledTimes(1);
+    route.query = {};
+  });
+
+  it("does not open the chronicle card for a link when AI is off", async () => {
+    state.aiEnabled = false;
+    route.query = { chronicler: "1" };
+    mountEditor(null);
+    await flushPromises();
+    expect(mocks.open).not.toHaveBeenCalled();
+    state.aiEnabled = true;
+    route.query = {};
+  });
+
   it("opens nothing while AI is off", async () => {
     state.aiEnabled = false;
     const wrapper = mountEditor(note());

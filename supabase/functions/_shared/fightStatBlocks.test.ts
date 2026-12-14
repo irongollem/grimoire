@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { createSupabaseFake } from "../../../src/test/supabaseFake";
-import { loadMonsters, loadStatBlocks } from "./fightStatBlocks.ts";
+import { loadMonsters, loadStatBlocks, statBlockOf } from "./fightStatBlocks.ts";
+import { combatant, pc } from "../../../src/rules/fight/fightTestKit.ts";
+import { madeUpStatBlock, typicalForCr } from "../../../src/rules/fight/madeUpCreature.ts";
 
 const CAMPAIGN = "00000000-0000-4000-8000-0000000000c1";
 const OTHER_CAMPAIGN = "00000000-0000-4000-8000-0000000000c2";
@@ -46,5 +48,17 @@ describe("loadMonsters", () => {
   it("fails if loadStatBlocks reads monsters without the campaign's scope", async () => {
     const sources = await loadStatBlocks(world(), CAMPAIGN, { monsterIds: [STRANGERS, CO_DMS], npcIds: [], companionIds: [] });
     expect(sources.monsters.map((m) => m.id)).toEqual([CO_DMS]);
+  });
+});
+
+describe("statBlockOf", () => {
+  const block = madeUpStatBlock({ name: "Thug", ...typicalForCr("2") });
+  const none = { monsters: [], npcs: [], companions: [] };
+
+  // Bug: a made-up creature read as having no block, so every attack it declares is refused (#1437).
+  it("reads the block a made-up creature carries, and never one on a character", () => {
+    expect(statBlockOf(combatant("thug", { stat_block: block }), none)).toBe(block);
+    // Without a party_member_id the ally lookup is skipped, so only the last line keeps a character from reading the block.
+    expect(statBlockOf(pc("nessa", { stat_block: block, party_member_id: undefined }), none)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-3">
-    <PlayerRollModeControl :creature="rolls.creature()" :shown="CHECK_TARGETS" />
+    <PlayerRollModeControl :creature="rolls.creature()" :rulings="dmRulings" :shown="CHECK_TARGETS" />
 
     <!-- Passives -->
     <div class="rounded-lg border border-border bg-card px-4 py-2.5 flex flex-wrap gap-x-6 gap-y-1">
@@ -25,6 +25,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { dmRulingsOf } from "@/rules/dmRulings";
 import PlayerRollModeControl from "@/components/player/PlayerRollModeControl.vue";
 import SkillRollList from "@/components/player/SkillRollList.vue";
 import type { DisadvantageTarget } from "@/rules/rollModeNotes";
@@ -40,6 +41,7 @@ const props = defineProps<{
   /** Beast ability scores override STR/DEX/CON when wildshaped */
   overrideScores?: { str: number; dex: number; con: number; int: number; wis: number; cha: number };
 }>();
+const dmRulings = computed(() => dmRulingsOf(props.member));
 const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifier: number; total: number; masked?: boolean }] }>();
 
 const { jack } = useJackOfAllTrades(() => props.member);

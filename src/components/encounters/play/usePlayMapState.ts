@@ -16,7 +16,8 @@ import { scatterInRoom as scatterInCells } from "@/lib/battlemap/scatter";
 import { useLocationNames } from "@/composables/locations/useLocations";
 import type { FogCellKey } from "@/lib/battlemap/fogMask";
 import type { CellKey } from "@/types/dungeonMap.types";
-import { gridFromRatio } from "@/lib/battlemap/imageGrid";
+import { gridFromRatio, imageGrid } from "@/lib/battlemap/imageGrid";
+import { nearestFree } from "@/lib/battlemap/nearestFree";
 import { useFightMapSight } from "@/composables/encounters/useFightMapSight";
 import { useAssertLocationState, useLocationStateForRooms } from "@/composables/locations/useLocationState";
 import { zoneIdAt } from "@/lib/battlemap/darkness";
@@ -50,7 +51,7 @@ export function usePlayMapState(
   const campaign = useCampaignStore();
   const auth = useAuthStore();
   const toast = useToast();
-  const { isLive, liveStateLoaded, scheduleMapPush, moveToken } = useEncounterLive(encounterId, { follow: true });
+  const { liveStateLoaded, scheduleMapPush, moveToken } = useEncounterLive(encounterId, { follow: true });
 
   const following = computed(() => toValue(mode) === "follower");
 
@@ -64,6 +65,8 @@ export function usePlayMapState(
     return following.value ? [] : store.combatants;
   });
   const round = computed(() => (row.value ? row.value.current_round : store.round));
+  // Shared with the players or a test run alike: a fight has begun from round 1 until it is ended.
+  const begun = computed(() => !!row.value && row.value.current_round > 0 && !row.value.ended_at);
   // The row's turn indexes the initiative-sorted order, as on the player map.
   const activeInstanceId = computed(() => {
     if (!row.value) return following.value ? null : (store.activeCombatant?.instance_id ?? null);
@@ -88,7 +91,7 @@ export function usePlayMapState(
     toast.error(toast.fromError(error, "Couldn't move that token."));
   }
 
-  // A move goes straight to the row through the position function, which lets the DM move any token, live
+  // A move goes straight to the row through the position function, which lets the DM move any token, shared
   // or not. A position is not a command: the server's own saves keep the row's, and the runner's store takes
   // it from the row's next read.
   function moveCombatant(instanceId: string, position: { x: number; y: number }) {
@@ -220,9 +223,9 @@ export function usePlayMapState(
 
   // A combatant spawned mid-fight joins the roster without a place; the count changing seats it like the rest.
   watch(
-    () => [isLive.value, surface.value, row.value?.combatants_live.length, following.value] as const,
-    ([live, , , follower]) => {
-      if (live && !follower) seedRoomIfNeeded();
+    () => [begun.value, surface.value, row.value?.combatants_live.length, following.value] as const,
+    ([hasBegun, , , follower]) => {
+      if (hasBegun && !follower) seedRoomIfNeeded();
     },
     { immediate: true },
   );
@@ -275,7 +278,38 @@ export function usePlayMapState(
     if (!cells || !canWrite.value) return;
     const spots = scatterInCells(combatants.value, cells, { footprintOf: (c) => footprintOf(c, monsters.value) });
     for (const [instanceId, position] of spots) moveCombatant(instanceId, position);
+    return spots;
   }
+
+  /**
+   * "Place all" on the placement prompt: seats every foe with no square, and never a hero (the players move those
+   * themselves). The fight's own room first, through the same scatter; whoever it has no space for, and everyone when
+   * the fight has no room, is set down outward from the middle of the map on the nearest free squares.
+   */
+  function placeAll() {
+    if (!canWrite.value) return;
+    const focus = surface.value?.focusRoomId ?? null;
+    const scattered = focus && cellsByRoom.value.has(focus) ? scatterInRoom(focus) : undefined;
+    const grid = imageGrid(surface.value?.calibration.cells_per_image_width, toValue(imageSize));
+    if (!grid) return;
+    const taken = combatants.value.flatMap((c) => (c.position ? [{ position: c.position, footprint: footprintOf(c, monsters.value) }] : []));
+    for (const [id, position] of scattered ?? []) {
+      const c = combatants.value.find((x) => x.instance_id === id);
+      if (c) taken.push({ position, footprint: footprintOf(c, monsters.value) });
+    }
+    const left = unplaced.value.filter((c) => c.type !== "player" && !scattered?.has(c.instance_id));
+    // Big ones first: they need the clear block.
+    for (const c of [...left].sort((a, b) => footprintOf(b, monsters.value) - footprintOf(a, monsters.value))) {
+      const footprint = footprintOf(c, monsters.value);
+      const middle = { x: Math.floor((grid.cols - footprint) / 2), y: Math.floor((grid.rows - footprint) / 2) };
+      const position = nearestFree({ target: middle, footprint, others: taken, bounds: grid });
+      taken.push({ position, footprint });
+      moveCombatant(c.instance_id, position);
+    }
+  }
+
+  /** Which fight this is for a question asked once per fight: its encounter and when it started. Null until the row says. */
+  const fightKey = computed(() => (row.value ? `${encounterId.value}:${row.value.started_at ?? "unstarted"}` : null));
 
   /** Why there is no map to draw yet, or null when there is one. */
   const loadingState = computed(() => {
@@ -297,8 +331,8 @@ export function usePlayMapState(
         ? "This map has no grid yet. Line up its grid from the place's Map tab in the Atlas."
         : "The linked location has no map. Upload or bake a map for this location first.";
     }
-    if (following.value && liveStateLoaded.value && !isLive.value) {
-      return "This window follows the live fight. Go live in the runner and the tokens appear here.";
+    if (following.value && liveStateLoaded.value && !begun.value) {
+      return "This window follows the fight. Start it from the runner and the tokens appear here.";
     }
     return null;
   });
@@ -309,7 +343,6 @@ export function usePlayMapState(
     focusRoom,
     terrainZones,
     moveTerrain,
-    isLive,
     following,
     combatants,
     round,
@@ -321,6 +354,8 @@ export function usePlayMapState(
     moveCombatant,
     rooms,
     scatterInRoom,
+    placeAll,
+    fightKey,
     memory: memory.memory,
     sight,
     viewers,

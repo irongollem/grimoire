@@ -16,7 +16,7 @@ vi.mock("@/stores/campaign", () => ({
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 5 }),
 }));
-const requireCredits = vi.fn(() => true);
+const requireCredits = vi.fn(async () => true);
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits }) }));
 vi.mock("@/composables/ai/useProviderConfig", () => ({ useProviderConfig: () => ({ imageMultiplierFor: () => 1 }) }));
 const mocks = vi.hoisted(() => ({ stylize: vi.fn(), waitForStylize: vi.fn() }));
@@ -75,13 +75,13 @@ describe("MiniStylizeStep — credit gate", () => {
   });
 
   it("stays enabled-looking when short on credits", () => {
-    requireCredits.mockReturnValue(false);
+    requireCredits.mockResolvedValue(false);
     const wrapper = mountStep();
     expect(wrapper.get('button[aria-label="Stylize portrait"]').attributes("disabled")).toBeUndefined();
   });
 
   it("opens the out-of-credits dialog instead of stylizing when short on credits", async () => {
-    requireCredits.mockReturnValue(false);
+    requireCredits.mockResolvedValue(false);
     const wrapper = mountStep();
 
     await wrapper.get('button[aria-label="Stylize portrait"]').trigger("click");
@@ -91,7 +91,7 @@ describe("MiniStylizeStep — credit gate", () => {
   });
 
   it("stylizes once requireCredits allows it", async () => {
-    requireCredits.mockReturnValue(true);
+    requireCredits.mockResolvedValue(true);
     const wrapper = mountStep();
 
     await wrapper.get('button[aria-label="Stylize portrait"]').trigger("click");
@@ -104,7 +104,7 @@ describe("MiniStylizeStep — credit gate", () => {
 describe("MiniStylizeStep, running a stylize", () => {
   beforeEach(() => {
     isAiEnabled.value = true;
-    requireCredits.mockReset().mockReturnValue(true);
+    requireCredits.mockReset().mockResolvedValue(true);
     mocks.stylize.mockReset();
     mocks.waitForStylize.mockReset();
   });

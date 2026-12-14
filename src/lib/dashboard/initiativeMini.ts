@@ -1,8 +1,10 @@
 import { atTheirMaximum } from "@/rules/hpMax";
+import type { LookupReaderKind } from "@/lib/search/lookupSubject";
+import type { PartyMember } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { RunningEncounterState, RunCombatant } from "@/types/encounter.types";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
-import { stepTurnIndex } from "@/rules/turnOrder";
+import { nextTurnIndex } from "@/rules/turnOrder";
 
 /**
  * HP-state bucket for a mini-tracker row.
@@ -10,16 +12,22 @@ import { stepTurnIndex } from "@/rules/turnOrder";
  * Three buckets rather than a raw percentage: the widget is a glance, not the
  * runner, so the DM should read "this one is in trouble" without doing
  * arithmetic on two numbers mid-fight. `downed` is drawn at exactly the same
- * `hp <= 0` boundary `findFirstActiveIndex`/`stepTurnIndex` use to decide who
+ * `hp <= 0` boundary `findFirstActiveIndex`/`nextTurnIndex` use to decide who
  * still gets a turn (`src/rules/turnOrder.ts`) — a second HP
  * threshold here that disagreed with the one the turn engine already applies
  * would make "downed" mean two different things on the same card.
  */
 export type CombatantHpState = "healthy" | "bloodied" | "downed";
 
+type HeroSheet = Pick<PartyMember, "id" | "current_hp"> & {
+  wildshape_state?: Pick<NonNullable<PartyMember["wildshape_state"]>, "beast_hp" | "beast_max_hp"> | null;
+};
+
 export interface InitiativeMiniRow {
   instanceId: string;
   name: string;
+  /** The record behind the name; null for a companion or a creature made up mid-fight, which have none to read. */
+  subject: { kind: LookupReaderKind; id: string } | null;
   type: RunCombatant["type"];
   /** `null` = not yet rolled. Displayed, never coerced — see `RunnerInitiativeField`. */
   initiative: number | null;
@@ -36,6 +44,12 @@ export interface InitiativeMiniState {
   round: number;
   encounterId: string;
   rows: InitiativeMiniRow[];
+}
+
+function recordOf({ party_member_id, npc_id, monster_id }: RunCombatant): InitiativeMiniRow["subject"] {
+  if (party_member_id) return { kind: "party_member", id: party_member_id };
+  if (npc_id) return { kind: "npc", id: npc_id };
+  return monster_id ? { kind: "monster", id: monster_id } : null;
 }
 
 function deriveHpState(hp: number, maxHp: number): CombatantHpState {
@@ -59,17 +73,32 @@ function deriveHpState(hp: number, maxHp: number): CombatantHpState {
  * the exact comparator the runner, the player stats panel and the player
  * battle map all use, which is what makes `active_combatant_index` mean the
  * same row everywhere — and "who's next" comes from the runner's own
- * `stepTurnIndex` (`src/rules/turnOrder.ts`), wrapping
+ * `nextTurnIndex` (`src/rules/turnOrder.ts`), wrapping
  * included. Re-implementing either here would risk this card quietly
  * disagreeing with the runner about whose turn it visibly is, which is worse
  * than not showing a mini-tracker at all.
  */
-export function deriveInitiativeMiniState(state: RunningEncounterState | null, ruleset: RulesetKey): InitiativeMiniState | null {
+export function deriveInitiativeMiniState(
+  state: RunningEncounterState | null,
+  ruleset: RulesetKey,
+  sheets: readonly HeroSheet[] = [],
+): InitiativeMiniState | null {
   if (!state || !state.is_running) return null;
   const live = state.combatants_live;
   if (!live || live.length === 0) return null;
-  // Hit points are read against each maximum with its own conditions on it (2014 Exhaustion 4 halves it).
-  const combatants = atTheirMaximum(live, ruleset);
+  // A hero's hit points are the sheet's, as in the runner: a change made while the runner is closed never reaches the fight's copy.
+  const sheetOf = new Map(sheets.map((s) => [s.id, s]));
+  const heroSheet = (c: RunCombatant) => (c.type === "player" ? sheetOf.get(c.party_member_id ?? "") : undefined);
+  const current = live.map((c) => {
+    const sheet = heroSheet(c);
+    return sheet ? { ...c, hp: sheet.current_hp } : c;
+  });
+  // Hit points are read against each maximum with its own conditions on it (2014 Exhaustion 4 halves it); a beast
+  // form has its own pool.
+  const combatants = atTheirMaximum(current, ruleset).map((c) => {
+    const form = c.type === "player" ? heroSheet(c)?.wildshape_state : c.wildshape;
+    return form?.beast_hp != null ? { ...c, hp: form.beast_hp, max_hp: form.beast_max_hp ?? c.max_hp } : c;
+  });
 
   const sorted = sortCombatantsByInitiative(combatants);
 
@@ -81,17 +110,17 @@ export function deriveInitiativeMiniState(state: RunningEncounterState | null, r
   // indexing undefined and crashing the dashboard over a one-tick race.
   const activeIndex = Math.min(Math.max(state.active_combatant_index, 0), sorted.length - 1);
 
-  // `stepTurnIndex` walks the same "who can still act" rule as the runner:
+  // `nextTurnIndex` is the runner's own rule, "who can still act and has not this round":
   // alive monsters, or any player (a downed player still gets a turn to roll
-  // death saves). It is also where the wrap happens — stepping past the last
-  // alive combatant returns index 0, which is the case the brief calls out
-  // by name and the reason this isn't hand-rolled here.
-  const step = stepTurnIndex(sorted, activeIndex, 1);
+  // death saves). It is also where the wrap happens — with nobody left this
+  // round it returns the top of the order.
+  const step = nextTurnIndex(sorted, activeIndex, state.current_round);
   const nextInstanceId = step ? sorted[step.sortedIndex]?.instance_id : null;
 
   const rows: InitiativeMiniRow[] = sorted.map((c, index) => ({
     instanceId: c.instance_id,
     name: c.name,
+    subject: recordOf(c),
     type: c.type,
     initiative: c.initiative,
     hp: c.hp,
@@ -99,7 +128,7 @@ export function deriveInitiativeMiniState(state: RunningEncounterState | null, r
     hpState: deriveHpState(c.hp, c.max_hp),
     isActive: index === activeIndex,
     // Excludes the active row itself: with exactly one combatant left able to
-    // act, `stepTurnIndex` steps back to that same index (nowhere else to
+    // act, `nextTurnIndex` returns that same index (nowhere else to
     // go), and a single row cannot be both "now" and "next" at once.
     isNext: index !== activeIndex && c.instance_id === nextInstanceId,
   }));

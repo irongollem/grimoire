@@ -259,7 +259,7 @@ const roomIds = computed(() => (fillOpen() ? rooms.map((r) => r.id) : []));
 const { data: doors } = useSiteDoors(roomIds);
 
 async function rollFill(room: Location): Promise<void> {
-  if (!canSpend(fillCreditCost.value)) return;
+  if (!(await canSpend(fillCreditCost.value))) return;
   // The slim list has no description; the fill wants the site's, so read that
   // one row by id (cached with the place's own `["locations", id]` entry).
   let site: Location;

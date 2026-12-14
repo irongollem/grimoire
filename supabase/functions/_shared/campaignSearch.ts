@@ -181,7 +181,7 @@ export const CHRONICLER_NOTE_SCOPE = { p_session_notes_only: true } as const;
 export const DM_SEARCH_NOTE_SCOPE = { p_session_notes_only: false } as const;
 
 /**
- * What a note hit says under its name: "Session 7" for a note linked to session 7 (its chronicle entry), else "Note".
+ * What a note hit says under its name: "Session 7" for a note written during session 7, else "Note".
  * `match_campaign_notes` returns the linked session's number, null when the note has no session or the session no number.
  */
 export function noteHitLabel(sessionNum: unknown): string {

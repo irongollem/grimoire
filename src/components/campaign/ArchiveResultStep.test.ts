@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   isPro: false,
   createImport: vi.fn(),
   startExtraction: vi.fn(),
-  requireCredits: vi.fn(() => true),
+  requireCredits: vi.fn(async () => true),
 }));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled; } }) }));
@@ -79,7 +79,7 @@ beforeEach(() => {
   mocks.isPro = false;
   mocks.createImport.mockReset().mockResolvedValue({ id: "text-row" });
   mocks.startExtraction.mockReset().mockResolvedValue({ status: "review" });
-  mocks.requireCredits.mockReset().mockReturnValue(true);
+  mocks.requireCredits.mockReset().mockResolvedValue(true);
 });
 
 describe("ArchiveResultStep", () => {
@@ -137,7 +137,7 @@ describe("ArchiveResultStep", () => {
   });
 
   it("does not start when the credits are not there", async () => {
-    mocks.requireCredits.mockReturnValue(false);
+    mocks.requireCredits.mockResolvedValue(false);
     const wrapper = mountResult();
     await wrapper.findAll("input[type=checkbox]")[0].setValue(true);
     await startButton(wrapper).trigger("click");

@@ -6,6 +6,8 @@ import type { TurnRun } from "@/composables/encounters/useFightCommands";
 import type { RunCombatant } from "@/types/encounter.types";
 import { RUNNER_TAKE_TURN, createRunnerTakeTurn, type RunnerTakeTurn } from "./runnerResolve";
 import RunnerRunForMe from "./RunnerRunForMe.vue";
+import { RUNNER_PLAYBACK, useTurnPlayback } from "@/composables/encounters/useTurnPlayback";
+import { useRunnerRollVisibility } from "@/composables/encounters/useRunnerRollVisibility";
 
 function ogre(over: Partial<RunCombatant> = {}): RunCombatant {
   return {
@@ -59,7 +61,7 @@ describe("RunnerRunForMe", () => {
     const { w } = setup(takeTurn);
     await button(w).trigger("click");
     await flushPromises();
-    expect(takeTurn).toHaveBeenCalledWith("ogre");
+    expect(takeTurn).toHaveBeenCalledWith("ogre", undefined, { hideRolls: false });
     expect(w.text()).toContain("Attack Fresco with Greatclub");
     expect(w.text()).toContain("Attacks Fresco, the nearest enemy.");
     expect(w.text()).toContain("Its note ruled out: Move toward Fresco; Dodge");
@@ -149,5 +151,41 @@ describe("RunnerRunForMe", () => {
     await button(w).trigger("click");
     await flushPromises();
     expect(w.find("[role=alert]").exists()).toBe(false);
+  });
+
+  // Bug caught: every outcome line shown the moment the reply landed, ahead of the walk and the dice.
+  it("fails if outcome lines show before the playback reaches them, or are not all shown once it lands", async () => {
+    vi.useFakeTimers();
+    const outcomes = [
+      { kind: "attack", attackerId: "ogre", targetId: "fresco", action: "Club", hit: true, critical: false, total: 15, targetAc: 12, damageTotal: 4 },
+      { kind: "attack", attackerId: "ogre", targetId: "fresco", action: "Club", hit: false, total: 5, targetAc: 12, damageTotal: 0 },
+    ] as unknown as TurnRun["outcomes"];
+    const reply = { ...run(), outcomes };
+    const playback = useTurnPlayback();
+    const takeTurn = createRunnerTakeTurn(async () => reply, String, (r, before) => playback.play(r, before));
+    const w = mount(RunnerRunForMe, { props: { combatant: ogre() }, global: { provide: { [RUNNER_TAKE_TURN as symbol]: takeTurn, [RUNNER_PLAYBACK as symbol]: playback } } });
+    await button(w).trigger("click");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(w.text()).toContain("Attack Fresco with Greatclub");
+    expect(w.findAll("li")).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(w.findAll("li")).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(w.findAll("li")).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
+  // Bug caught: a result of a turn played with rolls hidden carrying no mark, so the chip's promise was not visible where the result shows.
+  it("fails if a result run with rolls hidden does not say so", async () => {
+    const outcomes = [{ kind: "cast", casterId: "ogre", spell: "Bless", castLevel: 1, targetIds: [], why: "w" }] as unknown as TurnRun["outcomes"];
+    useRunnerRollVisibility().hidden.value = true;
+    const { w } = setup(vi.fn().mockResolvedValue({ ...run(), outcomes }));
+    await button(w).trigger("click");
+    await flushPromises();
+    expect(w.find("[data-testid=hidden-tag]").exists()).toBe(true);
+    useRunnerRollVisibility().hidden.value = false;
+    await button(w).trigger("click");
+    await flushPromises();
+    expect(w.find("[data-testid=hidden-tag]").exists()).toBe(false);
   });
 });

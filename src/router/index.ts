@@ -1,6 +1,7 @@
 import { watch } from "vue";
-import type { Router, RouteLocationNormalized, RouteLocationRaw } from "vue-router";
+import { START_LOCATION, type Router, type RouteLocationNormalized, type RouteLocationRaw } from "vue-router";
 import type { QueryClient } from "@tanstack/vue-query";
+import type { CampaignRole } from "@/types/campaign.types";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -9,9 +10,13 @@ import { systemOffers } from "@/systems/registry";
 import { featureForPath } from "./systemFeatures";
 import { campaignOwnerKey, fetchCampaignOwner, fetchTableAccess, tableAccessKey, TABLE_ACCESS_STALE_MS } from "@/composables/campaign/useTableAccess";
 import { preloadLayout } from "@/layouts/layoutLoader";
+import { MY_MEMBERSHIPS_KEY, fetchMyMemberships } from "@/composables/campaign/useCampaignMembers";
+import { reportHandledError } from "@/lib/observability/sentry";
 import {
   isPlayerArea,
   lensContradicts,
+  lensFromMemberships,
+  lensUnresolved,
   lensRefusal,
   resolveRoleInCampaign,
   routeLens,
@@ -32,12 +37,43 @@ function isChildBlockedRoute(to: Pick<RouteLocationNormalized, "name">): boolean
   return typeof to.name === "string" && CHILD_BLOCKED_ROUTE_NAMES.has(to.name);
 }
 
+/**
+ * The lens of a signed-in account with none stored here: from its memberships, `null` for an account
+ * in no campaign, `undefined` when they cannot be read. Read fresh, never from the cache: the cache is
+ * not keyed by account, so a sign-out and sign-in in one tab would otherwise read the last account's.
+ *
+ * The loading screen goes up only for the app's first navigation, when the shell on screen is the start
+ * location's (the DM's); later navigations already have the right shell and keep it while this reads.
+ * A failed read puts it up whenever it happens, since it is the screen with Reload on it.
+ */
+async function lensForNewDevice(queryClient: QueryClient, firstNavigation: boolean): Promise<CampaignRole | null | undefined> {
+  if (firstNavigation) lensUnresolved.value = true;
+  try {
+    const memberships = await queryClient.fetchQuery({
+      queryKey: MY_MEMBERSHIPS_KEY,
+      queryFn: fetchMyMemberships,
+      staleTime: 0,
+      retry: 2,
+    });
+    lensUnresolved.value = false;
+    return lensFromMemberships(memberships);
+  } catch (error) {
+    reportHandledError(error, "router.lensForNewDevice");
+    lensUnresolved.value = true;
+    return undefined;
+  }
+}
+
 export function setupRouterGuard(router: Router, queryClient: QueryClient) {
-  router.beforeEach(async (to) => {
+  router.beforeEach(async (to, from) => {
     if (import.meta.env.SSR) return;
 
     const auth = useAuthStore();
     await auth.initialize();
+
+    // Signed out (or the session expired): there is no account whose lens could be unresolved, and a
+    // screen left up from a failed read would otherwise cover /login.
+    if (!auth.isAuthenticated) lensUnresolved.value = false;
 
     if (to.meta.requiresAuth && !auth.isAuthenticated) {
       return { name: "login", query: { redirect: to.fullPath } };
@@ -53,14 +89,21 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
 
     // #729: routing is fenced by the persisted DM/Player *lens*, not by the
     // active campaign's membership role — which hat you wear is chosen, not
-    // inherited from whichever campaign happened to load. Accounts that
-    // predate the mode (or a fresh device) infer it once from the loaded
-    // membership; an account with no membership anywhere gets the /welcome
-    // first-run choice instead of silently landing on the DM dashboard.
+    // inherited from whichever campaign happened to load. An account that has
+    // not chosen on this device takes it from its memberships; an account with
+    // no membership anywhere gets the /welcome first-run choice instead of
+    // silently landing on the DM dashboard.
     const appUi = useAppUiStore();
     const tableUi = useTableUiStore();
     if (auth.isAuthenticated && !appUi.userMode) {
-      appUi.userMode = (await auth.inferUserMode()) ?? "";
+      const lens = await lensForNewDevice(queryClient, from === START_LOCATION);
+      // An account in no campaign reads again on each navigation (it can only reach /welcome and its
+      // account pages until it chooses), so that joining one by invite gives it that lens at once.
+      // Unknown is not "never chose": a failed read keeps the loading screen up
+      // (`lensUnresolved`) rather than sending the account to /welcome or
+      // guessing a lens. The next navigation, or Reload, asks again.
+      if (lens === undefined) return false;
+      appUi.userMode = lens ?? "";
     }
     const mode = appUi.userMode;
     const home = () =>

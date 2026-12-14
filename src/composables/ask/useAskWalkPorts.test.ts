@@ -13,6 +13,7 @@ vi.mock("@/ai/useCanonSuggestions", () => ({
     return { suggest, error: ref<string | null>("the helper's own words") };
   },
 }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => true }) }));
 vi.mock("@/ai/aiGeneratorRegistry", () => ({ isAnyAiGenerating: ref(false) }));
 vi.mock("@/ai/ask/useAskGate", () => ({ useAskGate: () => ({ blockFor: () => (gate.message === null ? null : { reason: "credits", message: gate.message }) }) }));
 vi.mock("@/composables/ai/quotes/canonSuggestionsQuote", () => ({ useCanonSuggestionsQuote: () => (mode: string) => ({ lines: [], total: mode === "premise" ? 3 : 5 }) }));

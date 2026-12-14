@@ -1,9 +1,6 @@
 <template>
-  <div class="rounded-lg border border-border bg-card p-5 flex flex-col gap-4">
-    <div class="flex items-center justify-between">
-      <h2 class="text-heading-sm font-bold text-foreground tracking-wider uppercase">
-        Factions
-      </h2>
+  <div class="flex flex-col gap-2">
+    <div class="flex justify-end">
       <AppButton
         variant="link"
         size="inline"

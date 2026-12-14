@@ -19,7 +19,7 @@
  *   vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
  *
  * Supported: select/insert/update/upsert/delete, `.select()` after a write,
- * eq neq match in is not(is/eq) gt gte lt lte like ilike contains or, order, limit, range, single,
+ * eq neq match in is not(is/eq/in) gt gte lt lte like ilike contains or, order, limit, range, single,
  * maybeSingle, rpc (through `onRpc` handlers) and one-shot failures (`failNext`).
  *
  * `or(expression)` parses PostgREST's comma-separated syntax: `col.op.value`
@@ -399,8 +399,12 @@ class FakeQuery implements PromiseLike<FakeResult> {
     );
   }
 
-  /** Only the two forms the app uses: `not(col, "is", null)` (a non-null column) and `not(col, "eq", v)`. */
-  not(column: string, operator: "is" | "eq", value: unknown): this {
+  /** Only the forms the app uses: `not(col, "is", null)` (a non-null column), `not(col, "eq", v)` and `not(col, "in", "(a,b)")`. */
+  not(column: string, operator: "is" | "eq" | "in", value: unknown): this {
+    if (operator === "in") {
+      const items = String(value).slice(1, -1).split(",");
+      return this.filter("not", column, value, (row) => present(cell(row, column)) && !items.includes(String(cell(row, column))));
+    }
     if (operator === "is") {
       return this.filter("not", column, value, (row) => (value === null ? present(cell(row, column)) : cell(row, column) !== value));
     }

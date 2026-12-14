@@ -1,12 +1,12 @@
 <template>
   <ListSkeleton v-if="isLoading" variant="stack" />
-  <div v-else-if="!listed.length" class="text-center py-12">
+  <div v-else-if="!dmNotes.length" class="text-center py-12">
     <IconPopulate class="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
     <p class="font-fell text-muted-foreground italic">No notes shared by your DM yet.</p>
   </div>
   <VirtualGrid
     v-else
-    :items="listed"
+    :items="dmNotes"
     :item-key="noteKey"
     :columns="1"
     :estimate-row-height="NOTE_ROW_PX"
@@ -17,7 +17,7 @@
       :id="`dm-note-${note.id}`"
       :color="NOTE_COLOR"
       :icon="IconDocument"
-      category-label="Note"
+      :category-label="categoryOf(note)"
       :title="note.title"
       :date="formatDate(note.created_at)"
       :expanded="selectedNote === note.id"
@@ -40,7 +40,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import TagChips from "@/components/common/TagChips.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import VirtualGrid from "@/components/common/list/VirtualGrid.vue";
@@ -51,7 +50,9 @@ import RichTextViewer from '@/components/common/richtext/RichTextViewer.vue';
 import NoteReading from '@/components/notes/NoteReading.vue';
 import AiGeneratedBadge from '@/components/common/ai/AiGeneratedBadge.vue';
 import type { Note } from '@/types/notes.types';
-import { listedNotes } from '@/lib/notes/noteSessions';
+import { sessionOf } from '@/lib/notes/noteSessions';
+import { sessionTag } from '@/lib/sessions/sessionLabel';
+import { usePlayerSessions } from '@/composables/sessions/usePlayerSessions';
 
 const { dmNotes } = defineProps<{
   isLoading: boolean;
@@ -70,9 +71,13 @@ defineEmits<{
 // (px): 2 border + 2 category rule (h-0.5) + 24 padding (py-3) + 20 title
 // (text-heading-xs) + 6 (mt-1.5) + 16 meta line (text-caption "by DM") = 70.
 const NOTE_ROW_PX = 70;
-// A note linked to a session is that session's chronicle entry, read on the Sessions tab; only plain notes are listed here.
+// `dmNotes` is every shared note but the session recaps (`listedNotes`); one written during a session says which.
 const NOTE_COLOR = '#6b7280';
 const noteKey = (note: Note) => note.id;
 
-const listed = computed(() => listedNotes(dmNotes));
+const { data: sessions } = usePlayerSessions();
+function categoryOf(note: Note): string {
+  const session = sessionOf(sessions.value, note.session_id);
+  return session ? sessionTag(session) : 'Note';
+}
 </script>

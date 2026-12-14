@@ -26,18 +26,20 @@
         :icon="IconEncounter"
         label="Fight here"
         :tooltip="`Run ${stagedFight.name}`"
-        :to="`/encounters/${stagedFight.id}/run`"
+        @click="setupFightId = stagedFight.id"
       />
       <AppButton variant="primary" size="sm" label="Open the room" @click="emit('open', room.id)" />
       <AppButton variant="ghost" size="icon-xs" :icon="IconClose" tooltip="Close" aria-label="Close room card" @click="emit('close')" />
     </div>
+    <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
   </section>
 </template>
 
 <script setup lang="ts">
 import TagChip from "@/components/common/TagChip.vue";
-import { computed, type Component } from "vue";
+import { computed, ref, type Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import { useEncountersByLocation } from "@/composables/encounters/useEncounters";
 import { useLocationStateForRooms } from "@/composables/locations/useLocationState";
 import { IconClose, IconEncounter, IconLoot, IconScan, IconShieldCheck } from "@/lib/icons";
@@ -53,6 +55,7 @@ const ICONS: Record<LocationStateFact, Component> = {
   looted: IconLoot,
 };
 
+const setupFightId = ref<string | null>(null);
 const roomIds = computed(() => [room.id]);
 const { stateOf } = useLocationStateForRooms(roomIds);
 

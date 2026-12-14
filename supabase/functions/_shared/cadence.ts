@@ -7,7 +7,7 @@
  * calendar feed publishes come from one definition and cannot disagree.
  *
  * Every date is a wall-clock "YYYY-MM-DD" with no zone, matching
- * `session_proposals.proposed_date`. Arithmetic runs on UTC day numbers so the
+ * `campaign_sessions.scheduled_on`. Arithmetic runs on UTC day numbers so the
  * host's time zone never moves a day (see `addMinutes` in ics.ts for the bug
  * that taught this).
  */

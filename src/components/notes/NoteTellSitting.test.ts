@@ -3,6 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import NoteTellSitting from "./NoteTellSitting.vue";
 
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 const mark = (over: object = {}) => ({ generatorType: "agent_table_record", provider: "openai", model: "m1", generatedAt: "2026-11-19T10:00:00Z", edited: false, ...over });
@@ -39,5 +42,19 @@ describe("NoteTellSitting", () => {
     await w.get('[data-testid="note-tell-go"]').trigger("click");
     await flushPromises();
     expect(w.get('[data-testid="note-tell-problem"]').text()).toBe("This note has been rewritten by hand.");
+  });
+
+  // Bug caught: the recap sent (and paid for) after the DM chose "Not now" on the AI-use notice, or the button left spinning.
+  it("sends nothing and shows no progress or problem when the AI-use notice is declined", async () => {
+    notice.answer = false;
+    try {
+      const { w, transport } = mountTell(mark());
+      await w.get('[data-testid="note-tell-go"]').trigger("click");
+      await flushPromises();
+      expect(transport).not.toHaveBeenCalled();
+      expect(w.find('[data-testid="note-tell-problem"]').exists()).toBe(false);
+    } finally {
+      notice.answer = true;
+    }
   });
 });

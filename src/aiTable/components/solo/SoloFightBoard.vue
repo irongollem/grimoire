@@ -31,6 +31,7 @@
             :bonus="host.initiative.value.bonus"
             :modes="host.initiative.value.modes"
             :reasons="host.initiative.value.reasons"
+            :one-shots="host.initiative.value.oneShots"
             :offers="host.initiative.value.offers"
             :dice="host.initiative.value.dice"
             :floor="host.initiative.value.floor"
@@ -48,6 +49,7 @@
       :round="host.round.value"
       :successes="member.death_save_successes"
       :failures="member.death_save_failures"
+      :check="deathCheck"
       :busy="resolving"
       @rolled="onDeathSave"
     />
@@ -98,12 +100,12 @@
     <SoloReactCard v-if="reacting" :key="reacting.key" :offer="reacting.offer" :name-of="nameOf" @answer="answerReaction" />
     <!-- Hide is a Dexterity (Stealth) check: asked like any roll of yours, with a way back out before it is made. -->
     <div v-if="hideAsk && attack.state.value.step === 'idle'" class="mx-auto flex w-full max-w-176 flex-col gap-1" data-testid="solo-hide-ask">
-      <SoloRollAsk :ask="hideAsk" :bonus="hideCheck ? hideCheck.bonus : null" :modes="hideCheck?.modes" :reasons="hideCheck?.reasons" :offers="hideCheck?.offers" :dice="hideCheck?.dice" :floor="hideCheck?.floor" :busy="resolving" @roll="onHide" />
+      <SoloRollAsk :ask="hideAsk" :bonus="hideCheck ? hideCheck.bonus : null" :modes="hideCheck?.modes" :reasons="hideCheck?.reasons" :one-shots="hideCheck?.oneShots" :offers="hideCheck?.offers" :dice="hideCheck?.dice" :floor="hideCheck?.floor" :busy="resolving" @roll="onHide" />
       <AppButton variant="ghost" size="sm" label="Not now" class="self-end" @click="hideAsk = null" />
     </div>
     <!-- Search is the same kind of ask: a Wisdom (Perception) check, with a way back out before it is made. -->
     <div v-else-if="searchAsk && attack.state.value.step === 'idle'" class="mx-auto flex w-full max-w-176 flex-col gap-1" data-testid="solo-search-ask">
-      <SoloRollAsk :ask="searchAsk" :bonus="searchCheck ? searchCheck.bonus : null" :modes="searchCheck?.modes" :reasons="searchCheck?.reasons" :offers="searchCheck?.offers" :dice="searchCheck?.dice" :floor="searchCheck?.floor" :busy="resolving" @roll="onSearch" />
+      <SoloRollAsk :ask="searchAsk" :bonus="searchCheck ? searchCheck.bonus : null" :modes="searchCheck?.modes" :reasons="searchCheck?.reasons" :one-shots="searchCheck?.oneShots" :offers="searchCheck?.offers" :dice="searchCheck?.dice" :floor="searchCheck?.floor" :busy="resolving" @roll="onSearch" />
       <AppButton variant="ghost" size="sm" label="Not now" class="self-end" @click="searchAsk = null" />
     </div>
     <SoloRollAsk
@@ -112,6 +114,7 @@
       :bonus="attack.toHitCard.value ? attack.toHitCard.value.bonus : null"
       :modes="attack.toHitCard.value?.modes"
       :reasons="attack.toHitCard.value?.reasons"
+      :one-shots="attack.toHitCard.value?.oneShots"
       :offers="attack.toHitCard.value?.offers"
       engine-scored
       :busy="resolving"
@@ -177,6 +180,7 @@ import type { FightChange, FightTurn } from "@/aiTable/lib/fight/fightChange";
 import { damageDicePlan } from "@/rules/fight/pcAttacks/entry";
 import type { RollAnswer, RollAsk, RollPick } from "@/aiTable/lib/soloTypes";
 import { answerTotal } from "@/aiTable/lib/tableRoll";
+import { DEATH_SAVE } from "@/aiTable/lib/checkBonus";
 import { HIDDEN } from "@/rules/fight/stances";
 import type { RunCombatant } from "@/types/encounter.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -327,7 +331,7 @@ async function settle(run: () => Promise<BoardLine[]>): Promise<void> {
 }
 
 // The engine composes every source once, with the player's pick: the card's combined mode only counted the dice.
-const onToHit = (answer: RollAnswer, pick: RollPick) => settle(() => attack.rollToHit({ faces: answer.faces, atTable: answer.atTable, mode: pick.chosen, accepted: pick.accepted }));
+const onToHit = (answer: RollAnswer, pick: RollPick) => settle(() => attack.rollToHit({ faces: answer.faces, atTable: answer.atTable, mode: pick.chosen, accepted: pick.accepted, won: pick.won }));
 const onDamage = (faces: number[] | null) => settle(() => attack.rollDamage(faces === null ? { roll: true } : { faces: [...faces], atTable: true }, chosenParts.value));
 
 // What the turn holds, told to the page whenever it changes: sent to the Narrator with every message, and
@@ -496,6 +500,7 @@ const hideCheck = useTableCheck(() => member, hideAsk);
 // Searching asks a Wisdom (Perception) check the same way and spends the Action when it is made.
 const searchAsk = ref<RollAsk | null>(null);
 const searchCheck = useTableCheck(() => member, searchAsk);
+const deathCheck = useTableCheck(() => member, () => DEATH_SAVE);
 watch(() => host.yourTurn.value, (yours) => {
   if (!yours) {
     hideAsk.value = null;

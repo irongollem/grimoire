@@ -70,6 +70,8 @@ export const PLAYER_NPCS_KEY = "player-npcs";
 /** The root of every read of the reveals log (people, places and handouts shown to a character). */
 export const REVEALS_KEY = "reveals";
 export const PLAYER_NOTES_KEY = "player-notes";
+/** Which of those notes are a session's recap (`get_player_recap_note_ids`). */
+export const PLAYER_RECAP_IDS_KEY = "player-recap-note-ids";
 /** The notes still to sort into canon (#1226): the Notes page's one-time list. */
 export const NOTE_SORTING_KEY = "note-sorting";
 export const PLAYER_FACTIONS_KEY = "player-factions";
@@ -111,7 +113,6 @@ export const SYNC_TABLES = [
   ["puzzle_rooms",            "puzzle_rooms"],
   ["calendar_events",         "calendar-events"],
   ["player_journal_entries",  "player_journal"],
-  ["session_proposals",       "session_proposals"],
   ["session_availability",    "session_availability"],
   // The table's rhythm and a player's "I can't make it" on a regular evening (#1213).
   ["session_cadences",        "session_cadences"],
@@ -188,7 +189,7 @@ export const LISTENER_ONLY_SIGNALS: ReadonlySet<string> = new Set(["soundboard_b
 const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // The table's own name still rings on a delete, which the `_player` signal
   // does not cover, so it refreshes the players' projection as well.
-  notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY],
+  notes: ["notes", PLAYER_NOTES_KEY, PLAYER_RECAP_IDS_KEY, CAMPAIGN_SECRETS_KEY],
   // A discovery reaching or leaving a character changes what is new for them (#1292).
   discovered_monsters: ["discovered-monsters", REVEALS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
@@ -397,7 +398,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // Players cannot read this table, so the ring tells them to re-read their
   // projection. The DM's own copy is a store that `useCampaignLiveSync`
   // re-reads, not a query.
-  ["campaign_sessions", ["player-session-state", "player-sessions"]],
+  // A fight is the players' only while a session is open (#1437), and so is the map of its place
+  // (`private.place_is_live`), so the start and end of one also re-read the places.
+  ["campaign_sessions", ["player-session-state", "player-sessions", PLAYER_RECAP_IDS_KEY, "locations"]],
   // Not a table: the projection signal for NPCs (20260928233302). Players
   // cannot read `npcs` rows, so this tells them to re-read their projection.
   // It refreshes the DM's `npcs` root as well: a co-DM's or a second device's
@@ -410,7 +413,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // them, and hear about changes here. Every `<table>_player` signal refreshes
   // both the DM root and the players' projection root for its table, so any
   // device or a player's write reaches every tab.
-  ["notes_player", ["notes", PLAYER_NOTES_KEY, REVEALS_KEY]],
+  ["notes_player", ["notes", PLAYER_NOTES_KEY, PLAYER_RECAP_IDS_KEY, REVEALS_KEY]],
   // The one-time list of notes still to sort into canon (#1226 story 6): DM-only rows, read under one root.
   ["note_sorting", [NOTE_SORTING_KEY]],
   ["factions_player", ["factions", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY]],
@@ -439,7 +442,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // projection — refresh both, or a shop stocked mid-session lists "Unknown item".
   ["store_items", ["store-items", "items", CONNECTIONS_KEY]],
   // A fight's session label feeds the session log's facts and learned moments.
-  // A fight going live or ending changes which prepared encounters the Explore screen may offer (#1133).
+  // A fight starting or ending changes which prepared encounters the Explore screen may offer (#1133).
   ["encounter_state", ["session-facts", "session-learned", "prepared-encounters"]],
   // A shared handout (#970). Documents ring instead of subscribing: they are
   // large, most are DM-only drafts, and the editor autosaves, so the trigger

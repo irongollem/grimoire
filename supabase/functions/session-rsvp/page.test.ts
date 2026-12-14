@@ -7,9 +7,8 @@ const URL_BASE = `https://edge.example/functions/v1/session-rsvp?token=${TOKEN}`
 const invite: RsvpInvite = {
   campaign_name: "Curse of Strahd",
   title: "Session 12",
-  proposed_date: "2026-09-03",
-  proposed_time: "19:30",
-  status: "proposed",
+  scheduled_on: "2026-09-03",
+  scheduled_time: "19:30",
   is_past: false,
 };
 
@@ -55,7 +54,7 @@ describe("formatWhen", () => {
     }
   });
 
-  it("drops the time for an all-day proposal and trims Postgres seconds", () => {
+  it("drops the time for an all-day session and trims Postgres seconds", () => {
     expect(formatWhen("2026-09-03", null)).toBe("Thursday, September 3, 2026");
     expect(formatWhen("2026-09-03", "19:30:00")).toContain("at 19:30");
   });
@@ -105,7 +104,12 @@ describe("renderPage", () => {
     expect(renderPage("invalid", { token: null, answer: null }).status).toBe(400);
     expect(renderPage("not_found", { token: TOKEN, answer: "yes" }).status).toBe(404);
     expect(renderPage("error", { token: TOKEN, answer: "yes" }).status).toBe(500);
-    expect(renderPage("cancelled", { token: TOKEN, answer: "yes" }, invite).status).toBe(200);
+  });
+
+  it("names an unnamed session by its date alone, so a null title never prints \"null\"", () => {
+    const { html } = renderPage("confirm", { token: TOKEN, answer: "yes" }, { ...invite, title: null });
+    expect(html).toContain("Thursday, September 3, 2026 at 19:30");
+    expect(html).not.toContain("null");
   });
 
   it("escapes a campaign name rather than letting it write markup", () => {

@@ -60,7 +60,11 @@ vi.mock("@/composables/locations/useLocationState", () => ({
 vi.mock("@/composables/locations/useSiteDoors", () => ({ useSiteDoors: () => ({ data: h.doors }) }));
 vi.mock("@/composables/locations/useMoveParty", () => ({ useMoveParty: () => ({ moveParty: h.moveParty }) }));
 vi.mock("@/composables/locations/useExploreParty", () => ({ useExploreParty: () => ({ tokens: h.tokens, place: h.place, seatAt: h.seatAt }), usePartyTokenSizes: () => () => null }));
+vi.mock("@/composables/encounters/useEncounterLive", () => ({
+  useRunningEncounters: () => ({ isEncounterUnderway: () => false, runningLoaded: ref(true) }),
+}));
 vi.mock("@/composables/encounters/useStartFight", () => ({ useStartFight: () => ({ startFightAt: h.startFightAt, starting: ref(false) }) }));
+vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null) }) }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/quests/useBeatsStagedAt", () => ({ useBeatsStagedAt: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/quests/useQuestFlow", () => ({
@@ -133,6 +137,7 @@ function mountView(currentRoom: string | null = "hall") {
         LocationMap: PlanStub,
         ExplorePartyPanel: PartyStub,
         ExploreRoomCard: true,
+        FightSetupDialog: true,
         TriggerBeatPrompt: true,
         PlayViewMenu: true,
         ManualHelpLink: true,
@@ -209,13 +214,16 @@ describe("SiteExploreView", () => {
     expect(h.moveParty).toHaveBeenCalledWith(expect.objectContaining({ roomId: "crypt" }));
   });
 
-  it("offers the encounter set in the party's room, and Start it opens the runner live", async () => {
+  // #1437: the slip once pushed the runner with `?live=1`, skipping the question every other start asks.
+  it("offers the encounter set in the party's room, started by the shared Start fight button", async () => {
     h.prepared.value = [{ id: "e1", name: "Ghouls" }];
     const w = mountView("crypt");
     await flushPromises();
     expect(w.get("[data-testid='explore-encounter-slip']").text()).toContain("Ghouls is set here.");
-    await w.findAll("button").find((b) => b.text() === "Start it")!.trigger("click");
-    expect(h.push).toHaveBeenCalledWith({ path: "/encounters/e1/run", query: { live: "1" } });
+    const slip = w.get("[data-testid='explore-encounter-slip']");
+    await slip.findAll("button").find((b) => b.text() === "Start fight")!.trigger("click", { shiftKey: true });
+    await flushPromises();
+    expect(h.push).toHaveBeenCalledExactlyOnceWith({ path: "/encounters/e1/run", query: { start: "players" } });
   });
 
   it("offers nothing when no encounter is prepared in the room", async () => {
@@ -352,5 +360,16 @@ describe("SiteExploreView", () => {
     await flushPromises();
     await w.get("[data-testid='explore-start-fight']").trigger("click");
     expect(h.startFightAt).toHaveBeenCalledWith("s1", "The Barrow fight");
+  });
+
+  // #1437: there is no lobby to land in; the new fight is set up over the map.
+  it("sets the new fight up over the map instead of opening the runner", async () => {
+    h.startFightAt.mockResolvedValue("enc-new");
+    const w = mountView("crypt");
+    await flushPromises();
+    await w.get("[data-testid='explore-start-fight']").trigger("click");
+    await flushPromises();
+    expect(w.findComponent({ name: "FightSetupDialog" }).props("encounterId")).toBe("enc-new");
+    expect(h.push).not.toHaveBeenCalled();
   });
 });

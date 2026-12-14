@@ -277,7 +277,7 @@ async function startRun(): Promise<void> {
   // guards a stray trigger. The server enforces the same gate.
   if (!isAiEnabled.value) return;
   if (!activeCampaignId.value) return;
-  if (!requireCredits(PROOF_PHASE_SLOTS * tileCreditCost.value)) return;
+  if (!(await requireCredits(PROOF_PHASE_SLOTS * tileCreditCost.value))) return;
   const result = await createRun.mutateAsync({ name: conceptName.value.trim(), description: conceptDescription.value.trim(), campaignId: activeCampaignId.value });
   conceptName.value = "";
   conceptDescription.value = "";
@@ -293,7 +293,7 @@ async function continueRun(id: string): Promise<void> {
 }
 
 async function approveAndRun(run: RunWithJobs): Promise<void> {
-  if (!requireCredits(remainingRunCost(run))) return;
+  if (!(await requireCredits(remainingRunCost(run)))) return;
   await action(run.id, "approve_proof");
   await continueRun(run.id);
 }
@@ -303,21 +303,21 @@ async function cancelRun(id: string): Promise<void> {
 }
 
 async function onContinueClick(run: RunWithJobs): Promise<void> {
-  if (!requireCredits(remainingRunCost(run))) return;
+  if (!(await requireCredits(remainingRunCost(run)))) return;
   await continueRun(run.id);
 }
 
 async function retryJob(runId: string, job: TilePackGenerationJob): Promise<void> {
   // Free within the slot's retry budget (see generationBudget.ts); this only
   // ever asks for credits if that budget were somehow reset.
-  if (!requireCredits(attemptCharge(tileCreditCost.value, job.generation_attempts))) return;
+  if (!(await requireCredits(attemptCharge(tileCreditCost.value, job.generation_attempts)))) return;
   await action(runId, "retry_job", job.id);
   await continueRun(runId);
 }
 
 async function regenerateProof(runId: string, job: TilePackGenerationJob | undefined): Promise<void> {
   if (!job) return;
-  if (!requireCredits(attemptCharge(tileCreditCost.value, job.generation_attempts))) return;
+  if (!(await requireCredits(attemptCharge(tileCreditCost.value, job.generation_attempts)))) return;
   proofUrls[runId] = [];
   await action(runId, "regenerate_job", job.id);
   await continueRun(runId);

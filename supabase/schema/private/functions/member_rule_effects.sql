@@ -10,7 +10,10 @@ CREATE FUNCTION private.member_rule_effects(p_member_id uuid) RETURNS jsonb
     AS $$
   -- The custom rules first, then what lasts on the character (a spell, its DM): one list, so every roll that reads the rules reads both.
   select private.table_rule_effects(p_member_id) || coalesce((
-    select jsonb_agg(jsonb_build_object('rule_id', e.entry ->> 'id', 'value', null, 'label', e.entry ->> 'label', 'effects', e.entry -> 'effects') order by e.n)
+    select jsonb_agg(jsonb_build_object(
+             'rule_id', e.entry ->> 'id', 'value', null, 'label', e.entry ->> 'label', 'effects', e.entry -> 'effects',
+             'source', e.entry ->> 'source', 'reason', e.entry ->> 'reason',
+             'once_for', case when e.entry ->> 'ends' = 'next_roll' then pm.id::text else null end) order by e.n)
       from public.party_members pm, jsonb_array_elements(pm.active_effects) with ordinality as e(entry, n)
      where pm.id = p_member_id and private.as_array(e.entry -> 'effects') <> '[]'::jsonb), '[]'::jsonb);
 $$;

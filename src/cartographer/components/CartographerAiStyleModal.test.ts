@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import CartographerAiStyleModal from "./CartographerAiStyleModal.vue";
 
 const mocks = vi.hoisted(() => ({
-  requireCredits: vi.fn().mockReturnValue(true),
+  requireCredits: vi.fn().mockResolvedValue(true),
   confirm: vi.fn().mockResolvedValue(true),
 }));
 
@@ -46,7 +46,7 @@ function findButton(wrapper: ReturnType<typeof mountModal>, label: string) {
 describe("CartographerAiStyleModal", () => {
   beforeEach(() => {
     mocks.requireCredits.mockClear();
-    mocks.requireCredits.mockReturnValue(true);
+    mocks.requireCredits.mockResolvedValue(true);
     mocks.confirm.mockClear();
     mocks.confirm.mockResolvedValue(true);
   });
@@ -60,7 +60,7 @@ describe("CartographerAiStyleModal", () => {
     });
 
     it("does not generate when out of credits", async () => {
-      mocks.requireCredits.mockReturnValue(false);
+      mocks.requireCredits.mockResolvedValue(false);
       const wrapper = mountModal();
       await findButton(wrapper, "Generate").trigger("click");
       expect(wrapper.emitted("generate")).toBeUndefined();

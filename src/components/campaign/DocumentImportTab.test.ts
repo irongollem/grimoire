@@ -10,7 +10,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ isPro: ref(false) }) }));
-vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: () => true }) }));
+vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: async () => true }) }));
 vi.mock("@/composables/campaign/useDocumentImport", () => {
   const mutation = () => ({ mutateAsync: vi.fn(), isPending: ref(false) });
   return {

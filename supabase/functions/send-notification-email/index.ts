@@ -1,5 +1,5 @@
 /**
- * Player email: "a new session date was proposed", and nothing else.
+ * Player email: "a session was scheduled", and nothing else.
  *
  * Email is for planning between sessions, never for play. Notes and handouts
  * are shared mostly during a session, with everyone at the table, and reach the
@@ -7,12 +7,12 @@
  * handout emails were removed on 4 Oct 2026 for that reason; do not add one for
  * anything that happens at the table.
  *
- * Invoked fire-and-forget from the app right after the DM proposes a date
- * (SchedulingTab), NOT from a DB trigger: campaign backup restore inserts
- * straight into `session_proposals`, and a trigger would re-email every player
- * about years-old proposals on every restore.
+ * Invoked fire-and-forget from the app right after the DM schedules a session
+ * (the Sessions page), NOT from a DB trigger: campaign backup restore inserts
+ * straight into `campaign_sessions`, and a trigger would re-email every player
+ * about years-old plans on every restore.
  *
- * Trust boundary: the client only names WHICH proposal was created.
+ * Trust boundary: the client only names WHICH session was scheduled.
  * Recipients are re-derived here from DB state (campaign_members →
  * auth.users.email) with the caller verified as a DM of that campaign: player
  * emails never reach the browser.
@@ -22,7 +22,7 @@
  * exists (the poll-meshy-jobs 503 precedent). Optional NOTIFY_FROM_EMAIL
  * overrides the sender ("Name <addr>" form).
  *
- * A proposal email is composed PER RECIPIENT rather than once for the party,
+ * A scheduling email is composed PER RECIPIENT rather than once for the party,
  * because each carries that player's own RSVP token: two one-click links, and
  * — when RSVP_INBOUND_DOMAIN is configured — a METHOD:REQUEST invitation their
  * mail app turns into Accept / Decline. See session-rsvp, session-rsvp-inbound
@@ -38,7 +38,7 @@ import { buildSessionInvite, type IcsSessionEvent } from "../_shared/ics.ts";
 import { isoDate } from "../_shared/childAccount.ts";
 import { resendApiKey, sendEmail, type OutgoingEmail } from "../_shared/resend.ts";
 import {
-  proposalCreatedEmail,
+  sessionScheduledEmail,
   type RsvpLinks,
 } from "./emails.ts";
 
@@ -175,7 +175,7 @@ serve(withCors(async (req: Request) => {
 
   let body: {
     type?: string;
-    proposal_id?: string;
+    session_id?: string;
   };
   try {
     body = await req.json();
@@ -188,7 +188,7 @@ serve(withCors(async (req: Request) => {
   let campaignId: string;
   let members: MemberRow[];
   let recipientIds: string[];
-  // Per recipient rather than per campaign: a proposal email carries that one
+  // Per recipient rather than per campaign: a scheduling email carries that one
   // player's RSVP token, so no two are the same message.
   let buildMail: (
     campaign: string,
@@ -196,20 +196,28 @@ serve(withCors(async (req: Request) => {
     recipient: Recipient,
   ) => OutgoingMail;
   // Runs once the opt-outs are known, so nothing is minted for someone who
-  // will never be mailed. Only the proposal branch has anything to prepare.
+  // will never be mailed. Only the scheduling branch has anything to prepare.
   let prepare: (optedIn: string[]) => Promise<void> = async () => {};
 
-  if (body.type === "proposal_created") {
-    if (!body.proposal_id) return json({ error: "proposal_created needs { proposal_id }" }, 400);
-    const { data: proposal, error } = await admin
-      .from("session_proposals")
-      .select("id, campaign_id, title, notes, proposed_date, proposed_time, duration_minutes, status")
-      .eq("id", body.proposal_id)
+  if (body.type === "session_scheduled") {
+    if (!body.session_id) return json({ error: "session_scheduled needs { session_id }" }, 400);
+    // The plan lives on the session row. A deleted plan is a missing row (404),
+    // and a session already played or started is no longer an invitation to
+    // answer, so nobody is mailed about it.
+    const { data: session, error } = await admin
+      .from("campaign_sessions")
+      .select("id, campaign_id, title, schedule_note, scheduled_on, scheduled_time, duration_minutes, schedule_status, started_at, played_on")
+      .eq("id", body.session_id)
       .maybeSingle();
     if (error) throw error;
-    if (!proposal) return json({ error: "Proposal not found" }, 404);
-    if (proposal.status === "cancelled") return json({ sent: 0, reason: "cancelled" });
-    campaignId = proposal.campaign_id as string;
+    if (!session) return json({ error: "Session not found" }, 404);
+    if (session.schedule_status === null || session.scheduled_on === null) {
+      return json({ error: "Session is not scheduled" }, 400);
+    }
+    if (session.started_at !== null || session.played_on !== null) {
+      return json({ sent: 0, reason: "already_held" });
+    }
+    campaignId = session.campaign_id;
 
     members = await fetchMembers(campaignId);
     if (!members.some((m) => m.user_id === user.id && m.role === "dm")) {
@@ -220,15 +228,15 @@ serve(withCors(async (req: Request) => {
       .filter((m) => m.role === "player" && m.user_id !== user.id)
       .map((m) => m.user_id);
 
-    const proposalId = proposal.id as string;
-    const proposalTitle = (proposal.title as string) || "Session";
-    const proposedDate = proposal.proposed_date as string;
-    const proposedTime = proposal.proposed_time as string | null;
+    const sessionId = session.id;
+    const scheduledOn = session.scheduled_on;
+    const scheduledTime = session.scheduled_time;
+    const sessionTitle = session.title ?? (await cadenceTitle(campaignId)) ?? "Session";
 
     // Minted before the send loop, so a failure here degrades the whole
     // mailing to link-free rather than half the party getting buttons.
     const tokens = new Map<string, IssuedInvite>();
-    prepare = async (optedIn) => { await issueRsvpTokens(proposalId, optedIn, tokens); };
+    prepare = async (optedIn) => { await issueRsvpTokens(sessionId, optedIn, tokens); };
 
     const inboundDomain = (Deno.env.get("RSVP_INBOUND_DOMAIN") ?? "").trim().toLowerCase();
     // The app's origin, not SUPABASE_URL: the hosted gateway serves an Edge
@@ -236,13 +244,14 @@ serve(withCors(async (req: Request) => {
     // own /api/rsvp (see api/_rsvpRelay.ts at the repo root).
     const rsvpEndpoint = `${(Deno.env.get("APP_URL") ?? "https://app.dungeongrimoire.com").replace(/\/+$/, "")}/api/rsvp`;
     const event: IcsSessionEvent = {
-      id: proposalId,
-      title: proposalTitle,
-      notes: (proposal.notes as string | null) ?? null,
-      date: proposedDate,
-      time: proposedTime,
-      durationMinutes: (proposal.duration_minutes as number | null) ?? null,
-      status: "proposed",
+      id: sessionId,
+      title: sessionTitle,
+      notes: session.schedule_note,
+      date: scheduledOn,
+      time: scheduledTime,
+      durationMinutes: session.duration_minutes,
+      // 'proposed' reads as a suggestion; a confirmed or regular evening is booked.
+      status: session.schedule_status === "proposed" ? "proposed" : "confirmed",
     };
 
     buildMail = (campaign, dmName, recipient) => {
@@ -256,12 +265,13 @@ serve(withCors(async (req: Request) => {
       const organizerEmail = issued && inboundDomain ? `rsvp+${issued.token}@${inboundDomain}` : null;
       return {
         to: recipient.email,
-        content: proposalCreatedEmail({
+        content: sessionScheduledEmail({
           campaignName: campaign,
           dmName,
-          proposalTitle,
-          proposedDate,
-          proposedTime,
+          sessionTitle,
+          scheduledOn,
+          scheduledTime,
+          confirmed: session.schedule_status !== "proposed",
           rsvp,
         }),
         // Reply-To as well as ORGANIZER: a few clients reply to the header
@@ -329,13 +339,13 @@ interface IssuedInvite {
  * invitation — the player answers in Grimoire as they always could.
  */
 async function issueRsvpTokens(
-  proposalId: string,
+  sessionId: string,
   recipientIds: string[],
   into: Map<string, IssuedInvite>,
 ): Promise<void> {
   if (!recipientIds.length) return;
   const { data, error } = await admin.rpc("issue_session_rsvp_invites", {
-    p_proposal_id: proposalId,
+    p_session_id: sessionId,
     p_user_ids: recipientIds,
   });
   if (error) {
@@ -345,4 +355,15 @@ async function issueRsvpTokens(
   for (const row of (data ?? []) as { user_id: string; token: string; sequence: number }[]) {
     into.set(row.user_id, { token: row.token, sequence: row.sequence });
   }
+}
+
+/** The campaign's rhythm name, for a planned session that has no title of its own. */
+async function cadenceTitle(campaignId: string): Promise<string | null> {
+  const { data, error } = await admin
+    .from("session_cadences")
+    .select("title")
+    .eq("campaign_id", campaignId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.title ?? null;
 }

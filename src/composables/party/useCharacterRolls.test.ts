@@ -173,6 +173,17 @@ describe("rollInitiative", () => {
     expect(h.updateMember).toHaveBeenCalledWith({ id: "pm-1", update: { current_initiative: 18 } });
   });
 
+  // SRD 5.2 "Surprise": disadvantage on the Initiative roll, and only on the one the fight is waiting for (#1437).
+  it.each([
+    ["the fight still waits for it", null, ["disadvantage"]],
+    ["it already has one", 4, []],
+  ])("rolls a surprised hero's initiative by whether %s", async (_when, initiative, modes) => {
+    rolled(10);
+    encounterWith([{ party_member_id: "pm-1", initiative, surprised: true }]);
+    await useCharacterRolls(() => member).rollInitiative();
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(modes);
+  });
+
   it("leaves an initiative already in the fight alone, so a second roll cannot reorder it", async () => {
     rolled(18);
     encounterWith([{ party_member_id: "pm-1", initiative: 4 }]);

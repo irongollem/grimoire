@@ -64,7 +64,7 @@ export function useSortNote() {
     // A failed step may have written the destination already, so every root is refreshed either way.
     onSettled: () =>
       Promise.all(
-        ["notes", NOTE_SORTING_KEY, CANON_KEY, "party", "entity-notes"].map((root) =>
+        ["notes", "campaign-sessions", NOTE_SORTING_KEY, CANON_KEY, "party", "entity-notes"].map((root) =>
           queryClient.invalidateQueries({ queryKey: [root] }),
         ),
       ),

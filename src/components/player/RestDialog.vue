@@ -188,7 +188,7 @@ import { formatItemRecharged, type ItemRecharged } from "@/rules/items/itemRules
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
-import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
+import type { PartyMember } from "@/types/party.types";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { hitDicePools, longRestHitDice, type HitDicePool } from "@/rules/hitDicePools";
@@ -196,7 +196,8 @@ import { useClassHitDice } from "@/composables/party/useClassHitDice";
 import { abilityMod } from "@/rules/abilityScore";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
-import { getExhaustionLevel, setExhaustionLevel } from "@/rules/conditions";
+import { getExhaustionLevel } from "@/rules/conditions";
+import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
 import type { DieSize } from "@/lib/dice/dice";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
@@ -220,10 +221,10 @@ const emit = defineEmits<{
   /** The list of recharged items has been read. */
   doneRecharged: [];
   /**
-   * What the rest changes on the character, the hit dice rolled by class row id (a short rest; none on a long one), and how much it
-   * heals. The hit points themselves are worked out once the rest is taken: it can move a tracker that changes the maximum.
+   * The hit dice rolled by class row id (a short rest; none on a long one), and how much the rest heals. The hit points
+   * themselves are worked out once the rest is taken: it can move a tracker that changes the maximum.
    */
-  confirm: [update: PartyMemberUpdate, hitDice: Record<string, number>, healing: number | "full"];
+  confirm: [hitDice: Record<string, number>, healing: number | "full"];
 }>();
 
 const { data: characterClasses, error: classesError } = useCharacterClasses(computed(() => props.member.id));
@@ -293,9 +294,7 @@ async function rollHitDie(pool: HitDicePool) {
 // The maximum a rest heals up to is the rules' answer, not the stored number. A long rest first lowers Exhaustion, so it heals to the
 // maximum the character will have then (a 2014 level 4 is halved, the level 3 it falls to is not).
 const { hp: ownHp, hpWith } = useMemberHpMax(() => props.member);
-const afterRestConditions = computed(() =>
-  props.mode === "long" && exhaustionLevel.value > 0 ? setExhaustionLevel(props.member.conditions, exhaustionLevel.value - 1) : props.member.conditions,
-);
+const afterRestConditions = computed(() => restSheetUpdate(props.member, "long", wildShapeRules.value).conditions ?? props.member.conditions);
 const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditions.value) : ownHp.value));
 
 // What is healed is written from the maximum, so it waits for the features and gear that make it, as for the class rows.
@@ -341,37 +340,9 @@ const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
 // ── Confirm ───────────────────────────────────────────────────────────────────
 
 function confirm() {
-  if (!canConfirm.value) return;
-  const update: PartyMemberUpdate = {};
-  if (props.mode === "short") {
-    // Spell slots and class resources are restored server-side by
-    // useTakeSpellcastingRest (RestButtons.onRestConfirm) — not emitted here.
-
-    // Wild Shape on a short rest: every use back under 2014, one under 2024.
-    const used = props.member.wildshapes_used ?? 0;
-    update.wildshapes_used = wildShapeRules.value.shortRestRegain === "all" ? 0 : Math.max(0, used - wildShapeRules.value.shortRestRegain);
-  } else {
-    // Long rest — restore everything
-    update.temp_hp = 0;
-    update.death_save_successes = 0;
-    update.death_save_failures = 0;
-    // The hit dice come back in the database, by the edition's rule.
-
-    // All class resources and spell slots are restored server-side by
-    // useTakeSpellcastingRest (RestButtons.onRestConfirm) — not emitted here.
-
-    // Wild Shape: revert active form and reset uses
-    update.wildshapes_used = 0;
-    update.wildshape_state = null;
-
-    // Exhaustion: long rest reduces level by 1 (SRD 5e)
-    if (exhaustionLevel.value > 0) {
-      update.conditions = setExhaustionLevel(props.member.conditions, exhaustionLevel.value - 1);
-    }
-  }
-
+  if (!canConfirm.value || props.mode === null) return;
   // Only the dice heal on a short rest, and on a long one under Slow Natural Healing; any other long rest heals in full.
-  if (spendsDice.value) emit("confirm", update, spentByRow.value, totalHealing.value);
-  else emit("confirm", update, {}, "full");
+  if (spendsDice.value) emit("confirm", spentByRow.value, totalHealing.value);
+  else emit("confirm", {}, "full");
 }
 </script>

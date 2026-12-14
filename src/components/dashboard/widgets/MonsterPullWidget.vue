@@ -46,7 +46,9 @@
 
       <div v-else-if="current" class="flex flex-col gap-1 rounded-lg bg-muted/40 px-3 py-2.5">
         <div class="flex items-start justify-between gap-2">
-          <p class="text-heading-sm font-bold text-foreground">{{ current.name }}</p>
+          <p class="min-w-0 text-heading-sm font-bold text-foreground">
+            <DashboardName kind="monster" :id="current.id" :name="current.name" class="text-heading-sm font-bold text-foreground" />
+          </p>
           <!-- Not an AppButton tinted pill: `crBg`/`crLabel` are the bestiary's
                own single source of truth for a CR badge (MonsterGridCard,
                MonsterSheetMobile, the player bestiary all read it), colouring
@@ -113,6 +115,7 @@
  * a live filter over whatever the monster index holds right now.
  */
 import { computed, ref, watch } from "vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";

@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(40);
 
 -- open_book (20261023230210, #1085): the owner releases a frozen snapshot of what the whole party can read.
 -- Proven here: only the owner reaches the book, its releases and its two functions; a release needs Pro; anon
@@ -284,6 +284,23 @@ select throws_ok($$ update public.open_books set is_open = true where campaign_i
 
 set local role anon;
 select throws_ok($$ select 1 from public.open_books $$, '42501', null, 'anon cannot read open_books: visitors go through the open-book Edge Function');
+
+-- ── The Chronicle is the sessions' recaps (#1437) ──────────────────────────────
+reset role;
+update public.open_books set include_shared = true where campaign_id = '10850000-0000-4000-8000-000000000010';
+insert into public.campaign_sessions (id, campaign_id, user_id, number) values
+  ('10850000-0000-4000-8000-000000000080', '10850000-0000-4000-8000-000000000010', '10850000-0000-4000-8000-000000000001', 7);
+insert into public.notes (id, user_id, campaign_id, title, session_id, audience) values
+  ('10850000-0000-4000-8000-000000000081', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'What happened', '10850000-0000-4000-8000-000000000080', 'party'),
+  ('10850000-0000-4000-8000-000000000082', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'A handout from that evening', '10850000-0000-4000-8000-000000000080', 'party');
+update public.campaign_sessions set recap_note_id = '10850000-0000-4000-8000-000000000081' where id = '10850000-0000-4000-8000-000000000080';
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', '10850000-0000-4000-8000-000000000001', true);
+select results_eq(
+  $$ select s->>'title', s->'session'->>'number' from jsonb_array_elements(public.preview_open_book('10850000-0000-4000-8000-000000000010')->'sessions') s $$,
+  $$ values ('What happened', '7') $$,
+  'a shared note merely written during a session is no chapter');
 
 select * from finish();
 rollback;

@@ -35,7 +35,7 @@ CREATE FUNCTION public.match_campaign_notes(query_embedding extensions.vector, p
     )
     and e.embedding_model = p_embedding_model
     and (p_exclude_id is null or n.id <> p_exclude_id)
-    and (not p_session_notes_only or n.session_id is not null)
+    and (not p_session_notes_only or s.recap_note_id = n.id)
   order by e.embedding <=> query_embedding
   limit match_count;
 $$;

@@ -40,30 +40,16 @@ async function fetchPinnedNotes(campaignId: string, limit: number): Promise<Pinn
   return data as PinnedNote[];
 }
 
-/** The id of a session that has a note, which is all the "no notes yet" gaps need. */
-export type SessionNoteLink = Pick<Note, "id" | "session_id">;
-
-async function fetchSessionNoteLinks(campaignId: string): Promise<SessionNoteLink[]> {
-  const { data, error } = await supabase
-    .from("notes")
-    .select("id, session_id")
-    .eq("campaign_id", campaignId)
-    .not("session_id", "is", null);
-  if (error) throw error;
-  return data as SessionNoteLink[];
-}
-
-/** The newest note of one session, content only; null when the session has none. */
-async function fetchSessionRecap(campaignId: string, sessionId: string): Promise<Pick<Note, "content"> | null> {
+/** One note's content, or null when it is gone. */
+async function fetchRecapContent(campaignId: string, noteId: string): Promise<Pick<Note, "content"> | null> {
   const { data, error } = await supabase
     .from("notes")
     .select("content")
     .eq("campaign_id", campaignId)
-    .eq("session_id", sessionId)
-    .order("updated_at", { ascending: false })
-    .limit(1);
+    .eq("id", noteId)
+    .maybeSingle();
   if (error) throw error;
-  return (data as Pick<Note, "content">[])[0] ?? null;
+  return data as Pick<Note, "content"> | null;
 }
 
 /**
@@ -172,7 +158,7 @@ export function useNotes(enabled: () => boolean = () => true) {
 }
 
 /**
- * The newest pinned notes, for the dashboard. The three narrow readers below
+ * The newest pinned notes, for the dashboard. This and the recap reader below below
  * sit under `["notes", campaignId, ...]`, so a `notes` ring refreshes them with
  * the rest of the root, and `invalidateNarrowNoteCaches` refetches them on this
  * tab's own note changes.
@@ -190,31 +176,17 @@ export function usePinnedNotes(limit: number) {
   });
 }
 
-/** Which sessions have a note, without loading any note's prose. */
-export function useSessionNoteLinks() {
+/** A session's recap note (content only, by `recap_note_id`), fetched on demand rather than with every note. */
+export function useSessionRecap(noteId: Ref<string | null | undefined>) {
   const { activeCampaignId } = storeToRefs(useCampaignStore());
 
   return useQuery({
-    queryKey: computed(() => [QUERY_KEY, activeCampaignId.value, "session-links"] as const),
-    queryFn: ({ queryKey: [, campaignId] }) => {
-      if (!campaignId) throw new Error("useSessionNoteLinks fetched without a campaign");
-      return fetchSessionNoteLinks(campaignId);
-    },
-    enabled: () => !!activeCampaignId.value,
-  });
-}
-
-/** One session's recap note (content only), fetched on demand rather than with every note. */
-export function useSessionRecap(sessionId: Ref<string | undefined>) {
-  const { activeCampaignId } = storeToRefs(useCampaignStore());
-
-  return useQuery({
-    queryKey: computed(() => [QUERY_KEY, activeCampaignId.value, "session-recap", sessionId.value] as const),
+    queryKey: computed(() => [QUERY_KEY, activeCampaignId.value, "session-recap", noteId.value] as const),
     queryFn: ({ queryKey: [, campaignId, , id] }) => {
-      if (!campaignId || !id) throw new Error("useSessionRecap fetched without a campaign or session");
-      return fetchSessionRecap(campaignId, id);
+      if (!campaignId || !id) throw new Error("useSessionRecap fetched without a campaign or note");
+      return fetchRecapContent(campaignId, id);
     },
-    enabled: () => !!activeCampaignId.value && !!sessionId.value,
+    enabled: () => !!activeCampaignId.value && !!noteId.value,
   });
 }
 

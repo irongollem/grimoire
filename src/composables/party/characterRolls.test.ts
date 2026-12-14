@@ -57,8 +57,14 @@ describe("attack facts", () => {
 describe("spellAttackArgsWithoutCaster", () => {
   it("keeps Innate Sorcery and the player's pick as undecided modes, with the bare bonus", () => {
     // Bug caught: a caster missing from the party list rolled with the pick dropped or Innate Sorcery forgotten.
-    expect(spellAttackArgsWithoutCaster(7, "disadvantage", true)).toEqual({ modifier: 7, modes: ["advantage", "disadvantage"] });
-    expect(spellAttackArgsWithoutCaster(7, null, false)).toEqual({ modifier: 7, modes: [] });
+    expect(spellAttackArgsWithoutCaster(7, "disadvantage", true)).toEqual({
+      modifier: 7,
+      modes: ["advantage", "disadvantage"],
+      modeReasons: ["Advantage: Innate Sorcery", "Disadvantage: the player's choice"],
+      // Bug caught: a hand-built character roll without ownRoll left the player's pick unspent on a roll that is theirs.
+      ownRoll: true,
+    });
+    expect(spellAttackArgsWithoutCaster(7, null, false)).toEqual({ modifier: 7, modes: [], modeReasons: [], ownRoll: true });
   });
 });
 
@@ -183,5 +189,22 @@ describe("the optional rules on the sheet's rolls (#911 wave 10b)", () => {
     expect(heavy.initiative().mode).toBe("disadvantage");
     expect(rollsWith({}).attack({ delivery: "melee", with: "weapon" }).mode).toBe("normal");
     expect(rollsWith({ burden: "encumbered" }).check("str").mode).toBe("normal");
+  });
+});
+
+describe("a DM's ruling for the next roll (#1437 t11)", () => {
+  const ruling = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm" as const, reason: "High ground", once_for: "m1" };
+
+  // Bug caught: the sheet's roll leaving out the ruling, so the player rolls straight and the DM's grant sits unused.
+  it("reaches the roll as a one-shot to claim, never as a standing mode", () => {
+    const rolls = testRolls({ rule_effects: [ruling] } as never);
+    // A check is answered from the member's own rules; a save and an attack from the creature the engine judges.
+    for (const answer of [rolls.check("str"), rolls.save("dex"), rolls.attack()]) {
+      const args = rolls.args(answer, 0);
+      expect(args.oneShots).toEqual([expect.objectContaining({ claim: { member: "m1", effect: "e1" } })]);
+      expect(args.modes).toEqual([]);
+      // Bug caught: the sheet's roll not marked as the character's own, so the player's pick stays unspent on a roll that is theirs.
+      expect(args.ownRoll).toBe(true);
+    }
   });
 });

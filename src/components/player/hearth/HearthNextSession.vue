@@ -17,7 +17,7 @@
         <IconClock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{{ [timeRange, countdown].filter(Boolean).join(" · ") }}</span>
       </p>
-      <p v-if="session.title" class="text-body italic">{{ session.title }}</p>
+      <p v-if="name" class="text-body italic">{{ name }}</p>
       <p v-if="invite && !isRegular && tally.total > 0" class="text-caption text-muted-foreground">
         Needs {{ session.minAttendance }} of {{ tally.total }} to go ahead
       </p>
@@ -64,15 +64,16 @@ import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
+import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
+import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import {
   useAllSessionAvailability,
   useSessionAbsences,
   useSessionCadence,
-  useSessionProposals,
   useSetAbsence,
   useUpsertAvailability,
-} from "@/composables/calendar/useScheduling";
+} from "@/composables/sessions/useSessionSchedule";
 import {
   absenceTally,
   countdownLabel,
@@ -81,7 +82,7 @@ import {
   pickNextSession,
   rsvpTally,
   sessionTimeRange,
-} from "@/lib/calendar/nextSession";
+} from "@/lib/sessions/sessionSchedule";
 
 /**
  * The next real-world session, with the answer to "can you make it?" right on
@@ -102,7 +103,7 @@ const auth = useAuthStore();
 const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
 const today = useLocalToday();
-const { data: proposals, isLoading: proposalsLoading } = useSessionProposals();
+const { data: sessions, isLoading: sessionsLoading } = usePlayerSessions();
 const { data: availability, isLoading: availabilityLoading } = useAllSessionAvailability();
 const { data: members } = useCampaignMembers();
 const { data: cadence, isLoading: cadenceLoading } = useSessionCadence();
@@ -112,10 +113,19 @@ const setAbsence = useSetAbsence();
 
 const STATUS_LABEL = { regular: "Regular", proposed: "Proposed", confirmed: "Confirmed" } as const;
 
-const isLoading = computed(() => proposalsLoading.value || availabilityLoading.value || cadenceLoading.value);
+const isLoading = computed(() => sessionsLoading.value || availabilityLoading.value || cadenceLoading.value);
 const session = computed(() =>
-  proposals.value ? pickNextSession(cadence.value, proposals.value, today.value) : null,
+  sessions.value ? pickNextSession(cadence.value, sessions.value, today.value) : null,
 );
+// An untitled planned session reads as its number, else nothing: the date above is its heading, and "null" never shows.
+const name = computed(() => {
+  const s = session.value;
+  if (!s) return null;
+  if (s.title) return s.title;
+  const number = s.session?.number ?? null;
+  return number !== null ? sessionLabel({ number, title: null }) : null;
+});
+// A regular evening, renamed or not, is answered by absences; a planned row (proposed or confirmed) by availability.
 const isRegular = computed(() => session.value?.status === "regular");
 const playerCount = computed(() => (members.value ?? []).filter((m) => m.role === "player").length);
 const answerFailed = computed(() => (isRegular.value ? setAbsence.isError.value : rsvp.isError.value));
@@ -123,18 +133,18 @@ const answerFailed = computed(() => (isRegular.value ? setAbsence.isError.value 
 const tally = computed(() => {
   const s = session.value;
   if (!s) return { yes: 0, answered: 0, total: 0 };
-  if (!s.proposal) return absenceTally(absences.value ?? [], s.date, playerCount.value);
-  return rsvpTally(availability.value ?? [], s.proposal.id, playerCount.value);
+  if (s.status === "regular" || !s.session) return absenceTally(absences.value ?? [], s.date, playerCount.value);
+  return rsvpTally(availability.value ?? [], s.session.id, playerCount.value);
 });
 // A regular evening has no "yes": the player is coming unless they have an absence row.
 const mine = computed(() => {
   const s = session.value;
-  if (!s?.proposal || tableUi.playingAs) return null;
-  return myRsvp(availability.value ?? [], s.proposal.id, auth.user?.id);
+  if (!s?.session || s.status === "regular" || tableUi.playingAs) return null;
+  return myRsvp(availability.value ?? [], s.session.id, auth.user?.id);
 });
 const choice = computed<Choice | "">(() => {
   const s = session.value;
-  if (s && !s.proposal) {
+  if (s && (s.status === "regular" || !s.session)) {
     if (tableUi.playingAs) return "";
     const out = (absences.value ?? []).some((a) => a.user_id === auth.user?.id && a.absent_on === s.date);
     return out ? "out" : "in";
@@ -156,11 +166,11 @@ function answer(value: Choice | "") {
   const target = session.value;
   const campaignId = campaign.activeCampaignId;
   if (tableUi.playingAs || !target || !campaignId || value === "") return;
-  if (!target.proposal) {
+  if (target.status === "regular" || !target.session) {
     setAbsence.mutate({ campaignId, date: target.date, absent: value === "out" });
     return;
   }
-  rsvp.mutate({ session_proposal_id: target.proposal.id, campaign_id: campaignId, available: value === "in" });
+  rsvp.mutate({ session_id: target.session.id, campaign_id: campaignId, available: value === "in" });
 }
 </script>
 

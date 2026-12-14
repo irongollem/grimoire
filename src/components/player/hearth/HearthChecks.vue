@@ -1,7 +1,7 @@
 <template>
   <HearthSection title="Checks">
     <template #end>
-      <span class="text-label italic text-muted-foreground">Tap to roll · hold for advantage</span>
+      <span class="text-label italic text-muted-foreground">Tap to roll · hold for advantage, or set it above</span>
     </template>
     <div class="overflow-hidden">
       <AbilityScoreTable

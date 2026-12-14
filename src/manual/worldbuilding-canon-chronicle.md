@@ -11,7 +11,7 @@ Two parts of the **Canon** page look back: the **Chronicle** (what happened) and
 
 ## The Chronicle
 
-The **Chronicle** lists your sessions, with the session note you wrote for each. A note linked to a session is that session's chronicle entry. It also appears in your Notes as the same note, so there is only ever one copy.
+The **Chronicle** lists your sessions, with the recap you wrote for each. A session has one recap; other notes written during it are listed on the session's page, not here. It also appears in your Notes as the same note, so there is only ever one copy.
 
 Switch the order with **Newest first** or **From the start**. Entries load ten at a time; press **Show 10 more** for the rest.
 
@@ -23,7 +23,7 @@ Each entry shows:
 - the note's title (a link that opens it), the first picture in it and a short excerpt;
 - **What the party learned**: the people, places, handouts, creatures and quests the party picked up that evening. This is read-only here. You sort it from the Sessions page.
 
-A session with no note yet offers **Write the chronicle** to open the note editor and **Draft with the Chronicler** to have the Chronicler draft it from the session. A note that is not linked to a session never shows in the Chronicle.
+A session with no recap yet offers **Write the chronicle** to open the note editor and **Draft with the Chronicler** to have the Chronicler draft it from the session. A note that is not a session's recap never shows in the Chronicle.
 
 ### The almanac
 

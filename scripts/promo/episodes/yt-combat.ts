@@ -2,6 +2,7 @@ import {
   closeSoundboard,
   combatantWrap,
   damage,
+  handTurnToTop,
   KITCHEN_ID,
   listColumn,
   nextTurn,
@@ -11,7 +12,7 @@ import {
   setupCombat,
   teardownCombat,
 } from "../setup/combat.ts";
-import { builderCard, hpOf, MONSTERS, ORDER, scrollPanel, sideCard, waitActive } from "../setup/yt-combat.ts";
+import { combatantsCard, fold, foldHeader, hpOf, MONSTERS, ORDER, scrollPanel, waitActive } from "../setup/yt-combat.ts";
 import type { Episode } from "../types.ts";
 
 const wrap = combatantWrap;
@@ -25,8 +26,8 @@ const BUILDER_PATH = `/encounters/${KITCHEN_ID}?edit=true`;
  * The episode is filmed as the DM on a desktop. The "what your players see" shots set `account: "player"` and
  * `device: "phone"` to film Chicory's own phone instead, while an offstage DM (a second, unfilmed browser) presses
  * Next Turn and applies damage. The filmed DM laptop sits on the runner untouched meanwhile and follows the live
- * row when it is filmed again. The fight is the Reels' "Working Kitchen"; the builder shots only look, search and
- * scroll, so Run Encounter writes nothing.
+ * row when it is filmed again. The fight is the Reels' "Working Kitchen"; the builder shots only look, open sections,
+ * search and cancel, so they write nothing.
  */
 export const ytCombat: Episode = {
   id: "yt-combat",
@@ -62,16 +63,22 @@ export const ytCombat: Episode = {
     },
     {
       id: "build-details",
-      caption: "Name it, place it, pick the party",
+      caption: "Name it, choose who joins, place it",
       narration:
-        "An encounter starts in the builder. Under Details, give it a name, a description for the scene, and the location where it happens. Then, in Party Members, tick the heroes and companions who are in the fight. A pet is left out, because it never fights.",
-      async run({ page, scrollTo, focus, hold }) {
-        await scrollTo(page.getByRole("heading", { name: "Details", exact: true }), 900, 90);
-        await focus(builderCard(page, "Details"), { padding: 16 });
+        "An encounter starts in the builder. Its name is the heading. The party sits on one line above the creatures, and Choose who joins lets you tick the heroes and companions who are in the fight. A pet is left out, because it never fights. Under Details, give it a description for the scene and the location where it happens. It saves as you go.",
+      async run({ page, scrollTo, focus, tap, hold }) {
+        const name = page.getByRole("textbox", { name: "Encounter name" });
+        await scrollTo(name, 900, 90);
+        await focus(name, { padding: 40 });
+        await hold(3000);
+        const choose = page.getByRole("button", { name: "Choose who joins" });
+        await tap(choose, 800);
+        await focus(choose.locator("xpath=ancestor::div[2]"), { padding: 16 });
+        await hold(7000);
+        await tap(choose, 600);
+        await tap(foldHeader(page, "Details"), 800);
+        await focus(fold(page, "Details"), { padding: 16 });
         await hold(6000);
-        await scrollTo(page.getByRole("heading", { name: "Party Members", exact: true }), 1200, 90);
-        await focus(builderCard(page, "Party Members"), { padding: 16 });
-        await hold(8000);
         await focus(null);
         await hold(1000);
       },
@@ -80,18 +87,17 @@ export const ytCombat: Episode = {
       id: "build-combatants",
       caption: "Add monsters and NPCs",
       narration:
-        "Combatants are the enemies. Add Monster searches your bestiary, and Add NPC picks from your NPCs. Each entry has a count, so one line can be a whole pack, and a faction, which decides whose side it fights on.",
-      async run({ page, scrollTo, focus, tap, type, hold }) {
+        "Combatants are the enemies. One field finds them: your own creatures, your NPCs, and the library books switched on for this campaign. A click adds one and the list stays open. Each entry has a count, so one line can be a whole pack, and a faction, which decides whose side it fights on.",
+      async run({ page, scrollTo, focus, type, hold }) {
         await scrollTo(page.getByRole("heading", { name: "Combatants", exact: true }), 1200, 90);
-        await focus(builderCard(page, "Combatants"), { padding: 16 });
+        await focus(combatantsCard(page), { padding: 16 });
         await hold(3500);
         // Searching only filters a list: nothing is added, so the encounter stays as it is.
-        const combatants = builderCard(page, "Combatants");
-        await tap(combatants.getByRole("button", { name: "Add Monster" }), 800);
-        await type(page.getByPlaceholder("Search monsters…"), "hound");
-        await hold(4500);
-        await tap(combatants.getByRole("button", { name: "Add Monster" }), 800);
-        await hold(3500);
+        const search = page.getByRole("combobox", { name: "Find a creature" });
+        await type(search, "hound");
+        await hold(6000);
+        await search.press("Escape");
+        await hold(3000);
         await focus(null);
         await hold(1500);
       },
@@ -100,10 +106,12 @@ export const ytCombat: Episode = {
       id: "build-difficulty",
       caption: "Difficulty, checked as you build",
       narration:
-        "On the right, Difficulty Analysis weighs the enemies against your party. You get the enemy experience, the adjusted total, and where it falls against the party's thresholds, so you can tune the fight before you run it.",
-      async run({ page, scrollTo, focus, hold }) {
-        await scrollTo(page.getByRole("heading", { name: "Difficulty Analysis", exact: true }), 1400, 90);
-        await focus(builderCard(page, "Difficulty Analysis"), { padding: 16 });
+        "The difficulty sits at the top of the list and follows every change. Open Difficulty on the right to see it weigh the enemies against your party: the enemy experience, the adjusted total, and where it falls against the party's thresholds, so you can tune the fight before you run it.",
+      async run({ page, scrollTo, focus, tap, hold }) {
+        const header = foldHeader(page, "Difficulty");
+        await scrollTo(header, 1400, 90);
+        await tap(header, 800);
+        await focus(fold(page, "Difficulty"), { padding: 16 });
         await hold(9500);
         await focus(null);
         await hold(2500);
@@ -111,60 +119,57 @@ export const ytCombat: Episode = {
     },
     {
       id: "build-extras",
-      caption: "Events, loot, traps and music",
+      caption: "Events, traps, loot and music",
       narration:
-        "Below that sit Events, Loot, and Traps and Hazards. Events fire on a round, a hit point threshold, a death, or when you choose. Loot and traps travel with the fight, and a trap counts toward the difficulty. There is even a Battle music theme, and starting combat asks your soundboard for a matching playlist.",
-      async run({ page, scrollTo, focus, hold }) {
-        const events = sideCard(page, "Events");
-        await scrollTo(events, 1200, 90);
-        await focus(events, { padding: 24 });
-        await hold(5000);
-        const loot = sideCard(page, "Loot");
-        await focus(loot, { padding: 24 });
-        await hold(3500);
-        const traps = sideCard(page, "Traps");
-        await focus(traps, { padding: 24 });
-        await hold(4000);
-        const music = page.getByText("Battle music theme", { exact: true });
-        await scrollTo(music, 1400, 200);
-        await focus(music.locator("xpath=ancestor::div[1]"), { padding: 32 });
-        await hold(6000);
-        await focus(null);
+        "Below that sit Events, Traps and Loot. Events fire on a round, a hit point threshold, a death, or when you choose. Loot and traps travel with the fight, and a trap counts toward the difficulty. There is even Battle music, and starting a fight asks your soundboard for a matching playlist.",
+      async run({ page, scrollTo, focus, tap, hold }) {
+        for (const [title, ms] of [["Events", 4500], ["Traps", 3500], ["Loot", 3500], ["Battle music", 5500]] as const) {
+          const header = foldHeader(page, title);
+          await scrollTo(header, 900, 200);
+          await tap(header, 600);
+          await focus(fold(page, title), { padding: 24 });
+          await hold(ms);
+          await focus(null);
+        }
       },
     },
     {
       id: "build-run",
-      caption: "Run Encounter",
-      narration: "When you are ready, press Run Encounter. The runner opens at Pre-Combat, the lobby before the first round.",
-      async run({ page, scrollTo, focus, tap, hold, settled }) {
-        const run = page.getByRole("button", { name: "Run Encounter" });
-        await scrollTo(run, 1200, 20);
-        await focus(run, { padding: 60 });
+      caption: "Start fight",
+      narration:
+        "When you are ready, press Start fight. It asks whether your players roll their own initiative or you do, and who is surprised. With no session running it also starts your session. Your answer about the heroes is remembered, and holding Shift skips the question. Start round 1 begins at once. This time we cancel.",
+      async run({ page, scrollTo, focus, tap, hold }) {
+        const start = page.getByRole("button", { name: "Start fight", exact: true });
+        await scrollTo(start, 1200, 20);
+        await focus(start, { padding: 60 });
         await hold(2200);
-        // Nothing was edited, so saving before it runs writes no column at all.
-        await tap(run, 600);
-        await page.getByText("Pre-Combat").first().waitFor({ timeout: 20_000 });
-        await page.getByRole("button", { name: "Go Live" }).waitFor({ timeout: 20_000 });
-        await settled();
+        await tap(start, 800);
         await focus(null);
+        await page.getByRole("button", { name: "Start round 1", exact: true }).waitFor({ timeout: 10_000 });
+        await hold(9000);
+        await tap(page.getByRole("button", { name: "Cancel", exact: true }), 800);
         await hold(2500);
       },
     },
 
-    // ── Chapter 2: going live and initiative ──────────────────────────────────────────────────────
+    // ── Chapter 2: starting the fight and initiative ──────────────────────────────────────────────
     {
-      id: "live-golive",
-      chapter: "Going live and initiative",
-      caption: "Go Live shares the fight with players",
+      id: "live-start",
+      chapter: "Starting the fight and initiative",
+      startAt: RUN_PATH,
+      caption: "Start the fight",
       narration:
-        "Before you start, go live. That shares the fight with your players, and starts a session if one is not already running. Each player is told on their phone to roll their own initiative.",
-      async run({ page, tap, focus, hold }) {
-        await hold(2000);
-        await tap(page.getByRole("button", { name: "Go Live", exact: true }), 800);
-        await page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
-        await hold(3000);
-        await focus(page.locator(".go-live-btn"), { padding: 140 });
-        await hold(5500);
+        "Opening a fight that has not begun asks the same questions. With no session running it says this also starts your session, so your players are in from round one. Tick Just me, a test run to keep it to yourself. Press Start round 1, and the header shows which of your heroes are here.",
+      async run({ page, tap, hold, focus }) {
+        const start = page.getByRole("button", { name: "Start round 1", exact: true });
+        await start.waitFor({ timeout: 20_000 });
+        await hold(8000);
+        await tap(start, 800);
+        await page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
+        await closeSoundboard(page);
+        await hold(1500);
+        await focus(page.getByRole("button", { name: /^Who is here/ }), { padding: 140 });
+        await hold(5000);
         await focus(null);
       },
     },
@@ -188,43 +193,18 @@ export const ytCombat: Episode = {
     },
     {
       id: "live-initiative",
-      caption: "Roll for everyone, or type the numbers",
+      caption: "Type the numbers as they are called",
       narration:
-        "Now the order. Roll Initiative rolls for everyone who has no number yet, and never overwrites one. Every box is editable, so you can type a number a player calls out, and the die beside it rolls just that creature again. Players roll their own on their phones, and the lobby shows who is still to roll. Ties are marked, so you can settle them.",
-      async run({ page, tap, hold, focus }) {
+        "Now the order. Every box stays editable, so you can type a number a player calls out. A box that is still blank has a die beside it that rolls just that creature, and Roll initiative again, under More, rolls for everyone. Players roll their own on their phones. Ties are marked, so you can settle them.",
+      async run({ page, hold, focus }) {
         await focus(await listColumn(page), { padding: 0 });
         await hold(3500);
-        await tap(page.getByRole("button", { name: "Roll Initiative", exact: true }), 1500);
-        // A manual-entry prompt would mean the dice mode is physical, not the app's own roller.
-        await page.waitForFunction(
-          `[...document.querySelectorAll("input")].some((i) => i.getAttribute("aria-label") === "Initiative for Toffee Maw" && i.value !== "")`,
-          undefined,
-          { timeout: 15_000 },
-        );
-        await hold(4500);
         // The numbers the rest of the video relies on, typed in as a DM would after a player calls theirs out.
         await setInitiatives(page, ORDER);
         await hold(8000);
         await focus(null);
-      },
-    },
-    {
-      id: "live-start",
-      caption: "Start Combat",
-      narration:
-        "Press Start Combat. If a player has not rolled yet, Grimoire asks once, names them, and rolls for them, never overwriting a number that is already there. Then the round counter starts at one and the top of the order is lit.",
-      async run({ page, tap, hold, focus }) {
-        const start = page.getByRole("button", { name: "Start Combat" });
-        await focus(start, { padding: 120 });
-        await hold(5500);
-        await tap(start, 800);
-        // Every initiative is set, so no "not everyone has rolled" dialog should stand in the way.
-        await page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
-        await closeSoundboard(page);
-        await hold(1500);
-        await focus(await listColumn(page), { padding: 0 });
-        await hold(7500);
-        await focus(null);
+        // The next shot reloads the runner with the turn at the top of the typed order.
+        handTurnToTop();
       },
     },
 
@@ -232,6 +212,7 @@ export const ytCombat: Episode = {
     {
       id: "run-order",
       chapter: "Running the round",
+      startAt: RUN_PATH,
       caption: "Everyone in turn order",
       narration:
         "This is the initiative list, the heart of the runner. Each row shows initiative, name, hit points, armour class and conditions. The active turn is ringed, and each side wears its faction colour down the edge.",
@@ -447,7 +428,7 @@ export const ytCombat: Episode = {
       chapter: "Ending the fight",
       caption: "End Combat saves the results",
       narration:
-        "When the last monster falls, press End Combat and confirm. Grimoire writes each hero's hit points, conditions and death saves back to their character sheet, so the next fight starts where this one ended. Abandon, beside it, ends the fight without saving anything, for when it never really happened. That is a whole fight, from the builder to the last turn.",
+        "When the last monster falls, press End Combat and confirm. Grimoire writes each hero's hit points, conditions and death saves back to their character sheet, so the next fight starts where this one ended. Abandon, under More, ends the fight without saving anything, for when it never really happened. That is a whole fight, from the builder to the last turn.",
       startAt: RUN_PATH,
       async run({ page, tap, hold, focus }) {
         await page.getByText(/Round \d/).first().waitFor({ timeout: 20_000 });

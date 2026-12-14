@@ -226,6 +226,11 @@ export interface EffectSource {
   label: string;
   /** Added: the level in the granting class, for an amount that reads "of class" or a level table. */
   classLevel?: number;
+  /**
+   * Added: a source that counts only if its claim succeeds (a DM's ruling that ends at the next roll): `member` is the character
+   * whose roll uses it up, `effect` the entry's id. The roll takes the claim before scoring; a lost claim leaves it out.
+   */
+  once?: { member: string; effect: string };
 }
 
 export type Sourced = { effect: PassiveEffect; source: EffectSource };

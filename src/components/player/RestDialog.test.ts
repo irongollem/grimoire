@@ -54,12 +54,11 @@ describe("RestDialog before the class rows load", () => {
   });
 
   // Bug caught: the dialog wrote the hit dice itself, and a refused rest still left them written.
-  it("emits no hit dice in the update, and none to spend on a long rest", async () => {
+  it("sends no dice to spend on a long rest", async () => {
     classes.rows = [cls("c1", "Fighter", 4, 2)];
     const wrapper = sleep();
     await wrapper.findAll("button").find((b) => b.text() === "Sleep")?.trigger("click");
-    const [update, hitDice] = wrapper.emitted("confirm")?.[0] ?? [];
-    expect(update).not.toHaveProperty("hit_dice_remaining");
+    const [hitDice] = wrapper.emitted("confirm")?.[0] ?? [];
     expect(hitDice).toEqual({});
   });
 });
@@ -96,7 +95,7 @@ describe("RestDialog short rest hit dice per class", () => {
     await buttonWith(w, "Roll d6 Wizard")?.trigger("click");
     await flushPromises();
     await buttonWith(w, "Finish Rest")?.trigger("click");
-    expect(w.emitted("confirm")?.[0]?.[1]).toEqual({ c2: 1 });
+    expect(w.emitted("confirm")?.[0]?.[0]).toEqual({ c2: 1 });
     expect(w.text()).toContain("3 / 3 d10, 2 / 3 d6");
   });
 
@@ -143,8 +142,7 @@ describe("RestDialog hit points", () => {
   // Bug caught: hit points worked out before the rest moved a tracker that changes the maximum.
   it("asks for full healing and leaves the number to the rest", async () => {
     const { confirmed } = await longRest([]);
-    expect(confirmed?.[0]).not.toHaveProperty("current_hp");
-    expect(confirmed?.[2]).toBe("full");
+    expect(confirmed?.[1]).toBe("full");
   });
 });
 
@@ -213,7 +211,7 @@ describe("RestDialog under Slow Natural Healing", () => {
     await button(w, "Roll d10")?.trigger("click");
     await flushPromises();
     await button(w, "Sleep")?.trigger("click");
-    const [, hitDice, healing] = w.emitted("confirm")?.[0] ?? [];
+    const [hitDice, healing] = w.emitted("confirm")?.[0] ?? [];
     expect(hitDice).toEqual({ c1: 1 });
     expect(healing).toBe(5);
   });
@@ -223,7 +221,7 @@ describe("RestDialog under Slow Natural Healing", () => {
     rule.slow = true;
     const w = sleepSlow();
     await button(w, "Sleep")?.trigger("click");
-    const [, hitDice, healing] = w.emitted("confirm")?.[0] ?? [];
+    const [hitDice, healing] = w.emitted("confirm")?.[0] ?? [];
     expect(hitDice).toEqual({});
     expect(healing).toBe(0);
   });

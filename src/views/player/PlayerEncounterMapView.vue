@@ -66,6 +66,7 @@
         :origin-x="gridOrigin.x"
         :origin-y="gridOrigin.y"
         :combatants="liveCombatants"
+        :walks="walks"
         :factions="factionColors"
         :active-instance-id="activeInstanceId"
         :draggable-instance-ids="draggableSet"
@@ -173,6 +174,7 @@ import { useIsMobile } from "@/composables/useBreakpoint";
 import PlayMovePath from "@/components/encounters/play/PlayMovePath.vue";
 import PlayTableMarks from "@/components/encounters/play/PlayTableMarks.vue";
 import { useTableChannel } from "@/composables/table/useTableChannel";
+import { walkCells } from "@/lib/table/messages";
 import { senderColor } from "@/lib/table/identity";
 import PlayerEventSave from "@/components/player/PlayerEventSave.vue";
 import PlayerMapTurnHeader from "@/components/player/PlayerMapTurnHeader.vue";
@@ -313,6 +315,9 @@ const follow = ref(true);
 const table = useTableChannel(() => campaignStore.activeCampaign?.id ?? null, {
   identity: () => (auth.user ? { id: auth.user.id, name: auth.publicName ?? "A player", color: senderColor(auth.user.id) } : null),
 });
+
+// The DM's walk moments: a token that was walked slides along its path here; with none it jumps straight, as before.
+const walks = computed(() => walkCells(table.walks.value));
 
 const loadingState = surfaceMessage;
 

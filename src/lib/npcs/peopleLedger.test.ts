@@ -9,6 +9,7 @@ import {
 } from "./peopleLedger";
 import type { PlayerNpc } from "@/types/npc.types";
 import type { PlayerSessionLabel } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 interface Spec {
   id: string;
@@ -23,7 +24,7 @@ interface Spec {
 const AFTER = "2026-10-07T10:00:00Z";
 
 function session(id: string, number: number | null, title: string | null, day: string): PlayerSessionLabel {
-  return { id, number, title, played_on: day, started_at: null, ended_at: null };
+  return { id, number, title, played_on: day, started_at: null, ended_at: null, ...NO_PLAN };
 }
 const SESSIONS = new Map(
   [
@@ -33,7 +34,7 @@ const SESSIONS = new Map(
     session("sx", null, null, "2026-09-20"),
     session("sy", null, "A Side Quest", "2026-09-27"),
     session("sblank", null, "   ", "2026-09-28"),
-    { id: "sundated", number: 16, title: null, played_on: null, started_at: null, ended_at: null },
+    { id: "sundated", number: 16, title: null, played_on: null, started_at: null, ended_at: null, ...NO_PLAN },
   ].map((s) => [s.id, s]),
 );
 

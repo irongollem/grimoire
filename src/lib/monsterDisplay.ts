@@ -21,6 +21,7 @@
  */
 
 import { formatHitPoints } from "@/lib/utils";
+import { FRACTION_FOR_DECIMAL } from "@/types/encounter.types";
 
 /** As stored, not as typed: the key may be absent, null or blank. */
 export type ChallengeRating = string | null | undefined;
@@ -133,10 +134,6 @@ export function crTextColor(cr: ChallengeRating): string {
 export function crVar(cr: ChallengeRating): string {
   return CR_VARS[crTier(cr)];
 }
-
-// About 290 library monsters store a fractional CR as a decimal ("0.25"), the
-// rest as the book writes it ("1/4"). The page always shows the book's form.
-const FRACTION_FOR_DECIMAL: Record<string, string> = { "0.125": "1/8", "0.25": "1/4", "0.5": "1/2" };
 
 /** The rating as displayed: the book's form of the stored text, or the unknown marker. */
 export function crText(cr: ChallengeRating): string {

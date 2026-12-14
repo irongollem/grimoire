@@ -9,6 +9,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { TrapEntry } from "@/types/trap.types";
 import { encounterTrapRefs } from "@/lib/dungeon-features/library";
 import { takesPartInCombat } from "@/lib/encounters/companionCombat";
+import { enemyFactionIds } from "@/rules/fight/sides";
 
 /**
  * One encounter's difficulty, the same way everywhere it is shown.
@@ -44,13 +45,6 @@ export interface DifficultyLookups {
 const UNKNOWN_MEMBER_LEVEL = 1;
 /** An encounter with no party attached is judged against one level-3 hero. */
 const NO_PARTY_LEVELS = [3];
-
-/** "enemy" plus every faction hostile to the players. */
-export function enemyFactionIds(factions: readonly FactionDef[]): Set<string> {
-  const ids = new Set<string>(["enemy"]);
-  for (const f of factions) if (f.hostile_to.includes("players")) ids.add(f.id);
-  return ids;
-}
 
 /** Every non-player faction hostile to one of the enemy factions. */
 export function allyFactionIds(factions: readonly FactionDef[], enemies: ReadonlySet<string>): Set<string> {

@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { nextTick, ref } from "vue";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 
 const wide = ref(false);
 const canAsk = ref(true);
@@ -57,6 +58,38 @@ describe("SideDock", () => {
     w.unmount();
   });
 
+  // Bug caught: Look up opening as a second column beside the chat or the Familiar, or one of them over it.
+  it.each(["chat", "Familiar"] as const)("Look up and the %s close each other", async (other) => {
+    const appUi = useAppUiStore();
+    const ask = useAskUiStore();
+    const lookup = useLookupUiStore();
+    const openOther = () => (other === "chat" ? (appUi.chatOpen = true) : ask.openPanel());
+    const otherOpen = () => (other === "chat" ? appUi.chatOpen : ask.open);
+    const w = mountDock();
+    openOther();
+    await nextTick();
+    await w.get('[data-testid="side-dock-tab-lookup"]').trigger("click");
+    expect([lookup.open, otherOpen()]).toEqual([true, false]);
+    openOther();
+    await nextTick();
+    expect([lookup.open, otherOpen()]).toEqual([false, true]);
+    w.unmount();
+  });
+
+  // Bug caught: the player given a Look up tab, or an empty column left by a DM's open Look up.
+  it("a contained dock has no Look up tab and does not show for one", async () => {
+    const lookup = useLookupUiStore();
+    lookup.openPanel();
+    const w = mountDock({ contained: true });
+    await nextTick();
+    expect(lookup.open).toBe(false);
+    expect(w.find('[data-testid="side-dock"]').exists()).toBe(false);
+    useAppUiStore().chatOpen = true;
+    await nextTick();
+    expect(w.find('[data-testid="side-dock-tab-lookup"]').exists()).toBe(false);
+    w.unmount();
+  });
+
   // Bug caught: the unread dot lost with the chat's own column, so a DM in the Familiar never learns a message came.
   it("shows the unread dot on the Chat tab only when there is unread", async () => {
     const appUi = useAppUiStore();
@@ -83,6 +116,11 @@ describe("SideDock", () => {
     await nextTick();
     await w.get('[data-testid="side-dock-close"]').trigger("click");
     expect(appUi.chatOpen).toBe(false);
+    await nextTick();
+    useLookupUiStore().openPanel();
+    await nextTick();
+    await w.get('[data-testid="side-dock-close"]').trigger("click");
+    expect(useLookupUiStore().open).toBe(false);
     await nextTick();
     expect(w.find('[data-testid="side-dock"]').exists()).toBe(false);
     w.unmount();
@@ -113,6 +151,12 @@ describe("SideDock", () => {
 
   // Bug caught: the dock opened from inside a modal sheet sat behind its backdrop, dimmed and unclickable.
   it("publishes its width while it is on screen, so a modal keeps clear of it, and takes it back when it closes", async () => {
+    useLookupUiStore().openPanel();
+    const lookedUp = mountDock();
+    expect(document.documentElement.style.getPropertyValue("--dock-right")).toBe("26rem");
+    useLookupUiStore().closePanel();
+    await nextTick();
+    lookedUp.unmount();
     const ask = useAskUiStore();
     const w = mountDock();
     expect(document.documentElement.style.getPropertyValue("--dock-right")).toBe("");

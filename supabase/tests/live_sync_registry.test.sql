@@ -46,7 +46,7 @@ create temporary table live_sync_subscribed (name text primary key) on commit dr
 insert into live_sync_subscribed (name) values
   ('notes'), ('quests'), ('locations'), ('factions'), ('npcs'), ('companions'),
   ('discovered_monsters'), ('pantheons'), ('deities'), ('puzzle_rooms'),
-  ('calendar_events'), ('player_journal_entries'), ('session_proposals'),
+  ('calendar_events'), ('player_journal_entries'),
   ('session_availability'), ('session_cadences'), ('session_absences'), ('items'), ('loot_placements'), ('party_milestones'),
   ('campaign_messages'), ('npc_inventory'), ('campaign_members'),
   ('campaign_rules'), ('downtime_grants'), ('downtime_draws'),
@@ -134,7 +134,7 @@ insert into live_sync_exempt (name, reason) values
   ('dashboard_layouts',         'Customize mode saves on every drag and writes the server''s answer back instead of refetching (useDashboardLayout); an echoed ring would refetch under the drag and could restore an older layout'),
   ('campaign_join_requests',    'read by a parent who is not a member of the campaign, and the doorbell reaches members only; the family page refetches on focus'),
   ('player_read_items',         'one user''s read marks, written on every view: a ring would make every member re-read their own marks whenever anyone opens anything'),
-  ('session_proposal_invites',  'deny-all; read by token through the RSVP RPCs, and no screen holds it'),
+  ('session_rsvp_invites',  'deny-all; read by token through the RSVP RPCs, and no screen holds it'),
   ('spell_cast_records',        'a log no screen reads; a cast''s visible effects land on party_members and character_spells, which are live'),
   ('canon_embeddings',          'derived search index, deny-all, read only by definer search'),
   ('faction_embeddings',        'derived search index, deny-all, read only by definer search'),

@@ -25,7 +25,7 @@
         <h3 class="text-eyebrow uppercase text-muted-foreground">Waiting here</h3>
         <div v-for="fight in waiting" :key="fight.id" class="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2">
           <span class="min-w-0 flex-1 truncate text-label-lg font-semibold text-foreground">{{ fight.name }}</span>
-          <AppButton variant="live" size="sm" :icon="IconEncounter" label="Fight here" :to="`/encounters/${fight.id}/run`" />
+          <AppButton variant="live" size="sm" :icon="IconEncounter" label="Fight here" @click="setupFightId = fight.id" />
         </div>
       </section>
 
@@ -36,15 +36,17 @@
     <p v-else class="text-body text-muted-foreground">The party is not in a room of this site yet. Walk them into one on the map, or pick it in the list.</p>
 
     <p class="mt-auto text-caption text-muted-foreground">
-      A fight starts on this same screen: initiative slides in on the left and the room card becomes the turn card.
+      Fight here picks who is in it, then asks how to start.
     </p>
+    <FightSetupDialog :encounter-id="setupFightId" @close="setupFightId = null" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import CanonHere from "@/components/canon/CanonHere.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import LocationStateControls from "@/components/locations/place/LocationStateControls.vue";
 import SiteRunBeatCard from "@/components/locations/run/SiteRunBeatCard.vue";
 import SiteRunRoomStack from "@/components/locations/run/SiteRunRoomStack.vue";
@@ -77,6 +79,7 @@ const { room } = defineProps<{
 }>();
 
 const roomId = computed(() => room?.id ?? "");
+const setupFightId = ref<string | null>(null);
 const { data: encounters } = useEncountersByLocation(roomId);
 const waiting = computed(() => (encounters.value ?? []).filter((e) => !e.is_finished));
 </script>

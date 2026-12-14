@@ -114,7 +114,7 @@ const effectiveCreditCost = computed(() => textCredits(costOf("downtime_generati
 async function onDraft() {
   if (!activity.value) return;
   errorMessage.value = null;
-  if (!requireCredits(effectiveCreditCost.value)) return;
+  if (!(await requireCredits(effectiveCreditCost.value))) return;
   const draft = await generate({
     activity: activity.value,
     characterName: memberName,

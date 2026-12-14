@@ -1,8 +1,5 @@
 <template>
-  <div class="rounded-lg border border-border bg-card p-5 flex flex-col gap-4">
-    <h2 class="text-heading-sm font-bold text-foreground tracking-wider uppercase">
-      Party Members
-    </h2>
+  <div>
     <div v-if="partyLoading" class="flex justify-center py-4">
       <LoadingSpinner />
     </div>
@@ -16,7 +13,7 @@
         :model-value="partyMemberIds.includes(member.id)"
         label-layout="row"
         :class="[
-          'gap-3 rounded-md border border-border p-3 hover:border-primary/40 transition-colors',
+          'gap-3 rounded-md border border-border bg-card p-3 hover:border-primary/40 transition-colors',
           partyMemberIds.includes(member.id) ? 'border-primary/50 bg-primary/5' : '',
         ]"
         @update:model-value="$emit('toggle-party-member', member.id)"
@@ -69,7 +66,7 @@
           :model-value="companionIds.includes(comp.id)"
           label-layout="row"
           :class="[
-            'gap-3 rounded-md border border-border p-3 hover:border-primary/40 transition-colors',
+            'gap-3 rounded-md border border-border bg-card p-3 hover:border-primary/40 transition-colors',
             companionIds.includes(comp.id) ? 'border-primary/50 bg-primary/5' : '',
           ]"
           @update:model-value="$emit('toggle-companion', comp.id)"

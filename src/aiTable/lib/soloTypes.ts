@@ -54,6 +54,8 @@ export interface RollAnswer {
 export interface RollPick {
   chosen: RollMode;
   accepted: string[];
+  /** The effect ids of the DM's next-roll rulings this roll claimed and won; the attack keeps only those in its composition. */
+  won: string[];
 }
 
 /** A roll as the server worked it out. No success or failure: the narration says how it went. */

@@ -21,6 +21,9 @@ export interface FightXpAward {
 
 type XpCombatant = Pick<RunCombatant, "type" | "faction_id" | "hp" | "party_member_id" | "bystander" | "monster_id" | "npc_id">;
 
+/** An equal share of `total` for each of `heads`; a fraction of a point is dropped. */
+export const xpShare = (total: number, heads: number): number => (heads > 0 ? Math.floor(total / heads) : 0);
+
 /** The award, or null when there is nobody to give it to or nothing was defeated. `crOf` reads a foe's challenge rating. */
 export function fightXp(
   combatants: readonly XpCombatant[],
@@ -41,7 +44,7 @@ export function fightXp(
   if (total === 0) return null;
   return {
     total,
-    each: Math.floor(total / party.length),
+    each: xpShare(total, party.length),
     memberIds: party.flatMap((c) => (c.party_member_id === undefined ? [] : [c.party_member_id])),
   };
 }

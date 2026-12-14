@@ -21,42 +21,37 @@
       </div>
     </div>
     <p class="text-caption text-muted-foreground">Roll a d20: 10 or more is a success, less a failure. A 1 is two failures; a 20 puts you back on your feet with 1 hit point.</p>
-    <AppButton variant="primary" size="md" block label="Roll it here" :disabled="busy" @click="rollHere" />
-    <div class="flex flex-wrap items-center gap-2">
-      <label class="flex items-center gap-2 text-caption text-muted-foreground">
-        <span>I rolled a</span>
-        <AppInput v-model.number="typed" type="number" size="md" class="w-16" aria-label="The face you rolled" :disabled="busy" @keydown.enter.prevent="useTyped" />
-      </label>
-      <AppButton variant="outline" size="md" label="Use my roll" :disabled="busy || !typedOk" @click="useTyped" />
-    </div>
+    <!-- The same card as any roll of yours: the DM's ruling, the pick, advantage and disadvantage are decided there. -->
+    <SoloRollAsk
+      :ask="ASK"
+      :bonus="check ? check.bonus : null"
+      :modes="check?.modes"
+      :reasons="check?.reasons"
+      :one-shots="check?.oneShots"
+      :offers="check?.offers"
+      :floor="check?.floor"
+      :busy="busy"
+      @roll="(answer) => emit('rolled', answerTotal(answer), answer.atTable)"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import AppButton from "@/components/common/controls/AppButton.vue";
-import AppInput from "@/components/common/controls/AppInput.vue";
-import { rollDie } from "@/lib/dice/dice";
-import { isFace } from "@/aiTable/lib/tableRoll";
+import SoloRollAsk from "./SoloRollAsk.vue";
+import type { CheckBonus } from "@/aiTable/lib/checkBonus";
+import type { RollAsk } from "@/aiTable/lib/soloTypes";
+import { answerTotal } from "@/aiTable/lib/tableRoll";
 
-const { round, successes, failures, busy = false } = defineProps<{
+const ASK: RollAsk = { label: "Death save", kind: "save", ability: "con", skill: null };
+
+const { round, successes, failures, check = null, busy = false } = defineProps<{
   round: number;
   successes: number;
   failures: number;
+  /** What the engine says of the death save (modes, reasons, a DM's ruling to claim); null until the character's rows have loaded. */
+  check?: CheckBonus | null;
   busy?: boolean;
 }>();
+// The face the die kept (the higher with advantage, the lower with disadvantage, the one die otherwise).
 const emit = defineEmits<{ rolled: [face: number, atTable: boolean] }>();
-
-const typed = ref<number | null>(null);
-const typedOk = computed(() => isFace(typed.value));
-
-function rollHere(): void {
-  if (busy) return;
-  emit("rolled", rollDie(20), false);
-}
-
-function useTyped(): void {
-  if (busy || !isFace(typed.value)) return;
-  emit("rolled", typed.value, true);
-}
 </script>

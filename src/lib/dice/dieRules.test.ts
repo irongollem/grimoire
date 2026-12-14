@@ -85,6 +85,7 @@ describe("rolling a pool under die rules", () => {
     },
     combine: () => "normal",
     tagLabel: (l) => l,
+    explain: () => "",
   };
   it("rollWithRules: scores the faces after the reroll and shows the first face struck out", () => {
     const result = rollWithRules(sum, { 6: 1 }, 2, "normal", dealt(1, 6), { dieRules: [{ sides: 6, count: 1, rerollUpTo: 2 }] });

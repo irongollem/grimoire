@@ -198,3 +198,20 @@ describe("ItemSheet on bases (#1359)", () => {
     expect(w.find("[data-test=comes-on]").exists()).toBe(false);
   });
 });
+
+// Bug: the reader of the Look up tab (#1437) carries the sheet's tie and canon editors, or a writable document.
+describe("ItemSheet as a reader", () => {
+  it("leaves out the canon clues and connections and hands the document over read only", () => {
+    const id = "22222222-2222-4222-8222-222222222222";
+    const read = (reader: boolean) => mount(ItemSheet, { props: { item: item({ id }), reader }, global: { stubs } });
+    const sheet = read(false);
+    expect(sheet.find("[data-testid=canon-here]").exists()).toBe(true);
+    expect(sheet.findComponent({ name: "ConnectionsSection" }).exists()).toBe(true);
+    const reader = read(true);
+    expect(reader.find("[data-testid=canon-here]").exists()).toBe(false);
+    expect(reader.findComponent({ name: "ConnectionsSection" }).exists()).toBe(false);
+    const document = reader.findComponent({ name: "ItemDocumentSection" });
+    expect(document.props("readOnly")).toBe(true);
+    expect(document.props("canWriteEntries")).toBe(false);
+  });
+});

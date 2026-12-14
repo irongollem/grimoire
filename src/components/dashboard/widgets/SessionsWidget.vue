@@ -14,9 +14,10 @@
             <p class="truncate text-heading-xs font-semibold text-foreground">
               {{ sessionShortLabel(running) }} · {{ elapsed }}
             </p>
+            <StaleSessionNotice v-if="stale && running.started_at" :started-at="running.started_at" @end="endOpen = true" />
           </template>
           <template v-else-if="next">
-            <p class="truncate text-heading-xs font-semibold text-foreground">{{ next.title }}</p>
+            <p class="truncate text-heading-xs font-semibold text-foreground">{{ next.title ?? "No title" }}</p>
             <p class="text-caption text-muted-foreground">{{ nextWhen }}</p>
           </template>
           <p v-else class="text-body italic text-muted-foreground">No date on the calendar yet.</p>
@@ -36,7 +37,7 @@
 
       <ul v-if="gaps.length > 0 || (unsorted ?? 0) > 0" class="space-y-1.5 px-4 py-3">
         <li v-for="gap in gaps" :key="gap.id" class="flex items-baseline justify-between gap-2 text-body">
-          <span class="min-w-0 truncate"><span class="text-tone-caution">◆</span> {{ sessionShortLabel(gap) }} has no notes yet</span>
+          <span class="min-w-0 truncate"><span class="text-tone-caution">◆</span> {{ sessionShortLabel(gap) }} has no recap yet</span>
           <AppButton :to="sessionNoteRoute(gap.id)" variant="link" size="inline-xs" label="Write" />
         </li>
         <li v-if="(unsorted ?? 0) > 0" class="flex items-baseline justify-between gap-2 text-body">
@@ -50,6 +51,8 @@
 
     <SessionQuickLine v-if="target" :session="target" />
 
+    <SessionEndDialog :open="endOpen" :pending="pending" @recap="endWithRecap" @plain="endPlain" @keep="endOpen = false" />
+
     <!-- Inside the widget so the template has one root: the grid's `lg:row-span-2` class lands on the card. -->
     <SessionStartDialog v-model:open="startOpen" :pending="pending" @confirm="confirmStart" />
   </DashboardWidget>
@@ -61,22 +64,26 @@ import { RouterLink } from "vue-router";
 import { useIntervalFn, useNow } from "@vueuse/core";
 import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import SessionQuickLine from "@/components/dashboard/widgets/SessionQuickLine.vue";
+import SessionEndDialog from "@/components/sessions/live/SessionEndDialog.vue";
+import StaleSessionNotice from "@/components/sessions/live/StaleSessionNotice.vue";
 import SessionStartDialog from "@/components/layout/SessionStartDialog.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { formatSessionElapsed, type StartSessionOptions } from "@/composables/campaign/useCampaignSession";
+import { useEndRunningSession } from "@/composables/sessions/useEndRunningSession";
+import { isStaleSession } from "@/lib/sessions/staleSession";
 import { useSessionActions } from "@/composables/sessions/useSessionActions";
-import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useAllCampaignSessions, useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
 import { useUnsortedCount } from "@/composables/sessions/useSessionFacts";
-import { useSessionCadence, useSessionProposals } from "@/composables/calendar/useScheduling";
+import { useSessionCadence } from "@/composables/sessions/useSessionSchedule";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
-import { useSessionNoteLinks, useSessionRecap } from "@/composables/notes/useNotes";
-import { pickNextSession, sessionTimeRange } from "@/lib/calendar/nextSession";
+import { useSessionRecap } from "@/composables/notes/useNotes";
+import { pickNextSession, sessionTimeRange } from "@/lib/sessions/sessionSchedule";
+import { pickStartTarget } from "@/lib/sessions/startTarget";
 import { sessionLabel, sessionShortLabel } from "@/lib/sessions/sessionLabel";
 import {
   continuableSession,
   continueLabel,
   lastPlayedSession,
-  nextSessionNumber,
   prefersContinue,
 } from "@/lib/sessions/sessionPrefill";
 import {
@@ -95,8 +102,7 @@ import { extractTiptapText } from "@/lib/utils";
  * no notes. The quick line beneath adds to the running session's note.
  */
 const { data: log } = useCampaignSessions();
-const { data: noteLinks } = useSessionNoteLinks();
-const { data: proposals } = useSessionProposals();
+const { data: allRows } = useAllCampaignSessions();
 const { data: cadence } = useSessionCadence();
 const { data: unsorted } = useUnsortedCount();
 const { pending, startSession, endSession } = useSessionActions();
@@ -104,23 +110,25 @@ const today = useLocalToday();
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
 
 const startOpen = ref(false);
+const { endOpen, endPlain, endWithRecap } = useEndRunningSession();
 
 const running = computed(() => (log.value ?? []).find(isRunningSession) ?? null);
+const stale = computed(() => isStaleSession(running.value?.started_at ?? null, now.value.getTime()));
 const last = computed(() => lastPlayedSession(log.value ?? []));
 const target = computed(() => quickNoteTarget(log.value ?? []));
-const next = computed(() => pickNextSession(cadence.value, proposals.value ?? [], today.value));
+const next = computed(() => pickNextSession(cadence.value, allRows.value ?? [], today.value));
 
-const noted = computed(() => new Set((noteLinks.value ?? []).flatMap((n) => (n.session_id ? [n.session_id] : []))));
-const gaps = computed(() => sessionsWithoutNotes(log.value ?? [], noted.value).slice(0, 2));
+const gaps = computed(() => sessionsWithoutNotes(log.value ?? []).slice(0, 2));
 
 const elapsed = computed(() => formatSessionElapsed(running.value?.started_at ?? null, now.value.getTime()));
 // Says what the dialog will default to: continuing tonight's session after a
-// break (#1058), otherwise starting the next.
+// break (#1058), starting the scheduled session by name (#1437 t8), otherwise the next one.
 const startLabel = computed(() => {
   const continuable = continuableSession(log.value ?? []);
   if (continuable && prefersContinue(continuable, now.value.getTime())) return continueLabel(continuable);
-  const number = nextSessionNumber(log.value ?? []);
-  return number === null ? "Start session" : `Start session ${number}`;
+  const pick = pickStartTarget({ rows: allRows.value ?? [], cadence: cadence.value, today: today.value }).default;
+  if (pick.kind === "session" && pick.title) return `Start ${pick.title}`;
+  return pick.number === null ? "Start session" : `Start session ${pick.number}`;
 });
 
 const nextWhen = computed(() => {
@@ -136,7 +144,7 @@ const nextWhen = computed(() => {
 });
 
 // Only the last session's recap is read, not every note's prose.
-const { data: recapNote } = useSessionRecap(computed(() => last.value?.id));
+const { data: recapNote } = useSessionRecap(computed(() => last.value?.recap_note_id));
 const lastRecap = computed(() => (recapNote.value ? extractTiptapText(recapNote.value.content, 220) : ""));
 
 async function confirmStart(options: StartSessionOptions) {

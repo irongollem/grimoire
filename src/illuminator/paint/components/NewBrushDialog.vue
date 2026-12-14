@@ -101,6 +101,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { pixelsFromBlob } from "@/illuminator/paint/brushes/decodeMark";
 import { tipFromImage, type RgbaPixels } from "@/illuminator/paint/brushes/tipFromImage";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { checkDescription, DESCRIPTION_MAX, DESCRIPTION_MIN, useDescribedTips, useDescribedTipsCost, type DescribedTip, type DescribedTipsDeps } from "@/illuminator/paint/useDescribedTips";
 import { describedName, type NewTip } from "@/illuminator/paint/brushes/newTip";
 import PaintPreviewCanvas from "@/illuminator/paint/components/PaintPreviewCanvas.vue";
@@ -130,6 +131,7 @@ const auth = useAuthStore();
 const { affordable } = useAiCredits();
 const { credits } = useDescribedTipsCost();
 const described = useDescribedTips(tipDeps);
+const { ensureAiNotice } = useAiUseGate();
 
 /** AI is per campaign: Describe exists only for a book of the active campaign with AI on there. */
 const canDescribe = computed(() => aiOffered(campaignId, campaign, auth.isDM));
@@ -193,6 +195,8 @@ function keepOne() {
 
 async function make() {
   if (!lengthOk.value || !canPay.value || described.busy.value) return;
+  // The AI-use notice (#1437 l5), before the button shows progress; "Not now" drops the press without a word.
+  if (!(await ensureAiNotice())) return;
   message.value = "";
   const tips = await described.describe(description.value, campaignId);
   if (!tips) return;

@@ -31,13 +31,16 @@ export function statBlockIdsOf(combatants: readonly RunCombatant[]): { monsterId
   return { monsterIds: ids((c) => c.monster_id), npcIds: ids((c) => c.npc_id), companionIds: ids((c) => c.companion_id) };
 }
 
-/** The stat block behind a combatant, or null for a party member the server does not play (`sources.allies`) or a source that is gone. */
+/**
+ * The stat block behind a combatant: its source's, or the one a made-up creature carries (#1437). Null for a party member
+ * the server does not play (`sources.allies`) or a source that is gone.
+ */
 export function statBlockOf(c: RunCombatant, sources: StatBlockSources): MonsterStatBlock | null {
   if (c.type === "player" && c.party_member_id) return sources.allies?.[c.party_member_id] ?? null;
   if (c.monster_id) return sources.monsters.find((m) => m.id === c.monster_id)?.stat_block ?? null;
   if (c.npc_id) return sources.npcs.find((n) => n.id === c.npc_id)?.stat_block ?? null;
   if (c.companion_id) return sources.companions.find((x) => x.id === c.companion_id)?.stat_block ?? null;
-  return null;
+  return c.type === "player" ? null : (c.stat_block ?? null);
 }
 
 /**

@@ -13,7 +13,7 @@
       >
         <IconCalendarCheck class="h-4 w-4 text-elven-green shrink-0" />
         <div class="flex-1 min-w-0">
-          <p class="text-heading-sm font-semibold text-foreground">{{ s.title }}</p>
+          <p class="text-heading-sm font-semibold text-foreground">{{ eveningName(s) }}</p>
           <p class="text-caption text-muted-foreground">{{ formatSessionDate(s.date, s.time) }}</p>
         </div>
         <AppButton
@@ -44,8 +44,8 @@
         class="flex items-center gap-3"
       >
         <div class="flex-1 min-w-0">
-          <p class="text-heading-sm font-semibold text-foreground">{{ s.title }}</p>
-          <p class="text-caption text-muted-foreground">{{ formatSessionDate(s.proposed_date, s.proposed_time) }}</p>
+          <p class="text-heading-sm font-semibold text-foreground">{{ planName(s) }}</p>
+          <p class="text-caption text-muted-foreground">{{ formatSessionDate(s.scheduled_on, s.scheduled_time) }}</p>
           <p v-if="s.replaces_date" class="text-caption text-muted-foreground">
             Moved from {{ formatSessionDate(s.replaces_date, null) }}
           </p>
@@ -89,20 +89,22 @@ import {
   useAllSessionAvailability,
   useSessionAbsences,
   useSessionCadence,
-  useSessionProposals,
   useSetAbsence,
   useUpsertAvailability,
-} from "@/composables/calendar/useScheduling";
+} from "@/composables/sessions/useSessionSchedule";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
-import type { SessionProposal } from "@/types/scheduling.types";
-import { myRsvp, scheduledEvenings, sessionTimeRange } from "@/lib/calendar/nextSession";
+import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
+import { sessionLabel } from "@/lib/sessions/sessionLabel";
+import type { ScheduledEvening } from "@/lib/sessions/sessionSchedule";
+import type { PlayerSessionLabel } from "@/types/session.types";
+import { myRsvp, plannedSessions, scheduledEvenings, sessionTimeRange } from "@/lib/sessions/sessionSchedule";
 import { describeCadence } from "@edge-shared/cadence.ts";
 import { useToast } from "@/composables/useToast";
 
 const auth = useAuthStore();
 const campaign = useCampaignStore();
 
-const { data: proposals } = useSessionProposals();
+const { data: sessions } = usePlayerSessions();
 const { data: allAvailability } = useAllSessionAvailability();
 const { mutateAsync: upsertAvailability } = useUpsertAvailability();
 const toast = useToast();
@@ -114,7 +116,7 @@ const today = useLocalToday();
 
 // Regular evenings and confirmed dates; a proposed date is answered below.
 const upcoming = computed(() =>
-  scheduledEvenings(cadence.value, proposals.value ?? [], today.value, null, 6).filter(
+  scheduledEvenings(cadence.value, sessions.value ?? [], today.value, null, 6).filter(
     (e) => e.status !== "proposed",
   ),
 );
@@ -139,21 +141,33 @@ async function toggleAbsence(date: string) {
   }
 }
 
-const proposedSessions = computed(() =>
-  (proposals.value ?? [])
-    .filter(p => p.status === "proposed" && p.proposed_date >= today.value)
-    .sort((a, b) => a.proposed_date.localeCompare(b.proposed_date))
+// A proposed session is answered with availability. `scheduled_on` is set on every planned row.
+type ProposedSession = PlayerSessionLabel & { scheduled_on: string };
+const proposedSessions = computed<ProposedSession[]>(() =>
+  plannedSessions(sessions.value ?? []).flatMap((s) =>
+    s.schedule_status === "proposed" && s.scheduled_on !== null && s.scheduled_on >= today.value
+      ? [{ ...s, scheduled_on: s.scheduled_on }]
+      : [],
+  ),
 );
 
-function myAvailability(proposalId: string): boolean | null {
-  return myRsvp(allAvailability.value ?? [], proposalId, auth.user?.id);
+/** An untitled plan reads as its number, else as plain "Session": never as an empty heading. */
+function planName(s: Pick<PlayerSessionLabel, "number" | "title">): string {
+  return s.title?.trim() || (s.number !== null ? sessionLabel({ number: s.number, title: null }) : "Session");
+}
+function eveningName(e: ScheduledEvening): string {
+  return e.title?.trim() || planName(e.session ?? { number: null, title: null });
 }
 
-async function setAvailability(proposal: SessionProposal, available: boolean) {
+function myAvailability(sessionId: string): boolean | null {
+  return myRsvp(allAvailability.value ?? [], sessionId, auth.user?.id);
+}
+
+async function setAvailability(session: ProposedSession, available: boolean) {
   if (!campaign.activeCampaignId) return;
   try {
     await upsertAvailability({
-      session_proposal_id: proposal.id,
+      session_id: session.id,
       campaign_id: campaign.activeCampaignId,
       available,
     });

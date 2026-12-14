@@ -100,7 +100,7 @@ describe("buildSessionFeed", () => {
     expect(out.some((l) => l.startsWith("DESCRIPTION:"))).toBe(false);
   });
 
-  it("gives a proposal and the session it becomes the same UID", () => {
+  it("gives a suggested date and the evening it becomes the same UID", () => {
     // Why it matters: a client that stored the tentative entry must replace it
     // on confirmation, not leave the player with two evenings booked.
     const proposed = lines(buildSessionFeed({ campaignName: "C", events: [event({ status: "proposed" })], now: NOW }));
@@ -226,9 +226,9 @@ describe("parseIcsReply", () => {
     "END:VCALENDAR",
   ].join("\r\n");
 
-  it("reads the proposal, the token and the answer", () => {
+  it("reads the session, the token and the answer", () => {
     expect(parseIcsReply(reply)).toEqual({
-      proposalId: "11111111-2222-3333-4444-555555555555",
+      sessionId: "11111111-2222-3333-4444-555555555555",
       token: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       partstat: "ACCEPTED",
       attendeeEmail: "player@example.invalid",
@@ -250,7 +250,7 @@ describe("parseIcsReply", () => {
 
   it("returns nulls rather than guesses for an unparseable body", () => {
     expect(parseIcsReply("not a calendar at all")).toEqual({
-      proposalId: null, token: null, partstat: null, attendeeEmail: null,
+      sessionId: null, token: null, partstat: null, attendeeEmail: null,
     });
   });
 
@@ -259,7 +259,7 @@ describe("parseIcsReply", () => {
   });
 
   it("ignores a UID that is not one of ours", () => {
-    expect(parseIcsReply(reply.replace("@grimoire", "@evil.example")).proposalId).toBeNull();
+    expect(parseIcsReply(reply.replace("@grimoire", "@evil.example")).sessionId).toBeNull();
   });
 });
 
@@ -320,7 +320,7 @@ describe("renamedEveningEvent (a regular evening renamed on its own, 9 Dec 2026)
     time: "19:30:00",
     durationMinutes: 240,
   } as const;
-  const row = { id: "r1", title: "The Heist", notes: null, proposed_date: "2026-11-26" };
+  const row = { id: "r1", title: "The Heist", notes: null, scheduled_on: "2026-11-26" };
 
   it("is a confirmed event at the rhythm's time and length, under its own name", () => {
     // Thu 26 Nov 2026 is an evening of the rhythm; the row's own time is not read, so it moves with the rhythm.
@@ -335,6 +335,6 @@ describe("renamedEveningEvent (a regular evening renamed on its own, 9 Dec 2026)
 
   it("names nothing once the rhythm no longer has that evening", () => {
     // Fri 27 Nov is not a Thursday: a rename left behind by a changed rhythm must not invent an evening.
-    expect(renamedEveningEvent({ ...row, proposed_date: "2026-11-27" }, series)).toBeNull();
+    expect(renamedEveningEvent({ ...row, scheduled_on: "2026-11-27" }, series)).toBeNull();
   });
 });

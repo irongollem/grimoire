@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/rings";
 import { useCampaignStore } from "@/stores/campaign";
 import { useFightEffectsStore } from "@/stores/fightEffects";
+import { isTestRun } from "@/rules/fight/testRun";
 import { heldEffectsByMember } from "@/rules/fight/heldEffects";
 import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from "@/types/encounter.types";
 
@@ -10,36 +11,40 @@ import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from 
 let stopRunRings: (() => void) | null = null;
 let runRefCount = 0;
 let stopRunWatcher: (() => void) | null = null;
-const runningStates = ref<RunningEncounterState[]>([]);
+// Every fight that is under way: not ended, and past round 0.
+const underwayStates = ref<RunningEncounterState[]>([]);
+// The shared ones only. "Running" means the players see it, which is what the banner, rail and widgets show.
+const runningStates = computed(() => underwayStates.value.filter((s) => s.is_running));
 const runningLoaded = ref(false);
 
 export function useRunningEncounters() {
   const campaign = useCampaignStore();
 
   async function fetchRunning(campaignId: string) {
-    if (!campaignId) { runningStates.value = []; return; }
+    if (!campaignId) { underwayStates.value = []; return; }
     // Only the columns the running-list consumers read (the banner, session rail,
-    // encounter lists and the initiative widget). `combatants_live` stays because
+    // encounter lists, their Resume buttons and the initiative widget). `combatants_live` stays because
     // the widget draws its rows from it; `events_fired` and the rest
     // are not read by anything here and are the bulk of a row.
     const { data, error } = await supabase
       .from("encounter_state")
-      .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live")
+      .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live, started_at, session_id")
       .eq("campaign_id", campaignId)
-      .eq("is_running", true)
+      .is("ended_at", null)
+      .gt("current_round", 0)
       .overrideTypes<RunningEncounterState[], { merge: false }>();
     // A failed read keeps the list as it was: clearing it would hide a live
     // fight from the banner and rail over a transient error.
     if (error) throw error;
     if (campaign.activeCampaignId === campaignId) {
-      runningStates.value = data;
+      underwayStates.value = data;
       runningLoaded.value = true;
     }
   }
 
   // The doorbell says an encounter_state row changed, never which; re-read the
-  // running rows. Every ring is read, this tab's own included: going live and
-  // ending a fight write the row but nothing here patches `runningStates` from the
+  // fights under way. Every ring is read, this tab's own included: starting and
+  // ending a fight write the row but nothing here patches `underwayStates` from the
   // response, so the ring is the only thing that tells this list. Rings arrive in
   // bursts (every HP tick pushes), so one read runs at a time and a ring that
   // lands meanwhile schedules exactly one more.
@@ -80,7 +85,7 @@ export function useRunningEncounters() {
       (campaignId) => {
         stopRunRings?.();
         stopRunRings = null;
-        runningStates.value = [];
+        underwayStates.value = [];
         runningLoaded.value = false;
         if (campaignId) subscribe(campaignId);
       },
@@ -95,7 +100,7 @@ export function useRunningEncounters() {
       stopRunWatcher = null;
       stopRunRings?.();
       stopRunRings = null;
-      runningStates.value = [];
+      underwayStates.value = [];
     }
   });
 
@@ -103,6 +108,12 @@ export function useRunningEncounters() {
     runningStates,
     runningLoaded,
     isEncounterRunning: (id: string) => runningStates.value.some((s) => s.encounter_id === id),
+    /** A fight to resume rather than start, shared or not. */
+    isEncounterUnderway: (id: string) => underwayStates.value.some((s) => s.encounter_id === id),
+    /** The round of a fight under way (null when it is not), for "Paused · round N". */
+    underwayRound: (id: string): number | null => underwayStates.value.find((s) => s.encounter_id === id)?.current_round ?? null,
+    /** A fight the players never see (no session named when it began): it never competes for being the live one. */
+    isEncounterTestRun: (id: string) => underwayStates.value.some((s) => s.encounter_id === id && isTestRun(s)),
     anyRunning: computed(() => runningStates.value.length > 0),
     firstRunning: computed(() => runningStates.value[0] ?? null),
   };
@@ -116,7 +127,7 @@ const liveStateLoaded = ref(false);
 let stopPlayerRings: (() => void) | null = null;
 
 // ── DM writes ──────────────────────────────────────────────────────────────────
-// The fight itself (roster, turn, fired events, going live, ending) is never written from here: the
+// The fight itself (roster, turn, fired events, starting, ending) is never written from here: the
 // runner sends commands to the server, which saves the row (`useFightCommands`, #1201). What is left
 // are the two writes that are not commands:
 //   - token positions, written one combatant at a time by `update_combatant_position` from any
@@ -274,8 +285,6 @@ export function useEncounterLive(
 ) {
   const campaign = useCampaignStore();
 
-  const isLive = computed(() => liveState.value?.encounter_id === toValue(encounterId) && liveState.value?.is_running === true);
-
   /**
    * The battle map's own state, debounced: only the columns given are written, and
    * patches inside one burst merge, so one burst of pushes is one write.
@@ -305,7 +314,7 @@ export function useEncounterLive(
    * Moves one token on the fight's board: shown at once, then written through the
    * same atomic function the players use, which lets the campaign's DM move any
    * combatant. A refused move is re-read away and thrown for the caller to report.
-   * Every run is a saved row, so a token can be placed before the fight goes live.
+   * Every run is a saved row, so a token can be placed whether or not the players see the fight.
    */
   async function moveToken(instanceId: string, position: { x: number; y: number } | null) {
     const row = liveState.value;
@@ -379,7 +388,7 @@ export function useEncounterLive(
     mapPush.flush();
   });
 
-  return { isLive, liveState, liveStateLoaded, scheduleMapPush, moveToken };
+  return { liveState, liveStateLoaded, scheduleMapPush, moveToken };
 }
 
 /** Reads the followed row again now (after the DM's own lifecycle command), without waiting for its ring. A no-op when nothing follows it. */
@@ -448,7 +457,9 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     // identity change, so by the time the ring lands the projection is current.
     // The ring carries no combatant payload: resolve it through the server-side
     // projection before adopting anything.
-    const offRing = onCampaignRing(["encounter_state"], (ring) => {
+    // The projection also answers "no fight" outside an open session, so a session starting or ending changes
+    // what the player may see without touching the fight's row.
+    const offRing = onCampaignRing(["encounter_state", "campaign_sessions"], (ring) => {
       if (ring.campaignId === id && subscribedCampaignId === id) void reread();
     });
     const offReconcile = onCampaignReconcile((campaign) => {

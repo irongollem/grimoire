@@ -867,3 +867,35 @@ describe("campaign_overview: the party's hit points", () => {
     expect(sheetRead.calls).toHaveLength(1);
   });
 });
+
+describe("note — the session's recap on create", () => {
+  const SESSION_ID = "123e4567-e89b-12d3-a456-426614174011";
+
+  it.each([
+    [null, "note-1"],
+    ["older", "older"],
+  ])("with recap %s already named, the session ends up pointing at %s", async (standing, expected) => {
+    const fake = createSupabaseFake();
+    fake.seed("campaign_sessions", [{ id: SESSION_ID, campaign_id: "camp-1", recap_note_id: standing }]);
+    await callTool(mcpCtx(fake, { ids: { notes: "note-1" } }), "create", {
+      type: "note",
+      fields: { title: "Session 5", session_id: SESSION_ID },
+    });
+    expect(fake.rows("campaign_sessions")[0]?.recap_note_id).toBe(expected);
+  });
+
+  // Fails if a claim that errors after the insert fails the call: the assistant retries and writes the note twice.
+  it("keeps the note and reports success when naming it the recap fails", async () => {
+    const fake = createSupabaseFake();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    fake.seed("campaign_sessions", [{ id: SESSION_ID, campaign_id: "camp-1", recap_note_id: null }]);
+    fake.failNext("campaign_sessions", { message: "connection reset" });
+    await expect(callTool(mcpCtx(fake, { ids: { notes: "note-1" } }), "create", {
+      type: "note",
+      fields: { title: "Session 5", session_id: SESSION_ID },
+    })).resolves.toBeDefined();
+    expect(fake.rows("notes")).toHaveLength(1);
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+});

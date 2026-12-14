@@ -12,6 +12,7 @@ function rulesWith(options: RollOption[]): DiceRules {
     score: () => ({ total: 0, label: "", modifier: 0, breakdown: [], isCrit: false, isFumble: false }),
     combine: (modes) => modes[0] ?? NORMAL_ROLL,
     tagLabel: (l) => l,
+    explain: () => "",
   };
 }
 

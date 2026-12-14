@@ -74,7 +74,7 @@ function mountComposable(onLost = vi.fn(), idRef = ref("enc-1")) {
 function attach() {
   const store = useEncounterRunStore();
   store.startFight(
-    { encounterId: "enc-1", encounterName: "Ambush", factions: [], events: [], traps: [] },
+    { encounterId: "enc-1", encounterName: "Ambush", campaignId: "c1", factions: [], events: [], traps: [] },
     { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 5 },
   );
   return store;
@@ -103,7 +103,7 @@ function store2() {
   const store = useEncounterRunStore();
   store.reset();
   store.startFight(
-    { encounterId: "enc-2", encounterName: "Other", factions: [], events: [], traps: [] },
+    { encounterId: "enc-2", encounterName: "Other", campaignId: "c1", factions: [], events: [], traps: [] },
     { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
   );
   store.adjustHp("ogre", -2);
@@ -185,10 +185,10 @@ describe("useFightCommands", () => {
     net.invoke.mockClear();
     net.invoke.mockResolvedValue({ data: answer(16, 6), error: null });
     store.adjustHp("ogre", -4);
-    const done = api.lifecycle({ type: "go_live", sessionId: "s1" });
+    const done = api.lifecycle({ type: "start", sessionId: "s1", surprised: [] });
     await flushPromises();
     await done;
-    expect(sent().map((b) => b.commands.map((c) => c.type))).toEqual([["adjust_hp"], ["go_live"]]);
+    expect(sent().map((b) => b.commands.map((c) => c.type))).toEqual([["adjust_hp"], ["start"]]);
   });
 
   it("fails if a runner that ended its fight still answers the sheets' rings with a sync (the DM was told their changes were lost)", async () => {
@@ -265,6 +265,22 @@ describe("useFightCommands", () => {
       net.invoke.mockResolvedValue({ data: answer(20, 6, { effects: [{ type: "turn_taken", turn }] }), error: null });
       await api.takeTurn("ogre", "pm-fresco");
       expect(sent().map((b) => b.commands)).toEqual([[{ type: "take_turn", instanceId: "ogre", playedMemberId: "pm-fresco" }]]);
+    });
+
+    // Bug caught: the DM's "Rolls hidden" chip never reaching the server, so hidden rolls were posted to the players anyway.
+    it("fails if hideRolls is not sent with take_turn and answer_reaction", async () => {
+      attach();
+      net.invoke.mockResolvedValue({ data: answer(20, 5), error: null });
+      const { api } = mountComposable();
+      await flushPromises();
+      net.invoke.mockClear();
+      net.invoke.mockResolvedValue({ data: answer(20, 6, { effects: [{ type: "turn_taken", turn }] }), error: null });
+      await api.takeTurn("ogre", undefined, { hideRolls: true });
+      await api.answerReaction("pass", "batch-7", { hideRolls: true });
+      expect(sent().map((b) => b.commands)).toEqual([
+        [{ type: "take_turn", instanceId: "ogre", hideRolls: true }],
+        [{ type: "answer_reaction", answer: "pass", offerId: "batch-7", hideRolls: true }],
+      ]);
     });
 
     it("fails if a replayed batch (no turn_taken effect) is answered with an invented turn", async () => {
@@ -518,8 +534,8 @@ describe("useFightCommands", () => {
       const { api } = mountComposable();
       await flushPromises();
       net.invoke.mockClear();
-      const answerIt = deferredAlone("go_private");
-      const done = api.lifecycle({ type: "go_private" });
+      const answerIt = deferredAlone("start");
+      const done = api.lifecycle({ type: "start", sessionId: null, surprised: [] });
       await flushPromises();
       store2();
       await flushPromises();

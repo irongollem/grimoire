@@ -4,12 +4,15 @@ import {
   actionAvailability,
   actionUseKey,
   actionLimit,
+  canStepBack,
   reduceEncounterTurn,
   type EncounterTurnCommand,
   type EncounterTurnEvent,
   type EncounterTurnState,
 } from "@/rules/encounterTurn";
 import type { AppliedCondition } from "@/types/condition.types";
+import { sortCombatantsByInitiative } from "@/rules/combatantSort";
+import { dyingStatus } from "@/rules/dying";
 import type { RunCombatant, WildshapeState } from "@/types/encounter.types";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 
@@ -107,10 +110,10 @@ describe("turn order", () => {
     expect(events).toEqual([]);
   });
 
-  it("prev_turn steps back, wraps and only lowers the round above 1", () => {
+  it("prev_turn steps back, into the previous round only when there is one", () => {
     expect(run(stateOf(trio(), { activeIndex: 1 }), { type: "prev_turn" }).state.activeIndex).toBe(0);
     expect(run(stateOf(trio(), { round: 3 }), { type: "prev_turn" }).state).toMatchObject({ activeIndex: 2, round: 2 });
-    expect(run(stateOf(trio(), { round: 1 }), { type: "prev_turn" }).state).toMatchObject({ activeIndex: 2, round: 1 });
+    expect(run(stateOf(trio(), { round: 1 }), { type: "prev_turn" }).state).toMatchObject({ activeIndex: 0, round: 1 });
   });
 
   // PHB 2014 "Surprise" (a surprised creature cannot act or react until its first turn ends)
@@ -515,6 +518,58 @@ describe("remove_combatant", () => {
   });
 });
 
+describe("set_death_saves", () => {
+  const set = (c: ReturnType<typeof pc>, successes: number, failures: number) =>
+    run(stateOf([c]), { type: "set_death_saves", instanceId: c.instance_id, successes, failures });
+
+  // Bug: no way to record a death save the player rolled in real dice.
+  it("records the tally the DM entered and writes it to the sheet", () => {
+    const { state, events } = set(pc("p-1", { hp: 0 }), 2, 1);
+    expect(find(state, "p-1").death_saves).toEqual({ successes: 2, failures: 1 });
+    expect(events.find((e) => e.type === "player_persist")).toMatchObject({ patch: { death_save_successes: 2, death_save_failures: 1 } });
+  });
+
+  // Bug: an out-of-range tally (a 9) made dyingStatus read an impossible state.
+  it("clamps each tally to 0..3, and three failures read as dead", () => {
+    const { state } = set(pc("p-1", { hp: 0 }), -4, 9);
+    expect(find(state, "p-1").death_saves).toEqual({ successes: 0, failures: 3 });
+    expect(dyingStatus(find(state, "p-1").hp, find(state, "p-1").death_saves)).toBe("dead");
+  });
+
+  it("three successes read as stable", () => {
+    const { state } = set(pc("p-1", { hp: 0 }), 3, 0);
+    expect(dyingStatus(find(state, "p-1").hp, find(state, "p-1").death_saves)).toBe("stable");
+  });
+
+  // Bug: saves written to a conscious character would survive into its next drop.
+  it("refuses a creature above 0 HP", () => {
+    const start = stateOf([pc("p-1", { hp: 5 })]);
+    const { state, events } = run(start, { type: "set_death_saves", instanceId: "p-1", successes: 2, failures: 2 });
+    expect(find(state, "p-1").death_saves).toEqual({ successes: 0, failures: 0 });
+    expect(types(events)).not.toContain("player_persist");
+  });
+
+  // Bug: a monster or companion at 0 HP took a tally, which then read as a death-saving hero.
+  it("refuses a creature that is not a party member, even at 0 HP", () => {
+    const monster = combatant("m-1", { hp: 0 });
+    const { state, events } = run(stateOf([monster]), { type: "set_death_saves", instanceId: "m-1", successes: 1, failures: 2 });
+    expect(find(state, "m-1").death_saves).toEqual({ successes: 0, failures: 0 });
+    expect(types(events)).not.toContain("player_persist");
+  });
+
+  // Bug: re-ticking the same tally wrote the sheet again for nothing.
+  it("writes nothing to the sheet when the tally does not change", () => {
+    const { events } = set(pc("p-1", { hp: 0, death_saves: { successes: 2, failures: 1 } }), 2, 1);
+    expect(types(events)).not.toContain("player_persist");
+  });
+
+  // Bug: the ingest compares the row to sheet_death_saves; moving it would make the next sync re-ingest the old row over the DM's entry.
+  it("leaves sheet_death_saves, the ingest's last-seen row value, alone", () => {
+    const { state } = set(pc("p-1", { hp: 0, sheet_death_saves: { successes: 0, failures: 0 } }), 1, 2);
+    expect(find(state, "p-1").sheet_death_saves).toEqual({ successes: 0, failures: 0 });
+  });
+});
+
 describe("set_initiative on a running fight", () => {
   const trio = () => [combatant("a", { initiative: 15 }), combatant("b", { initiative: 12 }), combatant("c", { initiative: 8 })];
 
@@ -898,5 +953,134 @@ describe("the fight counts each creature's own turns (#1021)", () => {
     const deeds = { dealt: 9, turns: 1, cast: 1, ranged: 0, melee: 2 };
     const state = run(stateOf([combatant("a", { initiative: 20 }), combatant("b", { initiative: 5, shown_deeds: deeds })]), { type: "next_turn" }).state;
     expect(find(state, "b").shown_deeds).toEqual({ ...deeds, turns: 2 });
+  });
+});
+
+describe("a late initiative roll, and the round each creature last had a turn (#1437)", () => {
+  const party = () => [combatant("a", { initiative: 20 }), combatant("b", { initiative: 10 }), pc("h", { initiative: null })];
+  const play = (from: EncounterTurnState, ...commands: EncounterTurnCommand[]) =>
+    commands.reduce((s, command) => reduceEncounterTurn(s, command).state, from);
+  const started = (list: RunCombatant[]) => play(stateOf(list, { started: false, round: 0 }), { type: "start_combat" });
+  const acting = (s: EncounterTurnState) => sortCombatantsByInitiative(s.combatants)[s.activeIndex].instance_id;
+  const next: EncounterTurnCommand = { type: "next_turn" };
+  const prev: EncounterTurnCommand = { type: "prev_turn" };
+  const roll = (instanceId: string, value: number): EncounterTurnCommand => ({ type: "set_initiative", instanceId, value });
+
+  it("does not replay the round when a blank hero rolls high on their own turn", () => {
+    const s = play(started(party()), next, next, roll("h", 25), next);
+    expect([s.round, acting(s)]).toEqual([2, "h"]);
+  });
+
+  it("gives a hero who rolls above the current actor the next turn, then carries on down", () => {
+    let s = play(started(party()), roll("h", 30), next);
+    expect([s.round, acting(s)]).toEqual([1, "h"]);
+    s = play(s, next);
+    expect([s.round, acting(s)]).toEqual([1, "b"]);
+    const last = reduceEncounterTurn(s, next);
+    expect(types(last.events).filter((t) => t === "round_started")).toHaveLength(1);
+    expect([last.state.round, acting(last.state)]).toEqual([2, "h"]);
+  });
+
+  it("does not lose round 1 for a hero who rolls between creatures that have acted", () => {
+    const s = play(started(party()), next, roll("h", 15), next);
+    expect([s.round, acting(s)]).toEqual([1, "h"]);
+  });
+
+  it("returns to the late roller after stepping back to whoever acted just before", () => {
+    const late = play(started(party()), next, roll("h", 15), next);
+    const back = play(late, prev);
+    expect([back.round, acting(back)]).toEqual([1, "b"]);
+    const again = play(back, next);
+    expect([again.round, acting(again)]).toEqual([1, "h"]);
+  });
+
+  it("returns to the stepped-from creature across a round boundary", () => {
+    const second = play(started(party()), next, next, next);
+    expect([second.round, acting(second)]).toEqual([2, "a"]);
+    const back = play(second, prev);
+    expect([back.round, acting(back)]).toEqual([1, "h"]);
+    const again = play(back, next);
+    expect([again.round, acting(again)]).toEqual([2, "a"]);
+  });
+
+  // "n" joined during round 2 below the actor: stepping back must not hand it a turn in the round that is already over.
+  it("returns to the stepped-from creature when someone joined since that round ended", () => {
+    const list = [combatant("a", { initiative: 20, acted_round: 2 }), combatant("n", { initiative: 15 }), combatant("c", { initiative: 5, acted_round: 1 })];
+    const s = play(stateOf(list, { round: 2 }), prev, next);
+    expect([s.round, acting(s)]).toEqual([2, "a"]);
+  });
+
+  it("has nothing to step back to on the first turn of the fight", () => {
+    const first = started(party());
+    const back = play(first, prev, next);
+    expect([back.round, acting(back)]).toEqual([1, "b"]);
+  });
+
+  it("replays nobody in a fight begun before turns were recorded", () => {
+    const list = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 15 }), combatant("c", { initiative: 5 })];
+    const s = play(stateOf(list, { activeIndex: 1 }), roll("c", 25), next);
+    expect([s.round, acting(s)]).toEqual([1, "c"]);
+    const after = play(s, next);
+    expect([after.round, acting(after)]).toEqual([2, "c"]);
+  });
+
+  it("forgets turns carried over from an earlier fight", () => {
+    const carried = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 10, acted_round: 6 })];
+    const s = play(started(carried), next);
+    expect([s.round, acting(s)]).toEqual([1, "b"]);
+  });
+
+  it("gives the turn to a waiting late roller when the acting creature leaves the fight", () => {
+    const s = play(started(party()), next, roll("h", 15), { type: "remove_combatant", instanceId: "b" });
+    expect([s.round, acting(s)]).toEqual([1, "h"]);
+  });
+
+  // #1437: the re-roll handed the turn on without ending it, so its end-of-turn effects and surprise never ran.
+  it("ends the turn a re-roll takes away, and no turn when it stays where it is", () => {
+    const list = [combatant("a", { initiative: 20, surprised: true }), combatant("b", { initiative: 15 })];
+    const dice = [20, 10];
+    const moved = reduceEncounterTurn(play(started(list)), { type: "reshuffle_initiative" }, { rollD20: () => dice.shift() as number });
+    expect([types(moved.events), acting(moved.state)]).toEqual([["turn_ended", "surprise_cleared", "turn_started"], "b"]);
+    expect(find(moved.state, "a").surprised).toBe(false);
+    const last = play(started(list), next);
+    const again = [20, 10];
+    const stayed = reduceEncounterTurn(last, { type: "reshuffle_initiative" }, { rollD20: () => again.shift() as number });
+    expect([types(stayed.events), acting(stayed.state)]).toEqual([[], "b"]);
+  });
+
+  it("does not hand a second turn to anyone when initiative is re-rolled mid-round", () => {
+    const list = [combatant("a", { initiative: 20 }), combatant("b", { initiative: 15 }), combatant("c", { initiative: 5 })];
+    const midRound = play(started(list), next);
+    const dice = [20, 10, 5];
+    const s = reduceEncounterTurn(midRound, { type: "reshuffle_initiative" }, { rollD20: () => dice.shift() as number }).state;
+    expect([s.round, acting(s)]).toEqual([1, "c"]);
+    const all = play(started(list), next, next);
+    const stays = [20, 10, 5];
+    const t = reduceEncounterTurn(all, { type: "reshuffle_initiative" }, { rollD20: () => stays.shift() as number }).state;
+    expect([t.round, acting(t)]).toEqual([1, "c"]);
+  });
+});
+
+describe("canStepBack", () => {
+  const trio = () => [combatant("a", { initiative: 18 }), combatant("b", { initiative: 12 }), combatant("c", { initiative: 5 })];
+
+  // Bug: Previous turn looked live on the very first turn and did nothing when pressed.
+  it("is false on the first turn of the fight and true once a turn has passed or a round has", () => {
+    expect(canStepBack(stateOf(trio(), { round: 1, activeIndex: 0 }))).toBe(false);
+    expect(canStepBack(stateOf(trio(), { round: 1, activeIndex: 1 }))).toBe(true);
+    expect(canStepBack(stateOf(trio(), { round: 2, activeIndex: 0 }))).toBe(true);
+  });
+
+  // Bug: testing `activeIndex === 0` disabled Previous for a late roller who tops the order but acts after others.
+  it("is true for a late roller at the top of the order after others have acted", () => {
+    const late = [combatant("late", { initiative: 20 }), combatant("a", { initiative: 18, acted_round: 1 }), combatant("b", { initiative: 12 })];
+    expect(canStepBack(stateOf(late, { round: 1, activeIndex: 0 }))).toBe(true);
+  });
+
+  it("agrees with the reducer: stepping back changes the state exactly when it says it can", () => {
+    for (const state of [stateOf(trio()), stateOf(trio(), { activeIndex: 2 }), stateOf(trio(), { round: 4 })]) {
+      const moved = reduceEncounterTurn(state, { type: "prev_turn" }).state !== state;
+      expect(canStepBack(state)).toBe(moved);
+    }
   });
 });

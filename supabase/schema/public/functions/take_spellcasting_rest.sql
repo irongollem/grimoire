@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: take_spellcasting_rest(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- Name: take_spellcasting_rest(uuid, text, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb DEFAULT '{}'::jsonb, p_only_if_called boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -26,6 +26,10 @@ begin
     or exists (select 1 from public.campaign_members cm
       where cm.user_id = (select auth.uid()) and cm.party_member_id = v_member.id)), false)
   then raise exception 'Access denied'; end if;
+
+  -- Read under the row lock above, so of two people answering one call the second is refused.
+  if p_only_if_called and v_member.rest_called is distinct from p_rest
+  then raise exception 'That rest was already taken or cancelled'; end if;
 
   -- A long rest gives every slot back and ends the ones that were made; a short rest gives Pact Magic's back.
   if p_rest = 'long' then
@@ -111,7 +115,9 @@ begin
     -- A long rest is a sleep, and concentration ends with it (and what it holds on others, by the trigger of #1394).
     concentration = case when p_rest = 'long' then null else concentration end,
     -- What a spell or the DM put on the character and a rest of this length outlasts.
-    active_effects = private.effects_without(active_effects, case when p_rest = 'short' then array['short_rest'] else array['short_rest', 'long_rest'] end)
+    active_effects = private.effects_without(active_effects, case when p_rest = 'short' then array['short_rest'] else array['short_rest', 'long_rest'] end),
+    -- A rest the DM called is taken by this one: a long rest answers either call, a short rest only a short one (#1437).
+    rest_called = case when p_rest = 'long' or rest_called = 'short' then null else rest_called end
   where id = p_party_member_id;
 
   update public.character_spells set uses_remaining = uses_per_day
@@ -135,8 +141,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb, p_only_if_called boolean); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) TO authenticated;
-GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb, p_only_if_called boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb, p_only_if_called boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb, p_only_if_called boolean) TO service_role;

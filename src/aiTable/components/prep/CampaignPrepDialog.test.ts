@@ -3,6 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import CampaignPrepDialog, { type PrepProposal, type PrepTransport } from "./CampaignPrepDialog.vue";
 
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 const QUICKSAND: PrepProposal = { kind: "hazard", name: "Quicksand", why: "The marsh crossing.", description: "A sucking bog.", save: "STR", dc: 12 };
@@ -75,5 +78,20 @@ describe("CampaignPrepDialog", () => {
     await flushPromises();
     expect(find("prep-skipped")!.textContent).toContain("Your plan's limit is reached.");
     expect(find("prep-made")!.textContent).toContain("Nothing was made");
+  });
+
+  // Bug caught: the campaign read (and charged) after the DM chose "Not now" on the AI-use notice, or an error shown for a choice.
+  it("reads nothing and shows no problem when the AI-use notice is declined", async () => {
+    notice.answer = false;
+    try {
+      const transport = vi.fn<PrepTransport>(async () => json(200, { proposals: [KEY], credits: 1 }));
+      mountPrep(transport);
+      find("prep-read")!.click();
+      await flushPromises();
+      expect(transport).not.toHaveBeenCalled();
+      expect(find("prep-problem")).toBeNull();
+    } finally {
+      notice.answer = true;
+    }
   });
 });

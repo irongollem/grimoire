@@ -4,10 +4,13 @@ import type { EncounterState, PendingEvent } from "@/types/encounter.types";
 const net = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: net.invoke } } }));
 
-import { confirmedFromAnswer, FightRequestError, isRetryable, observedFromRow, postFightBatch, retryDelayMs, sendAlone } from "./fightWire";
+import { confirmedFromAnswer, failureLine, FightRequestError, isRetryable, observedFromRow, postFightBatch, retryDelayMs, sendAlone } from "./fightWire";
 
 const refusal = (status: number, error: string) => ({ data: null, error: { message: "non-2xx", context: new Response(JSON.stringify({ error }), { status }) } });
-const offline = () => ({ data: null, error: { message: "Failed to send a request", context: new TypeError("fetch failed") } });
+const offline = () => ({ data: null, error: { message: "Failed to send a request to the Edge Function", context: new TypeError("fetch failed") } });
+/** A reply the function did not write as `{ error }`: its plain-text 401/405, or a gateway's page. */
+const bare = (status: number, body: string) => ({ data: null, error: { message: "Edge Function returned a non-2xx status code", context: new Response(body, { status }) } });
+const failure = () => postFightBatch("e", "b", [{ type: "abandon" }]).catch((e: unknown) => e);
 // The server's answer always lists the writes after its save that failed; none here.
 const ok = { data: { applied: true, version: 2, effectFailures: [] as string[] }, error: null };
 const okBut = (...failures: string[]) => ({ data: { applied: true, version: 2, effectFailures: failures }, error: null });
@@ -27,6 +30,43 @@ describe("postFightBatch", () => {
   it("fails if a request that got no answer is taken for a refusal", async () => {
     net.invoke.mockResolvedValue(offline());
     await expect(postFightBatch("e", "b", [{ type: "abandon" }])).rejects.toMatchObject({ status: null });
+  });
+
+  it("fails if a reply with no JSON error reads 'Edge Function returned a non-2xx status code'", async () => {
+    net.invoke.mockResolvedValueOnce(bare(401, "Unauthorized"));
+    expect(await failure()).toMatchObject({ status: 401, message: "You are signed out. Sign in again." });
+    net.invoke.mockResolvedValueOnce(bare(502, "<html>Bad Gateway</html>"));
+    expect(await failure()).toMatchObject({ status: 502, message: "The server had a problem. Try again in a moment." });
+    net.invoke.mockResolvedValueOnce(bare(405, "Method not allowed"));
+    expect(await failure()).toMatchObject({ status: 405, message: "The server refused this (code 405)." });
+  });
+
+  it("fails if no answer reads 'Failed to send a request to the Edge Function'", async () => {
+    net.invoke.mockResolvedValue(offline());
+    expect(await failure()).toMatchObject({ message: "The server could not be reached. Check your connection." });
+  });
+
+  it("fails if a 500's 'Internal error' reaches the DM", async () => {
+    net.invoke.mockResolvedValue(refusal(500, "Internal error"));
+    expect(await failure()).toMatchObject({ status: 500, message: "The server had a problem. Try again in a moment." });
+  });
+
+  it("fails if the server's own refusal is replaced (the 409 'kept changing' retry depends on it)", async () => {
+    const words = "The fight kept changing under this command; try again.";
+    net.invoke.mockResolvedValue(refusal(409, words));
+    const error = await failure();
+    expect(error).toMatchObject({ status: 409, message: words });
+    expect(isRetryable(error)).toBe(true);
+  });
+});
+
+describe("failureLine", () => {
+  it("fails if the line loses what did not happen or why", () => {
+    expect(failureLine("The fight did not start.", new FightRequestError("This fight has ended.", 409))).toBe("The fight did not start. This fight has ended.");
+  });
+
+  it("fails if a thrown value with nothing to read leaves the line without a next step", () => {
+    expect(failureLine("The fight did not start.", undefined)).toBe("The fight did not start. Try again in a moment.");
   });
 });
 
@@ -78,7 +118,7 @@ describe("sendAlone", () => {
 
   it("does not send a fight command again for a failed write: only closing a fight is done again by its replay", async () => {
     net.invoke.mockResolvedValue(okBut("roll: down"));
-    await sendAlone("e", { type: "go_private" });
+    await sendAlone("e", { type: "start", sessionId: null, surprised: [] });
     expect(net.invoke).toHaveBeenCalledTimes(1);
   });
 

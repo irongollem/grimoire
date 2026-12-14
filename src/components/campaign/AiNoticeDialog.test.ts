@@ -21,7 +21,7 @@ const stubs = {
   RouterLink: { template: "<a><slot /></a>" },
 };
 
-function render(mode: "notice" | "choose") {
+function render(mode: "notice" | "first-use" | "choose") {
   return mount(AiNoticeDialog, {
     props: { modelValue: true, kind: "ai_use", mode },
     global: { stubs },
@@ -68,6 +68,29 @@ describe("AiNoticeDialog plain notice", () => {
     await flushPromises();
     expect(acknowledge).not.toHaveBeenCalled();
     expect(wrapper.emitted("cancel")).toHaveLength(1);
+  });
+});
+
+describe("AiNoticeDialog before the first AI request (#1437 l5)", () => {
+  // The toggle's copy told a DM whose campaign already used AI that it was "about to start using AI".
+  it("speaks to a campaign that already uses AI, not one about to turn it on", () => {
+    const text = render("first-use").text();
+    expect(text).toContain("AI is switched on for this campaign");
+    expect(text).not.toContain("about to start using AI");
+  });
+
+  it("Continue records the notice and lets the request go ahead; Not now records nothing", async () => {
+    const yes = render("first-use");
+    await button(yes, "Continue").trigger("click");
+    await flushPromises();
+    expect(acknowledge).toHaveBeenCalledWith("ai_use", AI_USE_NOTICE_VERSION);
+    expect(yes.emitted("confirm")).toHaveLength(1);
+
+    acknowledge.mockClear();
+    const no = render("first-use");
+    await button(no, "Not now").trigger("click");
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(no.emitted("cancel")).toHaveLength(1);
   });
 });
 

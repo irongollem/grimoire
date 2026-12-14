@@ -41,10 +41,13 @@ const ENDS_TEXT: Record<ActiveEffectEnds, string> = {
   short_rest: "Until a rest",
   long_rest: "Until a long rest",
   dismissed: "Until ended",
+  next_roll: "Until their next d20 roll",
 };
 
 /** When it ends, in the words of a tooltip. */
-export function endsText(ends: ActiveEffectEnds): string {
+export function endsText(ends: ActiveEffectEnds, source?: ActiveEffect["source"]): string {
+  // A DM's ruling has no clock and is not the player's to end: it stays until the DM takes it back.
+  if (source === "dm" && ends === "dismissed") return "Until the DM removes it";
   return ENDS_TEXT[ends];
 }
 

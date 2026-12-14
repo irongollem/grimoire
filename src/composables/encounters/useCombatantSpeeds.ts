@@ -6,6 +6,7 @@ import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { combatantSpeeds } from "@/rules/fight/combatantSpeeds";
 import type { CreatureSpeeds } from "@/rules/fight/creatureSpeed";
+import type { Companion } from "@/types/companion.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
@@ -21,6 +22,7 @@ export function useCombatantSpeeds(sources: {
   /** The stat blocks on the board, a Wild Shape form's included; a screen with none loaded (a player's phone) passes none, and a shaped character's speed is then unknown. */
   monsters: () => readonly Monster[];
   npcs: () => readonly NpcListRow[];
+  companions?: () => readonly Companion[];
 }) {
   const grants = useCampaignGrants();
   const { wornGearFor, isReady: gearReady } = useWornGear();
@@ -36,7 +38,7 @@ export function useCombatantSpeeds(sources: {
       member === undefined || !grants.ready.value
         ? {}
         : memberD20Extras(member, granted, wornForm(c, sources.monsters()), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenFor(member, granted === undefined ? [] : engineFeaturesOf(granted)) });
-    return combatantSpeeds(c, { monsters: sources.monsters(), npcs: sources.npcs(), members: all }, { extras, ruleset: ruleset.value });
+    return combatantSpeeds(c, { monsters: sources.monsters(), npcs: sources.npcs(), members: all, companions: sources.companions?.() }, { extras, ruleset: ruleset.value });
   }
 
   /** The walking speed in feet, or null: what a move budget and the Dash colouring are measured against. */

@@ -70,6 +70,8 @@
     <!-- Shown above the grid in both modes: not part of the arrangeable
          board, and customizing it is not a reason to hide it. -->
     <CampaignLensNotice class="mb-4" />
+    <!-- Rests and experience while the table is playing: a fixed block, not a widget a DM can arrange away (#1437). -->
+    <PartyBar v-if="view === 'session'" class="mb-4" />
     <!-- The demo campaign's storefront teaser (#912) -- same reasoning as the
          two notices above: not part of the arrangeable board, shown in both
          modes, and self-hiding (no demo campaign, or no storefront URL yet). -->
@@ -177,7 +179,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch, defineAsyncComponent } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { VueDraggable } from "vue-draggable-plus";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -186,7 +188,6 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import DashboardCustomizeFrame from "@/components/dashboard/DashboardCustomizeFrame.vue";
-import DashboardShelf from "@/components/dashboard/DashboardShelf.vue";
 import DashboardWidgetSettingsModal from "@/components/dashboard/DashboardWidgetSettingsModal.vue";
 import CampaignLensNotice from "@/components/campaign/CampaignLensNotice.vue";
 import DemoTeaserBanner from "@/components/dashboard/DemoTeaserBanner.vue";
@@ -215,6 +216,10 @@ import {
   type WidgetWidth,
 } from "@/lib/dashboard/widgetCatalog";
 import { DEFAULT_LAYOUTS, type DashboardLayoutEntry } from "@/lib/dashboard/defaultLayouts";
+
+// Both wait for their moment: the shelf for Customize, the party bar for the session surface.
+const DashboardShelf = defineAsyncComponent(() => import("@/components/dashboard/DashboardShelf.vue"));
+const PartyBar = defineAsyncComponent(() => import("@/components/party/PartyBar.vue"));
 
 const WIDTH_CLASSES: Record<WidgetWidth, string> = {
   cell: "",

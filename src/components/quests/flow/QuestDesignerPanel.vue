@@ -290,13 +290,13 @@ function goToEntity(entity: ResolvedEntity) {
 }
 
 async function onPropose() {
-  if (!canSpend(textCreditCost.value)) return;
+  if (!(await canSpend(textCreditCost.value))) return;
   await propose();
 }
 
 async function onSendAnswers() {
   if (!canSend.value) return;
-  if (!canSpend(textCreditCost.value)) return;
+  if (!(await canSpend(textCreditCost.value))) return;
   const newAnswers: QuestDesignAnswer[] = [];
   for (const question of questions.value) {
     const selection = selections.value[question.key];

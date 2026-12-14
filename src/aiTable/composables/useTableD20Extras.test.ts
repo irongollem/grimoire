@@ -50,6 +50,15 @@ describe("useTableD20Extras worn gear", () => {
   });
 });
 
+describe("useTableD20Extras rulings", () => {
+  // Bug caught: a DM's ruling for the next roll left out of the table's d20, so the card never offers it and the attack never knows to claim it.
+  it("carries a DM's ruling for the next roll, sourced to its claim", () => {
+    const row = { rule_id: "r1", source: "dm", label: null, reason: null, value: null, once_for: "m", effects: [{ kind: "d20_mode", test: { roll: "attack" }, mode: "advantage" }] };
+    const rules = useTableD20Extras(() => ({ ...member, class_choices: {}, rule_effects: [row] }) as never).value?.rules;
+    expect(rules?.map((r) => r.source.once)).toEqual([{ member: "m", effect: "r1" }]);
+  });
+});
+
 describe("useTableD20Extras scores", () => {
   // Bug caught: the solo table's d20 read the stored Constitution, so an attuned Amulet of Health changed nothing it rolled.
   it("carries the scores worn gear sets, not the stored ones", () => {

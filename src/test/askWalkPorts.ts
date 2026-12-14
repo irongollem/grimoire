@@ -13,7 +13,7 @@ export interface FakeWalk {
   ports: AskWalkPorts;
   /** Change what the canon holds; the next read of `stops` sees it. */
   set: (over: Partial<Pick<WalkInput, "entries" | "skipped" | "notedIds" | "speciesCount">>) => void;
-  state: { loaded: boolean; busy: boolean; total: number | null; blocked: string | null };
+  state: { loaded: boolean; busy: boolean; total: number | null; blocked: string | null; notice: boolean };
   skip: ReturnType<typeof vi.fn>;
   write: ReturnType<typeof vi.fn>;
   draft: ReturnType<typeof vi.fn>;
@@ -23,7 +23,7 @@ export interface FakeWalk {
 export function fakeWalkPorts({ withPitch = false, party = [] }: { withPitch?: boolean; party?: WalkMember[] } = {}): FakeWalk {
   let input: WalkInput = { entries: withPitch ? [PITCH] : [], clues: [], arcCount: 0, peopleCount: 0, speciesCount: 0, habitatCount: 0, party, notedIds: new Set(), skipped: new Set() };
   // Reactive, as the real canon queries are: a walk that waits for the load wakes when it flips.
-  const state = reactive({ loaded: true, busy: false, total: 4 as number | null, blocked: null as string | null });
+  const state = reactive({ loaded: true, busy: false, total: 4 as number | null, blocked: null as string | null, notice: true });
   const stops = (): WalkStop[] => walkStops(walkSteps(input), input.party, input.notedIds);
   const skip = vi.fn(async () => {});
   const write = vi.fn(async () => {});
@@ -38,6 +38,7 @@ export function fakeWalkPorts({ withPitch = false, party = [] }: { withPitch?: b
     price: () => state.total,
     blockedBy: () => state.blocked,
     busy: () => state.busy,
+    ensureAiNotice: async () => state.notice,
     draft,
   };
   return { ports, set: (over) => { input = { ...input, ...over }; }, state, skip, write, draft };

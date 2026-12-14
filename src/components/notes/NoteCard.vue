@@ -38,7 +38,7 @@
       <!-- Session and audience, on one row. -->
       <div class="flex items-center gap-2">
         <span v-if="session" class="text-caption text-muted-foreground italic">
-          {{ sessionShortLabel(session) }}
+          {{ sessionTag(session) }}
         </span>
         <div class="relative z-10 shrink-0 -my-1 ml-auto" @click.prevent.stop>
           <AudienceValueRevealControl
@@ -78,7 +78,7 @@ import { IconDrag, IconLock, IconPin } from "@/lib/icons";
 import { timeAgo, extractTiptapText } from "@/lib/utils";
 import type { Note } from "@/types/notes.types";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
-import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
+import { sessionTag } from "@/lib/sessions/sessionLabel";
 
 const { note, locked = false, showHandle = false } = defineProps<{
   note: Note;

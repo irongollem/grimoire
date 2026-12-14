@@ -214,8 +214,10 @@ describe("executeImport what lasts on a character (#911 wave 10)", () => {
   // Bug caught: a backup restoring `active_effects` whose `by_member` ids name the old table's characters, which no character of the new campaign has.
   it("restores a character with nothing on it", async () => {
     const lasting = [{ id: "e1", label: "Longstrider", spell_id: "srd_srd_longstrider", by_member: "pm-9", ends: "short_rest", effects: [] }];
-    await executeImport(backupWith({ party_members: [{ ...member, active_effects: lasting }] }), "Restored");
+    await executeImport(backupWith({ party_members: [{ ...member, active_effects: lasting, rest_called: "short" }] }), "Restored");
     expect(inserted.find((i) => i.table === "party_members")!.rows[0]).not.toHaveProperty("active_effects");
+    // Bug caught: a restored hero still asked to take a rest called at the old table.
+    expect(inserted.find((i) => i.table === "party_members")!.rows[0]).not.toHaveProperty("rest_called");
   });
 
   // Bug caught: a backup written before the column existed failing the restore.
@@ -539,23 +541,49 @@ describe("executeImport session log", () => {
     fake.reset();
   });
 
-  it("restores the log before the notes and proposals that point into it", async () => {
+  it("restores the log before the notes and answers that point into it", async () => {
     const backup = backupWith({
       campaign_sessions: [{ id: "s-1", campaign_id: "old-camp", user_id: "x", number: 3, started_at: null, ended_at: null }],
       notes: [{ id: "note-1", category: "session", session_id: "s-1" }],
-      session_proposals: [{ id: "sp-1", session_id: "s-1" }],
+      session_availability: [{ id: "sa-1", session_id: "s-1", available: true }],
     });
     await executeImport(backup, "Restored");
     const tables = inserted.map((i) => i.table);
     expect(tables.indexOf("campaign_sessions")).toBeLessThan(tables.indexOf("notes"));
-    expect(tables.indexOf("campaign_sessions")).toBeLessThan(tables.indexOf("session_proposals"));
+    expect(tables.indexOf("campaign_sessions")).toBeLessThan(tables.indexOf("session_availability"));
 
     const session = inserted.find((i) => i.table === "campaign_sessions")!.rows[0];
     const note = inserted.find((i) => i.table === "notes")!.rows[0];
-    const proposal = inserted.find((i) => i.table === "session_proposals")!.rows[0];
+    const answer = inserted.find((i) => i.table === "session_availability")!.rows[0];
     expect(session.id).not.toBe("s-1");
     expect(note.session_id).toBe(session.id);
-    expect(proposal.session_id).toBe(session.id);
+    expect(answer.session_id).toBe(session.id);
+  });
+
+  // Bug caught (#1437): the restored session left without its recap, or pointing at the old campaign's note id.
+  it("points the restored session at the restored copy of its recap", async () => {
+    const backup = backupWith({
+      campaign_sessions: [{ id: "s-1", campaign_id: "old-camp", user_id: "x", number: 3, started_at: null, ended_at: null, recap_note_id: "note-1" }],
+      notes: [{ id: "note-1", session_id: "s-1" }],
+    });
+    await executeImport(backup, "Restored");
+    const note = inserted.find((i) => i.table === "notes")!.rows[0];
+    expect(note.id).not.toBe("note-1");
+    expect(fake.rows("campaign_sessions")[0].recap_note_id).toBe(note.id);
+  });
+
+  it("restores an older file's plans as sessions and never writes session_proposals", async () => {
+    // Fails if the restore still inserts into the dropped table, or an old file's future plan never becomes a planned session.
+    const future = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const backup = backupWith({
+      session_proposals: [{ id: "sp-1", status: "confirmed", title: "The Heist", proposed_date: future, session_id: null }],
+      session_availability: [{ id: "sa-1", session_proposal_id: "sp-1", available: true }],
+    });
+    await executeImport(backup, "Restored");
+    expect(inserted.map((i) => i.table)).not.toContain("session_proposals");
+    const planned = inserted.find((i) => i.table === "campaign_sessions")!.rows[0];
+    expect(planned).toMatchObject({ title: "The Heist", scheduled_on: future, schedule_status: "confirmed" });
+    expect(inserted.find((i) => i.table === "session_availability")!.rows[0].session_id).toBe(planned.id);
   });
 
   it("remaps a discovered monster's session onto the restored log", async () => {

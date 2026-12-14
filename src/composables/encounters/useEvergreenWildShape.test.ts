@@ -8,7 +8,10 @@ const mocks = vi.hoisted(() => ({
   updatePartyMember: vi.fn(),
   toastInfo: vi.fn(),
   used: 4,
+  testRun: false,
 }));
+
+vi.mock("@/composables/encounters/useTestRun", () => ({ useTestRun: () => ({ active: () => mocks.testRun }) }));
 
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => mocks.store }));
 vi.mock("@/composables/party/useParty", () => ({
@@ -57,6 +60,7 @@ describe("useEvergreenWildShape", () => {
     mocks.updatePartyMember.mockReset().mockResolvedValue(undefined);
     mocks.toastInfo.mockReset();
     mocks.used = 4;
+    mocks.testRun = false;
   });
 
   it("gives a spent druid one use back when their initiative is rolled", async () => {
@@ -130,6 +134,18 @@ describe("useEvergreenWildShape", () => {
     mocks.store.combatants[0].initiative = 12;
     await nextTick();
     expect(mocks.updatePartyMember).toHaveBeenCalledTimes(2);
+  });
+
+  // Bug caught (#1437): a rehearsal telling the DM a use came back when nothing was written.
+  it("gives nothing back, and says nothing, in a test run", async () => {
+    mocks.testRun = true;
+    mocks.store = reactive({ combatants: [druid(null)] });
+    mount();
+    mocks.store.combatants[0].initiative = 17;
+    await nextTick();
+    await Promise.resolve();
+    expect(mocks.updatePartyMember).not.toHaveBeenCalled();
+    expect(mocks.toastInfo).not.toHaveBeenCalled();
   });
 
   it("announces the regained use", async () => {

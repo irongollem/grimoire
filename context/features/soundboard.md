@@ -307,7 +307,7 @@ Second rule: a **release only takes effect from whoever currently owns the slot*
 
 Combat does not import the soundboard. The encounter runner has no idea which playlists exist or whether themed audio is even switched on, and giving it that knowledge would mean every future producer, locations, sessions, the calendar, grew the same dependency. Producers say what happened; the soundboard decides whether it means anything.
 
-The encounter trigger fires on **Start Combat**, not Go Live: Go Live is about the player portal, and most tables running this are in one room.
+The encounter trigger fires on **Start fight**, shared or a test run: sharing is about the player portal, and most tables running this are in one room.
 
 ## Keyboard
 
@@ -325,7 +325,7 @@ Since #746, `AddSoundDialog`, `BoardSettingsDialog` and `PlaylistEditorDialog` n
 
 **The deck's keys** (`useDeckHotkeys`, global layer, mounted once by `SoundDeck`): `1`-`8` fire the **row in view**, one pad per lane, and the pads of that row show their numbers, because a shortcut nobody can see is a shortcut nobody uses. The row in view is the deck's, one for every surface (3 Nov 2026, the maintainer's call): a screen reports it with the `showRow` action and the snapshot hands it back as `keyRow`, kept on the page and back to 0 on another page. The Row bar shows it and steps it; at Deck and Full size scrolling makes it the top row showing, at least half below the lane headers (`lib/audio/deck/rowInView.ts`), and opening there (a peek included) scrolls to it, so a peek from the Row bar's edge opens on the row the bar was showing. The dock body ignores the scroll its own scrollTop write fires: at the bottom of a page the row cannot reach the top, and taking the top row then would move the keys off the row being played. Hold `L S F O V E` to borrow a tool, tap to lock; `P` Play; `H` Hush; `X` stop everything; `Shift+F` fade all; `D` cycles the dock size (not on `/soundboard`). The full list and the reason there is no global Space are under **The deck protocol**. The old `/soundboard` bindings (`1`-`9` over rendered cards, arrows for track and volume, `m` mute) went with `useSoundboardHotkeys`.
 
-**Anywhere** (`GlobalHotkeys.vue`, mounted in `DefaultLayout`): `mod+shift+K` opens `SoundPalette`. Not plain `mod+K`, `GlobalSearch` owns that for entity navigation. The palette ranks via `src/lib/audio/soundSearch.ts` (exact → prefix → word-prefix → substring, over name → tags → artist), deliberately not fuzzy: the DM has to be able to predict the top hit from the letters they typed. Playlists rank above loose sounds. Enter on a playing `effects` sound **re-fires from the top** rather than pausing; everything else toggles. The palette stays open after firing.
+**Anywhere** (`GlobalHotkeys.vue`, mounted in `DefaultLayout`): `mod+shift+K` opens `SoundPalette`. Not plain `mod+K`, Look up owns that. The palette ranks via `src/lib/audio/soundSearch.ts` (exact → prefix → word-prefix → substring, over name → tags → artist), deliberately not fuzzy: the DM has to be able to predict the top hit from the letters they typed. Playlists rank above loose sounds. Enter on a playing `effects` sound **re-fires from the top** rather than pausing; everything else toggles. The palette stays open after firing.
 
 `?` opens `HotkeyCheatSheet`, which renders `useActiveHotkeys()` directly: it lists what is actually bound rather than a hand-maintained list that goes stale the first time someone forgets to update it.
 
@@ -503,7 +503,7 @@ Encounters and locations are wired (see **Themed audio** above). Still open:
 ### Not phased
 
 - **`useReplacePlaylistTracks` deletes and re-inserts the whole track list on every save** rather than diffing.
-- **Other shortcuts have not migrated to the registry.** `GlobalSearch` and the soundboard dialogs have; `ImageLightbox`, `RollModePicker` and the cartographer editor still open their own `document` listeners, so the registry cannot see those combos and the cheat sheet cannot list them.
+- **Other shortcuts have not migrated to the registry.** Look up and the soundboard dialogs have; `ImageLightbox`, `RollModePicker` and the cartographer editor still open their own `document` listeners, so the registry cannot see those combos and the cheat sheet cannot list them.
 
 ### The deck
 

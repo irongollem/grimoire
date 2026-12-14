@@ -10,10 +10,21 @@ import type { Router } from "vue-router";
  */
 export const NAVIGATION_PENDING_DELAY_MS = 100;
 
+declare module "vue-router" {
+  interface RouteMeta {
+    /** The page is a list of rows, so its placeholder must not promise a card gallery. */
+    skeleton?: "rows";
+  }
+}
+
 const pending = ref(false);
+const skeleton = ref<"cards" | "rows">("cards");
 
 /** True while a navigation to a different page has waited past the delay. */
 export const navigationPending = readonly(pending);
+
+/** The shape the destination asked for (`meta.skeleton`); "cards" when it asked for none. */
+export const pendingSkeleton = readonly(skeleton);
 
 /**
  * Arms `navigationPending` for navigations that swap the top-level page.
@@ -37,10 +48,12 @@ export function installNavigationPending(router: Router): () => void {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     pending.value = false;
+    skeleton.value = "cards";
   }
 
   const removeBefore = router.beforeEach((to, from) => {
     clear();
+    skeleton.value = to.meta.skeleton ?? "cards";
     const swapsPage =
       from.matched.length > 0 &&
       to.matched[0] !== from.matched[0] &&

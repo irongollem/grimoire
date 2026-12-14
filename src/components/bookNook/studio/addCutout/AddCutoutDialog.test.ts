@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   parts: null as unknown,
-  requireCredits: vi.fn(() => true),
+  requireCredits: vi.fn(async () => true),
   addFromStock: vi.fn(async () => true),
   addFromBlob: vi.fn(async () => true),
   paint: vi.fn(async () => new Blob(["p"])),
@@ -47,7 +47,7 @@ const button = (label: string) => [...document.body.querySelectorAll("button")].
 
 beforeEach(() => {
   document.body.innerHTML = "";
-  h.requireCredits.mockReset().mockReturnValue(true);
+  h.requireCredits.mockReset().mockResolvedValue(true);
   h.addFromStock.mockClear();
   h.addFromBlob.mockClear();
   h.parts = query([]);
@@ -93,7 +93,7 @@ describe("AddCutoutDialog", () => {
 
   it("spends nothing when the credit gate says no", async () => {
     // Bug: Paint calls the model before the credit check and a DM with no credits is charged or errors server-side.
-    h.requireCredits.mockReturnValue(false);
+    h.requireCredits.mockResolvedValue(false);
     const w = mountIt();
     await w.vm.$nextTick();
     const ta = document.body.querySelector("textarea") as HTMLTextAreaElement;

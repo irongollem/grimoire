@@ -257,7 +257,7 @@ const { confirm } = useConfirm();
  * the eventual "Use as the base image" click.
  */
 async function onGenerateClick() {
-  if (!requireCredits(credits)) return;
+  if (!(await requireCredits(credits))) return;
   if (fixedTargetLabel) {
     const ok = await confirm(
       "The styled map replaces this site's base image. Your tile drawing is set aside, it stays in the Cartographer, so you can draw fixes on top and style again. Walls, doors and lights keep working at the table, unseen under the painting. Check that the grid still lines up; the AI can drift a little, and Line up the grid on the Base image tab fixes it.",

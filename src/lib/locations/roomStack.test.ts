@@ -281,7 +281,7 @@ describe("buildRoomStack", () => {
   it("lists a directly-placed encounter with a combatant-count subtitle and a run action", () => {
     const rows = buildRoomStack(baseInput({ encounters: [encounter({ location_id: "room-1", combatants: [combatant("c1"), combatant("c2")] })] }));
     expect(rows).toEqual([
-      { id: "encounter:encounter-1", kind: "encounter", label: "Ash-wights (×4)", subtitle: "2 combatants", action: "run", target: "/encounters/encounter-1/run" },
+      { id: "encounter:encounter-1", kind: "encounter", label: "Ash-wights (×4)", subtitle: "2 combatants", action: "run", target: "encounter-1" },
     ]);
   });
 
@@ -326,7 +326,7 @@ describe("buildRoomStack", () => {
         label: "Ash-wights (×4)",
         subtitle: "Trigger zone on the altar: prompt, never automatic",
         action: "run",
-        target: "/encounters/encounter-1/run",
+        target: "encounter-1",
       },
     ]);
   });

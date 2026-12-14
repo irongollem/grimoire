@@ -220,7 +220,6 @@ serve(withCors(async (req: Request) => {
           campaign_id: campaignId,
           title,
           content,
-          // A note with a play session is that session's note: `previously()` finds it by `session_id`.
           session_id: playSessionId,
           tags: [],
           audience: audience.audience,
@@ -230,7 +229,18 @@ serve(withCors(async (req: Request) => {
         .select("id")
         .single();
       if (error) throw error;
-      return data.id as string;
+      const noteId = data.id as string;
+      // It becomes the session's recap only when there is none: `previously()` reads the recap. The note is already
+      // written, so a failure here is logged and does not undo the leave.
+      if (playSessionId !== null) {
+        const claimed = await supabase
+          .from("campaign_sessions")
+          .update({ recap_note_id: noteId })
+          .eq("id", playSessionId)
+          .is("recap_note_id", null);
+        if (claimed.error) console.error("agent-leave: the note was not named the session's recap:", claimed.error.message);
+      }
+      return noteId;
     },
   };
 

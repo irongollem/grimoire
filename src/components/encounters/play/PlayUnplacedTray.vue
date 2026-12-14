@@ -1,5 +1,5 @@
 <template>
-  <section v-if="combatants.length > 0" class="border-t border-border p-2" aria-labelledby="play-unplaced-title">
+  <section v-if="combatants.length > 0" class="min-h-0 flex-1 overflow-y-auto p-2" aria-labelledby="play-unplaced-title">
     <h3 id="play-unplaced-title" class="px-1 pb-1 text-eyebrow uppercase text-muted-foreground">
       Not on the map yet
     </h3>
@@ -14,6 +14,7 @@
           :tooltip="`Drag ${c.name} onto the map, or click and then click a square`"
           draggable="true"
           @dragstart="onDragStart($event, c.instance_id)"
+          @dragend="emit('arm', null)"
           @click="emit('arm', armedId === c.instance_id ? null : c.instance_id)"
         >
           <span class="flex w-full items-center gap-2">
@@ -97,5 +98,7 @@ function onScatter(roomId: string, close: (refocus: boolean) => void) {
 
 function onDragStart(e: DragEvent, instanceId: string) {
   e.dataTransfer?.setData(PLAY_DRAG_TYPE, instanceId);
+  // The map cannot read the payload while the pointer is over it, so it learns who is in hand from the arm.
+  emit("arm", instanceId);
 }
 </script>

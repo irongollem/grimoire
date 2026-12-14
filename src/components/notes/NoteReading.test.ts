@@ -4,6 +4,9 @@ import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import type { ReadingTransport } from "@/composables/notes/useNoteReading";
 import NoteReading from "./NoteReading.vue";
 
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 const AT = "2026-11-19T10:00:00.000Z";
@@ -106,5 +109,23 @@ describe("NoteReading", () => {
     expect(transport).toHaveBeenCalledWith({ action: "listen", noteId: "n1" });
     expect(w.get('[data-testid="note-reading-audio"]').attributes("src")).toBe("blob:reading");
     created.mockRestore();
+  });
+
+  // Bug caught: the recording made (and charged) after the DM chose "Not now" on the AI-use notice; the price read
+  // before it is not an AI action and still goes out.
+  it("makes no reading when the AI-use notice is declined, though the cost was read", async () => {
+    notice.answer = true;
+    const transport = vi.fn<ReadingTransport>(async () => json(200, { chars: 5200, credits: 39, has: false }));
+    const w = mountReading(plain, true, transport);
+    await w.get('[data-testid="note-reading-ask"]').trigger("click");
+    await flushPromises();
+    notice.answer = false;
+    try {
+      await w.get('[data-testid="note-reading-make"]').trigger("click");
+      await flushPromises();
+      expect(transport.mock.calls.map((c) => c[0].action)).toEqual(["estimate"]);
+    } finally {
+      notice.answer = true;
+    }
   });
 });

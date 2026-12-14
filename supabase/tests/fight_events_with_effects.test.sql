@@ -2,7 +2,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('91180000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -17,6 +17,9 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
   ('91180000-0000-4000-8000-0000000000c1', '91180000-0000-4000-8000-000000000003', 'player', 'Otto', '91180000-0000-4000-8000-0000000000e3')
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 insert into public.encounters (id, user_id, campaign_id, name) values ('91180000-0000-4000-8000-0000000000a1', '91180000-0000-4000-8000-000000000001', '91180000-0000-4000-8000-0000000000c1', 'Cave');
+-- Players are in a fight only while a session is open (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('91180000-0000-4000-8000-0000000000c1', '91180000-0000-4000-8000-000000000001', now());
 insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_running, current_round, active_combatant_index, started_at, combatants_live, pending_events) values
   ('91180000-0000-4000-8000-0000000000f1', '91180000-0000-4000-8000-0000000000a1', '91180000-0000-4000-8000-0000000000c1', '91180000-0000-4000-8000-000000000001', true, 1, 0, now(),
    '[{"instance_id": "n", "type": "player", "name": "Nessa", "party_member_id": "91180000-0000-4000-8000-0000000000e2", "initiative": 12, "conditions": [],
@@ -60,6 +63,21 @@ select is((pg_temp.seen()).pending_events -> 0 -> 'results', '{}'::jsonb, 'none 
 select pg_temp.as_user(2);
 select throws_ok($$ select public.answer_event_save('91180000-0000-4000-8000-0000000000a1', 'p3', 'n', 15) $$, '22023', 'No save is asked of this character', 'a save the DM has not asked for yet is refused');
 select throws_ok($$ select public.answer_event_save('91180000-0000-4000-8000-0000000000a1', 'p1', 'n', null) $$, '22023', 'answer_event_save: a total is required', 'and a roll with no total');
+-- #1437: the fight keeps its place between sessions, but nothing is rolled into it.
+reset role;
+update public.campaign_sessions set ended_at = now() where campaign_id = '91180000-0000-4000-8000-0000000000c1';
+set local role authenticated;
+select throws_ok($$ select public.answer_event_save('91180000-0000-4000-8000-0000000000a1', 'p1', 'n', 13) $$, '22023', 'No save is asked of this character', 'outside a session no save is taken');
+reset role;
+update public.campaign_sessions set ended_at = null where campaign_id = '91180000-0000-4000-8000-0000000000c1';
+set local role authenticated;
+reset role;
+update public.encounter_state set current_round = 0 where encounter_id = '91180000-0000-4000-8000-0000000000a1';
+set local role authenticated;
+select throws_ok($$ select public.answer_event_save('91180000-0000-4000-8000-0000000000a1', 'p1', 'n', 13) $$, '22023', 'No save is asked of this character', 'a fight that has not begun takes no save');
+reset role;
+update public.encounter_state set current_round = 1 where encounter_id = '91180000-0000-4000-8000-0000000000a1';
+set local role authenticated;
 select lives_ok($$ select public.answer_event_save('91180000-0000-4000-8000-0000000000a1', 'p1', 'n', 13) $$, 'the player rolls');
 -- Bug caught: meeting the DC judged a failure.
 select is((pg_temp.seen()).pending_events -> 0 -> 'results' -> 'n', '{"total": 13, "passed": true}'::jsonb, 'meeting the DC passes');

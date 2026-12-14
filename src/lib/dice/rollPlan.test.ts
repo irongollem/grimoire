@@ -19,6 +19,15 @@ describe("planRoll", () => {
     expect(planRoll(rules, basis({ modes: ["down"] }), [brave], [])).toMatchObject({ mode: "down", modifier: 3 });
   });
 
+  it("hands over every source undecided, so a roll can be rescored from them", () => {
+    expect(planRoll(rules, basis({ modes: ["down"] }), [brave], ["brave"]).modes).toEqual(["down", "up"]);
+  });
+
+  // Bug caught: a player's "Normal" pick kept as a source, so a corrected card's sources read "normal" beside the real ones.
+  it("keeps only the sources that pull a way, never a Normal pick", () => {
+    expect(planRoll(rules, basis({ modes: ["down", NORMAL_ROLL] }), [], []).modes).toEqual(["down"]);
+  });
+
   it("decides over every source at once: a ticked advantage against one disadvantage and one advantage is still a straight roll", () => {
     // A pairwise fold ((down + up) -> normal, then + up) would end on "up".
     expect(planRoll(rules, basis({ modes: ["down", "up"] }), [brave], ["brave"]).mode).toBe(NORMAL_ROLL);
@@ -30,7 +39,7 @@ describe("planRoll", () => {
       { id: "b", label: "B", floor: 12 },
     ];
     const plan = planRoll(rules, basis(), offers, ["a", "b"]);
-    expect(plan).toEqual({ mode: "up", modifier: 5, bonus: [{ sides: 4, sign: 1 }], floor: 12, unreadable: [] });
+    expect(plan).toEqual({ mode: "up", modes: ["up"], modifier: 5, bonus: [{ sides: 4, sign: 1 }], floor: 12, unreadable: [] });
   });
 
   it("puts an offer die's flat part into the modifier and reports a term it cannot use", () => {

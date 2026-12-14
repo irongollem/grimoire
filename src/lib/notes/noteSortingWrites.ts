@@ -3,6 +3,7 @@ import { createCanonPassage } from "@/lib/canon/canonPassageWrites";
 import { queueCanonEmbedding } from "@/lib/canon/queueCanonEmbedding";
 import { fetchBackstoryOpening, saveBackstoryOpening } from "@/lib/party/backstoryOpening";
 import { appendTiptapDoc } from "@/lib/notes/appendTiptap";
+import { claimRecapNote } from "@/lib/sessions/recapNote";
 import type { NoteWas } from "@/lib/notes/noteSorting";
 import type { EntityNote } from "@/types/faction.types";
 import type { Note } from "@/types/notes.types";
@@ -80,11 +81,12 @@ export async function writeLoreEntry(
   queueCanonEmbedding(entryId);
 }
 
-/** Sets the note's session, which makes it that session's chronicle entry. */
+/** Sets the session the note was written during, and makes it that session's recap when it has none. */
 export async function linkNoteToSession(noteId: string, sessionId: string): Promise<void> {
   const { data, error } = await supabase.from("notes").update({ session_id: sessionId }).eq("id", noteId).select("id");
   if (error) throw error;
   if (data.length === 0) throw new Error("The note could not be linked: it is gone, or you may not change it.");
+  await claimRecapNote(sessionId, noteId);
 }
 
 /** Appends a note's text to a character's private backstory opening, read fresh so an edit made meanwhile is not overwritten. */

@@ -111,8 +111,9 @@ export const DEFAULT_LAYOUTS: Record<DashboardSurface, DashboardLayout> = {
   session: {
     widgets: [
       entry("live-encounter", "full"),
+      // Full width, so a running fight leaves no hole before the party. Nothing is drawn while no fight runs.
+      entry("initiative-mini", "full"),
       entry("party", "full"),
-      entry("level-up", "wide"),
       entry("quests", "cell"),
       entry("session", "cell"),
       entry("unidentified", "cell"),

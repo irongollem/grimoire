@@ -1,95 +1,87 @@
 <template>
-  <div class="rounded-lg border border-border bg-card overflow-hidden">
-    <div class="px-3 py-2 border-b border-border bg-muted/20">
-      <span class="text-label-lg font-semibold text-muted-foreground">
-        Traps &amp; Hazards
-        <span v-if="linkedGroups.length" class="font-fell font-normal">({{ trapIds.length }})</span>
+  <div class="flex flex-col gap-1">
+    <!-- Empty state -->
+    <p
+      v-if="!linkedGroups.length"
+      class="text-caption text-muted-foreground italic px-2 py-1"
+    >
+      No traps linked. Add hazards to include them in the difficulty calculation.
+    </p>
+
+    <!-- Linked traps (grouped with qty) -->
+    <div
+      v-for="{ trap, qty } in linkedGroups"
+      :key="trap.id"
+      class="flex items-center gap-2 group rounded px-2 py-1.5 hover:bg-muted/40 transition-colors"
+    >
+      <IconTrap class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+      <AppButton
+        variant="ghost"
+        tone="primary"
+        size="inline-body"
+        class="flex-1 justify-start text-left text-foreground truncate"
+        :label="trap.name"
+        @click="previewTrap = trap"
+      />
+      <span v-if="trap.cr" class="text-label text-muted-foreground shrink-0">
+        CR {{ trap.cr }} · {{ crToXp(trap.cr) * qty }} XP
       </span>
-    </div>
-    <div class="p-2 flex flex-col gap-1">
-      <!-- Empty state -->
-      <p
-        v-if="!linkedGroups.length"
-        class="text-caption text-muted-foreground italic px-2 py-1"
-      >
-        No traps linked. Add hazards to include them in the difficulty calculation.
-      </p>
 
-      <!-- Linked traps (grouped with qty) -->
-      <div
-        v-for="{ trap, qty } in linkedGroups"
-        :key="trap.id"
-        class="flex items-center gap-2 group rounded px-2 py-1.5 hover:bg-muted/40 transition-colors"
-      >
-        <IconTrap class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+      <!-- Qty controls -->
+      <div class="flex items-center gap-1 shrink-0">
         <AppButton
           variant="ghost"
-          tone="primary"
-          size="inline-body"
-          class="flex-1 justify-start text-left text-foreground truncate"
-          :label="trap.name"
-          @click="previewTrap = trap"
+          fill="muted"
+          size="icon-xs"
+          :icon="IconMinus"
+          icon-size="xs"
+          aria-label="Decrease trap quantity"
+          @click="decrement(trap.id)"
         />
-        <span v-if="trap.cr" class="text-label text-muted-foreground shrink-0">
-          CR {{ trap.cr }} · {{ crToXp(trap.cr) * qty }} XP
-        </span>
-
-        <!-- Qty controls -->
-        <div class="flex items-center gap-1 shrink-0">
-          <AppButton
-            variant="ghost"
-            fill="muted"
-            size="icon-xs"
-            :icon="IconMinus"
-            icon-size="xs"
-            aria-label="Decrease trap quantity"
-            @click="decrement(trap.id)"
-          />
-          <span class="text-label-lg font-bold text-foreground w-5 text-center">{{ qty }}</span>
-          <AppButton
-            variant="ghost"
-            fill="muted"
-            size="icon-xs"
-            :icon="IconAdd"
-            icon-size="xs"
-            aria-label="Increase trap quantity"
-            @click="increment(trap.id)"
-          />
-        </div>
-
+        <span class="text-label-lg font-bold text-foreground w-5 text-center">{{ qty }}</span>
         <AppButton
           variant="ghost"
-          tone="danger"
-          size="inline"
-          :icon="IconClose"
-          tooltip="Remove all"
-          class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-          @click="removeAll(trap.id)"
-        />
-      </div>
-
-      <!-- Add control -->
-      <div
-        class="flex items-center gap-2"
-        :class="linkedGroups.length ? 'border-t border-border/50 pt-2 mt-1' : 'pt-1'"
-      >
-        <EntityCombobox
-          v-model="selectedId"
-          :options="pickableTraps"
-          placeholder="Add trap or hazard…"
-        />
-        <AppButton
-          variant="ghost"
-          tone="primary"
-          size="inline"
-          class="shrink-0"
-          :disabled="!selectedId"
-          aria-label="Add trap"
+          fill="muted"
+          size="icon-xs"
           :icon="IconAdd"
-          icon-size="md"
-          @click="addTrap"
+          icon-size="xs"
+          aria-label="Increase trap quantity"
+          @click="increment(trap.id)"
         />
       </div>
+
+      <AppButton
+        variant="ghost"
+        tone="danger"
+        size="inline"
+        :icon="IconClose"
+        tooltip="Remove all"
+        class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+        @click="removeAll(trap.id)"
+      />
+    </div>
+
+    <!-- Add control -->
+    <div
+      class="flex items-center gap-2"
+      :class="linkedGroups.length ? 'border-t border-border/50 pt-2 mt-1' : 'pt-1'"
+    >
+      <EntityCombobox
+        v-model="selectedId"
+        :options="pickableTraps"
+        placeholder="Add trap or hazard…"
+      />
+      <AppButton
+        variant="ghost"
+        tone="primary"
+        size="inline"
+        class="shrink-0"
+        :disabled="!selectedId"
+        aria-label="Add trap"
+        :icon="IconAdd"
+        icon-size="md"
+        @click="addTrap"
+      />
     </div>
   </div>
 

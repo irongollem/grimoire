@@ -88,8 +88,8 @@ interface Row {
  */
 const rows = computed<Row[]>(() => {
   // Nothing nests under a session that isn't running — except a running
-  // encounter. Ending a session does not stop a fight: it stays live until the
-  // DM presses End combat, so next session it is still on the rail.
+  // encounter. Ending a session does not stop a fight: players stop seeing it, and
+  // it stays on the DM's rail until End combat, to be picked up next session.
   if (!isRunning.value && !anyRunning.value) return [];
   const out: Row[] = [];
   if (anyRunning.value && firstRunning.value) {
@@ -100,7 +100,7 @@ const rows = computed<Row[]>(() => {
       to: `/encounters/${firstRunning.value.encounter_id}/run`,
     });
   }
-  if (runningChains.value) {
+  if (isRunning.value && runningChains.value) {
     out.push({
       key: "chains",
       label: `${runningChains.value} quest${runningChains.value === 1 ? "" : "s"} in play`,

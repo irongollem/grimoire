@@ -24,7 +24,10 @@
           <span v-for="b in item.badges" :key="b" class="action-badge" :class="{ 'is-spent': !item.usable }">{{ b }}</span>
         </header>
         <p v-if="item.summary" class="action-summary">{{ item.summary }}</p>
-        <div v-if="item.html" class="action-prose" v-html="item.html"></div>
+        <div v-if="item.rider && item.rider.length > 0" class="action-prose" data-testid="attack-rider">
+          <p v-for="(line, i) in item.rider" :key="i">{{ line }}</p>
+        </div>
+        <div v-else-if="item.rider === null && item.html" class="action-prose" v-html="item.html"></div>
 
         <div v-if="item.controls.length > 0 || item.limited || !item.usable" class="action-controls">
           <AppButton
@@ -100,6 +103,7 @@ import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import { describeStructure } from "@/lib/statBlock/describeStructure";
 import { drawerTransition } from "@/lib/motion";
 import { renderTiptapHtml } from "@/lib/tiptap/renderTiptap";
+import { attackRiderLines } from "@/rules/statBlock/attackRider";
 import { actionAvailability, actionLimit, actionUseKey, actionUseName } from "@/rules/encounterTurn";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -141,6 +145,8 @@ interface Item {
   usable: boolean;
   badges: string[];
   summary: string | null;
+  /** The prose after an attack's damage, a line each, when the summary already says the rest; else null. */
+  rider: string[] | null;
   html: string;
   controls: Control[];
   /** Has a recharge or a per-day limit to track. */
@@ -214,6 +220,7 @@ function buildItem(list: StatBlockListKey, index: number, entry: StatBlockEntry)
     usable: availability.available && blocked === null,
     badges: blocked ? [blocked, ...badges] : badges,
     summary: described.summary,
+    rider: attackRiderLines(entry),
     html: renderTiptapHtml(entry.description),
     controls: controlsFor(entry),
     limited: entry.structured.recharge !== undefined || entry.structured.uses !== undefined,

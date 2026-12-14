@@ -77,14 +77,14 @@ describe("TilePackManagerView paid generation and packs", () => {
   beforeEach(() => {
     isAiEnabled.value = true;
     Object.values(mocks).forEach((m) => m.mockReset());
-    mocks.requireCredits.mockReturnValue(true);
+    mocks.requireCredits.mockResolvedValue(true);
     mocks.createRun.mockResolvedValue({ run_id: "run-1" });
     mocks.confirm.mockResolvedValue(true);
     packs.value = [mine, theirs];
   });
 
   it("asks for the three proof assets' credits before starting, and starts nothing when short", async () => {
-    mocks.requireCredits.mockReturnValue(false);
+    mocks.requireCredits.mockResolvedValue(false);
     const w = mountView();
     await w.find("input[maxlength='100']").setValue("  Moonlit observatory  ");
     await button(w, "Create generation run").trigger("click");

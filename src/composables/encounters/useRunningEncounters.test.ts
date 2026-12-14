@@ -54,6 +54,7 @@ const row = (encounter_id: string, over: Record<string, unknown> = {}) => ({
   campaign_id: "camp-1",
   is_running: true,
   current_round: 2,
+  ended_at: null,
   active_combatant_index: 0,
   combatants_live: [],
   ...over,
@@ -94,6 +95,38 @@ describe("useRunningEncounters", () => {
     expect(api.isEncounterRunning("enc-1")).toBe(true);
     expect(api.isEncounterRunning("enc-2")).toBe(false);
     expect(api.runningLoaded.value).toBe(true);
+  });
+
+  // #1437: a fight started but not shared (a test run) is under way (Resume, never a second Start fight) without being
+  // "running", which the banner, rail and widgets take to mean the players see it. Before round 1 it is neither.
+  it("counts a fight past round 0 that has not ended as under way, and only a shared one as running", async () => {
+    fake.seed("encounter_state", [
+      row("test-run", { is_running: false }),
+      row("not-begun", { is_running: false, current_round: 0 }),
+      row("shared"),
+      row("ended", { is_running: false, ended_at: "2026-01-01T00:00:00Z" }),
+    ]);
+    const api = mountIt();
+    await flushPromises();
+    const ids = ["test-run", "not-begun", "shared", "ended"];
+    expect(ids.filter(api.isEncounterUnderway)).toEqual(["test-run", "shared"]);
+    expect(ids.filter(api.isEncounterRunning)).toEqual(["shared"]);
+    expect(api.firstRunning.value?.encounter_id).toBe("shared");
+  });
+
+  // Bug caught: a paused fight with no round on its card, and a rehearsal taken for a real fight that could be paused or made live.
+  it("fails if a paused fight does not report its round, or a test run is not told from a shared fight", async () => {
+    fake.seed("encounter_state", [
+      row("test-run", { is_running: false, current_round: 4, started_at: "2026-01-01T00:00:00Z", session_id: null }),
+      row("paused", { is_running: false, current_round: 3, started_at: "2026-01-01T00:00:00Z", session_id: "s1" }),
+      row("not-begun", { is_running: false, current_round: 0 }),
+    ]);
+    const api = mountIt();
+    await flushPromises();
+    expect(api.underwayRound("paused")).toBe(3);
+    expect(api.underwayRound("not-begun")).toBeNull();
+    expect(api.isEncounterTestRun("test-run")).toBe(true);
+    expect(api.isEncounterTestRun("paused")).toBe(false);
   });
 
   it("reads only the columns the running-list surfaces use, never the fog mask", async () => {

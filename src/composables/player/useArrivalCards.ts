@@ -3,6 +3,7 @@ import type { RouteLocationRaw } from "vue-router";
 import type { UnreadKind, UnreadRow } from "@/composables/player/useMyUnread";
 import { collectUnreadItems } from "@/composables/player/usePlayerUnread";
 import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
+import { usePlayerRecapNoteIds } from "@/composables/sessions/useRecapNote";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useSharedLocations } from "@/composables/locations/useLocations";
 import { getNpcDisplayFocalPoint, getNpcDisplayPortrait } from "@/lib/npcDisplay";
@@ -27,7 +28,8 @@ export interface ArrivalCardItem {
 }
 
 interface DescribeContext {
-  notes: readonly Pick<Note, "id" | "session_id">[] | undefined;
+  notes: readonly Pick<Note, "id">[] | undefined;
+  recapIds: ReadonlySet<string> | undefined;
   npcs: readonly PlayerNpc[] | undefined;
   places: readonly Location[] | undefined;
 }
@@ -50,7 +52,7 @@ export function describeArrival(row: UnreadRow, ctx: DescribeContext): ArrivalCa
   if (row.kind === "notice_board") return done(row.title ?? "A notice board", { name: "play-notice-board", params: { id: row.entity_id } });
   if (row.kind === "discovery") return done("A new creature", { name: "play-bestiary" });
 
-  const item = collectUnreadItems({ notes: ctx.notes, unread: [row] })[0];
+  const item = collectUnreadItems({ notes: ctx.notes, recapIds: ctx.recapIds, unread: [row] })[0];
   if (!item) return null;
   if (row.kind === "npc") {
     const npc = ctx.npcs?.find((n) => n.id === row.entity_id);
@@ -74,6 +76,7 @@ export function describeArrival(row: UnreadRow, ctx: DescribeContext): ArrivalCa
 /** The cards for what arrived (`useArrivals().queue`), named from the player's own lists. Read only once something has arrived. */
 export function useArrivalCards(rows: () => readonly UnreadRow[]) {
   const { data: notes } = usePlayerVisibleNotes();
+  const { recapIds } = usePlayerRecapNoteIds(() => rows().some((r) => r.kind === "note"));
   const wantsNpcs = computed(() => rows().some((r) => r.kind === "npc"));
   const wantsPlaces = computed(() => rows().some((r) => r.kind === "location"));
   const { data: npcs, isFetching: npcsFetching } = useSharedNpcs(() => wantsNpcs.value);
@@ -85,7 +88,7 @@ export function useArrivalCards(rows: () => readonly UnreadRow[]) {
     holding.value
       ? []
       : rows().flatMap((row) => {
-          const card = describeArrival(row, { notes: notes.value, npcs: npcs.value, places: places.value });
+          const card = describeArrival(row, { notes: notes.value, recapIds: recapIds.value, npcs: npcs.value, places: places.value });
           return card ? [card] : [];
         }),
   );
