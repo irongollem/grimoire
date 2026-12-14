@@ -204,12 +204,13 @@ function onPointerCancel() {
 }
 
 // ── MutationObserver: promote any new `title` attributes ──────────────────────
-const TITLED = "[title]:not(input):not(select):not(textarea)";
+// Form controls are promoted too. They used to be skipped, but the hover handler reads `title` on any
+// element, so a titled input showed the browser's tooltip and this one at once (the initiative box of a
+// tied creature, #1437). The text a screen reader names a control by survives promotion: `label()`
+// moves it to `aria-label` unless the control is labelled already.
+const TITLED = "[title]";
 
 function promoteAllTitles(root: HTMLElement) {
-  // Skip form controls — `title` on input/select/textarea has accessibility
-  // weight (some screen readers expose it as the accessible name) and the
-  // browser's tooltip is generally fine for those. Easy to relax later.
   // `querySelectorAll` leaves out the root, which is itself the titled element when a list adds one.
   if (root.matches(TITLED)) promoteTitle(root);
   root.querySelectorAll<HTMLElement>(TITLED).forEach(promoteTitle);

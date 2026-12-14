@@ -35,6 +35,19 @@ describe("the screen reader label of a title", () => {
     expect(el.dataset.tooltip).toBe("Roll initiative");
   });
 
+  // Bug: form controls kept their title, so a titled input (a tied initiative box) showed the browser's tooltip beside this one.
+  it("is taken from a form control inside an added block, and the control keeps a name", async () => {
+    const row = document.createElement("div");
+    const input = document.createElement("input");
+    input.setAttribute("title", "Tied. Higher Dexterity goes first.");
+    row.appendChild(input);
+    document.body.appendChild(row);
+    await settled();
+    expect(input.hasAttribute("title")).toBe(false);
+    expect(input.dataset.tooltip).toBe("Tied. Higher Dexterity goes first.");
+    expect(input.getAttribute("aria-label")).toBe("Tied. Higher Dexterity goes first.");
+  });
+
   // Bug: a changing title overwrote the label the author wrote.
   it("never replaces a label of the element's own", async () => {
     const el = element({ title: "Delete", "aria-label": "Delete Mira" });
