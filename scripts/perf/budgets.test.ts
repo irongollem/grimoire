@@ -93,6 +93,16 @@ describe("checkBudgets", () => {
     expect(checkBudgets(run, sized).improvements.map((i) => i.suggested)).toEqual([898_000]);
   });
 
+  it("does not ask to lower a byte budget that the suggested ceiling would raise", () => {
+    // Bug caught: 931599 against a 940000 budget printed "lower budgets.json" with 951000 as the new budget.
+    const run = file([ok("dm-cold", "dm-cold", 41, 5)]);
+    run.journeys[0]!.steps[0]!.median.jsBytes = 931_599;
+    const sized: Budgets = { journeys: { "dm-cold": { "dm-cold": { apiRequests: 41, codeRequests: 41, serialDepth: 5, jsBytes: 940_000 } } } };
+    expect(checkBudgets(run, sized).improvements).toEqual([]);
+    sized.journeys["dm-cold"]!["dm-cold"]!.jsBytes = 952_000;
+    expect(checkBudgets(run, sized).improvements.map((i) => i.suggested)).toEqual([951_000]);
+  });
+
   it("passes at exactly the budget", () => {
     const report = checkBudgets(file([ok("dm-cold", "dm-cold", 41, 5)]), budgets);
     expect(report.breaches).toEqual([]);
