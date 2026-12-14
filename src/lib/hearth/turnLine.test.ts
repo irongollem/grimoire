@@ -23,6 +23,7 @@ const base = { is_running: true, current_round: 2, active_combatant_index: 0 };
 const me = c({ instance_id: "p-me", type: "player", party_member_id: "me", name: "Me", initiative: 12 });
 const goblin = c({ instance_id: "g", name: "Goblin", initiative: 18, reveal_state: "revealed" });
 const ally = c({ instance_id: "p-ally", type: "player", party_member_id: "ally", name: "Ally", initiative: 15 });
+const secret = c({ instance_id: "s", name: "Secret Assassin", initiative: 14, reveal_state: "hidden" });
 
 describe("combatTurnLine", () => {
   it("is up next for a hero who rolled late above the current actor", () => {
@@ -41,7 +42,7 @@ describe("combatTurnLine", () => {
       { ...base, active_combatant_instance_id: "p-me", combatants_live: [goblin, ally, me] },
       "me",
     );
-    expect(line).toEqual({ round: 2, status: "your-turn" });
+    expect(line).toEqual({ round: 2, status: "your-turn", afterName: "Ally" });
   });
   it("detects up-next and waiting by sorted index", () => {
     const live = [me, goblin, ally]; // sorted: goblin 18, ally 15, me 12
@@ -67,8 +68,22 @@ describe("combatTurnLine", () => {
     );
     expect(line?.status).toBe("waiting");
   });
-  it("waits when I am not in the fight", () => {
-    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, "me")?.status).toBe("waiting");
-    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, null)?.status).toBe("waiting");
+  it("never names a hidden combatant before me", () => {
+    const line = combatTurnLine({ ...base, active_combatant_index: 0, combatants_live: [goblin, secret, me] }, "me");
+    expect(line?.afterName).toBeNull();
+    expect(JSON.stringify(line)).not.toContain("Assassin");
+  });
+  it("never names a monster that has no reveal state yet before me", () => {
+    const unrevealed = c({ instance_id: "u", name: "Lurker", initiative: 14 });
+    const line = combatTurnLine({ ...base, active_combatant_index: 0, combatants_live: [goblin, unrevealed, me] }, "me");
+    expect(line?.afterName).toBeNull();
+  });
+  it("has no afterName when first in the order", () => {
+    const line = combatTurnLine({ ...base, active_combatant_index: 0, combatants_live: [me, ally].map((x) => ({ ...x, initiative: x === me ? 20 : 5 })) }, "me");
+    expect(line).toEqual({ round: 2, status: "your-turn", afterName: null });
+  });
+  it("tells a character who is not in the fight from one waiting in it", () => {
+    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, "me")?.status).toBe("absent");
+    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, null)?.status).toBe("absent");
   });
 });

@@ -19,9 +19,9 @@
           <span class="truncate text-body font-semibold">{{ w.title }}</span>
           <span v-if="w.detail" class="truncate text-caption text-muted-foreground first-letter:uppercase">{{ w.detail }}</span>
         </div>
-        <AppButton v-if="w.to" variant="subtle" size="md" :to="w.to" :label="w.action" />
+        <AppButton v-if="w.to" variant="subtle" size="md" :to="w.to" :label="w.action" class="pointer-coarse:min-h-11" />
         <!-- Quiet, not gilt: the claim itself happens in chat, where the race is. -->
-        <AppButton v-else variant="subtle" size="md" :label="w.action" @click="appUi.openChatAt(w.messageId)" />
+        <AppButton v-else variant="subtle" size="md" :label="w.action" class="pointer-coarse:min-h-11" @click="appUi.openChatAt(w.messageId)" />
       </li>
     </ul>
     <p v-else-if="!rest" class="text-body text-muted-foreground">Nothing waiting for you.</p>

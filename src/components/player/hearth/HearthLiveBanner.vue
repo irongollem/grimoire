@@ -18,9 +18,9 @@ import { combatTurnLine } from "@/lib/hearth/turnLine";
 
 /**
  * One oxblood line across the top of the table layout (#1437 y2): the session is
- * running. It says the round when the player has something to do about it (roll
- * for initiative, their turn, their turn next) and otherwise the session's name.
- * Joining the fight is the one action: the encounter has its own page. How long
+ * running. With the character in a fight it says where they stand (roll for
+ * initiative, their turn, their turn next, or who they are waiting on) and
+ * otherwise the session's name. Joining the fight is the one action: the encounter has its own page. How long
  * the session has run is the layout's live chip's to say.
  */
 const { memberId, number, title } = defineProps<{
@@ -42,11 +42,12 @@ const needsRoll = useNeedsInitiativeRoll(() => liveState.value?.combatants_live,
 const line = computed(() => combatTurnLine(liveState.value, memberId));
 const inFight = computed(() => line.value !== null);
 const turnText = computed(() => {
-  if (!line.value) return null;
-  const { round, status } = line.value;
+  if (!line.value || line.value.status === "absent") return null;
+  const { round, status, afterName } = line.value;
   // A hero still without initiative is asked for it in any round (#1437).
   if (needsRoll.value) return `Round ${round}: roll for initiative`;
-  if (status === "waiting") return null;
+  // Nobody is named who the player may not know of (`combatTurnLine`).
+  if (status === "waiting") return `Round ${round} · ${afterName ? `you're up after ${afterName}` : "waiting for your turn"}`;
   return `Round ${round}: ${status === "your-turn" ? "it's your turn" : "your turn is next"}`;
 });
 </script>

@@ -48,11 +48,25 @@ describe("HearthLiveBanner", () => {
     expect(line()).toBe(text);
   });
 
-  // Bug caught: the old tall band back, or the way into the fight gone while it is someone else's turn.
-  it("names the session between turns, with the way into the fight", () => {
+  // Bug caught: the player no longer told whose turn theirs follows, or the way into the fight gone meanwhile.
+  it("says who the player is waiting on, with the way into the fight", () => {
     fight(5, "p-a");
     const wrapper = banner();
-    expect(wrapper.text()).toBe("Session 11");
+    expect(wrapper.find('[role="status"]').text()).toBe("Round 2 · you're up after b");
+    expect(wrapper.find('[label="Join the fight"]').exists()).toBe(true);
+  });
+
+  // Bug caught: "up after" with nobody in it for the first in the order, who has no one before them.
+  it("says it is waiting when nobody can be named before the player", () => {
+    fight(30, "p-a");
+    expect(line()).toBe("Round 2 · waiting for your turn");
+  });
+
+  // Bug caught: a turn promised to a character who is not in the fight.
+  it("names the session for a character who is not in the fight", () => {
+    fight(5, "p-a");
+    const wrapper = shallowMount(HearthLiveBanner, { props: { memberId: "elsewhere", number: 11, title: null } });
+    expect(wrapper.find('[role="status"]').text()).toBe("Session 11");
     expect(wrapper.find('[label="Join the fight"]').exists()).toBe(true);
   });
 

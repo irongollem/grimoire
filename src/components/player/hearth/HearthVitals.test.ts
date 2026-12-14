@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { mount, RouterLinkStub } from "@vue/test-utils";
 import { defineComponent, h, ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import HearthVitals from "./HearthVitals.vue";
@@ -27,7 +27,7 @@ function mountVitals(member: Partial<PartyMember>) {
   const creature = ref({ name: "Bram" }).value;
   return mount(HearthVitals, {
     props: { member: { id: "pm-1", conditions: [], active_effects: [], ...member } as unknown as PartyMember, rolls: { creature: () => creature } as never },
-    global: { stubs: { PlayerRollModeControl: RollWith, PlayerConditions: Conditions, PlayerHpControls: Entry, transition: false } },
+    global: { stubs: { RouterLink: RouterLinkStub, PlayerRollModeControl: RollWith, PlayerConditions: Conditions, PlayerHpControls: Entry, transition: false } },
   });
 }
 
@@ -69,5 +69,11 @@ describe("HearthVitals", () => {
     entry.vm.$emit("applied");
     await wrapper.vm.$nextTick();
     expect(open()).toBe(false);
+  });
+
+  // Bug caught: the Hearth left without its way to the rest of the sheet (maintainer, #1437).
+  it("links to the full character sheet", () => {
+    const link = mountVitals({}).findComponent(RouterLinkStub);
+    expect([link.text(), link.props("to")]).toEqual(["Full character sheet", { name: "play-character" }]);
   });
 });

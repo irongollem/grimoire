@@ -49,12 +49,18 @@
 
       <!-- Beside the conditions, so a player sees why a roll has disadvantage (#1437 y2). -->
       <PlayerRollModeControl flat :creature="rolls.creature()" :rulings="dmRulingsOf(member)" :shown="ROLL_TARGETS" />
+
+      <RouterLink :to="{ name: 'play-character' }" class="-mb-2 inline-flex min-h-11 items-center gap-1 self-start text-eyebrow text-primary hover:underline">
+        Full character sheet <IconChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+      </RouterLink>
     </div>
   </HearthSection>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { RouterLink } from "vue-router";
+import { IconChevronRight } from "@/lib/icons";
 import HearthSection from "./HearthSection.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PlayerConditions from "@/components/player/PlayerConditions.vue";
