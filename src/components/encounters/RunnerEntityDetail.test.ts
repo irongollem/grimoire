@@ -10,6 +10,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import type { TrapEntry } from "@/types/trap.types";
+import { readFileSync } from "node:fs";
 import RunnerEntityDetail from "./RunnerEntityDetail.vue";
 
 const mocks = vi.hoisted(() => ({ promptRoll: vi.fn(), companions: [] as unknown[], confirm: vi.fn() }));
@@ -267,5 +268,49 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
       await flushPromises();
       expect(remove).toHaveBeenCalledWith("captain");
     });
+  });
+});
+
+describe("RunnerEntityDetail, scrolling on a short window", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  // Bug: the card clipped at the window's bottom (a laptop's height, a creature on its turn) and the Attack button could
+  // not be reached, because only the stat panel scrolled and it grew to its content under a fixed turn section.
+  it("fails if anything under the head scrolls on its own rather than in one body holding the turn section and the stat panel", () => {
+    const store = useEncounterRunStore();
+    const w = mountPanel([], { RunnerTurnSection: { template: "<div data-testid='turn-section' />" } });
+    store.started = true;
+    store.activeIndex = 0;
+    return w.vm.$nextTick().then(() => {
+      const scrollers = w.findAll(".overflow-y-auto, [data-testid=detail-body]");
+      expect(scrollers).toHaveLength(1);
+      const body = w.get("[data-testid=detail-body]");
+      expect(body.find("[data-testid=turn-section]").exists()).toBe(true);
+      expect(body.find("[data-testid=use-Scimitar-Attack]").exists()).toBe(true);
+      expect(body.element.contains(w.get("runner-panel-head-stub").element)).toBe(false);
+    });
+  });
+
+  // jsdom loads no scoped CSS, so the other half is the stylesheet text: a panel that keeps `overflow-y-auto` is a second
+  // scroller inside the body and the clip is back.
+  it.each(["RunnerMonsterPanel", "RunnerNpcPanel", "RunnerCompanionPanel", "RunnerPcPanel"])("fails if %s scrolls on its own", (name) => {
+    const rule = readFileSync(`src/components/encounters/${name}.vue`, "utf8").match(/\n\.detail-scroll\s*\{([^}]*)\}/)![1];
+    expect(rule).not.toMatch(/overflow-y-auto|flex-1/);
+  });
+
+  // Bug: the next creature's card opening halfway down, its manage block and turn section already scrolled away.
+  it("fails if a new creature opens scrolled down where the last one was left", async () => {
+    const w = mountPanel();
+    const el = w.get("[data-testid=detail-body]").element;
+    el.scrollTop = 120;
+    await w.setProps({ selectedId: "wolf" });
+    expect(el.scrollTop).toBe(0);
+  });
+
+  it("fails if the body is not the one flexible, shrinkable scroller", () => {
+    const css = readFileSync("src/components/encounters/RunnerEntityDetail.vue", "utf8").match(/\n\.detail-body\s*\{([^}]*)\}/)![1];
+    expect(css).toMatch(/min-h-0/);
+    expect(css).toMatch(/flex-1/);
+    expect(css).toMatch(/overflow-y-auto/);
   });
 });

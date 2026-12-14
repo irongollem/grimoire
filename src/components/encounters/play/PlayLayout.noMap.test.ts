@@ -64,12 +64,13 @@ describe("PlayLayout without a battle map", () => {
     expect(w.get("aside[aria-label=Detail] [data-testid=card]").attributes("data-shown")).toBe("a");
   });
 
-  it("says there is no battle map, offers Choose a map, and shows why when it knows", async () => {
+  it("says there is no battle map and offers Choose a map; a known reason stays off the line", async () => {
     const w = mountNoMap("The place has no map yet.");
     await flushPromises();
     const line = w.get("[data-testid=play-no-map]");
     expect(line.text()).toContain("No battle map for this fight");
-    expect(line.text()).toContain("The place has no map yet.");
+    // The reason is the button's tooltip, so the line stays one short sentence.
+    expect(line.text()).toBe("No battle map for this fight · Choose a map");
     expect(w.get("[data-testid=choose-map]").attributes("data-open")).toBe("false");
     await line.get("button").trigger("click");
     expect(w.get("[data-testid=choose-map]").attributes("data-open")).toBe("true");

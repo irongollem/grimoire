@@ -1,5 +1,28 @@
 <template>
   <div class="detail-scroll">
+    <AbilityScoreTable
+      :scores="scores"
+      :saves="playerSaves"
+      :check-bonus="abilityCheckBonus"
+      @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
+      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
+    />
+    <!-- Skills -->
+    <p class="detail-section-label">Skills</p>
+    <div class="detail-check-grid">
+      <button
+        v-for="sk in SKILLS"
+        :key="sk.key"
+        type="button"
+        class="detail-check-btn"
+        :class="{ 'check-proficient': skillProf(sk.key) !== 'none', 'check-expertise': skillProf(sk.key) === 'expertise' }"
+        @click="rollSkillCheck(sk.key, sk.label)"
+      >
+        <span>{{ sk.label }}</span>
+        <em>{{ skillBonus(sk.key) >= 0 ? '+' : '' }}{{ skillBonus(sk.key) }}</em>
+      </button>
+    </div>
+    <CharacterDefenses :grants="defenseGrants" />
     <!-- The runner is the DM's screen. The preview is judged by the same creature the saves are. -->
     <DmRulingControl :member="member" :creature="{ conditions: member.conditions, ...extras }" />
     <!-- Feature actions. The campaign DM may write the character (party_members_player_update), so the buttons stay on. -->
@@ -54,39 +77,14 @@
       @enter-wildshape="handleWildshape"
     />
 
-    <RunnerPanelDetails>
-      <p class="detail-meta">
-        <template v-if="speciesName">{{ speciesName }} · </template>Proficiency +{{ profBonus }}
-      </p>
-      <CharacterDefenses :grants="defenseGrants" />
-      <AbilityScoreTable
-        :scores="scores"
-        :saves="playerSaves"
-        :check-bonus="abilityCheckBonus"
-        @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-        @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
-      />
-      <!-- Skills -->
-      <p class="detail-section-label">Skills</p>
-      <div class="detail-check-grid">
-        <button
-          v-for="sk in SKILLS"
-          :key="sk.key"
-          type="button"
-          class="detail-check-btn"
-          :class="{ 'check-proficient': skillProf(sk.key) !== 'none', 'check-expertise': skillProf(sk.key) === 'expertise' }"
-          @click="rollSkillCheck(sk.key, sk.label)"
-        >
-          <span>{{ sk.label }}</span>
-          <em>{{ skillBonus(sk.key) >= 0 ? '+' : '' }}{{ skillBonus(sk.key) }}</em>
-        </button>
-      </div>
-      <template v-if="member.notes">
-        <div class="detail-divider" />
-        <!-- Notes are rich text; printed as plain text they showed the stored document itself. -->
-        <RichTextViewer :content="member.notes" class="detail-notes" />
-      </template>
-    </RunnerPanelDetails>
+    <p class="detail-meta">
+      <template v-if="speciesName">{{ speciesName }} · </template>Proficiency +{{ profBonus }}
+    </p>
+    <template v-if="member.notes">
+      <div class="detail-divider" />
+      <!-- Notes are rich text; printed as plain text they showed the stored document itself. -->
+      <RichTextViewer :content="member.notes" class="detail-notes" />
+    </template>
   </div>
 </template>
 
@@ -94,7 +92,6 @@
 import { computed } from "vue";
 import { useRunnerPcAttacks } from "@/composables/encounters/useRunnerPcAttacks";
 import DmRulingControl from "@/components/party/DmRulingControl.vue";
-import RunnerPanelDetails from "@/components/encounters/RunnerPanelDetails.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
@@ -308,7 +305,7 @@ async function handleWildshape(monster: Monster) {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 min-w-0 max-w-full overflow-x-hidden overflow-y-auto p-3 flex flex-col gap-2;
+  @apply min-w-0 max-w-full overflow-x-hidden p-3 flex flex-col gap-2;
 }
 
 .detail-meta {

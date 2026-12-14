@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, shallowMount } from "@vue/test-utils";
+import { flushPromises, mount, shallowMount } from "@vue/test-utils";
 import { computed, ref } from "vue";
+import { parsePrice } from "@/lib/currency/currency";
+import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 import BackgroundDetail from "./BackgroundDetail.vue";
 import type { Background } from "@/types/background.types";
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
-vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
+vi.mock("@/composables/rules/useRuleset", () => ({ provideRuleset: vi.fn(), useRuleset: () => ({ ruleset: ref("2024") }) }));
+
+vi.mock("@/composables/currency/useCurrency", () => ({
+  useCurrency: () => ({ currency: ref(DND5E_CURRENCY), parsePrice: (entry: string) => parsePrice(entry, DND5E_CURRENCY) }),
+}));
 
 const mocks = vi.hoisted(() => ({ update: vi.fn().mockResolvedValue({}), create: vi.fn().mockResolvedValue({}) }));
 // The background lists its feature by id; the row is read apart. Held still here so a test says what the read did.
@@ -41,12 +47,39 @@ const background = {
 type Vm = { save: () => Promise<void>; form: { feature: { name: string } | null }; saveError: string };
 const mountDetail = () => shallowMount(BackgroundDetail, { props: { background }, global: { stubs } });
 
-describe("BackgroundDetail feature save", () => {
+describe("BackgroundDetail save", () => {
   beforeEach(() => {
     mocks.update.mockClear();
     feature.rows = new Map([["row-1", { id: "row-1", name: "Shelter", description: "", mechanics: {} }]]);
     feature.pending.value = false;
     feature.error.value = false;
+  });
+
+  it("keeps the first grant intact when adding a coins-only choice and refuses an empty alternative", async () => {
+    const a = { items: [{ library_item_id: "book", quantity: 2 }], coins: ["2 gp"] };
+    const w = mount(BackgroundDetail, {
+      props: { background: { ...background, equipment_grants: { a, b: null } } },
+      global: { stubs: { ...stubs, AppButton: false, AppInput: false, LibraryGearPicker: true } },
+    });
+    await w.findAll("button").find((b) => b.text() === "Offer another choice")!.trigger("click");
+    await w.vm.save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    await w.findAll("input[aria-label=Gold]")[1].setValue("15");
+    await w.vm.save();
+    expect(mocks.update.mock.calls[0]![0].update.equipment_grants).toEqual({ a, b: { items: [], coins: ["15 gp"] } });
+  });
+
+  it("keeps unfamiliar coins when adjusting known ones and saves a removed alternative as null", async () => {
+    const w = mount(BackgroundDetail, {
+      props: { background: { ...background, equipment_grants: {
+        a: { items: [], coins: ["12 crowns", "3 gp"] }, b: { items: [], coins: ["2 gp"] },
+      } } },
+      global: { stubs: { ...stubs, AppButton: false, AppInput: false, LibraryGearPicker: true } },
+    });
+    await w.get("input[aria-label=Gold]").setValue("5");
+    await w.findAll("button").find((b) => b.text() === "Remove choice B")!.trigger("click");
+    await w.vm.save();
+    expect(mocks.update.mock.calls[0]![0].update.equipment_grants).toEqual({ a: { items: [], coins: ["5 gp", "12 crowns"] }, b: null });
   });
 
   // Bug caught: a failed read of the feature row loaded as "no feature", and the save then deleted the row.

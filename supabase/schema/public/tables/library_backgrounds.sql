@@ -33,6 +33,7 @@ CREATE TABLE public.library_backgrounds (
     focal_point_checked_at timestamp with time zone,
     features jsonb DEFAULT '{}'::jsonb NOT NULL,
     origin_feat_unresolved text,
+    equipment_grants jsonb,
     CONSTRAINT library_backgrounds_asi_ability_trio_check CHECK (((asi_ability_trio IS NULL) OR ((array_length(asi_ability_trio, 1) = 3) AND (asi_ability_trio <@ ARRAY['strength'::text, 'dexterity'::text, 'constitution'::text, 'intelligence'::text, 'wisdom'::text, 'charisma'::text])))),
     CONSTRAINT library_backgrounds_features_object CHECK ((jsonb_typeof(features) = 'object'::text)),
     CONSTRAINT library_backgrounds_origin_feat_by_id CHECK (((origin_feat IS NULL) OR ((jsonb_typeof(origin_feat) = 'object'::text) AND (origin_feat ? 'feature_id'::text) AND (NOT (origin_feat ? 'name'::text))))),

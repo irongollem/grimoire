@@ -234,7 +234,7 @@ watch([displayHp, inBeastForm], ([now, shaped], [before, wasShaped]) => {
 .row-full-only { display: none; }
 @container roster-row (min-width: 30rem) {
   .row-compact-only { display: none; }
-  .row-name { flex: 0 1 auto; -webkit-line-clamp: 1; line-clamp: 1; @apply text-heading-sm; }
+  .row-name { flex: 0 1 auto; -webkit-line-clamp: 2; line-clamp: 2; @apply text-heading-sm; }
   .row-full-only { display: revert; }
   .row-conditions.row-full-only { display: flex; }
   .row-hp .row-full-only { display: inline-flex; }

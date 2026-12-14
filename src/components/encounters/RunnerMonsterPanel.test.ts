@@ -37,10 +37,38 @@ describe("RunnerMonsterPanel run-for-me", () => {
 });
 
 describe("RunnerMonsterPanel order", () => {
-  it("fails if the action list comes after the ability table", () => {
-    const panel = mountPanel(combatant(), ogre([{ name: "Greatclub" }]));
-    const actions = panel.find("runner-action-list-stub").element;
-    const table = panel.find("ability-score-table-stub").element;
-    expect(actions.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const block = {
+    id: "ogre", name: "Ogre", size: "large", monster_type: "giant", alignment: "chaotic evil",
+    stat_block: {
+      str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7, senses: "darkvision 60 ft.", languages: "Common, Giant", speed: "40 ft.",
+      skills: { perception: 2 },
+      actions: [{ name: "Greatclub" }],
+      defenses: { resistances: [], vulnerabilities: [{ types: ["fire"] }], immunities: [], condition_immunities: [] },
+    },
+  } as unknown as Monster;
+
+  function mountFull() {
+    return mount(RunnerMonsterPanel, {
+      props: { combatant: combatant(), monster: block },
+      global: { stubs: { RunnerRunForMe: true, RunnerActionList: { template: "<div data-testid='actions' />" }, SpellcastingList: true, RunnerLegendaryActions: true, AbilityScoreTable: { template: "<div data-testid='scores' />" } } },
+    });
+  }
+
+  // Bug: scores, saves and skills folded behind a toggle, as if they were rarely needed.
+  it("fails if scores, skills and defenses need a click to appear", () => {
+    const w = mountFull();
+    expect(w.find("[data-testid=scores]").exists()).toBe(true);
+    expect(w.find(".detail-check-btn").exists()).toBe(true);
+    expect(w.text()).toContain("Vulnerabilities");
+    expect(w.find("[data-testid=panel-details-toggle]").exists()).toBe(false);
+  });
+
+  it("fails if the order is not scores, skills, defenses, actions, then senses, languages and alignment", () => {
+    const w = mountFull();
+    const html = w.html().replace(/\s+/g, "");
+    const at = (needle: string) => html.indexOf(needle);
+    const order = [at("data-testid=\"scores\""), at(">Perception<"), at(">Vulnerabilities<"), at('data-testid="actions"'), at(">Alignment<"), at(">Senses<"), at(">Languages<")];
+    expect(order, html).not.toContain(-1);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 });

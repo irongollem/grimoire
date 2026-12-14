@@ -332,6 +332,21 @@ select check_name, cnt from (
          and ((split_part(o->'ref'->>'id', '@', 1) !~ '^[0-9a-f]{8}-'
                and not exists (select 1 from library_items li where li.id = split_part(o->'ref'->>'id', '@', 1)))
               or not exists (select 1 from library_items li where li.id = split_part(o->'ref'->>'id', '@', 2))))
+  union all select 'background equipment, pending grants and pack contents -> library_items',
+    (select count(*) from (
+       select equipment_grants #> '{a,items}' as entries from backgrounds
+       union all select equipment_grants #> '{b,items}' from backgrounds
+       -- Migrations alone create Grimoire backgrounds before any items have been seeded.
+       -- Check their grants once the bundled catalogue is installed.
+       union all select choice->'items' from library_backgrounds b
+         cross join lateral (values (b.equipment_grants->'a'), (b.equipment_grants->'b')) as loadouts(choice)
+         where exists (select 1 from library_items where source_document_key = 'grimoire-bundled')
+       union all select class_choices #> '{starting_grants,background_items}' from party_members
+       union all select bundle_items from library_items
+       union all select bundle_items from items
+     ) as grants
+     cross join lateral jsonb_array_elements(case when jsonb_typeof(entries) = 'array' then entries else '[]' end) e
+     where not exists (select 1 from library_items li where li.id = e->>'library_item_id'))
 ) checks
 where cnt > 0
 order by cnt desc;

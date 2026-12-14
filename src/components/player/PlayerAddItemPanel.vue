@@ -41,7 +41,8 @@
         variant="primary"
         size="sm"
         label="Add"
-        :disabled="!reference"
+        :loading="adding"
+        :disabled="!reference || adding"
       />
     </div>
     <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" class="mt-3" />
@@ -59,38 +60,46 @@ import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import { ITEM_RARITY_LABELS } from "@/types/item.types";
 import type { ItemIndexEntry } from "@/types/item.types";
 
-const { allItems } = defineProps<{
+const { allItems, add } = defineProps<{
   /** Slim picker rows; the full item is read once one is chosen. */
   allItems: ItemIndexEntry[];
-}>();
-
-const emit = defineEmits<{
-  submit: [selectedId: string, name: string, qty: number];
+  /** Adds the item; rejects (after telling the player why) when nothing was added. */
+  add: (selectedId: string, name: string, qty: number) => Promise<void>;
 }>();
 
 const newItemQty = ref(1);
 const newItemSelectedId = ref("");
+const adding = ref(false);
 // An entry with bases is added on one of them (#1359): the whole reference goes where the id went.
 const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(newItemSelectedId, () => allItems);
 const heldName = useHeldName(reference);
 
-function submit() {
-  const picked = allItems.find((it) => it.id === entryId.value);
-  if (!picked || reference.value === null) return;
-  // Clamp to a positive integer — a cleared field submits "" (silent insert
-  // failure) and 0 / -3 create bad inventory rows.
-  const qty = Math.max(1, Math.floor(Number(newItemQty.value) || 1));
-  const name = heldName.value ?? picked.name;
-  emit("submit", reference.value, name, qty);
+// Clamp to a positive integer — a cleared field submits "" (silent insert
+// failure) and 0 / -3 create bad inventory rows.
+const quantity = () => Math.max(1, Math.floor(Number(newItemQty.value) || 1));
+
+/** The form is cleared only once the item is in: a failed add keeps the choice for another try. */
+async function attempt(selectedId: string, name: string): Promise<boolean> {
+  adding.value = true;
+  try {
+    await add(selectedId, name, quantity());
+  } catch {
+    return false; // the add already told the player what went wrong
+  } finally {
+    adding.value = false;
+  }
   newItemSelectedId.value = "";
   newItemQty.value = 1;
+  return true;
 }
 
-function addByName(name: string, close: () => void) {
-  const qty = Math.max(1, Math.floor(Number(newItemQty.value) || 1));
-  emit("submit", "", name, qty);
-  newItemSelectedId.value = "";
-  newItemQty.value = 1;
-  close();
+async function submit() {
+  const picked = allItems.find((it) => it.id === entryId.value);
+  if (!picked || reference.value === null) return;
+  await attempt(reference.value, heldName.value ?? picked.name);
+}
+
+async function addByName(name: string, close: () => void) {
+  if (await attempt("", name)) close();
 }
 </script>

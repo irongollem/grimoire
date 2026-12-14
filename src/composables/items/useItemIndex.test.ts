@@ -24,7 +24,7 @@ vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({ activeCampaignId: ref("camp-1"), activeCampaign: mocks.campaign ?? ref({ id: "camp-1", user_id: "owner-1" }) }),
 }));
 
-import { useItemIndex } from "@/composables/items/useItemIndex";
+import { useItemIndex, useLibraryItemIndex } from "@/composables/items/useItemIndex";
 import type { ItemIndexEntry } from "@/types/item.types";
 
 function entry(over: Partial<ItemIndexEntry>): Record<string, unknown> {
@@ -102,6 +102,16 @@ describe("useItemIndex (#972)", () => {
       entry({ id: "no-edition", name: "G", campaign_id: "camp-1", user_id: "user-1", ruleset: null }),
     ]);
     expect(await ids()).toEqual(["co-dm-campaign", "mine", "owner-library", "no-edition"]);
+  });
+
+  it("offers a shared original for grants even when a DM’s saved copy would shadow it in the Vault", async () => {
+    const source = { name: "Rope", source_document_key: "grimoire-bundled", source_record_key: "rope" };
+    fake.seed("library_items", [entry({ ...source, id: "shared" })]);
+    fake.seed("items", [entry({ ...source, id: "copy", campaign_id: "camp-1", user_id: "user-1" })]);
+    const { data } = run(() => useLibraryItemIndex());
+    await flushPromises();
+    expect(data.value?.map((row) => row.id)).toEqual(["shared"]);
+    expect(fake.calls.some((c) => c.target === "items")).toBe(false);
   });
 
   it("merges library and own rows by name; an own copy shadows its library twin, homebrew does not", async () => {

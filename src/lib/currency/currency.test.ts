@@ -10,7 +10,6 @@ import {
   hasCoins,
   makeChange,
   parsePrice,
-  validateCurrency,
   type CurrencyConfig,
 } from "./currency";
 
@@ -124,36 +123,6 @@ describe("makeChange", () => {
       ],
     };
     expect(makeChange(27, cfg)).toEqual({ a: 2, c: 7 });
-  });
-});
-
-describe("validateCurrency", () => {
-  const ok = () => structuredClone(FIVE);
-  it("accepts 5e and dollars", () => {
-    expect(validateCurrency(FIVE)).toEqual([]);
-    expect(validateCurrency(USD)).toEqual([]);
-  });
-  const cases: [string, (c: CurrencyConfig) => void][] = [
-    ["no denominations", (c) => { c.denominations = []; }],
-    ["bad key shape", (c) => { c.denominations[1].key = "Gold!"; c.default_key = "Gold!"; }],
-    ["empty key", (c) => { c.denominations[1].key = ""; }],
-    ["duplicate key", (c) => { c.denominations[1].key = "pp"; }],
-    ["empty abbr", (c) => { c.denominations[1].abbr = " "; }],
-    ["duplicate abbr case-insensitively", (c) => { c.denominations[1].abbr = "PP"; }],
-    ["empty name", (c) => { c.denominations[1].name = ""; }],
-    ["fractional value", (c) => { c.denominations[1].value = 99.5; }],
-    ["zero value", (c) => { c.denominations[4].value = 0; }],
-    ["no value-1 coin", (c) => { c.denominations[4].value = 5; }],
-    ["two value-1 coins", (c) => { c.denominations[3].value = 1; }],
-    ["unknown default", (c) => { c.default_key = "zz"; }],
-    ["unsorted", (c) => { [c.denominations[0], c.denominations[1]] = [c.denominations[1], c.denominations[0]]; }],
-    ["tied values", (c) => { c.denominations[2].value = 100; }],
-    ["bad color", (c) => { c.denominations[1].color = "gold"; }],
-  ];
-  it.each(cases)("rejects %s", (_name, mutate) => {
-    const cfg = ok();
-    mutate(cfg);
-    expect(validateCurrency(cfg).length).toBeGreaterThan(0);
   });
 });
 

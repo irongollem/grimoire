@@ -130,88 +130,53 @@
     <div v-if="hasEquipment" class="rounded-lg border border-border bg-card overflow-hidden">
       <div class="px-3 py-2 border-b border-border bg-muted/20 flex items-center justify-between">
         <span class="text-label-lg font-semibold text-muted-foreground">Starting Equipment</span>
-        <div class="flex items-center gap-2">
-          <span
-            v-if="grantDone"
-            class="text-label text-ink-success"
-          >Added!</span>
-          <AppButton
-            v-if="hasCampaign"
-            variant="link"
-            size="inline-xs"
-            :icon="IconAddItem"
-            label="Grant"
-            @click="openLootbox"
-          />
-        </div>
+        <span v-if="grantDone" class="text-label text-ink-success">Added!</span>
       </div>
       <div class="p-4 flex flex-col gap-3">
-        <RichTextViewer :content="background.equipment" />
-
-        <!-- Lootbox expansion -->
-        <div v-if="lootboxOpen" class="flex flex-col gap-3 border-t border-border pt-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-eyebrow text-muted-foreground">Grant to</span>
-            <EntityCombobox
-              v-model="selectedMemberId"
-              :options="memberOptions"
-              placeholder="Party stash (unassigned)"
+        <RichTextViewer v-if="background.equipment" :content="background.equipment" />
+        <div v-for="(choice, i) of choices" :key="i" class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-eyebrow text-muted-foreground">{{ choices.length > 1 ? (i === 0 ? 'Choice A' : 'Choice B') : 'Items and coins' }}</span>
+            <AppButton
+              v-if="campaign.activeCampaignId && choice.items.length && openChoice === null"
+              variant="link"
+              size="inline-xs"
+              :icon="IconAddItem"
+              label="Grant items"
+              @click="openLootbox(i, choice.items)"
             />
-          </label>
-
-          <div class="flex flex-col gap-1.5">
-            <span class="text-eyebrow text-muted-foreground">Items</span>
-            <div
-              v-for="(_, i) in lootboxItems"
-              :key="i"
-              class="flex items-center gap-2"
-            >
-              <AppInput
-                v-model.number="lootboxItems[i].quantity"
-                type="number"
-                min="1"
-                tone="card"
-                size="body-xs"
-                align="right"
-                class="w-14 shrink-0"
+          </div>
+          <p v-if="choice.coins.length" class="text-body">{{ choice.coins.join(", ") }}</p>
+          <LibraryGearList v-if="openChoice !== i" :items="choice.items" />
+          <div v-else class="flex flex-col gap-3 border-t border-border pt-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-eyebrow text-muted-foreground">Grant items to</span>
+              <EntityCombobox
+                v-model="selectedMemberId"
+                :options="memberOptions"
+                placeholder="Party stash (unassigned)"
               />
-              <AppInput
-                v-model="lootboxItems[i].name"
-                type="text"
-                tone="card"
-                size="body-xs"
-                class="flex-1 min-w-0"
+            </label>
+            <LibraryGearList v-model:items="lootboxItems" editable />
+            <p v-if="choice.coins.length" class="text-caption text-muted-foreground">Coins are granted at character creation only.</p>
+            <div class="flex justify-end gap-2">
+              <AppButton
+                variant="subtle"
+                size="sm"
+                fill="muted"
+                label="Cancel"
+                :disabled="granting"
+                @click="openChoice = null"
               />
               <AppButton
-                variant="ghost"
-                tone="danger"
-                size="inline-xs"
-                :icon="IconClose"
-                class="shrink-0"
-                @click="lootboxItems.splice(i, 1)"
+                variant="primary"
+                size="sm"
+                :disabled="granting || lootboxItems.length === 0 || !campaign.activeCampaignId"
+                label="Add to inventory"
+                :loading="granting"
+                @click="grantEquipment"
               />
             </div>
-            <p v-if="lootboxItems.length === 0" class="text-caption text-muted-foreground italic">
-              No items parsed: equipment may be stored as rich text. Edit the background to re-save in the new format.
-            </p>
-          </div>
-
-          <div class="flex justify-end gap-2">
-            <AppButton
-              variant="subtle"
-              size="sm"
-              fill="muted"
-              label="Cancel"
-              @click="lootboxOpen = false"
-            />
-            <AppButton
-              variant="primary"
-              size="sm"
-              :disabled="granting || lootboxItems.length === 0"
-              label="Add to inventory"
-              :loading="granting"
-              @click="grantEquipment"
-            />
           </div>
         </div>
       </div>
@@ -242,22 +207,25 @@
 
 <script setup lang="ts">
 import SheetThumb from "@/components/common/entity/SheetThumb.vue";
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useRoute, useRouter } from "vue-router";
-import { IconAddItem, IconClose, IconDelete, IconEdit } from '@/lib/icons';
+import { IconAddItem, IconDelete, IconEdit } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import SourceBadge from "@/components/common/entity/SourceBadge.vue";
 import { backgroundSourceKey, isLibraryBackground, useBackgroundFeatures, useDeleteBackground } from "@/composables/rules/useBackgrounds";
 import { useParty } from "@/composables/party/useParty";
-import { useAddInventoryItem } from "@/composables/items/usePartyInventory";
+import { PARTY_INVENTORY_QUERY_KEY } from "@/composables/items/usePartyInventory";
+import { grantEquipmentItems } from "@/composables/party/useCharacterEquipmentSeeding";
+import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
-import type { Background } from "@/types/background.types";
+import type { Background, GearGrant } from "@/types/background.types";
 import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AppInput from "@/components/common/controls/AppInput.vue";
+import LibraryGearList from "@/components/items/LibraryGearList.vue";
 import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOriginFeatBadge.vue";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
@@ -271,7 +239,8 @@ const { confirm } = useConfirm();
 const deleteMut = useDeleteBackground();
 const campaign = useCampaignStore();
 const { data: party } = useParty();
-const { mutateAsync: addItem } = useAddInventoryItem();
+const queryClient = useQueryClient();
+const toast = useToast();
 
 // ── Content helpers ──────────────────────────────────────────────────────────
 
@@ -291,26 +260,13 @@ function hasContent(field: string | null | undefined): boolean {
   }
 }
 
-/** Extract plain text from either a Tiptap JSON string or a raw prose string. */
-function extractPlainText(field: string | null | undefined): string {
-  if (!field) return "";
-  try {
-    const doc = JSON.parse(field);
-    const texts: string[] = [];
-    function walk(n: { text?: string; content?: unknown[] }) {
-      if (n.text) texts.push(n.text);
-      (n.content as typeof n[] | undefined)?.forEach(walk);
-    }
-    walk(doc);
-    return texts.join(" ");
-  } catch {
-    return field;
-  }
-}
-
 const isLibrary = computed(() => isLibraryBackground(props.background));
 const hasDescription = computed(() => hasContent(props.background.description));
-const hasEquipment = computed(() => hasContent(props.background.equipment));
+const choices = computed(() => {
+  const grants = props.background.equipment_grants;
+  return grants ? (grants.b ? [grants.a, grants.b] : [grants.a]) : [];
+});
+const hasEquipment = computed(() => choices.value.length > 0 || hasContent(props.background.equipment));
 const hasSuggestedCharacteristics = computed(() => hasContent(props.background.suggested_characteristics));
 
 // ── Delete ───────────────────────────────────────────────────────────────────
@@ -328,68 +284,40 @@ async function handleDelete() {
 
 // ── Lootbox ──────────────────────────────────────────────────────────────────
 
-const hasCampaign = computed(() => !!campaign.activeCampaignId);
-
 const memberOptions = computed(() => [
   { id: "", name: "Party stash (unassigned)" },
   ...(party.value ?? []).map((m) => ({ id: m.id, name: m.name })),
 ]);
 
-const lootboxOpen = ref(false);
+const openChoice = ref<number | null>(null);
 const selectedMemberId = ref("");
-const lootboxItems = ref<Array<{ name: string; quantity: number }>>([]);
+const lootboxItems = ref<GearGrant[]>([]);
 const granting = ref(false);
 const grantDone = ref(false);
+watch([() => props.background.id, () => campaign.activeCampaignId], () => {
+  openChoice.value = null;
+  grantDone.value = false;
+});
 
-function parseEquipmentItems(raw: string): Array<{ name: string; quantity: number }> {
-  if (!raw.trim()) return [];
-  let text = raw.trim().replace(/\.$/, "");
-  // Normalise "IconClose, and Y" and "IconClose and Y" → split-friendly commas
-  text = text.replace(/,\s*and\s+/g, ", ").replace(/\s+and\s+/g, ", ");
-  return text
-    .split(/,\s+/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => {
-      const qtyMatch = p.match(/^(\d+)\s+(.+)$/);
-      if (qtyMatch) return { quantity: parseInt(qtyMatch[1]), name: qtyMatch[2] };
-      const stripped = p.replace(/^(?:a|an|the|one|some)\s+/i, "");
-      return { quantity: 1, name: stripped };
-    });
-}
-
-function openLootbox() {
-  const plain = extractPlainText(props.background.equipment);
-  lootboxItems.value = parseEquipmentItems(plain);
+function openLootbox(index: number, items: GearGrant[]) {
+  lootboxItems.value = items.map((item) => ({ ...item }));
   selectedMemberId.value = "";
   grantDone.value = false;
-  lootboxOpen.value = true;
+  openChoice.value = index;
 }
 
 async function grantEquipment() {
+  const campaignId = campaign.activeCampaignId;
+  if (!campaignId || granting.value || !lootboxItems.value.length) return;
   granting.value = true;
   try {
-    for (const item of lootboxItems.value) {
-      if (!item.name.trim() || item.quantity < 1) continue;
-      await addItem({
-        item_id: null,
-        library_item_id: null,
-        base_library_item_id: null,
-        name: item.name,
-        quantity: item.quantity,
-        carried_by: selectedMemberId.value || null,
-        location: "backpack",
-        slot: null,
-        is_container: false,
-        container_id: null,
-        is_attuned: false,
-        is_equipped: false,
-        notes: null,
-      });
-    }
-    lootboxOpen.value = false;
+    await grantEquipmentItems(lootboxItems.value, selectedMemberId.value || null, campaignId);
+    void queryClient.invalidateQueries({ queryKey: [PARTY_INVENTORY_QUERY_KEY] });
+    openChoice.value = null;
     grantDone.value = true;
     setTimeout(() => { grantDone.value = false; }, 3000);
+  } catch {
+    toast.error("The equipment couldn't be added. Try again.");
   } finally {
     granting.value = false;
   }
