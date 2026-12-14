@@ -17,6 +17,7 @@
         :icon="IconClose"
         tooltip="Close encounter panel"
         aria-label="Close encounter panel"
+        class="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         @click="$emit('close')"
       />
     </div>
