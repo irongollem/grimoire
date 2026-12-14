@@ -83,7 +83,7 @@ describe("useAreaTool", () => {
     expect(tool.shown.value).toBeNull();
   });
 
-  it("an area that catches nobody picks an empty list, so Damage all has nobody to hit", () => {
+  it("an area that catches nobody picks an empty list", () => {
     const { tool, pick } = setup("cube");
     tool.click({ x: 30, y: 30 });
     expect(pick).toHaveBeenCalledWith([]);
