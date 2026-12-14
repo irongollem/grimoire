@@ -32,7 +32,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 import { travel, travelMs } from "@/lib/motion";
 import { IconHide } from "@/lib/icons";
 import { HIDDEN, hiddenFromPlayers } from "@/rules/fight/stances";
-import { drawToken, type TokenEntity } from "@/lib/tokenRenderer";
+import { DEFAULT_TOKEN_RING_COLOR, drawToken, type TokenEntity } from "@/lib/tokenRenderer";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { cellToPixel, snapPixelToCell } from "@/lib/battlemap/tokenSnap";
 import { DEFAULT_FACTIONS, type RunCombatant, type FactionColor } from "@/types/encounter.types";
@@ -177,7 +177,7 @@ function getFootprint(combatant: RunCombatant): number {
 }
 
 function getFactionColor(factionId: string): string {
-  return factionColorById.value.get(factionId) ?? "#3b82f6";
+  return factionColorById.value.get(factionId) ?? DEFAULT_TOKEN_RING_COLOR;
 }
 
 /** A token is the creature's face (2 Dec 2026): beast form → mini override →

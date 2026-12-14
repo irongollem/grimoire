@@ -3,6 +3,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import type { RunCombatant } from "@/types/encounter.types";
+import { DEFAULT_TOKEN_RING_COLOR } from "@/lib/tokenRenderer";
 import CombatantPortrait from "./CombatantPortrait.vue";
 
 const wildshape = vi.hoisted(() => ({ value: undefined as unknown }));
@@ -53,6 +54,14 @@ describe("CombatantPortrait", () => {
     expect(mountIt(enemy).get("[data-testid=combatant-portrait]").attributes("style")).toContain("rgb(170, 0, 0)");
     const noList = mountIt(druid, { factions: [] });
     expect(noList.get("[data-testid=combatant-portrait]").attributes("style")).toContain("rgb(28, 42, 74)");
+  });
+
+  // Bug caught: a faction the list does not know got its own hardcoded blue, which could drift from the map token's ring.
+  it("rings an unknown faction in the colour the map token uses", () => {
+    const stray = { ...druid, faction_id: "nobody" } as RunCombatant;
+    const style = mountIt(stray).get("[data-testid=combatant-portrait]").attributes("style");
+    expect(style).toContain("rgb(59, 130, 246)");
+    expect(DEFAULT_TOKEN_RING_COLOR).toBe("#3b82f6");
   });
 
   it("falls back to the kind's placeholder when there is no picture", () => {

@@ -29,6 +29,7 @@ import { useRunnerCombatant } from "@/composables/encounters/useRunnerCombatant"
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import { placeholderKind } from "@/lib/wildshapePortrait";
 import { DEFAULT_FACTIONS, type FactionColor, type RunCombatant } from "@/types/encounter.types";
+import { DEFAULT_TOKEN_RING_COLOR } from "@/lib/tokenRenderer";
 
 /**
  * One round portrait for every surface that draws a combatant: the faction's
@@ -57,7 +58,7 @@ const artShown = computed(() => artState(portrait.value.src) === "show");
 
 const ringColor = computed(() => {
   const list = factions.length ? factions : DEFAULT_FACTIONS;
-  return list.find((f) => f.id === combatant.faction_id)?.color ?? "#3b82f6";
+  return list.find((f) => f.id === combatant.faction_id)?.color ?? DEFAULT_TOKEN_RING_COLOR;
 });
 const sizeClass = computed(() => ({ sm: "size-8", md: "size-10", lg: "size-16" })[size]);
 </script>
