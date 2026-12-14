@@ -96,8 +96,7 @@
  * fights never use (30 Oct 2026). The generators now sit in the header's More
  * menu (`runnerMoreItems`), so this draws only what the encounter actually has.
  *
- * "strip" sits above the initiative list on a desktop; "stack" is the phone's
- * combat-tools sheet, where each group takes its own line at thumb size.
+ * It lives in the Tools sheet, where each group takes its own line at thumb size.
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
