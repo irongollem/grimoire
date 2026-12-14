@@ -233,16 +233,7 @@
               class="rounded-lg border border-border bg-card/50 p-3 flex flex-col gap-2"
             >
               <p class="text-eyebrow font-semibold text-muted-foreground">Contents</p>
-              <ul class="space-y-0.5">
-                <li
-                  v-for="(entry, i) in vaultItem.bundle_items"
-                  :key="i"
-                  class="text-body text-foreground flex items-baseline gap-1.5"
-                >
-                  <span class="text-muted-foreground text-xs shrink-0">×{{ entry.quantity ?? 1 }}</span>
-                  {{ entry.name }}
-                </li>
-              </ul>
+              <LibraryGearList :items="vaultItem.bundle_items" />
             </div>
 
             <!-- Written contents + player entries. `vaultItem.content` is already
@@ -441,6 +432,7 @@ import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import ItemStatBlock from "@/components/inventory/ItemStatBlock.vue";
 import { itemSummaryLine, type EquipOption } from "@/components/inventory/itemDetailSummary";
+import LibraryGearList from "@/components/items/LibraryGearList.vue";
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import { useUpdateInventoryItem } from "@/composables/items/usePartyInventory";

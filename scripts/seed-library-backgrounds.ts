@@ -30,6 +30,7 @@
  *   SUPABASE_SERVICE_ROLE_KEY — service-role key (bypasses RLS)
  */
 
+import { BACKGROUND_GRANTS } from "@/data/backgroundGrants";
 import { fetchBackgrounds, resolveOriginFeatAtImport, type ImportedBackground } from "@/lib/library/open5eBackgroundImport";
 import { fetchOpen5eDocuments } from "@/lib/library/open5eMonsterImport";
 import {
@@ -90,7 +91,7 @@ export type SeededBackground = Omit<
 export function buildSeededBackgroundRow(row: ImportedBackground, feats: readonly ClassFeature[]): SeededBackground | null {
   const ruleset = row.ruleset;
   if (!ruleset || !row.source_document_key || !row.source_record_key) return null;
-  const { open5e_import: _import, ai_provenance: _ai, image_url: _image, focal_point: _focal, ...fields } = row;
+  const { equipment_grants: _grants, open5e_import: _import, ai_provenance: _ai, image_url: _image, focal_point: _focal, ...fields } = row;
   const book = row.source_document_key;
   return {
     ...fields,
@@ -107,6 +108,21 @@ export function buildSeededBackgroundRow(row: ImportedBackground, feats: readonl
 // ── feature rows ──────────────────────────────────────────────────────────────
 
 type LibraryRow = Omit<SeededBackground, "feature"> & { features: SpeciesFeatureMap };
+
+/**
+ * PostgREST sends the union of columns in a batch. Keep inserts separate so a refresh
+ * cannot replace a curator's loadout with null, even when adding a new book alongside it.
+ * The upstream equipment text is for display, never parsed as an inventory grant.
+ */
+export function backgroundSeedBatches(rows: readonly SeededBackground[], storedIds: ReadonlySet<string>) {
+  const fresh: SeededBackground[] = [];
+  const refresh: SeededBackground[] = [];
+  for (const row of rows) {
+    if (storedIds.has(row.id)) refresh.push(row);
+    else fresh.push({ ...row, equipment_grants: BACKGROUND_GRANTS[row.id] ?? null });
+  }
+  return { fresh, refresh };
+}
 
 /** The record key of a library background's feature row: its own record key and `_feature` (the migration named it so). */
 export const featureRecordKey = (backgroundRecordKey: string) => `${backgroundRecordKey}_feature`;
@@ -245,14 +261,22 @@ async function main(): Promise<void> {
 
   const unresolved = minted.filter((row) => row.origin_feat_unresolved !== null);
   for (const row of unresolved) console.log(`  ${row.name} (${row.ruleset}): no feat matches "${row.origin_feat_unresolved}"; its origin feat is left empty.`);
-  const withIds = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_backgrounds"));
+  const stored = await fetchStoredIdentities(supabase, "library_backgrounds");
+  const withIds = carryExistingIds(minted, stored);
   console.log("Step 2: Upserting to library_backgrounds table…");
-  const rows: LibraryRow[] = [];
+  const { fresh, refresh } = backgroundSeedBatches(withIds, new Set(stored.map((row) => row.id)));
   const stale: string[] = [];
-  for (const row of withIds) rows.push(await saveFeatureRow(supabase, row, stale));
-  await upsertBatch(supabase, "library_backgrounds", rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
+  const conflict = "source_document_key,source_record_key";
+  const writeBatch = async (batch: SeededBackground[], insertOnly: boolean) => {
+    if (!batch.length) return;
+    const rows: LibraryRow[] = [];
+    for (const row of batch) rows.push(await saveFeatureRow(supabase, row, stale));
+    await upsertBatch(supabase, "library_backgrounds", rows, conflict, { insertOnly });
+  };
+  await writeBatch(fresh, true);
+  if (!parsed.insertOnly) await writeBatch(refresh, false);
   await deleteStaleFeatureRows(supabase, stale);
-  console.log(`  Done, ${rows.length} rows upserted.\n`);
+  console.log(`  Done, ${fresh.length + (parsed.insertOnly ? 0 : refresh.length)} rows upserted.\n`);
   console.log("=== Seeding complete ===");
 }
 

@@ -1,8 +1,7 @@
 <template>
   <div class="space-y-4">
     <p class="text-body text-muted-foreground italic">
-      Choose your starting loadout. Items linked to your vault are added with full stats; unrecognised names are added as
-      text entries you can link later.
+      Choose your starting loadout. Each item comes with its stats and pack contents.
     </p>
 
     <!-- Class equipment choice -->
@@ -24,11 +23,11 @@
           </p>
           <ul class="space-y-0.5">
             <li
-              v-for="item in classEquipmentPack[key].items" :key="item.name + (item.quantity ?? 1)"
+              v-for="item in classEquipmentPack[key].items" :key="item.library_item_id"
               class="text-caption text-foreground flex items-center gap-1.5">
               <span class="text-primary/60 shrink-0">·</span>
               <span v-if="(item.quantity ?? 1) > 1" class="text-muted-foreground">{{ item.quantity }}×</span>
-              {{ item.name }}
+              {{ gearById.get(item.library_item_id)?.name ?? "…" }}
             </li>
           </ul>
         </button>
@@ -49,7 +48,7 @@
     </div>
 
     <!-- The background's equipment was chosen, and granted, when the Background step saved the character -->
-    <div v-if="selectedBg?.equipment" class="rounded-lg border border-border bg-card p-3 space-y-1">
+    <div v-if="selectedBg?.equipment_grants" class="rounded-lg border border-border bg-card p-3 space-y-1">
       <p class="text-label-lg font-semibold text-muted-foreground">BACKGROUND EQUIPMENT</p>
       <p class="text-body text-foreground">
         <template v-if="importBackgroundEquipment && backgroundLoadoutText">
@@ -59,7 +58,7 @@
       </p>
     </div>
 
-    <div v-if="!classEquipmentPack && !selectedBg?.equipment"
+    <div v-if="!classEquipmentPack && !selectedBg?.equipment_grants"
       class="rounded-lg border border-tone-caution/30 bg-tone-caution/5 p-3 flex items-start gap-2">
       <span class="text-ink-caution shrink-0 mt-0.5">⚡</span>
       <p class="text-body text-ink-caution ">
@@ -78,6 +77,7 @@ const { form } = defineProps<{ form: CharacterCreationForm }>();
 const {
   savedClassName,
   classEquipmentPack,
+  gearById,
   classEquipmentChoice,
   importClassEquipment,
   selectedBg,

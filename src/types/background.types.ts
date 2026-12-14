@@ -37,6 +37,10 @@ export type BackgroundFeatureDraft = SpeciesTraitDraft;
  * - `suggested_characteristics` is a block of personality trait / ideal / bond / flaw suggestions.
  * - `source_document_key` is the book a library row (or a copy of one) belongs to: the key to label it by.
  */
+export type GearGrant = { library_item_id: string; quantity: number };
+export type BackgroundLoadout = { items: GearGrant[]; coins: string[] };
+export type BackgroundGrants = { a: BackgroundLoadout; b: BackgroundLoadout | null };
+
 type BackgroundRow = Tables<"backgrounds">;
 
 /** Columns a hand-built `Background` may leave out; the database always returns them. */
@@ -55,7 +59,7 @@ type BackgroundLoose =
 
 export type Background = Omit<
   BackgroundRow,
-  BackgroundLoose | "asi_ability_trio" | "features" | "origin_feat" | "focal_point"
+  BackgroundLoose | "equipment_grants" | "asi_ability_trio" | "features" | "origin_feat" | "focal_point"
 > &
   Partial<Pick<BackgroundRow, "source_title" | "source_url" | "open5e_import">> &
   VersionedContentMetadata & {
@@ -72,6 +76,7 @@ export type Background = Omit<
      * the shape a class's `features` has. Read the rows through `useBackgroundFeatures`.
      */
     features: SpeciesFeatureMap;
+    equipment_grants?: BackgroundGrants | null;
     focal_point: { x: number; y: number } | null;
     ai_provenance?: AiProvenance | null;
   };

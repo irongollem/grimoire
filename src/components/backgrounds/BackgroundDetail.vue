@@ -63,11 +63,22 @@
     </div>
 
     <!-- Equipment -->
-    <div class="flex flex-col gap-1">
+    <div class="flex flex-col gap-2">
       <span class="text-label-lg font-semibold text-muted-foreground">Starting equipment</span>
+      <BackgroundLoadoutEditor v-model="firstLoadout" :label="form.equipment_grants?.b ? 'Choice A' : 'Items and coins'" />
+      <BackgroundLoadoutEditor v-if="form.equipment_grants?.b" v-model="secondLoadout" label="Choice B" />
+      <AppButton
+        class="self-start"
+        variant="subtle"
+        size="sm"
+        :label="form.equipment_grants?.b ? 'Remove choice B' : 'Offer another choice'"
+        @click="toggleAlternative"
+      />
+      <p v-if="invalidChoice" class="text-caption text-ink-caution">Add an item or coins to each choice, or remove choice B.</p>
+      <span class="text-caption text-muted-foreground">Equipment notes are shown to players. Only the items and coins above are granted.</span>
       <RichTextEditor
         v-model="form.equipment"
-        placeholder="Items provided by the background, with any starting coin."
+        placeholder="Describe keepsakes or other details…"
         size="sm"
       />
     </div>
@@ -133,6 +144,7 @@ import TagInput from "@/components/common/controls/TagInput.vue";
 import TagPickerInput from "@/components/common/controls/TagPickerInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import SpeciesTraitSection from "@/components/species/SpeciesTraitSection.vue";
+import BackgroundLoadoutEditor from "./BackgroundLoadoutEditor.vue";
 import OriginFeatPicker from "@/components/backgrounds/OriginFeatPicker.vue";
 import { TOOL_PROFICIENCY_GROUPS, LANGUAGE_GROUPS } from "@/lib/proficiency-lists";
 import { useConfirm } from "@/composables/useConfirm";
@@ -142,10 +154,10 @@ import {
   useDeleteBackground,
   useBackgroundFeatures,
 } from "@/composables/rules/useBackgrounds";
-import { useRuleset } from "@/composables/rules/useRuleset";
+import { provideRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { checkMechanics } from "@/components/features/featureDraft";
 import { traitDraftOf } from "@/rules/speciesTraits";
-import type { AbilityScoreKey, Background, BackgroundFeatureDraft, BackgroundInsert } from "@/types/background.types";
+import type { AbilityScoreKey, Background, BackgroundFeatureDraft, BackgroundLoadout, BackgroundInsert } from "@/types/background.types";
 import { ABILITY_SCORE_KEYS } from "@/types/background.types";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
@@ -165,6 +177,7 @@ function blankForm(): BackgroundInsert {
     tool_proficiencies: [],
     languages: [],
     equipment: null,
+    equipment_grants: null,
     feature: null,
     asi_ability_trio: null,
     origin_feat: null,
@@ -187,6 +200,26 @@ function fromBackground(b: Background): BackgroundInsert {
 }
 
 const form = ref<BackgroundInsert>(props.background ? fromBackground(props.background) : blankForm());
+
+const emptyLoadout = (): BackgroundLoadout => ({ items: [], coins: [] });
+const empty = (loadout: BackgroundLoadout) => !loadout.items.length && !loadout.coins.length;
+const firstLoadout = computed<BackgroundLoadout>({
+  get: () => form.value.equipment_grants?.a ?? emptyLoadout(),
+  set: (a) => {
+    const b = form.value.equipment_grants?.b ?? null;
+    form.value.equipment_grants = !b && empty(a) ? null : { a, b };
+  },
+});
+const secondLoadout = computed<BackgroundLoadout>({
+  get: () => form.value.equipment_grants?.b ?? emptyLoadout(),
+  set: (b) => { form.value.equipment_grants = { a: firstLoadout.value, b }; },
+});
+const invalidChoice = computed(() => !!form.value.equipment_grants?.b && (empty(firstLoadout.value) || empty(secondLoadout.value)));
+function toggleAlternative() {
+  const a = firstLoadout.value;
+  const b = form.value.equipment_grants?.b ? null : emptyLoadout();
+  form.value.equipment_grants = !b && empty(a) ? null : { a, b };
+}
 
 // The background lists its feature by id, so the draft waits for the row. `loadedFeature` holds what it was when it
 // arrived, which a save compares against to see whether the content changed (#606).
@@ -219,6 +252,7 @@ watch(
 
 const { ruleset: tableRuleset } = useRuleset();
 const featureRuleset = computed(() => props.background?.ruleset ?? tableRuleset.value);
+provideRuleset(featureRuleset);
 /** The section edits a list; a background has one feature, so the list holds zero or one draft. */
 const featureList = computed<BackgroundFeatureDraft[]>({
   get: () => (form.value.feature ? [form.value.feature] : []),
@@ -247,7 +281,7 @@ function toggleAsiTrioAbility(key: AbilityScoreKey) {
 }
 
 async function save() {
-  if (!form.value.name.trim() || isAsiTrioInvalid.value || featurePending.value) return;
+  if (!form.value.name.trim() || isAsiTrioInvalid.value || invalidChoice.value || featurePending.value) return;
   // A feature with a half-filled effect would be stored as the parser could read it; the editor shows what is wrong.
   const mechanicsErrors = form.value.feature ? checkMechanics(form.value.feature.mechanics).errors : [];
   if (mechanicsErrors.length > 0) {
@@ -277,6 +311,7 @@ async function save() {
         !deepEqual(f.tool_proficiencies, prior.tool_proficiencies) ||
         !deepEqual(f.languages, prior.languages) ||
         !deepEqual(f.equipment, prior.equipment) ||
+        !deepEqual(f.equipment_grants, prior.equipment_grants) ||
         !deepEqual(f.feature, loadedFeature.value) ||
         !deepEqual(f.origin_feat, prior.origin_feat) ||
         !deepEqual(f.asi_ability_trio, prior.asi_ability_trio) ||
@@ -306,7 +341,7 @@ async function remove() {
 
 defineExpose({
   saving,
-  canSave: computed(() => !saving.value && !featurePending.value && !!form.value.name.trim() && !isAsiTrioInvalid.value),
+  canSave: computed(() => !saving.value && !featurePending.value && !!form.value.name.trim() && !isAsiTrioInvalid.value && !invalidChoice.value),
   save,
   remove,
 })

@@ -151,7 +151,7 @@
     <!-- ═══ ADD ITEM (floating form) ═══ -->
     <PlayerAddItemPanel
       :all-items="catalogue ?? []"
-      @submit="addItem"
+      :add="addItem"
     />
 
     <!-- Item detail panel -->
@@ -541,7 +541,6 @@ const {
   member,
   myItems,
   allItems,
-  catalogue: computed(() => catalogue.value),
   partyMembers: computed(() => partyMembers.value),
   selectedInv,
 });
