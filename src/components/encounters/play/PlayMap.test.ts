@@ -732,11 +732,36 @@ describe("PlayMap table tools (#1125 frame 11)", () => {
 
   it("sends a revealed mover's route to the table, once", async () => {
     walk.value = null;
+    s.memory = ["1,1", "2,1"];
     const w = mountMap({}, withPlayback());
     walk.value = { id: "a", path: PATH };
     await w.vm.$nextTick();
     expect(s.sendWalk).toHaveBeenCalledTimes(1);
     expect(s.sendWalk).toHaveBeenCalledWith("a", [[1, 1], [2, 1]]);
+  });
+
+  // Bug caught: a walk through fog told the players which way a creature went in ground they cannot see.
+  it("sends nothing when any square of the route is on ground the players cannot see", async () => {
+    walk.value = null;
+    s.memory = ["1,1"];
+    s.sight = [];
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).not.toHaveBeenCalled();
+    s.memory = [];
+  });
+
+  it("counts a square seen right now, not only remembered ones", async () => {
+    walk.value = null;
+    s.memory = ["1,1"];
+    s.sight = ["2,1"];
+    const w = mountMap({}, withPlayback());
+    walk.value = { id: "a", path: PATH };
+    await w.vm.$nextTick();
+    expect(s.sendWalk).toHaveBeenCalledTimes(1);
+    s.memory = [];
+    s.sight = [];
   });
 
   // Bug caught: a rehearsal's walk reached the players' screens.

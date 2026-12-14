@@ -427,7 +427,7 @@ const tableTools = usePlayTableTools({
 
 // ── A server-played turn's walk (#1437 decision 6) ──
 // The token layer slides along it; the table hears the route too, except for a creature the players must not learn
-// about, and never from a rehearsal. A moment: nothing is stored.
+// about or across ground they cannot see, and never from a rehearsal. A moment: nothing is stored.
 const playback = useInjectedTurnPlayback();
 const testRun = useTestRun();
 const walks = computed(() => {
@@ -440,6 +440,10 @@ watch(
     if (!w || !canEdit.value || testRun.active()) return;
     const mover = state.placed.value.find((c) => c.instance_id === w.id);
     if (!mover || mover.reveal_state === "hidden" || mover.reveal_state === "unseen" || hiddenFromPlayers(mover)) return;
+    // A route through ground the players cannot see would show them where the creature went in the dark: their token
+    // jumps instead. Same ground as the players' own map shows (what the map remembers plus what is seen now).
+    const shown = shownCells(state.memory.value, state.sight.value);
+    if (!w.path.every((cell) => shown.has(`${cell.x},${cell.y}`))) return;
     table.sendWalk(w.id, w.path.map((cell): Point => [cell.x, cell.y]));
   },
 );
