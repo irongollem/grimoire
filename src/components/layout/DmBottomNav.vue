@@ -229,12 +229,11 @@ function go(to: string) {
 // covers the section (its "Full form" is the page's own handler), through that
 // handler where it does not (`useBarCreate`), and opens the sheet on the last
 // type where the page offers nothing. With no campaign there is nothing to put
-// a record in, so that last case opens the More grid.
+// a record in, so the sheet stays shut and the More grid opens instead.
 function onCreate() {
   const action = barCreateAction.value;
-  if (action?.quick) quickCreate.open(action.quick, action.run);
-  else if (action) action.run();
-  else if (campaignStore.activeCampaignId) quickCreate.open();
+  if (action && !action.quick) action.run();
+  else if (campaignStore.activeCampaignId) quickCreate.open(action?.quick, action?.run);
   else moreOpen.value = true;
 }
 </script>

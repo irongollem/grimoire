@@ -1,8 +1,9 @@
 # Quick create
 
 The DM's sheet for jotting something down mid-session: a name, one line and optionally a place, filed as an NPC,
-quest, note, encounter or location without leaving the page (#1437). Everything it files starts hidden from players,
-and the typed line always goes to a DM-only column.
+quest, note, encounter or location without leaving the page (#1437). Everything it files starts hidden from players.
+The typed line goes to a DM-only column for an NPC, quest, encounter and location. A note has no such column: its line
+is the note's `content`, hidden by the note's audience and shown to players once the note is shared.
 
 ## Public surface
 
@@ -18,5 +19,6 @@ and the typed line always goes to a DM-only column.
   with `useStartFight`.
 - `composables/useQuickCreateSubmit.ts`: quota check, insert, toast and paywall.
 
-"Full form" runs the create the current page lent (`fullForm`) while the type is still the one it asked for, and
-otherwise goes to the type's own create route. A save never navigates.
+"Full form" on a sheet with a name files the record first and opens its editor. With no name it runs the create the
+current page lent (`fullForm`) while the type is still the one it asked for, and otherwise goes to the type's own
+create route. A save never navigates.

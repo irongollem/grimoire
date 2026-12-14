@@ -316,4 +316,70 @@ describe("QuickCreateSheet full form", () => {
     expect(mocks.push).not.toHaveBeenCalled();
     expect(page().get("[data-paywall]").text()).toBe("npcs");
   });
+
+  it("fails if Full form on typed work opens a blank editor instead of filing it and opening that record", async () => {
+    const pageCreate = vi.fn();
+    mocks.npc.mockResolvedValue({ id: "ada-1" });
+    await openSheet("npc", pageCreate);
+    await fill("Ada", "owes money");
+    await fullForm();
+    await flushPromises();
+
+    expect(mocks.npc).toHaveBeenCalledWith(expect.objectContaining({ name: "Ada" }));
+    expect(mocks.push).toHaveBeenCalledWith("/npcs/ada-1");
+    expect(pageCreate).not.toHaveBeenCalled();
+    expect(quickCreate.request.value).toBeNull();
+  });
+
+  it("fails if a Full form whose save failed navigates away and loses the text", async () => {
+    mocks.quest.mockRejectedValue(new Error("offline"));
+    await openSheet("quest");
+    await fill("The mill");
+    await fullForm();
+    await flushPromises();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(field("name").element.value).toBe("The mill");
+    expect(quickCreate.request.value).not.toBeNull();
+  });
+
+  it("fails if a Full form save landing after the sheet was reopened drags the DM to the old record", async () => {
+    const pending = deferred();
+    mocks.npc.mockReturnValue(pending.promise.then(() => ({ id: "old" })));
+    await openSheet("npc");
+    await fill("Ada");
+    await fullForm();
+    quickCreate.close();
+    await nextTick();
+    quickCreate.open("npc");
+    await nextTick();
+    pending.resolve();
+    await flushPromises();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(quickCreate.request.value).not.toBeNull();
+  });
+});
+
+describe("QuickCreateSheet backdrop", () => {
+  const tapBeside = async () => {
+    const overlay = page().get('[role="dialog"]').element.parentElement!;
+    await new DOMWrapper(overlay).trigger("mousedown");
+  };
+
+  it.each(["name", "line"] as const)("fails if a stray tap discards a typed %s", async (typed) => {
+    await openSheet("npc");
+    await field(typed).setValue("Ada");
+    await tapBeside();
+
+    expect(quickCreate.request.value).not.toBeNull();
+  });
+
+  it("fails if an untouched sheet cannot be tapped away", async () => {
+    await openSheet("npc");
+    await field("name").setValue("   ");
+    await tapBeside();
+
+    expect(quickCreate.request.value).toBeNull();
+  });
 });

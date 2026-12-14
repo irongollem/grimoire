@@ -7,15 +7,15 @@ export interface QuickCreateKind {
   resource: QuotaResource;
   /** Where the toast says the record went. */
   section: string;
-  /** The type's own create form, for "Full form" when the page lent none. */
-  newRoute: string;
+  /** The type's list route: `/new` under it is the blank editor, `/<id>` a record's own. */
+  route: string;
   linePlaceholder: string;
 }
 
 export const QUICK_CREATE_KINDS: Record<QuickCreateType, QuickCreateKind> = {
-  npc: { label: "NPC", resource: "npcs", section: "NPCs", newRoute: "/npcs/new", linePlaceholder: "What do you need to remember?" },
-  quest: { label: "Quest", resource: "quests", section: "Quests", newRoute: "/quests/new", linePlaceholder: "What is it about?" },
-  note: { label: "Note", resource: "notes", section: "Notes", newRoute: "/notes/new", linePlaceholder: "What happened?" },
-  encounter: { label: "Encounter", resource: "encounters", section: "Encounters", newRoute: "/encounters/new", linePlaceholder: "Who is waiting there?" },
-  location: { label: "Location", resource: "locations", section: "the Atlas", newRoute: "/locations/new", linePlaceholder: "What is it like?" },
+  npc: { label: "NPC", resource: "npcs", section: "NPCs", route: "/npcs", linePlaceholder: "What do you need to remember?" },
+  quest: { label: "Quest", resource: "quests", section: "Quests", route: "/quests", linePlaceholder: "What is it about?" },
+  note: { label: "Note", resource: "notes", section: "Notes", route: "/notes", linePlaceholder: "What happened?" },
+  encounter: { label: "Encounter", resource: "encounters", section: "Encounters", route: "/encounters", linePlaceholder: "Who is waiting there?" },
+  location: { label: "Location", resource: "locations", section: "the Atlas", route: "/locations", linePlaceholder: "What is it like?" },
 };

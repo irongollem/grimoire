@@ -40,7 +40,7 @@ export function useQuickCreateSubmit() {
   /** The cap to sell past, while its paywall is up. */
   const paywall = ref<QuotaResource | null>(null);
 
-  const inserts: Record<QuickCreateType, (name: string, line: string, placeId: string | null) => Promise<unknown>> = {
+  const inserts: Record<QuickCreateType, (name: string, line: string, placeId: string | null) => Promise<{ id: string }>> = {
     npc: (name, line, placeId) => createNpc.mutateAsync(npcPayload(name, line, placeId)),
     quest: (name, line, placeId) => createQuest.mutateAsync(questPayload(name, line, placeId)),
     note: (name, line) => createNote.mutateAsync(notePayload(name, line)),
@@ -55,20 +55,20 @@ export function useQuickCreateSubmit() {
     return false;
   }
 
-  /** True when the record was filed. The draft is read once, so later edits do not change what is being saved. */
-  async function submit({ type, name, line, placeId }: QuickCreateDraft): Promise<boolean> {
+  /** The new record's id, or null when nothing was filed. The draft is read once, so later edits do not change it. */
+  async function submit({ type, name, line, placeId }: QuickCreateDraft): Promise<string | null> {
     const trimmed = name.trim();
-    if (pending.value || !trimmed || !hasRoom(type)) return false;
+    if (pending.value || !trimmed || !hasRoom(type)) return null;
     pending.value = true;
     try {
-      await inserts[type](trimmed, line.trim(), placeId || null);
+      const { id } = await inserts[type](trimmed, line.trim(), placeId || null);
       toast.success(`${trimmed} filed under ${QUICK_CREATE_KINDS[type].section}`);
-      return true;
+      return id;
     } catch (e) {
       // The cap can be reached between the read above and the insert.
       if (isQuotaExceeded(e)) paywall.value = QUICK_CREATE_KINDS[type].resource;
       else toast.error(toast.fromError(e));
-      return false;
+      return null;
     } finally {
       pending.value = false;
     }

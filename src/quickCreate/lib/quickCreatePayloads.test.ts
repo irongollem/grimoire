@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineToRich, locationPayload, notePayload, npcPayload, questPayload } from "./quickCreatePayloads";
+import { encounterPayload, lineToRich, locationPayload, notePayload, npcPayload, questPayload } from "./quickCreatePayloads";
 
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
@@ -26,6 +26,19 @@ describe("quick create payloads", () => {
 
   it("fails if a blank line is stored as an empty document, which TipTap refuses", () => {
     expect(lineToRich("   ")).toBeNull();
+  });
+
+  it("fails if an NPC's line is dropped or filed in a description players can be shown", () => {
+    const npc = npcPayload("Ada", "owes the party money", null);
+    expect(JSON.parse(npc.notes ?? "null")).toEqual(doc("owes the party money"));
+    expect(npc.appearance).toBeUndefined();
+    expect(npc.personality).toBeUndefined();
+    expect(npc.backstory).toBeUndefined();
+  });
+
+  it("fails if an encounter's line is not the rich description its editor reads", () => {
+    const encounter = encounterPayload("Ambush", "four <goblins>", null);
+    expect(JSON.parse(encounter.description ?? "null")).toEqual(doc("four <goblins>"));
   });
 
   it("fails if a jotted NPC starts out revealed to players", () => {

@@ -1,5 +1,12 @@
 <template>
-  <AppModal :open="mounted && request !== null" align="sheet" size="sm" @close="close">
+  <!-- A stray tap beside the sheet must not throw typed text away; Escape and the close button still dismiss. -->
+  <AppModal
+    :open="mounted && request !== null"
+    align="sheet"
+    size="sm"
+    :backdrop-dismiss="!name.trim() && !line.trim()"
+    @close="close"
+  >
     <ModalHeader title="Quick create" closeable @close="close" />
 
     <form
@@ -35,7 +42,7 @@
       </div>
 
       <div class="flex items-center justify-between gap-3 pt-1">
-        <AppButton variant="ghost" size="md" label="Full form" @click="openFullForm" />
+        <AppButton variant="ghost" size="md" label="Full form" :disabled="pending" @click="openFullForm" />
         <AppButton
           type="submit"
           variant="primary"
@@ -127,16 +134,30 @@ function chooseType(next: QuickCreateType) {
   remember(next);
 }
 
-async function save() {
+/** Files what is typed. The new record's id, unless it was not filed or this sheet has since been shut or reopened. */
+async function file(): Promise<string | null> {
   const asked = request.value;
-  const filed = await submit({ type: type.value, name: name.value, line: line.value, placeId: placeId.value });
+  const id = await submit({ type: type.value, name: name.value, line: line.value, placeId: placeId.value });
   // A sheet shut and opened again while this saved is a new one, and stays.
-  if (filed && request.value === asked) close();
+  return request.value === asked ? id : null;
 }
 
-function openFullForm() {
+async function save() {
+  if (await file()) close();
+}
+
+async function openFullForm() {
   const asked = request.value;
   if (!asked) return;
+  // Typed work is filed first and its own editor opened, so none of it is lost to a blank form.
+  if (name.value.trim()) {
+    const { route: list } = QUICK_CREATE_KINDS[type.value];
+    const id = await file();
+    if (!id) return;
+    close();
+    router.push(`${list}/${id}`);
+    return;
+  }
   // The page's own create is for the type it asked for, not for one switched to since.
   if (type.value === asked.type && asked.fullForm) {
     close();
@@ -145,6 +166,6 @@ function openFullForm() {
   }
   if (!hasRoom(type.value)) return;
   close();
-  router.push(QUICK_CREATE_KINDS[type.value].newRoute);
+  router.push(`${QUICK_CREATE_KINDS[type.value].route}/new`);
 }
 </script>

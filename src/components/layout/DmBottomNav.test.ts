@@ -92,6 +92,15 @@ describe("DmBottomNav", () => {
     expect(quickCreate.request.value?.fullForm).toBe(run);
   });
 
+  // Bug caught: a quick page with no campaign filing a record that belongs to every campaign.
+  it("keeps the sheet shut on a quick page with no campaign", async () => {
+    state.campaign.activeCampaignId = null;
+    lend({ label: "New Location", run: vi.fn(), quick: "location" });
+    const wrapper = await pressPlus();
+    expect(quickCreate.request.value).toBeNull();
+    expect(wrapper.getComponent(Sheet).props("open")).toBe(true);
+  });
+
   // Bug caught: "+" on a page the sheet does not cover opening the sheet over its own create.
   it("runs the page's create where the sheet does not cover it", async () => {
     const run = vi.fn();
