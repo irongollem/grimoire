@@ -75,7 +75,7 @@ select is_empty(
 select set_config('request.jwt.claims', '{"sub":"7a5b0000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select is((select count(*)::int from public.session_absences), 1, 'the DM sees who is out');
 
--- ── A renamed evening (20261209224347, 20261214072747) ──────────────────────
+-- ── A renamed evening (20261209224347, 20261214094436) ──────────────────────
 -- A 'regular' row renames its own evening and nothing else, so it must stand
 -- on the evening it replaces; one on another date would be a move in disguise.
 -- The plan is columns on the session now: campaign_sessions_plan_has_a_date and

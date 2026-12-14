@@ -148,7 +148,7 @@ const planOf = (p: Row): Plan => ({
 });
 
 /**
- * An older file's `session_proposals`, folded the way migration 20261214072747 folded the stored rows. A linked
+ * An older file's `session_proposals`, folded the way migration 20261214094436 folded the stored rows. A linked
  * proposal that was not cancelled lays its plan on its session (a "proposed" one is "confirmed": it was started).
  * A past unlinked one lays its plan on the one held session played that day (its start's UTC date, or that date
  * twelve hours earlier for an evening west of UTC, else `played_on`), when there is exactly one and no other
