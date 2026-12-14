@@ -32,6 +32,8 @@
           <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
         </div>
 
+        <PlayerFightCompanions v-if="!liveState" :member-id="myMemberId" :fighting="false" />
+
         <template v-else>
           <!-- A save the DM asked of your character: it comes before anything else, since the DM is waiting on it. -->
           <PlayerEventSave />
@@ -155,6 +157,8 @@
             :party-map="partyMap"
             @combatant-click="onCombatantClick"
           />
+
+          <PlayerFightCompanions :member-id="myMemberId" fighting />
         </template>
 
       </div>
@@ -193,6 +197,7 @@ import { useScreenShake } from "@/composables/useScreenShake";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
+import PlayerFightCompanions from "@/components/player/PlayerFightCompanions.vue";
 import PlayerEventSave from "@/components/player/PlayerEventSave.vue";
 import TurnSavePrompts from "@/components/player/TurnSavePrompts.vue";
 import { useTurnPrompts } from "@/composables/encounters/useEventSaves";

@@ -60,7 +60,7 @@ Chat is **NPCs only**. Locations, items, quests and encounters have never announ
 
 - **Session number**, prefilled with the highest number in the log plus one (`nextSessionNumber`; empty while nothing is numbered). It is a label the DM may change. **Start without a number** clears it, for a test or a one-shot.
 - **What to start**, chosen by `pickStartTarget` (`src/lib/sessions/startTarget.ts`): a planned session confirmed or regular dated from yesterday to seven days ahead (the earliest is the default, captioned "Scheduled for Thursday 17 December"), a regular evening from the rhythm dated today or yesterday with no row yet (start sends `p_cadence_date`), a past planned row never played or one more than seven days ahead (offered, never the default), a merely `proposed` row in the window (the default only when no confirmed or regular evening is; starting it confirms it), or "A new session". Starting a planned row starts that row itself, so its title and plan are the session's; nothing is matched by title.
-- **Title** (optional), prefilled from the chosen row's own title; blank for a new session (placeholder "No title").
+- **Title** (optional), prefilled from the chosen row's own title; blank for a new session (placeholder "No title"). While a planned row is chosen, a line under it says where the number and title came from: "From today's scheduled session.", or "From the session scheduled (or proposed) for Thursday 17 December."; a new session and a regular evening with no row show none.
 - A "Last time" line naming the last played session (`lastPlayedSession`).
 
 The prefill is recomputed on each open, so a number set last week never outlives the session that has since taken it.

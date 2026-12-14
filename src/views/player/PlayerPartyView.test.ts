@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   inLedger: true,
   unreadError: false,
   ready: true,
+  companions: null as null | { value: { id: string; combat_ready: boolean }[] },
 }));
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ replace: vi.fn() }) }));
@@ -23,7 +24,11 @@ vi.mock("@/composables/rules/useGameSystem", () => ({
 vi.mock("@/composables/party/useActiveParty", () => ({
   useActiveParty: () => ({ data: ref([{ id: "pm1", name: "Brann" }]), isLoading: ref(false) }),
 }));
-vi.mock("@/composables/encounters/useCompanions", () => ({ useCompanions: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/encounters/useCompanions", async () => {
+  const { ref } = await import("vue");
+  mocks.companions = ref([]);
+  return { useCompanions: () => ({ data: mocks.companions }) };
+});
 vi.mock("@/composables/npcs/useNpcs", () => ({
   useSharedNpcs: () => ({
     // n2 is met through a place's shared NPCs: the server returns it though its own audience does not list the character.
@@ -83,7 +88,7 @@ const stubs = {
   PeopleFilterSheet: stub("PeopleFilterSheet"),
   PartyMemberLightbox: stub("PartyMemberLightbox"),
   PlayerNpcLightbox: stub("PlayerNpcLightbox"),
-  PlayerPartyCompanionLightbox: stub("PlayerPartyCompanionLightbox"),
+  PlayerPartyCompanionLightbox: { name: "PlayerPartyCompanionLightbox", props: ["companion"], template: "<div />" },
   CompanionForm: stub("CompanionForm"),
   ImageLightbox: stub("ImageLightbox"),
 };
@@ -163,6 +168,16 @@ describe("PlayerPartyView", () => {
     const w = mountView();
     expect(w.find('[data-test="PeopleWaitingPane"]').exists()).toBe(false);
     expect(w.find('[data-test="PeopleDetailPane"]').exists()).toBe(false);
+  });
+
+  // Bug caught: the card held a copy of the row as tapped, so its own Joining / Elsewhere and HP writes never showed.
+  it("shows the companion card the row as it is now, not as it was tapped", async () => {
+    mocks.companions!.value = [{ id: "c1", combat_ready: true }];
+    const w = mountView();
+    w.findComponent({ name: "PeopleCompanyStrip" }).vm.$emit("open-companion", mocks.companions!.value[0]);
+    mocks.companions!.value = [{ id: "c1", combat_ready: false }];
+    await w.vm.$nextTick();
+    expect(w.findComponent({ name: "PlayerPartyCompanionLightbox" }).props("companion")).toEqual({ id: "c1", combat_ready: false });
   });
 
   // Fails if a failed get_my_unread leaves the ledger on its skeleton for good (the page never classifies without the

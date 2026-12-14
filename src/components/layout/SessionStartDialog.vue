@@ -61,6 +61,7 @@
             Title <span class="font-normal text-muted-foreground">(optional)</span>
           </label>
           <AppInput id="session-start-title" v-model.trim="title" size="md" placeholder="No title" />
+          <p v-if="provenance" class="text-caption text-muted-foreground">{{ provenance }}</p>
         </div>
 
         <p v-if="lastTime" class="text-caption text-muted-foreground">Last time: {{ lastTime }}</p>
@@ -84,6 +85,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import { useSessionStartTarget } from "@/composables/sessions/useSessionStartTarget";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import {
@@ -94,7 +96,7 @@ import {
   lastPlayedSession,
   prefersContinue,
 } from "@/lib/sessions/sessionPrefill";
-import { startOptionsOf, type StartCandidate } from "@/lib/sessions/startTarget";
+import { formatStartDay, startOptionsOf, type StartCandidate } from "@/lib/sessions/startTarget";
 import type { StartSessionOptions } from "@/composables/campaign/useCampaignSession";
 
 const {
@@ -115,6 +117,7 @@ const emit = defineEmits<{
 
 const { data: log } = useCampaignSessions();
 const start = useSessionStartTarget();
+const today = useLocalToday();
 
 const number = ref<number | null>(null);
 const title = ref("");
@@ -141,6 +144,15 @@ const last = computed(() => lastPlayedSession(log.value ?? []));
 const lastTime = computed(() =>
   last.value ? `${sessionLabel(last.value).replace(": ", ", ")} · ${formatSessionDay(last.value)}` : null,
 );
+
+/** Where the pre-filled number and title came from, when they are a planned session's. */
+const provenance = computed(() => {
+  const c = selected.value;
+  if (c.kind !== "session") return null;
+  const proposed = c.session.schedule_status === "proposed";
+  if (c.date === today.value && !proposed) return "From today's scheduled session.";
+  return `From the session ${proposed ? "proposed" : "scheduled"} for ${formatStartDay(c.date)}.`;
+});
 
 function optionLabel(c: StartCandidate): string {
   if (c.kind === "new") return "A new session";

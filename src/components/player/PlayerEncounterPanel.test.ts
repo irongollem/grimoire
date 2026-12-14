@@ -12,7 +12,16 @@ const h = vi.hoisted(() => ({
   /** Features the seated character holds, as the sheet's grants would load them. */
   features: [] as unknown[],
   grantsRead: vi.fn(),
+  companions: [] as unknown[],
+  updateCompanion: vi.fn(),
 }));
+vi.mock("@/composables/encounters/useCompanions", async () => {
+  const { computed } = await import("vue");
+  return {
+    useCompanions: () => ({ data: computed(() => h.companions) }),
+    useUpdateCompanion: () => ({ mutateAsync: h.updateCompanion }),
+  };
+});
 vi.mock("@/composables/party/useRollsAtTheRoll", async () => {
   const { testRolls } = await import("@/test/characterRolls");
   return {
@@ -95,6 +104,8 @@ function place(over: Record<string, unknown>) {
 
 beforeEach(() => {
   h.memberId = null;
+  h.companions = [];
+  h.updateCompanion.mockReset();
   h.promptRoll.mockReset();
   h.features = [];
   h.grantsRead.mockClear();
@@ -223,5 +234,33 @@ describe("the saves a turn calls for (#911 wave 7)", () => {
     const other = mountPanel();
     await new Promise((r) => setTimeout(r, 20));
     expect(other.find("[data-testid=turn-save-prompts]").exists()).toBe(false);
+  });
+});
+
+// The switch went out with the lobby (#1437): the player could no longer say, from the fight, whether a companion comes.
+describe("the player's say in whether a companion fights", () => {
+  const companion = (name: string, over: Record<string, unknown> = {}) => ({
+    id: name, name, companion_type: "familiar", owner_party_member_id: "pm-1", combat_ready: true, ...over,
+  });
+  const button = (w: ReturnType<typeof mountPanel>, label: string) => w.findAll("a").find((a) => a.text() === label);
+
+  function seatWith(live: boolean) {
+    h.memberId = "pm-1";
+    h.companions = [companion("Biscuit"), companion("Moth", { companion_type: "pet" }), companion("Rex", { owner_party_member_id: "pm-2" })];
+    (h.live as { value: unknown }).value = live
+      ? { id: "enc-1", is_running: true, current_round: 2, active_combatant_index: 0, combatants_live: [], location_id: "loc-1" }
+      : null;
+  }
+
+  it.each([true, false])("writes Elsewhere for your own companion, fight running: %s", async (live) => {
+    seatWith(live);
+    const w = mountPanel();
+    await button(w, "Elsewhere")?.trigger("click");
+    expect(h.updateCompanion).toHaveBeenCalledWith({ id: "Biscuit", update: { combat_ready: false } });
+    // A pet never fights and another player's companion is not yours to bench.
+    expect(w.text()).not.toContain("Moth");
+    expect(w.text()).not.toContain("Rex");
+    // The roster was built when the fight opened: during one, the switch is for the next.
+    expect(w.text().includes("For the next fight")).toBe(live);
   });
 });

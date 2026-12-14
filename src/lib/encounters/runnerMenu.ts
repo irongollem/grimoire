@@ -20,6 +20,8 @@ export interface RunnerMoreState {
   prevTurn?: { disabled: boolean; reason?: string };
   /** Offer Look up here (a compact bar has no button for it). */
   lookUp?: boolean;
+  /** Offer the manual page here (a compact bar has no info link for it). */
+  help?: boolean;
   /** The View toggles, listed here as ticks with a Reset view (a compact bar has no View button). Absent: none. */
   view?: { key: string; label: string; checked: boolean }[];
 }
@@ -41,6 +43,7 @@ export function runnerMoreItems(state: RunnerMoreState): OverflowMenuEntry[] {
     for (const v of state.view) items.push({ key: `${VIEW_PREFIX}${v.key}`, label: `View: ${v.label}`, checked: v.checked });
     items.push({ key: "reset-view", label: "Reset view" });
   }
+  if (state.help) items.push({ key: "help", label: "How the runner works" });
   items.push({ key: "abandon", label: "Abandon fight…", danger: true });
   if (state.endInMenu) items.push({ key: "end-fight", label: "End fight", danger: true });
   return items;
