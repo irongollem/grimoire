@@ -50,7 +50,7 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import MenuPopover from "@/components/common/overlays/MenuPopover.vue";
 import { IconCheck, IconChevronDown, IconLayers, IconReset } from "@/lib/icons";
-import type { PlayViewState } from "./playTypes";
+import { PLAY_VIEW_ENTRIES, type PlayViewState } from "./playTypes";
 
 /** The toggles that sat on the old battle map toolbar, behind one button (#1125 frame 10). */
 const view = defineModel<PlayViewState>({ required: true });
@@ -61,18 +61,8 @@ const { only = null, labels = {} } = defineProps<{
 }>();
 const emit = defineEmits<{ "reset-view": [] }>();
 
-const ENTRIES: { key: keyof PlayViewState; label: string }[] = [
-  { key: "asPlayer", label: "As players see it" },
-  { key: "showGrid", label: "Grid" },
-  { key: "showZones", label: "Zones" },
-  { key: "showTokens", label: "Tokens" },
-  { key: "showFog", label: "Fog" },
-  { key: "followTurn", label: "Follow the turn" },
-  { key: "showLegend", label: "Legend" },
-];
-
 const entries = computed(() =>
-  ENTRIES.filter((e) => only === null || only.includes(e.key)).map((e) => ({ key: e.key, label: labels[e.key] ?? e.label })),
+  PLAY_VIEW_ENTRIES.filter((e) => only === null || only.includes(e.key)).map((e) => ({ key: e.key, label: labels[e.key] ?? e.label })),
 );
 
 function onReset(close: (refocus: boolean) => void) {

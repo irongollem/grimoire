@@ -215,7 +215,7 @@ describe("PlayLayout", () => {
     });
   });
 
-  describe("md to lg: the card is a slip over the map", () => {
+  describe("md to lg: the card is a slip over the roster", () => {
     beforeEach(() => {
       width.wide.value = false;
     });
@@ -229,7 +229,7 @@ describe("PlayLayout", () => {
       await w.get("[data-testid=row-b]").trigger("click");
       const slip = w.get("[data-slip] [data-testid=card]");
       expect(slip.attributes("data-shown")).toBe("b");
-      expect(w.get("main").element.contains(slip.element)).toBe(true);
+      expect(w.get("main").element.contains(slip.element)).toBe(false);
       const asides = w.findAll("aside[aria-label=Detail]");
       expect(asides).toHaveLength(1);
       expect(asides[0].attributes("data-slip")).toBeDefined();

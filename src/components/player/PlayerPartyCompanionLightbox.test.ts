@@ -35,7 +35,7 @@ describe("PlayerPartyCompanionLightbox controls", () => {
   it("gives the owner of a familiar the HP stepper, status toggle and condition picker", () => {
     const text = mountLightbox("familiar").text();
     expect(text).toContain("DMG");
-    expect(text).toContain("With the party");
+    expect(text).toContain("Joining");
     expect(text).toContain("+ Condition");
   });
 
@@ -43,7 +43,7 @@ describe("PlayerPartyCompanionLightbox controls", () => {
     const wrapper = mountLightbox("pet");
     const text = wrapper.text();
     expect(text).not.toContain("DMG");
-    expect(text).not.toContain("With the party");
+    expect(text).not.toContain("Joining");
     expect(text).not.toContain("+ Condition");
     expect(text).toContain("Edit");
     expect(text).toContain("Delete");

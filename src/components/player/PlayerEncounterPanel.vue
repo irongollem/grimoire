@@ -25,12 +25,16 @@
     <div class="flex-1 overflow-y-auto">
       <div class="p-3 space-y-3">
 
-        <!-- No encounter in progress -->
-        <div v-if="!liveState" class="text-center py-12 space-y-3">
-          <IconEncounter class="h-8 w-8 text-muted-foreground/30 mx-auto" />
-          <p class="text-body text-muted-foreground">No encounter in progress.</p>
-          <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
-        </div>
+        <template v-if="!liveState">
+          <!-- No encounter in progress -->
+          <div class="text-center py-12 space-y-3">
+            <IconEncounter class="h-8 w-8 text-muted-foreground/30 mx-auto" />
+            <p class="text-body text-muted-foreground">No encounter in progress.</p>
+            <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
+          </div>
+
+          <PlayerFightCompanions :member-id="myMemberId" :fighting="false" />
+        </template>
 
         <template v-else>
           <!-- A save the DM asked of your character: it comes before anything else, since the DM is waiting on it. -->
@@ -155,6 +159,8 @@
             :party-map="partyMap"
             @combatant-click="onCombatantClick"
           />
+
+          <PlayerFightCompanions :member-id="myMemberId" fighting />
         </template>
 
       </div>
@@ -193,6 +199,7 @@ import { useScreenShake } from "@/composables/useScreenShake";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
+import PlayerFightCompanions from "@/components/player/PlayerFightCompanions.vue";
 import PlayerEventSave from "@/components/player/PlayerEventSave.vue";
 import TurnSavePrompts from "@/components/player/TurnSavePrompts.vue";
 import { useTurnPrompts } from "@/composables/encounters/useEventSaves";

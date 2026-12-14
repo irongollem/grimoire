@@ -6,16 +6,17 @@ import type { FightSite } from "@/lib/locations/explore";
 
 const h = await vi.hoisted(async () => {
   const { ref: vueRef } = await import("vue");
-  return { site: vueRef<{ id: string; name: string } | null>(null), back: { value: null as string | null }, narrow: vueRef(false) };
+  return { site: vueRef<{ id: string; name: string } | null>(null), back: { value: null as string | null }, push: vi.fn(), narrow: vueRef(false), compact: vueRef(false) };
 });
-vi.mock("@/composables/useBreakpoint", async (orig) => ({ ...(await orig<object>()), useIsMobile: () => h.narrow }));
+vi.mock("@/composables/useBreakpoint", async (orig) => ({ ...(await orig<object>()), useIsMobile: () => h.narrow, useBelow: (bp: string) => (bp === "lg" ? h.compact : h.narrow) }));
 vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: () => h.site }));
 vi.mock("vue-router", async (orig) => ({
   ...(await orig<object>()),
-  useRouter: () => ({ options: { history: { state: { back: h.back.value } } } }),
+  useRouter: () => ({ options: { history: { state: { back: h.back.value } } }, push: h.push }),
 }));
 
 import PlayBar from "./PlayBar.vue";
+import { manualPageRoute } from "@/lib/nav";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 
@@ -45,6 +46,7 @@ describe("PlayBar grouping", () => {
     setActivePinia(createPinia());
     useEncounterRunStore().round = 2;
     h.narrow.value = false;
+    h.compact.value = false;
     useRunnerAutopilot().value = false;
     document.body.innerHTML = "";
   });
@@ -100,6 +102,20 @@ describe("PlayBar grouping", () => {
     expect(w.emitted("abandon")).toHaveLength(1);
   });
 
+  // The info link is only on the wide bar (#1437): a tablet or phone had no way to the manual from the fight.
+  it("opens the runner's manual page from More on a compact bar, and only there", async () => {
+    const item = () => document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='How the runner works']");
+    const wide = mountBar();
+    await wide.get("button[aria-label='More combat actions']").trigger("click");
+    expect(item()).toBeNull();
+    wide.unmount();
+    h.compact.value = true;
+    const compact = mountBar();
+    await compact.get("button[aria-label='More combat actions']").trigger("click");
+    item()!.click();
+    expect(h.push).toHaveBeenCalledWith(manualPageRoute("encounter-runner"));
+  });
+
   it("asks the runner to roll initiative again", async () => {
     const w = mountBar();
     await w.get("button[aria-label='More combat actions']").trigger("click");
@@ -124,6 +140,7 @@ describe("PlayBar without a map", () => {
 
   it("does not offer Table screen in More on a narrow bar either", async () => {
     h.narrow.value = true;
+    h.compact.value = true;
     const w = mountBar({ hasMap: false });
     await w.get("button[aria-label='More combat actions']").trigger("click");
     expect(document.body.querySelector("[role=dialog]")!.textContent).not.toMatch(/table screen/i);
@@ -134,6 +151,7 @@ describe("PlayBar More menu", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     h.narrow.value = false;
+    h.compact.value = false;
     useRunnerAutopilot().value = false;
     document.body.innerHTML = "";
   });
@@ -155,6 +173,7 @@ describe("PlayBar More menu", () => {
     document.body.innerHTML = "";
 
     h.narrow.value = true;
+    h.compact.value = true;
     const narrow = mountBar();
     expect(narrow.findAll("button").map(nameOf)).not.toContain("End fight");
     await narrow.get("button[aria-label='More combat actions']").trigger("click");
@@ -164,6 +183,7 @@ describe("PlayBar More menu", () => {
 
   it("opens Table screen from More on a narrow bar with a map", async () => {
     h.narrow.value = true;
+    h.compact.value = true;
     const w = mountBar();
     expect(w.findAll("button").map(nameOf)).not.toContain("Table screen");
     await w.get("button[aria-label='More combat actions']").trigger("click");
@@ -284,3 +304,49 @@ describe("PlayBar back link", () => {
   });
 });
 
+
+describe("PlayBar below laptop width", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    h.narrow.value = false;
+    h.compact.value = true;
+    document.body.innerHTML = "";
+  });
+
+  // Bug caught: a portrait tablet's bar wrapping onto a second row, or losing one of the four things it keeps.
+  it("keeps Next turn, the rolls chip, Tools and More, and none of the buttons that moved into More", () => {
+    const w = mountBar();
+    const names = w.findAll("button").map(nameOf);
+    for (const kept of ["Next turn", "Tools", "More combat actions"]) expect(names).toContain(kept);
+    expect(w.find("[data-testid='roll-visibility']").exists()).toBe(true);
+    for (const moved of ["Look up", "Table screen", "End fight"]) expect(names).not.toContain(moved);
+    expect(w.findComponent({ name: "PlayViewMenu" }).exists()).toBe(false);
+    h.compact.value = false;
+  });
+
+  // Bug caught: the tablet bar dropping Previous turn with nothing in More to replace it.
+  it("moves Previous turn into More on a tablet, and the phone keeps it out (its foot bar has it)", async () => {
+    const w = mountBar();
+    expect(w.find("button[aria-label='Previous turn']").exists()).toBe(false);
+    await w.get("button[aria-label='More combat actions']").trigger("click");
+    expect(document.body.querySelector("[role=dialog] button[aria-label='Previous turn']")).not.toBeNull();
+    h.compact.value = false;
+  });
+
+  it("fails if More lacks Look up, Table screen, the View toggles or End fight, or End fight skips its confirm hook", async () => {
+    const w = mountBar();
+    await w.get("button[aria-label='More combat actions']").trigger("click");
+    const menu = document.body.querySelector("[role=dialog]")!;
+    for (const label of ["Look up", "Open table screen in a new window", "View: Grid", "Reset view", "End fight"]) {
+      expect(menu.querySelector(`button[aria-label='${label}']`), label).not.toBeNull();
+    }
+    document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='View: Grid']")!.click();
+    await w.vm.$nextTick();
+    expect(w.emitted("update:view")![0][0]).toMatchObject({ showGrid: false });
+    // A View toggle is a switch: the menu stays open for the next one.
+    expect(document.body.querySelector("[role=dialog]")).not.toBeNull();
+    document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='End fight']")!.click();
+    expect(w.emitted("end-fight")).toHaveLength(1);
+    h.compact.value = false;
+  });
+});

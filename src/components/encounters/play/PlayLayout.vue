@@ -86,10 +86,14 @@
           class="shrink-0 border-b border-border px-4 py-1.5 text-caption text-muted-foreground"
           data-testid="play-no-map"
         >
-          No battle map for this fight ·
-          <AppButton variant="link" size="xs" label="Choose a map" @click="chooseMapOpen = true" />
-          <template v-if="battleMapReason"> {{ battleMapReason }}</template>
+          No battle map for this fight · <AppButton variant="link" size="xs" label="Choose a map" @click="chooseMapOpen = true" />
         </p>
+        <!-- A touch screen has no tooltip, so why a map cannot open is a line of its own. -->
+        <p
+          v-if="!hasMap && battleMapReason"
+          class="shrink-0 border-b border-border px-4 pb-1.5 text-caption text-muted-foreground/80"
+          data-testid="play-no-map-reason"
+        >{{ battleMapReason }}</p>
 
         <div v-if="phone && hasMap" class="shrink-0 border-b border-border bg-card px-3 py-1.5">
           <SegmentedControl v-model="pane" :options="PANES" variant="outline" size="sm" block />
@@ -220,7 +224,7 @@ type PlayMapHandle = { resetView(): void; backToStart(): void; scatterInRoom(roo
  * The run screen of every fight (#1437): a bar, the roster, the map when there is one, and one card for the creature
  * on show. EncounterRunner owns the fight's logic and the pick and hands this the pieces; this owns the layout, which
  * is one screen in three widths. From lg the card is a column beside the map and follows the turn; from md it is a
- * slip over the map's right edge that a pick opens, so a portrait tablet keeps the map's width; below md it is a full
+ * slip from the left, over the roster, that a pick opens, so a portrait tablet keeps the whole map; below md it is a full
  * sheet over a one-pane centre (List or Map), with the turn controls in the foot.
  */
 const { pinned, shownId, hasMap } = defineProps<{
@@ -235,7 +239,7 @@ const { pinned, shownId, hasMap } = defineProps<{
   pinned: boolean;
   /** The fight has a battle map. Without one the roster takes the centre. */
   hasMap: boolean;
-  /** Why the fight cannot open a map, when it cannot; shown beside the way to choose one. */
+  /** Why the fight cannot open a map, when it cannot; the tooltip of the way to choose one. */
   battleMapReason?: string | null;
   /** The fight's place now, for the map picker. */
   locationId?: string | null;

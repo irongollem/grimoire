@@ -1270,7 +1270,7 @@ NPC filter controls:
 
 ### Companion Lightbox
 
-Clicking a companion card opens a lightbox with HP bar, AC, active conditions, and personal notes. For the owning player (`companion.owner_party_member_id` matches the viewer's linked character), the lightbox becomes a full management panel (#569): HP damage/heal steppers, a `combat_ready` "With the party / Elsewhere" status toggle, condition add/remove (with an `ExhaustionChip` for pip-level Exhaustion), and footer **Edit** (opens `CompanionForm` prefilled) / confirm-guarded **Delete** actions. Non-owners see the read-only view unchanged. For a **pet** the owner gets no HP steppers, status toggle or condition controls (nobody drives it), only the read-only stats plus Edit / Delete.
+Clicking a companion card opens a lightbox with HP bar, AC, active conditions, and personal notes. For the owning player (`companion.owner_party_member_id` matches the viewer's linked character), the lightbox becomes a full management panel (#569): HP damage/heal steppers, a `combat_ready` "Joining / Elsewhere" status toggle, condition add/remove (with an `ExhaustionChip` for pip-level Exhaustion), and footer **Edit** (opens `CompanionForm` prefilled) / confirm-guarded **Delete** actions. Non-owners see the read-only view unchanged. For a **pet** the owner gets no HP steppers, status toggle or condition controls (nobody drives it), only the read-only stats plus Edit / Delete.
 
 ---
 

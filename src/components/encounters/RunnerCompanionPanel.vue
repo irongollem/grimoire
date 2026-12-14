@@ -1,7 +1,6 @@
 <template>
   <div class="detail-scroll">
-    <RunnerActionList :combatant="combatant" :sections="actionSections" />
-    <RunnerPanelDetails v-if="companion.stat_block">
+    <template v-if="companion.stat_block">
       <AbilityScoreTable
         :scores="{
           str: companion.stat_block.str ?? 10,
@@ -14,13 +13,13 @@
         @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
         @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
       />
-    </RunnerPanelDetails>
+    </template>
+    <RunnerActionList :combatant="combatant" :sections="actionSections" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import RunnerPanelDetails from "@/components/encounters/RunnerPanelDetails.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
 import type { Companion } from "@/types/companion.types";
@@ -53,6 +52,6 @@ const actionSections = computed(() => {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply p-3 flex flex-col gap-2;
 }
 </style>

@@ -45,6 +45,19 @@ describe("SessionStartDialog", () => {
     expect(w.emitted("confirm")![0][0]).toEqual({ number: 7, title: "The Heist", sessionId: "heist" });
   });
 
+  // The pre-filled number and title must say where they came from (#1437), and not claim "today's" for another day.
+  it.each([
+    ["2026-12-10", "confirmed", "From today's scheduled session."],
+    ["2026-12-12", "confirmed", "From the session scheduled for Saturday 12 December."],
+    ["2026-12-10", "proposed", "From the session proposed for Thursday 10 December."],
+  ] as const)("says the fields came from the plan of %s (%s), until a new session is picked", async (on, status, caption) => {
+    rows.value = [played("p", 6), row("heist", { number: 7, title: "The Heist", scheduled_on: on, schedule_status: status })];
+    const w = mountDialog();
+    expect(w.text()).toContain(caption);
+    await w.get("#session-start-which").setValue("new");
+    expect(w.text()).not.toContain("From ");
+  });
+
   // Bug: an edited title silently unlinking the run from the plan (the old title-equality rule).
   it("keeps the link when the title is edited", async () => {
     rows.value = [row("heist", { number: 7, title: "The Heist", scheduled_on: "2026-12-10", schedule_status: "confirmed" })];

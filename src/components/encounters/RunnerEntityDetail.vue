@@ -23,17 +23,22 @@
       @remove="removeFromFight"
     />
 
+    <!-- The roll's answer is the head ribbon's: it stays put while the card below scrolls, so a skill rolled far down a long
+         card shows its result without a scroll back up. -->
+    <div class="shrink-0" data-testid="detail-roll">
+      <RunnerRollBanner :last-check="lastCheck" />
+
+      <RunnerRollModeToggle :roll-mode="rollMode" @update:roll-mode="rollMode = $event" />
+    </div>
+
+    <!-- Everything under the ribbon scrolls as one: a short window leaves the stat block its share instead of clipping it. -->
+    <div ref="body" class="detail-body" data-testid="detail-body">
     <RunnerManageBlock
       :combatant="selectedCombatant"
       :monsters="monsters"
       :party-members="partyMembers"
       :companions="companions ?? []"
     />
-
-    <!-- Roll result banner -->
-    <RunnerRollBanner :last-check="lastCheck" />
-
-    <RunnerRollModeToggle :roll-mode="rollMode" @update:roll-mode="rollMode = $event" />
 
     <!-- Only the creature whose turn it is: a turn belongs to one creature, whatever else is on show. -->
     <RunnerTurnSection
@@ -94,6 +99,7 @@
         <p class="detail-empty">No stat block available.</p>
       </div>
     </template>
+    </div>
 
     </template><!-- end v-if="selectedCombatant" -->
 
@@ -246,6 +252,15 @@ async function announceSpellSave(spell: SpellType, dc: number) {
   ).catch((e) => reportChatFailure(e, "announce the saving throw in the chat"));
 }
 
+// The body scrolls under the head, so a new creature opens at its top, not wherever the last one was left.
+const body = ref<HTMLElement | null>(null);
+watch(
+  () => [selectedId, selectedTrapId],
+  () => {
+    if (body.value) body.value.scrollTop = 0;
+  },
+);
+
 // ── Combatant selection ───────────────────────────────────────────────────────
 
 const selectedCombatant = computed(() =>
@@ -339,8 +354,17 @@ const descriptor = computed(() => {
   @apply w-full bg-card flex flex-col overflow-hidden;
 }
 
+/* The one scroller under the head; its children keep their height and the body scrolls past them. */
+.detail-body {
+  @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
+}
+.detail-body > * {
+  flex-shrink: 0;
+}
+
+/* The empty state sits in the body and does not scroll on its own. */
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply p-3 flex flex-col gap-2;
 }
 
 .detail-empty {

@@ -45,12 +45,14 @@ describe("PlayShell", () => {
     expect(w.findComponent({ name: "ResizeHandle" }).exists()).toBe(false);
   });
 
-  // Bug caught: the slip taking a column, so a 768 px tablet is left with a sliver of map again.
-  it("a slip lies over the centre's right edge: no handle, no column, flagged data-slip, only while open", async () => {
+  // Bug caught: the slip taking a column, or lying over the map's right edge, so a 768 px tablet loses map again.
+  it("a slip lies over the roster from the left, not over the map: no handle, no column, flagged data-slip, only while open", async () => {
     const w = mountShell({ cardMode: "slip" });
     const slip = w.get("[data-slip]");
     expect(slip.find("[data-testid=card]").exists()).toBe(true);
-    expect(w.get("main").element.contains(slip.element)).toBe(true);
+    expect(w.get("main").element.contains(slip.element)).toBe(false);
+    expect(slip.classes()).toContain("left-0");
+    expect(slip.classes()).not.toContain("right-0");
     expect(w.findComponent({ name: "ResizeHandle" }).exists()).toBe(false);
     await w.setProps({ cardOpen: false });
     expect(w.find("[data-slip]").exists()).toBe(false);
