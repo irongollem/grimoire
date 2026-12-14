@@ -81,7 +81,6 @@ import RunnerSpentChip from "@/components/encounters/RunnerSpentChip.vue";
 import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
 import { useRunnerCombatant } from "@/composables/encounters/useRunnerCombatant";
 import { useHpMax } from "@/composables/party/useHpMax";
-import { dyingStatus } from "@/rules/dying";
 import { speedLine } from "@/rules/fight/creatureSpeed";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { Companion } from "@/types/companion.types";
@@ -119,9 +118,8 @@ const hpTip = computed(() => {
 
 // A party member only: a monster at 0 is dead, and a companion has no saves here.
 const saves = computed(() => combatant.death_saves);
-const dying = computed(
-  () => combatant.type === "player" && !!combatant.party_member_id && dyingStatus(combatant.hp, combatant.death_saves) === "dying",
-);
+// Shown at 0 HP whatever the tally says, so a third pip ticked by mistake can still be taken back.
+const dying = computed(() => combatant.type === "player" && !!combatant.party_member_id && combatant.hp <= 0);
 
 /** Ticking a pip sets the tally to that pip; ticking the highest one again takes one back. */
 function tick(n: number, kind: "successes" | "failures") {

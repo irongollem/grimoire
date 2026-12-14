@@ -95,12 +95,13 @@ describe("RunnerManageBlock", () => {
   });
 
   describe("death saves", () => {
-    // Bug caught: pips on a monster, or on a hero who is up or already stable or dead, offered a tally that means nothing.
+    // Bug caught: pips on a monster, or on a hero who is up, offered a tally that means nothing; and pips that vanished
+    // once the third was ticked (a stable or dead hero), so a mis-tick could not be taken back.
     it.each([
       ["a hero at 0 HP", hero({ hp: 0 }), true],
       ["a hero above 0 HP", hero({ hp: 4 }), false],
-      ["a stable hero", hero({ hp: 0, death_saves: { successes: 3, failures: 0 } }), false],
-      ["a dead hero", hero({ hp: 0, death_saves: { successes: 0, failures: 3 } }), false],
+      ["a stable hero", hero({ hp: 0, death_saves: { successes: 3, failures: 0 } }), true],
+      ["a dead hero", hero({ hp: 0, death_saves: { successes: 0, failures: 3 } }), true],
       ["a monster at 0 HP", creature("goblin", { hp: 0 }), false],
       ["a companion at 0 HP", creature("wolf", { type: "player", hp: 0 }), false],
     ])("shows the pips for %s: %s", (_name, c, shown) => {
