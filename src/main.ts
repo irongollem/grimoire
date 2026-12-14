@@ -5,6 +5,7 @@ import { VueQueryPlugin, QueryClient } from "@tanstack/vue-query";
 import App from "./App.vue";
 import { vRollMode } from "./directives/vRollMode";
 import { routes, setupRouterGuard } from "./router/index";
+import { mountWhenReady } from "./router/mountWhenReady";
 import { prefetchInitialChunks } from "./router/prefetchInitial";
 import { supabase, onSessionLost, consumeRefusedRead, getCurrentUser, readStoredSession } from "./lib/supabase";
 import { createIdentityChangeGate, resetForNewIdentity } from "./lib/auth/authIdentityChange";
@@ -179,7 +180,7 @@ supabase.auth.onAuthStateChange((event) => {
 // for a session it already had (tab focus, a restored session) and refetching
 // the whole app on each of those would be a storm for nothing. Deferred by a
 // tick for the same reason as the handler above: auth-js awaits this listener.
-const identityChanged = createIdentityChangeGate();
+const identityChanged = createIdentityChangeGate(readStoredSession()?.user.id);
 // Pruning is not tied to the cache reset: the reset is skipped on a cold
 // load's INITIAL_SESSION (see the gate), but another account's library copy
 // and week-old records must still leave the device once per user seen.
@@ -338,16 +339,9 @@ if (window.visualViewport) {
   });
 }
 
-// Mount after the router's first navigation (and its async auth guard) resolves,
-// so the correct view renders immediately — no logged-out/guest flash on a cold
-// load of an authed route.
-//
-// isReady() rejects when the first navigation is aborted, and the deploy reload
-// above is the one guard that aborts: it has already sent the browser to the
-// destination on the new build, so there is nothing to mount and nothing to
-// report (see installNavigationReload). Any other rejection is a boot failure
-// and is rethrown, so it still reaches Sentry as an unhandled rejection.
-router.isReady().then(
+// See mountWhenReady for when this happens and what a rejected first navigation means.
+void mountWhenReady(
+  router,
   () => {
     app.mount("#app");
     // The SDK stays off the critical path: it loads once the page has painted.
@@ -359,8 +353,5 @@ router.isReady().then(
     // instead (usePrefetchOnIntent), and the service worker caches chunks once
     // they have been fetched.
   },
-  (failure: unknown) => {
-    if (leavingForNewBuild()) return;
-    throw failure;
-  },
+  leavingForNewBuild,
 );

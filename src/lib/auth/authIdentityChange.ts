@@ -29,9 +29,16 @@ import type { QueryClient } from "@tanstack/vue-query";
 /**
  * Tracks the last identity seen, so repeats of the same one are not changes.
  *
- * `event` is auth-js's event name. The one case it matters: the page's first
- * `INITIAL_SESSION` is not a change even though it is a first sighting. A cold
- * load has nothing cached that could belong to anyone else, because nothing
+ * `bootUserId` is the account of the session stored on this device when the page
+ * loaded. auth-js announces that session as `SIGNED_IN`, or `TOKEN_REFRESHED`
+ * when it had expired, BEFORE it emits `INITIAL_SESSION`, so without it every
+ * reload counted as a new identity and cancelled the boot's own reads. The
+ * router guard's membership read was one of them, and a browser with no stored
+ * lens then sat on the loading screen through every reload (#1448).
+ *
+ * `event` is auth-js's event name. The one case it matters: with no stored
+ * session, the page's first `INITIAL_SESSION` is not a change even though it is
+ * a first sighting. A cold load has nothing cached that could belong to anyone else, because nothing
  * can query before it arrives: auth-js emits it while `getSession()` is still
  * resolving, every router navigation awaits `auth.initialize()` (which awaits
  * that same `getSession()`) before it or any component reads anything, and the
@@ -41,13 +48,13 @@ import type { QueryClient } from "@tanstack/vue-query";
  * and sent each of them twice. A first sighting under any other event
  * (`SIGNED_IN`, say) still counts as a change, as does every later switch.
  */
-export function createIdentityChangeGate(): (
+export function createIdentityChangeGate(bootUserId?: string): (
   userId: string | null,
   event?: string,
 ) => boolean {
   // `undefined` = nothing seen yet, which is different from "signed out"
   // (`null`): the first event of a session must be able to count as a change.
-  let seen: string | null | undefined = undefined;
+  let seen: string | null | undefined = bootUserId;
 
   return (userId: string | null, event?: string): boolean => {
     const firstSighting = seen === undefined;
