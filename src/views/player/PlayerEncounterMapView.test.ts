@@ -21,7 +21,7 @@ const places: Record<string, Record<string, unknown>> = {
 const move = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 const live = vi.hoisted(() => ({ value: null as unknown }));
-const table = vi.hoisted(() => ({ pings: { value: [] as unknown[] }, sendPing: vi.fn() }));
+const table = vi.hoisted(() => ({ pings: { value: [] as unknown[] }, walks: { value: new Map() as Map<string, readonly (readonly [number, number])[]> }, sendPing: vi.fn() }));
 const sightMock = vi.hoisted(() => ({
   cells: new Set<string>(),
   memory: new Set<string>(),
@@ -44,7 +44,8 @@ vi.mock("@/composables/encounters/useEncounterLive", async () => {
 vi.mock("@/composables/table/useTableChannel", async () => {
   const { ref } = await import("vue");
   table.pings = ref<unknown[]>([]);
-  return { useTableChannel: () => ({ pings: table.pings, measures: ref([]), drawings: ref([]), sendPing: table.sendPing }) };
+  table.walks = ref(new Map());
+  return { useTableChannel: () => ({ pings: table.pings, measures: ref([]), drawings: ref([]), walks: table.walks, sendPing: table.sendPing }) };
 });
 vi.mock("@/composables/encounters/useMapCanvas", async () => {
   const { ref } = await import("vue");
@@ -142,7 +143,7 @@ vi.mock("@/composables/useToast", () => ({
 }));
 
 const Tokens = defineComponent({
-  props: ["onSelect", "onPositionChange", "onDragPreview", "draggableInstanceIds", "selectedInstanceIds", "combatants"],
+  props: ["onSelect", "onPositionChange", "onDragPreview", "draggableInstanceIds", "selectedInstanceIds", "combatants", "walks"],
   template: `<div data-testid="tokens" />`,
 });
 const Fog = defineComponent({ props: ["mask", "seen", "opaque"], template: `<div data-testid="fog" />` });
@@ -208,6 +209,7 @@ beforeEach(() => {
   toastError.mockReset();
   table.sendPing.mockReset();
   table.pings.value = [];
+  table.walks.value = new Map();
   (canvas.panX as { value: number }).value = 0;
   (canvas.panY as { value: number }).value = 0;
   (canvas.scale as { value: number }).value = 1;
@@ -229,6 +231,13 @@ describe("what the phone shows of the map (epic #1133)", () => {
     expect([...(fog.props("mask") as Set<string>)].sort()).toEqual(["1,1", "2,2"]);
     expect([...(fog.props("seen") as Set<string>)]).toEqual(["2,2"]);
     expect(fog.props("opaque")).toBe(true);
+  });
+
+  // #1437: the DM's autopilot walked a token; without this a player's phone showed it jumping.
+  it("hands the token layer the walk moments the DM sent, as cells", () => {
+    table.walks.value = new Map([["p-m1", [[0, 0], [1, 0]]]]);
+    const walks = mountView().findComponent(Tokens).props("walks") as Map<string, { x: number; y: number }[]>;
+    expect(walks.get("p-m1")).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
   });
 
   it("a monster the party cannot see is not drawn, and the player's own token always is", () => {

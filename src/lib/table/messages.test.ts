@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_POINTS, parseTableMessage, tableTopic } from "./messages";
+import { MAX_POINTS, parseTableMessage, tableTopic, walkCells } from "./messages";
 
 const by = { id: "u", name: "Ayla", color: "#abc" };
 
@@ -51,5 +51,12 @@ describe("parseTableMessage", () => {
       expect(parseTableMessage({ ...ok, id: "x".repeat(65) })).toBeNull();
       expect(parseTableMessage({ ...ok, at: "now" })).toBeNull();
     });
+  });
+});
+
+describe("walkCells", () => {
+  // Bug caught: the token layers read {x, y} cells and the wire carries [x, y] tuples; passing the map through unconverted slid tokens to NaN.
+  it("turns wire tuples into cells", () => {
+    expect(walkCells(new Map([["a", [[1, 2], [3, 4]]]])).get("a")).toEqual([{ x: 1, y: 2 }, { x: 3, y: 4 }]);
   });
 });

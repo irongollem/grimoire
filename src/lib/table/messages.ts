@@ -14,6 +14,11 @@ const COLOR = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20}|(?:rgb|hsl)a?\([0-9 ,.%/-]{1,4
 
 export type Point = readonly [number, number];
 
+/** The walks a table channel holds, as the cells a token layer slides along (it reads `{ x, y }`, the wire carries tuples). */
+export function walkCells(walks: ReadonlyMap<string, readonly Point[]>): Map<string, { x: number; y: number }[]> {
+  return new Map([...walks].map(([id, path]) => [id, path.map(([x, y]) => ({ x, y }))]));
+}
+
 export interface TableSender {
   id: string;
   name: string;
