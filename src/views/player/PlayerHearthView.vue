@@ -5,10 +5,7 @@
       <!-- The phone header already names the page; wider screens have no such title. -->
       <p class="hidden text-eyebrow text-muted-foreground md:block">Hearth</p>
       <h1 class="hearth-title text-heading-lg leading-tight md:text-display">
-        <!-- A DM playing a character switches campaigns from their own sidebar. -->
-        <span v-if="tableUi.playingAs">{{ campaignName }}</span>
         <button
-          v-else
           type="button"
           class="inline-flex items-center gap-2 text-left pointer-coarse:min-h-11"
           aria-haspopup="dialog"

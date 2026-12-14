@@ -314,14 +314,6 @@ describe("PlayerHearthView", () => {
     expect(appUi.playerCampaignsOpen).toBe(true);
   });
 
-  it("offers no campaign switch to a DM who is playing a character", () => {
-    state.playingAs = true;
-    state.playingAsMemberId = "pm-1";
-    const wrapper = mountView();
-    expect(wrapper.find("h1").text()).toBe("The Southern Road");
-    expect(wrapper.find("h1 button").exists()).toBe(false);
-  });
-
   // The frame's wording: "Bram, Fighter 4 (Battle Master)".
   it.each([
     ["one class with its level and subclass", [FIGHTER], "Wren Ashdown, Fighter 4 (Battle Master)"],

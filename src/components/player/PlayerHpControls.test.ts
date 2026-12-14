@@ -46,3 +46,32 @@ describe("PlayerHpControls", () => {
     expect(wrapper.find("input").element.value).toBe("5");
   });
 });
+
+describe("PlayerHpControls opened for one thing", () => {
+  const entry = (intent: "damage" | "heal") => mount(PlayerHpControls, { props: { member: { ...member, current_hp: 20 }, intent } });
+
+  // Bug caught: the Hearth's "+ Heal" entry offering Damage a thumb's width away, or losing Temp.
+  it.each([["damage", ["Damage", "Temp"]], ["heal", ["Heal", "Temp"]]] as const)("offers only %s and Temp", (intent, labels) => {
+    expect(entry(intent).findAll("button").map((b) => b.text())).toEqual(labels);
+  });
+
+  // Bug caught: Enter on the number pad doing nothing, or damaging from the heal entry.
+  it.each([["damage", 15], ["heal", 25]] as const)("applies %s on Enter and says an amount was taken", async (intent, hp) => {
+    const wrapper = entry(intent);
+    await wrapper.find("input").setValue("5");
+    await wrapper.find("input").trigger("keydown.enter");
+    await flushPromises();
+    expect(h.update).toHaveBeenCalledWith({ id: "pm1", update: { current_hp: hp } });
+    expect(wrapper.emitted("applied")).toHaveLength(1);
+  });
+
+  // Bug caught: the entry closing on an amount that was not written, taking the typed number with it.
+  it("stays open while the maximum is unknown", async () => {
+    h.known = false;
+    const wrapper = entry("damage");
+    await wrapper.find("input").setValue("5");
+    await wrapper.find("input").trigger("keydown.enter");
+    await flushPromises();
+    expect(wrapper.emitted("applied")).toBeUndefined();
+  });
+});

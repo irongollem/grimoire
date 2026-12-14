@@ -74,6 +74,7 @@
  */
 import { computed, defineAsyncComponent, ref } from "vue";
 import { useRouter } from "vue-router";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { IconAdd, IconChevronRight } from "@/lib/icons";
 import InviteJoinForm from "@/components/player/InviteJoinForm.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -94,6 +95,7 @@ const open = defineModel<boolean>("open", { required: true });
 
 const auth = useAuthStore();
 const campaign = useCampaignStore();
+const tableUi = useTableUiStore();
 const router = useRouter();
 const { switchMode } = useModeSwitch();
 
@@ -137,10 +139,20 @@ function playingLine(campaignId: string): string | null {
 
 const { sheetStyle: keyboardStyle } = useKeyboardSheet();
 
+// A DM playing a character reaches this sheet too. The seat belongs to the
+// campaign being left, and the list is campaigns played in, so picking one ends
+// the play-as and makes them that campaign's player. The mode goes first, for
+// the same reason as in onCampaignCreated.
 async function switchCampaign(c: Campaign) {
   open.value = false;
+  const wasPlayingAs = tableUi.playingAs;
+  if (wasPlayingAs) {
+    await switchMode("player", { navigate: false });
+    tableUi.exitTablePlay(); // switchMode does nothing when the mode is already "player"
+  }
   campaign.switchToCampaign(c);
   await auth.refreshMembership(c.id);
+  if (wasPlayingAs) await router.push({ name: "play" });
 }
 
 function startCreateCampaign() {

@@ -1,45 +1,29 @@
 <template>
-  <section class="hearth-band hearth-paper torn" aria-label="Session in progress">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-      <div class="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-        <p class="hearth-eyebrow flex items-center gap-2">
-          <span class="hearth-live-dot" aria-hidden="true" />
-          Live now
-        </p>
-        <p class="hearth-title truncate">{{ title }}</p>
-        <p class="text-caption opacity-85">{{ since }}</p>
-      </div>
-      <div v-if="turn" class="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
-        <div class="flex flex-col">
-          <span class="hearth-eyebrow">Round {{ turn.round }}</span>
-          <span class="text-body font-semibold">{{ turn.text }}</span>
-        </div>
-        <AppButton variant="primary" size="md" :to="{ name: 'player-encounter' }" label="Join the fight" class="pointer-coarse:min-h-11" />
-      </div>
-    </div>
+  <section class="hearth-band torn" aria-label="Session in progress">
+    <p class="flex min-w-0 flex-1 items-center gap-2 text-body font-semibold" role="status">
+      <span class="hearth-live-dot" aria-hidden="true" />
+      <span class="min-w-0" :class="turnText ? undefined : 'truncate'">{{ turnText ?? name }}</span>
+    </p>
+    <AppButton v-if="inFight" variant="primary" size="md" :to="{ name: 'player-encounter' }" label="Join the fight" class="shrink-0 pointer-coarse:min-h-11" />
   </section>
 </template>
 
 <script setup lang="ts">
-import "./hearth-paper.css";
 import { computed } from "vue";
-import { useIntervalFn, useNow } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import { formatSessionElapsed } from "@/composables/campaign/useCampaignSession";
 import { useNeedsInitiativeRoll } from "@/composables/encounters/useNeedsInitiativeRoll";
 import { liveState } from "@/composables/encounters/useEncounterLive";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import { combatTurnLine } from "@/lib/hearth/turnLine";
 
 /**
- * The oxblood band across the top of the table layout: the session is running,
- * for how long, and where the player stands in combat. It words the session the
- * way the layout's own live chip does ("Running for 1:47" / "The table is
- * sitting"), and names it by its own number and title. Joining the
- * fight is the one action: the encounter has its own page.
+ * One oxblood line across the top of the table layout (#1437 y2): the session is
+ * running. It says the round when the player has something to do about it (roll
+ * for initiative, their turn, their turn next) and otherwise the session's name.
+ * Joining the fight is the one action: the encounter has its own page. How long
+ * the session has run is the layout's live chip's to say.
  */
-const { startedAt, memberId, number, title: sessionTitle } = defineProps<{
-  startedAt: string | null;
+const { memberId, number, title } = defineProps<{
   memberId: string | null;
   /** The session's own number and title, when the DM gave it either. */
   number: number | null;
@@ -50,31 +34,20 @@ const { startedAt, memberId, number, title: sessionTitle } = defineProps<{
 // PlayerLayout keeps it open, so a second subscriber's unmount (this banner
 // leaves when the session ends) would close the layout's channel with it.
 
-// Minute resolution is all an "H:MM" clock needs.
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
-const since = computed(() => {
-  const elapsed = formatSessionElapsed(startedAt, now.value.getTime());
-  return elapsed ? `Running for ${elapsed}` : "The table is sitting";
-});
-
 // The running row is the evening's own record since #1437 t8 (Start attaches to the plan), so its number and
 // title are the evening's; an unnamed one is just the plain fact.
-const title = computed(() =>
-  number !== null || sessionTitle ? sessionLabel({ number, title: sessionTitle }) : "The session is underway",
-);
+const name = computed(() => (number !== null || title ? sessionLabel({ number, title }) : "The session is underway"));
 
 const needsRoll = useNeedsInitiativeRoll(() => liveState.value?.combatants_live, () => memberId);
-const turn = computed(() => {
-  const line = combatTurnLine(liveState.value, memberId);
-  if (!line) return null;
+const line = computed(() => combatTurnLine(liveState.value, memberId));
+const inFight = computed(() => line.value !== null);
+const turnText = computed(() => {
+  if (!line.value) return null;
+  const { round, status } = line.value;
   // A hero still without initiative is asked for it in any round (#1437).
-  if (needsRoll.value) return { round: line.round, text: "Roll for initiative" };
-  const text = {
-    "your-turn": "It's your turn",
-    "up-next": "You're up next",
-    waiting: line.afterName ? `You're up after ${line.afterName}` : "Waiting for your turn",
-  }[line.status];
-  return { round: line.round, text };
+  if (needsRoll.value) return `Round ${round}: roll for initiative`;
+  if (status === "waiting") return null;
+  return `Round ${round}: ${status === "your-turn" ? "it's your turn" : "your turn is next"}`;
 });
 </script>
 
@@ -82,7 +55,10 @@ const turn = computed(() => {
 /* Oxblood fill with the classic themes' gilt as fallback, and the foreground
    that goes with each. */
 .hearth-band {
-  padding: 0.875rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
   border-radius: var(--radius-lg, 0.5rem);
   background: var(--live, var(--primary));
   color: var(--live-foreground, var(--primary-foreground));
@@ -100,27 +76,11 @@ const turn = computed(() => {
   box-shadow: none;
 }
 
-.hearth-eyebrow {
-  font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.9;
-}
-
-.hearth-title {
-  margin: 0;
-  font-family: "Cinzel", Georgia, serif;
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
 /* Still, not pulsing: Vellum's rule is that nothing scales, pulses or glows. */
 .hearth-live-dot {
   width: 0.5rem;
   height: 0.5rem;
+  flex-shrink: 0;
   border-radius: 9999px;
   background: currentColor;
 }

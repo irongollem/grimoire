@@ -11,14 +11,22 @@ const state = vi.hoisted(() => ({
   poolPending: false,
   party: [] as Array<{ id: string; name: string }>,
   push: vi.fn(),
+  playingAs: false,
+  log: [] as string[],
 }));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: state.push }) }));
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ refreshMembership: vi.fn() }) }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ refreshMembership: async (id: string) => { state.log.push(`membership:${id}`); } }) }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ activeCampaignId: "kind", switchToCampaign: vi.fn() }),
+  useCampaignStore: () => ({ activeCampaignId: "kind", switchToCampaign: (c: { id: string }) => state.log.push(`campaign:${c.id}`) }),
 }));
-vi.mock("@/composables/useModeSwitch", () => ({ useModeSwitch: () => ({ switchMode: vi.fn() }) }));
+vi.mock("@/composables/useModeSwitch", () => ({ useModeSwitch: () => ({ switchMode: async (mode: string) => { state.log.push(`mode:${mode}`); } }) }));
+vi.mock("@/aiTable/public/table", () => ({
+  useTableUiStore: () => ({
+    get playingAs() { return state.playingAs; },
+    exitTablePlay: () => state.log.push("leave-seat"),
+  }),
+}));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: ref(true) }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({
   usePlayerCampaigns: () => ({
@@ -43,6 +51,8 @@ beforeEach(() => {
   state.poolPending = false;
   state.party = [];
   state.push.mockReset();
+  state.playingAs = false;
+  state.log = [];
 });
 
 const sheet = () =>
@@ -132,5 +142,23 @@ describe("PlayerCampaignsSheet: joining by invite", () => {
     await nextTick();
     expect((w.find("input").element as HTMLInputElement).value).toBe("");
     expect(w.find('[role="alert"]').exists()).toBe(false);
+  });
+});
+
+describe("PlayerCampaignsSheet: switching campaign", () => {
+  it("switches a player and leaves them on their page", async () => {
+    await row(sheet(), "Sugarwell").trigger("click");
+    await flushPromises();
+    expect(state.log).toEqual(["campaign:well", "membership:well"]);
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the old campaign's seat stays, so the pages of the new campaign follow a stranger's character.
+  it("gives up the seat of a DM who was playing a character, and takes them to their own Hearth", async () => {
+    state.playingAs = true;
+    await row(sheet(), "Sugarwell").trigger("click");
+    await flushPromises();
+    expect(state.log).toEqual(["mode:player", "leave-seat", "campaign:well", "membership:well"]);
+    expect(state.push).toHaveBeenCalledWith({ name: "play" });
   });
 });

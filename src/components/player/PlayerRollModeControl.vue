@@ -4,15 +4,15 @@
        condition that imposes disadvantage is already in every affected roll,
        and the sentence beneath says so in words. -->
   <div class="space-y-2" :class="flat ? undefined : 'rounded-lg border border-border bg-card px-3 py-2.5'">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <div class="flex flex-wrap items-center gap-y-1.5" :class="flat ? 'gap-x-2' : 'gap-x-3'">
       <span class="text-label text-muted-foreground">Roll with</span>
       <SegmentedControl
         :model-value="nextRollMode"
         :options="MODE_OPTIONS"
         variant="subtle"
-        size="md"
-        :block="flat || isPhone"
-        :class="flat ? 'w-full' : 'max-sm:w-full'"
+        :size="flat ? 'sm' : 'md'"
+        :block="!flat && isPhone"
+        :class="flat ? '[&_button]:px-1.5!' : 'max-sm:w-full'"
         @update:model-value="setNextRollMode"
       />
     </div>
@@ -50,7 +50,7 @@ const { creature, shown, rulings = [], flat = false } = defineProps<{
   shown: readonly DisadvantageTarget[];
   /** What the DM has ruled on this character: each is named under the conditions, and counts toward cancelling out. */
   rulings?: readonly DmRuling[];
-  /** Drawn on a card of its own surface (the Hearth's Vitals): no frame, and the choice spans the width. */
+  /** The compact row on a card of its own surface (the Hearth's Vitals): no frame, one line, and no tip. */
   flat?: boolean;
 }>();
 
@@ -71,7 +71,7 @@ const cancelsOut = computed(() =>
   ]),
 );
 
-const showHint = ref(!rollModeHintSeen());
+const showHint = ref(!flat && !rollModeHintSeen());
 function dismissHint() {
   markRollModeHintSeen();
   showHint.value = false;

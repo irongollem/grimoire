@@ -4,7 +4,7 @@
        columns: [waiting / right now, note] [vitals] [what I can do]; in
        two, what I can do comes first and the rest beside it. -->
   <div class="hearth-board hearth-stack hearth-live">
-    <HearthLiveBanner :started-at="startedAt" :member-id="member.id" :number="sessionNumber" :title="sessionTitle" />
+    <HearthLiveBanner :member-id="member.id" :number="sessionNumber" :title="sessionTitle" />
     <!-- A character handed over (#1059): what the sheet says, with its button. -->
     <CharacterCaretakingNotice :member="member" class="hearth-wide torn hearth-paper" />
     <HearthTableQuestions :member="member" class="hearth-wide" />

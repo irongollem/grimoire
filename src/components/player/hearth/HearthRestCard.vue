@@ -57,18 +57,13 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RestDialog from "@/components/player/RestDialog.vue";
 import RestSaveDialog from "@/components/player/RestSaveDialog.vue";
-import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useCharacterRest } from "@/composables/party/useCharacterRest";
-import { useCharacterSpells } from "@/composables/party/useCharacterSpells";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
-import { useMemberHpMax } from "@/composables/party/useHpMax";
+import { useRestComesBack } from "@/composables/party/useRestComesBack";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { isDeadHero } from "@/rules/heroHp";
 import { hitDicePools, longRestHitDice } from "@/rules/hitDicePools";
-import { restComesBack } from "@/rules/rest/restComesBack";
-import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
-import { wildShapeRulesFor } from "@/rules/wildshape";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -102,30 +97,8 @@ const diceSentence = computed(() => {
   return `You have ${pools.left} hit ${pools.left === 1 ? "die" : "dice"}${detail ? ` (${detail})` : ""}.`;
 });
 
-const { granted } = useMemberGrants(() => member);
-const { data: spells } = useCharacterSpells(computed(() => member.id));
-const { hpWith } = useMemberHpMax(() => member);
-// A long rest first lowers Exhaustion, so it heals to the maximum the character will have then.
-const hpAfter = computed(() =>
-  hpWith(restSheetUpdate(member, "long", wildShapeRulesFor(null, [], member.ruleset)).conditions ?? member.conditions),
-);
-/** Whether everything the list is read from has loaded, so an empty one can say there is nothing. */
-const backKnown = computed(
-  () => granted.value !== undefined && spells.value !== undefined && classRows.value !== undefined && (called.value === "short" || hpAfter.value.known),
-);
-const comesBack = computed(() => {
-  const rest = called.value;
-  if (rest === null || !backKnown.value) return [];
-  return restComesBack({
-    member,
-    rest,
-    spellSlots: member.spell_slots,
-    features: granted.value === undefined ? [] : granted.value,
-    spells: spells.value === undefined ? [] : spells.value,
-    hp: hpAfter.value.known ? hpAfter.value : null,
-    slowHealing: slowHealing.value,
-    hitDiceBack: dice.value === null ? 0 : longRestHitDice(member.ruleset, dice.value),
-  });
+const { known: backKnown, comesBack } = useRestComesBack(() => member, () => called.value, () => member.spell_slots, {
+  hitDiceBack: () => (dice.value === null ? null : longRestHitDice(member.ruleset, dice.value)),
 });
 
 const backSentence = computed(() => {

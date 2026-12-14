@@ -1,5 +1,7 @@
 <template>
-  <HearthSection title="Waiting for you">
+  <!-- A phone has no room for an empty notice: Attacks belong on its first screen. Hidden, not removed, so the rest
+       card in the slot keeps its follow-up dialogs. -->
+  <HearthSection title="Waiting for you" :class="rows.length || rest ? undefined : 'max-md:hidden'">
     <template v-if="count" #end>
       <span class="flex items-center gap-1.5 text-label text-muted-foreground">
         <EntityNewDot :is-new="true" size="sm" :title="`${count} waiting`" />

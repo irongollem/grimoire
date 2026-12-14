@@ -19,13 +19,15 @@ vi.mock("@/composables/party/useMemberVitals", async () => {
 });
 
 const RollWith = defineComponent({ name: "PlayerRollModeControl", props: ["creature", "rulings", "shown"], setup: () => () => h("div") });
+const focus = vi.fn();
+const Entry = defineComponent({ name: "PlayerHpControls", props: ["member", "wildshape", "intent"], emits: ["applied"], setup: (_, { expose }) => { expose({ focus }); return () => h("div"); } });
 const Conditions = defineComponent({ name: "PlayerConditions", emits: ["roll"], setup: () => () => h("div") });
 
 function mountVitals(member: Partial<PartyMember>) {
   const creature = ref({ name: "Bram" }).value;
   return mount(HearthVitals, {
     props: { member: { id: "pm-1", conditions: [], active_effects: [], ...member } as unknown as PartyMember, rolls: { creature: () => creature } as never },
-    global: { stubs: { PlayerRollModeControl: RollWith, PlayerConditions: Conditions, PlayerHpControls: true, RouterLink: true } },
+    global: { stubs: { PlayerRollModeControl: RollWith, PlayerConditions: Conditions, PlayerHpControls: Entry, transition: false } },
   });
 }
 
@@ -45,5 +47,27 @@ describe("HearthVitals", () => {
     const wrapper = mountVitals({ conditions: [{ name: "Poisoned" }] as never });
     wrapper.findComponent(Conditions).vm.$emit("roll", { total: 11 });
     expect(wrapper.emitted("roll")).toEqual([[{ total: 11 }]]);
+  });
+
+  // Bug caught: the amount boxes back on the card all the time (#1437 y2), an entry that opens for the wrong thing, or
+  // one that cannot be put away.
+  it("opens the amount entry from Damage or Heal, and closes it on the same button or once applied", async () => {
+    const wrapper = mountVitals({});
+    const entry = wrapper.findComponent(Entry);
+    const open = () => (entry.element.parentElement as HTMLElement).style.display !== "none";
+    const press = (label: string) => wrapper.findAll("button").find((b) => b.text() === label)!.trigger("click");
+
+    expect(open()).toBe(false);
+    await press("− Damage");
+    expect([open(), entry.props("intent")]).toEqual([true, "damage"]);
+    expect(focus).toHaveBeenCalled();
+    await press("+ Heal");
+    expect([open(), entry.props("intent")]).toEqual([true, "heal"]);
+    await press("+ Heal");
+    expect(open()).toBe(false);
+    await press("− Damage");
+    entry.vm.$emit("applied");
+    await wrapper.vm.$nextTick();
+    expect(open()).toBe(false);
   });
 });

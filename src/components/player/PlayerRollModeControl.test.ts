@@ -40,3 +40,12 @@ describe("PlayerRollModeControl rulings (#1437 t11)", () => {
     expect(mountControl(exhausted, []).text()).toContain(CANCEL);
   });
 });
+
+describe("PlayerRollModeControl on the Hearth", () => {
+  // Bug caught: the tip line back in the Vitals card, pushing Attacks off a phone's first screen.
+  it("shows the press-and-hold tip on the sheet but not in the compact row", () => {
+    const mountAs = (flat: boolean) => mount(PlayerRollModeControl, { props: { creature: { conditions: [] }, shown: ["ability checks"], flat } }).text();
+    expect(mountAs(false)).toContain("Tip: press and hold");
+    expect(mountAs(true)).not.toContain("Tip: press and hold");
+  });
+});

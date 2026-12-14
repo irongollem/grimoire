@@ -159,19 +159,15 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
+import { useRestComesBack } from "@/composables/party/useRestComesBack";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { hitDicePools, longRestHitDice, type HitDicePool } from "@/rules/hitDicePools";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
 import { abilityMod } from "@/rules/abilityScore";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
-import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
-import { restComesBack } from "@/rules/rest/restComesBack";
-import { wildShapeRulesFor } from "@/rules/wildshape";
 import type { DieSize } from "@/lib/dice/dice";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
-import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
-import { useCharacterSpells } from "@/composables/party/useCharacterSpells";
 
 const props = defineProps<{
   member: PartyMember;
@@ -256,13 +252,11 @@ async function rollHitDie(pool: HitDicePool) {
 
 // ── HP preview ────────────────────────────────────────────────────────────────
 
-// The maximum a rest heals up to is the rules' answer, not the stored number. A long rest first lowers Exhaustion, so it heals to the
-// maximum the character will have then (a 2014 level 4 is halved, the level 3 it falls to is not).
-const { hp: ownHp, hpWith } = useMemberHpMax(() => props.member);
-const afterRestConditions = computed(
-  () => restSheetUpdate(props.member, "long", wildShapeRulesFor(null, [], props.member.ruleset)).conditions ?? props.member.conditions,
-);
-const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditions.value) : ownHp.value));
+// What the rest gives back, and the maximum it heals up to: the rules' answer, not the stored number.
+// The hit dice have their own sentence above, which counts the ones rolled here first, so none are passed here.
+const { known: backKnown, comesBack, longRestHp } = useRestComesBack(() => props.member, () => props.mode, () => props.effectiveSpellSlots);
+const { hp: ownHp } = useMemberHpMax(() => props.member);
+const memberHp = computed(() => (props.mode === "long" ? longRestHp.value : ownHp.value));
 
 // What is healed is written from the maximum, so it waits for the features and gear that make it, as for the class rows.
 const canConfirm = computed(() => classesReady.value && memberHp.value.known);
@@ -296,29 +290,6 @@ const hpBarColor = computed(() => {
   if (p < 66) return "bg-tone-caution";
   return "bg-elven-green";
 });
-
-// ── What comes back ───────────────────────────────────────────────────────────
-
-const { granted } = useMemberGrants(() => props.member);
-// Only an open dialog reads the spells: it stays mounted on the sheet between rests.
-const { data: spells } = useCharacterSpells(computed(() => (props.mode === null ? null : props.member.id)));
-/** Whether everything the list is read from has loaded, so an empty one can say there is nothing. */
-const backKnown = computed(() => granted.value !== undefined && spells.value !== undefined && memberHp.value.known);
-const comesBack = computed(() =>
-  props.mode === null
-    ? []
-    : restComesBack({
-        member: props.member,
-        rest: props.mode,
-        spellSlots: props.effectiveSpellSlots,
-        features: granted.value === undefined ? [] : granted.value,
-        spells: spells.value === undefined ? [] : spells.value,
-        hp: memberHp.value.known ? memberHp.value : null,
-        slowHealing: slowHealing.value,
-        // The hit dice have their own sentence above, which counts the ones rolled here first.
-        hitDiceBack: 0,
-      }),
-);
 
 // ── Confirm ───────────────────────────────────────────────────────────────────
 
