@@ -1,4 +1,4 @@
--- Follow-ups to the session recap pointer (20261214072751, #1437), from its review.
+-- Follow-ups to the session recap pointer (20261214094440, #1437), from its review.
 --
 -- No new table or column. 1. The pointer is cleared when the note leaves the campaign, not only the session.
 -- 2. Players cannot read campaign_sessions, so which of their notes are recaps is asked of a definer instead of being
