@@ -10,33 +10,21 @@
       :send="sendStart"
     />
 
-    <!-- A fight that is over has left the store: nothing is drawn while the page leaves. -->
-    <template v-else-if="store.started">
-    <RunnerPhoneHeader
-      v-if="isMobile"
-      :encounter-id="encounterId"
-      :heroes="heroes"
-      :test-run="testRun"
-      :can-open-battle-map="canOpenBattleMap"
-      :turn-timer-seconds="turnTimerSeconds"
-      :turn-reset-key="turnResetKey"
-      :can-generate="campaign.isAiEnabled"
-      @tools="toolsOpen = true"
-      @table-screen="openTableScreen"
-      @generate="openGenerator"
-      @abandon="handleAbandon"
-      @end-combat="handleEndCombat"
-      @reroll-initiative="handleRerollInitiative"
-    />
-
-    <!-- Tablet and up, with a battle map: one Play screen, initiative + map + sheet (#1125). -->
+    <!-- A fight that is over has left the store: nothing is drawn while the page leaves. One screen for every
+         started fight, with or without a map and at every width (#1437): the layout decides what the width allows. -->
     <PlayLayout
-      v-else-if="canOpenBattleMap"
+      v-else-if="store.started"
       class="flex-1"
       v-model:selected-id="selectedId"
       v-model:selected-trap-id="selectedTrapId"
       v-model:tools-open="toolsOpen"
       :pinned="pinned"
+      :shown-id="shownId"
+      :status="status"
+      :return-to="returnTo"
+      :has-map="canOpenBattleMap"
+      :battle-map-reason="battleMapDisabledReason"
+      :location-id="encounter?.location_id ?? null"
       :encounter-id="encounterId"
       :heroes="heroes"
       :test-run="testRun"
@@ -45,119 +33,13 @@
       :turn-reset-key="turnResetKey"
       :party-members="partyMembers ?? []"
       @toggle-pin="togglePin"
+      @back-to-turn="showTurn"
       @table-screen="openTableScreen"
       @generate="openGenerator"
       @abandon="handleAbandon"
       @end-fight="handleEndCombat"
       @reroll-initiative="handleRerollInitiative"
     />
-
-    <!-- No battle map: the classic runner, a top bar over the list and a sheet. -->
-    <RunnerTopBar
-      v-else
-      v-model:autopilot="autopilot"
-      :encounter-id="encounterId"
-      :heroes="heroes"
-      :test-run="testRun"
-      :can-generate="campaign.isAiEnabled"
-      :turn-timer-seconds="turnTimerSeconds"
-      :turn-reset-key="turnResetKey"
-      :battle-map-reason="battleMapDisabledReason"
-      @generate="openGenerator"
-      @abandon="handleAbandon"
-      @end-fight="handleEndCombat"
-      @reroll-initiative="handleRerollInitiative"
-    />
-
-    <!-- Rolls the turn hooks left to the DM, and conditions that just ended -->
-    <RunnerDueConditions v-if="isMobile || !canOpenBattleMap" />
-    <!-- Events that came up and wait for the DM to apply or skip them -->
-    <RunnerPendingEvents v-if="isMobile || !canOpenBattleMap" />
-
-    <!-- Phone: one column, the list owns the screen. Events, traps,
-         spawn and the DM note live in the tools sheet; the stat block is a
-         full-screen layer; the turn bar sits above the bottom nav. -->
-    <template v-if="isMobile">
-      <div v-if="canOpenBattleMap" class="shrink-0 border-b border-border bg-card px-3 py-1.5">
-        <SegmentedControl v-model="phoneTab" :options="PHONE_TABS" variant="outline" size="sm" block />
-      </div>
-      <PlayPhoneMap v-if="canOpenBattleMap && phoneTab === 'map'" :encounter-id="encounterId" />
-      <div v-else class="min-h-0 flex-1 overflow-y-auto">
-        <div class="px-3 pt-2 empty:hidden"><RunnerBossMechanics /></div>
-        <RunnerCombatantList :selected-id="selectedId" @select="selectedId = $event" />
-      </div>
-      <RunnerTurnBar
-        @prev="store.prevTurn()"
-        @next="store.nextTurn()"
-        @open-active="openActiveCombatant"
-      />
-      <RunnerToolsSheet
-        v-model:open="toolsOpen"
-        :encounter-id="encounterId"
-        v-model:selected-trap-id="selectedTrapId"
-        @update:selected-trap-id="(id) => { if (id) dropPassingPick(); }"
-      />
-      <Teleport to="body">
-        <div
-          v-if="selectedId !== null || selectedTrapId !== null"
-          class="fixed inset-0 z-50 flex flex-col bg-card pt-safe pb-safe"
-        >
-          <RunnerEntityDetail
-            class="min-h-0 flex-1"
-            :selected-id="selectedTrapId === null ? selectedId : null"
-            :selected-trap-id="selectedTrapId"
-            :monsters="store.availableMonsters"
-            :party-members="partyMembers ?? []"
-            @close="closeDetail"
-          />
-        </div>
-      </Teleport>
-    </template>
-
-    <!-- Body: list + optional detail panel -->
-    <div v-else-if="!canOpenBattleMap" class="runner-body-wrap">
-      <!-- Initiative list -->
-      <div class="runner-body">
-        <!-- Lair and legendary actions -->
-        <RunnerBossMechanics />
-        <!-- Events, hazards in play and traps: a strip, and only when the fight has any -->
-        <div class="px-3 py-1.5 empty:hidden">
-          <RunnerDmTools
-            v-model:selected-trap-id="selectedTrapId"
-            @update:selected-trap-id="(id) => { if (id) dropPassingPick(); }"
-          />
-        </div>
-        <!-- The list holds the DM's pick alone, so a row's quick-HP strip opens on a click and never on a turn change. -->
-        <RunnerCombatantList :selected-id="selectedId" @select="selectFromList" />
-        <!-- Spawn panel at the bottom of the main list -->
-        <RunnerSpawnPanel />
-        <!-- The DM's note on this encounter, at the foot of the list so it scrolls
-             with the run rather than competing with the stat block panel. -->
-        <div class="p-3">
-          <DmNoteBox type="encounter" :id="encounterId" :label="store.encounterName" />
-        </div>
-      </div>
-
-      <!-- Stat block detail panel with draggable left border. It follows the turn unless the DM picks or pins. -->
-      <template v-if="shownId !== null || selectedTrapId !== null">
-        <ResizeHandle @mousedown="startMouse" @touchstart="startTouch" />
-        <div class="panel-shell" :style="{ width: detailWidth + 'px' }">
-          <RunnerEntityDetail
-            :selected-id="selectedTrapId === null ? shownId : null"
-            :selected-trap-id="selectedTrapId"
-            :monsters="store.availableMonsters"
-            :party-members="partyMembers ?? []"
-            :status="status"
-            :return-to="returnTo"
-            :closable="status !== 'follows'"
-            @toggle-pin="togglePin"
-            @back-to-turn="showTurn"
-            @close="closeDetail"
-          />
-        </div>
-      </template>
-    </div>
-    </template>
 
     <ComplicationGeneratorDialog v-if="campaign.isAiEnabled" v-model="generatorOpen" :mode="generatorMode" :steer-seed="generatorSeed" />
   </div>
@@ -171,7 +53,6 @@ import { afterFightRoute } from "@/lib/locations/explore";
 const { confirm } = useConfirm();
 import { ref, computed, watch, onUnmounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import RunnerTopBar from "./RunnerTopBar.vue";
 import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
 import { useRunnerPanelFollow } from "@/composables/encounters/useRunnerPanelFollow";
 import { rerollInitiativeConfirm } from "@/lib/encounters/rerollInitiativeConfirm";
@@ -188,6 +69,7 @@ import { useFightCommands } from "@/composables/encounters/useFightCommands";
 import type { FightLifecycleCommand } from "@/lib/encounters/fightWire";
 import { RUNNER_STAND_INS, RUNNER_TAKE_TURN, autopilotDownTakesTurn, autopilotStopsAt, createRunnerTakeTurn, standInIdsOf } from "@/components/encounters/runnerResolve";
 import { useCreatureTurns } from "@/composables/encounters/useCreatureTurns";
+import { provideTurnPlayback } from "@/composables/encounters/useTurnPlayback";
 import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
@@ -200,27 +82,11 @@ import { tableRulesOf } from "@/systems/dnd5e/optionalRules/tableRules";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
 import { requestAudioTheme, releaseAudioTheme } from "@/lib/audio/audioTriggers";
 import { useEvergreenWildShape } from "@/composables/encounters/useEvergreenWildShape";
-import RunnerCombatantList from "./RunnerCombatantList.vue";
 import RunnerUnsavedNotice from "./RunnerUnsavedNotice.vue";
-import RunnerDueConditions from "./RunnerDueConditions.vue";
-import RunnerPendingEvents from "./RunnerPendingEvents.vue";
-import RunnerEntityDetail from "./RunnerEntityDetail.vue";
-import RunnerDmTools from "./RunnerDmTools.vue";
 import ComplicationGeneratorDialog from "./ComplicationGeneratorDialog.vue";
 import { useAskPrefill } from "@/ai/ask/screens/useAskPrefill";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
-import RunnerBossMechanics from "./RunnerBossMechanics.vue";
-import RunnerPhoneHeader from "./RunnerPhoneHeader.vue";
 import PlayLayout from "./play/PlayLayout.vue";
-import PlayPhoneMap from "./play/PlayPhoneMap.vue";
-import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import ResizeHandle from "@/components/common/layout/ResizeHandle.vue";
-import { useDetailResize } from "@/composables/encounters/useDetailResize";
-import RunnerTurnBar from "./RunnerTurnBar.vue";
-import RunnerToolsSheet from "./RunnerToolsSheet.vue";
-import { useIsMobile } from "@/composables/useBreakpoint";
-import DmNoteBox from "@/components/notes/DmNoteBox.vue";
-import RunnerSpawnPanel from "./RunnerSpawnPanel.vue";
 import RunnerNotStarted from "./RunnerNotStarted.vue";
 
 const store = useEncounterRunStore();
@@ -256,7 +122,14 @@ const fight = useFightCommands(encounterId, {
 
 // Every panel that lists a creature's actions offers "Run this turn for me" through this (Runner, Play, phone). A
 // failure shows on that creature's panel with no retry: asking again is a new request, which could play the turn twice.
-const runnerTakeTurn = createRunnerTakeTurn(fight.takeTurn, (error) => failureLine("Couldn't run that turn.", error));
+// What the server played is shown at a pace the table can follow (the slide, then the dice, then the damage): the map and
+// the card read this playback, and the turn waits for it before the autopilot passes on.
+const playback = provideTurnPlayback();
+const runnerTakeTurn = createRunnerTakeTurn(
+  fight.takeTurn,
+  (error) => failureLine("Couldn't run that turn.", error),
+  (run, before) => playback.play(run, before),
+);
 provide(RUNNER_TAKE_TURN, runnerTakeTurn);
 
 // Autopilot (#1203, carried into #1021 row 5a): a standing switch that has the server play every creature's turn
@@ -283,6 +156,17 @@ useCreatureTurns({
     return result === undefined || result.provokedPlayer.length === 0;
   },
   next: () => store.nextTurn(),
+  // The playback has already taken its time; this is only the beat before the turn passes.
+  pauseMs: 1200,
+});
+// Passing the turn by hand (or any way but the autopilot's own, whose playback has finished) shows everything at once,
+// and so does turning the autopilot off mid-play.
+watch(
+  () => `${store.round}:${store.activeCombatant?.instance_id}`,
+  () => playback.skip(),
+);
+watch(autopilot, (on) => {
+  if (!on) playback.skip();
 });
 
 const { data: encounter } = useEncounter(encounterId);
@@ -297,67 +181,39 @@ function openTableScreen() {
 }
 const { mutateAsync: updateNpc } = useUpdateNpc();
 
-// Phone shell (below md): its own header, turn bar and tools sheet.
-const isMobile = useIsMobile();
-
-// What the side panel shows (#1437 t4): whoever's turn it is, unless the DM picks or pins someone. On a phone the
-// sheet is only ever what the DM opened.
+// What the card shows (#1437 t4): whoever's turn it is, unless the DM picks or pins someone. The same at every width.
 const activeId = () => store.activeCombatant?.instance_id ?? null;
 const { selectedId, shownId, pinned, status, togglePin, backToTurn } = useRunnerPanelFollow({
   activeId,
   presentIds: () => store.combatants.map((c) => c.instance_id),
-  follow: () => !isMobile.value,
+  follow: () => true,
 });
 const selectedTrapId = ref<string | null>(null);
-// A trap on show is a passing pick too: the next turn takes the panel back.
+// A trap on show is a passing pick too: the next turn takes the card back.
 watch(activeId, () => {
-  if (!isMobile.value) selectedTrapId.value = null;
+  selectedTrapId.value = null;
 });
 const returnTo = computed(() => {
   if (status.value !== "picked" && status.value !== "pinned") return null;
   return shownId.value === activeId() ? null : (store.activeCombatant?.name ?? null);
 });
 
-function selectFromList(id: string | null) {
-  selectedTrapId.value = null;
-  selectedId.value = id;
-}
-
 function showTurn() {
   selectedTrapId.value = null;
   backToTurn();
-}
-
-/** A trap on show drops a passing pick; a pin waits behind it and is back when the trap closes. */
-function dropPassingPick() {
-  if (!pinned.value) selectedId.value = null;
 }
 
 function closeDetail() {
   if (selectedTrapId.value !== null) selectedTrapId.value = null;
   else selectedId.value = null;
 }
-// Escape puts a picked combatant or trap away, the way the map's Play screen does; it is live only while one is picked.
+// Escape puts a picked combatant or trap away; it is live only while one is picked. It comes after the deck, the Tools
+// sheet and the map's tool (each binds its own Escape while it is open), so one press closes one thing.
 useHotkeys(
   [{ combo: "escape", description: "Close the combatant on show", hidden: true, dismiss: true, handler: closeDetail }],
   { layer: "overlay", enabled: () => selectedId.value !== null || selectedTrapId.value !== null },
 );
 const toolsOpen = ref(false);
-// Phone with a battle map: the list, or the same map as the Play screen.
-type PhoneTab = "list" | "map";
-const phoneTab = ref<PhoneTab>("list");
-const PHONE_TABS: { value: PhoneTab; label: string }[] = [
-  { value: "list", label: "List" },
-  { value: "map", label: "Map" },
-];
-
-/** The turn bar's centre: open the active combatant's stat block and actions. */
-function openActiveCombatant() {
-  const active = store.activeCombatant;
-  if (!active) return;
-  selectedTrapId.value = null;
-  selectedId.value = active.instance_id;
-}
 
 // The AI complication / reinforcement generator, opened from the header's More
 // menu. Hidden, not disabled, when the campaign's AI is off.
@@ -386,8 +242,6 @@ watch(
     openGenerator("reinforcements");
   },
 );
-
-const { detailWidth, startMouse, startTouch } = useDetailResize(320);
 
 /** The fight's heroes, for the headers' "who is here". */
 const heroes = computed(() =>
@@ -607,24 +461,5 @@ async function endFight() {
 
 .runner-root {
   @apply flex flex-col h-full min-h-0;
-}
-
-.runner-body-wrap {
-  @apply flex flex-1 min-h-0 overflow-hidden;
-}
-
-/* The combatant rows lay themselves out by the list's own width, which the
-   stat block panel beside it takes from (RunnerCombatantRow). */
-.runner-body {
-  @apply flex-1 overflow-y-auto min-w-0;
-  container: runner-list / inline-size;
-}
-
-.panel-shell {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 0;
 }
 </style>

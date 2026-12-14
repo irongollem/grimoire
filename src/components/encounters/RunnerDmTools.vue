@@ -3,19 +3,18 @@
        have none, and the initiative list is what the DM needs the room for. -->
   <section
     v-if="hasContent"
-    class="runner-dm-tools"
-    :class="layout === 'stack' ? 'flex flex-col gap-3' : 'flex flex-col gap-1'"
+    class="runner-dm-tools flex flex-col gap-3"
     aria-label="Events and traps"
   >
-    <div v-if="store.events.length || store.traps.length" :class="layout === 'stack' ? 'flex flex-col gap-3' : 'flex flex-wrap items-center gap-x-4 gap-y-1'">
+    <div v-if="store.events.length || store.traps.length" class="flex flex-col gap-3">
       <div v-if="store.events.length" class="flex flex-wrap items-center gap-1.5" data-testid="runner-events">
-        <span :class="groupLabel">Events</span>
+        <span class="w-full text-eyebrow text-muted-foreground">Events</span>
         <template v-for="event in store.events" :key="event.id">
           <AppButton
             v-if="canFire(event)"
             :variant="isFired(event) ? 'subtle' : 'tinted'"
             tone="caution"
-            :size="chipSize"
+            size="md"
             :icon="IconPlay"
             :aria-label="`Fire ${event.name}`"
             :tooltip="fireTooltip(event)"
@@ -27,8 +26,7 @@
           </AppButton>
           <span
             v-else
-            class="inline-flex items-center gap-1 text-muted-foreground"
-            :class="layout === 'stack' ? 'text-label' : 'text-caption'"
+            class="inline-flex items-center gap-1 text-muted-foreground text-label"
             :title="`${event.name} has fired`"
           >
             <IconCheck class="h-3 w-3 text-ink-success" aria-hidden="true" />
@@ -38,13 +36,13 @@
       </div>
 
       <div v-if="store.traps.length" class="flex flex-wrap items-center gap-1.5" data-testid="runner-traps">
-        <span :class="groupLabel">Traps</span>
+        <span class="w-full text-eyebrow text-muted-foreground">Traps</span>
         <AppButton
           v-for="trap in store.traps"
           :key="trap.id"
           variant="subtle"
           surface="card"
-          :size="chipSize"
+          size="md"
           :active="selectedTrapId === trap.id"
           :aria-label="trap.name"
           :tooltip="trapTooltip(trap)"
@@ -65,8 +63,7 @@
       <li
         v-for="(effect, i) in store.activeEnvironmentEffects"
         :key="i"
-        class="flex items-baseline gap-1.5"
-        :class="layout === 'stack' ? 'text-label' : 'text-caption'"
+        class="flex items-baseline gap-1.5 text-label"
       >
         <IconWarning class="h-3 w-3 shrink-0 self-center text-ink-caution" aria-hidden="true" />
         <span class="font-semibold text-ink-caution">{{ effect.label }}</span>
@@ -79,13 +76,12 @@
       <li
         v-for="fx in store.fightEffects"
         :key="fx.id"
-        class="flex flex-wrap items-center gap-1.5"
-        :class="layout === 'stack' ? 'text-label' : 'text-caption'"
+        class="flex flex-wrap items-center gap-1.5 text-label"
         data-testid="runner-fight-effect"
       >
         <span class="font-semibold text-ink-caution">{{ fx.label }}</span>
         <span class="min-w-0 truncate text-muted-foreground">{{ fx.names.join(", ") }}</span>
-        <AppButton variant="ghost" tone="danger" :size="chipSize" label="End" :aria-label="`End ${fx.label}`" @click="store.dispatch({ type: 'end_fight_effect', id: fx.id })" />
+        <AppButton variant="ghost" tone="danger" size="md" label="End" :aria-label="`End ${fx.label}`" @click="store.dispatch({ type: 'end_fight_effect', id: fx.id })" />
       </li>
     </ul>
   </section>
@@ -111,7 +107,6 @@ import type { EncounterEvent, EventTrigger } from "@/types/encounter.types";
 import type { TrapEntry } from "@/types/trap.types";
 import { IconCheck, IconPlay, IconWarning } from "@/lib/icons";
 
-const { layout = "strip" } = defineProps<{ layout?: "strip" | "stack" }>();
 
 const selectedTrapId = defineModel<string | null>("selectedTrapId", { required: true });
 
@@ -120,9 +115,7 @@ const store = useEncounterRunStore();
 // A hazard in play comes from a fired event, so events cover it; effects an applied event left on creatures are listed too.
 const hasContent = computed(() => store.events.length > 0 || store.traps.length > 0 || store.fightEffects.length > 0);
 
-const chipSize = computed(() => (layout === "stack" ? "md" : "xs"));
 // On the phone each group's name heads its own line of chips.
-const groupLabel = computed(() => (layout === "stack" ? "w-full text-eyebrow text-muted-foreground" : "text-eyebrow text-muted-foreground"));
 
 function isFired(event: EncounterEvent): boolean {
   return store.eventsFired.includes(event.id);

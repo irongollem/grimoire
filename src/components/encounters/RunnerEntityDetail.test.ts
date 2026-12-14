@@ -216,7 +216,7 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
       expect(w.emitted("back-to-start")).toHaveLength(1);
     });
 
-    // Bug caught (PlayTurnCard:140): the active creature's actions rolled plain and public whatever the DM had set.
+    // Bug caught (the old turn card): the active creature's actions rolled plain and public whatever the DM had set.
     it("fails if the active creature's action list rolls without the DM's mode and hidden setting", async () => {
       const w = mountPanel([], { RunnerActionList: ActionListProbe });
       startFight(w);

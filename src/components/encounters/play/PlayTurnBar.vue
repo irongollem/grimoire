@@ -20,19 +20,13 @@
       aria-label="Open the active combatant"
       @click="emit('open-active')"
     >
-      <span v-if="portrait" class="h-10 w-10 shrink-0 overflow-hidden rounded-md">
-        <FocalImage
-          :src="portrait.src"
-          :placeholder="placeholder"
-          :alt="portrait.alt"
-          :focal-point="portrait.focalPoint"
-          format="square"
-        />
-      </span>
+      <CombatantPortrait v-if="active" :combatant="active" :factions="store.factions" size="md" />
       <span class="min-w-0 leading-tight">
         <span class="block truncate text-label-lg font-bold text-foreground">{{ active?.name }}</span>
         <span class="block text-caption font-normal text-muted-foreground">
           Round {{ store.round }} · {{ store.activeIndex + 1 }} of {{ store.sortedCombatants.length }}
+          <!-- The switch is in More, so the bar says while it is on. -->
+          <template v-if="autopilot"> · <span data-testid="turn-bar-autopilot-on">Autopilot on</span></template>
         </span>
       </span>
     </AppButton>
@@ -40,7 +34,7 @@
       variant="primary"
       size="lg"
       :icon-right="IconChevronRight"
-      label="Next"
+      label="Next turn"
       :loading="store.busy"
       @click="emit('next')"
     />
@@ -49,19 +43,18 @@
 
 <script setup lang="ts">
 /**
- * The phone's turn bar, pinned above the bottom nav: Previous / the active combatant /
- * Next, all at thumb size. The centre opens the active combatant's stat block.
+ * The one bar's foot on a phone (#1437 run screen), pinned above the bottom nav: Previous / the active combatant
+ * (round, place in the order, and "Autopilot on" while it is) / Next turn, all at thumb size. The centre opens the
+ * active combatant's card. It replaces `RunnerTurnBar`, with the round portrait that knows wild shape.
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
-import FocalImage from "@/components/common/media/FocalImage.vue";
+import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 import { FIRST_TURN_NOTE } from "@/lib/encounters/runnerBack";
 import { IconChevronLeft, IconChevronRight } from "@/lib/icons";
-import { placeholderUrl } from "@/lib/placeholderFocalPoints";
-import { useFormPortraits } from "@/composables/party/useFormPortraits";
-import { placeholderKind } from "@/lib/wildshapePortrait";
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import CombatantPortrait from "../CombatantPortrait.vue";
 
 const emit = defineEmits<{
   prev: [];
@@ -70,11 +63,6 @@ const emit = defineEmits<{
 }>();
 
 const store = useEncounterRunStore();
-
+const autopilot = useRunnerAutopilot();
 const active = computed(() => store.activeCombatant);
-const portraitOf = useFormPortraits(() => [active.value?.wildshape]);
-const portrait = computed(() => (active.value ? portraitOf(active.value, active.value.wildshape) : null));
-const placeholder = computed(() =>
-  placeholderUrl(active.value && portrait.value ? placeholderKind(active.value, portrait.value) : "monster"),
-);
 </script>

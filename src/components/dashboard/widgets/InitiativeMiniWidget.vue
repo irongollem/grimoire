@@ -45,7 +45,7 @@
             />
             <template v-else>{{ row.name }}</template>
           </p>
-          <!-- Plain text, not a control — mirrors RunnerCombatantRow's own
+          <!-- Plain text, not a control — mirrors PlayRosterRow's own
                dead-monster marker so a downed monster reads the same way here
                as it does in the runner itself. -->
           <span

@@ -12,7 +12,6 @@
     </header>
     <div class="min-h-0 flex-1 overflow-y-auto p-3">
       <RunnerToolsContent
-        with-boss
         :encounter-id="encounterId"
         :selected-trap-id="selectedTrapId"
         @update:selected-trap-id="onPickTrap"
@@ -28,7 +27,7 @@ import { IconClose } from "@/lib/icons";
 import RunnerToolsContent from "../RunnerToolsContent.vue";
 
 /**
- * Surprise, lair and legendary mechanics, events and traps, spawning and the DM's note: everything
+ * Events and traps, spawning and the DM's note: everything
  * that used to sit around the runner's list now sits behind the bar's Tools button, so the map has
  * the screen (#1125 decision 9). Picking a trap closes the sheet so its detail is what shows next.
  */

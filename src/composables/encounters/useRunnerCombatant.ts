@@ -42,7 +42,7 @@ export function useCombatantDamage() {
 
 /**
  * Per-combatant logic for the encounter runner. Intended to be called once per
- * RunnerCombatantRow / RunnerCombatantCard instance so each component owns its
+ * PlayRosterRow / card instance so each component owns its
  * own flash state, pending HP timer, and quick-amount field.
  */
 export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>) {

@@ -209,6 +209,7 @@ import { useTableChannel } from "@/composables/table/useTableChannel";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { senderColor } from "@/lib/table/identity";
+import type { Point } from "@/lib/table/messages";
 import { isMacPlatform } from "@/lib/hotkeys";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import BattleMapTokenLayer from "@/components/encounters/BattleMapTokenLayer.vue";
@@ -439,7 +440,7 @@ watch(
     if (!w || !canEdit.value || testRun.active()) return;
     const mover = state.placed.value.find((c) => c.instance_id === w.id);
     if (!mover || mover.reveal_state === "hidden" || mover.reveal_state === "unseen" || hiddenFromPlayers(mover)) return;
-    table.sendWalk(w.id, [...w.path]);
+    table.sendWalk(w.id, w.path.map((cell): Point => [cell.x, cell.y]));
   },
 );
 

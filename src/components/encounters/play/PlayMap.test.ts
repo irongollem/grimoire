@@ -728,7 +728,7 @@ describe("PlayMap table tools (#1125 frame 11)", () => {
     walk.value = { id: "a", path: PATH };
     await w.vm.$nextTick();
     expect(s.sendWalk).toHaveBeenCalledTimes(1);
-    expect(s.sendWalk).toHaveBeenCalledWith("a", PATH);
+    expect(s.sendWalk).toHaveBeenCalledWith("a", [[1, 1], [2, 1]]);
   });
 
   // Bug caught: a rehearsal's walk reached the players' screens.

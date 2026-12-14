@@ -2,22 +2,20 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import RunnerToolsContent from "./RunnerToolsContent.vue";
-import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 
-const stubs = { RunnerBossMechanics: true, RunnerDmTools: true, RunnerSpawnPanel: true, DmNoteBox: true };
+const stubs = { RunnerDmTools: true, RunnerSpawnPanel: true, DmNoteBox: true };
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  useRunnerAutopilot().value = false;
 });
 
-// #1021 row 5a: on the phone and the Play screen this is the only Autopilot switch there is.
 describe("RunnerToolsContent", () => {
-  it("its Autopilot switch turns on the flag the runner's turn loop reads", async () => {
+  // Decision 6: Autopilot lives in More with a marker by Next turn; a second switch here is a second truth.
+  it("has no Autopilot switch of its own", () => {
     const wrapper = mount(RunnerToolsContent, { props: { encounterId: "e1", selectedTrapId: null }, global: { stubs } });
-    await wrapper.find('[data-testid="runner-autopilot"] input, input[data-testid="runner-autopilot"]').setValue(true);
-    expect(useRunnerAutopilot().value).toBe(true);
+    expect(wrapper.find('[data-testid="runner-autopilot"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toMatch(/autopilot/i);
   });
 
   // Bug caught: the phone's runner, which covers the top bar, having no way into Look up mid-fight.
