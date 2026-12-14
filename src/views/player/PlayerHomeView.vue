@@ -79,18 +79,8 @@
     <!-- Join a campaign -->
     <section data-tour="join-campaign" class="space-y-3">
       <h2 class="text-heading-sm font-semibold text-foreground">Join a Campaign</h2>
-      <div class="rounded-lg border border-border bg-card p-4 space-y-2">
-        <div class="flex gap-2">
-          <AppInput
-            v-model="joinInput"
-            data-tour="join-code"
-            placeholder="Invite link or code"
-            class="flex-1 min-w-0"
-            @keydown.enter="handleJoin"
-          />
-          <AppButton variant="primary" size="sm" label="Join" @click="handleJoin" />
-        </div>
-        <p v-if="joinError" class="text-caption text-destructive">{{ joinError }}</p>
+      <div class="rounded-lg border border-border bg-card p-4">
+        <InviteJoinForm variant="primary" tour="join-code" />
       </div>
     </section>
 
@@ -101,11 +91,11 @@
 // #729/#730 — the player-mode home. Must render meaningfully for an account
 // with no campaign membership at all: an empty character pool, an empty
 // campaign list, and the join box are all valid first-visit states.
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
+import InviteJoinForm from "@/components/player/InviteJoinForm.vue";
 import { IconAdd, IconDM } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AppInput from "@/components/common/controls/AppInput.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import PlayerBooksPanel from "@/components/player/PlayerBooksPanel.vue";
 import CharacterPoolCard from "@/components/player/CharacterPoolCard.vue";
@@ -153,28 +143,5 @@ async function playCampaign(c: Campaign) {
   campaignStore.switchToCampaign(c);
   await auth.refreshMembership(c.id);
   await router.push({ name: "play" });
-}
-
-// ── Join a campaign ──────────────────────────────────────────────────────
-// Dialog-scoped transient input — exempt from the Filter State Pattern (it
-// isn't a list filter, and reopening this box with a stale code would be a
-// bug, not a feature).
-const joinInput = ref("");
-const joinError = ref("");
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function handleJoin() {
-  joinError.value = "";
-  const raw = joinInput.value.trim();
-  if (!raw) {
-    joinError.value = "Enter an invite link or code.";
-    return;
-  }
-  const token = raw.includes("/") ? (raw.split("/").filter(Boolean).pop() ?? "") : raw;
-  if (!UUID_RE.test(token)) {
-    joinError.value = "That doesn't look like a valid invite link or code.";
-    return;
-  }
-  router.push("/join/" + token);
 }
 </script>

@@ -1,5 +1,6 @@
 import type { Component } from "vue";
 import type { GameFeature } from "@/systems/registry";
+import type { SpellSlotEntry } from "@/types/party.types";
 import {
   IconNetwork,
   IconNavAtlas,
@@ -69,6 +70,27 @@ export const ALL_PLAYER_NAV: PlayerNavItem[] = [
   // dashboard glyph — home is home.
   { id: "home", to: "/play/home", label: "Home", icon: IconNavDashboard, standalone: true },
 ];
+
+/**
+ * Whether a character casts from slots of their own. Spells granted by a feat or species come without slots, and a temporary
+ * slot (handed to the character for a while) is not what they are.
+ */
+export function isCaster(slots: readonly SpellSlotEntry[]): boolean {
+  return slots.some((slot) => slot.pool !== "temporary" && slot.max > 0);
+}
+
+// The tabs that lead the bar (#1437 y4); the rest follow in ALL_PLAYER_NAV's order.
+const CASTER_LEAD: readonly string[] = ["hearth", "character", "spells", "inventory", "journal"];
+const NON_CASTER_LEAD: readonly string[] = ["hearth", "character", "inventory", "journal", "spells"];
+
+/** The tab order before the player has chosen one: everyone gets Inventory near the front, a caster Spellbook before it. */
+export function defaultPlayerNav(caster: boolean): PlayerNavItem[] {
+  const lead = caster ? CASTER_LEAD : NON_CASTER_LEAD;
+  return [
+    ...lead.flatMap((id) => ALL_PLAYER_NAV.filter((item) => item.id === id)),
+    ...ALL_PLAYER_NAV.filter((item) => !lead.includes(item.id)),
+  ];
+}
 
 /**
  * Whether a nav tab is the current page. `/play` (Hearth) is exact, because

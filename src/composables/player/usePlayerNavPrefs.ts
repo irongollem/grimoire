@@ -1,8 +1,9 @@
 // Module-level state is intentional — singleton shared between PlayerLayout and PlayerSettingsView.
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { applySavedOrder } from "@/lib/savedOrder";
-import { ref, computed } from "vue";
-import { ALL_PLAYER_NAV, playerNavItemOffered } from "@/lib/playerNav";
+import { ref, computed, watch } from "vue";
+import { ALL_PLAYER_NAV, defaultPlayerNav, isCaster, playerNavItemOffered } from "@/lib/playerNav";
+import { useParty } from "@/composables/party/useParty";
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useAuthStore } from "@/stores/auth";
@@ -51,7 +52,19 @@ export function loadNavOrder(): string[] {
 
 const navOrder = ref<string[]>(loadNavOrder());
 
-const sortedNav = computed(() => applySavedOrder(ALL_PLAYER_NAV, navOrder.value, (item) => item.id));
+// Whether each character casts, as last seen: the party arrives after the bar is drawn, and tabs that swap places under a
+// thumb on every reload are worse than a guess one visit old.
+const casterKey = (memberId: string) => `grimoire_nav_caster:${memberId}`;
+
+/** The character this account plays (or the DM previews), from the party list the player layout already reads. */
+export function useSeatMember() {
+  const auth = useAuthStore();
+  const tableUi = useTableUiStore();
+  const memberId = computed(() => tableUi.playingAsMemberId ?? auth.linkedPartyMemberId);
+  const { data: party } = useParty(() => !!memberId.value);
+  const member = computed(() => party.value?.find((m) => m.id === memberId.value) ?? null);
+  return { memberId, member };
+}
 
 export function usePlayerNavPrefs() {
   // A tab for a module the DM has switched off must not appear in the portal.
@@ -62,6 +75,26 @@ export function usePlayerNavPrefs() {
   const { offers } = useGameSystem();
   const auth = useAuthStore();
   const tableUi = useTableUiStore();
+  const { memberId, member } = useSeatMember();
+
+  watch(
+    member,
+    (m) => {
+      if (!m) return;
+      try {
+        safeLocalStorage().setItem(casterKey(m.id), isCaster(m.spell_slots) ? "1" : "0");
+      } catch {
+        // Storage unavailable: the next load starts from the non-caster order.
+      }
+    },
+    { immediate: true },
+  );
+
+  const caster = computed(() => {
+    if (member.value) return isCaster(member.value.spell_slots);
+    return !!memberId.value && safeLocalStorage().getItem(casterKey(memberId.value)) === "1";
+  });
+  const sortedNav = computed(() => applySavedOrder(defaultPlayerNav(caster.value), navOrder.value, (item) => item.id));
 
   const visibleNav = computed(() => {
     // No campaign membership (#729): every campaign-scoped tab would only

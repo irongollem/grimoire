@@ -1,59 +1,72 @@
 <template>
   <HearthSection title="Checks">
-    <template #end>
-      <span class="text-label italic text-muted-foreground">Tap to roll · hold for advantage, or set it above</span>
-    </template>
-    <div class="overflow-hidden">
-      <AbilityScoreTable
-        layout="sheet"
-        :scores="effectiveScores"
-        :saves="saves"
-        :roll-mode-picker="true"
-        :check-bonus="abilityCheckBonus"
-        @roll-ability="rollAbility"
-        @roll-save="rollSave"
-      />
-      <div class="border-t border-border px-3 pt-2.5 pb-2">
-        <p class="hearth-skills-label">Skills</p>
-        <SkillRollList
-          density="compact"
-          :member="member"
-          :rolls="rolls"
-          @roll="onChildRoll"
+    <!-- Folded by default, never remembered: at the table the turn's attacks and features come first. -->
+    <AppButton
+      variant="ghost"
+      size="body"
+      block
+      class="min-h-11 justify-start rounded-lg border border-border bg-card text-left"
+      :aria-expanded="open"
+      :aria-controls="panelId"
+      @click="open = !open"
+    >
+      <IconChevronRight class="h-4 w-4 shrink-0 transition-transform" :class="open ? 'rotate-90' : ''" aria-hidden="true" />
+      <span>
+        <span class="font-semibold text-foreground">Checks, saves and skills</span>
+        <span class="text-muted-foreground"> tap to roll, hold for advantage</span>
+      </span>
+    </AppButton>
+    <Transition v-bind="drawerTransition()">
+      <div v-show="open" :id="panelId" class="overflow-hidden">
+        <AbilityScoreTable
+          layout="sheet"
+          :scores="effectiveScores"
+          :saves="saves"
+          :roll-mode-picker="true"
+          :check-bonus="abilityCheckBonus"
+          @roll-ability="sheet.rollAbility"
+          @roll-save="sheet.rollSave"
         />
+        <div class="border-t border-border px-3 pt-2.5 pb-2">
+          <p class="hearth-skills-label">Skills</p>
+          <SkillRollList
+            density="compact"
+            :member="member"
+            :rolls="sheet.rolls"
+            @roll="sheet.onChildRoll"
+          />
+        </div>
       </div>
-    </div>
-    <RollToast :result="lastRoll" />
+    </Transition>
   </HearthSection>
 </template>
 
 <script setup lang="ts">
+import { ref, useId } from "vue";
 import HearthSection from "./HearthSection.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
-import RollToast from "@/components/common/feedback/RollToast.vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import SkillRollList from "@/components/player/SkillRollList.vue";
-import { useCharacterRolls } from "@/composables/party/useCharacterRolls";
+import { IconChevronRight } from "@/lib/icons";
+import { drawerTransition } from "@/lib/motion";
+import type { useCharacterRolls } from "@/composables/party/useCharacterRolls";
 import type { PartyMember } from "@/types/party.types";
 
 /**
  * Ability checks, saves and the eighteen skills at the table. Every roll goes
  * through `useCharacterRolls` and `SkillRollList`, the character sheet's own
  * paths, so Wild Shape scores, conditions, Exhaustion, roll modes and immersive
- * whispered rolls behave exactly as they do there. Attacks stay on the
- * encounter page and spells on the Spellbook.
+ * whispered rolls behave exactly as they do there.
  */
-const { member } = defineProps<{ member: PartyMember }>();
+const { member, sheet } = defineProps<{
+  member: PartyMember;
+  /** The turn's rolls, owned by the Hearth, which shows their toast. */
+  sheet: ReturnType<typeof useCharacterRolls>;
+}>();
+const { effectiveScores, saves, abilityCheckBonus } = sheet;
 
-const {
-  effectiveScores,
-  rolls,
-  saves,
-  abilityCheckBonus,
-  lastRoll,
-  onChildRoll,
-  rollAbility,
-  rollSave,
-} = useCharacterRolls(() => member);
+const open = ref(false);
+const panelId = useId();
 </script>
 
 <style scoped>

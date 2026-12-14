@@ -1,6 +1,7 @@
 <template>
   <div class="flex items-center gap-1.5 flex-wrap">
     <AppButton
+      v-if="!bare"
       as="span"
       variant="tinted"
       :tone="recharge === 'short' || recharge === 'turn' ? 'caution' : 'info'"
@@ -31,17 +32,19 @@
           <AppButton
             variant="subtle"
             size="sm"
+            class="pointer-coarse:min-h-11"
             label="Spend"
             :disabled="!amountValid"
             @click="confirmSpend"
           />
-          <AppButton variant="subtle" size="sm" label="Cancel" @click="spending = false" />
+          <AppButton variant="subtle" size="sm" class="pointer-coarse:min-h-11" label="Cancel" @click="spending = false" />
         </template>
         <template v-else>
-          <AppButton variant="subtle" size="sm" label="Spend" :disabled="remaining <= 0" @click="openSpend" />
+          <AppButton variant="subtle" size="sm" class="pointer-coarse:min-h-11" label="Spend" :disabled="remaining <= 0" @click="openSpend" />
           <AppButton
             variant="subtle"
             size="icon-xs"
+            class="pointer-coarse:size-11"
             label="+"
             :aria-label="`Restore one ${label}`"
             :disabled="remaining >= maxNumber"
@@ -51,11 +54,21 @@
       </template>
     </template>
 
+    <UsePips
+      v-else-if="showsPips(pool, max)"
+      :label="label"
+      :max="maxNumber"
+      :used="maxNumber - (remaining as number)"
+      :readonly="readonly"
+      @set-used="onPipTap"
+    />
+
     <template v-else>
       <AppButton
         v-if="!readonly"
         variant="subtle"
         size="icon-xs"
+            class="pointer-coarse:size-11"
         label="−"
         :aria-label="`Spend one ${label}`"
         :disabled="remaining <= 0"
@@ -66,6 +79,7 @@
         v-if="!readonly"
         variant="subtle"
         size="icon-xs"
+            class="pointer-coarse:size-11"
         label="+"
         :aria-label="`Restore one ${label}`"
         :disabled="remaining >= maxNumber"
@@ -75,11 +89,30 @@
   </div>
 </template>
 
+<script lang="ts">
+import type { Recharge } from "@/rules/features/mechanics.types";
+
+export const RECHARGE_LABEL: Record<Recharge, string> = {
+  short: "Short rest",
+  long: "Long rest",
+  turn: "Each turn",
+  dawn: "Dawn",
+};
+
+/** More rings than this are slower to read than a number. */
+const MAX_PIPS = 6;
+
+/** A counted feature with few uses draws pips; a pool spent in amounts, a large count or an unlimited one does not. */
+export function showsPips(pool: boolean, max: number | "unlimited"): boolean {
+  return !pool && max !== "unlimited" && max <= MAX_PIPS;
+}
+</script>
+
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
-import type { Recharge } from "@/rules/features/mechanics.types";
+import UsePips from "@/components/common/controls/UsePips.vue";
 
 /**
  * A feature's uses (#976): pips for a count, an amount for a pool. Shared by
@@ -93,6 +126,7 @@ const {
   recharge,
   pool,
   readonly = false,
+  bare = false,
 } = defineProps<{
   label: string;
   remaining: number | "unlimited";
@@ -100,16 +134,11 @@ const {
   recharge: Recharge;
   pool: boolean;
   readonly?: boolean;
+  /** Without the recharge chip, where the row's own caption says it. */
+  bare?: boolean;
 }>();
 
 const emit = defineEmits<{ spend: [amount: number]; restore: [amount: number] }>();
-
-const RECHARGE_LABEL: Record<Recharge, string> = {
-  short: "Short rest",
-  long: "Long rest",
-  turn: "Each turn",
-  dawn: "Dawn",
-};
 
 const maxNumber = computed(() => (max === "unlimited" ? Number.POSITIVE_INFINITY : max));
 
@@ -118,6 +147,14 @@ const amount = ref(1);
 const amountValid = computed(
   () => remaining !== "unlimited" && Number.isInteger(amount.value) && amount.value >= 1 && amount.value <= remaining,
 );
+
+/** The pips answer with a spent count; the caller takes a change. Only called for a numeric `remaining`. */
+function onPipTap(used: number) {
+  if (remaining === "unlimited") return;
+  const change = used - (maxNumber.value - remaining);
+  if (change > 0) emit("spend", change);
+  else emit("restore", -change);
+}
 
 function openSpend() {
   amount.value = 1;

@@ -35,9 +35,19 @@
            door, not a page in a campaign); every page keeps it from md up. -->
       <div class="flex min-w-0 items-center gap-2 shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
         <BrandLogo class="h-7 w-auto shrink-0" />
-        <span class="hidden max-w-40 truncate text-caption text-muted-foreground italic lg:inline">
-          · {{ campaignName }}
-        </span>
+        <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
+        <AppButton
+          variant="ghost"
+          size="inline-caption"
+          class="hidden min-w-0 max-w-48 italic lg:inline-flex pointer-coarse:min-h-11"
+          aria-haspopup="dialog"
+          :ariaLabel="`Campaigns, ${campaignName}`"
+          data-testid="header-campaigns"
+          @click="appUi.playerCampaignsOpen = true"
+        >
+          <span class="truncate">· {{ campaignName }}</span>
+          <IconChevronUp class="h-3 w-3 shrink-0" />
+        </AppButton>
       </div>
 
       <div class="flex-1" :class="pageTitle && !onHome ? 'hidden md:block' : ''" />
@@ -339,7 +349,7 @@
     </div>
   </Teleport>
 
-  <PlayerCampaignsSheet v-if="campaignSheetMounted" v-model:open="showCampaignSheet" />
+  <PlayerCampaignsSheet v-if="campaignSheetMounted" v-model:open="appUi.playerCampaignsOpen" />
 
   <!-- "More" panel -->
   <Teleport to="body">
@@ -355,7 +365,7 @@
           :campaign-name="campaignName"
           :character-name="characterName"
           @close="showMore = false"
-          @open-campaigns="showMore = false; showCampaignSheet = true"
+          @open-campaigns="showMore = false; appUi.playerCampaignsOpen = true"
         />
       </div>
     </Transition>
@@ -367,10 +377,10 @@ import MemorialTolling from "@/components/memorials/MemorialTolling.vue";
 import MomentsHost from "@/components/moments/MomentsHost.vue";
 import AnnouncementBanner from "@/components/announcements/AnnouncementBanner.vue";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
-import { ref, computed, watch, defineAsyncComponent, useTemplateRef } from "vue";
+import { ref, computed, watch, defineAsyncComponent, toRef, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
-import { IconBug, IconCalendarDays, IconChevronLeft, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconSettingsAlt } from '@/lib/icons';
+import { IconBug, IconCalendarDays, IconChevronLeft, IconChevronUp, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconSettingsAlt } from '@/lib/icons';
 import { useCalendarStore } from "@/stores/calendar";
 import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -561,12 +571,15 @@ const characterName = computed(() => {
 
 const showMore = ref(false);
 const showMenu = ref(false);
-const showCampaignSheet = ref(false);
-const campaignSheetMounted = useLazyMount(showCampaignSheet);
+const campaignSheetMounted = useLazyMount(toRef(appUi, "playerCampaignsOpen"));
 const locationDialogOpen = computed(() => playerUi.playerLocationDialogId !== null);
 const locationDialogMounted = useLazyMount(locationDialogOpen);
 const { unreadPaths } = usePlayerUnread();
-watch(() => route.path, () => { showMore.value = false; });
+// The campaigns sheet's flag lives in a store, so it must be shut here or it outlives the page it was opened on.
+watch(() => route.path, () => {
+  showMore.value = false;
+  appUi.playerCampaignsOpen = false;
+});
 
 // A new page starts at its top, as in DefaultLayout: `<main>` is what scrolls
 // here, not `window`, so the router's `scrollBehavior` never reached it and a

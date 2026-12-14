@@ -1,12 +1,12 @@
 <template>
-  <div v-if="groups.length" class="min-w-0 max-w-full rounded-lg border border-border bg-card overflow-hidden">
-    <div class="px-4 py-2.5 border-b border-border">
+  <div v-if="hasRows" class="min-w-0 max-w-full rounded-lg border border-border bg-card overflow-hidden">
+    <div v-if="!compact" class="px-4 py-2.5 border-b border-border">
       <p class="text-label-lg font-semibold text-muted-foreground">Feature actions</p>
     </div>
     <div class="divide-y divide-border">
-      <section v-for="group in groups" :key="group.activation" :aria-label="group.label">
-        <p class="px-4 pt-2.5 pb-1 text-label font-semibold text-primary/80">{{ group.label }}</p>
-        <ul>
+      <section v-for="group in sections" :key="group.activation" :aria-label="group.label">
+        <p v-if="!compact" class="px-4 pt-2.5 pb-1 text-label font-semibold text-primary/80">{{ group.label }}</p>
+        <ul :class="compact ? 'divide-y divide-border' : ''">
           <li
             v-for="entry in group.entries"
             :key="`${entry.featureId}:${entry.name}`"
@@ -14,14 +14,37 @@
           >
             <div class="min-w-0 flex-1 basis-40">
               <p class="text-body text-foreground leading-snug break-words">{{ rowName(entry) }}</p>
-              <p v-if="effectLine(entry)" class="text-caption leading-snug" :class="effectLine(entry)?.ok ? 'text-foreground' : 'text-muted-foreground'">
-                {{ effectLine(entry)?.text }}
-              </p>
-              <p v-if="toggleOffReason(entry)" class="text-caption leading-snug text-muted-foreground">{{ toggleOffReason(entry) }}</p>
-              <p v-if="entry.spends" class="text-caption leading-snug" :class="reasonFor(entry) ? 'text-destructive' : 'text-muted-foreground'">
-                {{ reasonFor(entry) ?? costNote(entry.spends) }}
-              </p>
+              <template v-if="compact">
+                <p v-if="captionOf(entry)" class="text-caption leading-snug text-muted-foreground">{{ captionOf(entry) }}</p>
+                <p v-if="toggleOffReason(entry)" class="text-caption leading-snug text-muted-foreground">{{ toggleOffReason(entry) }}</p>
+                <p v-if="reasonFor(entry)" class="text-caption leading-snug text-destructive">{{ reasonFor(entry) }}</p>
+              </template>
+              <template v-else>
+                <p v-if="effectLine(entry)" class="text-caption leading-snug" :class="effectLine(entry)?.ok ? 'text-foreground' : 'text-muted-foreground'">
+                  {{ effectLine(entry)?.text }}
+                </p>
+                <p v-if="toggleOffReason(entry)" class="text-caption leading-snug text-muted-foreground">{{ toggleOffReason(entry) }}</p>
+                <p v-if="entry.spends" class="text-caption leading-snug" :class="reasonFor(entry) ? 'text-destructive' : 'text-muted-foreground'">
+                  {{ reasonFor(entry) ?? costNote(entry.spends) }}
+                </p>
+              </template>
             </div>
+
+            <template v-if="compact">
+              <FeatureUsesControl
+                v-for="row in pipsOn(entry)"
+                :key="row.pool.key"
+                bare
+                :label="row.pool.label"
+                :remaining="row.remaining"
+                :max="row.pool.max"
+                :recharge="row.pool.recharge"
+                :pool="row.pool.pool"
+                :readonly="readonly"
+                @spend="(amount: number) => spendPool(row.pool, amount)"
+                @restore="(amount: number) => restorePool(row.pool, amount)"
+              />
+            </template>
 
             <div v-if="!readonly && rollOf(entry)" class="flex max-w-full flex-wrap items-center gap-2">
               <template v-if="rollOf(entry)?.toHit !== null">
@@ -30,6 +53,7 @@
                   variant="subtle"
                   fill="muted"
                   size="md"
+                  :class="touch"
                   :disabled="uses.isSaving.value || rollBlocked(entry)"
                   label="Attack"
                   :tooltip="attackHint(entry)"
@@ -40,6 +64,7 @@
                   variant="subtle"
                   fill="muted"
                   size="md"
+                  :class="touch"
                   :disabled="uses.isSaving.value || toggleOffReason(entry) !== null"
                   label="Damage"
                   :aria-label="`${entry.name}: damage roll`"
@@ -51,6 +76,7 @@
                 variant="subtle"
                 fill="muted"
                 size="md"
+                :class="touch"
                 :disabled="uses.isSaving.value || rollBlocked(entry, true)"
                 :label="rolledThisUse[entryKey(entry)] ? 'Roll again' : BUTTON_LABEL[rollOf(entry)?.kind ?? 'damage']"
                 :aria-label="`${entry.name}: ${ROLL_NOUN[rollOf(entry)?.kind ?? 'damage'].toLowerCase()} roll`"
@@ -61,6 +87,7 @@
                 variant="subtle"
                 fill="muted"
                 size="md"
+                :class="touch"
                 :disabled="uses.isSaving.value"
                 label="New use"
                 :aria-label="`${entry.name}: start a new use`"
@@ -78,6 +105,7 @@
                 fill="muted"
                 size="md"
                 class="max-w-full min-w-16"
+                :class="touch"
                 :active="uses.isOn(entry.toggleKey)"
                 :aria-pressed="uses.isOn(entry.toggleKey)"
                 :aria-label="`${entry.name}: ${uses.isOn(entry.toggleKey) ? 'on' : 'off'}`"
@@ -91,11 +119,29 @@
               variant="subtle"
               fill="muted"
               size="md"
-              class="max-w-full"
+              :class="['max-w-full', touch]"
               :disabled="uses.isSaving.value || reasonFor(entry) !== null"
               label="Use"
               :aria-label="`Use ${entry.name}`"
               @click="use(entry)"
+            />
+          </li>
+          <!-- Pools no row above counts: dice and points that are spent as the player chooses. -->
+          <li v-for="row in poolRows" :key="row.pool.key" class="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+            <div class="min-w-0 flex-1 basis-40">
+              <p class="text-body text-foreground leading-snug break-words">{{ row.pool.label }}</p>
+              <p class="text-caption leading-snug text-muted-foreground">{{ row.caption }}</p>
+            </div>
+            <FeatureUsesControl
+              bare
+              :label="row.pool.label"
+              :remaining="row.remaining"
+              :max="row.pool.max"
+              :recharge="row.pool.recharge"
+              :pool="row.pool.pool"
+              :readonly="readonly"
+              @spend="(amount: number) => spendPool(row.pool, amount)"
+              @restore="(amount: number) => restorePool(row.pool, amount)"
             />
           </li>
         </ul>
@@ -107,6 +153,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import FeatureUsesControl, { RECHARGE_LABEL, showsPips } from "@/components/features/FeatureUsesControl.vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
@@ -118,9 +165,10 @@ import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { rollHint, type CharacterRolls } from "@/composables/party/characterRolls";
 import { useCharacterD20 } from "@/composables/party/useCharacterRolls";
 import { abilityMod } from "@/rules/armorClass";
-import type { ActionEntry } from "@/rules/features/characterFeatures";
+import type { ActionEntry, ResourcePool } from "@/rules/features/characterFeatures";
 import { poolLabel } from "@/rules/features/characterFeatures";
-import { unpayableReason } from "@/rules/features/uses";
+import { unpayableReason, type Remaining } from "@/rules/features/uses";
+import { valueAtLevel } from "@/rules/features/resolve";
 import { describeResolved, effectDamageRoll, resolveEffect, type EffectResolution, type ResolvedEffect } from "@/rules/features/effect";
 import type { Activation, EffectKind, UsesCost } from "@/rules/features/mechanics.types";
 import type { PartyMember } from "@/types/party.types";
@@ -143,14 +191,24 @@ import type { PartyMember } from "@/types/party.types";
  * next roll spend again. That flag lives in the card only, so leaving the
  * sheet also starts a new use. A toggle entry (Rage-like, with an effect) paid
  * when it was switched on: its rolls never spend, and are disabled while off.
+ *
+ * `compact` with `only="uses"` is the Hearth's "Features" (#1437): one flat card
+ * of what has a count or a switch, with no heading of its own, drawing nothing
+ * when there is none (the parent reads the exposed `hasRows` for its heading).
+ * A pool's count shows once: on the row of the one entry that spends it when it
+ * draws as pips, else on a row of its own.
  */
-const { member, features, rolls: givenRolls, readonly = false } = defineProps<{
+const { member, features, rolls: givenRolls, readonly = false, compact = false, only } = defineProps<{
   member: PartyMember;
   /** The member's d20 answers, from the parent that already has them. */
   rolls?: CharacterRolls;
   /** The member's resolved features, owned by the parent so the graph is built once. */
   features: CharacterFeatures;
   readonly?: boolean;
+  /** Flat rows without the card's heading or the groups by action. */
+  compact?: boolean;
+  /** Only what spends a pool or switches, plus the pools themselves (compact). */
+  only?: "uses";
 }>();
 const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifier: number; total: number }] }>();
 
@@ -184,6 +242,101 @@ const groups = computed(() =>
     .map(g => ({ ...g, entries: actions.value[g.activation] }))
     .filter(g => g.entries.length > 0),
 );
+
+/** The groups as the card lists them: by action, or one flat list of what has a count or a switch. */
+const sections = computed(() => {
+  if (!compact) return groups.value;
+  const entries = groups.value.flatMap(g => g.entries).filter(e => only !== "uses" || e.spends !== null || e.toggleKey !== null);
+  return [{ activation: "special" as const, label: "Features", entries }];
+});
+const shownEntries = computed(() => sections.value.flatMap(g => g.entries));
+
+interface PoolRow { pool: ResourcePool; remaining: Exclude<Remaining, null>; caption: string }
+
+function poolRow(pool: ResourcePool): PoolRow[] {
+  const left = uses.remaining(pool.key);
+  if (left === null) return [];
+  // The die or bonus the pool's feature scales ("d8"), then when it comes back.
+  const scaled = features.granted.value.find(g => g.mechanics.uses?.key === pool.key)?.scalingValue;
+  const rest = RECHARGE_LABEL[pool.recharge].toLowerCase();
+  return [{ pool, remaining: left, caption: scaled ? `${scaled}, ${rest}` : rest }];
+}
+
+function spendersOf(key: string): ActionEntry[] {
+  return shownEntries.value.filter(e => e.spends?.key === key);
+}
+
+/** Whether a row above draws this pool's pips: it draws as pips and has one spender. */
+function drawnOnRow(pool: ResourcePool): boolean {
+  return spendersOf(pool.key).length === 1 && showsPips(pool.pool, pool.max);
+}
+
+/** The pips an entry's own row draws, as a list of none or one. */
+function pipsOn(entry: ActionEntry): PoolRow[] {
+  const pool = pools.value.find(p => p.key === entry.spends?.key);
+  return pool && drawnOnRow(pool) ? poolRow(pool) : [];
+}
+
+const poolRows = computed<PoolRow[]>(() => {
+  if (!compact || only !== "uses") return [];
+  // Wild Shape is not one of the features' pools: it is listed only when a row above spends it.
+  return pools.value
+    .filter(p => featurePools.value.some(f => f.key === p.key) || spendersOf(p.key).length > 0)
+    .filter(p => !drawnOnRow(p) && !(p.max === "unlimited" && spendersOf(p.key).length > 0))
+    .flatMap(poolRow);
+});
+
+const hasRows = computed(() => shownEntries.value.length > 0 || poolRows.value.length > 0);
+defineExpose({ hasRows });
+
+/** What the roll is worth, in a few words, or why it cannot be worked out. */
+function shortEffect(entry: ActionEntry): string | undefined {
+  const effect = entry.effect;
+  if (!effect) return undefined;
+  if (effect.kind === "extra_action") return "one more action";
+  if (effect.kind === "unarmed_strikes") {
+    const count = effect.count ? valueAtLevel(effect.count, entry.effectLevel) : null;
+    return count === null ? undefined : `${count} unarmed strikes`;
+  }
+  const resolution = resolutions.value.get(entryKey(entry));
+  if (resolution && resolution.ok && resolution.effect.kind === "heal" && resolution.effect.damage) {
+    return `${resolution.effect.damage.label} HP`;
+  }
+  return effectLine(entry)?.text;
+}
+
+/** "1d10+4 HP, bonus action, short rest": effect, action, recharge, and the cost where the row's pips do not show it. */
+function captionOf(entry: ActionEntry): string {
+  const parts = [shortEffect(entry)];
+  if (entry.activation !== "special") parts.push(GROUP_LABELS.find(g => g.activation === entry.activation)?.label.toLowerCase());
+  const pool = pools.value.find(p => p.key === entry.spends?.key);
+  if (pool) parts.push(RECHARGE_LABEL[pool.recharge].toLowerCase());
+  if (entry.spends) {
+    const { amount, key } = entry.spends;
+    if (pipsOn(entry).length === 0) parts.push(pool?.max === "unlimited" ? "unlimited" : `costs ${amount} ${labelOf(key)}`);
+    else if (amount > 1) parts.push(`costs ${amount}`);
+  }
+  return parts.filter(Boolean).join(", ");
+}
+
+// The Hearth is played on a tablet, where the md size alone is under a thumb's 44px.
+const touch = computed(() => (compact ? "pointer-coarse:min-h-11" : ""));
+
+async function spendPool(pool: ResourcePool, amount: number) {
+  try {
+    await uses.spend({ key: pool.key, amount });
+  } catch (error) {
+    toast.error(toast.fromError(error, `Couldn't use ${pool.label}.`));
+  }
+}
+
+async function restorePool(pool: ResourcePool, amount: number) {
+  try {
+    await uses.restore(pool.key, amount);
+  } catch (error) {
+    toast.error(toast.fromError(error, `Couldn't restore ${pool.label}.`));
+  }
+}
 
 /** "Cunning Action: Disengage" for a sub-action; a feature's own action is just its name. */
 function rowName(entry: ActionEntry): string {

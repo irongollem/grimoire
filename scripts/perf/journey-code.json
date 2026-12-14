@@ -292,6 +292,8 @@
   "player-cold/player-cold": {
     "after": [],
     "roots": [
+      "HearthAttacks.js",
+      "HearthFeatures.js",
       "PlayerHearthView.js",
       "PlayerLayout.js",
       "app-boot.js",

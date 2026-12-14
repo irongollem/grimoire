@@ -21,13 +21,15 @@ The Player Portal is a completely separate interface from the app you use as DM:
 
 You generate an invite link in **Campaign Settings → Invites**: links carry a role (currently always player), an optional label, an expiry date, and a maximum use count. A player who opens the link signs up or signs in, and Grimoire validates the token, adds them as a member of the campaign, and drops them straight into the portal. See [Inviting Players](#inviting-players) for the full walkthrough of generating and managing those links.
 
-A player with no campaign membership at all (they haven't joined anything yet) sees the **Home** tab and the **Hall of the Fallen**: the cross-campaign character pool, their campaign list, and a join-by-code box.
+A player with no campaign membership at all (they haven't joined anything yet) sees the **Home** tab and the **Hall of the Fallen**: the cross-campaign character pool, their campaign list, and a box for an invite link or code.
 
 ## Navigation
 
 The portal's layout is built for a phone: a fixed **bottom bar** rather than a sidebar, with iOS safe-area support and PWA installability. It carries up to **4 tabs on a phone** and **7 on a tablet**; anything past that slot count lives in a **More** sheet. Players can drag-reorder their own tabs in Settings to promote what they use most into the quick bar.
 
-The full set of tabs (in default order). A tab is hidden entirely if you've switched off its optional rule or if the campaign's game system doesn't offer it:
+Which tabs come first depends on the character: one with spell slots gets Hearth, Character, Spellbook and Inventory on a phone, everyone else Hearth, Character, Inventory and Journal. A player who has reordered keeps their own order, and **Reset to default** in Settings returns to this one. The number on **Hearth** is how many things are waiting there.
+
+The full set of tabs. A tab is hidden entirely if you've switched off its optional rule or if the campaign's game system doesn't offer it:
 
 | Tab | What it's for |
 | --- | --- |
@@ -48,7 +50,7 @@ The full set of tabs (in default order). A tab is hidden entirely if you've swit
 | World web | What the character knows of the ties between people, places and powers |
 | Home | Cross-campaign character pool + campaign switcher |
 
-The last button on the bar, **More**, opens a sheet with every tab that doesn't fit, a button for the current campaign that opens the list of campaigns (switch or create), and **Reload to update** when a new version is waiting. A **hamburger menu** (top right) holds a light/dark mode toggle, **Settings**, **Join our Discord** (when your instance has one), **Report a bug**, and **Sign Out**. A **chat bubble** icon opens Campaign Chat over the current page; a **dice** icon is a built-in roller always in reach.
+The last button on the bar, **More**, opens a sheet with every tab that doesn't fit, a button for the current campaign that opens the list of campaigns (each with the character played there; switch, join with an invite link, or create), and **Reload to update** when a new version is waiting. A **hamburger menu** (top right) holds a light/dark mode toggle, **Settings**, **Join our Discord** (when your instance has one), **Report a bug**, and **Sign Out**. A **chat bubble** icon opens Campaign Chat over the current page; a **dice** icon is a built-in roller always in reach.
 
 A few surfaces aren't tabs at all. They're reached from inside another page: **Champions** ("My Characters" on the character sheet), **Character Sheet export** ("Export Sheet" on the character sheet), and the **Level-Up wizard** (from Champions or the character sheet). See [Character, Inventory & Spells](#character-inventory-spells).
 
@@ -68,16 +70,24 @@ A few surfaces aren't tabs at all. They're reached from inside another page: **C
 - **Your quests**: each active quest with what is happening on it right now.
 - **Your notes**: the notes and journal entries they wrote most recently, with a pad to jot something down and **Add to journal**.
 
-**While a session is running** it becomes the table view:
+**While a session is running** it becomes the table view, in the order of a turn:
 
 - An oxblood band says the session is live and for how long. In a fight it adds the round and where they stand ("You're up after the Bandit Captain"; a monster you've hidden is never named) with a **Join the fight** button. If your character has no initiative yet, the band asks you to roll, even after the first round has begun.
-- **Vitals**: big hit points (the maximum counts what your features and gear add, such as Dwarven Toughness or Tough; hover it to see how) with the same damage, heal and temp controls as the sheet, and AC, initiative, speed and passive Perception. Speed is the number the character really moves at: features, worn armor and conditions are counted in it, and a second small line names any flying, swimming, climbing or burrowing speed.
+- **Waiting for you**: a rest you called for the party, handouts you've just shared, and any loot drop, chest or offer from this session that is still up for grabs. Loot is still claimed in chat, race and all: **To the drop** opens the chat at that drop.
+- **Vitals**: big hit points (the maximum counts what your features and gear add, such as Dwarven Toughness or Tough; hover it to see how) with the same damage, heal and temp controls as the sheet, AC, initiative, speed and passive Perception, conditions, and **Roll with** for advantage or disadvantage just below them. Speed is the number the character really moves at: features, worn armor and conditions are counted in it, and a second small line names any flying, swimming, climbing or burrowing speed.
+- **Attacks**: tap **Attack**, **Throw** or the damage button to roll straight from here. The same rows as the Combat tab.
+- **Features**: what has uses to spend or can be switched on, such as Second Wind or Rage, with a ring for each use.
 - **Spellcasting**: what they're concentrating on and their slots, tap to spend. Hidden for characters without either.
-- **Checks**: your six abilities, a Save button under each, and all eighteen skills. Tap one to roll it, or hold it to roll with advantage or disadvantage. It rolls exactly as the character sheet does, so Wild Shape, conditions and exhaustion are already counted. Attacks stay on the encounter page and spells on the Spellbook.
-- **Waiting for you**: handouts you've just shared, and any loot drop, chest or offer from this session that is still up for grabs. Loot is still claimed in chat, race and all: **To the drop** opens the chat at that drop.
+- **Checks**: folded. Tap **Checks, saves and skills** to open the six abilities, their saves and all eighteen skills. Tap one to roll it, or hold it to roll with advantage or disadvantage.
 - **Right now**: the quest step the party is on.
 - **Session notes**: a note for this session that saves itself as they type, private unless they tick **Share with DM**.
 - **While you're away** and **Your DM asks…** appear here as well when they apply.
+
+On a tablet held sideways these stand in three columns: what is waiting, then how you are, then what you can do.
+
+When you call a rest for the party, each player gets a card on their Hearth, also between sessions: what comes back and their hit dice, with **Spend a hit die** and **Done resting**.
+
+Tapping the campaign name at the top of the Hearth switches campaigns.
 
 A player with no character yet gets a welcome instead: make a character (or claim one you prepared), answer the first session date, and a list of what will gather on Hearth once you start sharing.
 

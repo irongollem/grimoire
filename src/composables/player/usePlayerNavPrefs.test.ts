@@ -5,7 +5,13 @@ import { createPinia, setActivePinia } from "pinia";
 import { useTableUiStore } from "@/aiTable/public/table";
 import type { CampaignRule } from "@/types/rule.types";
 
-const session = vi.hoisted(() => ({ isPlayer: true }));
+const session = vi.hoisted(() => ({ isPlayer: true, memberId: null as string | null }));
+const roster = vi.hoisted(() => ({
+  rows: undefined as unknown,
+  // Lands the party after the composable exists, as a slow network does.
+  arrive: (_rows: unknown) => {},
+  enabled: [] as Array<() => boolean>,
+}));
 const game = vi.hoisted(() => ({ generic: false }));
 const rules = vi.hoisted(() => ({ rows: undefined as unknown }));
 
@@ -13,7 +19,19 @@ vi.mock("@/lib/supabase", () => ({ supabase: {}, getCurrentUser: () => null }));
 vi.mock("@/composables/rules/useGameSystem", () => ({
   useGameSystem: () => ({ offers: () => !game.generic }),
 }));
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isPlayer: session.isPlayer }) }));
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({ isPlayer: session.isPlayer, linkedPartyMemberId: session.memberId }),
+}));
+vi.mock("@/composables/party/useParty", () => ({
+  useParty: (enabled: () => boolean) => {
+    roster.enabled.push(enabled);
+    const data = ref(roster.rows);
+    roster.arrive = (rows) => {
+      data.value = rows;
+    };
+    return { data };
+  },
+}));
 vi.mock("@/composables/rules/useOptionalRules", async () => {
   const actual = await vi.importActual<typeof import("@/composables/rules/useOptionalRules")>("@/composables/rules/useOptionalRules");
   return { ...actual, useOptionalRules: () => ({ data: ref(rules.rows) }) };
@@ -24,7 +42,12 @@ import { loadNavOrder, usePlayerNavPrefs } from "./usePlayerNavPrefs";
 beforeEach(() => localStorage.clear());
 
 // Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
-afterEach(() => safeSessionStorage().clear());
+afterEach(() => {
+  safeSessionStorage().clear();
+  session.memberId = null;
+  roster.rows = undefined;
+  roster.enabled = [];
+});
 
 describe("loadNavOrder", () => {
   it("is empty for a fresh user", () => {
@@ -122,5 +145,83 @@ describe("usePlayerNavPrefs visible tabs", () => {
     const ids = prefs.sortedNav.value.map((i) => i.id);
     expect(ids).not.toContain("spells");
     prefs.setNavOrder([]);
+  });
+});
+
+describe("usePlayerNavPrefs default order from the character (#1437 y4)", () => {
+  const caster = { id: "m1", spell_slots: [{ level: 1, max: 2, used: 0, pool: "spellcasting", recovery: "long" }] };
+  const rogue = { id: "m1", spell_slots: [] };
+  const bar = () => usePlayerNavPrefs().sortedNav.value.slice(0, 4).map((i) => i.id);
+  const casterBar = ["hearth", "character", "spells", "inventory"];
+  const plainBar = ["hearth", "character", "inventory", "journal"];
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    session.isPlayer = true;
+    session.memberId = "m1";
+    rules.rows = undefined;
+    game.generic = false;
+  });
+
+  // Bug caught: the bar ignoring the character's slots.
+  it.each([
+    ["a caster", caster, casterBar],
+    ["a non-caster", rogue, plainBar],
+  ])("pins the tabs for %s", (_name, member, expected) => {
+    roster.rows = [member];
+    expect(bar()).toEqual(expected);
+  });
+
+  // Bug caught: reading some other hero's slots instead of the one this account plays (or the DM previews).
+  it("reads the previewed character over the account's own", () => {
+    roster.rows = [rogue, { ...caster, id: "m2" }];
+    useTableUiStore().enterTablePlay("m2");
+    expect(bar()).toEqual(casterBar);
+  });
+
+  // Bug caught: a caster's tabs swapping places on every reload, between first paint and the party arriving.
+  it("keeps the last seen kind while the party loads, per character", () => {
+    roster.rows = [caster];
+    bar();
+    roster.rows = undefined;
+    expect(bar()).toEqual(casterBar);
+    session.memberId = "m9";
+    expect(bar()).toEqual(plainBar);
+  });
+
+  // Bug caught: the bar staying on its first guess after the party lands.
+  it("redraws when the party arrives", () => {
+    const prefs = usePlayerNavPrefs();
+    const lead = () => prefs.sortedNav.value.slice(0, 4).map((i) => i.id);
+    expect(lead()).toEqual(plainBar);
+    roster.arrive([caster]);
+    expect(lead()).toEqual(casterBar);
+  });
+
+  // Bug caught: a stale cache outliving the data, e.g. a character rebuilt without slots.
+  it("believes the party over the cache once it has arrived", () => {
+    roster.rows = [caster];
+    bar();
+    roster.rows = [rogue];
+    expect(bar()).toEqual(plainBar);
+  });
+
+  // Bug caught: the character's default overwriting an order the player chose.
+  it("keeps a saved order over the character's default, and returns to the default on an empty one", () => {
+    roster.rows = [caster];
+    const prefs = usePlayerNavPrefs();
+    prefs.setNavOrder(["journal", "hearth", "atlas", "calendar"]);
+    expect(prefs.sortedNav.value.slice(0, 2).map((i) => i.id)).toEqual(["journal", "hearth"]);
+    prefs.setNavOrder([]);
+    expect(prefs.sortedNav.value.slice(0, 4).map((i) => i.id)).toEqual(casterBar);
+  });
+
+  // Bug caught: an account with no character sending a party read just to draw its bar.
+  it("asks for the party only when there is a character to read", () => {
+    usePlayerNavPrefs();
+    expect(roster.enabled.at(-1)?.()).toBe(true);
+    session.memberId = null;
+    usePlayerNavPrefs();
+    expect(roster.enabled.at(-1)?.()).toBe(false);
   });
 });

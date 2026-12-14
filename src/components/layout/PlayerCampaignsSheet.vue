@@ -4,12 +4,17 @@
       <div v-if="open" class="fixed inset-0 z-50 flex flex-col justify-end">
         <div class="absolute inset-0 bg-black/50" @click="open = false" />
 
-        <div class="relative bg-card border-t border-border rounded-t-2xl px-5 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-xl">
-          <div class="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-4" />
+        <div
+          class="sheet-panel fixed inset-x-0 bottom-0 mx-auto flex max-h-[85dvh] w-full flex-col rounded-t-2xl border-t border-border bg-card px-5 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-xl sm:max-w-lg"
+          role="dialog"
+          aria-label="Campaigns"
+          :style="keyboardStyle"
+        >
+          <div class="w-10 h-1 shrink-0 rounded-full bg-muted-foreground/30 mx-auto mb-4" />
 
           <p class="text-label-lg font-semibold text-muted-foreground mb-3">Campaigns</p>
 
-          <div class="space-y-1 mb-3">
+          <div class="min-h-0 space-y-1 overflow-y-auto mb-3">
             <AppButton
               v-for="c in campaigns"
               :key="c.id"
@@ -17,7 +22,8 @@
               size="md"
               block
               :active="c.id === campaign.activeCampaignId"
-              class="gap-3 rounded-lg"
+              :aria-current="c.id === campaign.activeCampaignId ? 'true' : undefined"
+              class="gap-3 rounded-lg pointer-coarse:min-h-11"
               @click="switchCampaign(c)"
             >
               <template #icon>
@@ -26,8 +32,12 @@
               </template>
               <div class="flex-1 min-w-0">
                 <p class="text-caption font-semibold truncate">{{ c.name }}</p>
-                <p class="text-caption text-muted-foreground italic truncate">{{ c.setting }}</p>
+                <p v-if="playingLine(c.id)" class="text-caption text-muted-foreground italic truncate" data-testid="playing-line">
+                  {{ playingLine(c.id) }}
+                </p>
               </div>
+              <span v-if="c.id === campaign.activeCampaignId" class="shrink-0 text-caption text-muted-foreground">here now</span>
+              <IconChevronRight v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
             </AppButton>
 
             <p v-if="campaigns.length === 0" class="text-body text-muted-foreground italic px-3 py-2">
@@ -35,8 +45,9 @@
             </p>
           </div>
 
-          <div class="border-t border-border pt-3">
-            <AppButton variant="menu" size="md" block @click="startCreateCampaign">
+          <div class="border-t border-border pt-3 space-y-2">
+            <InviteJoinForm @joined="open = false" />
+            <AppButton variant="menu" size="md" block class="pointer-coarse:min-h-11" @click="startCreateCampaign">
               <template #icon><IconAdd class="h-4 w-4 text-muted-foreground shrink-0" /></template>
               <span class="text-label-lg font-semibold text-muted-foreground">New Campaign</span>
             </AppButton>
@@ -56,17 +67,23 @@
 
 <script setup lang="ts">
 /**
- * The player's campaign list as a bottom sheet: pick the campaign in play, or
- * start a new one. The More sheet opens it from its campaign row (as the DM's
- * More sheet opens with its CampaignSwitcher); the shell owns nothing of it.
+ * The player's campaign list as a bottom sheet: each campaign with the character
+ * played there, the invite box, and New Campaign. Opened through
+ * `useAppUiStore().playerCampaignsOpen`; everything it reads is read here, so
+ * none of it costs a request until the sheet is first opened.
  */
 import { computed, defineAsyncComponent, ref } from "vue";
 import { useRouter } from "vue-router";
-import { IconAdd } from "@/lib/icons";
+import { IconAdd, IconChevronRight } from "@/lib/icons";
+import InviteJoinForm from "@/components/player/InviteJoinForm.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useModeSwitch } from "@/composables/useModeSwitch";
+import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
+import { useMyMemberships } from "@/composables/campaign/useCampaignMembers";
+import { useCharacterPool } from "@/composables/party/useCharacterPool";
+import { useParty } from "@/composables/party/useParty";
 import { useQuota } from "@/composables/billing/useQuota";
 import { usePlayerCampaigns } from "@/composables/campaign/useCampaigns";
 import { useAuthStore } from "@/stores/auth";
@@ -99,6 +116,26 @@ const showCampaignPaywall = ref(false);
 const { data: campaignList } = usePlayerCampaigns();
 const campaigns = computed(() => campaignList.value ?? []);
 const { canCreate: canCreateCampaign } = useQuota("campaigns");
+
+// ── Who is played where ───────────────────────────────────────────────────
+const { data: memberships } = useMyMemberships();
+const { data: pool, isPending: poolPending } = useCharacterPool();
+// A character looked after for someone else is not in the pool; the active campaign's party has it.
+const { data: party } = useParty();
+
+/** Null while it cannot be told yet, so a row never claims "no character" about one still loading. */
+function playingLine(campaignId: string): string | null {
+  if (!memberships.value) return null;
+  const seat = memberships.value.find((m) => m.campaign_id === campaignId)?.party_member_id;
+  if (!seat) return "No character yet";
+  const known =
+    pool.value?.find((m) => m.id === seat) ??
+    (campaignId === campaign.activeCampaignId ? party.value?.find((m) => m.id === seat) : undefined);
+  if (known) return `Playing ${known.name}`;
+  return poolPending.value ? null : "Playing a character";
+}
+
+const { sheetStyle: keyboardStyle } = useKeyboardSheet();
 
 async function switchCampaign(c: Campaign) {
   open.value = false;
@@ -135,12 +172,12 @@ async function onCampaignCreated(c: Campaign) {
 .more-panel-leave-to {
   opacity: 0;
 }
-.more-panel-enter-active .relative,
-.more-panel-leave-active .relative {
+.more-panel-enter-active .sheet-panel,
+.more-panel-leave-active .sheet-panel {
   transition: transform 0.25s ease;
 }
-.more-panel-enter-from .relative,
-.more-panel-leave-to .relative {
+.more-panel-enter-from .sheet-panel,
+.more-panel-leave-to .sheet-panel {
   transform: translateY(100%);
 }
 </style>

@@ -36,19 +36,25 @@ changing a section's composition.
 - **A fixed composition.** Not the DM dashboard's widget grid (#760). A player
   surface on `dashboard_layouts` is a later upgrade, not a missing feature.
 - **Tablets are landscape first.** From `lg` (64rem) the sections form three
-  columns. The columns are grouped so that their DOM order is also the phone's
-  reading order (between: [date, character] [next session, new for you]
-  [quests, notes]; at the table: [vitals, spellcasting] [checks] [waiting, right
-  now, session notes]). Do not reorder with CSS `order`: focus and screen-reader
-  order would stop matching the screen.
-- **Checks and saves only.** The Checks section rolls the six abilities, their
-  saves and the eighteen skills. Attacks stay on the encounter page and spells
-  on the Spellbook. There is ONE roll implementation, shared with the sheet:
-  `useCharacterRolls` (Wild Shape scores via `useWildshapeForm`, conditions,
-  Exhaustion, roll modes, the toast), `SkillRollList` (immersive whispered
-  rolls, the young-player exception) and `AbilityScoreTable`, whose six-across
-  layout answers its container's width so it stays three by two in the column.
-  Do not copy any of it into a Hearth component.
+  columns. Between sessions the columns are consecutive runs of the phone's
+  reading order ([date, character] [next session, new for you] [quests,
+  notes]). At the table they are placed by grid (`.hearth-turn`): the phone
+  reads Waiting, Vitals, Attacks, Features, Spellcasting, Checks, Right now,
+  note, while the tablet frame shows [Waiting, Right now, note] [While you're
+  away, Vitals] [Attacks, Features, Spellcasting, Checks]. DOM order stays the
+  phone's, so on a tablet the keyboard visits Right now and the note last. That
+  is the one place screen order and DOM order differ, and it is deliberate
+  (#1437 y2).
+- **The order of a turn** (#1437 y2, design board `ux-audit/player`). What waits
+  for the player, how they are (with Roll with under the conditions), what they
+  can do, and only then the checks, folded and never remembered as open.
+- **One set of rolls at the table.** `PlayerHearthView` makes one
+  `useCharacterRolls` and one `useCharacterFeatures` for a running session and
+  hands them to Vitals, Attacks, Features and Checks, with one `RollToast`.
+  Attacks are the Combat tab's own rows (`PlayerAttackList density="compact"`,
+  `components/player/attacks/`) and Features is `FeatureActionsCard compact
+  only="uses"`: never a second list. Both load lazily, only during a session.
+  Do not copy any roll into a Hearth component. Spells stay on the Spellbook.
 - **Loot stays in chat.** Players love the drop race. "Waiting for you" only
   points at an open drop, chest or offer from this session (`openTableItems`,
   `src/lib/hearth/waitingItems.ts`) and opens the chat at it
@@ -69,11 +75,15 @@ changing a section's composition.
 | Your quests / Right now | `currentBeatsByQuest` (`src/lib/hearth/currentBeats.ts`) over `usePlayerVisibleQuests` + `usePlayerQuestBeats`: the beats a live thread cursor stands on (`is_current`) |
 | Your notes | `useMyRecentNotes` (`src/composables/notes/`): the player's own `entity_notes` (scoped by `user_id` and `campaign_id` in the query) merged with `useMyJournalEntries`; each entity note's label resolves its own subject through `useMentionName` (`HearthNoteLabel`), so only the source a note's type needs is read, "???" when unknown. When a DM plays a character at the AI table a notice replaces the list and no query runs (the notes are the player's own). Above the list, an always-open scratch pad (`HearthScratchPad`, `useJournalScratch`): an unsent draft kept in this browser per user and campaign; **Add to journal** opens the journal's own new-entry form (`?tab=mine&from=scratch`, never the text in the URL) with the pad pasted in, and the pad clears only once that entry is saved |
 | Live band | session start time, a planned session dated today for the title, and `combatTurnLine` (`src/lib/hearth/turnLine.ts`) over the shared `liveState` |
-| Vitals | `useMemberVitals`, `PlayerHpControls` and `PlayerConditions`, the sheet's own controls |
+| Title | the campaign name opens the campaigns sheet (`useAppUiStore().playerCampaignsOpen`, #1437 y8), with "Name, Class level (Subclass)" under it; plain text when the DM is playing a character |
+| Vitals | `useMemberVitals`, `PlayerHpControls`, `PlayerConditions` and `PlayerRollModeControl`, the sheet's own controls |
+| Attacks | `PlayerAttackList` compact: weapon rows with Attack, Throw, damage (same `DamageRiderPicker`) and ammo, custom attacks, Unarmed Strike; the form's attacks while Wild Shaped. Hidden when it has nothing |
+| Features | `FeatureActionsCard` `only="uses"`: what spends a pool or switches, with pips (`UsePips`); pools no action spends get a row of their own. Hidden when empty and while Wild Shaped |
 | Spellcasting | `member.concentration` + `useConcentration`, `PlayerSpellSlotStrip` + `useSpellSlotWrite` |
 | While you were away (#1059) | Owner only. `useWhileAway` (`src/composables/player/`): the character's newest hand-over (`useCharacterCaretakers`) while it is in force or for 7 days after it ends, and the caretaker's lines tagged `metadata.for_party_member_id` in `campaign_messages`; `src/lib/hearth/whileAway.ts` words the headline and the summary. Root `WHILE_AWAY_KEY`, refreshed by the `character_caretakers` and `campaign_messages` rings. First in the between-sessions stack, and in the at-the-table stack only while in force. While the hand-over runs it is titled "While you're away" and drops its headline, because the caretaking notice at the top of the Hearth (`CharacterCaretakingNotice`, the sheet's own, via `useCaretaking`) already says who has the character and carries **Take back** (to the owner) or **Hand back** (to the caretaker) |
-| Checks | `useCharacterRolls` (`src/composables/party/`) + `SkillRollList` + `AbilityScoreTable layout="sheet"`: the character sheet's own paths; pure scores and saves in `src/rules/characterChecks.ts` |
-| Waiting for you | unread handouts (from `get_my_unread`, titled by the row) + `openTableItems(messages, me, startedAt)` |
+| Checks | folded behind "Checks, saves and skills"; the Hearth's `useCharacterRolls` (`src/composables/party/`) + `SkillRollList` + `AbilityScoreTable layout="sheet"`: the character sheet's own paths; pure scores and saves in `src/rules/characterChecks.ts` |
+| Waiting for you | `useHearthWaiting` (`src/composables/player/`), shared with the badge on the Hearth tab: unread handouts (from `get_my_unread`, titled by the row) + `openTableItems(messages, me, startedAt)` + a rest the DM called. Table questions are not counted |
+| Rest card (#1437 y3) | `HearthRestCard`, drawn from `party_members.rest_called`, inside Waiting at the table and at the top of the page between sessions. What comes back is `restComesBack` (`src/rules/rest/`), the same list `RestDialog` shows; **Spend a hit die** opens that dialog, **Done resting** takes the rest with no dice (`useCharacterRest`, which the sheet's `RestButtons` also uses). Keep it mounted whether or not a rest is called: the saves and recharged items that follow belong to it |
 | Session notes | one `player_journal_entries` row per session (category `session`), found again by `findSessionNote` (`src/lib/hearth/sessionNote.ts`), saved by `useAutosave`. The pad stays shut until the journal has loaded and the session has a start (`canEditSessionNote`), or an early keystroke would create a second entry; when playing a character at the AI table a notice replaces it |
 
 ## Traps

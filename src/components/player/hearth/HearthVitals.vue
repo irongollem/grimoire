@@ -35,33 +35,42 @@
       </dl>
 
       <div v-if="member.conditions.length || activeEffectsOf(member).length" class="flex flex-wrap items-center gap-1.5">
-        <PlayerConditions :member="member" effects="detail" @roll="lastRoll = { ...$event }" />
+        <PlayerConditions :member="member" effects="detail" @roll="emit('roll', $event)" />
       </div>
+
+      <!-- Beside the conditions, so a player sees why a roll has disadvantage (#1437 y2). -->
+      <PlayerRollModeControl :creature="rolls.creature()" :rulings="dmRulingsOf(member)" :shown="ROLL_TARGETS" />
 
       <RouterLink :to="{ name: 'play-character' }" class="hearth-link">Full character sheet</RouterLink>
     </div>
-    <RollToast :result="lastRoll" />
   </HearthSection>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import HearthSection from "./HearthSection.vue";
 import PlayerConditions from "@/components/player/PlayerConditions.vue";
 import PlayerHpControls from "@/components/player/PlayerHpControls.vue";
-import RollToast, { type RollToastResult } from "@/components/common/feedback/RollToast.vue";
+import PlayerRollModeControl from "@/components/player/PlayerRollModeControl.vue";
+import type { RollToastResult } from "@/components/common/feedback/RollToast.vue";
+import type { CharacterRolls } from "@/composables/party/characterRolls";
+import { dmRulingsOf } from "@/rules/dmRulings";
+import type { DisadvantageTarget } from "@/rules/rollModeNotes";
 import { activeEffectsOf } from "@/rules/activeEffects";
 import { useMemberVitals } from "@/composables/party/useMemberVitals";
 import type { PartyMember } from "@/types/party.types";
 
 /**
- * Hit points, the four numbers read at the table, and conditions. Damage, heal
+ * Hit points, the four numbers read at the table, conditions and the roll mode
+ * they bear on. Damage, heal
  * and temp HP go through `PlayerHpControls`, the sheet's own control, so Wild
  * Shape, death saves and concentration saves behave exactly as they do there.
  */
-const { member } = defineProps<{ member: PartyMember }>();
+const { member, rolls } = defineProps<{ member: PartyMember; rolls: CharacterRolls }>();
+const emit = defineEmits<{ roll: [result: RollToastResult] }>();
 
-const lastRoll = ref<RollToastResult | null>(null);
+/** What the Hearth rolls, so the control names only the conditions that matter here. */
+const ROLL_TARGETS = ["attack rolls", "ability checks"] as const satisfies readonly DisadvantageTarget[];
 
 const { wildshape, armorClass, initiative, speed, passivePerception, hp } = useMemberVitals(() => member);
 

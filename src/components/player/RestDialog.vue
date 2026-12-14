@@ -101,11 +101,6 @@
 
         </template>
 
-        <p v-if="mode === 'short' && (member.wildshapes_used ?? 0) > 0" class="flex items-center gap-1.5 text-caption text-muted-foreground">
-          <span class="text-elven-green">✓</span>
-          {{ wildShapeRules.shortRestRegain === 1 ? "One Wild Shape use restored" : "Wild Shape uses restored" }}
-        </p>
-
         <!-- Long rest: show dice recovery -->
         <p v-if="mode === 'long'" class="text-caption text-muted-foreground italic">
           You regain {{ diceRecovered }} expended hit
@@ -113,39 +108,13 @@
         </p>
       </div>
 
-      <!-- Long rest summary -->
-      <div
-        v-if="mode === 'long'"
-        class="space-y-1 text-caption text-muted-foreground"
-      >
-        <p v-if="slowHealing" class="flex items-center gap-1.5">
-          You regain no hit points from the rest itself.
+      <!-- What the rest gives back: the same list the Hearth's rest card reads. -->
+      <div v-if="mode !== null" class="space-y-1 text-caption text-muted-foreground">
+        <p v-if="mode === 'long' && slowHealing">You regain no hit points from the rest itself.</p>
+        <p v-for="back in comesBack" :key="back.line" class="flex items-center gap-1.5">
+          <span class="text-elven-green">✓</span> {{ back.line }}
         </p>
-        <p v-else class="flex items-center gap-1.5">
-          <span class="text-elven-green">✓</span> Full HP restored
-        </p>
-        <p
-          v-if="hasSpentResources"
-          class="flex items-center gap-1.5"
-        >
-          <span class="text-elven-green">✓</span> All class resources
-          restored
-        </p>
-        <p v-if="hasSpellSlots" class="flex items-center gap-1.5">
-          <span class="text-elven-green">✓</span> All spell slots restored
-        </p>
-        <p class="flex items-center gap-1.5">
-          <span class="text-elven-green">✓</span> Innate spell uses restored
-        </p>
-        <p v-if="(member.wildshapes_used ?? 0) > 0 || member.wildshape_state" class="flex items-center gap-1.5">
-          <span class="text-elven-green">✓</span> Wild Shape uses restored
-        </p>
-        <p class="flex items-center gap-1.5">
-          <span class="text-elven-green">✓</span> Death saves cleared
-        </p>
-        <p v-if="exhaustionLevel > 0" class="flex items-center gap-1.5">
-          <span class="text-elven-green">✓</span> Exhaustion eases to level {{ exhaustionLevel - 1 }}
-        </p>
+        <p v-if="comesBack.length === 0 && backKnown">Nothing to recover.</p>
       </div>
     </div>
 
@@ -188,7 +157,7 @@ import { formatItemRecharged, type ItemRecharged } from "@/rules/items/itemRules
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
-import type { PartyMember } from "@/types/party.types";
+import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { hitDicePools, longRestHitDice, type HitDicePool } from "@/rules/hitDicePools";
@@ -196,25 +165,21 @@ import { useClassHitDice } from "@/composables/party/useClassHitDice";
 import { abilityMod } from "@/rules/abilityScore";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
-import { getExhaustionLevel } from "@/rules/conditions";
 import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
+import { restComesBack } from "@/rules/rest/restComesBack";
+import { wildShapeRulesFor } from "@/rules/wildshape";
 import type { DieSize } from "@/lib/dice/dice";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
-import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
+import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import { useCharacterSpells } from "@/composables/party/useCharacterSpells";
 
 const props = defineProps<{
   member: PartyMember;
   mode: "short" | "long" | null;
-  effectiveSpellSlots: { level: number; max: number; used: number }[];
+  effectiveSpellSlots: SpellSlotEntry[];
   /** What the rest gave back to carried magic items, once it has been taken; nothing to show when empty or absent. */
   recharged?: ItemRecharged[];
 }>();
-
-// The edition decides how much a short rest gives back.
-const { rules: wildShapeRules } = useWildshapeDruid(
-  computed(() => props.member.id),
-  () => props.member,
-);
 
 const emit = defineEmits<{
   close: [];
@@ -294,7 +259,9 @@ async function rollHitDie(pool: HitDicePool) {
 // The maximum a rest heals up to is the rules' answer, not the stored number. A long rest first lowers Exhaustion, so it heals to the
 // maximum the character will have then (a 2014 level 4 is halved, the level 3 it falls to is not).
 const { hp: ownHp, hpWith } = useMemberHpMax(() => props.member);
-const afterRestConditions = computed(() => restSheetUpdate(props.member, "long", wildShapeRules.value).conditions ?? props.member.conditions);
+const afterRestConditions = computed(
+  () => restSheetUpdate(props.member, "long", wildShapeRulesFor(null, [], props.member.ruleset)).conditions ?? props.member.conditions,
+);
 const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditions.value) : ownHp.value));
 
 // What is healed is written from the maximum, so it waits for the features and gear that make it, as for the class rows.
@@ -330,12 +297,28 @@ const hpBarColor = computed(() => {
   return "bg-elven-green";
 });
 
-// ── Resource checks ───────────────────────────────────────────────────────────
+// ── What comes back ───────────────────────────────────────────────────────────
 
-// A long rest gives back every use spent, whichever rest each one comes back on, so the line is for a character that spent any (an entry exists only while something is spent).
-const hasSpentResources = computed(() => Object.keys(props.member.resources_used).length > 0);
-const exhaustionLevel = computed(() => getExhaustionLevel(props.member.conditions));
-const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
+const { granted } = useMemberGrants(() => props.member);
+// Only an open dialog reads the spells: it stays mounted on the sheet between rests.
+const { data: spells } = useCharacterSpells(computed(() => (props.mode === null ? null : props.member.id)));
+/** Whether everything the list is read from has loaded, so an empty one can say there is nothing. */
+const backKnown = computed(() => granted.value !== undefined && spells.value !== undefined && memberHp.value.known);
+const comesBack = computed(() =>
+  props.mode === null
+    ? []
+    : restComesBack({
+        member: props.member,
+        rest: props.mode,
+        spellSlots: props.effectiveSpellSlots,
+        features: granted.value === undefined ? [] : granted.value,
+        spells: spells.value === undefined ? [] : spells.value,
+        hp: memberHp.value.known ? memberHp.value : null,
+        slowHealing: slowHealing.value,
+        // The hit dice have their own sentence above, which counts the ones rolled here first.
+        hitDiceBack: 0,
+      }),
+);
 
 // ── Confirm ───────────────────────────────────────────────────────────────────
 

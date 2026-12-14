@@ -60,7 +60,7 @@ Reached from the hamburger menu. Sections, top to bottom:
 - **My Character**: claim or switch their linked character, or create a new one.
 - **Upcoming Sessions** and **Session Availability**: the player's answer to your proposed session dates.
 - **Calendar Subscription**: an iCal feed URL that includes both confirmed and tentatively-proposed sessions.
-- **Navigation**: drag-to-reorder the bottom bar (the first 4 on a phone, 7 on a tablet, sit in the quick bar); with a keyboard, the up and down arrow keys move the tab whose handle has focus.
+- **Navigation**: drag-to-reorder the bottom bar (the first 4 on a phone, 7 on a tablet, sit in the quick bar); **Reset to default** puts back the order that follows the character; with a keyboard, the up and down arrow keys move the tab whose handle has focus.
 - **Email Notifications**: **Session date proposals** (not shown for a child account). Things you share during play show up in the app, not by email.
 - **Combat Notifications**: **Turn audio cue**, **Dice roll sounds** and **Workshop sounds** toggles.
 - **Dice**: **Dice source**, where rolls come from (the built-in digital roller, or a physical-dice entry mode).

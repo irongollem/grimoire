@@ -17,9 +17,8 @@ vi.mock("@/composables/party/useCharacterClasses", () => ({
 const DICE: Record<string, number | null> = { Fighter: 10, Wizard: 6, Mystery: null };
 vi.mock("@/composables/party/useClassHitDice", () => ({ useClassHitDice: () => ({ hitDieOf: (row: { class_name: string }) => DICE[row.class_name] }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: () => Promise.resolve({ total: 5 }) }) }));
-vi.mock("@/composables/player/useWildshapeDruid", () => ({
-  useWildshapeDruid: () => ({ rules: ref({ shortRestRegain: "all" }) }),
-}));
+vi.mock("@/composables/features/useGrantedClassFeatures", () => ({ useMemberGrants: () => ({ granted: ref([]) }) }));
+vi.mock("@/composables/party/useCharacterSpells", () => ({ useCharacterSpells: () => ({ data: ref([]) }) }));
 
 const member = {
   id: "pm1", ruleset: "2014", con: 12, max_hp: 30, current_hp: 10, conditions: [], wildshapes_used: 0, wildshape_state: null, resources_used: {},
@@ -247,5 +246,36 @@ describe("RestDialog items recharged", () => {
 
   it("lists nothing when no item was recharged", () => {
     expect(withRecharged([]).findAll("li")).toHaveLength(0);
+  });
+});
+
+// Bug caught: the slots the sheet hands the dialog ignored, so a caster is told nothing comes back.
+describe("RestDialog spell slots line", () => {
+  it("is shown when a slot is spent", () => {
+    const text = mount(RestDialog, {
+      props: { member, mode: "long", effectiveSpellSlots: [{ level: 1, max: 2, used: 1, pool: "spellcasting", recovery: "long" }] },
+      global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+    }).text();
+    expect(text).toContain("All spell slots restored");
+  });
+});
+
+// The short rest's list is the same source as the long one's and the Hearth card's.
+describe("RestDialog short rest list", () => {
+  const short = (over: Record<string, unknown>) => mount(RestDialog, {
+    props: { member: { ...member, ...over } as unknown as PartyMember, mode: "short", effectiveSpellSlots: [] },
+    global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+  }).text();
+
+  // Bug caught: a short rest's dialog silent about the pool it is about to give back.
+  it("names the pool a short rest gives back", () => {
+    const text = short({ resources_used: { second_wind: { used: 1, rest: "short" } } });
+    expect(text).toContain("Second Wind restored");
+    expect(text).not.toContain("Nothing to recover");
+  });
+
+  // Bug caught: an empty list reading as an unfinished one.
+  it("says there is nothing to recover when nothing is spent", () => {
+    expect(short({})).toContain("Nothing to recover.");
   });
 });

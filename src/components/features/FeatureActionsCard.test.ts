@@ -32,6 +32,7 @@ const pools = ref<ResourcePool[]>([
 const spellcasting = ref([{ className: "Bard", dc: 15, attack: 7 }]);
 
 const spend = vi.fn().mockResolvedValue(undefined);
+const restore = vi.fn().mockResolvedValue(undefined);
 const setToggle = vi.fn().mockResolvedValue(undefined);
 const payable = vi.fn((_cost?: unknown) => true);
 const on = ref(false);
@@ -46,7 +47,7 @@ vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessag
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
 vi.mock("@/composables/features/useFeatureUses", () => ({
   useFeatureUses: () => ({
-    spend, setToggle, payable: (c: unknown) => payable(c), isOn: () => on.value,
+    spend, restore, setToggle, payable: (c: unknown) => payable(c), isOn: () => on.value,
     remaining: () => left.value, isSaving: ref(false), pools,
   }),
 }));
@@ -136,6 +137,151 @@ describe("FeatureActionsCard", () => {
     const w = mount(FeatureActionsCard, { props: { member, features, readonly: true } });
     expect(w.findAll("button")).toHaveLength(0);
     expect(w.text()).toContain("On");
+  });
+
+  describe("compact, uses only (the Hearth)", () => {
+    const granted = ref<unknown[]>([]);
+    const pool = (key: string, label: string, max: number | "unlimited", over: Partial<ResourcePool> = {}): ResourcePool =>
+      ({ key, label, max, recharge: "short", shortRestRegain: null, pool: false, sources: [], ...over });
+    const none = { action: [], bonus_action: [], reaction: [], special: [] };
+    const mountCompact = (entries: Partial<Record<"action" | "bonus_action" | "special", ActionEntry[]>>, list: ResourcePool[], extra: Record<string, unknown> = {}) => {
+      const own = { actions: ref({ ...none, ...entries }), pools: ref(list), spellcasting, granted } as unknown as CharacterFeatures;
+      pools.value = list;
+      return mount(FeatureActionsCard, { props: { member, features: own, compact: true, only: "uses" as const, ...extra }, global: { directives: { "roll-mode": vRollMode } } });
+    };
+    const original = pools.value;
+    const rows = (w: ReturnType<typeof mountCompact>) => w.findAll("li").map(li => li.get("p").text());
+
+    beforeEach(() => {
+      granted.value = [];
+      restore.mockClear();
+    });
+    afterAll(() => {
+      pools.value = original;
+    });
+
+    const windEntry = entry({
+      featureId: "sw", name: "Second Wind", activation: "bonus_action", spends: { key: "wind", amount: 1 },
+      effect: { kind: "heal", dice: { "1": "1d10" }, add: [{ kind: "ability", ability: "cha" }] },
+    });
+    const surge = entry({ featureId: "as", name: "Action Surge", activation: "special", spends: { key: "surge", amount: 1 }, effect: { kind: "extra_action" } });
+
+    // Bug caught: Cunning Action and other free actions crowded the Hearth's list of things that run out.
+    it("lists what spends or switches, not free actions, with no card or group heading", () => {
+      const free = entry({ featureId: "ca", name: "Disengage", activation: "bonus_action" });
+      const rage = entry({ featureId: "rage", name: "Rage", activation: "bonus_action", toggleKey: "rage" });
+      const w = mountCompact({ bonus_action: [free, windEntry, rage] }, [pool("wind", "Second Wind", 2)]);
+      expect(rows(w)).toEqual(["Second Wind", "Rage"]);
+      expect(w.text()).not.toContain("Feature actions");
+      expect(w.text()).not.toContain("Bonus Action");
+    });
+
+    // Frame Hearth.dc.html: "1d10+4 HP, bonus action, short rest" and "one more action, short rest". Charisma 18 is the +4.
+    it("captions a row with its effect, action and recharge", () => {
+      const w = mountCompact({ bonus_action: [windEntry], special: [surge] }, [pool("wind", "Second Wind", 2), pool("surge", "Action Surge", 1)]);
+      expect(w.text()).toContain("1d10+4 HP, bonus action, short rest");
+      expect(w.text()).toContain("one more action, short rest");
+      expect(w.text()).not.toContain("costs");
+    });
+
+    // Bug caught: the pips of a row wrote nothing, or wrote to the wrong pool.
+    it("spends and restores through the row's pips", async () => {
+      left.value = 1;
+      const w = mountCompact({ bonus_action: [windEntry] }, [pool("wind", "Second Wind", 2)]);
+      await w.get('button[aria-label="Second Wind: spend use 1"]').trigger("click");
+      expect(spend).toHaveBeenCalledWith({ key: "wind", amount: 1 });
+      await w.get('button[aria-label="Second Wind: restore use 2"]').trigger("click");
+      expect(restore).toHaveBeenCalledWith("wind", 1);
+      expect(w.findAll("li")).toHaveLength(1);
+    });
+
+    // Bug caught: a pip write that failed was swallowed, and the player believed the use was spent.
+    it("reports a pip write that throws", async () => {
+      left.value = 1;
+      const w = mountCompact({ bonus_action: [windEntry] }, [pool("wind", "Second Wind", 2)]);
+      spend.mockRejectedValueOnce(new Error("boom"));
+      await w.get('button[aria-label="Second Wind: spend use 1"]').trigger("click");
+      restore.mockRejectedValueOnce(new Error("boom"));
+      await w.get('button[aria-label="Second Wind: restore use 2"]').trigger("click");
+      await flushPromises();
+      expect(toastError).toHaveBeenCalledTimes(2);
+    });
+
+    // Frame Hearth.dc.html: Superiority Dice, "d8, short rest", pips, though no action on the list spends them.
+    it("gives a pool no row spends its own row, with the die it scales", () => {
+      granted.value = [{ mechanics: { uses: { key: "dice" } }, scalingValue: "d8" }];
+      const w = mountCompact({}, [pool("dice", "Superiority Dice", 4)]);
+      expect(rows(w)).toEqual(["Superiority Dice"]);
+      expect(w.text()).toContain("d8, short rest");
+      expect(w.findAll('button[aria-label^="Superiority Dice:"]')).toHaveLength(4);
+    });
+
+    // Bug caught: two options sharing Channel Divinity each drew its pips, so one pool read as two.
+    it("shows a pool two rows spend once, on its own row, and names the cost on the rows", () => {
+      const turn = entry({ featureId: "tu", name: "Turn Undead", spends: { key: "cd", amount: 1 } });
+      const spark = entry({ featureId: "ds", name: "Divine Spark", spends: { key: "cd", amount: 1 } });
+      const w = mountCompact({ action: [turn, spark] }, [pool("cd", "Channel Divinity", 2)]);
+      expect(rows(w)).toEqual(["Turn Undead", "Divine Spark", "Channel Divinity"]);
+      expect(w.findAll('button[aria-label^="Channel Divinity:"]')).toHaveLength(2);
+      expect(w.text()).toContain("action, short rest, costs 1 Channel Divinity");
+    });
+
+    // Bug caught: a points pool (Ki) spent by one action had no count anywhere, or a second "Spend" inside that action's row.
+    it("puts a points pool on its own row even when one action spends it", () => {
+      const flurry = entry({ featureId: "ki", name: "Flurry of Blows", activation: "bonus_action", spends: { key: "ki", amount: 1 }, effect: { kind: "unarmed_strikes", count: { "2": 2 } } });
+      const w = mountCompact({ bonus_action: [flurry] }, [pool("ki", "Ki", 5, { pool: true })]);
+      expect(rows(w)).toEqual(["Flurry of Blows", "Ki"]);
+      expect(w.text()).toContain("2 unarmed strikes, bonus action, short rest, costs 1 Ki");
+    });
+
+    // Bug caught: a two-point cost read the same as a one-point one once the pips stood in for the count.
+    it("says a dearer cost beside its pips", () => {
+      const w = mountCompact({ action: [entry({ name: "Twin", spends: { key: "x", amount: 2 } })] }, [pool("x", "Spark", 4)]);
+      expect(w.text()).toContain("action, short rest, costs 2");
+    });
+
+    // Bug caught: a druid's Wild Shape, which is no feature pool, was listed on every druid's Hearth, or its count vanished when two forms spend it.
+    it("lists Wild Shape only when a row spends it", () => {
+      const wild = pool("wild_shape", "Wild Shape", 2);
+      const own = (list: ActionEntry[]) => {
+        const features = { actions: ref({ ...none, action: list }), pools: ref([]), spellcasting, granted } as unknown as CharacterFeatures;
+        pools.value = [wild];
+        return mount(FeatureActionsCard, { props: { member, features, compact: true, only: "uses" as const } });
+      };
+      expect(own([]).find("li").exists()).toBe(false);
+      const forms = ["a", "b"].map(id => entry({ featureId: id, name: id, spends: { key: "wild_shape", amount: 1 } }));
+      expect(own(forms).text()).toContain("Wild Shape");
+    });
+
+    // Bug caught: a pool the character no longer holds was listed with a count of nothing.
+    it("lists no pool that has no count", () => {
+      left.value = null as unknown as number;
+      expect(mountCompact({}, [pool("gone", "Gone", 3)]).find("li").exists()).toBe(false);
+    });
+
+    // Bug caught: an unlimited Rage drew a second "Rage / Unlimited" row under its own switch.
+    it("says unlimited on the switch's row and adds no pool row", () => {
+      left.value = "unlimited" as unknown as number;
+      const rage = entry({ featureId: "rage", name: "Rage", activation: "bonus_action", spends: { key: "rage", amount: 1 }, toggleKey: "rage" });
+      const w = mountCompact({ bonus_action: [rage] }, [pool("rage", "Rage", "unlimited", { recharge: "long" })]);
+      expect(rows(w)).toEqual(["Rage"]);
+      expect(w.text()).toContain("bonus action, long rest, unlimited");
+    });
+
+    // Bug caught: the Hearth drew "Features" over an empty card for a character with nothing that runs out.
+    it("renders nothing, and tells the parent, when there is nothing to use", () => {
+      const w = mountCompact({ bonus_action: [entry({ name: "Disengage" })] }, []);
+      expect(w.find("div").exists()).toBe(false);
+      expect((w.vm as unknown as { hasRows: boolean }).hasRows).toBe(false);
+      const full = mountCompact({ bonus_action: [windEntry] }, [pool("wind", "Second Wind", 2)]);
+      expect((full.vm as unknown as { hasRows: boolean }).hasRows).toBe(true);
+    });
+
+    // Bug caught: a read-only viewer could spend the character's dice from the pool rows.
+    it("has no buttons when read only", () => {
+      const w = mountCompact({ bonus_action: [windEntry] }, [pool("wind", "Second Wind", 2), pool("dice", "Superiority Dice", 4)], { readonly: true });
+      expect(w.findAll("button")).toHaveLength(0);
+    });
   });
 
   describe("effects", () => {
