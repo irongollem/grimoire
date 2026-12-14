@@ -4,14 +4,12 @@ import {
   addCoins,
   canAfford,
   coinParts,
-  coinText,
   coinValue,
   formatCoins,
   formatPrice,
   hasCoins,
   makeChange,
   parsePrice,
-  validateCurrency,
   type CurrencyConfig,
 } from "./currency";
 
@@ -110,23 +108,6 @@ describe("parsePrice", () => {
   });
 });
 
-describe("coinText", () => {
-  it("writes the abbreviation, or the name when another coin's word would steal the abbreviation", () => {
-    // A campaign saved before validateCurrency refused this: the penny's abbreviation is the crown's name.
-    const cfg: CurrencyConfig = {
-      default_key: "penny",
-      denominations: [
-        { key: "crown", name: "Crown", abbr: "cr", value: 60, color: "#111111", makes_change: true },
-        { key: "penny", name: "Penny", abbr: "crown", value: 1, color: "#222222", makes_change: true },
-      ],
-    };
-    const [crown, penny] = cfg.denominations;
-    expect(coinText(5, crown, cfg)).toBe("5 cr");
-    expect(coinText(5, penny, cfg)).toBe("5 Penny");
-    expect(parsePrice(coinText(5, penny, cfg), cfg)).toEqual({ penny: 5 });
-  });
-});
-
 describe("makeChange", () => {
   it("never hands out electrum as change (makes_change ignored)", () => {
     expect(makeChange(50, FIVE)).toEqual({ sp: 5 });
@@ -142,37 +123,6 @@ describe("makeChange", () => {
       ],
     };
     expect(makeChange(27, cfg)).toEqual({ a: 2, c: 7 });
-  });
-});
-
-describe("validateCurrency", () => {
-  const ok = () => structuredClone(FIVE);
-  it("accepts 5e and dollars", () => {
-    expect(validateCurrency(FIVE)).toEqual([]);
-    expect(validateCurrency(USD)).toEqual([]);
-  });
-  const cases: [string, (c: CurrencyConfig) => void][] = [
-    ["no denominations", (c) => { c.denominations = []; }],
-    ["bad key shape", (c) => { c.denominations[1].key = "Gold!"; c.default_key = "Gold!"; }],
-    ["empty key", (c) => { c.denominations[1].key = ""; }],
-    ["duplicate key", (c) => { c.denominations[1].key = "pp"; }],
-    ["empty abbr", (c) => { c.denominations[1].abbr = " "; }],
-    ["duplicate abbr case-insensitively", (c) => { c.denominations[1].abbr = "PP"; }],
-    ["one coin's abbr is another's name", (c) => { c.denominations[4].abbr = "gold"; }],
-    ["empty name", (c) => { c.denominations[1].name = ""; }],
-    ["fractional value", (c) => { c.denominations[1].value = 99.5; }],
-    ["zero value", (c) => { c.denominations[4].value = 0; }],
-    ["no value-1 coin", (c) => { c.denominations[4].value = 5; }],
-    ["two value-1 coins", (c) => { c.denominations[3].value = 1; }],
-    ["unknown default", (c) => { c.default_key = "zz"; }],
-    ["unsorted", (c) => { [c.denominations[0], c.denominations[1]] = [c.denominations[1], c.denominations[0]]; }],
-    ["tied values", (c) => { c.denominations[2].value = 100; }],
-    ["bad color", (c) => { c.denominations[1].color = "gold"; }],
-  ];
-  it.each(cases)("rejects %s", (_name, mutate) => {
-    const cfg = ok();
-    mutate(cfg);
-    expect(validateCurrency(cfg).length).toBeGreaterThan(0);
   });
 });
 

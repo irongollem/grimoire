@@ -14,7 +14,8 @@ import { computed } from "vue";
 import LibraryGearPicker from "@/components/items/LibraryGearPicker.vue";
 import CoinInput from "@/components/currency/CoinInput.vue";
 import { useCurrency } from "@/composables/currency/useCurrency";
-import { addCoins, coinParts, coinText, type Coins } from "@/lib/currency/currency";
+import { addCoins, coinParts, type Coins } from "@/lib/currency/currency";
+import { coinText } from "@/lib/currency/coinText";
 import type { BackgroundLoadout } from "@/types/background.types";
 
 defineProps<{ label: string }>();
