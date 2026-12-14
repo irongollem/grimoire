@@ -6,7 +6,7 @@
       :icon="IconHand"
       :icon-right="iconOnly ? undefined : IconChevronDown"
       :label="iconOnly ? undefined : 'Give to…'"
-      tooltip="Give to…"
+      :tooltip="iconOnly ? 'Give to…' : ''"
       aria-label="Give to…"
       aria-haspopup="dialog"
       :aria-expanded="open"
@@ -162,7 +162,7 @@ const partyRows = computed(() => {
   const rows: { mode: "free" | "roll" | "stash"; title: string; hint: string | null }[] = [
     { mode: "free", title: "Free to grab", hint: "First to tap takes one, on the Hearth or in chat" },
   ];
-  if (needOrGreedOn.value) rows.push({ mode: "roll", title: "Roll Need or Greed", hint: "Shown when the table uses the rule" });
+  if (needOrGreedOn.value) rows.push({ mode: "roll", title: "Roll Need or Greed", hint: "Everyone picks Need, Greed or Pass" });
   if (item.source?.holderId !== null) rows.push({ mode: "stash", title: "Party stash", hint: null });
   return rows;
 });

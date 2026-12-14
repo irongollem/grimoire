@@ -18,7 +18,7 @@
           {{ item.quantity_remaining ?? item.quantity }} of {{ item.quantity }} left
         </span>
         <QualityBadge v-if="item.quality" :quality="item.quality" size="sm" />
-        <span v-if="item.item_rarity" class="text-caption text-muted-foreground capitalize">{{ item.item_rarity }}</span>
+        <span v-if="item.item_rarity" class="text-caption text-muted-foreground">{{ itemRarityLabel(item.item_rarity) }}</span>
       </template>
       <template v-else>
         <span class="font-semibold">{{ row.title }}</span>
@@ -119,6 +119,7 @@ import type { WaitingRow } from "@/composables/player/useHearthWaiting";
 import { useLowArt } from "@/composables/useLowArt";
 import { formatCoins, type Coins } from "@/lib/currency/currency";
 import { inventoryItemRef } from "@/lib/itemRef";
+import { itemRarityLabel } from "@/types/item.types";
 import type { CurrencyDropMetadata, ItemDropMetadata, LootRollChoice } from "@/types/chat.types";
 
 const { row, busy = false, memberId = null } = defineProps<{

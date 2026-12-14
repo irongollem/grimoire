@@ -59,6 +59,13 @@ describe("HearthWaitingCard", () => {
     expect(wrapper.find('[data-testid="details"]').text()).toBe("srd_potion-of-healing");
   });
 
+  // Bug caught: the stored rarity key shown to the player ("very_rare").
+  it("says a rarity in words", () => {
+    const text = render({ row: row("item", { ...potion, item_rarity: "very_rare" }) }).text();
+    expect(text).toContain("Very Rare");
+    expect(text).not.toContain("very_rare");
+  });
+
   // Bug caught: the catalogue entry of an unidentified drop telling the player what it is.
   it("never opens the catalogue entry of an unidentified drop", async () => {
     const wrapper = render({ row: row("item", { ...potion, is_identified: false }) });

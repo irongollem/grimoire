@@ -74,6 +74,11 @@ export const ITEM_RARITY_LABELS: Record<ItemRarity, string> = {
   artifact: "Artifact",
 };
 
+/** A rarity as words, for the plain string a chat drop carries; an unknown one is shown as written. */
+export function itemRarityLabel(rarity: string): string {
+  return (ITEM_RARITY_LABELS as Record<string, string | undefined>)[rarity] ?? rarity;
+}
+
 /** Frame colours for card printing, keyed by rarity */
 export const RARITY_SURFACE_BG: Record<ItemRarity, string> = {
   mundane:      "bg-rarity-surface-mundane",

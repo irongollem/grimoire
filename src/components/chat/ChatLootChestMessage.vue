@@ -45,7 +45,7 @@
             <div class="flex-1 min-w-0">
               <div class="flex items-baseline gap-2">
                 <span class="text-body font-semibold text-foreground truncate">{{ atom.item_name }}</span>
-                <span v-if="atom.item_rarity" class="text-eyebrow text-muted-foreground shrink-0">{{ atom.item_rarity }}</span>
+                <span v-if="atom.item_rarity" class="text-eyebrow text-muted-foreground shrink-0">{{ itemRarityLabel(atom.item_rarity) }}</span>
               </div>
               <span v-if="atomClaim(atom.atom_id)" class="text-caption-sm text-muted-foreground italic">
                 claimed by {{ atomClaim(atom.atom_id)!.claimed_by_name }}
@@ -108,6 +108,7 @@ import { IconCoins, IconPackage, IconPackageOpen } from '@/lib/icons';
 import CoinAmount from '@/components/currency/CoinAmount.vue';
 import FocalImage from '@/components/common/media/FocalImage.vue';
 import type { LootChestMetadata, LootChestClaim } from '@/types/chat.types';
+import { itemRarityLabel } from '@/types/item.types';
 
 const {
   messageId,

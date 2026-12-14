@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   splitCoins: vi.fn(),
   giveCoinsTo: vi.fn(),
   reportChatFailure: vi.fn(),
+  success: vi.fn(),
   heroes: 6,
 }));
 
@@ -16,6 +17,7 @@ vi.mock("@/composables/campaign/useCampaignMessages", () => ({
   wholeCoins: (c: Record<string, number>) => Object.fromEntries(Object.entries(c).filter(([, n]) => n > 0)),
 }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: mocks.reportChatFailure }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ success: mocks.success, error: vi.fn() }) }));
 vi.mock("@/composables/party/useActiveParty", () => ({
   useActiveParty: () => ({ data: ref(Array.from({ length: mocks.heroes }, (_, i) => ({ id: `pm${i}`, name: `Hero ${i}` }))) }),
 }));
@@ -39,7 +41,7 @@ const radio = (title: string) => Array.from(document.body.querySelectorAll<HTMLL
 beforeEach(() => {
   setActivePinia(createPinia());
   mocks.heroes = 6;
-  for (const f of [mocks.sendCurrencyDrop, mocks.splitCoins, mocks.giveCoinsTo, mocks.reportChatFailure]) f.mockReset();
+  for (const f of [mocks.sendCurrencyDrop, mocks.splitCoins, mocks.giveCoinsTo, mocks.reportChatFailure, mocks.success]) f.mockReset();
   mocks.splitCoins.mockResolvedValue(undefined);
   mocks.sendCurrencyDrop.mockResolvedValue(undefined);
   mocks.giveCoinsTo.mockResolvedValue(undefined);
@@ -94,6 +96,7 @@ describe("GiveCoinsDialog", () => {
     expect(mocks.splitCoins).toHaveBeenCalledWith({ gp: 120 }, undefined);
     expect(mocks.sendCurrencyDrop).not.toHaveBeenCalled();
     expect(wrapper.emitted("given")).toHaveLength(1);
+    expect(mocks.success).toHaveBeenCalledWith("Coins given");
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
 
@@ -128,6 +131,7 @@ describe("GiveCoinsDialog", () => {
     button("Give 120 gp")?.click();
     await flushPromises();
     expect(mocks.reportChatFailure).toHaveBeenCalledOnce();
+    expect(mocks.success).not.toHaveBeenCalled();
     expect(wrapper.emitted("close")).toBeUndefined();
   });
 

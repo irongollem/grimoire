@@ -46,9 +46,9 @@
         <QualityBadge v-if="meta.quality" :quality="meta.quality" size="sm" />
         <span
           v-if="meta.item_rarity"
-          class="text-caption-sm text-muted-foreground capitalize "
+          class="text-caption-sm text-muted-foreground"
         >
-          {{ meta.item_rarity }}
+          {{ itemRarityLabel(meta.item_rarity) }}
         </span>
       </div>
       <!-- Optional description -->
@@ -202,6 +202,7 @@ import QualityBadge from '@/components/inventory/QualityBadge.vue';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue';
 import { inventoryItemRef } from '@/lib/itemRef';
+import { itemRarityLabel } from '@/types/item.types';
 import type { ItemDropMetadata, LootRollChoice } from '@/types/chat.types';
 
 const {

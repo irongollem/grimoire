@@ -2,7 +2,7 @@
   <AppModal :open="open" size="sm" :backdrop-dismiss="false" @close="emit('close')">
     <ModalHeader title="Give coins" header-class="pb-3" />
 
-    <div class="flex flex-col gap-3 px-5 pb-2">
+    <div class="flex flex-col gap-3 px-5 pt-3 pb-2">
       <!-- Coin that already has an amount (an encounter's pool) is shown, not asked for again. -->
       <p v-if="coins" class="text-heading-sm font-semibold text-foreground">
         {{ label ? `${label}: ` : "" }}{{ formatCoins(whole) }}
@@ -83,6 +83,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import { useCampaignMessages, wholeCoins } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useCurrency } from "@/composables/currency/useCurrency";
+import { useToast } from "@/composables/useToast";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { hasCoins as coinsPresent, type Coins } from "@/lib/currency/currency";
 import { splitEvenly } from "@/lib/currency/coinSplit";
@@ -102,6 +103,7 @@ const { currency, formatCoins } = useCurrency();
 const { data: party } = useActiveParty(() => open);
 const { sendCurrencyDrop, splitCoins, giveCoinsTo } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
+const toast = useToast();
 
 const amount = ref("");
 const coinKey = ref(currency.value.default_key);
@@ -158,6 +160,8 @@ async function submit() {
     if (how.value === "split") await splitCoins(whole.value, label);
     else if (how.value === "hero") await giveCoinsTo(heroId.value, whole.value, label);
     else await sendCurrencyDrop(whole.value, label);
+    // The purses and the chat are elsewhere: say the give happened, as "Give to…" does.
+    toast.success(how.value === "pile" ? "Dropped to the table" : "Coins given");
     emit("given");
     emit("close");
   } catch (e) {
