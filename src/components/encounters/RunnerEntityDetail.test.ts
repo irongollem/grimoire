@@ -291,6 +291,18 @@ describe("RunnerEntityDetail, scrolling on a short window", () => {
     });
   });
 
+  // Bug: the roll's result and the advantage toggle sat in the scroller, so a skill rolled far down a long card put its answer
+  // off-screen at the top. They belong to the head ribbon, which never scrolls.
+  it("fails if the roll banner or the roll-mode toggle is inside the scroller", () => {
+    const w = mountPanel();
+    const body = w.get("[data-testid=detail-body]").element;
+    for (const name of ["RunnerRollBanner", "RunnerRollModeToggle"]) {
+      const el = w.findComponent({ name }).element;
+      expect(el).toBeTruthy();
+      expect(body.contains(el)).toBe(false);
+    }
+  });
+
   // jsdom loads no scoped CSS, so the other half is the stylesheet text: a panel that keeps `overflow-y-auto` is a second
   // scroller inside the body and the clip is back.
   it.each(["RunnerMonsterPanel", "RunnerNpcPanel", "RunnerCompanionPanel", "RunnerPcPanel"])("fails if %s scrolls on its own", (name) => {

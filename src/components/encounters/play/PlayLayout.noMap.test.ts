@@ -69,8 +69,9 @@ describe("PlayLayout without a battle map", () => {
     await flushPromises();
     const line = w.get("[data-testid=play-no-map]");
     expect(line.text()).toContain("No battle map for this fight");
-    // The reason is the button's tooltip, so the line stays one short sentence.
+    // The line stays one short sentence; the reason is a quiet line under it, because a touch screen has no tooltip.
     expect(line.text()).toBe("No battle map for this fight · Choose a map");
+    expect(w.get("[data-testid=play-no-map-reason]").text()).toBe("The place has no map yet.");
     expect(w.get("[data-testid=choose-map]").attributes("data-open")).toBe("false");
     await line.get("button").trigger("click");
     expect(w.get("[data-testid=choose-map]").attributes("data-open")).toBe("true");
@@ -78,6 +79,8 @@ describe("PlayLayout without a battle map", () => {
 
   it("without a reason the line carries only the way to choose one", async () => {
     const w = mountNoMap();
+    await flushPromises();
+    expect(w.find("[data-testid=play-no-map-reason]").exists()).toBe(false);
     await flushPromises();
     expect(w.get("[data-testid=play-no-map]").text()).toBe("No battle map for this fight · Choose a map");
   });

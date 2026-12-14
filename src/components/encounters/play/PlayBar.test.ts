@@ -343,7 +343,8 @@ describe("PlayBar below laptop width", () => {
     document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='View: Grid']")!.click();
     await w.vm.$nextTick();
     expect(w.emitted("update:view")![0][0]).toMatchObject({ showGrid: false });
-    await w.get("button[aria-label='More combat actions']").trigger("click");
+    // A View toggle is a switch: the menu stays open for the next one.
+    expect(document.body.querySelector("[role=dialog]")).not.toBeNull();
     document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='End fight']")!.click();
     expect(w.emitted("end-fight")).toHaveLength(1);
     h.compact.value = false;

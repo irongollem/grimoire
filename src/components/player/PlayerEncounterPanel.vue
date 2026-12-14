@@ -25,14 +25,16 @@
     <div class="flex-1 overflow-y-auto">
       <div class="p-3 space-y-3">
 
-        <!-- No encounter in progress -->
-        <div v-if="!liveState" class="text-center py-12 space-y-3">
-          <IconEncounter class="h-8 w-8 text-muted-foreground/30 mx-auto" />
-          <p class="text-body text-muted-foreground">No encounter in progress.</p>
-          <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
-        </div>
+        <template v-if="!liveState">
+          <!-- No encounter in progress -->
+          <div class="text-center py-12 space-y-3">
+            <IconEncounter class="h-8 w-8 text-muted-foreground/30 mx-auto" />
+            <p class="text-body text-muted-foreground">No encounter in progress.</p>
+            <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
+          </div>
 
-        <PlayerFightCompanions v-if="!liveState" :member-id="myMemberId" :fighting="false" />
+          <PlayerFightCompanions :member-id="myMemberId" :fighting="false" />
+        </template>
 
         <template v-else>
           <!-- A save the DM asked of your character: it comes before anything else, since the DM is waiting on it. -->

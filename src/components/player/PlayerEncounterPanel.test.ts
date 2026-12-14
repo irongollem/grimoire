@@ -264,3 +264,22 @@ describe("the player's say in whether a companion fights", () => {
     expect(w.text().includes("For the next fight")).toBe(live);
   });
 });
+
+// Bug: the no-encounter block and the companion block were two siblings before `v-else`, so the else paired with the wrong one.
+describe("the panel's two states", () => {
+  it("shows the companion block with no fight, and the fight's own parts only with one", () => {
+    h.memberId = "pm-1";
+    h.companions = [{ id: "Biscuit", name: "Biscuit", companion_type: "familiar", owner_party_member_id: "pm-1", combat_ready: true }];
+    const live = h.live as { value: unknown };
+    const running = { id: "enc-1", is_running: true, current_round: 2, active_combatant_index: 0, combatants_live: [], location_id: "loc-1" };
+    live.value = null;
+    const idle = mountPanel();
+    expect(idle.text()).toContain("No encounter in progress");
+    expect(idle.text()).toContain("Biscuit");
+    expect(idle.text()).not.toContain("For the next fight");
+    live.value = running;
+    const fight = mountPanel();
+    expect(fight.text()).not.toContain("No encounter in progress");
+    expect(fight.text()).toContain("For the next fight");
+  });
+});
