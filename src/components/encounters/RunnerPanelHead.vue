@@ -33,15 +33,16 @@
         />
       </div>
     </div>
-    <OverflowMenu
-      v-if="removable"
-      class="self-start"
-      variant="ghost"
-      :label="`More actions for ${combatant.name}`"
-      :items="MENU"
-      size="icon-sm"
-      @select="emit('remove')"
-    />
+    <!-- OverflowMenu renders two roots (trigger and teleported menu), so it cannot take the class itself. -->
+    <div v-if="removable" class="self-start">
+      <OverflowMenu
+        variant="ghost"
+        :label="`More actions for ${combatant.name}`"
+        :items="MENU"
+        size="icon-sm"
+        @select="emit('remove')"
+      />
+    </div>
     <AppButton
       v-if="closable"
       variant="ghost"
