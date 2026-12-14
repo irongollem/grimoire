@@ -38,7 +38,8 @@ export const GATES: Record<GatedMetric, { combine: "median" | "min"; headroom: n
   apiRequests: { combine: "median", headroom: 0 },
   codeRequests: { combine: "median", headroom: 0 },
   serialDepth: { combine: "min", headroom: 2 },
-  jsBytes: { combine: "median", headroom: 8_000 },
+  // Bytes have a proportional headroom instead, the 2% in `suggestedCeiling`.
+  jsBytes: { combine: "median", headroom: 0 },
 };
 
 /**
@@ -102,7 +103,7 @@ export interface BudgetReport {
   breaches: Breach[];
   /** Over budget by no more than the metric's tolerance (`codeRequests` only): warned about, never a failure. */
   warnings: Breach[];
-  /** Measured further below budget than the metric's headroom: the budget should be lowered in the same change. */
+  /** Measured far enough below budget that the suggested ceiling is lower than it: the budget should be lowered in the same change. */
   improvements: Breach[];
   /** Budgeted but not measured (skipped, not selected, or never ran): no data, never a failure. */
   noData: string[];
@@ -152,11 +153,12 @@ export function checkBudgets(results: ResultsFile, budgets: Budgets): BudgetRepo
           report.missingSteps.push(`${journeyName} ${stepLabel}: no numeric ${metric} budget`);
           continue;
         }
-        const { headroom } = GATES[metric];
         const row = { journey: journeyName, step: stepLabel, metric, budget, actual, runs: runValues(step, metric), suggested: suggestedCeiling(metric, actual) };
         if (actual > budget + toleranceFor(metric)) report.breaches.push(row);
         else if (actual > budget) report.warnings.push(row);
-        else if (actual + headroom < budget) report.improvements.push(row);
+        // Asked only when the ceiling it would suggest is lower: a byte budget within 2% of the value once drew
+        // "lower budgets.json" with a new budget above the old one (931599 against 940000 suggested 951000, #1437).
+        else if (row.suggested < budget) report.improvements.push(row);
       }
     }
     for (const step of journey.steps) {
