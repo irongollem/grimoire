@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 select has_function('public', 'get_player_visible_quests', array['uuid', 'uuid', 'uuid'], 'quest DTO supports an explicit DM preview audience');
 select has_function('public', 'get_player_visible_quest_beats', array['uuid', 'uuid', 'uuid'], 'beat DTO supports an explicit DM preview audience');
@@ -22,8 +22,8 @@ insert into public.party_members (id, user_id, owner_user_id, campaign_id, name,
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
   ('67600000-0000-4000-8000-000000000010', '67600000-0000-4000-8000-000000000002', 'player', 'Player', '67600000-0000-4000-8000-000000000020'),
   ('67600000-0000-4000-8000-000000000010', '67600000-0000-4000-8000-000000000003', 'player', 'Other', '67600000-0000-4000-8000-000000000021');
-insert into public.quests (id, user_id, campaign_id, title)
-values ('67600000-0000-4000-8000-000000000030', '67600000-0000-4000-8000-000000000001', '67600000-0000-4000-8000-000000000010', 'Safe quest');
+insert into public.quests (id, user_id, campaign_id, title, dm_content)
+values ('67600000-0000-4000-8000-000000000030', '67600000-0000-4000-8000-000000000001', '67600000-0000-4000-8000-000000000010', 'Safe quest', 'QUEST SECRET');
 insert into public.quest_beats (id, quest_id, campaign_id, title, dm_content, reveal_text, visibility)
 values ('67600000-0000-4000-8000-000000000040', '67600000-0000-4000-8000-000000000030', '67600000-0000-4000-8000-000000000010', 'DM title', 'DM LEAD', 'Player reveal', 'revealed');
 
@@ -36,6 +36,10 @@ insert into player_result
 select
   (select to_jsonb(q) from public.get_player_visible_quests(null, '67600000-0000-4000-8000-000000000030', null) q),
   (select jsonb_agg(to_jsonb(b) order by b.id) from public.get_player_visible_quest_beats('67600000-0000-4000-8000-000000000010', '67600000-0000-4000-8000-000000000030', null) b);
+
+select ok((select quest from player_result) is not null, 'the player sees the quest (control: the next check reads a real row)');
+select ok((select quest ->> 'dm_content' from player_result) is null and (select quest::text from player_result) not like '%QUEST SECRET%',
+  'the player quest DTO carries no DM notes (#1437 review: get_player_visible_quests returned q.*)');
 
 select set_config('request.jwt.claim.sub', '67600000-0000-4000-8000-000000000001', true);
 select is(

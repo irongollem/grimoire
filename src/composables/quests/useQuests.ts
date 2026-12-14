@@ -175,8 +175,9 @@ export function useQuests() {
 /**
  * Player-visible quests in the active campaign. Routes through the
  * get_player_visible_quests SECURITY DEFINER projection (migration
- * 20260711000012) — NOT a base-table `select *` — so DM `notes` (Tiptap JSON)
- * never reaches the client. Players have no direct base-table read path (RLS is
+ * 20260711000012) — NOT a base-table `select *` — and the projection returns
+ * the quest's DM notes (`dm_content`) as null, so they never reach a player
+ * (20261214180621; before it the projection was `q.*` and they did). Players have no direct base-table read path (RLS is
  * owner-only); the projection shows a quest only when one of its beats is rumored or
  * revealed (`private.quest_shown_to_players`).
  *

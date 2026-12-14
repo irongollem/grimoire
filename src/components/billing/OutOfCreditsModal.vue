@@ -3,10 +3,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, defineAsyncComponent, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import OutOfCreditsDialog from "@/components/billing/OutOfCreditsDialog.vue";
-import { outOfCreditsNeeded as needed } from "@/composables/ai/useOutOfCredits";
+import { outOfCreditsNeeded as needed } from "@/composables/ai/outOfCreditsState";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useToast } from "@/composables/useToast";
 
@@ -20,6 +19,9 @@ import { useToast } from "@/composables/useToast";
  * the credit, provider and plan reads it makes) mounts on first need and then
  * stays, so closing it does not discard a half-made consent tick.
  */
+// Loaded on first need, like it mounts: the dialog reads credits, plans and the
+// AI-use gate, none of which belongs in the boot chunk every first visit pays for.
+const OutOfCreditsDialog = defineAsyncComponent(() => import("@/components/billing/OutOfCreditsDialog.vue"));
 const mounted = useLazyMount(computed(() => needed.value !== null));
 const { success } = useToast();
 const route = useRoute();
