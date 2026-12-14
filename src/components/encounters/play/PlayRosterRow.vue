@@ -151,8 +151,10 @@ watch([displayHp, inBeastForm], ([now, shaped], [before, wasShaped]) => {
 
 .roster-row {
   display: grid;
-  grid-template-columns: 1.25rem minmax(2rem, auto) 2.5rem minmax(0, 1fr) 5rem;
-  grid-template-areas: "pick init portrait main hp" "pick init portrait main ac";
+  /* Compact: the name gets the whole width of a 16rem column; HP and AC sit under it. */
+  grid-template-columns: 1.25rem minmax(2rem, auto) 2.5rem minmax(0, 1fr) auto;
+  grid-template-areas: "pick init portrait main main" "pick init portrait hp ac";
+  row-gap: 0.125rem;
   align-items: center;
   column-gap: 0.5rem;
   min-height: 3.5rem;
@@ -183,11 +185,11 @@ watch([displayHp, inBeastForm], ([now, shaped], [before, wasShaped]) => {
 /* Hangs off the portrait's corner, large enough for a thumb. */
 .row-reveal { position: absolute; right: -0.5rem; bottom: -0.5rem; }
 .row-main { grid-area: main; @apply flex min-w-0 flex-col gap-0.5; }
-.row-hp { grid-area: hp; position: relative; @apply flex flex-col items-end gap-0.5; }
-.row-ac { grid-area: ac; @apply text-caption text-muted-foreground text-right; }
+.row-hp { grid-area: hp; position: relative; @apply flex min-w-0 flex-col items-stretch gap-0.5; }
+.row-ac { grid-area: ac; @apply text-caption text-muted-foreground text-right self-end; }
 
 .row-name-line { @apply flex min-w-0 flex-wrap items-center gap-1.5; }
-.row-name { @apply truncate text-heading-sm font-semibold text-foreground; }
+.row-name { flex: 1 1 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; @apply min-w-0 text-label font-semibold text-foreground; }
 .row-name.is-now { @apply font-bold; }
 .row-now {
   @apply shrink-0 rounded-full bg-(--live-ink,var(--primary)) px-1.5 text-eyebrow font-bold uppercase text-primary-foreground;
@@ -232,6 +234,7 @@ watch([displayHp, inBeastForm], ([now, shaped], [before, wasShaped]) => {
 .row-full-only { display: none; }
 @container roster-row (min-width: 30rem) {
   .row-compact-only { display: none; }
+  .row-name { flex: 0 1 auto; -webkit-line-clamp: 1; line-clamp: 1; @apply text-heading-sm; }
   .row-full-only { display: revert; }
   .row-conditions.row-full-only { display: flex; }
   .row-hp .row-full-only { display: inline-flex; }
@@ -239,6 +242,7 @@ watch([displayHp, inBeastForm], ([now, shaped], [before, wasShaped]) => {
   .roster-row {
     grid-template-columns: 1.25rem 4.75rem 2.5rem minmax(0, 1fr) 12.5rem 3rem;
     grid-template-areas: "pick init portrait main hp ac";
+    row-gap: 0;
   }
   .row-ac { @apply text-heading-sm font-bold text-foreground text-center; }
 }

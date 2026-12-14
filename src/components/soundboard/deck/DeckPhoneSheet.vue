@@ -7,7 +7,9 @@
     class="fixed inset-x-0 z-45 border-border bg-card"
     :class="open
       ? 'bottom-0 flex flex-col rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] shadow-2xl'
-      : 'bottom-[var(--bar-nav-height,calc(4.5rem+env(safe-area-inset-bottom)))] border-t'"
+      : (deckDuringFight !== null
+        ? 'bottom-0 border-t pb-[env(safe-area-inset-bottom)]'
+        : 'bottom-[var(--bar-nav-height,calc(4.5rem+env(safe-area-inset-bottom)))] border-t')"
     :style="open ? { height: shown === 'full' ? '100dvh' : '70dvh' } : undefined"
   >
     <!-- Nothing built yet. -->

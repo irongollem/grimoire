@@ -16,7 +16,7 @@
             v-if="cardOpen"
             data-slip
             data-testid="play-card-slip"
-            class="absolute inset-y-0 right-0 z-20 flex w-[min(22rem,calc(100%-3rem))] min-h-0 flex-col overflow-hidden border-l border-border bg-card shadow-2xl"
+            class="absolute inset-y-0 right-0 z-40 flex w-[min(22rem,calc(100%-3rem))] min-h-0 flex-col overflow-hidden border-l border-border bg-popover shadow-2xl"
             :aria-label="rightLabel"
           >
             <slot name="right" />

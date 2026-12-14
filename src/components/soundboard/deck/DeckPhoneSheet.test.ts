@@ -76,4 +76,14 @@ describe("DeckPhoneSheet during a fight", () => {
     expect(ui.deckDuringFight).toBe("closed");
     expect(ui.deckSize).toBe("tucked");
   });
+
+  // Fails if the folded deck keeps floating above a bottom nav that a fight does not show: it then covers the turn bar.
+  it("sits flush at the bottom while folded in a fight, and above the nav elsewhere", () => {
+    ui.deckDuringFight = "closed";
+    const inFight = mount(DeckPhoneSheet, { global: { stubs } }).get("[data-testid='deck-phone']").classes();
+    expect(inFight).toContain("bottom-0");
+    ui.deckDuringFight = null;
+    const elsewhere = mount(DeckPhoneSheet, { global: { stubs } }).get("[data-testid='deck-phone']").classes();
+    expect(elsewhere).not.toContain("bottom-0");
+  });
 });
