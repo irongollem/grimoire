@@ -155,7 +155,7 @@ describe("RunnerEntityDetail, when the panel moves to another creature (#1437)",
     const w = mountPanel([trap]);
     w.findComponent({ name: "RunnerRollModeToggle" }).vm.$emit("update:rollMode", "advantage");
     await w.setProps({ selectedId: null, selectedTrapId: "t1" });
-    await w.get(".detail-check-btn").trigger("click");
+    await w.get("[data-testid=trap-check-detect]").trigger("click");
     expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ mode: "normal" }));
   });
 

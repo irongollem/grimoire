@@ -30,14 +30,14 @@ describe("RunnerTrapDetail (#1437)", () => {
   // Bug: the trap's roll ignores the DM's Silent chat setting and posts to the table.
   it("fails if a trap roll ignores the DM's silent chat setting", async () => {
     const w = mountTrap(trap({ detection_dc: 12 }), true);
-    await w.get(".detail-check-btn").trigger("click");
+    await w.get("[data-testid=trap-check-detect]").trigger("click");
     expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ silent: true, label: "Perception (Detection)", modifier: 0 }));
   });
 
   // Bug: gating the Attack button on a truthy bonus hides a +0 attack.
   it("fails if a +0 trap attack gets no Attack button, or rolls with the wrong modifier", async () => {
     const w = mountTrap(trap({ attack_bonus: 0 }));
-    const btn = w.get(".trait-atk-btn");
+    const btn = w.get("[data-testid=trap-check-attack]");
     expect(btn.text()).toContain("+0");
     await btn.trigger("click");
     expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 0, label: "Trap Attack" }));
@@ -47,14 +47,14 @@ describe("RunnerTrapDetail (#1437)", () => {
   it("fails if a save button shows without both a DC and a type", async () => {
     expect(mountTrap(trap({ save_dc: 14 })).text()).not.toContain("Save");
     const w = mountTrap(trap({ save_dc: 14, save_type: "DEX" } as Partial<TrapEntry>));
-    await w.get(".detail-check-btn").trigger("click");
+    await w.get("[data-testid=trap-check-save]").trigger("click");
     expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ label: "DEX Save (Trap)" }));
   });
 
   // Bug: a damage entry with no dice ("see effect") gets a roll button that rolls nothing.
   it("fails if only the rollable damage entry offers a roll, and it rolls under the trap's name", async () => {
     const w = mountTrap(trap({ damage_entries: [{ dice: "2d6", type: "fire" }, { dice: "see below" }] } as Partial<TrapEntry>));
-    const btns = w.findAll(".trait-dmg-btn");
+    const btns = w.findAll("[data-testid=trap-damage-roll]");
     expect(btns).toHaveLength(1);
     await btns[0].trigger("click");
     expect(mocks.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ label: "Pit (2d6)" }));
@@ -64,7 +64,7 @@ describe("RunnerTrapDetail (#1437)", () => {
   it("fails if a finished roll does not show in the banner", async () => {
     const w = mountTrap(trap({ detection_dc: 12 }));
     expect(w.find(".roll-result-banner").exists()).toBe(false);
-    await w.get(".detail-check-btn").trigger("click");
+    await w.get("[data-testid=trap-check-detect]").trigger("click");
     await flushPromises();
     expect(w.find(".roll-result-banner").exists()).toBe(true);
   });
@@ -72,7 +72,7 @@ describe("RunnerTrapDetail (#1437)", () => {
   // Bug: the close button does nothing, stranding the DM on the trap.
   it("fails if the close button does not close", async () => {
     const w = mountTrap(trap());
-    await w.get(".detail-close").trigger("click");
+    await w.get("[data-testid=trap-detail-close]").trigger("click");
     expect(w.emitted("close")).toHaveLength(1);
   });
 });

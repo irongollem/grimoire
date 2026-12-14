@@ -1,7 +1,15 @@
 <template>
   <div class="detail-header">
     <span class="detail-name">{{ trap.name }}</span>
-    <button class="detail-close" @click="emit('close')">×</button>
+    <AppButton
+      variant="ghost"
+      size="icon-xs"
+      class="ml-2 shrink-0"
+      :icon="IconClose"
+      label="Close"
+      data-testid="trap-detail-close"
+      @click="emit('close')"
+    />
   </div>
 
   <div class="detail-scroll">
@@ -36,42 +44,58 @@
     <!-- Roll buttons -->
     <div class="detail-divider" />
     <div class="detail-check-grid">
-      <button
+      <AppButton
         v-if="trap.detection_dc"
-        type="button"
-        class="detail-check-btn"
+        variant="tinted"
+        tone="neutral"
+        size="sm"
+        block
+        class="justify-between"
+        data-testid="trap-check-detect"
         @click="rollTrapD20(0, 'Perception (Detection)')"
       >
         <span>Detect</span>
-        <em>DC {{ trap.detection_dc }}</em>
-      </button>
-      <button
+        <em class="not-italic font-bold text-foreground">DC {{ trap.detection_dc }}</em>
+      </AppButton>
+      <AppButton
         v-if="trap.disarm_dc"
-        type="button"
-        class="detail-check-btn"
+        variant="tinted"
+        tone="neutral"
+        size="sm"
+        block
+        class="justify-between"
+        data-testid="trap-check-disarm"
         @click="rollTrapD20(0, 'Thieves\' Tools (Disarm)')"
       >
         <span>Disarm</span>
-        <em>DC {{ trap.disarm_dc }}</em>
-      </button>
-      <button
+        <em class="not-italic font-bold text-foreground">DC {{ trap.disarm_dc }}</em>
+      </AppButton>
+      <AppButton
         v-if="trap.attack_bonus != null"
-        type="button"
-        class="detail-check-btn trait-atk-btn"
+        variant="tinted"
+        tone="primary"
+        size="sm"
+        block
+        class="justify-between"
+        data-testid="trap-check-attack"
         @click="rollTrapD20(trap.attack_bonus!, 'Trap Attack')"
       >
         <span>Attack</span>
-        <em>{{ trap.attack_bonus! >= 0 ? '+' : '' }}{{ trap.attack_bonus }}</em>
-      </button>
-      <button
+        <em class="not-italic font-bold text-foreground">{{ trap.attack_bonus! >= 0 ? '+' : '' }}{{ trap.attack_bonus }}</em>
+      </AppButton>
+      <AppButton
         v-if="trap.save_dc && trap.save_type"
-        type="button"
-        class="detail-check-btn"
+        variant="tinted"
+        tone="neutral"
+        size="sm"
+        block
+        class="justify-between"
+        data-testid="trap-check-save"
         @click="rollTrapD20(0, trap.save_type + ' Save (Trap)')"
       >
         <span>{{ trap.save_type }} Save</span>
-        <em>DC {{ trap.save_dc }}</em>
-      </button>
+        <em class="not-italic font-bold text-foreground">DC {{ trap.save_dc }}</em>
+      </AppButton>
     </div>
 
     <!-- Damage -->
@@ -86,12 +110,17 @@
         >
           <span class="text-heading-sm font-bold text-foreground">{{ entry.dice }}</span>
           <span v-if="entry.type" class="text-caption text-muted-foreground italic capitalize">{{ entry.type }}</span>
-          <button
+          <AppButton
             v-if="hasRollableDice(entry.dice)"
-            type="button"
-            class="trait-roll-btn trait-dmg-btn ml-auto"
+            variant="tinted"
+            tone="danger"
+            size="xs"
+            class="ml-auto whitespace-nowrap"
+            :icon="IconDice"
+            :label="actionDiceLabel(entry.dice)"
+            data-testid="trap-damage-roll"
             @click="rollActionDamage(entry.dice, trap.name)"
-          >🎲 {{ actionDiceLabel(entry.dice) }}</button>
+          />
         </div>
       </div>
     </template>
@@ -113,10 +142,12 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import RunnerRollBanner from "@/components/encounters/RunnerRollBanner.vue";
 import type { CheckMode } from "@/components/encounters/RunnerRollModeToggle.vue";
 import { actionDiceLabel, hasRollableDice, useRunnerRolls } from "@/composables/encounters/useRunnerRolls";
+import { IconClose, IconDice } from "@/lib/icons";
 import { renderTiptapHtml } from "@/lib/tiptap/renderTiptap";
 import { TRAP_TYPE_VAR, type TrapEntry } from "@/types/trap.types";
 
@@ -160,10 +191,6 @@ function renderTraitDesc(desc: string): string {
   @apply text-heading-xs font-bold text-foreground truncate;
 }
 
-.detail-close {
-  @apply text-muted-foreground hover:text-foreground transition-colors text-xl leading-none shrink-0 ml-2;
-}
-
 .detail-scroll {
   @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
 }
@@ -196,32 +223,8 @@ function renderTraitDesc(desc: string): string {
   @apply grid grid-cols-2 gap-1;
 }
 
-.detail-check-btn {
-  @apply flex items-center justify-between bg-muted/30 rounded px-2 py-1 hover:bg-primary/10 hover:border-primary/30 border border-transparent transition-colors cursor-pointer;
-}
-
-.detail-check-btn span {
-  @apply text-eyebrow text-muted-foreground truncate;
-}
-
-.detail-check-btn em {
-  @apply text-label-lg font-bold not-italic text-foreground shrink-0 ml-1;
-}
-
 .detail-section-label {
   @apply text-eyebrow font-bold text-muted-foreground mt-1;
-}
-
-.trait-roll-btn {
-  @apply inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-label font-semibold cursor-pointer transition-colors whitespace-nowrap;
-}
-
-.trait-atk-btn {
-  @apply bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25;
-}
-
-.trait-dmg-btn {
-  @apply bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25;
 }
 
 .detail-trait-desc {
