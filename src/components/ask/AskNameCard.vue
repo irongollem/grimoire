@@ -78,7 +78,7 @@
             data-testid="ask-name-row"
           >
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <button type="button" class="w-full text-left font-cinzel text-heading-sm font-semibold text-foreground" :aria-pressed="picked === i" data-testid="ask-name-pick" @click="picked = picked === i ? null : i">{{ name.text }}</button>
+              <button type="button" class="w-full text-left text-heading-sm font-semibold text-foreground" :aria-pressed="picked === i" data-testid="ask-name-pick" @click="picked = picked === i ? null : i">{{ name.text }}</button>
               <p v-if="name.engine === 'invented'" class="text-caption italic text-muted-foreground" data-testid="ask-name-invented">invented · no meaning</p>
               <p v-else class="text-caption leading-relaxed text-muted-foreground" data-testid="ask-name-parts">
                 <template v-for="(word, wi) in name.words" :key="wi">
@@ -95,7 +95,7 @@
         </ul>
       </template>
 
-      <div class="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-1.5 border-t border-border bg-background px-3 pb-3 pt-2" data-testid="ask-name-foot">
+      <div class="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-1.5 border-t border-border bg-card px-3 pb-3 pt-2" data-testid="ask-name-foot">
         <div class="flex gap-2">
           <AppButton variant="primary" size="body" class="flex-1" label="Use for a new NPC" :disabled="shown.length === 0" data-testid="ask-name-use" @click="useForNpc" />
           <AppButton variant="outline" size="body" class="flex-1" label="Roll 6 more" data-testid="ask-name-again" @click="emit('again')" />
