@@ -1,5 +1,10 @@
 <template>
-  <header class="relative h-14 border-b border-border bg-card flex items-center px-3 gap-2 md:px-4 md:gap-3 shrink-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-h-11 md:pointer-coarse:[&_button]:min-w-11 max-sm:gap-1 max-sm:px-2">
+  <!-- A finger gets 44px both ways from every control here. On a phone that leaves a running fight's extra pill no
+       room beside the page's name (or, on Home, the wordmark), so that takes a line of its own under the controls. -->
+  <header
+    class="relative min-h-14 border-b border-border bg-card flex items-center px-3 gap-2 md:px-4 md:gap-3 shrink-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:min-w-11 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11 max-sm:gap-0.5 max-sm:px-2"
+    :class="anyRunning ? 'max-sm:flex-wrap max-sm:py-1' : ''"
+  >
     <!-- The page's name lives here and nowhere else: a player page draws no
          heading of its own, so its content starts under this bar instead of
          under a title block a third of a screen tall (the maintainer, 14 Nov
@@ -10,7 +15,7 @@
     <div
       v-if="pageTitle"
       class="min-w-0 flex-1 items-center gap-1 md:absolute md:left-1/2 md:max-w-[34%] md:-translate-x-1/2 md:flex-none"
-      :class="onHome ? 'hidden md:flex' : 'flex'"
+      :class="[onHome ? 'hidden md:flex' : 'flex', titleOnOwnLine ? 'max-sm:order-last max-sm:basis-full' : '']"
     >
       <AppButton
         v-if="backTo"
@@ -22,14 +27,14 @@
         tooltip="Back"
         class="-ml-1 shrink-0"
       />
-      <h1 class="min-w-0 truncate text-heading font-semibold text-gold-500">
+      <h1 class="min-w-0 line-clamp-2 leading-tight text-heading font-semibold text-gold-500">
         {{ pageTitle }}
       </h1>
     </div>
     <!-- The wordmark: Adventurer's Rest keeps it on a phone (it is the front
          door, not a page in a campaign); every page keeps it from md up. -->
     <!-- A sidebar carries both the wordmark and the campaigns button itself. -->
-    <div v-if="nav !== 'sidebar'" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
+    <div v-if="nav !== 'sidebar'" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="[pageTitle && !onHome ? 'hidden md:flex' : '', anyRunning ? 'max-sm:order-last max-sm:basis-full' : '']">
       <!-- Gives way on a narrow phone, so the triggers at the far end stay on screen. -->
       <BrandLogo class="h-7 w-auto min-w-0 object-contain object-left sm:shrink-0" />
       <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
@@ -48,7 +53,8 @@
       </AppButton>
     </div>
 
-    <div class="flex-1" :class="pageTitle && !onHome ? 'hidden md:block' : ''" />
+    <!-- On a phone the title is what pushes the controls to the far end; on its own line it no longer does. -->
+    <div class="flex-1" :class="pageTitle && !onHome && !anyRunning ? 'hidden md:block' : ''" />
 
     <!-- In-game today date. From lg: at md the centred title needs the room. -->
     <span v-if="todayLabel" class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
@@ -215,6 +221,7 @@ const campaign = useCampaignStore();
 
 const pageTitle = computed(() => (typeof route.meta.title === "string" ? route.meta.title : null));
 const onHome = computed(() => route.name === "play-home");
+const titleOnOwnLine = computed(() => anyRunning && !!pageTitle.value && !onHome.value);
 // A sub-page names the page it belongs to (`meta.back`), and the bar draws the way back. With no nav, every other
 // page still needs one, to Home.
 const backTo = computed(() => {
