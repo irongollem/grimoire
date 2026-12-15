@@ -1,158 +1,14 @@
 <template>
   <!-- `overflow-clip`, never `overflow-hidden`: see DefaultLayout. A hidden shell is still scrollable by a focus or a jump. -->
   <div class="h-dvh bg-background flex flex-col overflow-clip" data-testid="app-shell" :style="chromeStyle">
-    <!-- Top bar: branding + character + sign out. A full-screen phone route
-         (meta.fullscreenMobile, e.g. a handout in the reader) brings its own
-         header and back button, as it does under DefaultLayout. -->
-    <header v-if="!fullscreenMobile" class="relative h-14 border-b border-border bg-card flex items-center px-3 gap-2 md:px-4 md:gap-3 shrink-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-h-11 md:pointer-coarse:[&_button]:min-w-11">
-      <!-- The page's name lives here and nowhere else: a player page draws no
-           heading of its own, so its content starts under this bar instead of
-           under a title block a third of a screen tall (the maintainer, 14 Nov
-           2026: "I already know where I am"). On a phone it leads the bar, as
-           the DM top bar does; from md up it sits in the bar's centre, between
-           the brand and the table's state. A sub-page (`meta.back`) carries its
-           way back beside its name rather than as a button in the page. -->
-      <div
-        v-if="pageTitle"
-        class="min-w-0 flex-1 items-center gap-1 md:absolute md:left-1/2 md:max-w-[34%] md:-translate-x-1/2 md:flex-none"
-        :class="onHome ? 'hidden md:flex' : 'flex'"
-      >
-        <AppButton
-          v-if="backTo"
-          :to="backTo"
-          variant="ghost"
-          size="icon-xs"
-          :icon="IconChevronLeft"
-          icon-size="md"
-          tooltip="Back"
-          class="-ml-1 shrink-0"
-        />
-        <h1 class="min-w-0 truncate text-heading font-semibold text-gold-500">
-          {{ pageTitle }}
-        </h1>
-      </div>
-      <!-- The wordmark: Adventurer's Rest keeps it on a phone (it is the front
-           door, not a page in a campaign); every page keeps it from md up. -->
-      <div class="flex min-w-0 items-center gap-2 shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
-        <BrandLogo class="h-7 w-auto shrink-0" />
-        <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
-        <AppButton
-          variant="ghost"
-          size="inline-caption"
-          class="hidden min-w-0 max-w-48 italic lg:inline-flex pointer-coarse:min-h-11"
-          aria-haspopup="dialog"
-          :ariaLabel="`Campaigns, ${campaignName}`"
-          data-testid="header-campaigns"
-          @click="appUi.playerCampaignsOpen = true"
-        >
-          <span class="truncate">· {{ campaignName }}</span>
-          <IconChevronUp class="h-3 w-3 shrink-0" />
-        </AppButton>
-      </div>
-
-      <div class="flex-1" :class="pageTitle && !onHome ? 'hidden md:block' : ''" />
-
-      <!-- In-game today date. From lg: at md the centred title needs the room. -->
-      <span v-if="todayLabel" class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
-        <IconCalendarDays class="h-3 w-3 text-primary shrink-0" />
-        {{ todayLabel }}
-      </span>
-
-      <span v-if="characterName && route.name !== 'play' && route.name !== 'play-character'" class="text-caption text-foreground hidden sm:inline">
-        {{ characterName }}
-      </span>
-
-      <!--
-        The table is sitting. Deliberately quiet and not a control: a player can
-        do nothing with this except know it, and it answers the question a
-        single chat message cannot for someone who joined late or reopened the
-        app — "is the DM running the game right now, or prepping?"
-
-        Yields to the live-encounter pill: combat is the more urgent thing, and
-        two green lights in one corner is the mistake the DM side already made.
-      -->
-      <span
-        v-if="sessionLive && !anyRunning"
-        class="hidden items-center gap-1.5 text-caption text-primary sm:inline-flex shrink-0"
-        :title="sessionSince"
-      >
-        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" :class="{ 'animate-pulse': !reducedMotion }" />
-        {{ sessionChip }}
-      </span>
-
-      <!-- Live encounter — mobile: navigate to encounter view -->
-      <AppButton
-        v-if="anyRunning"
-        :to="{ name: 'player-encounter' }"
-        variant="tinted"
-        tone="success"
-        emphasis="soft"
-        size="sm"
-        class="md:hidden relative"
-      >
-        <span
-          v-if="needsRoll"
-          class="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-destructive"
-          aria-label="Roll your initiative"
-        />
-        <span class="relative flex h-2 w-2 shrink-0">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tone-success opacity-75" />
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-tone-success" />
-        </span>
-        Live
-      </AppButton>
-
-      <!-- Live encounter — tablet+: toggle the encounter sidebar -->
-      <AppButton
-        v-if="anyRunning"
-        variant="tinted"
-        tone="success"
-        :emphasis="showEncounterPanel ? 'strong' : 'soft'"
-        size="sm"
-        class="hidden md:flex"
-        @click="showEncounterPanel = !showEncounterPanel"
-      >
-        <span class="relative flex h-2 w-2 shrink-0">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tone-success opacity-75" />
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-tone-success" />
-        </span>
-        Live
-      </AppButton>
-
-      <!-- Only for someone looking after another player's character (#1059). -->
-      <CharacterSwitcher />
-
-      <!-- The advantage pick, from any player page (#1437 t11). -->
-      <RollWithChip />
-
-      <DiceRoller />
-
-      <AppButton
-        variant="ghost"
-        size="icon-xs"
-        tooltip="Open chat"
-        class="relative"
-        @click="appUi.toggleChat()"
-      >
-        <template #icon>
-          <IconMessage class="h-4 w-4" />
-          <span v-if="appUi.chatHasUnread" class="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-destructive" />
-        </template>
-      </AppButton>
-
-      <!-- Hamburger menu -->
-      <div class="relative">
-        <AppButton
-          variant="ghost"
-          size="icon-xs"
-          tooltip="Menu"
-          data-tour="account-menu"
-          :icon="IconMenu"
-          icon-size="md"
-          @click="showMenu = !showMenu"
-        />
-      </div>
-    </header>
+    <PlayerTopBar
+      v-if="!fullscreenMobile"
+      :campaign-name="campaignName"
+      :character-name="characterName"
+      :any-running="anyRunning"
+      :needs-roll="needsRoll"
+      @toggle-menu="showMenu = !showMenu"
+    />
 
     <!-- At the AI table (#1021): the account is a DM's, the seat is a player's. Not on the sitting itself, which
          has its own bar; on every other player page it is the way back to the story and to the DM's side. -->
@@ -167,56 +23,7 @@
       <AppButton variant="ghost" size="md" label="The Dungeon Master's side" @click="exitTablePlay" />
     </div>
 
-    <!-- Encounter live toast -->
-    <Transition name="toast">
-      <div
-        v-if="encounterLiveToast"
-        class="fixed top-16 right-4 z-50 w-full max-w-sm pr-safe"
-      >
-        <!-- Mobile: tap navigates to encounter view -->
-        <RouterLink
-          :to="{ name: 'player-encounter' }"
-          class="md:hidden rounded-lg border border-tone-success/40 bg-card shadow-xl px-4 py-3 flex items-start gap-3"
-          @click="encounterLiveToast = false"
-        >
-          <IconEncounter class="h-4 w-4 text-ink-success shrink-0 mt-0.5" />
-          <div class="flex-1 min-w-0">
-            <p class="text-label-lg font-semibold text-ink-success">
-              {{ needsRoll ? "Roll your initiative" : "Encounter Started!" }}
-            </p>
-            <p class="text-body text-foreground mt-0.5">
-              {{ needsRoll ? "Your DM has started a live encounter. Tap to roll." : "Your DM has started a live encounter. Tap to join." }}
-            </p>
-          </div>
-          <AppButton
-            variant="ghost"
-            size="inline"
-            :icon="IconClose"
-            ariaLabel="Dismiss"
-            class="shrink-0"
-            @click.prevent="encounterLiveToast = false"
-          />
-        </RouterLink>
-        <!-- Tablet+: tap dismisses (panel already opened automatically) -->
-        <div
-          class="hidden md:flex rounded-lg border border-tone-success/40 bg-card shadow-xl px-4 py-3 items-start gap-3"
-        >
-          <IconEncounter class="h-4 w-4 text-ink-success shrink-0 mt-0.5" />
-          <div class="flex-1 min-w-0">
-            <p class="text-label-lg font-semibold text-ink-success">Encounter Started!</p>
-            <p class="text-body text-foreground mt-0.5">Live encounter panel opened on the left.</p>
-          </div>
-          <AppButton
-            variant="ghost"
-            size="inline"
-            :icon="IconClose"
-            ariaLabel="Dismiss"
-            class="shrink-0"
-            @click="encounterLiveToast = false"
-          />
-        </div>
-      </div>
-    </Transition>
+    <PlayerEncounterToast v-model:show="encounterLiveToast" :needs-roll="needsRoll" />
 
     <!-- Content + sidebars — reserve space above the fixed bottom nav,
          extending into the home-indicator safe area so the nav and gesture bar
@@ -228,17 +35,17 @@
       <!-- Encounter sidebar (md+, left) -->
       <Transition name="encounter-panel">
         <aside
-          v-if="showEncounterPanel && !isMobile"
+          v-if="playerUi.encounterPanelOpen && !isMobile"
           class="flex flex-col shrink-0 bg-card h-full min-h-0"
           :style="{ width: encounterPanelWidth + 'px', containerType: 'inline-size' }"
         >
-          <PlayerEncounterPanel @close="showEncounterPanel = false" />
+          <PlayerEncounterPanel @close="playerUi.encounterPanelOpen = false" />
         </aside>
       </Transition>
 
       <!-- Drag handle — visible whenever the encounter panel is open -->
       <div
-        v-if="showEncounterPanel && !isMobile"
+        v-if="playerUi.encounterPanelOpen && !isMobile"
         class="encounter-resize-handle"
         title="Drag to resize"
         @mousedown.prevent="startEncounterResize($event)"
@@ -295,59 +102,7 @@
   <!-- The death notice (#982): once per person, never over a live encounter. -->
   <MemorialTolling :suppressed="anyRunning" />
 
-  <!-- Hamburger dropdown -->
-  <Teleport to="body">
-    <div v-if="showMenu" class="fixed inset-0 z-50" @click="showMenu = false">
-      <div
-        data-slip class="absolute right-2 top-14 bg-card border border-border rounded-lg shadow-xl overflow-hidden w-44"
-        @click.stop
-      >
-        <ModeToggle class="px-4 py-3" />
-        <AppButton
-          :to="{ name: 'play-settings' }"
-          variant="menu"
-          size="sm"
-          block
-          label="Settings"
-          :icon="IconSettingsAlt"
-          icon-size="md"
-          @click="showMenu = false"
-        />
-        <AppButton
-          v-if="showDiscord"
-          :href="discordUrl"
-          target="_blank"
-          rel="noopener"
-          variant="menu"
-          size="sm"
-          block
-          label="Join our Discord"
-          @click="showMenu = false"
-        >
-          <template #icon><BrandIcon name="discord" class="h-4 w-4" /></template>
-        </AppButton>
-        <AppButton
-          variant="menu"
-          size="sm"
-          block
-          label="Report a bug"
-          :icon="IconBug"
-          icon-size="md"
-          @click="showMenu = false; bugReportOpen = true"
-        />
-        <AppButton
-          variant="menu"
-          tone="danger"
-          size="sm"
-          block
-          label="Sign Out"
-          :icon="IconLogOut"
-          icon-size="md"
-          @click="showMenu = false; handleSignOut()"
-        />
-      </div>
-    </div>
-  </Teleport>
+  <PlayerAccountMenu v-model:open="showMenu" @report-bug="bugReportOpen = true" />
 
   <PlayerCampaignsSheet v-if="campaignSheetMounted" v-model:open="appUi.playerCampaignsOpen" />
 
@@ -376,23 +131,14 @@
 import MemorialTolling from "@/components/memorials/MemorialTolling.vue";
 import MomentsHost from "@/components/moments/MomentsHost.vue";
 import AnnouncementBanner from "@/components/announcements/AnnouncementBanner.vue";
-import BrandLogo from "@/components/brand/BrandLogo.vue";
-import { ref, computed, watch, defineAsyncComponent, toRef, useTemplateRef } from "vue";
+import { ref, computed, watch, defineAsyncComponent, toRef, useTemplateRef, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
-import { IconBug, IconCalendarDays, IconChevronLeft, IconChevronUp, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconSettingsAlt } from '@/lib/icons';
-import { useCalendarStore } from "@/stores/calendar";
-import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RouteSkeleton from "@/components/common/feedback/RouteSkeleton.vue";
 import { navigationPending } from "@/router/navigationPending";
-import CharacterSwitcher from "@/components/player/caretaking/CharacterSwitcher.vue";
-import DiceRoller from "@/components/common/dice/DiceRoller.vue";
 import { useNeedsInitiativeRoll } from "@/composables/encounters/useNeedsInitiativeRoll";
 import { usePlayerEncounterLive } from "@/composables/encounters/useEncounterLive";
-import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
-import { usePlayerSessionState, formatSessionElapsed } from "@/composables/campaign/useCampaignSession";
-import { prefersReducedMotion } from "@/lib/motion";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -403,15 +149,14 @@ import { useParty } from "@/composables/party/useParty";
 import { useCampaignLiveSync } from "@/composables/campaign/useCampaignLiveSync";
 import { usePlayerRemovalGuard } from "@/composables/player/usePlayerRemovalGuard";
 import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence";
+import PlayerTopBar from "@/components/layout/PlayerTopBar.vue";
+import PlayerAccountMenu from "@/components/layout/PlayerAccountMenu.vue";
+import PlayerEncounterToast from "@/components/layout/PlayerEncounterToast.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
 import PlayerBottomNav from "@/components/layout/PlayerBottomNav.vue";
-import RollWithChip from "@/components/player/RollWithChip.vue";
 import PlayerNavGrid from "@/components/layout/PlayerNavGrid.vue";
 import { usePlayerUnread } from "@/composables/player/usePlayerUnread";
-import ModeToggle from "@/components/layout/ModeToggle.vue";
-import BrandIcon from "@/components/brand/BrandIcon.vue";
-import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
 import { useLazyMount } from "@/composables/useLazyMount";
 import LikenessNoticeGate from "@/components/campaign/LikenessNoticeGate.vue";
 import AiUseFirstActionGate from "@/components/campaign/AiUseFirstActionGate.vue";
@@ -425,9 +170,6 @@ const appUi = useAppUiStore();
 const tableUi = useTableUiStore();
 const playerUi = usePlayerUiStore();
 const campaign = useCampaignStore();
-// Players are where child accounts live, so this menu is the one the
-// child-account gate in useDiscordInvite matters most for.
-const { url: discordUrl, visible: showDiscord } = useDiscordInvite();
 // Deferred — a dialog most sessions never open should not be entry-chunk
 // weight. Latched rather than mirrored so a half-typed report survives a
 // close/reopen, exactly as the always-mounted version did.
@@ -486,25 +228,12 @@ const fullscreenMobile = computed(() => isMobile.value && !!route.meta.fullscree
 const { liveState: playerLiveState, liveStateLoaded: runningLoaded } =
   usePlayerEncounterLive(() => campaign.activeCampaignId);
 
-const { data: playerSession } = usePlayerSessionState(() => campaign.activeCampaignId);
-const reducedMotion = prefersReducedMotion();
-const sessionLive = computed(() => playerSession.value?.isRunning === true);
-const sessionSince = computed(() => {
-  const elapsed = formatSessionElapsed(playerSession.value?.startedAt ?? null);
-  return elapsed ? `Running for ${elapsed}` : "The table is sitting";
-});
-const sessionChip = computed(() =>
-  playerSession.value && playerSession.value.number !== null
-    ? `${sessionShortLabel({ number: playerSession.value.number })} live`
-    : "Session live",
-);
 const anyRunning = computed(() => playerLiveState.value?.is_running === true);
 const needsRoll = useNeedsInitiativeRoll(
   () => playerLiveState.value?.combatants_live,
   () => auth.linkedPartyMemberId,
 );
 const encounterLiveToast = ref(false);
-const showEncounterPanel = ref(false);
 const encounterPanelWidth = ref(288); // w-72 default
 
 function startEncounterResize(e: MouseEvent) {
@@ -546,24 +275,20 @@ function startEncounterResizeTouch(e: TouchEvent) {
 // Mid-session transitions also show the toast so the player is notified.
 watch([runningLoaded, anyRunning], ([loaded, isRunning], oldVals) => {
   if (!loaded || !isRunning) return;
-  showEncounterPanel.value = true;
+  playerUi.encounterPanelOpen = true;
   if (oldVals?.[0]) {
     encounterLiveToast.value = true;
     setTimeout(() => { encounterLiveToast.value = false; }, 6000);
   }
 }, { immediate: true });
+// The flag lives in the player store (other player surfaces read it), but it belongs to this visit: leaving the
+// portal shuts the panel. Before unmount, so it cannot shut the panel a newly mounted layout just opened.
+onBeforeUnmount(() => {
+  playerUi.encounterPanelOpen = false;
+});
 
-const pageTitle = computed(() => (typeof route.meta.title === "string" ? route.meta.title : null));
-const onHome = computed(() => route.name === "play-home");
-// A sub-page names the page it belongs to (`meta.back`), and the bar draws the way back.
-const backTo = computed(() => (typeof route.meta.back === "string" ? route.meta.back : null));
 const campaignName = computed(() => campaign.activeCampaign?.name ?? "Campaign");
 
-const calendarStore = useCalendarStore();
-// Hidden until the DM has chosen a calendar (#1437 y7).
-const todayLabel = computed(() =>
-  campaignDateLabel(calendarStore.adapter, campaign.todayYear, campaign.todayMonth, campaign.todayDay),
-);
 const characterName = computed(() => {
   if (!auth.linkedPartyMemberId || !partyMembers.value) return null;
   return partyMembers.value.find((m) => m.id === auth.linkedPartyMemberId)?.name ?? null;
@@ -598,25 +323,10 @@ function exitTablePlay() {
   tableUi.exitTablePlay();
   router.push({ name: "dashboard" });
 }
-
-async function handleSignOut() {
-  await auth.signOut();
-  router.push({ name: "login" });
-}
 </script>
 
 <style scoped>
 @reference "@/assets/main.css";
-
-.toast-enter-active,
-.toast-leave-active {
-  transition: transform 0.25s ease, opacity 0.25s ease;
-}
-.toast-enter-from,
-.toast-leave-to {
-  transform: translateY(-0.5rem);
-  opacity: 0;
-}
 
 .more-panel-enter-active {
   transition: opacity 0.2s ease;
