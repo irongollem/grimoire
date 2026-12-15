@@ -367,7 +367,7 @@ A panel on the right side of the detail shows:
 - "No entry covers this result" if the roll falls in a gap
 - A footer: the entry count with the die range, or "Total weight N · M entries · no die"
 
-A library table rolls where it is, without being copied: its sheet has **Roll in the Familiar**, and the list's **Roll** works on it too.
+A library table rolls where it is, without being copied: its sheet has **Roll in the Familiar**, and the list's **Roll** works on it too. Both, like every Familiar roll, are offered only where the Familiar can open (a campaign is active).
 
 ### Campaign scoping
 
@@ -400,7 +400,7 @@ A roll table is a list of options, so it has a second use: the DM sends it to th
 - **The table votes** (`vote`): the DM watches the tally and closes it when they choose; the result is the DM's call (`outcome_option_id`, or none), never an engine's.
 - **Each rolls** (`roll`): a player rolls the table from their own screen. The server rolls.
 
-**A question is one roll on a plain list** (#1449, `questionEntries` in `src/lib/tableQuestions/options.ts`). A weighted table, or one with "roll twice" entries, is sent through `questionShape`: cumulative shares as ranges, the die being the total, and "roll twice" entries not among the options. Tables named inside entries are rolled once, as the question is sent, so players read plain words.
+**A question is one roll on a plain list** (#1449, `questionEntries` in `src/lib/tableQuestions/options.ts`). A weighted table, one with "roll twice" entries, or a die table with a line whose nested roll came to nothing, is sent through `questionShape`: cumulative shares as ranges, the die being the total, and "roll twice" entries not among the options. Tables named inside entries are rolled once, as the question is sent, so players read plain words.
 
 **A vote is hidden while it is open** (decision 2), so nobody copies the first answer; the DM may switch one to open, also while it runs. **Session scheduling stays its own thing** (decision 3): a planned session (`campaign_sessions` with a `scheduled_on`, since #1437 `session_proposals` is gone) collects availability, which is a vote too, but it is not folded in.
 
