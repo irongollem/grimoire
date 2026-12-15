@@ -1,6 +1,6 @@
 import { rollTable, type RollableEntry, type TableResolver, type TraceRoll } from "@/lib/rollTables/engine";
 import { labelSegments, referencesTables } from "@/lib/rollTables/refs";
-import { questionShape } from "@/lib/rollTables/weights";
+import { questionShape, rolledAsWeights } from "@/lib/rollTables/weights";
 import type { EntryRef, TableQuestion, TableQuestionOption } from "@/types/tableQuestion.types";
 import type { RollTable, RollTableEntry } from "@/types/rollTable.types";
 
@@ -83,8 +83,11 @@ export function questionEntries(
     const rolled = rollTable<RollableEntry>(alone, { seed: (seed + i) >>> 0, resolve });
     return { ...entry, label: playerText(rolled.root) };
   });
-  // A line with no words is no option; dropped before the ranges are laid so they stay end to end.
-  const shape = questionShape({ dice: table.dice, entries: written.filter((e) => e.roll_twice || e.label.trim()) });
+  // A line with no words is no option. A die table that loses one is laid again over what is left, as one that
+  // loses a "roll twice" entry is: kept as written, its faces would have a gap nobody can read.
+  const worded = written.filter((e) => e.roll_twice || e.label.trim());
+  const relay = table.dice !== null && worded.length < written.length;
+  const shape = questionShape(relay ? { dice: null, entries: rolledAsWeights(worded) } : { dice: table.dice, entries: worded });
   // `questionShape` answers `1d<n>` or null.
   return { dice: shape.dice as TableQuestion["dice"], entries: shape.entries };
 }

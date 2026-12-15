@@ -132,6 +132,15 @@ describe("questionEntries (#1449)", () => {
     expect([shape.dice, shape.entries.map((e) => [e.id, e.min, e.max])]).toEqual(["1d1", [["b", 1, 1]]]);
   });
 
+  // Bug caught: a die table keeping its faces after a line came to nothing, so a player rolls the hole and reads nothing.
+  it("lays a die table again when a line came to nothing, keeping each entry's share", () => {
+    const shape = questionEntries(
+      tableOf("1d6", [entry({ id: "a", label: "Fog", min: 1, max: 2 }), entry({ id: "b", label: "{{table:gone}}", min: 3, max: 3 }), entry({ id: "c", label: "Rain", min: 4, max: 6 })]),
+      { seed: 1, resolve },
+    );
+    expect([shape.dice, shape.entries.map((e) => [e.id, e.min, e.max])]).toEqual(["1d5", [["a", 1, 2], ["c", 3, 5]]]);
+  });
+
   // Bug caught: the preview re-rolled differently from what is sent.
   it("reads the same for the same seed, and another seed can read otherwise", () => {
     tables.set("sub", { id: "sub", name: "n", dice: null, entries: Array.from({ length: 50 }, (_, i) => ({ min: i, max: i, label: `r${i}` })) } as never);
