@@ -28,6 +28,31 @@ export interface NamePlace {
   name_culture_id: string | null;
 }
 
+/** The species picker's rows and the free-text match, built from the rows by id (pure, so it is tested without the queries). */
+export interface SpeciesRow {
+  id: string;
+  name: string;
+  campaign_id: string | null;
+  name_culture_id?: string | null;
+}
+
+/**
+ * The species a DM may pick: one row per name (the campaign's own row beats the library's on a tie, so a homebrew
+ * "Human" with a pinned culture is the one offered), keyed by id. The free "Human" option stays only when no row of
+ * that name exists, so people of no named species still have a pick.
+ */
+export function speciesOptionsFrom(rows: readonly SpeciesRow[]): NameSpecies[] {
+  const byName = new Map<string, SpeciesRow>();
+  for (const s of [...rows].sort((a, b) => Number(b.campaign_id !== null) - Number(a.campaign_id !== null))) {
+    const key = s.name.trim().toLowerCase();
+    if (key !== "" && !byName.has(key)) byName.set(key, s);
+  }
+  const options = [...byName.values()]
+    .map((s) => ({ value: s.id, label: s.name, cultureId: s.name_culture_id ?? null }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return byName.has(HUMAN) ? options : [{ value: HUMAN, label: "Human", cultureId: null }, ...options];
+}
+
 export interface NameSpecies {
   /** `HUMAN`, or a species row's id. */
   value: string;
@@ -92,21 +117,13 @@ export function useNameContext() {
     place.value ? biomeOfPlace({ terrain: place.value.terrain, climate: place.value.climate, locationType: place.value.location_type }) : null,
   );
 
-  const speciesOptions = computed<NameSpecies[]>(() => {
-    const seen = new Set<string>([HUMAN]);
-    const rows: NameSpecies[] = [];
-    for (const s of species.data.value) {
-      const key = s.name.trim().toLowerCase();
-      if (key === "" || seen.has(key)) continue;
-      seen.add(key);
-      rows.push({ value: s.id, label: s.name, cultureId: s.name_culture_id ?? null });
-    }
-    return [{ value: HUMAN, label: "Human", cultureId: null }, ...rows.sort((a, b) => a.label.localeCompare(b.label))];
-  });
+  const speciesOptions = computed<NameSpecies[]>(() => speciesOptionsFrom(species.data.value));
   /** An NPC page starts on the species the person is; anything else starts on Human. */
   const defaultSpecies = computed(() => {
     const race = npc.value?.race?.trim().toLowerCase();
-    return (race ? speciesOptions.value.find((s) => s.label.toLowerCase() === race)?.value : undefined) ?? HUMAN;
+    // The NPC's `race` is free text, so a label match is the only link there is.
+    const named = (label: string) => speciesOptions.value.find((s) => s.label.toLowerCase() === label)?.value;
+    return (race ? named(race) : undefined) ?? named(HUMAN) ?? HUMAN;
   });
 
   /** Lowercase names of every person, place and faction: a built name that equals one is skipped. */
