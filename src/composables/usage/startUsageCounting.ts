@@ -1,7 +1,8 @@
+import { watch } from "vue";
 import type { Router } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
-import { configureUsage, count } from "@/lib/usage/usageBuffer";
+import { configureUsage, count, discardUsage } from "@/lib/usage/usageBuffer";
 
 /**
  * Anonymous usage counters (#1437 d1): which screens and named actions are used
@@ -33,6 +34,10 @@ export function startUsageCounting(router: Router): void {
     lens: app.userMode === "player" ? "player" : "dm",
   }));
 
+  // Counts belong to the account that made them: signing out, or in as someone
+  // else, leaves nothing behind to be sent under the next session.
+  watch(() => auth.user?.id, discardUsage);
+
   router.afterEach((to, _from, failure) => {
     if (failure || typeof to.name !== "string") return;
     count("route", to.name);
@@ -49,27 +54,14 @@ export function startUsageCounting(router: Router): void {
 export const USAGE_SIGNALS_DELAY_MS = 60_000;
 
 /**
- * Start flushing and click-signal detection a minute after first paint, once
- * the browser is idle. The chunk holding both is a separate dynamic import, so
- * none of it is in the boot bundle, and the first flush is then five minutes
- * away (or the tab hiding).
+ * Start flushing and click-signal detection a minute after first paint. Only the
+ * timer is in the boot bundle: the gate, the flusher and the click detectors all
+ * load from `usageSignals.ts` when it fires.
  */
 export function startUsageSignalsAfterPaint(router: Router): void {
-  const load = () => {
-    void Promise.all([import("@/lib/usage/usageFlush"), import("@/lib/usage/clickSignals")])
-      .then(([flush, clicks]) => {
-        flush.startUsageFlushing();
-        clicks.installClickSignals((kind) => {
-          const name = router.currentRoute.value.name;
-          if (typeof name === "string") count(kind, name);
-        });
-      })
-      .catch(() => {
-        // Counting is optional: a chunk that will not load costs nothing else.
-      });
-  };
   setTimeout(() => {
-    if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 5000 });
-    else load();
+    void import("./usageSignals").then((m) => m.startUsageSignals(router)).catch(() => {
+      // Counting is optional: a chunk that will not load costs nothing else.
+    });
   }, USAGE_SIGNALS_DELAY_MS);
 }

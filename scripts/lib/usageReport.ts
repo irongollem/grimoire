@@ -4,7 +4,9 @@
  *
  * A cell under FLOOR is never shown, however it is asked for: the table is
  * anonymous by construction, but at this scale a cell of one or two is still
- * "somebody used it", and the admin RPC applies the same floor.
+ * "somebody used it". The floor is per (week, kind, name, lens) cell, exactly as
+ * `get_usage_counters` applies it, and it is applied BEFORE anything is summed, so
+ * no printed split (dm 1, player 4) can reveal a cell the RPC would hide.
  */
 export const FLOOR = 5;
 
@@ -44,11 +46,11 @@ function sumBy(rows: CounterRow[], kind: CounterRow["kind"]): Map<string, { dm: 
 function lines(sums: Map<string, { dm: number; player: number }>): ReportLine[] {
   return [...sums.entries()]
     .map(([name, c]) => ({ name, dm: c.dm, player: c.player, total: c.dm + c.player }))
-    .filter((l) => l.total >= FLOOR)
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
-export function buildReport(rows: CounterRow[]): UsageReport {
+export function buildReport(allRows: CounterRow[]): UsageReport {
+  const rows = allRows.filter((r) => r.n >= FLOOR);
   const routeSums = sumBy(rows, "route");
   const rage = sumBy(rows, "rage_click");
   const dead = sumBy(rows, "dead_click");
@@ -68,7 +70,7 @@ export function buildReport(rows: CounterRow[]): UsageReport {
         deadPer1000: Math.round((d / views) * 10000) / 10,
       };
     })
-    .filter((f) => f.views >= FLOOR && (f.rage >= FLOOR || f.dead >= FLOOR))
+    .filter((f) => f.rage > 0 || f.dead > 0)
     .sort((a, b) => b.ragePer1000 + b.deadPer1000 - (a.ragePer1000 + a.deadPer1000));
 
   return { routes: lines(routeSums), actions: lines(sumBy(rows, "action")), frustration };

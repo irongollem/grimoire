@@ -44,6 +44,20 @@ export function count(kind: UsageKind, name: string): void {
   }
 }
 
+/** Whether counting is on for this account right now: the same `send` gate `count` obeys. */
+export function usageAllowed(): boolean {
+  try {
+    return context !== null && context().send;
+  } catch {
+    return false;
+  }
+}
+
+/** Throws away what is held (a different account is about to count into it). */
+export function discardUsage(): void {
+  cells.clear();
+}
+
 export function pendingUsage(): number {
   return cells.size;
 }

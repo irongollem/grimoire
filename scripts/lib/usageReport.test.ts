@@ -13,13 +13,13 @@ describe("buildReport", () => {
   it("sums dm and player across weeks and orders by total", () => {
     const r = buildReport([
       row("route", "npcs", "dm", 10),
-      { ...row("route", "npcs", "dm", 4), week: "2026-12-14" },
-      row("route", "npcs", "player", 3),
-      row("route", "atlas", "dm", 20),
+      { ...row("route", "npcs", "dm", 6), week: "2026-12-14" },
+      row("route", "npcs", "player", 5),
+      row("route", "atlas", "dm", 30),
     ]);
     expect(r.routes.map((l) => [l.name, l.dm, l.player])).toEqual([
-      ["atlas", 20, 0],
-      ["npcs", 14, 3],
+      ["atlas", 30, 0],
+      ["npcs", 16, 5],
     ]);
   });
 
@@ -28,6 +28,18 @@ describe("buildReport", () => {
     const r = buildReport([row("route", "rare", "dm", FLOOR - 1), row("action", "damage", "dm", FLOOR)]);
     expect(r.routes).toEqual([]);
     expect(r.actions.map((l) => l.name)).toEqual(["damage"]);
+  });
+
+  // Bug caught: the floor applied to the total, so a total of 5 printed "dm 1 player 4" and showed two cells the RPC hides.
+  it("floors each week, lens and name cell, not the total", () => {
+    const r = buildReport([
+      row("route", "npcs", "dm", 1),
+      row("route", "npcs", "player", 4),
+      row("route", "atlas", "dm", 7),
+      row("route", "atlas", "player", 3),
+      { ...row("route", "atlas", "dm", 4), week: "2026-12-14" },
+    ]);
+    expect(r.routes).toEqual([{ name: "atlas", dm: 7, player: 0, total: 7 }]);
   });
 
   it("reports rage and dead clicks per 1,000 views of the same route", () => {

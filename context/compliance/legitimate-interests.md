@@ -285,8 +285,11 @@ rather than protective, which is worth saying rather than glossing.*
   admin, the table is deny-all, and rows are deleted after 26 weeks.
   **The one adjacency:** the write goes through `record_usage()`, which is
   rate limited per account through `check_rate_limit`, so `rate_limit_events`
-  holds "this account flushed" for 25 hours (§4). That row says that a flush
-  happened and never what it held; no counter row ever receives an account id.
+  holds "this account flushed" for 25 hours (§4), and a second bucket,
+  `usage_new_cell` (at most 60 new cells per rolling 24 hours, so one account
+  cannot fill the week's table), is kept for the same 25 hours
+  (`rate_limit_events` retention, `20260621000008`). Those rows say that a
+  flush or a new cell happened and never what it held; no counter row ever receives an account id.
   **Not overridden.** The condition this depends on is the same as §3: adding a
   user id, a campaign id, an element's text or selector, a finer timestamp, or
   session replay would make this a different operation needing its own
