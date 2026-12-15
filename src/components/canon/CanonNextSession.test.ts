@@ -7,12 +7,12 @@ const empty: Tonight = { lore: [], clues: [], forces: [], threads: [], tableUnre
 const plan = ref<Tonight | null>(empty);
 const planLine = ref<string | null>(null);
 const planned = ref<unknown[]>([]);
-const proposals = ref<unknown[] | undefined>([]);
+const rows = ref<unknown[] | undefined>([]);
 const cadence = ref<unknown>(null);
 
 vi.mock("@/composables/canon/useTonight", () => ({ useTonight: () => ({ plan, planLine, planned }) }));
-vi.mock("@/composables/calendar/useScheduling", () => ({
-  useSessionProposals: () => ({ data: proposals }),
+vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useAllCampaignSessions: () => ({ data: rows }) }));
+vi.mock("@/composables/sessions/useSessionSchedule", () => ({
   useSessionCadence: () => ({ data: cadence }),
 }));
 vi.mock("@/composables/calendar/useLocalToday", () => ({ useLocalToday: () => ref("2026-11-24") }));
@@ -29,7 +29,7 @@ describe("CanonNextSession", () => {
     plan.value = empty;
     planLine.value = null;
     planned.value = [];
-    proposals.value = [];
+    rows.value = [];
     cadence.value = null;
   });
 

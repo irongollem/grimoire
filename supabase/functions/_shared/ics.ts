@@ -3,7 +3,7 @@
  *
  * Pure — no Deno imports — for two reasons. It is unit-tested by vitest
  * (`supabase/functions/**` is in the include list), and the browser imports it
- * through the `@edge-shared` alias so `SchedulingTab`'s "Export iCal" button
+ * through the `@edge-shared` alias so the Sessions page's "Export iCal" button
  * and the subscribed feed emit byte-identical events. They used to be two
  * hand-rolled builders and had already drifted: the client copy omitted DTEND,
  * DTSTAMP and text escaping, so a session with a comma in its title exported a
@@ -95,7 +95,7 @@ export function formatUtcStamp(date: Date): string {
 
 /**
  * Wall-clock arithmetic that never touches the host timezone. `new Date(iso)`
- * without a Z parses in the *runtime's* zone, so the same proposal rendered on
+ * without a Z parses in the *runtime's* zone, so the same planned session rendered on
  * a UTC edge worker and in a browser in Auckland produced different DTENDs —
  * and an evening session could roll to the wrong day. Date.UTC in, UTC getters
  * out: the numbers pass through unchanged, which is what a floating time means.
@@ -139,13 +139,13 @@ function timeBounds(ev: IcsSessionEvent): string[] {
 }
 
 /**
- * The event's identity, stable across its whole life. A proposal and the
- * session it becomes are the same `session_proposals` row, so they must share a
+ * The event's identity, stable across its whole life. A suggested date and
+ * the evening it becomes are the same `campaign_sessions` row, so they share a
  * UID: a client that has already stored the tentative entry then *replaces* it
  * on confirmation instead of leaving the player with two evenings booked.
  */
-export function eventUid(proposalId: string): string {
-  return `${proposalId}@grimoire`;
+export function eventUid(sessionId: string): string {
+  return `${sessionId}@grimoire`;
 }
 
 export function summaryFor(campaignName: string, ev: IcsSessionEvent): string {
@@ -174,8 +174,8 @@ function describe(ev: IcsSessionEvent, respondUrl: string | null): string | null
  * as they scroll and shows it as the series it is.
  *
  * Every deviation is an EXDATE on the evening it replaced: a cancelled evening
- * is simply gone, and a moved one appears as its own event from its
- * `session_proposals` row (its own UID). RECURRENCE-ID overrides were the
+ * (`session_cadences.skipped_dates`) is simply gone, and a moved one appears as
+ * its own event from its `campaign_sessions` row (its own UID). RECURRENCE-ID overrides were the
  * alternative and were not used: a moved evening is *asked* first, so for a
  * while it is a tentative suggestion, which an override of a confirmed series
  * renders badly in most clients, and it would tie the row's UID to the series'.
@@ -188,26 +188,26 @@ export interface IcsSeries {
   /** HH:mm[:ss] wall-clock. */
   time: string;
   durationMinutes: number;
-  /** "YYYY-MM-DD" of every regular evening a deviation replaced. */
+  /** "YYYY-MM-DD" of every regular evening a deviation replaced or the DM cancelled. */
   exdates: string[];
 }
 
 /**
- * A renamed regular evening (`session_proposals.status` 'regular'): EXDATE'd
+ * A renamed regular evening (`campaign_sessions.schedule_status` 'regular'): EXDATE'd
  * from the series like any deviation, and published as its own confirmed
  * event under its own name, at the rhythm's time and length so it moves with
  * the rhythm. Null when the rhythm no longer has that evening.
  */
 export function renamedEveningEvent(
-  row: { id: string; title: string; notes: string | null; proposed_date: string },
+  row: { id: string; title: string; notes: string | null; scheduled_on: string },
   series: Pick<IcsSeries, "rule" | "time" | "durationMinutes">,
 ): IcsSessionEvent | null {
-  if (!isEvening(series.rule, row.proposed_date)) return null;
+  if (!isEvening(series.rule, row.scheduled_on)) return null;
   return {
     id: row.id,
     title: row.title,
     notes: row.notes,
-    date: row.proposed_date,
+    date: row.scheduled_on,
     time: series.time,
     durationMinutes: series.durationMinutes,
     status: "confirmed",
@@ -261,7 +261,7 @@ export interface SessionFeedOptions {
 
 /**
  * A subscribed calendar is replaced wholesale on every fetch, so there is no
- * cancellation bookkeeping here: a proposal that is dropped or declined simply
+ * cancellation bookkeeping here: a planned session that is deleted or played simply
  * stops being emitted and disappears from the player's calendar on the next poll.
  */
 export function buildSessionFeed(opts: SessionFeedOptions): string {
@@ -365,8 +365,8 @@ export function buildSessionInvite(opts: SessionInviteOptions): string {
 export type Partstat = "ACCEPTED" | "DECLINED" | "TENTATIVE" | "NEEDS-ACTION" | "DELEGATED";
 
 export interface IcsReply {
-  /** The `session_proposals.id` the reply is about, recovered from the UID. */
-  proposalId: string | null;
+  /** The `campaign_sessions.id` the reply is about, recovered from the UID. */
+  sessionId: string | null;
   /** The token lifted out of the organizer address we minted the invite with. */
   token: string | null;
   partstat: Partstat | null;
@@ -419,13 +419,13 @@ function parseProperty(line: string): { name: string; params: string; value: str
  * this into a yes or a no on someone's behalf.
  */
 export function parseIcsReply(raw: string): IcsReply {
-  const out: IcsReply = { proposalId: null, token: null, partstat: null, attendeeEmail: null };
+  const out: IcsReply = { sessionId: null, token: null, partstat: null, attendeeEmail: null };
   for (const line of contentLines(raw)) {
     const prop = parseProperty(line);
     if (!prop) continue;
-    if (prop.name === "UID" && !out.proposalId) {
+    if (prop.name === "UID" && !out.sessionId) {
       const uid = prop.value.trim();
-      out.proposalId = uid.endsWith("@grimoire") ? uid.slice(0, -"@grimoire".length) : null;
+      out.sessionId = uid.endsWith("@grimoire") ? uid.slice(0, -"@grimoire".length) : null;
     } else if (prop.name === "ORGANIZER" && !out.token) {
       out.token = tokenFromAddress(prop.value);
     } else if (prop.name === "ATTENDEE" && !out.partstat) {

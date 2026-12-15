@@ -80,6 +80,11 @@ CREATE TRIGGER campaign_messages_signal_insert AFTER INSERT ON public.campaign_m
 CREATE TRIGGER campaign_messages_signal_update AFTER UPDATE ON public.campaign_messages REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
 
 --
+-- Name: campaign_messages guard_roll_correction; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER guard_roll_correction BEFORE INSERT ON public.campaign_messages FOR EACH ROW EXECUTE FUNCTION private.guard_roll_correction();
+
+--
 -- Name: campaign_messages guard_server_rolled; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER guard_server_rolled BEFORE INSERT ON public.campaign_messages FOR EACH ROW EXECUTE FUNCTION private.guard_server_rolled();

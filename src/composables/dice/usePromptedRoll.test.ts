@@ -53,7 +53,7 @@ describe("promptRoll", () => {
     setNextRollMode("advantage");
     const { promptRoll } = usePromptedRoll();
     queue(0, 0.99);
-    const r = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Check" });
+    const r = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Check", ownRoll: true });
     expect(r?.breakdown).toHaveLength(2);
     expect(nextRollMode.value).toBe("normal");
   });
@@ -90,7 +90,7 @@ describe("promptRoll", () => {
     // Without the restore a player who picked Advantage and backed out lost it silently.
     setNextRollMode("advantage");
     const { promptRoll, answerRollPrompt } = usePromptedRoll();
-    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x", offers: [{ id: "a", label: "A" }] });
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x", ownRoll: true, offers: [{ id: "a", label: "A" }] });
     expect(nextRollMode.value).toBe("normal");
     answerRollPrompt(null);
     expect(await promise).toBeNull();
@@ -150,20 +150,70 @@ describe("promptRoll", () => {
     expect(r?.isFumble).toBe(false);
   });
 
-  it("never sends reasons to chat or stores them on the roll", async () => {
-    // A DM's reason ("Disadvantage: Hidden foe") could tell players something.
+  // Bug caught: a digital roll with no prompt dropped the lines that decided its mode, so the card could not say why it was straight or doubled.
+  it("a digital roll with no prompt carries the lines that decided its mode, and not the bonus notes", async () => {
     const { promptRoll } = usePromptedRoll();
     queue(0.5);
-    const r = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Check", reasons: ["Why"] });
-    expect(r).not.toHaveProperty("reasons");
-    expect(sendRoll.mock.calls[0][0]).not.toHaveProperty("reasons");
+    const r = await promptRoll({
+      counts: { 20: 1 },
+      modifier: 0,
+      label: "Check",
+      modes: ["disadvantage"],
+      modeReasons: ["Disadvantage: Exhaustion 1"],
+      reasons: ["Disadvantage: Exhaustion 1", "Bless +1d4"],
+    });
+    expect(r?.reasons).toEqual(["Disadvantage: Exhaustion 1"]);
+    expect(sendRoll.mock.calls[0][0].reasons).toEqual(["Disadvantage: Exhaustion 1"]);
+  });
+
+  it("stores no reasons when nothing decided the mode", async () => {
+    const { promptRoll } = usePromptedRoll();
+    queue(0.5);
+    expect(await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Check", reasons: ["Bless +1d4"] })).not.toHaveProperty("reasons");
+  });
+
+  // Bug caught: the player's own pick decided the roll and the card never said so.
+  it("names the player's pick and a ticked offer that carries a mode", async () => {
+    setNextRollMode("advantage");
+    const { promptRoll, answerRollPrompt } = usePromptedRoll();
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Save", ownRoll: true, offers: [{ id: "brave", label: "Brave: advantage against frightened", mode: "advantage" }, { id: "b2", label: "Bonus", modifier: 1 }] });
+    queue(0.5, 0.5, 0.5);
+    answerRollPrompt({ accepted: ["brave", "b2"] });
+    expect((await promise)?.reasons).toEqual(["Advantage: the player's choice", "Brave: advantage against frightened"]);
+  });
+
+  // PHB (Advantage and Disadvantage): the pick belongs to the character's own roll; a silent one (a death save, a craft) is still theirs.
+  // Bug caught: the pick was tied to "not silent", so a death save ignored it and a bestiary roll spent it.
+  it("a silent roll the character owns takes the pick; a roll without ownRoll leaves it", async () => {
+    setNextRollMode("advantage");
+    const { promptRoll } = usePromptedRoll();
+    queue(0, 0.99);
+    const own = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Death save", silent: true, ownRoll: true });
+    expect(own?.breakdown).toHaveLength(2);
+    expect(nextRollMode.value).toBe("normal");
+    setNextRollMode("advantage");
+    queue(0.5);
+    const other = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Goblin attack" });
+    expect(other?.breakdown).toHaveLength(1);
+    expect(nextRollMode.value).toBe("advantage");
+  });
+
+  // Bug caught: the typed faces were stored before the die rules, so a rescore (which reads thrown.faces) disagreed with the roll as scored.
+  it("a physical roll keeps the faces that stand after the die rules, as a digital roll does", async () => {
+    useDicePrefs().setDiceMode("physical");
+    const { promptRoll, answerRollPrompt } = usePromptedRoll();
+    const promise = promptRoll({ counts: { 6: 2 }, modifier: 0, label: "Damage", isDamage: true, dieRules: [{ sides: 6, count: 2, minFace: 3 }] });
+    answerRollPrompt({ accepted: [], faces: { 6: [1, 5] } });
+    const r = await promise;
+    expect(r?.total).toBe(8);
+    expect(r?.thrown?.faces).toEqual({ 6: [3, 5] });
   });
 
   it("cancels an open prompt when another roll asks, so the first never hangs and gets its pick back", async () => {
     setNextRollMode("advantage");
     const { promptRoll, pending, answerRollPrompt } = usePromptedRoll();
-    const first = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "one", offers: [{ id: "a", label: "A" }] });
-    const second = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "two", offers: [{ id: "a", label: "A" }] });
+    const first = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "one", ownRoll: true, offers: [{ id: "a", label: "A" }] });
+    const second = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "two", ownRoll: true, offers: [{ id: "a", label: "A" }] });
     expect(await first).toBeNull();
     expect(pending.value?.label).toBe("two");
     // The pick the first took went back, and the second roll (which replaced it) took it in turn.
@@ -178,8 +228,8 @@ describe("promptRoll", () => {
   it("cancels the open prompt before taking the pick, so a pick is used once", async () => {
     setNextRollMode("advantage");
     const { promptRoll, answerRollPrompt } = usePromptedRoll();
-    const first = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "one", offers: [{ id: "a", label: "A" }] });
-    const second = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "two", offers: [{ id: "a", label: "A" }] });
+    const first = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "one", ownRoll: true, offers: [{ id: "a", label: "A" }] });
+    const second = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "two", ownRoll: true, offers: [{ id: "a", label: "A" }] });
     expect(await first).toBeNull();
     expect(nextRollMode.value).toBe("normal");
     queue(0, 0.99);
@@ -193,7 +243,7 @@ describe("promptRoll", () => {
   it("judges the roll by the mode its prompt was shown with when the preference changes meanwhile", async () => {
     setNextRollMode("advantage");
     const { promptRoll, pending, answerRollPrompt } = usePromptedRoll();
-    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x", offers: [{ id: "a", label: "A" }] });
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x", ownRoll: true, offers: [{ id: "a", label: "A" }] });
     expect(pending.value?.physical).toBe(false);
     useDicePrefs().setDiceMode("physical");
     queue(0, 0.99);
@@ -209,7 +259,7 @@ describe("promptRoll", () => {
     setNextRollMode("advantage");
     useDicePrefs().setDiceMode("physical");
     const { promptRoll, answerRollPrompt } = usePromptedRoll();
-    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x" });
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x", ownRoll: true });
     answerRollPrompt({ accepted: [] });
     await expect(promise).rejects.toThrow("without faces");
     expect(nextRollMode.value).toBe("advantage");

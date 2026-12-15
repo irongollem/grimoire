@@ -4,7 +4,7 @@ import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions"
 import { useNotes } from "@/composables/notes/useNotes";
 
 /**
- * The Chronicle's entries (#1226): the campaign's sessions, each with the note linked to it. Both reads are the ones the
+ * The Chronicle's entries (#1226): the campaign's sessions, each with its recap note. Both reads are the ones the
  * Sessions page and the notes use, so this adds no request of its own, and the campaign doorbell refreshes them.
  */
 export function useChronicle() {

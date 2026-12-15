@@ -124,7 +124,7 @@ describe("creating a character saves it classless, then lets the level-up give i
   it("saves the background's equipment with the character, before any class is taken", async () => {
     fake.seed("backgrounds", [{
       id: "00000000-0000-4000-8000-000000000002", name: "Sailor", ruleset: "2024", user_id: "user-1",
-      equipment: "a rope, a lucky charm", skill_proficiencies: [], tool_proficiencies: [], languages: [],
+      equipment: "a rope, a lucky charm", equipment_grants: { a: { items: [{ library_item_id: "rope", quantity: 1 }], coins: [] }, b: null }, skill_proficiencies: [], tool_proficiencies: [], languages: [],
     }]);
     const form = await createdForm();
     form.onBackgroundSelect("00000000-0000-4000-8000-000000000002");
@@ -132,14 +132,14 @@ describe("creating a character saves it classless, then lets the level-up give i
     await form.createCharacter();
     // Catches the grant living only in finish(): a player who left mid-class-step kept a character with no equipment.
     expect(fake.rows("party_members")[0]?.class_choices).toMatchObject({
-      starting_grants: { class_name: null, background_items: ["a rope", "a lucky charm"] },
+      starting_grants: { class_name: null, background_items: [{ library_item_id: "rope", quantity: 1 }] },
     });
   });
 
   it("puts the chosen loadout's coins in the purse, and none when the player declines the background's equipment", async () => {
     fake.seed("backgrounds", [{
       id: "00000000-0000-4000-8000-000000000003", name: "Sailor", ruleset: "2024", user_id: "user-1",
-      equipment: "(A) Rope, Dagger, 20 GP; or (B) 50 GP",
+      equipment_grants: { a: { items: [], coins: ["20 GP"] }, b: { items: [], coins: ["50 GP"] } },
       skill_proficiencies: [], tool_proficiencies: [], languages: [],
     }]);
     const form = await createdForm();
@@ -154,7 +154,7 @@ describe("creating a character saves it classless, then lets the level-up give i
     setActivePinia(createPinia());
     fake.seed("backgrounds", [{
       id: "00000000-0000-4000-8000-000000000003", name: "Sailor", ruleset: "2024", user_id: "user-1",
-      equipment: "(A) Rope, Dagger, 20 GP; or (B) 50 GP",
+      equipment_grants: { a: { items: [], coins: ["20 GP"] }, b: { items: [], coins: ["50 GP"] } },
       skill_proficiencies: [], tool_proficiencies: [], languages: [],
     }]);
     const declined = await createdForm();

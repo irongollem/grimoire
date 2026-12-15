@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { closeSoundboard, combatantWrap, listColumn, openRunner, RUN_PATH, setInitiatives, setupCombat, teardownCombat } from "../setup/combat.ts";
+import { closeSoundboard, combatantWrap, listColumn, handTurnToTop, openRunner, RUN_PATH, setInitiatives, setupCombat, startFromSheet, teardownCombat } from "../setup/combat.ts";
 import type { Episode } from "../types.ts";
 
 /** Turn order the Reel reads well with: the Toffee Maw leads, a hero follows, and the hounds trail. */
@@ -46,20 +46,17 @@ export const combatDm: Episode = {
   teardown: teardownCombat,
   seed: 11,
   async prepare({ offstage }) {
-    // The fight is already under way when the Reel opens: the DM's other browser lobbies it, sets the order and
-    // starts combat, and leaves the runner so the filmed page picks the live fight up from the database.
+    // The fight is already under way when the Reel opens: the DM's other browser starts it, sets the order,
+    // and leaves the runner so the filmed page picks the live fight up from the database.
     const dm = await offstage("dm");
     await openRunner(dm);
-    await dm.page.getByRole("button", { name: "Go Live" }).click();
-    await dm.page.locator(".go-live-btn.live-active").waitFor({ timeout: 20_000 });
-    await dm.page.waitForTimeout(1500);
+    await startFromSheet(dm.page);
     await setInitiatives(dm.page, ORDER);
-    await dm.page.getByRole("button", { name: "Start Combat" }).click();
-    await dm.page.getByText("Round 1").first().waitFor({ timeout: 20_000 });
     await dm.page.waitForTimeout(1500);
     await closeSoundboard(dm.page);
     await dm.page.goto(`${dm.base}/npcs`);
     await dm.page.waitForTimeout(1500);
+    handTurnToTop();
   },
   shots: [
     {

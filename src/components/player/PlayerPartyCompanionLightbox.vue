@@ -84,22 +84,9 @@
     </div>
 
     <!-- Status toggle — owner only -->
-    <div v-if="canDrive" class="flex items-center gap-2">
+    <div v-if="canDrive && companion" class="flex items-center gap-2">
       <span class="text-label-lg font-semibold text-muted-foreground">Status</span>
-      <div class="flex rounded-md border border-border overflow-hidden text-label-lg font-semibold">
-        <AppButton
-          variant="ghost" size="sm" class="flex-1 rounded-none"
-          :active="!!companion?.combat_ready"
-          label="With the party"
-          @click="setCombatReady(true)"
-        />
-        <AppButton
-          variant="ghost" size="sm" class="flex-1 rounded-none"
-          :active="!companion?.combat_ready"
-          label="Elsewhere"
-          @click="setCombatReady(false)"
-        />
-      </div>
+      <CompanionJoinSwitch :companion="companion" />
     </div>
 
     <!-- Conditions -->
@@ -170,6 +157,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityLightbox from "@/components/common/overlays/EntityLightbox.vue";
+import CompanionJoinSwitch from "@/components/player/CompanionJoinSwitch.vue";
 import PlayerNotesWidget from "@/components/player/PlayerNotesWidget.vue";
 import ExhaustionChip from "@/components/common/statblock/ExhaustionChip.vue";
 import { useUpdateCompanion, useDeleteCompanion } from "@/composables/encounters/useCompanions";
@@ -307,15 +295,6 @@ async function setExhaustion(level: number): Promise<boolean> {
   } catch (error) {
     toast.error(toast.fromError(error, "Couldn't change exhaustion."));
     return false;
-  }
-}
-
-async function setCombatReady(ready: boolean) {
-  if (!companion) return;
-  try {
-    await updateCompanion({ id: companion.id, update: { combat_ready: ready } });
-  } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't change combat readiness."));
   }
 }
 

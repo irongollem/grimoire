@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CharacterCaretaker } from "@/types/caretaker.types";
 import type { PlayerSessionLabel } from "@/types/session.types";
 import { awayHeadline, pickWhileAway, summariseAway, summarySentences, type AwayLine } from "./whileAway";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 const NOW = new Date("2026-10-14T12:00:00Z");
 
@@ -13,7 +14,7 @@ function row(over: Partial<CharacterCaretaker>): CharacterCaretaker {
   };
 }
 const session = (over: Partial<PlayerSessionLabel>): PlayerSessionLabel => ({
-  id: "s14", number: 14, title: null, played_on: null, started_at: null, ended_at: null, ...over,
+  id: "s14", number: 14, title: null, played_on: null, started_at: null, ended_at: null, ...NO_PLAN, ...over,
 });
 const line = (over: Partial<AwayLine>): AwayLine => ({
   id: "l", type: "chat", message: "hi", created_at: "2026-10-10T11:00:00Z", metadata: null, ...over,

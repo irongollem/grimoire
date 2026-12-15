@@ -57,7 +57,7 @@ describe("a character saved at Background is whole: its background's equipment i
     }]);
     fake.seed("backgrounds", [{
       id: "00000000-0000-4000-8000-000000000002", name: "Sailor", ruleset: "2024", user_id: "user-1",
-      equipment: "Rope", skill_proficiencies: [], tool_proficiencies: [], languages: [],
+      equipment: "Unrelated flavour text", equipment_grants: { a: { items: [{ library_item_id: "item-rope", quantity: 1 }], coins: [] }, b: null }, skill_proficiencies: [], tool_proficiencies: [], languages: [],
     }]);
     const form = mountForm();
     (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
@@ -84,12 +84,12 @@ describe("the class's equipment is added to the background's, never over it", ()
   it("keeps the background items still waiting for a table when the class bundle is recorded", async () => {
     fake.seed("party_members", [{
       id: "pm-1",
-      class_choices: { starting_grants: { class_name: null, class_choice: null, background_items: ["Rope"] } },
+      class_choices: { starting_grants: { class_name: null, class_choice: null, background_items: [{ library_item_id: "item-rope", quantity: 1 }] } },
     }]);
     await recordStartingGrants("pm-1", { class_name: "Fighter", class_choice: "b", background_items: [] });
     // Catches a plain overwrite: recording the class's bundle at Done wiped the background's items.
     expect(fake.rows("party_members")[0]?.class_choices).toEqual({
-      starting_grants: { class_name: "Fighter", class_choice: "b", background_items: ["Rope"] },
+      starting_grants: { class_name: "Fighter", class_choice: "b", background_items: [{ library_item_id: "item-rope", quantity: 1 }] },
     });
   });
 });

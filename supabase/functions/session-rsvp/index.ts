@@ -106,8 +106,6 @@ Deno.serve(withErrorReporting(async (req: Request) => {
   if (!invite) return page("not_found", request);
 
   const described = invite as RsvpInvite;
-  if (described.status === "cancelled") return page("cancelled", request, described);
-
   if (req.method === "GET" || !request.answer) return page("confirm", request, described);
 
   const { data: result, error: writeErr } = await admin.rpc("record_session_rsvp", {
@@ -121,8 +119,6 @@ Deno.serve(withErrorReporting(async (req: Request) => {
 
   const recorded = result as (RsvpInvite & { recorded?: boolean; reason?: string }) | null;
   if (!recorded) return page("not_found", request);
-  if (recorded.recorded === false) {
-    return page(recorded.reason === "cancelled" ? "cancelled" : "error", request, recorded);
-  }
+  if (recorded.recorded === false) return page("error", request, recorded);
   return page("recorded", request, recorded);
 }));

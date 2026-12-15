@@ -35,9 +35,17 @@
             class="truncate text-heading-xs font-semibold"
             :class="row.type === 'player' ? 'text-foreground' : 'text-muted-foreground'"
           >
-            {{ row.name }}
+            <DashboardName
+              v-if="row.subject"
+              :kind="row.subject.kind"
+              :id="row.subject.id"
+              :name="row.name"
+              class="text-heading-xs font-semibold"
+              :class="row.type === 'player' ? 'text-foreground' : 'text-muted-foreground'"
+            />
+            <template v-else>{{ row.name }}</template>
           </p>
-          <!-- Plain text, not a control — mirrors RunnerCombatantRow's own
+          <!-- Plain text, not a control — mirrors PlayRosterRow's own
                dead-monster marker so a downed monster reads the same way here
                as it does in the runner itself. -->
           <span
@@ -98,6 +106,8 @@
  */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
+import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { deriveInitiativeMiniState, type CombatantHpState } from "@/lib/dashboard/initiativeMini";
@@ -107,7 +117,8 @@ import DashboardWidget from "../DashboardWidget.vue";
 const { firstRunning } = useRunningEncounters();
 
 const { ruleset } = useTableRuleset();
-const miniState = computed(() => deriveInitiativeMiniState(firstRunning.value, ruleset.value));
+const { data: party } = useActiveParty();
+const miniState = computed(() => deriveInitiativeMiniState(firstRunning.value, ruleset.value, party.value));
 
 /** Semantic tones for the HP pill — matches the danger/caution/success ladder
  *  every other tinted badge in the app already uses, rather than a bespoke

@@ -50,8 +50,13 @@ export interface ProvokeRun {
  *   it only when its version is newer. A ring on the party's rows asks the server to ingest them
  *   (`sync_party`), because the server reads the characters' own rows and writes them; the browser never does.
  *   The sync goes between batches, never beside one.
- * - Lifecycle commands (go live, go private, end, abandon) wait for the queue to empty, then go alone.
+ * - Lifecycle commands (start, end, abandon) wait for the queue to empty, then go alone.
  */
+/** How a turn's rolls are delivered: `hideRolls` posts none of them to the log for the players (the results still come back). */
+export interface TurnDelivery {
+  hideRolls?: boolean;
+}
+
 export function useFightCommands(encounterId: Ref<string>, options: { onLost: () => void }) {
   const store = useEncounterRunStore();
   const campaign = useCampaignStore();
@@ -148,10 +153,14 @@ export function useFightCommands(encounterId: Ref<string>, options: { onLost: ()
    * Asks the server to play one creature's turn and shows the fight it answers with, the token moved. It never ends
    * the turn. Throws when it cannot be done: a refusal (the server's sentence is the message) or no connection.
    */
-  async function takeTurn(instanceId: string, playedMemberId?: string): Promise<TurnRun> {
+  async function takeTurn(instanceId: string, playedMemberId?: string, options: TurnDelivery = {}): Promise<TurnRun> {
     // `playedMemberId`: the party member the person plays. Without it the server reports every player who may strike a
     // departing foe; with it, every other party member strikes by the rules (#1021).
-    return foldTurn(await lifecycle(playedMemberId === undefined ? { type: "take_turn", instanceId } : { type: "take_turn", instanceId, playedMemberId }));
+    return foldTurn(await lifecycle({
+      type: "take_turn", instanceId,
+      ...(playedMemberId === undefined ? {} : { playedMemberId }),
+      ...(options.hideRolls === undefined ? {} : { hideRolls: options.hideRolls }),
+    }));
   }
 
   /**
@@ -159,8 +168,8 @@ export function useFightCommands(encounterId: Ref<string>, options: { onLost: ()
    * refuses an answer to an offer it has moved past. The reply is the turn (or its next offer: a second chance in the same
    * turn). Throws like `takeTurn`.
    */
-  async function answerReaction(answer: ReactionAnswer, offerId: string): Promise<TurnRun> {
-    return foldTurn(await lifecycle({ type: "answer_reaction", answer, offerId }));
+  async function answerReaction(answer: ReactionAnswer, offerId: string, options: TurnDelivery = {}): Promise<TurnRun> {
+    return foldTurn(await lifecycle({ type: "answer_reaction", answer, offerId, ...(options.hideRolls === undefined ? {} : { hideRolls: options.hideRolls }) }));
   }
 
   /**

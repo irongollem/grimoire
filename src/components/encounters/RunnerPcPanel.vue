@@ -1,34 +1,13 @@
 <template>
   <div class="detail-scroll">
-    <RunnerPortrait :src="portrait.src" :alt="combatant.name" :focal-point="portrait.focalPoint" />
-    <p class="detail-meta">
-      {{ [speciesName, className].filter(Boolean).join(' · ') }}
-      <span v-if="member.level"> · Level {{ member.level }}</span>
-    </p>
-    <div class="detail-divider" />
-    <div class="detail-stats">
-      <div class="detail-stat"><span>AC</span><strong>{{ acFor(member, combatant.conditions) }}</strong></div>
-      <div class="detail-stat">
-        <span>HP</span>
-        <strong>
-          <span :title="memberHp.tip">{{ memberHp.current }}/{{ memberHp.max }}</span>
-          <span v-if="member.temp_hp > 0" class="text-ink-info">+{{ member.temp_hp }}</span>
-        </strong>
-      </div>
-      <div class="detail-stat" :title="speed.tip"><span>Speed</span><strong>{{ speed.text }}</strong></div>
-      <div class="detail-stat"><span>Prof</span><strong>+{{ profBonus }}</strong></div>
-    </div>
-    <CharacterDefenses :grants="defenseGrants" class="mt-2" />
-    <div class="detail-divider" />
     <AbilityScoreTable
-      :scores="scores"
+      :scores="sheet.scores"
       :saves="playerSaves"
-      :check-bonus="abilityCheckBonus"
+      :check-extras="abilityExtras"
       @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
+      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBase(key as SaveKey)))"
     />
     <!-- Skills -->
-    <div class="detail-divider" />
     <p class="detail-section-label">Skills</p>
     <div class="detail-check-grid">
       <button
@@ -43,9 +22,10 @@
         <em>{{ skillBonus(sk.key) >= 0 ? '+' : '' }}{{ skillBonus(sk.key) }}</em>
       </button>
     </div>
-
+    <CharacterDefenses :grants="defenseGrants" />
+    <!-- The runner is the DM's screen. The preview is judged by the same creature the saves are. -->
+    <DmRulingControl :member="member" :creature="{ conditions: member.conditions, ...extras }" />
     <!-- Feature actions. The campaign DM may write the character (party_members_player_update), so the buttons stay on. -->
-    <div class="detail-divider" />
     <FeatureActionsCard :member="member" :features="features" />
 
     <!-- Attacks (melee + ranged + ammo) -->
@@ -59,6 +39,24 @@
       @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-damage="(desc, name) => emit('roll-damage', desc, name)"
       @damage-rolled="(result) => emit('damage-rolled', result)"
+    />
+
+    <!-- Prepared / Known Spells -->
+    <RunnerPcSpells
+      v-if="preparedOrKnownSpells.length"
+      :member="member"
+      :spells="preparedOrKnownSpells"
+      :caster-type="casterType"
+      :spell-save-dc="spellSaveDc"
+      :spell-attack-bonus="spellAttackBonus"
+      :spellcasting-by-class="spellcastingByClass"
+      :features="features"
+      :sender-name="combatant.name"
+      :silent="chatSilent"
+      @roll-spell="(spell) => emit('roll-spell', spell)"
+      @damage-rolled="(result) => emit('damage-rolled', result)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
+      @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
     />
 
     <!-- Curses -->
@@ -79,36 +77,21 @@
       @enter-wildshape="handleWildshape"
     />
 
+    <p class="detail-meta">
+      <template v-if="speciesName">{{ speciesName }} · </template>Proficiency +{{ profBonus }}
+    </p>
     <template v-if="member.notes">
       <div class="detail-divider" />
       <!-- Notes are rich text; printed as plain text they showed the stored document itself. -->
       <RichTextViewer :content="member.notes" class="detail-notes" />
     </template>
-
-    <!-- Prepared / Known Spells -->
-    <RunnerPcSpells
-      v-if="preparedOrKnownSpells.length"
-      :member="member"
-      :spells="preparedOrKnownSpells"
-      :caster-type="casterType"
-      :spell-save-dc="spellSaveDc"
-      :spell-attack-bonus="spellAttackBonus"
-      :spellcasting-by-class="spellcastingByClass"
-      :features="features"
-      :sender-name="combatant.name"
-      :silent="chatSilent"
-      @roll-spell="(spell) => emit('roll-spell', spell)"
-      @damage-rolled="(result) => emit('damage-rolled', result)"
-      @roll-d20="(ask) => emit('roll-d20', ask)"
-      @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRunnerPcAttacks } from "@/composables/encounters/useRunnerPcAttacks";
-import RunnerPortrait from "@/components/encounters/RunnerPortrait.vue";
+import DmRulingControl from "@/components/party/DmRulingControl.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
@@ -116,8 +99,7 @@ import { creatureDefenses } from "@/rules/fight/creatureDefenses";
 import { defenseBlockOf } from "@/rules/fight/targeting";
 import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { RollResult } from "@/lib/dice/dice";
-import { savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
-import { saveRollMode } from "@/rules/combat/savingThrow";
+import { abilityCheckExtras, savesShown, savingThrowEntries } from "@/rules/characterChecks";
 import RunnerPcAttacks from "@/components/encounters/RunnerPcAttacks.vue";
 import RunnerPcConditions from "@/components/encounters/RunnerPcConditions.vue";
 import RunnerPcWildshape from "@/components/encounters/RunnerPcWildshape.vue";
@@ -131,22 +113,17 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
-import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { sheetInForm } from "@/rules/wildshapeSheet";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
+import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
-import { combatantSpeeds } from "@/rules/fight/combatantSpeeds";
-import { speedLine } from "@/rules/fight/creatureSpeed";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { classLabel } from "@/lib/party/classLabel";
-import { useArmorClass } from "@/composables/party/useArmorClass";
-import { useHpMax } from "@/composables/party/useHpMax";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { wildshapeStateFor } from "@/rules/wildshape";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
-import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { useToast } from "@/composables/useToast";
 import { fetchArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
@@ -165,9 +142,6 @@ const { combatant, member, monsters, chatSilent = false } = defineProps<{
 // One feature graph for the panel: the action card and every rider picker read it.
 const { features, profBonus, abilityMod } = useRunnerPcAttacks(() => member);
 
-const portraitOf = useFormPortraits(() => [combatant.wildshape]);
-const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
-
 const emit = defineEmits<{
   "roll-d20": [ask: RunnerD20Ask];
   "roll-damage": [desc: string, name: string];
@@ -184,24 +158,21 @@ provideCharacterRuleset(() => member);
 const store = useEncounterRunStore();
 const { data: speciesById } = useSpeciesByIds(() => [member.species_id]);
 const speciesName = computed(() => (member.species_id ? (speciesById.value.get(member.species_id)?.name ?? null) : null));
-const { acFor } = useArmorClass();
-// The maximum the rules give, with the conditions the combatant carries in this fight.
-const { hpFor } = useHpMax();
-const memberHp = computed(() => hpFor(member, combatant.conditions));
 const { ruleset } = useRuleset();
 
 const memberId = computed(() => member.id);
 
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
-const className = computed(() => classLabel(characterClasses.value));
-const { jack } = useJackOfAllTrades(() => member);
 // The character's own definitions by id, not an edition-filtered list.
 const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
 // The scores in effect (worn gear and held features over the stored ones): saves, skills, the spell DC and the attack all read these.
 const { scoresOf } = useMemberScores();
 const scores = computed(() => scoresOf(member));
+// The fight's own word on the form, which the sheet's row follows.
+const inFight = computed(() => ({ ...member, wildshape_state: combatant.wildshape ?? null }));
+const memberSkills = useMemberSkills(inFight);
 
 const spellcastingByClass = computed(() => computeSpellcastingByClass(
   { ...scores.value, proficiency_bonus: member.proficiency_bonus },
@@ -217,40 +188,28 @@ const casterType = computed(() => primaryCasting.value ? primaryCasting.value.ca
 
 // ── Proficiency bonus ─────────────────────────────────────────────────────────
 
-
-const ABILITY_KEYS = [
-  { key: "str" as const, label: "STR" },
-  { key: "dex" as const, label: "DEX" },
-  { key: "con" as const, label: "CON" },
-  { key: "int" as const, label: "INT" },
-  { key: "wis" as const, label: "WIS" },
-  { key: "cha" as const, label: "CHA" },
-];
-
-function saveBonus(key: SaveKey): number {
-  const base = abilityMod(scores.value[key]);
-  return member.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
+// The character as it stands (`sheetInForm`): in a Wild Shape form, the form's scores with the character's proficiencies and the
+// beast's. The checks, saves and skills here read it; the weapon attacks and spells above read the character's own scores.
+const grants = useMemberGrants(() => member);
+const { wornGearFor, isReady: gearReady } = useWornGear();
+const { burdenOfGranted } = useCarryBurden();
+const sheet = computed(() =>
+  sheetInForm(inFight.value, monsters.find((m) => m.id === combatant.wildshape?.monster_id)?.stat_block, {
+    worn: wornGearFor(member.id),
+    features: engineFeaturesOf(grants.granted.value ?? []),
+  }),
+);
+// The sheet's own entry, which a roll is handed: the engine adds the rest once.
+function saveBase(key: SaveKey): number {
+  return savingThrowEntries(sheet.value.member, sheet.value.scores)?.[key]?.bonus ?? 0;
 }
 
 // What the rules know of the character besides its conditions, as the runner's rolls get it (`memberD20Extras`): the gear's
 // effects are in it once, so the save shown here (entry + the engine's flat bonus) is the one `useRunnerRolls` rolls.
-const grants = useMemberGrants(() => member);
-const { wornGearFor, isReady: gearReady } = useWornGear();
-const { burdenOfGranted } = useCarryBurden();
-const extras = computed(() => memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenOfGranted(member, grants.granted.value) }));
-const playerSaves = computed<Record<string, SaveEntry>>(() => {
-  const creature = { conditions: member.conditions, ...extras.value };
-  return Object.fromEntries(
-    ABILITY_KEYS.map((s) => {
-      const entry = { bonus: saveBonus(s.key as SaveKey), proficient: member.saving_throw_proficiencies.includes(s.key as SaveKey) };
-      return [s.key, { ...entry, bonus: savingThrowShown(entry, saveRollMode({ creature, ability: s.key, ruleset: ruleset.value })) }];
-    }),
-  );
-});
-
-// How fast the character is on the board: the sheet's walk (or the form's speeds while shaped), then its features, gear and the
-// conditions it carries in this fight (`combatantSpeeds`).
-const speed = computed(() => speedLine(combatantSpeeds(combatant, { monsters, npcs: [], members: [member] }, { extras: extras.value, ruleset: ruleset.value })));
+const extras = computed(() => memberD20Extras(member, grants.granted.value, sheet.value.form, { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenOfGranted(member, grants.granted.value) }));
+const creature = computed(() => ({ conditions: member.conditions, ...extras.value }));
+const playerSaves = computed(() => savesShown(sheet.value.member, sheet.value.scores, ruleset.value, creature.value));
+const abilityExtras = computed(() => abilityCheckExtras(ruleset.value, creature.value));
 
 // What the character resists and is immune to, as a damage roll asks it (`creatureDefenses`): its features, gear and conditions, and the
 // Wild Shape form's own while shaped. The same creature the saves above are judged by.
@@ -264,24 +223,19 @@ const defenseGrants = computed(() =>
 );
 
 function skillProf(key: string) {
-  return member.skill_proficiencies?.[key as keyof typeof member.skill_proficiencies] ?? "none";
+  return sheet.value.member.skill_proficiencies?.[key as keyof SkillProficiencies] ?? "none";
 }
 
 const skillSource = computed(() => ({
-  ...scores.value,
+  ...sheet.value.scores,
   proficiency_bonus: profBonus.value,
-  skill_proficiencies: member.skill_proficiencies,
+  skill_proficiencies: sheet.value.member.skill_proficiencies,
+  form_floors: sheet.value.member.form_floors,
 }));
 
 function skillBonus(key: keyof SkillProficiencies): number {
-  return skillCheckBonus(skillSource.value, key, jack.value);
+  return memberSkills.bonus(key);
 }
-
-// Jack of All Trades on a plain check, shown on the ability table's buttons.
-const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", scores.value);
-  return amount === 0 ? null : { amount, source: "Jack of All Trades" };
-});
 
 // The roll waits for the character's grants (Jack of All Trades among them) in `useRunnerRolls`, and the engine adds them there:
 // the ask carries the sheet's own number, so Jack of All Trades is counted once.
@@ -341,9 +295,8 @@ async function handleWildshape(monster: Monster) {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
+  @apply min-w-0 max-w-full overflow-x-hidden p-3 flex flex-col gap-2;
 }
-
 
 .detail-meta {
   @apply text-caption text-muted-foreground italic capitalize;
@@ -351,22 +304,6 @@ async function handleWildshape(monster: Monster) {
 
 .detail-divider {
   @apply border-t border-border/60 my-1;
-}
-
-.detail-stats {
-  @apply grid grid-cols-2 gap-1;
-}
-
-.detail-stat {
-  @apply flex flex-col bg-muted/40 rounded px-2 py-1;
-}
-
-.detail-stat span {
-  @apply text-eyebrow text-muted-foreground;
-}
-
-.detail-stat strong {
-  @apply text-heading-sm font-bold text-foreground;
 }
 
 .detail-check-grid {

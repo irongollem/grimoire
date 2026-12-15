@@ -12,6 +12,7 @@ import {
   type RevealRow,
 } from "@/lib/sessions/learned";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 const party = [
   { id: "m1", name: "Wren" },
@@ -29,7 +30,7 @@ function reveal(over: Partial<RevealRow>): RevealRow {
     revealedAt: "2026-10-01T19:00:00Z",
     approximate: false,
     sessionId: null,
-    ...over,
+    ...NO_PLAN, ...over,
   };
 }
 
@@ -47,6 +48,7 @@ function session(over: Partial<CampaignSession>): CampaignSession {
     ended_at: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
+    ...NO_PLAN,
     ...over,
   };
 }

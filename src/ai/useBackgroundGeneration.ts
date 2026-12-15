@@ -1,6 +1,8 @@
+import { until } from "@vueuse/core";
 import { generateEntityText } from "./entityTextGeneration";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useAllFeats } from "@/composables/rules/useFeatures";
+import { useLibraryItemIndex } from "@/composables/items/useItemIndex";
 import {
   createAiGenerationState,
   startAiQuotes,
@@ -23,6 +25,9 @@ registerAiGenerator({
 
 // ────────────────────────────────────────────────────────────────────────────
 
+/** How long the gear catalogue may take to arrive before the generation is failed rather than saved without gear. */
+const ITEMS_WAIT_MS = 15_000;
+
 export interface BackgroundGenerationOptions {
   /** A skill label the background should lean on, e.g. "Insight". */
   skill_focus?: string;
@@ -31,6 +36,13 @@ export interface BackgroundGenerationOptions {
 export function useBackgroundGeneration() {
   const { ruleset } = useTableRuleset();
   const featsQuery = useAllFeats();
+  const itemsQuery = useLibraryItemIndex();
+
+  // Resolving against a catalogue that has not arrived would read every gear name as missing and save no grant.
+  async function waitForLibraryItems() {
+    await until(() => itemsQuery.data.value !== undefined).toBe(true, { timeout: ITEMS_WAIT_MS, throwOnTimeout: true });
+    return itemsQuery.data.value ?? [];
+  }
 
   /** Returns a background row ready to insert (edition-shaped), or null on failure. */
   async function generate(
@@ -63,9 +75,12 @@ export function useBackgroundGeneration() {
         constraints,
       });
 
-      // The origin feat is resolved to its feat row here, so the feats must be in hand first.
-      const feats = featsQuery.data.value ?? (await featsQuery.refetch()).data ?? [];
-      return backgroundInsertFromAi(result, { ruleset: ruleset.value, feats });
+      // The origin feat and the starting gear are resolved to rows here, so both must be in hand first.
+      const [feats, items] = await Promise.all([
+        featsQuery.data.value ?? featsQuery.refetch().then((r) => r.data ?? []),
+        itemsQuery.data.value ?? waitForLibraryItems(),
+      ]);
+      return backgroundInsertFromAi(result, { ruleset: ruleset.value, feats, items });
     } catch (e) {
       _state.error.value = e instanceof Error ? e.message : "Generation failed";
       return null;

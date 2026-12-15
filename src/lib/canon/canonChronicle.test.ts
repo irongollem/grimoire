@@ -5,10 +5,11 @@ import type { CalendarEvent } from "@/types/calendar.types";
 import type { CanonForceStep, CanonForceTick } from "@/types/canon.types";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 const session = (id: string, over: Partial<CampaignSession> = {}): CampaignSession => ({
   id, campaign_id: "c1", user_id: "u", number: null, title: null, played_on: "2026-11-01", started_at: null, ended_at: null,
-  created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", ...over,
+  created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", ...NO_PLAN, ...over,
 });
 const note = (id: string, over: Partial<Note> = {}): Note => ({
   id, user_id: "u", campaign_id: "c1", title: `Note ${id}`, content: null, tags: [], session_id: null, is_pinned: false, audience: "nobody", audience_members: [],
@@ -30,25 +31,19 @@ const calEvent = (id: string, over: Partial<CalendarEvent> = {}): CalendarEvent 
 } as CalendarEvent);
 
 describe("chronicleItems", () => {
-  // Bug caught: a note with no session listed as a chronicle entry (it is a DM's own note, kept off the Chronicle).
-  it("lists a session's note, and never a note that is not linked to a session", () => {
-    const items = chronicleItems([session("s1")], [note("n1", { session_id: "s1" }), note("loose")]);
+  // Bug caught (#1437): another note written during the session shown as its chronicle entry.
+  it("takes the session's recap, never another note of that evening", () => {
+    const items = chronicleItems(
+      [session("s1", { recap_note_id: "n1" })],
+      [note("n1", { session_id: "s1", updated_at: "2026-11-01T10:00:00Z" }), note("later", { session_id: "s1", updated_at: "2026-11-05T10:00:00Z" })],
+    );
     expect(items.map((i) => [i.session.id, i.note?.id])).toEqual([["s1", "n1"]]);
   });
 
-  // Bug caught: a session with no note dropped, so the DM had nowhere to start its chronicle.
-  it("keeps a session with no note as an entry still to write", () => {
-    const items = chronicleItems([session("s1")], []);
+  // Bug caught: a session with no recap dropped, so the DM had nowhere to start its chronicle.
+  it("keeps a session with no recap as an entry still to write", () => {
+    const items = chronicleItems([session("s1")], [note("loose", { session_id: "s1" })]);
     expect(items[0]!.note).toBeNull();
-  });
-
-  // Bug caught: the older of two linked notes shown, hiding what the DM wrote last.
-  it("takes the newest note when two are linked to one session", () => {
-    const items = chronicleItems([session("s1")], [
-      note("old", { session_id: "s1", updated_at: "2026-11-01T10:00:00Z" }),
-      note("new", { session_id: "s1", updated_at: "2026-11-05T10:00:00Z" }),
-    ]);
-    expect(items[0]!.note?.id).toBe("new");
   });
 
   // Bug caught: ordering by session number, which is only a label; the log's own order is when it was played.
@@ -63,7 +58,7 @@ describe("almanac", () => {
 
   // Bug caught: lore, ticks and sessions sorted by kind instead of by the world's calendar.
   it("mixes lore, ticks and sessions in world-date order", () => {
-    const items = chronicleItems([session("s1", { number: 14 })], [note("n1", { session_id: "s1", title: "The Toll", session_start_year: 512, session_start_month: 3 })]);
+    const items = chronicleItems([session("s1", { number: 14, recap_note_id: "n1" })], [note("n1", { session_id: "s1", title: "The Toll", session_start_year: 512, session_start_month: 3 })]);
     const events = almanac({
       lore: [canonEntry({ id: "l1", part: "lore", title: "The roads are first spun", world_year: 460 })],
       forces,
@@ -80,7 +75,7 @@ describe("almanac", () => {
   // Bug caught: undated sessions sorting first (year 0), or vanishing from the almanac.
   it("puts sessions with no world date last and keeps them", () => {
     const items = chronicleItems(
-      [session("early", { played_on: "2026-10-01" }), session("late", { played_on: "2026-11-01" }), session("dated", { played_on: "2026-09-01" })],
+      [session("early", { played_on: "2026-10-01" }), session("late", { played_on: "2026-11-01" }), session("dated", { played_on: "2026-09-01", recap_note_id: "n" })],
       [note("n", { session_id: "dated", session_start_year: 3 })],
     );
     const events = almanac({ lore: [canonEntry({ id: "l", part: "lore", title: "L", world_year: 900 })], forces, ticks: [], items });
@@ -102,7 +97,7 @@ describe("almanac", () => {
 describe("almanac with the Calendar's events", () => {
   const forces = [canonEntry({ id: "f1", part: "force", title: "The Ferrymen" })];
   const lore = [canonEntry({ id: "l1", part: "lore", title: "The roads are first spun", world_year: 460 })];
-  const items = chronicleItems([session("s1")], [note("n1", { session_id: "s1", title: "The Toll", session_start_year: 512 })]);
+  const items = chronicleItems([session("s1", { recap_note_id: "n1" })], [note("n1", { session_id: "s1", title: "The Toll", session_start_year: 512 })]);
 
   // Bug caught: a world event logged on the Calendar ("The harbour burns") missing from the almanac, or sorted by kind.
   it("puts a Calendar world event in date order between lore and a session, worded by its type", () => {

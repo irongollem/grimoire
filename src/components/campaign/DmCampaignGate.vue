@@ -48,9 +48,12 @@
  * game and clicked "DM" landed on a dashboard of empty widgets (#845, which
  * answered it with a notice on the dashboard alone) and could still walk into
  * the Atlas and try to build there, where nothing it made had a campaign to
- * belong to. So this stands in for the page itself, on every DM route, and
- * opens the new-campaign flow straight away: the two ways forward are to make
- * a campaign or to switch lens, and both are one click.
+ * belong to. So this stands in for the page itself, on every DM route: the two
+ * ways forward are to make a campaign or to switch lens, and both are one click.
+ *
+ * It opens nothing on its own (#1437 y1). It used to spawn New Campaign the
+ * moment it appeared, which put the dialog over "Switch to Player" for exactly
+ * the account that needed that button: a player who had landed in DM mode.
  *
  * Account-scoped routes (`meta.accountScoped` — billing, the account page) and
  * admin routes pass through, because they hold no campaign and the one thing a
@@ -61,7 +64,7 @@
  * and gating a real DM behind "start your campaign" for the length of a fetch
  * would be worse than the bug this fixes.
  */
-import { computed, defineAsyncComponent, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconAdd, IconDM, IconUserRound } from "@/lib/icons";
@@ -116,20 +119,6 @@ function startCreate() {
   if (!canCreate.value) { showPaywall.value = true; return; }
   showModal.value = true;
 }
-
-// Spawn the flow the moment the gate appears, rather than making the DM find
-// the button first. Once only: closing the modal is an answer, and reopening
-// it on them would be nagging — the button stays for when they change their mind.
-let offered = false;
-watch(
-  blocking,
-  (isBlocking) => {
-    if (!isBlocking || offered) return;
-    offered = true;
-    startCreate();
-  },
-  { immediate: true },
-);
 
 async function onCreated(campaign: Campaign) {
   campaignStore.switchToCampaign(campaign);

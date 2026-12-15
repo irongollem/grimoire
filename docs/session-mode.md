@@ -43,18 +43,11 @@ RLS gates on `private.is_campaign_dm()`, matching `quest_runtime_state`'s own
 choice: a session is a DM concept. Telling players the table is live is a
 separate, deliberate projection (see below) — not a widening of this policy.
 
-## The boundary already exists on one side
+## What ending a session closes
 
-Issue #755 shipped `end_campaign_quest_session`, which pauses every running chain
-at its current beat and logs each pause with reason `'Session ended'` and
-provenance `'campaign-session-end'`. Its client wrapper was documented as
-*"Closing the table for the night"* and never had a caller.
-
-That was not an oversight — it was a correct implementation of a boundary the
-app did not have. `end_campaign_session` is that caller, and it calls the RPC
-directly rather than through the wrapper, so the cascade is atomic with the
-session ending. The wrapper is gone; only its cache invalidation survives, as
-`QUEST_RUNTIME_QUERY_KEYS`.
+`end_campaign_session` closes the session row and nothing else. It first also
+paused every running quest chain, through `end_campaign_quest_session` (#755);
+that RPC and the paused thread status have since been dropped.
 
 ## The nesting
 
@@ -81,27 +74,27 @@ Only the consumer changes.
 ## Lifecycle
 
 **Start** is either explicit — the **Start session** control — or implicit:
-`goLive()` on an encounter upserts a session first if none is running. A DM who
-hits **Run** is unambiguously at the table, and asking them to have started a
-session separately is the bookkeeping that makes people resent modal apps. The
-runner's control says so rather than doing it silently.
+**Start fight** with no session running starts one first (the scheduled one, if
+there is one). A DM who starts a fight is unambiguously at the table, and asking
+them to have started a session separately is the bookkeeping that makes people
+resent modal apps. The Start fight sheet says so before it happens, and offers a
+test run that starts none.
 
-**Run.** `encounter_state.session_id` is stamped at `goLive()`, so which
+**Run.** `encounter_state.session_id` is stamped when combat starts, so which
 encounters ran in which session is answerable afterwards — a recap for one
 column.
 
 **End** is explicit only. Ending combat does *not* end the session: combat is
 the innermost thing and the table is still sitting there. Ending the session
-ends what it contains, in one RPC — force-end any running encounter, and call
-`end_campaign_quest_session` to pause every open chain at its beat. The quest
-half already exists; the encounter half also closes an existing bug, since
-`encounter_state.is_running` can stay `true` forever when a DM closes the tab
-mid-combat and nothing clears it today.
+closes the session row and nothing else. A fight in progress keeps its place and
+quest threads keep their cursor, so the next session picks them up. Players see a
+fight only while a session is open, so ending the session hides it from them and
+continuing shows it again.
 
 **Stale.** `started_at` gives an elapsed clock, which makes a three-day-old
 session self-evidently wrong. Past a threshold the app asks on load rather than
-quietly broadcasting. The prompt runs the same cascade, so one reaper covers the
-closed-tab case across all three tables.
+quietly broadcasting. The prompt ends the session the same way, so a tab closed
+mid-combat does not leave players in a fight.
 
 ## What the session changes
 
@@ -139,16 +132,16 @@ pulse, elapsed time, and **End session**.
 
 ## Telling the table
 
-`sendCampaignAnnouncement` exists and `SchedulingTab` already posts 📅 messages
+`sendCampaignAnnouncement` exists and `SessionScheduleDialog` already posts 📅 messages
 to campaign chat. A session-start announcement lands where the consequence
 lands, which makes it the strongest available confirmation that broadcasting is
 on — and it closes the loop with the dates players confirm in
-`session_proposals`.
+planned sessions (`campaign_sessions` rows with a `scheduled_on`, #1437).
 
 Two ways, and they answer different questions.
 
 `sendCampaignAnnouncement` posts **"⚔️ The session begins."** on start — from
-the chrome control or from `goLive()`, since both begin a session. It lands
+the chrome control or from **Start fight** with no session running, since both begin a session. It lands
 where the consequence lands: every NPC revealed from then on posts into the
 same chat, so the message explaining the evening sits directly above them. It
 is also the strongest confirmation the DM gets that broadcasting is on, because

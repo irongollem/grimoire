@@ -12,7 +12,7 @@
 
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <span
-          v-if="thisIsLive"
+          v-if="thisIsUnderway"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-tone-success/15 border border-tone-success/30 text-label-lg font-semibold text-ink-success animate-pulse"
         >● In Progress</span>
 
@@ -49,8 +49,8 @@
           @click="router.push({ query: { ...route.query, edit: 'true' } })"
         />
 
-        <!-- Live controls -->
-        <template v-if="thisIsLive">
+        <!-- A fight under way -->
+        <template v-if="thisIsUnderway">
           <AppButton
             size="md"
             variant="outline"
@@ -70,17 +70,15 @@
             size="md"
             :icon="IconPlay"
             label="Resume"
-            @click="handleRunEncounter"
+            @click="openRunner"
           />
         </template>
 
-        <AppButton
-          v-else
-          variant="primary"
+        <StartFightButton
+          v-else-if="!encounter.is_finished"
+          :encounter-id="encounter.id"
+          :encounter-name="encounter.name"
           size="md"
-          :icon="IconPlay"
-          label="Run Encounter"
-          @click="handleRunEncounter"
         />
       </div>
     </div>
@@ -242,6 +240,7 @@ import { useRoute, useRouter, RouterLink } from "vue-router";
 import { IconCheckDouble, IconChevronLeft, IconClose, IconEdit, IconLocation, IconMonster, IconPackage, IconPlay, IconReset, IconScrollText, IconStop, IconTrap, IconUserRound } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import { abandonFight } from "@/composables/encounters/abandonFight";
+import { failureLine } from "@/lib/encounters/fightWire";
 import { useToast } from "@/composables/useToast";
 import {
   useUpdateEncounter,
@@ -269,19 +268,20 @@ import type { Encounter } from "@/types/encounter.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import EncounterDifficulty from "@/components/encounters/EncounterDifficulty.vue";
+import StartFightButton from "@/components/encounters/StartFightButton.vue";
 
 const props = defineProps<{ encounter: Encounter }>();
 const route  = useRoute();
 const router = useRouter();
 const { confirm } = useConfirm();
 
-// ── Live state ─────────────────────────────────────────────────────────────
+// ── Fight state ─────────────────────────────────────────────────────────────
 const updateEncounter = useUpdateEncounter();
 const deleteEncounter = useDeleteEncounter();
-const { isEncounterRunning } = useRunningEncounters();
+const { isEncounterUnderway } = useRunningEncounters();
 const toast = useToast();
 
-const thisIsLive   = computed(() => isEncounterRunning(props.encounter.id));
+const thisIsUnderway = computed(() => isEncounterUnderway(props.encounter.id));
 
 // ── Linked data ────────────────────────────────────────────────────────────
 const { data: linkedQuests } = useQuestsForEncounter(props.encounter.id);
@@ -452,9 +452,7 @@ async function handleDelete() {
   }
 }
 
-// Running another encounter needs nothing of its own: the campaign shows one fight to its players, and Go Live in
-// the new one stops the other (the server does it), so the old one is not touched from here.
-function handleRunEncounter() {
+function openRunner() {
   router.push(`/encounters/${props.encounter.id}/run`);
 }
 
@@ -463,7 +461,7 @@ async function handleStop() {
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't stop the encounter."));
+    toast.error(failureLine("Couldn't stop the encounter.", error));
   }
 }
 
@@ -472,9 +470,9 @@ async function handleRestart() {
   try {
     await abandonFight(props.encounter.id);
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't restart the encounter."));
+    toast.error(failureLine("Couldn't restart the encounter.", error));
     return;
   }
-  router.push(`/encounters/${props.encounter.id}/run`);
+  openRunner();
 }
 </script>

@@ -39,7 +39,7 @@ import AudienceValueRevealControl from "@/components/common/reveal/AudienceValue
 import { useUpdateNote } from "@/composables/notes/useNotes";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
 import { IconDrag, IconNavNotes, IconPin } from "@/lib/icons";
-import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
+import { sessionTag } from "@/lib/sessions/sessionLabel";
 import { timeAgo, extractTiptapText } from "@/lib/utils";
 import type { Note } from "@/types/notes.types";
 
@@ -55,7 +55,7 @@ const { mutate: updateNote } = useUpdateNote();
 
 const subtitle = computed(() =>
   session.value
-    ? `${sessionShortLabel(session.value)}, ${timeAgo(note.updated_at)}`
+    ? `${sessionTag(session.value)}, ${timeAgo(note.updated_at)}`
     : timeAgo(note.updated_at),
 );
 const preview = computed(() => extractTiptapText(note.content));

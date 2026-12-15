@@ -1,22 +1,5 @@
 <template>
   <div class="detail-scroll">
-    <RunnerPortrait
-      :src="portrait.src"
-      :alt="portrait.alt"
-      :focal-point="portrait.focalPoint"
-    />
-    <p class="detail-meta">
-      {{ monster.size }} {{ monster.monster_type
-      }}<span v-if="monster.alignment"> · {{ monster.alignment }}</span>
-    </p>
-    <div class="detail-divider" />
-    <div class="detail-stats">
-      <div class="detail-stat"><span>AC</span><strong>{{ monster.stat_block?.armor_class }}</strong></div>
-      <div class="detail-stat"><span>HP</span><strong>{{ monster.stat_block?.hit_points }}</strong></div>
-      <div class="detail-stat"><span>Speed</span><strong>{{ monster.stat_block?.speed }}</strong></div>
-      <div class="detail-stat"><span>CR</span><strong>{{ monster.stat_block?.challenge_rating }}</strong></div>
-    </div>
-    <div class="detail-divider" />
     <AbilityScoreTable
       :scores="monsterScores"
       :saves="monsterSaves"
@@ -25,7 +8,6 @@
     />
     <!-- Monster skills -->
     <template v-if="skillEntries.length">
-      <div class="detail-divider" />
       <p class="detail-section-label">Skills</p>
       <div class="detail-check-grid">
         <button
@@ -40,11 +22,6 @@
         </button>
       </div>
     </template>
-    <template v-if="monster.stat_block?.senses">
-      <div class="detail-divider" />
-      <p class="detail-line"><span>Senses</span>{{ monster.stat_block.senses }}</p>
-    </template>
-    <p v-if="monster.stat_block?.languages" class="detail-line"><span>Languages</span>{{ monster.stat_block.languages }}</p>
     <template v-if="monster.stat_block">
       <p v-if="monster.stat_block.defenses.resistances.length" class="detail-line"><span>Resistances</span>{{ formatDefenseList(monster.stat_block.defenses.resistances) }}</p>
       <p v-if="monster.stat_block.defenses.vulnerabilities.length" class="detail-line"><span>Vulnerabilities</span>{{ formatDefenseList(monster.stat_block.defenses.vulnerabilities) }}</p>
@@ -66,12 +43,15 @@
         @spend="emit('spend-legendary', $event)"
       />
     </template>
+    <!-- Senses, languages and alignment close the block, as in a printed stat block. -->
+    <p v-if="monster.alignment" class="detail-line"><span>Alignment</span>{{ monster.alignment }}</p>
+    <p v-if="monster.stat_block?.senses" class="detail-line"><span>Senses</span>{{ monster.stat_block.senses }}</p>
+    <p v-if="monster.stat_block?.languages" class="detail-line"><span>Languages</span>{{ monster.stat_block.languages }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import RunnerPortrait from "@/components/encounters/RunnerPortrait.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import type { SaveEntry } from "@/rules/characterChecks";
 import SpellcastingList from "@/components/common/statblock/SpellcastingList.vue";
@@ -83,15 +63,11 @@ import RunnerLegendaryActions from "@/components/encounters/RunnerLegendaryActio
 import type { Monster } from "@/types/monster.types";
 import { abilityCheckAsk, abilitySaveAsk, statBlockSkillAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import type { RunCombatant } from "@/types/encounter.types";
-import { useFormPortraits } from "@/composables/party/useFormPortraits";
 
 const { combatant, monster } = defineProps<{
   combatant: RunCombatant;
   monster: Monster;
 }>();
-
-const portraitOf = useFormPortraits(() => [combatant.wildshape]);
-const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
 
 const emit = defineEmits<{
   "roll-d20": [ask: RunnerD20Ask];
@@ -148,12 +124,12 @@ const actionSections = computed(() => {
   const sb = monster.stat_block;
   if (!sb) return [];
   return [
-    { label: "Special Abilities", list: "special_abilities" as const, entries: sb.special_abilities },
     { label: "Actions", list: "actions" as const, entries: sb.actions },
     { label: "Bonus Actions", list: "bonus_actions" as const, entries: sb.bonus_actions },
     { label: "Reactions", list: "reactions" as const, entries: sb.reactions },
     { label: "Legendary Actions", list: "legendary_actions" as const, entries: sb.legendary_actions },
     { label: "Lair Actions", list: "lair_actions" as const, entries: sb.lair_actions },
+    { label: "Special Abilities", list: "special_abilities" as const, entries: sb.special_abilities },
   ];
 });
 </script>
@@ -162,32 +138,11 @@ const actionSections = computed(() => {
 @reference "@/assets/main.css";
 
 .detail-scroll {
-  @apply flex-1 overflow-y-auto p-3 flex flex-col gap-2;
-}
-
-
-.detail-meta {
-  @apply text-caption text-muted-foreground italic capitalize;
+  @apply p-3 flex flex-col gap-2;
 }
 
 .detail-divider {
   @apply border-t border-border/60 my-1;
-}
-
-.detail-stats {
-  @apply grid grid-cols-2 gap-1;
-}
-
-.detail-stat {
-  @apply flex flex-col bg-muted/40 rounded px-2 py-1;
-}
-
-.detail-stat span {
-  @apply text-eyebrow text-muted-foreground;
-}
-
-.detail-stat strong {
-  @apply text-heading-sm font-bold text-foreground;
 }
 
 .detail-check-grid {

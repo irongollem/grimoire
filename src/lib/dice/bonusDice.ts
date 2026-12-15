@@ -7,10 +7,11 @@ import type { DieResult, DieSize } from "./dice.ts";
  * so a bonus d20 is never mistaken for the roll's own d20, and so a system's
  * option rules (5e: a lone d20 takes advantage) look at the pool alone.
  */
-export interface BonusDie {
+/** A type alias, not an interface, so a `Thrown` carrying it stays assignable to the stored `Json` of a chat message. */
+export type BonusDie = {
   sides: DieSize;
   sign: 1 | -1;
-}
+};
 
 /** A whole word of letters only: a label ("fire") is never dice notation, as in `parseExpression`. */
 const LABEL_WORD = /\b[a-z]+\b/gi;

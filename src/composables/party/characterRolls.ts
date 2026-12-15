@@ -1,4 +1,5 @@
 import type { PromptedRollArgs } from "@/composables/dice/usePromptedRoll";
+import { savingThrowEntries, type SaveEntry } from "@/rules/characterChecks";
 import { checkAnswer, jackOfAllTrades, type CheckAnswer } from "@/rules/skillCheck";
 import { activeToggles } from "@/rules/features/characterFeatures";
 import { attackRollMode } from "@/rules/combat/attackRoll";
@@ -17,12 +18,12 @@ import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import type { AbilityScores } from "@/types/multiclass.types";
 import type { FightEffectOnCombatant } from "@/types/encounter.types";
 import type { D20Gear } from "@/composables/party/d20Gear";
-import type { PartyMember, SkillKey } from "@/types/party.types";
+import type { PartyMember, SkillKey, SkillProfLevel } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 
 /** What a d20 roll hands to `promptRoll`, besides its counts, label and the rest: everything the answer decided, undecided. */
-export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "reasons" | "offers" | "bonusDice" | "floor">;
+export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "oneShots" | "reasons" | "modeReasons" | "ownRoll" | "offers" | "bonusDice" | "floor">;
 
 /**
  * Every d20 a character rolls, answered by the one rule engine (#911 wave 4). Built once per character by
@@ -42,6 +43,10 @@ export interface CharacterRolls {
    * character adds its proficiency bonus, so Jack of All Trades is left out when it does. The caller scores its own base.
    */
   toolCheck(ability: AbilityKey | undefined, proficient: boolean): D20Answer;
+  /** The save before any effect: ability modifier and proficiency, a Wild Shape form's in them. What a roll is handed. */
+  saveEntry(ability: SaveAbility): SaveEntry | undefined;
+  /** How proficient the character is in a skill, a Wild Shape form's proficiencies included. */
+  skillLevel(skill: SkillKey): SkillProfLevel;
   /** A saving throw. `against` is stated only when known: unstated, an effect that waits on it is offered. */
   save(ability: SaveAbility, opts?: { against?: readonly string[]; kind?: "save" | "concentration" | "death_save" }): D20Answer;
   /**
@@ -102,6 +107,8 @@ export interface CharacterRollsSource {
    * fight is on, and an attack is as it always was.
    */
   flanking?: () => "unknown" | undefined;
+  /** Whether the fight this character still owes an initiative roll has marked it surprised (2024: disadvantage on that roll). */
+  surprised?: () => boolean;
   settled: () => Promise<void>;
 }
 
@@ -120,7 +127,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         toggles: member ? [...activeToggles(member.class_choices)] : [],
         abilityScores: src.scores(),
         ...(src.gear === undefined ? {} : src.gear()),
-        ...ruleExtrasOf(member?.rule_effects),
+        ...ruleExtrasOf(member?.rule_effects, { nextRoll: true }),
       },
       fromFight(),
     );
@@ -130,11 +137,13 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
   return {
     creature,
     scores: () => src.scores(),
+    saveEntry: (ability) => savingThrowEntries(src.member(), src.scores())?.[ability],
+    skillLevel: (skill) => src.member()?.skill_proficiencies?.[skill] ?? "none",
     check(ability, skill) {
       const member = src.member();
       // A character that is not loaded has nothing to score a check by: a flat sheet, which no roll is made from.
       const source = member ?? { ...src.scores(), proficiency_bonus: 0 };
-      const own = ruleExtrasOf(member?.rule_effects);
+      const own = ruleExtrasOf(member?.rule_effects, { nextRoll: true });
       const held = withFightEffects({ conditions: member ? member.conditions : [], ...own }, fromFight());
       return checkAnswer({
         source,
@@ -189,7 +198,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, fromFight()), src.ruleset());
+      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects, { nextRoll: true }), ...(src.surprised?.() ? { surprised: true } : {}) }, fromFight()), src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {
@@ -197,7 +206,10 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       return {
         modifier: base + answer.bonus,
         ...prompt,
+        // The character's own roll: it takes the player's pick (the runner, rolling the same engine answer for the DM, does not).
+        ownRoll: true,
         modes: override === null ? prompt.modes : [...prompt.modes, override],
+        modeReasons: override === null ? prompt.modeReasons : [...prompt.modeReasons, pickLine(override)],
       };
     },
   };
@@ -243,7 +255,15 @@ export function weaponAttackFacts(ranged: boolean): AttackFacts {
   return { delivery: ranged ? "ranged" : "melee", with: "weapon", weapon: ranged ? "ranged" : "melee" };
 }
 
-/** A spell attack's arguments for a caster the party list does not hold: no conditions or features to judge, so only Innate Sorcery and the player's pick are modes. */
-export function spellAttackArgsWithoutCaster(bonus: number, override: RollMode | null, innateAdvantage: boolean): Pick<RollArgs, "modifier" | "modes"> {
-  return { modifier: bonus, modes: [...(innateAdvantage ? (["advantage"] as const) : []), ...(override === null ? [] : [override])] };
+/** The line a roll option the player picked by hand gives the card. */
+const pickLine = (mode: RollMode): string => `${mode === "advantage" ? "Advantage" : "Disadvantage"}: the player's choice`;
+
+/** A spell attack's arguments for a caster the party list does not hold: no conditions or features to judge, so only Innate Sorcery and the player's pick are modes. It is still a character's own roll, so it takes the pick. */
+export function spellAttackArgsWithoutCaster(bonus: number, override: RollMode | null, innateAdvantage: boolean): Pick<RollArgs, "modifier" | "modes" | "modeReasons" | "ownRoll"> {
+  return {
+    modifier: bonus,
+    modes: [...(innateAdvantage ? (["advantage"] as const) : []), ...(override === null ? [] : [override])],
+    modeReasons: [...(innateAdvantage ? ["Advantage: Innate Sorcery"] : []), ...(override === null ? [] : [pickLine(override)])],
+    ownRoll: true,
+  };
 }

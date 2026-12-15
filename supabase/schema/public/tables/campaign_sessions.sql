@@ -15,8 +15,22 @@ CREATE TABLE public.campaign_sessions (
     ended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    scheduled_on date,
+    scheduled_time time without time zone,
+    duration_minutes integer,
+    schedule_status text,
+    replaces_date date,
+    min_attendance integer,
+    schedule_note text,
+    recap_note_id uuid,
+    CONSTRAINT campaign_sessions_duration_minutes_check CHECK (((duration_minutes IS NULL) OR (duration_minutes > 0))),
     CONSTRAINT campaign_sessions_end_after_start CHECK (((ended_at IS NULL) OR ((started_at IS NOT NULL) AND (ended_at >= started_at)))),
-    CONSTRAINT campaign_sessions_number_check CHECK (((number IS NULL) OR (number >= 0)))
+    CONSTRAINT campaign_sessions_min_attendance_check CHECK (((min_attendance IS NULL) OR (min_attendance >= 1))),
+    CONSTRAINT campaign_sessions_number_check CHECK (((number IS NULL) OR (number >= 0))),
+    CONSTRAINT campaign_sessions_plan_has_a_date CHECK (((schedule_status IS NULL) = (scheduled_on IS NULL))),
+    CONSTRAINT campaign_sessions_regular_is_its_own_evening CHECK (((schedule_status IS DISTINCT FROM 'regular'::text) OR ((replaces_date IS NOT NULL) AND (scheduled_on = replaces_date)))),
+    CONSTRAINT campaign_sessions_replaces_needs_a_plan CHECK (((replaces_date IS NULL) OR (scheduled_on IS NOT NULL))),
+    CONSTRAINT campaign_sessions_schedule_status_check CHECK ((schedule_status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'regular'::text])))
 );
 
 --
@@ -36,6 +50,16 @@ CREATE INDEX campaign_sessions_campaign_id_idx ON public.campaign_sessions USING
 CREATE UNIQUE INDEX campaign_sessions_one_open ON public.campaign_sessions USING btree (campaign_id) WHERE ((started_at IS NOT NULL) AND (ended_at IS NULL));
 
 --
+-- Name: campaign_sessions_one_per_regular_evening; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX campaign_sessions_one_per_regular_evening ON public.campaign_sessions USING btree (campaign_id, replaces_date) WHERE (replaces_date IS NOT NULL);
+
+--
+-- Name: campaign_sessions_recap_note_id_key; Type: INDEX; Schema: public; Owner: -
+--
+CREATE UNIQUE INDEX campaign_sessions_recap_note_id_key ON public.campaign_sessions USING btree (recap_note_id) WHERE (recap_note_id IS NOT NULL);
+
+--
 -- Name: campaign_sessions_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX campaign_sessions_user_id_idx ON public.campaign_sessions USING btree (user_id);
@@ -45,6 +69,12 @@ CREATE INDEX campaign_sessions_user_id_idx ON public.campaign_sessions USING btr
 --
 ALTER TABLE ONLY public.campaign_sessions
     ADD CONSTRAINT campaign_sessions_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES public.campaigns(id) ON DELETE CASCADE;
+
+--
+-- Name: campaign_sessions campaign_sessions_recap_note_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaign_sessions
+    ADD CONSTRAINT campaign_sessions_recap_note_id_fkey FOREIGN KEY (recap_note_id) REFERENCES public.notes(id) ON DELETE SET NULL;
 
 --
 -- Name: campaign_sessions campaign_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -93,6 +123,11 @@ CREATE TRIGGER campaign_sessions_signal_update AFTER UPDATE ON public.campaign_s
 CREATE TRIGGER campaign_sessions_updated_at BEFORE UPDATE ON public.campaign_sessions FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: campaign_sessions zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF recap_note_id, campaign_id ON public.campaign_sessions FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('recap_note_id', 'notes', 'owned');
+
+--
 -- Name: campaign_sessions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.campaign_sessions ENABLE ROW LEVEL SECURITY;
@@ -100,7 +135,7 @@ ALTER TABLE public.campaign_sessions ENABLE ROW LEVEL SECURITY;
 --
 -- Name: campaign_sessions campaign_sessions_delete; Type: POLICY; Schema: public; Owner: -
 --
-CREATE POLICY campaign_sessions_delete ON public.campaign_sessions FOR DELETE USING ((((( SELECT auth.uid() AS uid) = user_id) AND private.is_campaign_dm(campaign_id)) OR private.is_campaign_owner(campaign_id)));
+CREATE POLICY campaign_sessions_delete ON public.campaign_sessions FOR DELETE USING ((((( SELECT auth.uid() AS uid) = user_id) AND private.is_campaign_dm(campaign_id)) OR private.is_campaign_owner(campaign_id) OR (private.is_campaign_dm(campaign_id) AND (started_at IS NULL) AND (played_on IS NULL))));
 
 --
 -- Name: campaign_sessions campaign_sessions_insert; Type: POLICY; Schema: public; Owner: -
@@ -116,6 +151,26 @@ CREATE POLICY campaign_sessions_select ON public.campaign_sessions FOR SELECT US
 -- Name: campaign_sessions campaign_sessions_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY campaign_sessions_update ON public.campaign_sessions FOR UPDATE USING (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN campaign_sessions.recap_note_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.recap_note_id IS 'The session''s own note: its recap and chronicle entry. notes.session_id only says a note was written during a session.';
+
+--
+-- Name: COLUMN campaign_sessions.replaces_date; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.replaces_date IS 'The regular evening (from session_cadences) this session stands in for: renamed, moved to scheduled_on, or played. Null for an evening outside the cadence.';
+
+--
+-- Name: COLUMN campaign_sessions.schedule_status; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.schedule_status IS 'proposed (players are asked), confirmed (it is on), regular (a regular evening from session_cadences, given a row because it was named or played). Null when never planned.';
+
+--
+-- Name: COLUMN campaign_sessions.scheduled_on; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_sessions.scheduled_on IS 'The evening this session was planned for. Null for a session that was never planned. A session is planned (upcoming, or missed) while schedule_status is set and it has neither started_at nor played_on.';
 
 --
 -- Name: TABLE campaign_sessions; Type: ACL; Schema: public; Owner: -

@@ -45,3 +45,13 @@ export function withModeTag(label: string, mode: RollModeKey): string {
   const bare = label.replace(/ \((Adv|Dis)\)$/, "");
   return `${bare}${modeSuffix(mode)}`;
 }
+
+/** One sentence on how the sources of advantage and disadvantage combined, for a roll card. */
+export function explainModes(modes: readonly RollModeKey[]): string {
+  const adv = modes.includes("advantage");
+  const dis = modes.includes("disadvantage");
+  if (adv && dis) return "Advantage and disadvantage cancel: the first die stands.";
+  if (adv) return "Advantage: the higher die counts.";
+  if (dis) return "Disadvantage: the lower die counts.";
+  return "";
+}

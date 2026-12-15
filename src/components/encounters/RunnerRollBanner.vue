@@ -5,7 +5,10 @@
         <DiceResult :value="lastCheck.total" :is-crit="lastCheck.isCrit" :is-fumble="lastCheck.isFumble" />
       </div>
       <div class="roll-result-info">
-        <span class="roll-result-label">{{ lastCheck.label }}</span>
+        <span class="roll-result-label">
+          {{ lastCheck.label }}
+          <RunnerHiddenTag v-if="lastCheck.hidden" class="ml-1" />
+        </span>
         <span class="roll-result-breakdown">
           <span class="roll-die" :class="{ 'roll-die-drop': lastCheck.dropped !== undefined }">{{ lastCheck.d20 }}</span>
           <span v-if="lastCheck.dropped !== undefined" class="roll-die roll-die-drop">{{ lastCheck.dropped }}</span>
@@ -20,6 +23,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import DiceResult from "@/components/common/dice/DiceResult.vue";
+import RunnerHiddenTag from "@/components/encounters/RunnerHiddenTag.vue";
 
 export interface RunnerCheckResult {
   total: number;
@@ -31,6 +35,8 @@ export interface RunnerCheckResult {
   isFumble: boolean;
   /** Why the d20 is as it is ("Disadvantage · Poisoned"), from the rule engine; absent for a roll nothing touched. */
   note?: string | null;
+  /** Made while rolls were hidden from the chat; fixed when the roll is made, so switching the chip later leaves it alone. */
+  hidden?: boolean;
 }
 
 const { lastCheck } = defineProps<{

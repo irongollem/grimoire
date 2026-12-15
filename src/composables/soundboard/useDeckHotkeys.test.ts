@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, type EffectScope } from "vue";
+import { useHotkeys } from "@/composables/useHotkeys";
 import type { DeckAction } from "@/lib/audio/deck/deckSurface";
 import { TAP_MS } from "@/lib/audio/deck/holdTap";
 
@@ -170,5 +171,44 @@ describe("teardown", () => {
     down("l");
     scope.stop();
     expect(actions.some((a) => a.type === "tool" && a.phase === "up")).toBe(true);
+  });
+});
+
+describe("the fight's two layers", () => {
+  // The map binds V on the page layer; the deck's V is a tool key. One rule:
+  // closed, the page wins; open, the deck's overlay wins. Fails if the layer
+  // switch were absent (open V would still reach the map) or inverted.
+  function withLayers(overlay: { value: boolean }) {
+    const pageV = vi.fn();
+    const local = effectScope();
+    local.run(() => {
+      useDeckHotkeys({ dispatch: (a) => void actions.push(a), keyRow: () => keyRow }, { now: () => clock, overlay: () => overlay.value, enabled: () => true });
+      useHotkeys([{ combo: "v", description: "map V", handler: pageV }], { layer: "page" });
+    });
+    return { pageV, local };
+  }
+
+  beforeEach(() => scope.stop());
+
+  it("closed: a colliding key goes to the page binding, and a free key still plays the deck", () => {
+    const { pageV, local } = withLayers({ value: false });
+    down("v");
+    up("v");
+    expect(pageV).toHaveBeenCalledOnce();
+    expect(actions).toEqual([]);
+    down("1", { code: "Digit1" });
+    up("1", { code: "Digit1" });
+    expect(actions[0]).toEqual({ type: "press", lane: 0, row: 0 });
+    local.stop();
+  });
+
+  it("open: the deck's key beats the page binding", () => {
+    const { pageV, local } = withLayers({ value: true });
+    down("v");
+    up("v", {});
+    clock += TAP_MS * 5;
+    expect(pageV).not.toHaveBeenCalled();
+    expect(actions.length).toBeGreaterThan(0);
+    local.stop();
   });
 });

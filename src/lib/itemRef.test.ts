@@ -62,7 +62,7 @@ describe("holderItemIds", () => {
   it("names the items tagged container and the packs, and nothing else", () => {
     const ids = holderItemIds([
       { id: "sack", tags: ["container"] },
-      { id: "pack", tags: [], bundle_items: [{ name: "Rope" }] },
+      { id: "pack", tags: [], bundle_items: [{ library_item_id: "rope" }] },
       { id: "rope", tags: ["gear"], bundle_items: [] },
       { id: "sword", tags: [] },
     ]);

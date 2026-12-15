@@ -3,7 +3,6 @@ import { createPinia, setActivePinia } from "pinia";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
-import type { Companion } from "@/types/companion.types";
 
 function monster(id: string, initiative: number): RunCombatant {
   return {
@@ -141,16 +140,73 @@ describe("runner sizes (#1125 decision 13)", () => {
     store.enterWildshape("p", { monster_id: "bear", beast_name: "Brown Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10, beast_size: "huge" }, 1);
     expect(store.combatants[0].wildshape?.beast_size).toBe("huge");
   });
+});
 
-  it("a companion that joins mid-lobby takes its size", () => {
+describe("creatures made up or saved mid-fight (#1437)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  const draft = { name: "Thug", cr: "2", ac: 14, hp: 45, attack: { name: "Attack", kind: "melee" as const, toHit: 4, damage: "2d8+3", damageType: "slashing" as const } };
+
+  function running() {
     const store = useEncounterRunStore();
-    const horse: Companion = {
-      id: "c1", user_id: "u", campaign_id: "camp", name: "Warhorse", companion_type: "mount", source_type: "custom",
-      source_monster_id: null, source_npc_id: null, owner_party_member_id: null, max_hp: 19, current_hp: 19, ac: 11,
-      speed: 60, conditions: [], combat_ready: true, sort_order: 0, portrait_url: null, stat_block: null, size: "large",
-      created_at: "", updated_at: "",
-    };
-    store.addCompanionCombatant(horse, "players");
-    expect(store.combatants[0]).toMatchObject({ size: "large", footprint: 2 });
+    store.combatants = [monster("ogre", 20), monster("bandit", 10)];
+    store.started = true;
+    store.round = 1;
+    store.activeIndex = 1;
+    return store;
+  }
+
+  // Bug: the newcomer pushed onto the roster without the join path, so the turn passes to it.
+  it("does not give the turn to a made-up creature that joins above whoever is acting", () => {
+    const store = running();
+    store.addMadeUp(draft, "enemy", 1, 15);
+    expect(store.sortedCombatants.map((c) => c.name)).toEqual(["ogre", "Thug", "bandit"]);
+    expect(store.sortedCombatants[store.activeIndex].name).toBe("bandit");
+  });
+
+  // Bug: the just-saved row looked up in the store's list, which does not hold it yet, so nothing joins.
+  it("adds a saved monster the runner does not hold yet, at the typed initiative", () => {
+    const store = running();
+    const saved = { id: "new-row", name: "Keeper", size: "medium", stat_block: { armor_class: 12, hit_points: "20", dex: 10 } } as unknown as Monster;
+    store.addSavedMonster(saved, "enemy", 1, 15);
+    const joined = store.combatants.find((c) => c.monster_id === "new-row");
+    expect([joined?.name, joined?.initiative, joined?.max_hp]).toEqual(["Keeper", 15, 20]);
+    expect(store.sortedCombatants[store.activeIndex].name).toBe("bandit");
+  });
+});
+
+describe("runner remove combatant and death saves", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("removing the acting creature passes the turn on and keeps the others in order", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 20), monster("b", 15), monster("c", 5)];
+    store.started = true;
+    store.round = 1;
+    store.activeIndex = 0;
+    store.removeCombatant("a");
+    expect(store.combatants.map((c) => c.instance_id)).toEqual(["b", "c"]);
+    expect(store.activeCombatant?.instance_id).toBe("b");
+  });
+
+  it("setDeathSaves records the tally on a downed creature and clamps it to 0..3", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [{ ...monster("a", 10), hp: 0, type: "player", party_member_id: "pm-a" }];
+    store.setDeathSaves("a", 2, 9);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 2, failures: 3 });
+  });
+
+  it("setDeathSaves leaves a monster at 0 HP alone", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [{ ...monster("a", 10), hp: 0 }];
+    store.setDeathSaves("a", 2, 1);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
+  });
+
+  it("setDeathSaves leaves a creature above 0 HP alone", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 10)];
+    store.setDeathSaves("a", 2, 1);
+    expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
   });
 });

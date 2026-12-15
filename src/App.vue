@@ -79,7 +79,7 @@ import { usePullToRefresh } from "@/composables/usePullToRefresh";
 import { createRealtimeHeal } from "@/lib/realtimeHeal";
 import { supabase } from "@/lib/supabase";
 import { isStaticContent } from "@/lib/queryPersistence/policy";
-import { knownRoleInCampaign, lensContradicts } from "@/router/lens";
+import { knownRoleInCampaign, lensContradicts, lensUnresolved } from "@/router/lens";
 
 const auth = useAuthStore();
 
@@ -176,7 +176,9 @@ const { data: earlyCampaign } = useCampaignById(
 // as before: the shell comes up without a row and the switcher recovers it.
 const showLoading = computed(() => {
   if (import.meta.env.SSR) return false;
-  return !auth.initialized;
+  // Also while the guard works out which lens a signed-in account opens in (#1437 y1): until the first
+  // navigation lands, the layout is the DM shell's. Never for a signed-out visitor, who has no lens.
+  return !auth.initialized || (lensUnresolved.value && auth.isAuthenticated);
 });
 
 watch(

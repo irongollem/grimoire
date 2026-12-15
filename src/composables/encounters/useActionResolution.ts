@@ -100,7 +100,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
     if (c.monster_id) return sources.monsters.find((m) => m.id === c.monster_id)?.stat_block ?? null;
     if (c.npc_id) return sources.npcs.find((n) => n.id === c.npc_id)?.stat_block ?? null;
     if (c.companion_id) return sources.companions.find((x) => x.id === c.companion_id)?.stat_block ?? null;
-    return null;
+    return c.stat_block ?? null;
   }
 
   /** A save bonus from the stat block, or null when the combatant has none (the player rolls their own). */
@@ -115,7 +115,8 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   function creatureFor(c: RunCombatant): D20Extras {
     if (!grants.ready.value) return {};
     const m = partyList.value?.find((p) => p.id === c.party_member_id);
-    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.grantedFor(m)) }) : {};
+    // `nextRoll`: this is the roll the character makes now, so a DM's ruling for their next one counts, and the prompt claims it (#1437 t11).
+    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.grantedFor(m)) }, { nextRoll: true }) : {};
   }
 
   /** The live copy of a combatant: the store replaces objects on every change, so a held reference goes stale. */
@@ -130,8 +131,14 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
       dice: async (ask) => {
         // The roller's id is for a server holding a person's faces per creature; the prompt has no use for it.
         // `modes` are every source undecided: the prompt composes them once with the player's pick, so the decided `mode` is left out.
-        const { rollerId: _rollerId, mode, modes, ...prompt } = ask;
-        const result = await promptRoll({ ...prompt, ...(modes === undefined ? (mode === undefined ? {} : { mode }) : { modes }) });
+        // The lines that decided the mode and the DM's next-roll rulings go to the prompt as it takes them from a sheet's roll: it claims the rulings and keeps the lines of those it won.
+        const { rollerId: _rollerId, mode, modes, reasons, oneShots, ...prompt } = ask;
+        const result = await promptRoll({
+          ...prompt,
+          ...(modes === undefined ? (mode === undefined ? {} : { mode }) : { modes }),
+          ...(reasons === undefined ? {} : { modeReasons: reasons }),
+          ...(oneShots === undefined ? {} : { oneShots }),
+        });
         return result ? { result, byPerson: result.manual === true } : null;
       },
       armorClassFor,

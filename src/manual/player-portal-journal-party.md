@@ -20,7 +20,7 @@ The tabs, each with a count badge or a dot when something is new:
 - **The World**: the canon as this player may read it. **Only you know** holds truths marked for their character or faction, **What we know** holds truths known to all, and **Found out** holds the lore you have shared, with its passages in the order told.
 - **Quest Log**: every quest with a beat the party has heard of or seen, grouped by status (Active, Completed, Failed). This *is* the player's quest list: there's no separate Quests tab in the nav bar.
 - **Puzzles**: every puzzle you've shared, with hint counts. Also not a separate nav tab.
-- **DM Notes**: a read-only view of the other notes you've shared with this player, the ones not linked to a session.
+- **DM Notes**: a read-only view of the other notes you've shared with this player, everything but the session recaps. A note written during a session says which.
 - **Handouts**: the Scriptorium handouts you have shared with them.
 - **Notice Boards**: the notice boards you have revealed, each with a **Presenting now** chip while you are showing it to the table. Tapping a notice reads it, and **Take this notice** only works while you are presenting the board.
 
@@ -44,7 +44,7 @@ When you reveal a person or a place to a player, the People and Atlas tabs and t
 
 ## Live Encounter panel
 
-When you start a fight, a pulsing **Live** button appears in the player's top bar and the encounter panel shows initiative, turns, health, the battle map and companions. It has its own page: see [Fights on Your Phone](#fights-on-your-phone).
+When you start a fight during a session, a pulsing **Live** button appears in the player's top bar and the encounter panel shows initiative, turns, health, the battle map and companions. It has its own page: see [Fights on Your Phone](#fights-on-your-phone).
 
 ## Reliquary (rules reference)
 

@@ -83,6 +83,7 @@ CREATE TABLE public.party_members (
     temporary_spell_slots jsonb DEFAULT '{}'::jsonb NOT NULL,
     resources_used jsonb DEFAULT '{}'::jsonb NOT NULL,
     active_effects jsonb DEFAULT '[]'::jsonb NOT NULL,
+    rest_called text,
     CONSTRAINT party_members_active_effects_shape CHECK (private.is_active_effects(active_effects)),
     CONSTRAINT party_members_born_shape CHECK ((((born_month IS NULL) = (born_day IS NULL)) AND ((born_month IS NULL) OR (born_year IS NOT NULL)) AND ((born_month IS NULL) OR (born_month >= 1)) AND ((born_day IS NULL) OR (born_day >= 1)))),
     CONSTRAINT party_members_coins_valid CHECK (private.valid_coins(coins)),
@@ -90,6 +91,7 @@ CREATE TABLE public.party_members (
     CONSTRAINT party_members_days_without_food_check CHECK (((days_without_food >= 0) AND (days_without_food <= 365))),
     CONSTRAINT party_members_doll_is_object CHECK (((doll IS NULL) OR (jsonb_typeof(doll) = 'object'::text))),
     CONSTRAINT party_members_resources_used_object CHECK ((jsonb_typeof(resources_used) = 'object'::text)),
+    CONSTRAINT party_members_rest_called_check CHECK ((rest_called = ANY (ARRAY['short'::text, 'long'::text]))),
     CONSTRAINT party_members_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT party_members_senses_length CHECK (((senses IS NULL) OR (char_length(senses) <= 200))),
     CONSTRAINT party_members_spell_slots_used_object CHECK ((jsonb_typeof(spell_slots_used) = 'object'::text)),
@@ -207,6 +209,11 @@ CREATE TRIGGER party_members_drop_unheld_disguise AFTER UPDATE OF active_effects
 -- Name: party_members party_members_entity_mentions; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_entity_mentions AFTER INSERT OR DELETE OR UPDATE OF physical_description, personality_traits, ideals, bonds, flaws, notes, campaign_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.sync_entity_mentions('party-member', 'physical_description', 'personality_traits', 'ideals', 'bonds', 'flaws', 'notes');
+
+--
+-- Name: party_members party_members_guard_active_effects; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_members_guard_active_effects BEFORE UPDATE OF active_effects, campaign_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.party_members_guard_active_effects();
 
 --
 -- Name: party_members party_members_guard_ai_play; Type: TRIGGER; Schema: public; Owner: -
@@ -362,7 +369,7 @@ CREATE POLICY party_members_update ON public.party_members FOR UPDATE USING ((((
 --
 -- Name: COLUMN party_members.active_effects; Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON COLUMN public.party_members.active_effects IS 'What lasts on the character now: [{id, label, spell_id, by_member, ends: concentration | short_rest | long_rest | dismissed, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. Served to every roll through rule_effects.';
+COMMENT ON COLUMN public.party_members.active_effects IS 'What lasts on the character now: [{id, label, spell_id, by_member, source, reason, ends: concentration | short_rest | long_rest | dismissed | next_roll, effects: PassiveEffect[]}]. `effects` is the spell''s while_active as it was when cast. `source` is absent for a spell and ''dm'' for a DM''s ruling (`reason` is the DM''s words, at most 120 characters; a next_roll entry is spent by the roll that counts it). Served to every roll through rule_effects. Written only by definers (put_spell_effect, end_active_effect, grant_roll_ruling, take_next_roll_effects, take_spellcasting_rest, the concentration trigger) and the fight server (spend_next_roll_effects): a direct update from a signed-in role is ignored by party_members_guard_active_effects, which also drops the DM''s rulings when the character leaves the campaign.';
 
 --
 -- Name: COLUMN party_members.age; Type: COMMENT; Schema: public; Owner: -
@@ -428,6 +435,11 @@ COMMENT ON COLUMN public.party_members.player_description IS 'The public About: 
 -- Name: COLUMN party_members.resources_used; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.party_members.resources_used IS 'Feature uses spent, by pool key: {used, rest: short|long, short_rest_regain?}. No entry is none spent. The maxima are derived from the features held.';
+
+--
+-- Name: COLUMN party_members.rest_called; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_members.rest_called IS 'The rest the DM called that this character has not taken yet (#1437 t6). Set by the DM''s party bar, cleared by take_spellcasting_rest. Null is none.';
 
 --
 -- Name: COLUMN party_members.ruleset; Type: COMMENT; Schema: public; Owner: -

@@ -12,7 +12,16 @@ const h = vi.hoisted(() => ({
   /** Features the seated character holds, as the sheet's grants would load them. */
   features: [] as unknown[],
   grantsRead: vi.fn(),
+  companions: [] as unknown[],
+  updateCompanion: vi.fn(),
 }));
+vi.mock("@/composables/encounters/useCompanions", async () => {
+  const { computed } = await import("vue");
+  return {
+    useCompanions: () => ({ data: computed(() => h.companions) }),
+    useUpdateCompanion: () => ({ mutateAsync: h.updateCompanion }),
+  };
+});
 vi.mock("@/composables/party/useRollsAtTheRoll", async () => {
   const { testRolls } = await import("@/test/characterRolls");
   return {
@@ -43,10 +52,6 @@ vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({
 vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
   return { useParty: () => ({ data: ref([{ id: "pm-1" }]) }), useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) };
-});
-vi.mock("@/composables/encounters/useCompanions", async () => {
-  const { ref } = await import("vue");
-  return { useCompanions: () => ({ data: ref([]) }), useUpdateCompanion: () => ({ mutateAsync: vi.fn() }) };
 });
 vi.mock("@/composables/npcs/useNpcs", async () => {
   const { ref } = await import("vue");
@@ -82,7 +87,6 @@ function mountPanel() {
         PlayerNpcLightbox: Plain,
         EncounterCombatantLightbox: Plain,
         TurnTimer: Plain,
-        FocalImage: Plain,
       },
     },
   });
@@ -100,6 +104,8 @@ function place(over: Record<string, unknown>) {
 
 beforeEach(() => {
   h.memberId = null;
+  h.companions = [];
+  h.updateCompanion.mockReset();
   h.promptRoll.mockReset();
   h.features = [];
   h.grantsRead.mockClear();
@@ -141,7 +147,9 @@ describe("the player's own initiative roll (#1149)", () => {
     h.memberId = "pm-1";
     (h.live as { value: { current_round: number; combatants_live: unknown[] } }).value = {
       ...(h.live as { value: object }).value,
-      current_round: 0,
+      current_round: 1,
+      // Someone else is acting: a hero still to roll does not hold the turn.
+      active_combatant_instance_id: "g1",
       combatants_live: [
         {
           instance_id: "p-pm-1", type: "player", name: "Toddy", faction_id: "f", initiative: null, hp: 10, max_hp: 10,
@@ -169,6 +177,14 @@ describe("the player's own initiative roll (#1149)", () => {
     const w = mountPanel();
     await w.findAll("a").find((a) => a.text() === "Roll initiative")?.trigger("click");
     expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 2, modes: ["disadvantage"] }));
+  });
+
+  it("rolls at disadvantage while its own combatant is surprised (SRD 5.2 Surprise)", async () => {
+    seat({ surprised: true });
+    h.promptRoll.mockResolvedValue(null);
+    const w = mountPanel();
+    await w.findAll("a").find((a) => a.text() === "Roll initiative")?.trigger("click");
+    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: ["disadvantage"] }));
   });
 
   it("reads the character's grants when the roll is made, not when the panel opens", () => {
@@ -218,5 +234,52 @@ describe("the saves a turn calls for (#911 wave 7)", () => {
     const other = mountPanel();
     await new Promise((r) => setTimeout(r, 20));
     expect(other.find("[data-testid=turn-save-prompts]").exists()).toBe(false);
+  });
+});
+
+// The switch went out with the lobby (#1437): the player could no longer say, from the fight, whether a companion comes.
+describe("the player's say in whether a companion fights", () => {
+  const companion = (name: string, over: Record<string, unknown> = {}) => ({
+    id: name, name, companion_type: "familiar", owner_party_member_id: "pm-1", combat_ready: true, ...over,
+  });
+  const button = (w: ReturnType<typeof mountPanel>, label: string) => w.findAll("a").find((a) => a.text() === label);
+
+  function seatWith(live: boolean) {
+    h.memberId = "pm-1";
+    h.companions = [companion("Biscuit"), companion("Moth", { companion_type: "pet" }), companion("Rex", { owner_party_member_id: "pm-2" })];
+    (h.live as { value: unknown }).value = live
+      ? { id: "enc-1", is_running: true, current_round: 2, active_combatant_index: 0, combatants_live: [], location_id: "loc-1" }
+      : null;
+  }
+
+  it.each([true, false])("writes Elsewhere for your own companion, fight running: %s", async (live) => {
+    seatWith(live);
+    const w = mountPanel();
+    await button(w, "Elsewhere")?.trigger("click");
+    expect(h.updateCompanion).toHaveBeenCalledWith({ id: "Biscuit", update: { combat_ready: false } });
+    // A pet never fights and another player's companion is not yours to bench.
+    expect(w.text()).not.toContain("Moth");
+    expect(w.text()).not.toContain("Rex");
+    // The roster was built when the fight opened: during one, the switch is for the next.
+    expect(w.text().includes("For the next fight")).toBe(live);
+  });
+});
+
+// Bug: the no-encounter block and the companion block were two siblings before `v-else`, so the else paired with the wrong one.
+describe("the panel's two states", () => {
+  it("shows the companion block with no fight, and the fight's own parts only with one", () => {
+    h.memberId = "pm-1";
+    h.companions = [{ id: "Biscuit", name: "Biscuit", companion_type: "familiar", owner_party_member_id: "pm-1", combat_ready: true }];
+    const live = h.live as { value: unknown };
+    const running = { id: "enc-1", is_running: true, current_round: 2, active_combatant_index: 0, combatants_live: [], location_id: "loc-1" };
+    live.value = null;
+    const idle = mountPanel();
+    expect(idle.text()).toContain("No encounter in progress");
+    expect(idle.text()).toContain("Biscuit");
+    expect(idle.text()).not.toContain("For the next fight");
+    live.value = running;
+    const fight = mountPanel();
+    expect(fight.text()).not.toContain("No encounter in progress");
+    expect(fight.text()).toContain("For the next fight");
   });
 });

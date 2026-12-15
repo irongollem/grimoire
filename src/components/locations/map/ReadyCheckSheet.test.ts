@@ -27,12 +27,13 @@ function mountSheet(over: Record<string, unknown> = {}) {
   wrapper = mount(ReadyCheckSheet, {
     attachTo: document.body,
     props: { open: true, darkness: "dim", rows, mapName: "Ash Keep", siteId: "site-1", siteName: "Ash Keep", roomIds: ["room-1"], firstRoomName: "The Crypt", ...over },
-    global: { stubs: { EntityCombobox: true } },
+    global: { stubs: { EntityCombobox: true, FightSetupDialog: true } },
   });
   return wrapper;
 }
 const body = () => document.body;
 const button = (label: string) => [...body().querySelectorAll("button")].find((b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label)!;
+const settingUp = () => wrapper.findComponent({ name: "FightSetupDialog" }).props("encounterId");
 const radio = (value: string) => body().querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
 
 beforeEach(() => {
@@ -64,22 +65,28 @@ describe("ReadyCheckSheet", () => {
     expect(wrapper.emitted("update:darkness")).toEqual([["dark"]]);
   });
 
-  it("Start the fight with a new encounter creates one linked to the site, then runs it", async () => {
+  it("Start the fight with a new encounter creates one linked to the site, then sets it up here", async () => {
     mountSheet();
     button("Start the fight").click();
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ location_id: "site-1", is_finished: false }));
-    expect(mocks.push).toHaveBeenCalledWith("/encounters/enc-new/run");
+    expect(settingUp()).toBe("enc-new");
+    expect(mocks.push).not.toHaveBeenCalled();
+    // The dialog deletes an empty fight made here; one the DM chose must never be flagged.
+    expect(wrapper.findComponent({ name: "FightSetupDialog" }).props("discardIfEmpty")).toBe(true);
   });
 
-  it("a fight already staged here is run, not duplicated", async () => {
+  it("a fight already staged here is set up, not duplicated", async () => {
     mocks.encounters.value = [{ id: "enc-1", name: "Ghouls", location_id: "room-1", is_finished: false, combatants: [{}, {}, {}] }];
     mountSheet();
     expect(body().textContent).toContain("3 foes wait in a tray");
     button("Start the fight").click();
     await flushPromises();
     expect(mocks.create).not.toHaveBeenCalled();
-    expect(mocks.push).toHaveBeenCalledWith("/encounters/enc-1/run");
+    expect(settingUp()).toBe("enc-1");
+    expect(mocks.push).not.toHaveBeenCalled();
+    // The dialog deletes an empty fight made here; one the DM chose must never be flagged.
+    expect(wrapper.findComponent({ name: "FightSetupDialog" }).props("discardIfEmpty")).toBe(false);
   });
 
   it("a finished fight or one elsewhere is not offered", () => {

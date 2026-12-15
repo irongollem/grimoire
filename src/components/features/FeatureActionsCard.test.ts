@@ -83,6 +83,17 @@ describe("FeatureActionsCard", () => {
     expect(w.text()).not.toContain("Costs");
   });
 
+  it("keeps the card and its rows inside the panel: min-w-0, wrapping, name breaks, button never pinned wider than the box", () => {
+    const w = mount(FeatureActionsCard, { props: { member, features } });
+    expect(w.classes()).toEqual(expect.arrayContaining(["min-w-0", "max-w-full"]));
+    const row = w.findAll("li").find(li => li.text().includes("Flurry"))!;
+    expect(row.classes()).toEqual(expect.arrayContaining(["flex-wrap", "min-w-0", "max-w-full"]));
+    expect(row.get("p").classes()).toContain("break-words");
+    const use = w.get('button[aria-label="Use Flurry"]');
+    expect(use.classes()).toContain("max-w-full");
+    expect(use.classes()).not.toContain("shrink-0");
+  });
+
   it("gives a free action no button", () => {
     const w = mount(FeatureActionsCard, { props: { member, features } });
     const row = w.findAll("li").find(li => li.text().includes("Disengage"))!;

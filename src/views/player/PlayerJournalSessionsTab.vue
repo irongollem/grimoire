@@ -1,5 +1,5 @@
 <template>
-  <ListSkeleton v-if="isLoading" variant="stack" />
+  <ListSkeleton v-if="isLoading || loadingRecaps" variant="stack" />
   <div v-else-if="!chronicle.length" class="text-center py-12">
     <IconCalendarDays class="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
     <p class="font-fell text-muted-foreground italic">Your DM has not shared a session write-up yet.</p>
@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 /**
- * The Sessions tab of the player journal: the Chronicle, the DM's shared notes linked to a session, newest session
+ * The Sessions tab of the player journal: the Chronicle, the DM's shared session recaps, newest session
  * first. A session note is canon (canon.md, "Session notes are canon"), and the Chronicle sat at the foot of The World
  * under the premise, truths and lore until 12 Dec 2026, where players never scrolled to it: having always read
  * session notes under DM Notes, they reported them gone. "What happened last time?" is what a player opens the journal
@@ -52,6 +52,7 @@ import { chronicleNotes, sessionOf } from "@/lib/notes/noteSessions";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
 import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
+import { usePlayerRecapNoteIds } from "@/composables/sessions/useRecapNote";
 import { useCalendarStore } from "@/stores/calendar";
 import { useMarkRead } from "@/composables/player/useReadItems";
 import { useIsUnread } from "@/composables/player/useMyUnread";
@@ -60,7 +61,8 @@ import type { Note } from "@/types/notes.types";
 const { data: notesRaw, isLoading } = usePlayerVisibleNotes();
 const { data: sessions } = usePlayerSessions();
 const calendar = useCalendarStore();
-const chronicle = computed(() => chronicleNotes(notesRaw.value ?? [], sessions.value));
+const { recapIds, isLoading: loadingRecaps } = usePlayerRecapNoteIds();
+const chronicle = computed(() => (recapIds.value ? chronicleNotes(notesRaw.value ?? [], recapIds.value, sessions.value) : []));
 
 const isNoteNew = useIsUnread("note");
 const { mutate: markRead } = useMarkRead();

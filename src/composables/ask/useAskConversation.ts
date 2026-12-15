@@ -18,6 +18,7 @@ import {
   type AskRecordRef,
   type AskTurnBody,
 } from "@edge-shared/agent/askContract";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { readEventStream } from "@/lib/agentStream/readEventStream";
 import { parseAskEvent } from "@/lib/agentStream/parseAskEvent";
 import { isPreviewAdapter, type AskRunResult } from "@/lib/ask/askAdapter";
@@ -126,6 +127,8 @@ export function speakingUntil(until: number, now: number, chars: number): number
 
 export function useAskConversation(deps: AskConversationDeps) {
   const transport = deps.transport ?? sendToAskTurn;
+  // The AI-use notice is asked at the DM's first AI action (#1437 l5): a turn and a run are both one.
+  const { ensureAiNotice } = useAiUseGate();
   /**
    * One thread per campaign, kept for the session: a conversation belongs to its campaign, so switching away parks it
    * (its held previews with it) and switching back restores it. `items` is always the one on screen.
@@ -358,24 +361,28 @@ export function useAskConversation(deps: AskConversationDeps) {
     }
   }
 
-  async function send(text: string) {
+  /** Resolves false when the DM answered "Not now" to the AI-use notice: nothing was sent, so the panel keeps their words. */
+  async function send(text: string): Promise<boolean> {
     const message = text.trim();
-    if (message === "" || running.value) return;
+    if (message === "" || running.value) return true;
     // The walk's words never start a turn: an answer to its question is the section's, and words typed over a draft
     // change that draft.
     if (walk.awaiting.value !== null) {
       walk.answer(message);
-      return;
+      return true;
     }
     const drafted = walk.draftedBlock.value;
     if (drafted !== null) {
       await walk.again(drafted.id, message);
-      return;
+      return true;
     }
+    // Before the message joins the thread or any ask chip is closed: a dropped send leaves the thread as it was.
+    if (!(await ensureAiNotice())) return false;
     // Typing instead of pressing a chip answers the question too.
     for (const item of items.value) if (item.kind === "ask") item.answered = true;
     push({ kind: "user", text: message });
     await streamTurn(message);
+    return true;
   }
 
   function choose(itemId: number, choice: AskChoice) {
@@ -498,6 +505,10 @@ export function useAskConversation(deps: AskConversationDeps) {
   async function launch(itemId: number, how: "run" | "quick") {
     const first = find(itemId, "proposal");
     if (first?.state !== "quote") return;
+    // The answers as they stand at the press: a change after it, or while the notice is asked, cannot reach the run.
+    const choices = { ...first.choices };
+    // Quick create asks no model, so only the AI route needs the notice; a "Not now" leaves the quote as it was.
+    if (how === "run" && !(await ensureAiNotice())) return;
     // The card is drawn only once its adapter is here, so this is a plain read; the wait is for a press that beats the load.
     let adapter = deps.adapters.adapterFor(first.proposal.generator);
     if (!adapter) {
@@ -507,8 +518,6 @@ export function useAskConversation(deps: AskConversationDeps) {
     const item = find(itemId, "proposal");
     if (item?.state !== "quote") return;
     const { proposal } = item;
-    // The answers as they stand at the press: a change after it cannot reach a run already under way.
-    const choices = { ...item.choices };
     const generator = askGenerator(proposal.generator);
     if (!generator || !adapter) return;
     let confirmed: string;

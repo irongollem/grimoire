@@ -5,7 +5,9 @@ import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
-import { characterScores } from "@/rules/armorClass";
+import { sheetInForm } from "@/rules/wildshapeSheet";
+import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
+import { until } from "@vueuse/core";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import type { PartyMember } from "@/types/party.types";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -38,15 +40,24 @@ export function useRollsAtTheRoll() {
       const grants = app.runWithContext(() => scope.run(() => useJackOfAllTrades(() => member)))!;
       const gear = app.runWithContext(() => scope.run(() => useWornGear()))!;
       const carry = app.runWithContext(() => scope.run(() => useCarryBurden()))!;
+      // The Wild Shape form's block, when one is worn: its scores and proficiencies are the character's for this roll.
+      const formId = member.wildshape_state?.monster_id;
+      const forms = formId === undefined ? null : app.runWithContext(() => scope.run(() => usePlayerMonstersByIds(() => [formId])))!;
       await grants.settled();
+      if (forms) await until(forms.isLoading).toBe(false);
       await gearSettled(gear.isReady);
       await carry.settled();
+      const shaped = () =>
+        sheetInForm(member, forms === null || formId === undefined ? null : forms.data.value.get(formId)?.stat_block, {
+          worn: gear.wornGearFor(member.id),
+          features: grants.features.value,
+        });
       const rolls = characterRolls({
-        member: () => member,
+        member: () => shaped().member,
         features: () => (grants.features.value === undefined ? [] : grants.features.value),
         level: () => grants.level.value,
-        // The scores in effect: what the worn gear and held features set or raise over the stored ones.
-        scores: () => characterScores(member, { worn: gear.wornGearFor(member.id), features: grants.features.value }),
+        // The scores in effect: what the worn gear and held features set or raise over the stored ones, a form's over them.
+        scores: () => shaped().scores,
         gear: () => d20GearOf(gear.wornGearFor(member.id), { ready: gear.isReady.value, shaped: member.wildshape_state !== null && member.wildshape_state !== undefined, burden: carry.burdenFor(member, grants.features.value === undefined ? [] : grants.features.value) }),
         ruleset: () => ruleset.value,
         fightEffects: () => (inFight === undefined ? fightEffects.forMember(member.id) : (inFight.fight_effects ?? [])),

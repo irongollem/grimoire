@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateCurrency } from "@/lib/currency/currency";
+import { validateCurrency } from "@/lib/currency/validateCurrency";
 import { functionBody } from "@/test/schemaSnapshot";
 import { DND5E_CURRENCY } from "./dnd5eCurrency";
 

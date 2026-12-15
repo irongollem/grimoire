@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerTotal, effectiveMode, parseRollAsk, parseRolled, rollBody, rollBonusDice, rollLine } from "./tableRoll";
+import { answerTotal, claimedExtras, effectiveMode, parseRollAsk, parseRolled, rollBody, rollBonusDice, rollLine } from "./tableRoll";
 import type { Rolled } from "./soloTypes";
 
 const ask = { label: "Wisdom (Perception)", kind: "check", ability: "wis", skill: "perception" };
@@ -163,5 +163,18 @@ describe("rollLine", () => {
     expect(line({ faces: [13, 7], mode: "advantage" }).detail).toBe("d20 (13, 7) + 4, the higher");
     expect(line({ faces: [13, 7], kept: 7, total: 11, mode: "disadvantage" }).detail).toBe("d20 (13, 7) + 4, the lower");
     expect(line({ faces: [13], mode: "advantage" }).detail).toBe("d20 (13) + 4");
+  });
+});
+
+describe("claimedExtras", () => {
+  const effect = { kind: "d20_mode", test: { roll: "attack" }, mode: "advantage" } as never;
+  const once = (id: string) => ({ effect, source: { kind: "dm" as const, id, label: "DM's ruling", once: { member: "m", effect: id } } });
+  const standing = { effect, source: { kind: "rule" as const, id: "p", label: "Cold" } };
+
+  // Bug caught: a ruling kept without its claim (spent twice), or a standing rule dropped because it has no claim to be won.
+  it("keeps a ruling only when won, and every standing source", () => {
+    const extras = { rules: [once("a"), once("b"), standing] };
+    expect(claimedExtras(extras, ["a"]).rules).toEqual([once("a"), standing]);
+    expect(claimedExtras(extras, []).rules).toEqual([standing]);
   });
 });

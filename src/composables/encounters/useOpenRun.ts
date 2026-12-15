@@ -110,8 +110,8 @@ export function useOpenRun(encounterId: Readonly<Ref<string>> | ComputedRef<stri
   // Every run is a saved row (#1201). Opening the run view asks the server to open the fight: the server builds
   // the roster from the rows it reads itself, and the answer is the fight, a new one or the one already under way
   // (a reload, a second device, a run started on a phone). The store is built from the answer. The store outlives
-  // this component, so a remount (the battle map and back, a quest tool reopening) keeps the run too; only End
-  // combat and Abandon clear it.
+  // this component, so a remount (the battle map and back, a quest tool reopening) keeps a run that has begun; only
+  // End combat and Abandon clear it.
 
   /** Set when the fight is on screen. Not derived from the store: End combat resets the store while the runner is still leaving. */
   const opened = ref(false);
@@ -129,7 +129,10 @@ export function useOpenRun(encounterId: Readonly<Ref<string>> | ComputedRef<stri
     const enc = encounter.value;
     const traps = trapsById.value;
     if (!enc || monstersLoading.value || !npcs.value || trapsLoading.value) return;
-    if (store.encounterId === enc.id) {
+    // A run the store holds is kept once the fight has begun. One still being set up is opened again, because the
+    // server builds it anew from the encounter as it now stands (picker edits after a cancelled start). The AI
+    // table's is never rebuilt, so there is nothing to ask for.
+    if (store.encounterId === enc.id && (store.started || (options.onlyMemberId?.() ?? null) !== null)) {
       opened.value = true;
       return;
     }
@@ -179,6 +182,7 @@ export function useOpenRun(encounterId: Readonly<Ref<string>> | ComputedRef<stri
       {
         encounterId: enc.id,
         encounterName: enc.name,
+        campaignId: enc.campaign_id,
         factions: enc.factions.length ? enc.factions : [...DEFAULT_FACTIONS],
         events: enc.events ?? [],
         traps,

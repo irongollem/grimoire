@@ -7,8 +7,8 @@
       class="inline-flex items-center gap-1 rounded-full border border-tone-arcane/30 bg-tone-arcane/10 px-2.5 py-0.5 text-label-lg text-ink-arcane"
       :title="mode === 'name' ? undefined : tipOf(entry)"
     >
-      {{ entry.label }}
-      <AppButton v-if="mode === 'end'" variant="link" tone="arcane" size="inline-xs" label="End" :disabled="isEnding" :tooltip="`End ${entry.label}`" @click="end(entry)" />
+      {{ labelOf(entry) }}
+      <AppButton v-if="mode === 'end' && canEnd(entry)" variant="link" tone="arcane" size="inline-xs" label="End" :disabled="isEnding" :tooltip="`End ${entry.label}`" @click="end(entry)" />
     </span>
   </div>
 </template>
@@ -20,6 +20,8 @@ import { describePassive } from "@/components/features/mechanics/passiveKinds";
 import { useEndActiveEffect } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
 import { activeEffectsOf, effectsOfEntry, endsText } from "@/rules/activeEffects";
+import { dmRulingsOf, rulingChipLabel } from "@/rules/dmRulings";
+import { useAuthStore } from "@/stores/auth";
 import type { ActiveEffect, PartyMember } from "@/types/party.types";
 
 /**
@@ -32,11 +34,22 @@ const { member, mode } = defineProps<{ member: Pick<PartyMember, "id" | "active_
 const entries = computed(() => activeEffectsOf(member));
 const { mutateAsync: endEffect, isPending: isEnding } = useEndActiveEffect();
 const toast = useToast();
+const auth = useAuthStore();
 
 function tipOf(entry: ActiveEffect): string {
+  const ruling = rulingOf(entry);
+  if (ruling !== undefined) return `DM's ruling: ${ruling.mode}. ${endsText(entry.ends, entry.source)}`;
   const lines = effectsOfEntry(entry).map(describePassive);
   return [endsText(entry.ends), ...lines].join(". ");
 }
+
+const rulingOf = (entry: ActiveEffect) => dmRulingsOf(member).find((r) => r.id === entry.id);
+const labelOf = (entry: ActiveEffect): string => {
+  const ruling = rulingOf(entry);
+  return ruling === undefined ? entry.label : rulingChipLabel(ruling);
+};
+/** A DM's ruling is the DM's to take back (the database refuses anyone else), so a player is not offered the button. */
+const canEnd = (entry: ActiveEffect): boolean => entry.source !== "dm" || auth.isDM;
 
 async function end(entry: ActiveEffect): Promise<void> {
   try {

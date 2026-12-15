@@ -10,7 +10,7 @@ export interface PreparedEncounter {
 /**
  * The encounters set up in one room that nobody has started yet (epic #1133): not finished, and with no fight that has
  * begun. Every run is a saved row now (#1201), opened the moment its screen is, so a row alone says nothing: a fight has
- * started once its round has left the lobby's 0. An opened but unstarted one (a lobby the DM left, an abandoned one)
+ * started once its round has left 0. One opened and not started (the DM closed the Start fight sheet, or abandoned it)
  * is still prepared. The explore screen offers them when the party walks in.
  *
  * Its own key root, `prepared-encounters`, which the `encounters` and `encounter_state` signals both ring.

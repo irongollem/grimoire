@@ -1,7 +1,7 @@
 <template>
   <HearthSection title="Checks">
     <template #end>
-      <span class="text-label italic text-muted-foreground">Tap to roll · hold for advantage</span>
+      <span class="text-label italic text-muted-foreground">Tap to roll · hold for advantage, or set it above</span>
     </template>
     <div class="overflow-hidden">
       <AbilityScoreTable
@@ -9,7 +9,7 @@
         :scores="effectiveScores"
         :saves="saves"
         :roll-mode-picker="true"
-        :check-bonus="abilityCheckBonus"
+        :check-extras="abilityCheckExtras"
         @roll-ability="rollAbility"
         @roll-save="rollSave"
       />
@@ -48,7 +48,7 @@ const {
   effectiveScores,
   rolls,
   saves,
-  abilityCheckBonus,
+  abilityCheckExtras,
   lastRoll,
   onChildRoll,
   rollAbility,

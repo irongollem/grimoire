@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import RunnerPcSpells from "./RunnerPcSpells.vue";
@@ -7,15 +7,20 @@ import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import type { CharacterSpellEntry } from "@/types/spell.types";
 import type { PartyMember } from "@/types/party.types";
+import { underTestRun } from "@/test/testRunProvide";
+import { createPinia, setActivePinia } from "pinia";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/party/useMemberScores", () => ({ useMemberScores: () => ({ castingOf: () => ({}) }) }));
-vi.mock("@/composables/party/useParty", () => ({ useCastCharacterSpell: () => ({ mutateAsync: vi.fn() }) }));
+const commitCast = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useParty", () => ({ useCastCharacterSpell: () => ({ mutateAsync: commitCast }) }));
 vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ prepareConcentration: vi.fn() }) }));
-vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: vi.fn() }) }));
+vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: async () => {} }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
+const afterCast = vi.hoisted(() => vi.fn());
 vi.mock("@/composables/party/useSpellEffectOffer", () => ({
-  useSpellEffectOffer: () => ({ afterCast: vi.fn(), confirm: vi.fn(), dismiss: vi.fn(), dialog: ref({}) }),
+  useSpellEffectOffer: () => ({ afterCast, confirm: vi.fn(), dismiss: vi.fn(), dialog: ref({}) }),
 }));
 
 const member = { id: "m1", name: "Ayla", proficiency_bonus: 2, spell_slots: [] } as unknown as PartyMember;
@@ -79,5 +84,37 @@ describe("RunnerPcSpells damage riders (#1409)", () => {
     const resolver = w.findComponent(SpellEffectResolver);
     expect(resolver.props("member")).toStrictEqual(member);
     expect(resolver.props("features")).toBe(f);
+  });
+});
+
+describe("RunnerPcSpells casting in a test run (#1437)", () => {
+  const caster = { ...member, spell_slots: [{ level: 1, max: 2, used: 0, pool: "spellcasting" }] } as unknown as PartyMember;
+
+  // Bug caught: a rehearsed buff offered, and so put, on a real character.
+  it.each([
+    ["offers to put the spell on somebody", () => false, 1],
+    ["offers nothing in a test run", () => true, 0],
+  ])("a cast %s", async (_name, active, offers) => {
+    afterCast.mockClear();
+    const w = mount(RunnerPcSpells, {
+      props: { member: caster, spells: [entry({ level: 1 })], casterType: "known", spellSaveDc: 13, spellAttackBonus: 5, features: features([]), senderName: "Ayla" },
+      global: { stubs: { SpellDamagePicker: true, SpellEffectResolver: true, PutItOnDialog: true }, provide: underTestRun(active) },
+    });
+    await w.find(".spell-cast-btn").trigger("click");
+    await flushPromises();
+    expect(afterCast).toHaveBeenCalledTimes(offers);
+  });
+});
+
+describe("RunnerPcSpells names (#1437)", () => {
+  // Bug caught: reading what a spell does spending its slot, or leaving the fight for the spell's page.
+  it("opens the spell in Look up from its name, casting nothing", async () => {
+    setActivePinia(createPinia());
+    const w = mountSpells(entry({}), features([]));
+    await w.find("[data-testid=lookup-name]").trigger("click");
+    await flushPromises();
+    expect(useLookupUiStore().subject).toEqual({ kind: "spell", id: "s1", name: "Fire Bolt" });
+    expect(commitCast).not.toHaveBeenCalled();
+    expect(w.emitted()).not.toHaveProperty("roll-spell");
   });
 });

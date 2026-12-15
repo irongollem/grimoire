@@ -1,3 +1,4 @@
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { computed, isRef, ref } from "vue";
 import type { Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
@@ -178,8 +179,9 @@ export function useDoorStateForSite(siteId: string | Ref<string>) {
  */
 export function useAssertLocationState() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
-    mutationFn: insertLocationStateEvent,
+    mutationFn: async (insert: LocationStateEventInsert) => (run.active() ? undefined : insertLocationStateEvent(insert)),
     // Invalidates both the single-location and the batched-rooms shape, the
     // same "invalidate the whole key" choice `useLocationDoors` makes for the
     // same reason: one assertion can be visible from more than one mounted

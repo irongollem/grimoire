@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useToast } from "@/composables/useToast";
 import { supabase } from "@/lib/supabase";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import type { AiProvenance } from "@/ai/provenance";
 
 /** Calls `agent-recap` and hands back the raw response. The seam a test replaces. */
@@ -39,6 +40,7 @@ const { note, transport = undefined } = defineProps<{
 
 const client = useQueryClient();
 const toast = useToast();
+const { ensureAiNotice } = useAiUseGate();
 const busy = ref(false);
 const problem = ref<string | null>(null);
 
@@ -47,6 +49,8 @@ const tellable = computed(() => note.ai_provenance?.generatorType === "agent_tab
 
 async function tell(): Promise<void> {
   if (busy.value) return;
+  // Before the button shows progress; "Not now" drops the press (#1437 l5).
+  if (!(await ensureAiNotice())) return;
   busy.value = true;
   problem.value = null;
   try {

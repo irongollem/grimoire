@@ -210,4 +210,20 @@ describe("a custom rule of the table (#911 wave 7)", () => {
   it("acts on a save", () => {
     expect(checkBonus({ kind: "save", ability: "con" } as unknown as RollAsk, input({ rule_effects: rule("save") })).modes).toEqual(["disadvantage"]);
   });
+
+  // Bug caught: a DM's next-roll ruling read off the member but never handed to the card (`cardFromAnswer` dropped it), so it was never claimed or shown.
+  it("hands the card a DM's ruling for the next roll to claim, not applied to the modes", () => {
+    const row = { rule_id: "r1", source: "dm", label: null, reason: "high ground", value: null, once_for: "m1", effects: [{ kind: "d20_mode", test: { roll: "check" }, mode: "advantage" }] };
+    const card = checkBonus(skill("perception"), input({ rule_effects: [row] as never }));
+    expect(card.modes).toEqual([]);
+    expect(card.oneShots).toMatchObject([{ mode: "advantage", claim: { member: "m1", effect: "r1" } }]);
+  });
+
+  // PHB 2014 "Death Saving Throws": a saving throw with no ability. Bug caught: the death save judged as a plain d20 (a ruling, a save feature or a condition's save disadvantage never applied), or a ruling worded for "any roll" missed.
+  it("judges a death save as a saving throw: a save ruling, a death-save ruling and an any-roll ruling reach the card, a plain check ruling does not", () => {
+    const row = (id: string, roll: string) => ({ rule_id: id, source: "dm", label: null, reason: null, value: null, once_for: "m1", effects: [{ kind: "d20_mode", test: { roll }, mode: "advantage" }] });
+    const card = checkBonus("death_save", input({ rule_effects: [row("a", "save"), row("b", "any"), row("c", "check"), row("d", "death_save")] as never }));
+    expect(card.oneShots.map((o) => o.claim.effect).sort()).toEqual(["a", "b", "d"]);
+    expect(card.bonus).toBe(0);
+  });
 });

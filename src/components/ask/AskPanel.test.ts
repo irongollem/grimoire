@@ -7,10 +7,14 @@ import type { AnyAskAdapter, AskAdapter, AskRunResult } from "@/lib/ask/askAdapt
 import type { User } from "@supabase/supabase-js";
 import { useAuthStore } from "@/stores/auth";
 import { useAskUiStore } from "@/stores/ui/ask";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 
 const route: { fullPath: string; path: string; name?: string; query: object; meta: { title: string } } = { fullPath: "/dashboard", path: "/dashboard", query: {}, meta: { title: "Dashboard" } };
 const push = vi.fn();
 const replace = vi.fn();
+// The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("vue-router", async () => ({ useRoute: () => route, useRouter: () => ({ push, replace }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(false) }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}), drawerTransition: () => ({}), prefersReducedMotion: () => true }));
@@ -59,6 +63,8 @@ vi.mock("@/composables/ask/useAskWalkPorts", async () => {
 });
 // The progress line reads the skips it can bring back; no canon is behind this panel.
 vi.mock("@/composables/canon/useCanonWalkSkips", () => ({ useCanonWalkSkipActions: () => ({ bringBack: { mutate: vi.fn() } }) }));
+// No earlier conversation to pick up: without this the panel asked the real database for one on every mount.
+vi.mock("@/composables/ask/askHistory", () => ({ loadLastAskConversation: async () => null }));
 vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p data-testid="ask-greeting-stub" />' } }));
 
 import AskPanel from "./AskPanel.vue";
@@ -99,6 +105,24 @@ describe("AskPanel", () => {
     expect(transport).toHaveBeenCalledTimes(1);
     expect(w.findAll('[data-testid="ask-user-message"]').map((m) => m.text())).toEqual(["who is Mara"]);
     w.unmount();
+  });
+
+  // Bug caught: the Familiar unmounting when Look up takes the dock, so a half-written question is lost.
+  it("keeps its body while Look up has the dock", async () => {
+    const ui = useAskUiStore();
+    ui.openPanel();
+    // The real dock body: a stubbed Teleport would not show a remount.
+    const dockBody = document.body.appendChild(Object.assign(document.createElement("div"), { id: "side-dock-body" }));
+    const w = mount(AskPanel, { global: { stubs: { ...stubs, Teleport: false } } });
+    await flushPromises();
+    const box = dockBody.querySelector("textarea");
+    expect(box).not.toBeNull();
+    useLookupUiStore().openPanel();
+    ui.closePanel();
+    await flushPromises();
+    expect(dockBody.querySelector("textarea")).toBe(box);
+    w.unmount();
+    dockBody.remove();
   });
 
   // Bug caught: the Canon's "Design it with me" opening the panel and leaving the walk waiting in the store, so nothing

@@ -24,6 +24,10 @@ vi.mock("@/composables/player/useMyUnread", async (importOriginal) => {
     useMyUnread: () => ({ data: computed(() => h.unread), isFetching: computed(() => h.fetching), dataUpdatedAt: computed(() => h.updatedAt) }),
   };
 });
+vi.mock("@/composables/sessions/useRecapNote", async () => {
+  const { ref: r } = await import("vue");
+  return { usePlayerRecapNoteIds: () => ({ recapIds: r(new Set<string>()) }) };
+});
 vi.mock("@/composables/notes/useNotes", () => ({ usePlayerVisibleNotes: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/tableQuestions/useTableQuestions", () => ({ useTableQuestions: () => ({ data: ref([]) }), useTableQuestionAnswers: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/party/usePlayableCharacters", async () => {
@@ -77,7 +81,7 @@ beforeEach(() => {
 });
 
 describe("describeArrival", () => {
-  const ctx = { notes: [], npcs: undefined, places: undefined };
+  const ctx = { notes: [], recapIds: undefined, npcs: undefined, places: undefined };
 
   // Bug caught: a person the lists cannot name yet made no card at all, or threw.
   it("falls back to the generic title for a person or place it cannot name", () => {

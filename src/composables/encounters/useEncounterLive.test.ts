@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, nextTick, ref, watch } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
-import type { EncounterState, RunCombatant } from "@/types/encounter.types";
+import type { RunCombatant } from "@/types/encounter.types";
 
 const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
@@ -29,10 +29,13 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({
   ensureCampaignSession: vi.fn(async () => ({ id: "session-1", started: session.started })),
 }));
 vi.mock("@/lib/campaignLiveSync/rings", () => ({
-  onCampaignRing: (_tables: string[], listener: (r: { campaignId: string; table: string }) => void) => {
-    rings.ring.push(listener);
+  onCampaignRing: (tables: string[], listener: (r: { campaignId: string; table: string }) => void) => {
+    const hear = (r: { campaignId: string; table: string }) => {
+      if (tables.includes(r.table)) listener(r);
+    };
+    rings.ring.push(hear);
     return () => {
-      rings.ring.splice(rings.ring.indexOf(listener), 1);
+      rings.ring.splice(rings.ring.indexOf(hear), 1);
     };
   },
   onCampaignReconcile: (listener: (campaignId: string) => void) => {
@@ -117,24 +120,13 @@ describe("useEncounterLive loading", () => {
   it("clears state when the id goes away, rather than showing a stale one as running", async () => {
     fake.seed("encounter_state", [stateRow("encounter-1")]);
     const id = ref<string | null>("encounter-1");
-    const { isLive } = useEncounterLive(() => id.value);
+    useEncounterLive(() => id.value);
     await flushPromises();
-    expect(isLive.value).toBe(true);
+    expect(liveState.value?.encounter_id).toBe("encounter-1");
 
     id.value = null;
     await flushPromises();
     expect(liveState.value).toBeNull();
-    expect(isLive.value).toBe(false);
-  });
-
-  it("is not live when the row on screen belongs to another encounter or has ended", async () => {
-    fake.seed("encounter_state", [stateRow("encounter-1", { is_running: false })]);
-    const ended = useEncounterLive(() => "encounter-1");
-    await flushPromises();
-    expect(ended.isLive.value).toBe(false);
-
-    liveState.value = stateRow("encounter-2") as unknown as EncounterState;
-    expect(ended.isLive.value).toBe(false);
   });
 });
 
@@ -276,6 +268,19 @@ describe("usePlayerEncounterLive", () => {
     await flushPromises();
     expect(api.liveState.value).toBeNull();
     wrapper.unmount();
+  });
+
+  // #1437: the projection hides a fight outside an open session, and ending a session writes nothing on the fight.
+  it("re-reads when the campaign's session rings, so the fight leaves and returns with the session", async () => {
+    let served = [playerView("e1")];
+    fake.onRpc("get_player_encounter_state", () => served);
+    const { api } = mountPlayer(() => "campaign-1");
+    await flushPromises();
+
+    served = [];
+    rings.ring.forEach((fire) => fire({ campaignId: "campaign-1", table: "campaign_sessions" }));
+    await flushPromises();
+    expect(api.liveState.value).toBeNull();
   });
 
   it("keeps the fight on screen when a re-read fails", async () => {

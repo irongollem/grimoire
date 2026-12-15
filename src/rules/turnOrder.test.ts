@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { findFirstActiveIndex, stepTurnIndex } from "@/rules/turnOrder";
+import { findFirstActiveIndex, nextTurnIndex, recordTurns } from "@/rules/turnOrder";
 import type { RunCombatant } from "@/types/encounter.types";
 
 function c(partial: Partial<RunCombatant> & Pick<RunCombatant, "instance_id">): RunCombatant {
@@ -44,31 +44,16 @@ describe("findFirstActiveIndex", () => {
   });
 });
 
-describe("stepTurnIndex", () => {
-  const sorted = [
-    c({ instance_id: "a", hp: 5, type: "player" }),
-    c({ instance_id: "b", hp: 5, type: "monster" }),
-    c({ instance_id: "c", hp: 5, type: "monster" }),
-  ];
+describe("nextTurnIndex", () => {
+  const order = (hps: number[], acted: (number | undefined)[] = []) =>
+    hps.map((hp, i) => c({ instance_id: "abcd"[i], hp, acted_round: acted[i] }));
 
-  it("steps forward to the next combatant without wrapping", () => {
-    const step = stepTurnIndex(sorted, 0, 1);
-    expect(step).toEqual({ sortedIndex: 1, wrapped: false });
+  it("goes to the highest in the order still waiting, above the actor too", () => {
+    expect(nextTurnIndex(order([5, 5, 5], [undefined, 2, 1]), 1, 2)).toEqual({ sortedIndex: 0, wrapped: false });
   });
 
-  it("wraps forward from the last combatant back to the first", () => {
-    const step = stepTurnIndex(sorted, 2, 1);
-    expect(step).toEqual({ sortedIndex: 0, wrapped: true });
-  });
-
-  it("steps backward without wrapping", () => {
-    const step = stepTurnIndex(sorted, 2, -1);
-    expect(step).toEqual({ sortedIndex: 1, wrapped: false });
-  });
-
-  it("wraps backward from the first combatant to the last", () => {
-    const step = stepTurnIndex(sorted, 0, -1);
-    expect(step).toEqual({ sortedIndex: 2, wrapped: true });
+  it("opens a new round at the top once everyone has had a turn", () => {
+    expect(nextTurnIndex(order([5, 5, 5], [2, 2, 2]), 1, 2)).toEqual({ sortedIndex: 0, wrapped: true });
   });
 
   it("skips dead monsters but not down players", () => {
@@ -77,47 +62,29 @@ describe("stepTurnIndex", () => {
       c({ instance_id: "b", hp: 0, type: "monster" }),
       c({ instance_id: "d", hp: 5, type: "monster" }),
     ];
-    const step = stepTurnIndex(withDowned, 0, 1);
-    expect(step?.sortedIndex).toBe(2); // skips dead monster "b"
+    expect(nextTurnIndex(withDowned, 0, 1)).toEqual({ sortedIndex: 2, wrapped: false });
   });
 
   it("returns null when nobody is alive to act", () => {
-    const allDead = [c({ instance_id: "a", hp: 0, type: "monster" }), c({ instance_id: "b", hp: 0, type: "monster" })];
-    expect(stepTurnIndex(allDead, 0, 1)).toBeNull();
-  });
-});
-
-describe("stepTurnIndex when the acting creature stopped taking turns", () => {
-  const order = (hps: number[]) => hps.map((hp, i) => c({ instance_id: "abcd"[i], hp }));
-
-  // Order [a, b, c, d]; b is acting and just died (a monster at 0 hp).
-  it("next goes to the creature after the dead one, not to the top of the round", () => {
-    const step = stepTurnIndex(order([5, 0, 5, 5]), 1, 1);
-    // c is at index 2, and nothing was passed on the way: the round goes on.
-    expect(step).toEqual({ sortedIndex: 2, wrapped: false });
+    expect(nextTurnIndex(order([0, 0]), 0, 1)).toBeNull();
   });
 
-  it("next from a dead creature that was last in the order wraps to the first, a new round", () => {
-    const step = stepTurnIndex(order([5, 5, 5, 0]), 3, 1);
-    // d is last: the scan runs off the end to a (index 0), which is a new round.
-    expect(step).toEqual({ sortedIndex: 0, wrapped: true });
-  });
-
-  it("previous from a dead creature goes to the creature before it, without wrapping", () => {
-    const step = stepTurnIndex(order([5, 5, 0, 5]), 2, -1);
-    // c is dead; the creature before it is b (index 1), nothing passed the start.
-    expect(step).toEqual({ sortedIndex: 1, wrapped: false });
-  });
-
-  it("previous from a dead creature that was first in the order wraps to the last", () => {
-    const step = stepTurnIndex(order([0, 5, 5, 5]), 0, -1);
-    expect(step).toEqual({ sortedIndex: 3, wrapped: true });
+  // Order [a, b, c, d]; b is acting and just died (a monster at 0 hp), in a fight begun before turns were recorded.
+  it("goes to the creature after a dead actor, not to the top of the round", () => {
+    expect(nextTurnIndex(order([5, 0, 5, 5]), 1, 1)).toEqual({ sortedIndex: 2, wrapped: false });
+    expect(nextTurnIndex(order([5, 5, 5, 0]), 3, 1)).toEqual({ sortedIndex: 0, wrapped: true });
   });
 
   // PHB 2014 ch. 9 "Death Saving Throws".
-  it("a dead party member never receives the turn", () => {
+  it("never hands a dead party member the turn", () => {
     const dead = c({ instance_id: "b", hp: 0, type: "player", party_member_id: "pm", death_saves: { successes: 0, failures: 3 } });
-    const step = stepTurnIndex([c({ instance_id: "a", hp: 5 }), dead, c({ instance_id: "c", hp: 5 })], 0, 1);
-    expect(step).toEqual({ sortedIndex: 2, wrapped: false });
+    expect(nextTurnIndex([c({ instance_id: "a", hp: 5 }), dead, c({ instance_id: "c", hp: 5 })], 0, 1)).toEqual({ sortedIndex: 2, wrapped: false });
+  });
+});
+
+describe("recordTurns", () => {
+  it("leaves a fight that already tracks its turns alone", () => {
+    const list = [c({ instance_id: "a", hp: 5, initiative: 20 }), c({ instance_id: "b", hp: 5, initiative: 10, acted_round: 3 })];
+    expect(recordTurns(list, 1, 3)).toBe(list);
   });
 });

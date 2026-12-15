@@ -116,6 +116,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { IconCalendarDays, IconPopulate } from '@/lib/icons';
 import { useCalendarStore } from "@/stores/calendar";
+import { formatGameDate } from "@/lib/calendar/gameDate";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
 import { useCampaignStore } from "@/stores/campaign";
 import { useSetCampaignToday } from "@/composables/campaign/useCampaigns";
@@ -185,11 +186,10 @@ const todayForm = ref({
   day:   campaignStore.todayDay,
 });
 
-const todayLabel = computed(() => {
-  const monthObj = calendar.adapter.months.find((m) => m.num === campaignStore.todayMonth);
-  const monthName = monthObj?.name ?? monthObj?.alias ?? `Month ${campaignStore.todayMonth}`;
-  return `${monthName} ${campaignStore.todayDay}, ${campaignStore.todayYear}`;
-});
+// The DM's own chip shows the date on any calendar, the blank one included: it is where they set it.
+const todayLabel = computed(() =>
+  formatGameDate(calendar.adapter, campaignStore.todayYear, campaignStore.todayMonth, campaignStore.todayDay),
+);
 
 function toggleTodayEditor() {
   if (!showTodayEditor.value) {

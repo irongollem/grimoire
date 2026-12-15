@@ -40,7 +40,7 @@
  * The global search, embedded as a card (#764).
  *
  * `useGlobalSearch` already fans out across nine tables and is already wired
- * to the ⌘K palette — so this is purely a second surface onto the same query,
+ * to Look up (⌘K) — so this is purely a second surface onto the same query,
  * for the DM who keeps the dashboard open and does not want a modal over it
  * mid-session. Nothing here re-implements the search.
  *
@@ -64,7 +64,7 @@ import { failedGroupsMessage, useGlobalSearch } from "@/composables/useGlobalSea
 /**
  * A local ref, and that is the Filter State Pattern applying rather than being
  * broken: this box filters a popup of candidates to jump to, not the list on
- * the page. It is the same shape as `GlobalSearch` itself, which CLAUDE.md
+ * the page. It is the same shape as Look up's own box, which CLAUDE.md
  * names among the sanctioned add-picker cases.
  */
 const query = ref("");

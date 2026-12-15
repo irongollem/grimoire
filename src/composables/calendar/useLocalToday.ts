@@ -9,7 +9,7 @@ export function localDateString(d: Date): string {
 
 /**
  * Reactive local calendar date for comparing against date-only columns like
- * session_proposals.proposed_date.
+ * campaign_sessions.scheduled_on.
  *
  * Exists because `new Date().toISOString().slice(0, 10)` — the pattern this
  * replaces — was wrong twice over for that comparison: it was captured once

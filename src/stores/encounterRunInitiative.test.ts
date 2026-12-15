@@ -39,40 +39,60 @@ describe("runner initiative", () => {
     expect(store.randomizeInitiativeEachRound).toBe(true);
   });
 
-  it("rolling for everyone fills the blanks, never overwrites, and does not start combat", async () => {
+  const party = () => [
+    combatant("a", { initiative: 18 }),
+    combatant("b"),
+    monster("m"),
+    combatant("c", { party_member_id: undefined, companion_id: "comp-1" }),
+  ];
+
+  // Bug caught: rolling for a hero whose player will, leaving blank one nobody can roll for, or skipping monsters and
+  // companions; the AI table's bare call leaving a hero blank.
+  it.each([
+    ["that hero's player rolling", { leaveFor: new Set(["pm-b"]) }, [18, null, 7, 7]],
+    ["only another hero's player rolling", { leaveFor: new Set(["pm-a"]) }, [18, 7, 7, 7]],
+    ["no option", undefined, [18, 7, 7, 7]],
+  ])("starting combat with %s fills only those blanks and moves to round 1", async (_name, options, expected) => {
     const store = useEncounterRunStore();
     store.setInitiativeRoller(async () => 7);
-    store.combatants = [combatant("a", { initiative: 18 }), combatant("b"), monster("m")];
+    store.combatants = party();
     store.round = 0;
 
-    expect(await store.rollAllInitiatives()).toBe(true);
+    await store.startCombat(options);
 
-    expect(store.combatants.map((c) => c.initiative)).toEqual([18, 7, 7]);
-    expect(store.started).toBe(false);
-    expect(store.round).toBe(0);
+    const byId = new Map(store.combatants.map((c) => [c.instance_id, c.initiative]));
+    expect(["a", "b", "m", "c"].map((id) => byId.get(id))).toEqual(expected);
+    expect(store.started).toBe(true);
+    expect(store.round).toBe(1);
   });
 
-  it("cancelling a prompt leaves the rest blank and reports it", async () => {
+  it("cancelling a prompt leaves the rest blank and still starts", async () => {
     const store = useEncounterRunStore();
     let calls = 0;
     store.setInitiativeRoller(async () => (++calls === 1 ? 12 : null));
     store.combatants = [combatant("a"), combatant("b"), combatant("c")];
 
-    expect(await store.rollAllInitiatives()).toBe(false);
+    await store.startCombat();
+
+    expect(calls).toBe(2);
     expect(store.combatants.map((c) => c.initiative)).toEqual([12, null, null]);
+    expect(store.started).toBe(true);
   });
 
-  it("starting combat rolls only the missing and moves to round 1", async () => {
+  // Bug caught: a prompt answered after another fight was opened starting that one.
+  it("does not start the fight that took over the store while a prompt was open", async () => {
     const store = useEncounterRunStore();
-    store.setInitiativeRoller(async () => 3);
-    store.combatants = [combatant("a", { initiative: 15 }), combatant("b")];
-    store.round = 0;
+    store.encounterId = "one";
+    store.setInitiativeRoller(async () => {
+      store.encounterId = "two";
+      return 9;
+    });
+    store.combatants = [combatant("a"), combatant("b")];
 
     await store.startCombat();
 
-    expect(store.combatants.map((c) => c.initiative)).toEqual([15, 3]);
-    expect(store.started).toBe(true);
-    expect(store.round).toBe(1);
+    expect(store.started).toBe(false);
+    expect(store.combatants.map((c) => c.initiative)).toEqual([null, null]);
   });
 
   it("a second roll request while one is open does nothing, so a prompt is never asked twice", async () => {
@@ -84,7 +104,6 @@ describe("runner initiative", () => {
 
     const first = store.rollInitiative("a");
     await store.rollInitiative("b");
-    expect(await store.rollAllInitiatives()).toBe(false);
     expect(roller).toHaveBeenCalledTimes(1);
     answer(9);
     await first;
@@ -116,17 +135,6 @@ describe("runner initiative", () => {
     store.round = 2;
     await store.startCombat();
     expect(roller).not.toHaveBeenCalled();
-  });
-
-  it("names the party members who have not rolled, not monsters or companions", () => {
-    const store = useEncounterRunStore();
-    store.combatants = [
-      combatant("a", { initiative: 4 }),
-      combatant("b"),
-      monster("m"),
-      combatant("c", { party_member_id: undefined, companion_id: "comp-1" }),
-    ];
-    expect(store.unrolledPlayers.map((c) => c.instance_id)).toEqual(["b"]);
   });
 
   it("marks equal totals as tied and leaves blanks out", () => {

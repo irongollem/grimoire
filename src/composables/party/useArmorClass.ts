@@ -23,7 +23,7 @@ export type AcSubject = AcMember & MemberChoices & { conditions?: readonly Appli
  * call sites keep `wildshape_state?.beast_ac ?? acFor(member)`.
  *
  * Shared across all v-for rows via `createSharedComposable` — each row
- * (RunnerCombatantRow/Card, PartyTrackerRow, ...) would otherwise instantiate its
+ * (PlayRosterRow, the card, PartyTrackerRow, ...) would otherwise instantiate its
  * own copy and re-scan the inventory and item catalog per row.
  */
 function useArmorClassImpl() {

@@ -380,7 +380,7 @@ A roll table is a list of options, so it has a second use: the DM sends it to th
 - **The table votes** (`vote`): the DM watches the tally and closes it when they choose; the result is the DM's call (`outcome_option_id`, or none), never an engine's.
 - **Each rolls** (`roll`): a player rolls the table from their own screen. The server rolls.
 
-**A vote is hidden while it is open** (decision 2), so nobody copies the first answer; the DM may switch one to open, also while it runs. **Session scheduling stays its own thing** (decision 3): `session_proposals` is a vote too, but it is not folded in.
+**A vote is hidden while it is open** (decision 2), so nobody copies the first answer; the DM may switch one to open, also while it runs. **Session scheduling stays its own thing** (decision 3): a planned session (`campaign_sessions` with a `scheduled_on`, since #1437 `session_proposals` is gone) collects availability, which is a vote too, but it is not folded in.
 
 **Entries can be things.** An entry may carry `ref` (`{kind: "monster" | "item" | "npc", id}`; a monster or item id is a campaign uuid or a library text id, the #597 split) and a `blurb`, one or two sentences the players read under the picture. `notes` stays DM-only. The editor resolves pictures through `useEntryPictures`. Library ids in `ref` are checked by `supabase/checks/content_integrity.sql`.
 

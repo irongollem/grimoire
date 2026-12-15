@@ -561,3 +561,27 @@ describe("useSoloAttack: Archery", () => {
     expect(card(dagger)).toBe(5);
   });
 });
+
+describe("useSoloAttack with a DM's ruling for the next roll", () => {
+  const ruling: D20Extras = { rules: [{ effect: { kind: "d20_mode", test: { roll: "attack" }, mode: "disadvantage" } as PassiveEffect, source: { kind: "dm", id: "r1", label: "DM's ruling", once: { member: "mira", effect: "r1" } } }] };
+
+  // Bug caught: the ruling left in the engine's composition after the card lost its claim, so the engine keeps the lower die the card never had to throw.
+  it("scores a to-hit without a ruling the card did not win", async () => {
+    const t = setup(ruling);
+    t.attack.aim(sword);
+    t.attack.pickTarget("orc");
+    expect(t.attack.toHitCard.value!.oneShots.map((o) => o.claim.effect)).toEqual(["r1"]);
+    expect(t.attack.toHitCard.value!.modes).toEqual([]);
+    await t.attack.rollToHit({ faces: [18, 3], atTable: false, mode: "normal", won: [] });
+    expect(t.attack.state.value.step).toBe("damage");
+  });
+
+  // Bug caught: a won ruling dropped from the engine's composition, so the two dice the card threw are scored as a straight roll.
+  it("scores a to-hit with the ruling the card won, keeping the lower die", async () => {
+    const t = setup(ruling);
+    t.attack.aim(sword);
+    t.attack.pickTarget("orc");
+    await t.attack.rollToHit({ faces: [18, 3], atTable: false, mode: "normal", won: ["r1"] });
+    expect(t.attack.state.value.step).toBe("idle");
+  });
+});

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { effectScope, nextTick, ref } from "vue";
+import { createApp, effectScope, nextTick, ref } from "vue";
 import type { RunCombatant } from "@/types/encounter.types";
 
 const discover = vi.hoisted(() => vi.fn());
@@ -22,21 +22,24 @@ vi.mock("@/composables/party/useParty", async () => {
 });
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: discover }) }));
 vi.mock("@/composables/party/useConcentration", () => ({
-  useConcentration: () => ({ rollConcentrationSave: vi.fn(), endConcentration: vi.fn() }),
+  useConcentration: () => ({ concentrationAfterDamage: vi.fn() }),
 }));
 // The sheet AC with the conditions it is asked with: one more for each condition on the combatant.
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: (_m: unknown, conditions: unknown[] = []) => 10 + conditions.length }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({}) }));
 
 import { useRunnerCombatant } from "./useRunnerCombatant";
+import { RUNNER_PLAYBACK, useTurnPlayback, type TurnPlayback } from "./useTurnPlayback";
 
 const monster = (instance_id: string, hp = 7): RunCombatant =>
   ({ instance_id, type: "monster", name: instance_id, hp, max_hp: hp, temp_hp: 0, conditions: [] }) as unknown as RunCombatant;
 
-function setup(initial: RunCombatant) {
+function setup(initial: RunCombatant, playback?: TurnPlayback) {
   const shown = ref(initial);
   const scope = effectScope();
-  const api = scope.run(() => useRunnerCombatant(() => shown.value))!;
+  const app = createApp({});
+  if (playback) app.provide(RUNNER_PLAYBACK, playback);
+  const api = scope.run(() => app.runWithContext(() => useRunnerCombatant(() => shown.value)))!;
   return { api, shown, scope };
 }
 
@@ -124,5 +127,36 @@ describe("useRunnerCombatant: revealing a monster", () => {
     const { api } = setup(revealed as unknown as RunCombatant);
     await api.handleCycleReveal();
     expect(discover).toHaveBeenCalledWith({ monsters: [{ id: "m1" }], audience: { audience: "party", audience_members: [] } });
+  });
+});
+
+describe("useRunnerCombatant: a server-played turn's damage lands after its dice", () => {
+  const turn = { turn: { instanceId: "ogre", optionId: "o", kind: "attack", summary: "s", reason: "r", picked: "rules" }, outcomes: [{ kind: "attack", attackerId: "ogre", targetId: "goblin", action: "Club", hit: true }], provokedPlayer: [], reactionOffered: null, reactionOfferId: null } as never;
+
+  // Bug caught: the hit points dropping the moment the fight adopted the turn, ahead of the walk and the dice.
+  it("shows the held hit points until it lands, and flashes at release rather than at adoption", async () => {
+    const pb = useTurnPlayback();
+    const { api, shown } = setup(monster("goblin", 7), pb);
+    void pb.play(turn, [monster("goblin", 7)]);
+    shown.value = monster("goblin", 3); // the fight adopted the damage
+    await nextTick();
+    expect(api.displayHp.value).toBe(7);
+    expect(api.flashInfo.value).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3000);
+    await nextTick();
+    expect(api.displayHp.value).toBe(3);
+    expect(api.flashInfo.value?.delta).toBe(-4);
+  });
+
+  // Bug caught: the DM's own tap landing on a stale number while a hold was up.
+  it("lets go of the hold before the DM's own write", async () => {
+    const pb = useTurnPlayback();
+    const { api, shown } = setup(monster("goblin", 7), pb);
+    void pb.play(turn, [monster("goblin", 7)]);
+    shown.value = monster("goblin", 3);
+    api.handleSetHp("5");
+    expect(store.setHp).toHaveBeenCalledWith("goblin", 5);
+    expect(api.flashInfo.value?.delta).toBe(2); // from the real 3, not the held 7
+    expect(pb.stage.value).toBe("landed");
   });
 });

@@ -23,7 +23,7 @@ import { escapeHtml } from "../_shared/emailHtml.ts";
  * wall-clock campaign date with no timezone, so it is formatted in UTC on
  * purpose — local-TZ parsing would shift it by a day for half the world.
  */
-export function formatProposalDate(date: string, time: string | null): string {
+export function formatSessionDate(date: string, time: string | null): string {
   const d = new Date(`${date}T00:00:00Z`);
   const dateLabel = d.toLocaleDateString("en-US", {
     weekday: "long",
@@ -32,7 +32,7 @@ export function formatProposalDate(date: string, time: string | null): string {
     day: "numeric",
     timeZone: "UTC",
   });
-  // proposed_time is HH:mm or HH:mm:ss from Postgres `time` — trim the seconds.
+  // scheduled_time is HH:mm or HH:mm:ss from Postgres `time` — trim the seconds.
   return time ? `${dateLabel} at ${time.slice(0, 5)}` : dateLabel;
 }
 
@@ -75,28 +75,33 @@ function rsvpButtons(rsvp: RsvpLinks): string {
   </p>`;
 }
 
-export function proposalCreatedEmail(args: {
+export function sessionScheduledEmail(args: {
   campaignName: string;
   dmName: string;
-  proposalTitle: string;
-  proposedDate: string;
-  proposedTime: string | null;
+  sessionTitle: string;
+  scheduledOn: string;
+  scheduledTime: string | null;
+  /** A settled evening ("scheduled") rather than a suggested date ("proposed"). */
+  confirmed: boolean;
   /** Omitted when no token could be issued — the email still ships, minus the buttons. */
   rsvp?: RsvpLinks | null;
 }): EmailContent {
-  const { campaignName, dmName, proposalTitle, proposedDate, proposedTime } = args;
+  const { campaignName, dmName, sessionTitle, scheduledOn, scheduledTime, confirmed } = args;
   const rsvp = args.rsvp ?? null;
-  const when = formatProposalDate(proposedDate, proposedTime);
+  const when = formatSessionDate(scheduledOn, scheduledTime);
+  const verb = confirmed ? "scheduled" : "proposed a date for";
   const ask = rsvp
     ? "Answer straight from this email, or accept the invitation attached and your calendar app will tell us for you."
     : "Let your DM know whether you can make it.";
   return {
-    subject: `New session date proposed: ${campaignName}`,
+    subject: confirmed
+      ? `New session scheduled: ${campaignName}`
+      : `New session date proposed: ${campaignName}`,
     html: layout(
       campaignName,
       `<p style="font-size: 1rem; line-height: 1.6;">
-    <strong>${escapeHtml(dmName)}</strong> proposed a date for
-    <strong>${escapeHtml(proposalTitle)}</strong>:
+    <strong>${escapeHtml(dmName)}</strong> ${verb}
+    <strong>${escapeHtml(sessionTitle)}</strong>:
   </p>
   <p style="font-size: 1.1rem; line-height: 1.6; margin: 0.75rem 0;">📅 <strong>${escapeHtml(when)}</strong></p>
   <p style="font-size: 1rem; line-height: 1.6;">${ask}</p>${rsvp ? rsvpButtons(rsvp) : ""}`,
@@ -104,7 +109,7 @@ export function proposalCreatedEmail(args: {
       "/play/settings",
     ),
     text:
-      `${dmName} proposed a date for ${proposalTitle}: ${when}.\n\n` +
+      `${dmName} ${verb} ${sessionTitle}: ${when}.\n\n` +
       (rsvp
         ? `I'm in: ${rsvp.yesUrl}\nCan't make it: ${rsvp.noUrl}\n\n`
         : "") +

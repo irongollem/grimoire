@@ -118,7 +118,7 @@ const { imageMultiplierFor } = useProviderConfig();
 const stylizeCost = computed(() => wholeCredits(costOf("entity_image", { size: "1024x1024" }) * imageMultiplierFor("openai")));
 
 async function runStylize() {
-  if (!requireCredits(stylizeCost.value)) return;
+  if (!(await requireCredits(stylizeCost.value))) return;
   error.value = null;
   try {
     const updated = await stylize({

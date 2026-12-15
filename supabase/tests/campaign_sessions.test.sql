@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(74);
 
 -- The session log (#985, 20261006072708 + 20261006072853). A session is a row
 -- in a log: a DM-given number that is a label (repeats allowed), an optional
@@ -12,7 +12,7 @@ select plan(53);
 
 select has_table('public', 'campaign_sessions', 'a session is a row in a log');
 select hasnt_table('public', 'campaign_session_state', 'the overwritten single row is gone');
-select has_function('public', 'start_campaign_session', array['uuid', 'integer', 'text', 'uuid'], 'start says which session it is');
+select has_function('public', 'start_campaign_session', array['uuid', 'uuid', 'integer', 'text', 'date'], 'start says which planned session or regular evening it is');
 select has_function('public', 'end_campaign_session', array['uuid'], 'closing the table is a command');
 select has_function('public', 'resume_campaign_session', array['uuid'], 'an ended session can be continued');
 select has_function('public', 'get_player_sessions', array['uuid'], 'players read past sessions through a projection');
@@ -25,7 +25,8 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, r
 values
   ('98500000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
   ('98500000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-player@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
-  ('98500000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-outsider@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+  ('98500000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-outsider@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('98500000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'log-codm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 
 insert into public.campaigns (id, user_id, name, game_system)
 values ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000001', 'Logged', 'dnd5e-2014');
@@ -35,7 +36,8 @@ values ('98500000-0000-4000-8000-000000000030', '98500000-0000-4000-8000-0000000
 
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
   ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000001', 'dm', 'DM', null),
-  ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000002', 'player', 'Player', '98500000-0000-4000-8000-000000000030')
+  ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000002', 'player', 'Player', '98500000-0000-4000-8000-000000000030'),
+  ('98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000004', 'dm', 'Co-DM', null)
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 insert into public.quests (id, user_id, campaign_id, title) values
@@ -44,8 +46,20 @@ insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, is
   ('98500000-0000-4000-8000-000000000021', '98500000-0000-4000-8000-000000000020', '98500000-0000-4000-8000-000000000010', 'A', 'hidden', false);
 insert into public.encounters (id, user_id, campaign_id, name)
 values ('98500000-0000-4000-8000-000000000040', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Ambush');
-insert into public.session_proposals (id, user_id, campaign_id, proposed_date, title)
-values ('98500000-0000-4000-8000-000000000050', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', current_date, 'Into the Mere');
+-- A planned evening is a session that has not started (#1437 n4), and another campaign's own plan.
+insert into public.campaign_sessions (id, user_id, campaign_id, title, scheduled_on, scheduled_time, schedule_status)
+values ('98500000-0000-4000-8000-000000000050', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        'Into the Mere (plan)', current_date, '19:30', 'proposed');
+insert into public.campaigns (id, user_id, name, game_system)
+values ('98500000-0000-4000-8000-000000000011', '98500000-0000-4000-8000-000000000003', 'Elsewhere', 'dnd5e-2014');
+-- The same DM also runs that campaign, so RLS lets them see its plan: only the function's own campaign scope
+-- stands between naming it under campaign A's id and starting it.
+insert into public.campaign_members (campaign_id, user_id, role, display_name)
+values ('98500000-0000-4000-8000-000000000011', '98500000-0000-4000-8000-000000000001', 'dm', 'DM')
+on conflict (campaign_id, user_id) do update set role = excluded.role;
+insert into public.campaign_sessions (id, user_id, campaign_id, title, scheduled_on, schedule_status)
+values ('98500000-0000-4000-8000-000000000052', '98500000-0000-4000-8000-000000000003', '98500000-0000-4000-8000-000000000011',
+        'Theirs', current_date + 2, 'confirmed');
 
 insert into public.npcs (id, user_id, campaign_id, name, audience, audience_members, player_visible_fields) values
   ('98500000-0000-4000-8000-000000000060', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in play', 'nobody', '{}'::uuid[], array['name']),
@@ -68,12 +82,16 @@ update public.npcs set audience = 'members', audience_members = array['98500000-
 select is((select session_id from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
   null, 'a share while no session is open belongs to none yet');
 
-select is((public.start_campaign_session('98500000-0000-4000-8000-000000000010', 15, ' Into the Mere ', '98500000-0000-4000-8000-000000000050')).number,
+select is((public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010',
+  p_session_id => '98500000-0000-4000-8000-000000000050', p_number => 15, p_title => ' Into the Mere ')).number,
   15, 'the DM says which session it is');
 select set_config('grimoire.s15', (select id::text from public.campaign_sessions where number = 15), true);
 select is((select title from public.campaign_sessions where number = 15), 'Into the Mere', 'the title is trimmed');
-select is((select session_id::text from public.session_proposals where id = '98500000-0000-4000-8000-000000000050'),
-  current_setting('grimoire.s15'), 'the scheduled session points at the session it became');
+select is(current_setting('grimoire.s15'), '98500000-0000-4000-8000-000000000050',
+  'starting a planned session starts that row, the plan is the session and no second record appears');
+select is((select row(started_at is not null, schedule_status, scheduled_on = current_date)::text
+             from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000050'),
+  row(true, 'confirmed', true)::text, 'it starts, and playing a proposed evening confirms it');
 select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
   current_setting('grimoire.s15'), 'what was shared during prep joins the session started next');
 
@@ -81,7 +99,7 @@ select is((select session_id::text from public.reveals where npc_id = '98500000-
 -- comparison means something inside one transaction).
 update public.campaign_sessions set started_at = timestamptz '2026-10-05 19:30+00'
  where id = current_setting('grimoire.s15')::uuid;
-select is((public.start_campaign_session('98500000-0000-4000-8000-000000000010', 99, 'ignored', null)).number,
+select is((public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_number => 99, p_title => 'ignored')).number,
   15, 're-starting while one is open returns the open session');
 select is((select started_at from public.campaign_sessions where id = current_setting('grimoire.s15')::uuid),
   timestamptz '2026-10-05 19:30+00', 'and keeps its clock');
@@ -131,6 +149,9 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
   'neither projection hands back who started a session');
 select is((select title from public.get_player_sessions('98500000-0000-4000-8000-000000000010')),
   'Into the Mere', 'a player reads past session labels');
+select is((select row(scheduled_on = current_date, scheduled_time, schedule_status)::text
+             from public.get_player_sessions('98500000-0000-4000-8000-000000000010')),
+  row(true, '19:30:00'::time, 'confirmed')::text, 'and the plan it was started from, through the one door a player has');
 select is((select count(*)::integer from public.reveals where location_id is not null), 1, 'a player reads their own place reveals');
 update public.reveals set session_id = null where npc_id = '98500000-0000-4000-8000-000000000060';
 select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000060'),
@@ -138,6 +159,10 @@ select is((select session_id::text from public.reveals where npc_id = '98500000-
 select throws_ok(
   $$ select public.start_campaign_session('98500000-0000-4000-8000-000000000010') $$,
   'Not authorized', 'a player cannot start a session');
+select throws_ok(
+  format($$ select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_session_id => %L) $$,
+    current_setting('grimoire.s15')),
+  'Not authorized', 'nor a planned one by naming it');
 select throws_ok(
   $$ select public.end_campaign_session('98500000-0000-4000-8000-000000000010') $$,
   'Not authorized', 'a player cannot end one');
@@ -200,7 +225,7 @@ select is((public.resume_campaign_session(current_setting('grimoire.s15')::uuid)
 select public.end_campaign_session('98500000-0000-4000-8000-000000000010');
 
 -- A second session, deliberately numbered like an earlier one: labels repeat.
-select public.start_campaign_session('98500000-0000-4000-8000-000000000010', 15, 'Into the Mere, again', null);
+select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_number => 15, p_title => 'Into the Mere, again');
 select is((select count(*)::integer from public.campaign_sessions where number = 15), 2,
   'two sessions can share a number');
 select throws_ok(
@@ -223,6 +248,65 @@ select is((public.start_campaign_session('98500000-0000-4000-8000-000000000010')
   'a session may start with no number');
 select public.end_campaign_session('98500000-0000-4000-8000-000000000010');
 
+-- ── Starting a plan, an evening, or nothing (#1437 n4, 20261214094436) ───────
+
+insert into public.campaign_sessions (id, user_id, campaign_id, played_on)
+values ('98500000-0000-4000-8000-000000000053', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', current_date - 1);
+insert into public.campaign_sessions (id, user_id, campaign_id, title, scheduled_on, replaces_date, schedule_status)
+values ('98500000-0000-4000-8000-000000000054', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        'The Heist', current_date + 3, current_date + 3, 'regular');
+
+select throws_ok(
+  $$ select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_session_id => '98500000-0000-4000-8000-000000000052') $$,
+  'Not authorized', 'a DM of two campaigns cannot start one''s plan by naming it under the other''s id');
+select is((select started_at from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000052'), null,
+  'and that plan did not start');
+select throws_ok(
+  $$ select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_session_id => '98500000-0000-4000-8000-000000000053') $$,
+  'That session has already been played', 'an evening already in the log is not started again');
+select throws_ok(
+  $$ select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010',
+       p_session_id => '98500000-0000-4000-8000-000000000054', p_cadence_date => current_date) $$,
+  'Start a planned session or a regular evening, not both', 'a plan and a regular evening together say two things');
+
+-- A regular evening that was named and not yet played: the numbers and the title come from the DM.
+select is((public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010',
+  p_session_id => '98500000-0000-4000-8000-000000000054', p_number => 21, p_title => 'The Heist, night one')).number,
+  21, 'a named regular evening starts as that row, with the number the DM gave');
+select is((select row(title, schedule_status)::text from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000054'),
+  row('The Heist, night one', 'regular')::text, 'the title comes from the start, and a regular evening stays regular');
+select public.end_campaign_session('98500000-0000-4000-8000-000000000010');
+
+-- A computed regular evening has no row until it is played.
+select is((public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_cadence_date => current_date - 2)).scheduled_on,
+  current_date - 2, 'a regular evening started from the rhythm is recorded as that evening');
+select is((select row(schedule_status, replaces_date = scheduled_on, started_at is not null)::text
+             from public.campaign_sessions where replaces_date = current_date - 2),
+  row('regular', true, true)::text, 'as a regular evening that stands on its own date and has begun');
+select public.end_campaign_session('98500000-0000-4000-8000-000000000010');
+select throws_ok(
+  $$ select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_cadence_date => current_date - 2) $$,
+  'That evening already has a session: start it instead', 'a regular evening can be played once, so it is not offered as next again');
+select throws_ok(
+  $$ select public.start_campaign_session(p_campaign_id => '98500000-0000-4000-8000-000000000010', p_cadence_date => current_date + 3) $$,
+  'That evening already has a session: start it instead', 'nor started as a bare evening when it was already named or moved');
+
+-- A player answers for a planned evening they cannot read the row of.
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000002', true);
+select lives_ok(
+  $$ insert into public.session_availability (session_id, campaign_id, user_id, available)
+     values ('98500000-0000-4000-8000-000000000054', '98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000002', true) $$,
+  'a player answers for a planned session though campaign_sessions is the DM''s to read');
+select throws_ok(
+  $$ insert into public.session_availability (session_id, campaign_id, user_id, available)
+     values ('98500000-0000-4000-8000-000000000052', '98500000-0000-4000-8000-000000000010', '98500000-0000-4000-8000-000000000002', true) $$,
+  null, null, 'but not for a session of another campaign filed under their own');
+select throws_ok(
+  $$ insert into public.session_availability (session_id, campaign_id, user_id, available)
+     values ('98500000-0000-4000-8000-000000000052', '98500000-0000-4000-8000-000000000011', '98500000-0000-4000-8000-000000000002', true) $$,
+  '42501', null, 'nor by filing the answer under the other campaign');
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000001', true);
+
 -- ── Corrections and notes ────────────────────────────────────────────────────
 
 select lives_ok(
@@ -243,6 +327,40 @@ select is((select session_id from public.notes where id = '98500000-0000-4000-80
   'deleting a session keeps its note, unlinked');
 select is((select count(*)::integer from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'), 1,
   'and what the party learned stays learned');
+
+-- ── Cancelling as a co-DM (#1437 review) ─────────────────────────────────────
+-- A plan used to be a proposal any DM could cancel; as a session row its delete was its author's or the owner's,
+-- so a co-DM's Cancel deleted nothing and said nothing. The owner's plan, and a session the owner played:
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000001', true);
+insert into public.campaign_sessions (id, user_id, campaign_id, title, scheduled_on, schedule_status)
+values ('98500000-0000-4000-8000-000000000056', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        'Market day', current_date + 9, 'proposed');
+insert into public.campaign_sessions (id, user_id, campaign_id, number, title, played_on)
+values ('98500000-0000-4000-8000-000000000057', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        3, 'Played', current_date - 30);
+insert into public.campaign_sessions (id, user_id, campaign_id, number, title, started_at, ended_at)
+values ('98500000-0000-4000-8000-000000000058', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010',
+        4, 'Run through Start', now() - interval '1 day', now() - interval '20 hours');
+
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000002', true);
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056';
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000004', true);
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056'), 1,
+  'a player cannot cancel a plan');
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057';
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057'), 1,
+  'a co-DM cannot delete a session another DM played');
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000058';
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000058'), 1,
+  'nor one another DM ran through Start');
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056';
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000056'), 0,
+  'a co-DM can cancel a plan another DM made');
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000003', true);
+delete from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057';
+select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000004', true);
+select is((select count(*)::integer from public.campaign_sessions where id = '98500000-0000-4000-8000-000000000057'), 1,
+  'and an outsider deletes nothing');
 
 select * from finish();
 rollback;

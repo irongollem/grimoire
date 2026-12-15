@@ -65,7 +65,7 @@ export function endOfFightPatches(input: EndOfFightInput): EndOfFightPatches {
             current_hp: c.hp,
             conditions: conditionsAfterFight(c.conditions, input.combatants),
             curses: c.curses,
-            // The roll was for this fight; the next lobby starts blank.
+            // The roll was for this fight; the next fight starts blank.
             current_initiative: null,
             death_save_successes: c.death_saves.successes,
             death_save_failures: c.death_saves.failures,

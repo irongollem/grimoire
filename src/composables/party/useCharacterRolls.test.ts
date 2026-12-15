@@ -115,9 +115,9 @@ describe("rollAbility", () => {
 
   it("names the check's total for the ability table only when Jack of All Trades adds to it", () => {
     h.jack = "any_check";
-    expect(useCharacterRolls(() => bard).abilityCheckBonus.value).toEqual({ amount: 2, source: "Jack of All Trades" });
+    expect(useCharacterRolls(() => bard).abilityCheckExtras.value.dex).toEqual({ amount: 2, dice: [], sources: ["Jack of All Trades"] });
     h.jack = "skill_check";
-    expect(useCharacterRolls(() => bard).abilityCheckBonus.value).toBeNull();
+    expect(useCharacterRolls(() => bard).abilityCheckExtras.value).toEqual({});
   });
 });
 
@@ -171,6 +171,17 @@ describe("rollInitiative", () => {
     encounterWith([{ party_member_id: "pm-1", initiative: null }]);
     await useCharacterRolls(() => member).rollInitiative();
     expect(h.updateMember).toHaveBeenCalledWith({ id: "pm-1", update: { current_initiative: 18 } });
+  });
+
+  // SRD 5.2 "Surprise": disadvantage on the Initiative roll, and only on the one the fight is waiting for (#1437).
+  it.each([
+    ["the fight still waits for it", null, ["disadvantage"]],
+    ["it already has one", 4, []],
+  ])("rolls a surprised hero's initiative by whether %s", async (_when, initiative, modes) => {
+    rolled(10);
+    encounterWith([{ party_member_id: "pm-1", initiative, surprised: true }]);
+    await useCharacterRolls(() => member).rollInitiative();
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(modes);
   });
 
   it("leaves an initiative already in the fight alone, so a second roll cannot reorder it", async () => {

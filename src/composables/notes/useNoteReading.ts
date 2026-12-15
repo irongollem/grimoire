@@ -1,6 +1,7 @@
 import { onBeforeUnmount, ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 
 export type ReadingVoice = "male" | "female";
 /** With feeling (ElevenLabs, with delivery cues: the maintainer's pick by ear) or plainly, on the cheaper service. */
@@ -71,6 +72,7 @@ async function refusalOf(response: Response): Promise<string> {
  */
 export function useNoteReading(transport: ReadingTransport = sendToNoteReading) {
   const client = useQueryClient();
+  const { ensureAiNotice } = useAiUseGate();
   const busy = ref<"estimate" | "make" | "listen" | null>(null);
   const problem = ref<string | null>(null);
   const audioUrl = ref<string | null>(null);
@@ -109,6 +111,8 @@ export function useNoteReading(transport: ReadingTransport = sendToNoteReading) 
 
   /** Has the note read aloud. True when it was made; the note's own row then says so, and the lists are read again. */
   async function make(noteId: string, how: { voice: ReadingVoice; telling: ReadingTelling }): Promise<boolean> {
+    // Making the recording is the AI action (#1437 l5); the price read (`estimate`) and playing one that exists (`listen`) are not.
+    if (!(await ensureAiNotice())) return false;
     const made = await ask("make", noteId, how, async () => true);
     if (made !== true) return false;
     forget();

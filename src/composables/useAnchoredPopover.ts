@@ -18,7 +18,7 @@ export function useAnchoredPopover(
   // `Element`, not `HTMLElement`: the world web anchors to an SVG node
   // inside the graph, and everything used here — getBoundingClientRect,
   // contains — is on Element. Widening a parameter breaks no existing caller.
-  triggerRef: Ref<Element | null>,
+  triggerRef: Readonly<Ref<Element | null>>,
   isOpen: Ref<boolean>,
   onDismiss: () => void,
 ) {

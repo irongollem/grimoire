@@ -6,7 +6,7 @@
 --
 CREATE FUNCTION public.end_active_effect(p_member_id uuid, p_effect_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
+    SET search_path TO ''
     AS $$
 declare
   v_entry jsonb;
@@ -15,6 +15,10 @@ begin
     from public.party_members pm, jsonb_array_elements(pm.active_effects) as e(entry)
    where pm.id = p_member_id and e.entry ->> 'id' = p_effect_id::text;
   if not private.plays_or_runs(p_member_id) and not private.plays_or_runs(private.try_uuid(v_entry ->> 'by_member')) then
+    raise exception 'Access denied' using errcode = '42501';
+  end if;
+  if v_entry ->> 'source' = 'dm'
+     and not coalesce(private.is_campaign_dm((select pm.campaign_id from public.party_members pm where pm.id = p_member_id)), false) then
     raise exception 'Access denied' using errcode = '42501';
   end if;
   update public.party_members pm

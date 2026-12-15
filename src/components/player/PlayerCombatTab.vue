@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-3">
-    <PlayerRollModeControl :creature="rolls.creature()" :shown="ROLL_TARGETS" />
+    <PlayerRollModeControl :creature="rolls.creature()" :rulings="dmRulings" :shown="ROLL_TARGETS" />
 
     <!-- ── Hide action / hidden state ────────────────────────────────────────── -->
     <!-- Take the Hide action (rolls Dexterity (Stealth) + marks the Hidden
@@ -360,6 +360,7 @@ import { useRuleset } from "@/composables/rules/useRuleset";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { IMPROVISED_ATTACK, rollHint, UNARMED_ATTACK, weaponAttackFacts, weaponThrown, type AttackFacts, type CharacterRolls } from "@/composables/party/characterRolls";
 import { WEAPON_MASTERY_DEFINITIONS } from "@/data/weaponMastery";
+import { dmRulingsOf } from "@/rules/dmRulings";
 import PlayerRollModeControl from "@/components/player/PlayerRollModeControl.vue";
 import { hideOutcome, HIDE_DC_2024 } from "@/rules/hide";
 import { hiddenCondition } from "@/rules/fight/stances";
@@ -388,6 +389,7 @@ const props = defineProps<{
   rolls: CharacterRolls;
   wildshapeMonster?: PlayerVisibleMonster;
 }>();
+const dmRulings = computed(() => dmRulingsOf(props.member));
 const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifier: number; total: number }] }>();
 
 // One feature graph for the whole tab: the action card, the rider pickers and the

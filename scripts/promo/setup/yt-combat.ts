@@ -19,7 +19,7 @@ export const ORDER = {
   "Toddy Bellows": 6,
 };
 
-/** The monsters the DM reveals in the lobby, so the players see all of them. */
+/** The monsters the DM reveals once the fight has started, so the players see all of them. */
 export const MONSTERS = ["Marzipan Sentry", "Toffee Maw", "Spun Glass Hound 1", "Spun Glass Hound 2"];
 
 /** The HP box of a runner row. */
@@ -27,16 +27,19 @@ export function hpOf(page: Page, name: string): Locator {
   return combatantWrap(page, name).locator(".hp-cell input").first();
 }
 
-/** The builder's card whose heading is `title` (Details, Party Members, Combatants, Difficulty Analysis). */
-export function builderCard(page: Page, title: string): Locator {
-  return page.locator("div.rounded-lg.border", { has: page.getByRole("heading", { name: title, exact: true }) }).first();
+/** The builder's main card: the party line, the roster and the creature picker. */
+export function combatantsCard(page: Page): Locator {
+  return page.locator("section", { has: page.getByRole("heading", { name: "Combatants", exact: true }) }).first();
 }
 
-/** The builder's smaller cards (Events, Loot, Traps & Hazards) have a title span rather than a heading. */
-export function sideCard(page: Page, title: string): Locator {
-  return page
-    .locator("div.rounded-lg.border", { has: page.locator("span.text-label-lg", { hasText: new RegExp(`^\\s*${title}`) }) })
-    .first();
+/** The header of a folded section at the builder's side; it reads "Events" or "Events · 2". */
+export function foldHeader(page: Page, title: string): Locator {
+  return page.getByRole("button", { name: new RegExp(`^\\s*${title}( ·|\\s*$)`) }).first();
+}
+
+/** The folded section that header opens. */
+export function fold(page: Page, title: string): Locator {
+  return page.locator("section", { has: foldHeader(page, title) }).last();
 }
 
 /** Scrolls the stat block panel (its own scroller, not the page) smoothly. */

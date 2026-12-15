@@ -22,6 +22,7 @@ const sources = {
     { id: "pm1", speed: 30 },
     { id: "pm2", speed: 30, origin_grants: { species: { speed: { walk: 30, fly: 50 }, subrace: null } } },
   ],
+  companions: [{ id: "hawk", stat_block: { speed: "10 ft., fly 60 ft." } }],
 } as unknown as SpeedSources;
 const NONE = { extras: {}, ruleset: "2024" } as const;
 const feature = (name: string, ...passive: PassiveEffect[]): EngineFeature => ({ feature: { id: name, name }, mechanics: { passive } });
@@ -36,6 +37,12 @@ describe("a combatant's speeds", () => {
   it("a character walks at the sheet's speed, with its species' other movements", () => {
     expect(walk(c({ type: "player", party_member_id: "pm1" }), sources, NONE)).toBe(30);
     expect(combatantSpeeds(c({ type: "player", party_member_id: "pm2" }), sources, NONE)?.speeds).toEqual({ walk: 30, fly: 50 });
+  });
+  // Bug: a companion had no base on the board, so no condition ever reached its speed and its move counter said unknown.
+  it("a companion moves at its stat block's speeds, its conditions on them", () => {
+    const hawk = c({ type: "player", companion_id: "hawk" });
+    expect(combatantSpeeds(hawk, sources, NONE)?.speeds).toEqual({ walk: 10, fly: 60 });
+    expect(walk({ ...hawk, conditions: [{ name: "Grappled" }] }, sources, NONE)).toBe(0);
   });
   it("an NPC walks at its stat block's speed", () => {
     expect(walk(c({ npc_id: "n1" }), sources, NONE)).toBe(25);

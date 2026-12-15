@@ -1,6 +1,9 @@
 import type { CampaignSession } from "@/types/session.types";
 
-/** The highest number in the log plus one; empty when nothing is numbered yet. */
+/**
+ * The highest number over EVERY session row (planned ones included, since a planned session may already carry
+ * its number) plus one; empty when nothing is numbered yet.
+ */
 export function nextSessionNumber(log: readonly Pick<CampaignSession, "number">[]): number | null {
   let highest: number | null = null;
   for (const { number } of log) {

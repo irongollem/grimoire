@@ -59,7 +59,7 @@ export function useRunnerRolls(opts: {
   const store = useEncounterRunStore();
   const lastCheck = ref<RunnerCheckResult | null>(null);
 
-  function show(r: RollResult, label: string, modifier: number, note: string | null) {
+  function show(r: RollResult, label: string, modifier: number, note: string | null, hidden: boolean) {
     const kept = r.breakdown.find((d) => !d.dropped)!;
     const dropped = r.breakdown.find((d) => d.dropped);
     lastCheck.value = {
@@ -71,6 +71,7 @@ export function useRunnerRolls(opts: {
       isCrit: r.isCrit,
       isFumble: r.isFumble,
       note,
+      hidden,
     };
   }
 
@@ -80,32 +81,35 @@ export function useRunnerRolls(opts: {
     const selected = opts.combatant === undefined ? null : opts.combatant();
     const live = selected === null ? null : (store.combatants.find((c) => c.instance_id === selected.instance_id) ?? selected);
     const creature: D20Creature = { ...extras, conditions: live === null ? [] : live.conditions };
+    // The mark follows the roll: the switch as it stands now, not as it may stand when the banner is read.
+    const hidden = opts.silent();
     const composed = composeD20({ ask, creature, ruleset: ruleset.value, dmMode: opts.rollMode.value });
     const r = await promptRoll({
       counts: { 20: 1 },
       modifier: composed.modifier,
       label: ask.label,
       senderName: opts.senderName(),
-      silent: opts.silent(),
+      silent: hidden,
       ...composed.prompt,
       ...(composed.critFrom === undefined ? {} : { critFrom: composed.critFrom }),
     });
-    if (r) show(r, ask.label, composed.modifier, modeLine(composed.mode, composed.reasons));
+    if (r) show(r, ask.label, composed.modifier, modeLine(composed.mode, composed.reasons), hidden);
     ask.onResolved?.(r !== null, r?.isCrit, r === null ? undefined : landedOn20(r));
     return r;
   }
 
   /** A d20 with no creature behind it (a trap's detection, disarm, save or attack): the DM's mode is the only thing that bears on it. */
   async function rollTrapD20(modifier: number, label: string): Promise<RollResult | null> {
+    const hidden = opts.silent();
     const r = await promptRoll({
       counts: { 20: 1 },
       modifier,
       label,
       mode: opts.rollMode.value,
       senderName: opts.senderName(),
-      silent: opts.silent(),
+      silent: hidden,
     });
-    if (r) show(r, label, modifier, null);
+    if (r) show(r, label, modifier, null, hidden);
     return r;
   }
 
@@ -113,20 +117,21 @@ export function useRunnerRolls(opts: {
     const parsed = parseExpression(desc);
     if (!parsed || !parsed.terms.length) return;
     const label = `${actionName} (${actionDiceLabel(desc)})`;
+    const hidden = opts.silent();
     const r = await promptRoll({
       counts: parsedTermsToCounts(parsed.terms),
       modifier: parsed.modifier,
       label,
       senderName: opts.senderName(),
-      silent: opts.silent(),
+      silent: hidden,
     });
     if (!r) return;
-    lastCheck.value = { total: r.total, label, modifier: parsed.modifier, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false };
+    lastCheck.value = { total: r.total, label, modifier: parsed.modifier, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false, hidden };
   }
 
   /** A PC's damage from the rider panel has already been rolled and posted; the banner just shows it. */
   function onPcDamageRolled(r: RollResult) {
-    lastCheck.value = { total: r.total, label: r.label, modifier: r.modifier, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false };
+    lastCheck.value = { total: r.total, label: r.label, modifier: r.modifier, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false, hidden: opts.silent() };
   }
 
   return { lastCheck, rollD20, rollTrapD20, rollActionDamage, onPcDamageRolled };

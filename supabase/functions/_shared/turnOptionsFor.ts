@@ -77,7 +77,7 @@ export function assembleTurnOptions(given: TurnOptionsFacts): { options: TurnOpt
   const combatants = atTheirMaximum(given.combatants, given.ruleset);
   const facts: TurnOptionsFacts = { ...given, combatants, mover: combatants.find((c) => c.instance_id === given.mover.instance_id) ?? given.mover };
   const { mover, sources } = facts;
-  const speeds = combatantSpeeds(mover, { monsters: sources.monsters, npcs: sources.npcs, members: facts.members }, { extras: facts.extras, ruleset: facts.ruleset });
+  const speeds = combatantSpeeds(mover, { monsters: sources.monsters, npcs: sources.npcs, companions: sources.companions, members: facts.members }, { extras: facts.extras, ruleset: facts.ruleset });
   const budgetFeet = movementBudgetFeet({ speed: speeds === null ? null : speeds.speeds.walk, movementUsed: mover.movement_used });
   const block = statBlockOf(mover, sources);
   const attacks = usableAttacks(mover, block);

@@ -10,7 +10,7 @@ CREATE FUNCTION private.active_turn_key(p_campaign_id uuid) RETURNS text
     AS $$
   select es.id::text || ':' || es.current_round::text || ':' || es.active_combatant_index::text
   from public.encounter_state es
-  where es.campaign_id = p_campaign_id and es.is_running
+  where es.campaign_id = p_campaign_id and es.is_running and private.campaign_in_session(p_campaign_id)
   order by es.updated_at desc limit 1;
 $$;
 

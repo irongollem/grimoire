@@ -79,6 +79,7 @@
                 :bonus="check?.bonus ?? null"
                 :modes="check?.modes"
                 :reasons="check?.reasons"
+                :one-shots="check?.oneShots"
                 :offers="check?.offers"
                 :dice="check?.dice"
                 :floor="check?.floor"

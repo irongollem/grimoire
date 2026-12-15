@@ -36,7 +36,18 @@ const CADENCE = {
   title: "Thursday game",
   starts_on: "2026-11-01",
   ends_on: null,
+  skipped_dates: [],
 };
+
+const NO_PLAN = {
+  number: null, title: null, played_on: null, started_at: null, ended_at: null,
+  scheduled_on: null, scheduled_time: null, duration_minutes: null, schedule_status: null,
+  replaces_date: null, min_attendance: null, schedule_note: null,
+};
+/** What `get_player_sessions` hands a player: every session, planned ones with their plan columns. */
+function seedSessions(rows: Record<string, unknown>[]) {
+  fake.onRpc("get_player_sessions", () => rows.map((r) => ({ ...NO_PLAN, ...r })));
+}
 
 async function mountCard() {
   const w = mount(HearthNextSession, {
@@ -54,6 +65,7 @@ const button = (w: Awaited<ReturnType<typeof mountCard>>, label: string) =>
 beforeEach(() => {
   fake.reset();
   state.preview = false;
+  seedSessions([]);
   fake.seed("session_cadences", [CADENCE]);
 });
 
@@ -110,31 +122,43 @@ describe("HearthNextSession on a regular evening (#1213)", () => {
   });
 });
 
-describe("HearthNextSession on a proposed date", () => {
-  it("answering writes session_availability, never an absence", async () => {
-    fake.seed("session_cadences", []);
+describe("HearthNextSession on a planned session (#1437 t8)", () => {
+  const PLAN = { id: "p1", schedule_status: "proposed", scheduled_on: "2026-11-20", duration_minutes: 180, title: "Moved", min_attendance: 2 };
+
+  // Red if the RSVP still wrote the old proposal column, or wrote an absence for a planned row.
+  it("answering writes session_availability keyed by session_id, never an absence", async () => {
     fake.reset();
-    fake.seed("session_proposals", [
-      {
-        id: "p1",
-        campaign_id: "c1",
-        status: "proposed",
-        proposed_date: "2026-11-20",
-        proposed_time: null,
-        duration_minutes: 180,
-        title: "Moved",
-        notes: null,
-        min_attendance: 2,
-        replaces_date: null,
-      },
-    ]);
+    seedSessions([PLAN]);
     const w = await mountCard();
     expect(w.text()).toContain("Proposed");
     await button(w, "Can't make it").trigger("click");
     await flushPromises();
     expect(fake.rows("session_availability")).toEqual([
-      expect.objectContaining({ session_proposal_id: "p1", user_id: "me", available: false }),
+      expect.objectContaining({ session_id: "p1", campaign_id: "c1", user_id: "me", available: false }),
     ]);
     expect(fake.rows("session_absences")).toEqual([]);
+  });
+
+  // Red if "no proposal row means absences" is still the test: a renamed regular evening HAS a row but is a regular one.
+  it("a renamed regular evening (status regular, with a row) is answered by absences, not availability", async () => {
+    seedSessions([{ id: "r1", schedule_status: "regular", scheduled_on: "2026-11-19", replaces_date: "2026-11-19", title: "Boss night" }]);
+    const w = await mountCard();
+    expect(w.text()).toContain("Regular");
+    expect(w.text()).toContain("Boss night");
+    await button(w, "Can't make it").trigger("click");
+    await flushPromises();
+    expect(fake.rows("session_absences")).toEqual([expect.objectContaining({ user_id: "me", absent_on: "2026-11-19" })]);
+    expect(fake.rows("session_availability")).toEqual([]);
+  });
+
+  // Red if the untitled plan's title is printed raw.
+  it("an untitled planned session reads as its number, and shows no title line without one", async () => {
+    fake.reset();
+    seedSessions([{ ...PLAN, title: null, number: 7 }]);
+    expect(( await mountCard()).text()).toContain("Session 7");
+    seedSessions([{ ...PLAN, title: null, number: null }]);
+    const bare = await mountCard();
+    expect(bare.text()).not.toContain("null");
+    expect(bare.find("p.italic").exists()).toBe(false);
   });
 });

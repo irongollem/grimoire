@@ -21,7 +21,8 @@ export interface KindSources {
 /** The creature kind of a combatant, lower-cased and trimmed, or null when the fight cannot tell. */
 export function creatureKindOf(c: RunCombatant, sources: KindSources): string | null {
   if (c.type === "player") return "humanoid";
-  if (!c.monster_id) return null;
+  // A creature the DM made up mid-fight (#1437) carries its own block and is a humanoid.
+  if (!c.monster_id) return c.stat_block ? "humanoid" : null;
   const type = sources.monsters.find((m) => m.id === c.monster_id)?.monster_type;
   if (type === undefined || type === null) return null;
   const kind = type.trim().toLowerCase();

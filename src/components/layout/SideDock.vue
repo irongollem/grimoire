@@ -1,11 +1,11 @@
 <template>
-  <!-- The one right-hand column: the campaign chat and the Familiar are two tabs of it, never two columns. -->
+  <!-- The one right-hand column: Look up, the Familiar and the campaign chat are tabs of it, never more columns. -->
   <Transition v-bind="railTransition()">
     <aside
       v-if="open && isDesktop"
       class="flex w-104 shrink-0"
       :class="asideClass"
-      aria-label="Chat and Familiar"
+      aria-label="Look up, Familiar and Chat"
       data-testid="side-dock"
       data-side-dock
       :data-mode="overlay ? 'overlay' : 'push'"
@@ -14,6 +14,18 @@
       <div class="flex w-104 shrink-0 flex-col border-l border-border bg-card">
         <div class="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
           <div class="flex min-w-0 flex-1 items-center gap-1" role="tablist" aria-label="Right-hand dock">
+            <AppButton
+              v-if="!contained && canLookUp"
+              role="tab"
+              variant="ghost"
+              size="sm"
+              label="Look up"
+              :active="lookup.open"
+              :aria-selected="lookup.open"
+              aria-controls="side-dock-body"
+              data-testid="side-dock-tab-lookup"
+              @click="lookup.openPanel()"
+            />
             <AppButton
               v-if="canAsk"
               role="tab"
@@ -42,6 +54,8 @@
           </div>
           <AppButton variant="ghost" size="icon-sm" :icon="IconClose" icon-size="md" aria-label="Close" data-testid="side-dock-close" @click="close" />
         </div>
+        <!-- LookupPanel's search-or-ask box, above all three tabs. -->
+        <div id="side-dock-box" />
         <div id="side-dock-body" class="flex min-h-0 flex-1 flex-col" />
       </div>
     </aside>
@@ -50,9 +64,10 @@
 
 <script setup lang="ts">
 /**
- * One dock for the campaign chat and the Familiar (maintainer, 24 Nov 2026; canvas "Ask Grimoire" frames 12 and 13).
- * It owns the column and the tab strip; each body stays where it was (CampaignChat, AskPanel) and teleports into
- * `#side-dock-body`, which exists once the layout has mounted this before them. Only one is open at a time.
+ * One dock for Look up (#1437), the Familiar and the campaign chat (maintainer, 24 Nov 2026; canvas "Ask Grimoire"
+ * frames 12 and 13). It owns the column and the tab strip; each body stays where it was (LookupPanel, AskPanel,
+ * CampaignChat) and teleports into `#side-dock-body`, which exists once the layout has mounted this before them.
+ * Only one is open at a time.
  *
  * Wide windows (110rem: sidebar, about 1100px of page and the dock) lay it in the flow, pushing the page as both
  * columns did; narrower ones slide it over the page with no scrim, so the page keeps its width and a click on it does
@@ -63,40 +78,65 @@ import { computed, onScopeDispose, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useAbove } from "@/composables/useBreakpoint";
 import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanLookUp } from "@/composables/layout/useCanLookUp";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { railTransition } from "@/lib/motion";
 import { IconClose } from "@/lib/icons";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 import AppButton from "@/components/common/controls/AppButton.vue";
 
-/** The player layout lays the dock inside its own column and never over the page. */
+/** The player layout (no Look up there) lays the dock inside its own column and never over the page. */
 const { contained = false } = defineProps<{ contained?: boolean }>();
 
 const appUi = useAppUiStore();
 const ask = useAskUiStore();
+const lookup = useLookupUiStore();
 const canAsk = useCanAsk();
+const canLookUp = useCanLookUp();
 const isDesktop = useAbove("md");
 const roomToPush = useMediaQuery("(min-width: 110rem)");
 
-const open = computed(() => appUi.chatOpen || ask.open);
+const open = useSideDockOpen();
 const overlay = computed(() => !contained && !roomToPush.value);
 const asideClass = computed(() => {
   if (overlay.value) return "fixed right-0 top-0 z-40 h-dvh shadow-[-12px_0_24px_rgb(43_32_25/0.18)]";
   return contained ? "h-full min-h-0" : "sticky top-0 h-dvh";
 });
 
-// One at a time, whoever opens: every caller that sets `chatOpen` or opens the Familiar keeps working.
+// One at a time, whoever opens: every caller that opens one of the three keeps working.
 watch(
   () => appUi.chatOpen,
   (isOpen) => {
-    if (isOpen) ask.closePanel();
+    if (!isOpen) return;
+    ask.closePanel();
+    lookup.closePanel();
   },
 );
 watch(
   () => ask.open,
   (isOpen) => {
-    if (isOpen) appUi.chatOpen = false;
+    if (!isOpen) return;
+    appUi.chatOpen = false;
+    lookup.closePanel();
   },
+);
+watch(
+  () => lookup.open,
+  (isOpen) => {
+    if (!isOpen) return;
+    appUi.chatOpen = false;
+    ask.closePanel();
+  },
+);
+// Left open from a DM page, it would give the player's dock a column with no tab and nothing in it.
+watch(
+  () => contained && lookup.open,
+  (stray) => {
+    if (stray) lookup.closePanel();
+  },
+  { immediate: true },
 );
 
 /**
@@ -120,5 +160,6 @@ onScopeDispose(() => document.documentElement.style.removeProperty("--dock-right
 function close() {
   appUi.chatOpen = false;
   ask.closePanel();
+  lookup.closePanel();
 }
 </script>

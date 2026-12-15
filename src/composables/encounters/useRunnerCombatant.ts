@@ -11,11 +11,38 @@ import { attackedArmorClass, effectiveArmorClass } from "@/rules/fight/targeting
 import { applyDamage, displayTempHp as calcDisplayTempHp, formHpPools } from "@/rules/hitPoints";
 import { describeDamageOutcome } from "@/rules/dying";
 import { useToast } from "@/composables/useToast";
+import { useInjectedTurnPlayback } from "@/composables/encounters/useTurnPlayback";
 import type { RunCombatant, RevealState } from "@/types/encounter.types";
 
 /**
+ * A hit on one combatant, for a row's quick damage and for the hit on several at once. The fight takes it at once, so
+ * several hits made in one synchronous loop join one batch; `concentrate` is the sheet's part (a save asked, or the
+ * spell ended at 0 hit points), left for the caller to run when it is ready for a prompt.
+ */
+export function useCombatantDamage() {
+  const store = useEncounterRunStore();
+  const { data: partyList } = useParty();
+  const { concentrationAfterDamage } = useConcentration();
+
+  function damageCombatant(c: RunCombatant, amount: number, options: { critical?: boolean } = {}) {
+    const member = c.party_member_id ? (partyList.value?.find((m) => m.id === c.party_member_id) ?? null) : null;
+    const outcome = store.adjustHp(c.instance_id, -amount, { critical: options.critical ?? false });
+    // Temp HP, then beast HP, soak damage before the character's own, so the REAL HP after this hit is worked out by
+    // the same rules store.adjustHp applies, from the sheet as it was before it.
+    const concentrate = async () => {
+      if (!member?.concentration || amount <= 0) return;
+      const pools = formHpPools(member, member.wildshape_state);
+      await concentrationAfterDamage(member, amount, applyDamage(pools, amount).current_hp);
+    };
+    return { outcome, concentrate };
+  }
+
+  return { damageCombatant };
+}
+
+/**
  * Per-combatant logic for the encounter runner. Intended to be called once per
- * RunnerCombatantRow / RunnerCombatantCard instance so each component owns its
+ * PlayRosterRow / card instance so each component owns its
  * own flash state, pending HP timer, and quick-amount field.
  */
 export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>) {
@@ -23,11 +50,12 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   const { data: partyList } = useParty();
   // Resolving a combatant needs everyone; discovery goes to who is playing.
   const { mutateAsync: autoDiscover } = useAutoDiscoverMonsters();
-  const { rollConcentrationSave, endConcentration } = useConcentration();
+  const { damageCombatant } = useCombatantDamage();
   const { acFor } = useArmorClass();
   // A combatant's maximum is the one the fight holds (a character's seeded from its rules, or set by the DM), with its own conditions on it.
   const { maxOf, hpOf } = useCombatantHpMax();
   const toast = useToast();
+  const playback = useInjectedTurnPlayback();
 
   const partyMap = computed(
     () => new Map(partyList.value?.map((m) => [m.id, m]) ?? []),
@@ -44,8 +72,15 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     return c.wildshape;
   });
 
+  /** Hit points a server-played turn has not yet "landed" (the only HP read that is held; see `useTurnPlayback`). */
+  const heldHp = computed((): number | undefined => {
+    const c = combatant.value;
+    return c.wildshape ? undefined : playback.heldHp.value.get(c.instance_id);
+  });
+
   const displayHp = computed((): number => {
     const c = combatant.value;
+    if (heldHp.value !== undefined) return heldHp.value;
     if (c.type === "player") {
       const m = partyMap.value.get(c.party_member_id ?? "");
       if (m) return m.wildshape_state?.beast_hp ?? hpOf({ hp: m.current_hp, max_hp: c.max_hp, conditions: c.conditions }).hp;
@@ -113,6 +148,13 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     flashInfo.value = { delta, id: Date.now() };
   }
 
+  // The damage lands: the flash fires when the hold lets go, not when the turn was adopted.
+  watch(heldHp, (now, was) => {
+    if (now !== undefined || was === undefined) return;
+    const delta = displayHp.value - was;
+    if (delta !== 0) showFlash(delta);
+  });
+
   function clearFlash() {
     flashInfo.value = undefined;
   }
@@ -128,6 +170,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   let pendingTimer: ReturnType<typeof setTimeout> | undefined;
 
   function settlePending() {
+    playback.skip();
     if (pendingTimer) clearTimeout(pendingTimer);
     if (pendingId !== undefined && pendingDelta !== 0) {
       store.adjustHp(pendingId, pendingDelta);
@@ -139,6 +182,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   }
 
   function handleAdjustHp(delta: number) {
+    playback.skip();
     const id = combatant.value.instance_id;
     if (pendingId !== undefined && pendingId !== id) settlePending();
     pendingId = id;
@@ -156,6 +200,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     if (raw === "") return;
     const newHp = Number(raw);
     if (!Number.isFinite(newHp) || newHp < 0) return;
+    playback.skip();
     if (pendingTimer) {
       clearTimeout(pendingTimer);
       pendingTimer = undefined;
@@ -195,36 +240,21 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   async function quickDamage() {
     const amt = quickAmount.value;
     if (!amt) return;
+    playback.skip();
     const c = combatant.value;
-    const memberBefore = c.party_member_id
-      ? (partyList.value?.find((m) => m.id === c.party_member_id) ?? null)
-      : null;
-    const outcome = store.adjustHp(c.instance_id, -amt, { critical: canCrit.value && quickCritical.value });
+    const { outcome, concentrate } = damageCombatant(c, amt, { critical: canCrit.value && quickCritical.value });
     showFlash(-amt);
     quickAmount.value = null;
     quickCritical.value = false;
     const message = describeDamageOutcome(c.name, amt, outcome);
     if (message) toast.info(message);
-    if (memberBefore?.concentration && amt > 0) {
-      // A hit is still "taking damage" for the concentration-save prompt even
-      // when temp HP fully absorbs it (5e RAW) — that check uses the raw
-      // amount. But the auto-end-on-0 check must respect absorption: temp HP
-      // (then beast HP, if wildshaped) soaks up damage before the character's
-      // own HP, so route through the same applyDamage logic store.adjustHp
-      // uses to find the character's REAL HP after this hit.
-      const pools = formHpPools(memberBefore, memberBefore.wildshape_state);
-      const realHpAfter = applyDamage(pools, amt).current_hp;
-      if (realHpAfter === 0) {
-        await endConcentration(memberBefore, { reason: "dropped to 0 HP" });
-      } else {
-        await rollConcentrationSave(memberBefore, amt);
-      }
-    }
+    await concentrate();
   }
 
   function quickHeal() {
     const amt = quickAmount.value;
     if (!amt) return;
+    playback.skip();
     const c = combatant.value;
     const outcome = store.adjustHp(c.instance_id, amt);
     if (outcome === "healing-refused-dead") {
@@ -238,6 +268,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   function quickTemp() {
     const amt = quickAmount.value;
     if (!amt) return;
+    playback.skip();
     store.setTempHp(combatant.value.instance_id, amt);
     quickAmount.value = null;
   }

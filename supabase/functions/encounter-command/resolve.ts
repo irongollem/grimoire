@@ -31,14 +31,17 @@ import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allie
 import { featureSpend, settleFeatureSpend, type FeatureRef } from "../../../src/rules/fight/allies/features.ts";
 import { allyWeaponDice, alwaysOnRiders, alwaysOnRidersSplit, oncePerTurnRiders, smiteFor, type OncePerTurnRider, type RiderHit } from "../../../src/rules/fight/allies/riders.ts";
 import type { AttackShape } from "../../../src/rules/features/resolve.ts";
-import type { D20Extras } from "../../../src/rules/d20.ts";
+import type { RulesetKey } from "../../../src/types/ruleset.types.ts";
+import { d20Subject, flooredDie, type D20Extras } from "../../../src/rules/d20.ts";
+import { askD20 } from "../../../src/systems/dnd5e/engine/resolve.ts";
+import type { D20Roll } from "../../../src/systems/dnd5e/engine/effects.types.ts";
 import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "../../../src/rules/fight/targeting.ts";
-import { armorClassWithEvents } from "../../../src/rules/fight/fightEffects.ts";
+import { armorClassWithEvents, withFightEffects } from "../../../src/rules/fight/fightEffects.ts";
 import { combatantDefenses } from "../../../src/rules/fight/resolution/combatantDefenses.ts";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands.ts";
 import type { FightDeps, FightResult } from "../../../src/rules/fight/fightEvents.ts";
 import type { FightEffect, FightState, ResolvedAction } from "../../../src/rules/fight/fightState.ts";
-import { ActionRefused, d20CreatureOf, type DiceAsk, type DiceSource, type ResolutionContext } from "../../../src/rules/fight/resolution/context.ts";
+import { ActionRefused, d20Ask, d20CreatureOf, keptD20, type DiceAsk, type DiceSource, type ResolutionContext } from "../../../src/rules/fight/resolution/context.ts";
 import { resolveAttackOn } from "../../../src/rules/fight/resolution/attack.ts";
 import { breakFreeModifier, resolveBreakFreeOn } from "../../../src/rules/fight/resolution/breakFree.ts";
 import { resolveConcentrationOn, resolveConditionSaveOn, rollConditionSaveFor } from "../../../src/rules/fight/resolution/conditionSaves.ts";
@@ -336,7 +339,14 @@ function toRolledFaces(ask: DiceAsk, flat: number[]): RolledFaces {
   return faces;
 }
 
-function makeDice(rollDie: (sides: number) => number, supply: Supply, posted: PostedRoll[]): DiceSource {
+/**
+ * The next-roll rulings this attempt's rolls have already counted, by member: a ruling counts once, so a second d20 by the same
+ * character in the attempt does not reuse one (`creatureExtrasOf` leaves them out). The attempt makes it fresh, so a retried attempt
+ * counts them again; `spendNextRoll` spends them once the fight is saved (#1437 t11).
+ */
+export type ClaimedRulings = Map<string, Set<string>>;
+
+function makeDice(rollDie: (sides: number) => number, supply: Supply, posted: PostedRoll[], claimed: ClaimedRulings): DiceSource {
   return (ask) => {
     const mode = ask.mode ?? NORMAL_ROLL;
     // A person's faces answer only the rolls they were asked for, a d20 or a damage roll. Any other die (a boon's d4, PHB "Bless",
@@ -349,6 +359,15 @@ function makeDice(rollDie: (sides: number) => number, supply: Supply, posted: Po
       : rollWithRules(dnd5eDiceRules, ask.counts, ask.modifier, mode, rollDie, ask.dieRules === undefined ? {} : { dieRules: ask.dieRules });
     result.label = dnd5eDiceRules.tagLabel(ask.label, mode, ask.counts);
     if (ask.isDamage) result.isDamage = true;
+    // What decided the d20's mode goes on the card: the persistent sources, and the rulings this roll took up (a ruling is spent once the fight is saved).
+    const ruled = ask.oneShots ?? [];
+    for (const { claim } of ruled) {
+      const held = claimed.get(claim.member);
+      if (held === undefined) claimed.set(claim.member, new Set([claim.effect]));
+      else held.add(claim.effect);
+    }
+    const reasons = [...(ask.reasons ?? []), ...ruled.map((r) => r.reason)];
+    if (reasons.length > 0) result.reasons = reasons;
     posted.push({ result, speaker: ask.senderName ?? "", serverRolled: flat === null });
     return Promise.resolve({ result, byPerson: flat !== null });
   };
@@ -422,8 +441,26 @@ function armorClassOf(c: RunCombatant, players: PlayerSheets): number | null {
  * else. The one answer the resolution (`ResolutionContext.creatureFor`) and the tactics' estimates (`NumbersContext.creatureFor`) both ask, so an
  * estimate weighs a roll as the roll is made, for the AI-run allies and the DM's stand-ins alike.
  */
-export function creatureExtrasOf(c: RunCombatant, players: PlayerSheets): D20Extras {
-  return c.party_member_id === undefined ? {} : playerD20Extras(players, c.party_member_id);
+export function creatureExtrasOf(c: RunCombatant, players: PlayerSheets, claimed: ClaimedRulings): D20Extras {
+  if (c.party_member_id === undefined) return {};
+  // A DM's ruling for the character's next roll counts here, and once: one this attempt's rolls have taken up is left out (#1437 t11).
+  const extras = playerD20Extras(players, c.party_member_id, { nextRoll: true });
+  const taken = claimed.get(c.party_member_id);
+  if (taken === undefined || extras.rules === undefined) return extras;
+  return { ...extras, rules: extras.rules.filter((s) => s.source.once === undefined || !taken.has(s.source.once.effect)) };
+}
+
+/**
+ * A d20 a creature rolls on its own account (a death save, a Stealth or Perception check), thrown with the server's die and posted like any
+ * other: judged by its conditions, what the fight's events do to it and, for a character, its features and a DM's ruling for its next roll
+ * (which it takes up once, `ClaimedRulings`). Returns the roll and its total with the bonus and the floor the rules add.
+ */
+export async function rollOwnD20(env: ResolveEnv, who: RunCombatant, ruleset: RulesetKey, test: D20Roll, label: string, bonus: number): Promise<{ roll: RollResult; total: number }> {
+  const creature = withFightEffects({ ...creatureExtrasOf(who, env.players, env.claimed), conditions: who.conditions }, who);
+  const d20 = askD20(d20Subject(creature), { ruleset, test });
+  const rolled = await makeDice(env.rollDie, () => null, env.posted, env.claimed)(d20Ask(label, bonus + d20.bonus, d20, who));
+  if (rolled === null) throw new Error(`${label} was not rolled.`);
+  return { roll: rolled.result, total: flooredDie(keptD20(rolled.result), d20.floor) + bonus + d20.bonus };
 }
 
 /**
@@ -466,6 +503,8 @@ export interface ResolveEnv {
   map: FightMap | null;
   /** Receives every roll the command makes, in order, for the caller to post once the fight is saved. */
   posted: PostedRoll[];
+  /** The next-roll rulings this attempt's rolls took up, to be spent after the save (`ClaimedRulings`). */
+  claimed: ClaimedRulings;
   /** What the allies' attacks used up (ammunition, a thrown weapon), in order, for the caller to write once the fight is saved (#1021). */
   spent: Array<{ spend: AllySpend; speaker: string }>;
   /**
@@ -591,13 +630,13 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
   };
   const ctx: ResolutionContext = {
     ruleset: state.ruleset,
-    dice: makeDice(env.rollDie, supplyFor(command), env.posted),
+    dice: makeDice(env.rollDie, supplyFor(command), env.posted, env.claimed),
     armorClassFor: (c) => armorClassOf(c, env.players),
     // The stat block's defenses and what the rules find on the creature (Rage is the Raging condition's, a species trait or a worn item the sheet's), as the browser answers them (#911 wave 6).
     defensesFor: (c) => combatantDefenses(ctx, c, defenseLookup(env)),
     saveBonusFor: (c, ability) => saveBonusOf(c, ability, env),
     // What a player's features do to their d20 rolls (#911 wave 5a): the sheets carry each member's granted features, as the browser's table has them.
-    creatureFor: (c) => creatureExtrasOf(c, env.players),
+    creatureFor: (c) => creatureExtrasOf(c, env.players, env.claimed),
     // What damage limited to a kind of creature ("an extra 3d6 against dragons") is judged by: the monster row behind it.
     kindOf: (c) => creatureKindOf(c, env.sources),
     // What a player's features do to the dice of their weapon's damage (Great Weapon Fighting): the same sheet shape the riders read, a person's hit and an ally's alike.
@@ -742,7 +781,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
      * What it takes for `c` to counter this cast, or null when it will not: the plan (the slot it casts with), and the check (2014, a slot
      * lower than the spell) or the save (2024) the edition makes. Nothing is spent or rolled here.
      */
-    const counterPlanOf = (c: RunCombatant): { plan: ReactionCast; check: { modifier: number; dc: number } | null; saveDc: number | null; casterBonus: number | null } | null => {
+    const counterPlanOf = (c: RunCombatant): { plan: ReactionCast; check: { modifier: number; dc: number; ability: "int" | "wis" | "cha" } | null; saveDc: number | null; casterBonus: number | null } | null => {
       const block = reactorBlock(c) as MonsterStatBlock;
       const listed = castableBy(block, "Counterspell");
       if (listed === null) return null;
@@ -750,7 +789,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
       const edition = counter.ruleset === null ? state.ruleset : counter.ruleset;
       // 2014: a slot no lower than the spell is automatic; else the 3rd-level slot and the check. 2024: the lowest slot of 3rd level or higher.
       let plan = reactionCastPlan(c, block, chosen.record.name, chosen.record.level);
-      let check: { modifier: number; dc: number } | null = null;
+      let check: { modifier: number; dc: number; ability: "int" | "wis" | "cha" } | null = null;
       let saveDc: number | null = null;
       if (edition === "2014") {
         const high = castLevel > chosen.record.level ? reactionCastPlan(c, block, chosen.record.name, castLevel) : plan;
@@ -759,7 +798,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
           const modifier = spellcastingModifierOf(block, listed.ability);
           // A creature whose block names no spellcasting ability cannot make the check, so it does not spend its Reaction on a long shot.
           if (modifier === null) return null;
-          check = { modifier, dc: 10 + castLevel };
+          check = { modifier, dc: 10 + castLevel, ability: listed.ability === "INT" ? "int" : listed.ability === "WIS" ? "wis" : "cha" };
         }
       } else {
         saveDc = listed.saveDc;
@@ -792,7 +831,11 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
 
       // Rolled without a roller id, so faces a person gave for the cast's own targets are never read as these rolls.
       if (check !== null) {
-        const rolled = await ctx.dice({ counts: { 20: 1 }, modifier: check.modifier, label: `Counterspell: spellcasting check (DC ${check.dc})`, senderName: c.name });
+        // An ability check with the spellcasting ability, judged by the engine like any d20: the counterer's conditions, features and,
+        // for an ally, a DM's ruling for the next roll, which `d20Ask` takes up so it is spent (#1437 t11).
+        const d20 = askD20(d20Subject(d20CreatureOf(ctx, c)), { ruleset: state.ruleset, test: { roll: "check", ability: check.ability } });
+        const { rollerId: _checkFaceKey, ...checkAsk } = d20Ask(`Counterspell: spellcasting check (DC ${check.dc})`, check.modifier + d20.bonus, d20, c);
+        const rolled = await ctx.dice(checkAsk);
         if (rolled === null) return { counterId: c.instance_id, counterSpell: chosen.record.name, stopped: false };
         const total = rolled.result.total;
         return { counterId: c.instance_id, counterSpell: chosen.record.name, check: { total, dc: check.dc }, stopped: total >= check.dc };
@@ -801,7 +844,10 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         // The caster's Constitution save, through the engine like any other: its conditions (the 2024 Exhaustion penalty is in `bonus`)
         // and, once `ctx.creatureFor` is supplied, its features. The spell being countered is magic, which the save states.
         const d20 = saveRollMode({ creature: d20CreatureOf(ctx, caster), ability: "con", ruleset: state.ruleset, against: ["magic"] });
-        const rolled = await ctx.dice({ counts: { 20: 1 }, modifier: casterBonus + d20.bonus, label: `Counterspell: CON save (DC ${saveDc})`, mode: d20.mode, senderName: caster.name });
+        // Built by `d20Ask` like every other d20, so a DM's next-roll ruling it counts is taken up and spent (#1437 t11); without the
+        // roller id, as the comment above says.
+        const { rollerId: _faceKey, ...ask } = d20Ask(`Counterspell: CON save (DC ${saveDc})`, casterBonus + d20.bonus, d20, caster);
+        const rolled = await ctx.dice(ask);
         if (rolled === null) return { counterId: c.instance_id, counterSpell: chosen.record.name, stopped: false };
         const total = rolled.result.total;
         return { counterId: c.instance_id, counterSpell: chosen.record.name, save: { total, dc: saveDc }, stopped: total < saveDc };
@@ -1146,7 +1192,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
       for (const [index, target] of targets.entries()) {
         const near = cast.withinFiveFeet ?? withinFiveFeet(live(), target);
         if (near === null) refuse(`Say whether ${caster.name} is within five feet of ${target.name}: one of them has no place on the map.`);
-        const perTarget: ResolutionContext = { ...ctx, dice: makeDice(env.rollDie, attackSupply(cast.faces?.attacks?.[index] ?? undefined), env.posted) };
+        const perTarget: ResolutionContext = { ...ctx, dice: makeDice(env.rollDie, attackSupply(cast.faces?.attacks?.[index] ?? undefined), env.posted, env.claimed) };
         const facts = rangedFacts(live(), target, entry.entry, near as boolean);
         // A once-per-turn rider that asks for advantage or an adjacent ally waits on it, judged as the weapon path judges it.
         const sneak = sneakAttackIn(live(), target, entry.entry, near as boolean, facts, onceRiders.length === 0 ? null : onceRiders);

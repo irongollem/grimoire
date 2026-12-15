@@ -8,7 +8,6 @@ CREATE FUNCTION public.get_player_visible_quests(p_campaign_id uuid DEFAULT NULL
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'private'
     AS $$
-
 declare
   v_play_as uuid;
   v_play_campaign uuid;
@@ -22,12 +21,13 @@ begin
     v_play_as := private.reader_of(v_play_campaign, p_play_as_member_id);
   end if;
 
-  -- Column list narrowed by #799. A SETOF quests projection cannot name a
-  -- column that no longer exists, and the quest-level payout fields are dropped
-  -- below: loot is an event, so it reaches players through the beat that grants
-  -- it (loot_placements, renamed from quest_beat_loot by #830 when rooms
-  -- gained the same verb), not through the quest header.
-  return query select q.*
+  -- Loot is an event, so it reaches players through the beat that grants it (loot_placements), not through the quest
+  -- header (#799, #830). The DM's notes never reach a player: dm_content is returned as null.
+  return query select
+    q.id, q.user_id, q.campaign_id, q.parent_quest_id, q.title, q.summary, q.status, q.giver_npc_id, q.location_id,
+    q.tags, q.started_at, q.resolved_at, q.created_at, q.updated_at, q.ai_provenance, q.entry_beat_id, q.demo_source,
+    null::text as dm_content,
+    q.xp_reward, q.xp_awarded_at, q.arc_id
   from public.quests q
   where q.campaign_id is not null
     and (p_campaign_id is null or q.campaign_id = p_campaign_id)

@@ -16,3 +16,8 @@ export function sessionLabel({ number, title }: Labelled): string {
 export function sessionShortLabel({ number }: Pick<Labelled, "number">): string {
   return number !== null ? `Session ${number}` : "No number";
 }
+
+/** A record's session tag: the short form, or the session's name when it has no number to show. */
+export function sessionTag(session: Labelled): string {
+  return session.number !== null ? sessionShortLabel(session) : sessionLabel(session);
+}

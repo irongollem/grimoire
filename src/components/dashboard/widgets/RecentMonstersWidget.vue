@@ -7,11 +7,13 @@
     max-height="none"
   >
     <div class="flex gap-4 overflow-x-auto px-4 py-3" style="scrollbar-width: none">
-      <RouterLink
+      <AppButton
         v-for="row in recentMonsters"
         :key="row.id"
-        :to="`/monsters/${row.id}`"
-        class="flex flex-col items-center gap-1.5 shrink-0 w-14 group"
+        variant="ghost"
+        size="inline-body"
+        class="group w-14 shrink-0 flex-col justify-start gap-1.5 font-normal"
+        @click="lookup.show({ kind: 'monster', id: row.id, name: row.name })"
       >
         <div v-if="!lowArt" class="h-12 w-12 rounded-full overflow-hidden bg-secondary ring-2 ring-transparent group-hover:ring-primary/40 transition-all">
           <FocalImage
@@ -29,20 +31,21 @@
         <p class="text-caption-sm text-center text-muted-foreground/70 leading-tight w-full">
           {{ timeAgo(row.discoveredAt) }}
         </p>
-      </RouterLink>
+      </AppButton>
     </div>
   </DashboardWidget>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { RouterLink } from "vue-router";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { useCampaignDiscoveries } from "@/composables/encounters/useDiscoveredMonsters";
 import { deriveRecentMonsters, RECENT_MONSTERS_LIMIT } from "@/lib/dashboard/recentMonsters";
 import { timeAgo } from "@/lib/utils";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 import DashboardWidget from "../DashboardWidget.vue";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
@@ -67,6 +70,7 @@ import { placeholderUrl } from "@/lib/placeholderFocalPoints";
  * active campaign off the store through its own composables.
  */
 const { lowArt } = useLowArt();
+const lookup = useLookupUiStore();
 const { data: discoveries } = useCampaignDiscoveries();
 
 // The widget shows the newest few, so only those references are read (as rows,

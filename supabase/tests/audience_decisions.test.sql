@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(151);
+select plan(153);
 
 -- #1292 PR 2c: the refusals and positive controls of the six decisions that resolved the readers' disagreements.
 -- audience_matrix.test.sql pins who sees what; this file pins what each decision refuses, with the call it must still
@@ -255,6 +255,9 @@ select is(pg_temp.seen($q$select name from public.get_player_visible_locations('
 select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000119')$q$), '',
   'a battle map shared by its flag alone, with no fight on it, is not read (fails if the map flag opens it)');
 reset role;
+-- Players are in a fight only while a session is open (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000f001', now());
 insert into public.encounters (id, user_id, name, campaign_id, location_id) values
   ('1292c000-0000-4000-8000-00000000011d', '1292c000-0000-4000-8000-00000000f001', 'The Ferry', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000119'),
   ('1292c000-0000-4000-8000-00000000011e', '1292c000-0000-4000-8000-00000000f001', 'The Cellar', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000011c');
@@ -268,6 +271,18 @@ set local role authenticated;
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f002');
 select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000119')$q$), 'battle-map',
   'while a fight is running on it, the battle map is read by id');
+reset role;
+update public.campaign_sessions set ended_at = now() where campaign_id = '1292c000-0000-4000-8000-000000000100';
+set local role authenticated;
+select pg_temp.as_user('1292c000-0000-4000-8000-00000000f002');
+select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000119')$q$), '',
+  'once the session ends the map closes, though the fight is still shared (#1437)');
+reset role;
+update public.campaign_sessions set ended_at = null where campaign_id = '1292c000-0000-4000-8000-000000000100';
+set local role authenticated;
+select pg_temp.as_user('1292c000-0000-4000-8000-00000000f002');
+select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000119')$q$), 'battle-map',
+  'and opens again when the session is continued');
 select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000011b')$q$), '',
   'a map with no fight on it is still not read, with a fight running elsewhere');
 select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100')$q$), 'place-A',

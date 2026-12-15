@@ -190,7 +190,6 @@ import { useRoute, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import MobileSheet from "@/components/common/overlays/MobileSheet.vue";
 import CampaignSwitcher from "@/components/layout/CampaignSwitcher.vue";
-import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useLazyMount } from "@/composables/useLazyMount";
 import BrandIcon from "@/components/brand/BrandIcon.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
@@ -199,15 +198,13 @@ import ModeToggle from "./ModeToggle.vue";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import { IconAdd, IconBilling, IconBug, IconDownload, IconLogOut, IconNote, IconRefresh, IconShieldCheck, IconUserCircle } from "@/lib/icons";
-import { useTableAccess } from "@/composables/campaign/useTableAccess";
-import { NAV_GROUPS, navItemHiddenByFlag, type NavItem } from "@/lib/nav";
+import { type NavItem } from "@/lib/nav";
+import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { updateAvailable, reloadApp } from "@/composables/useAppUpdate";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useScratchpadStore } from "@/stores/scratchpad";
-import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
-import { useSimulacrumConfig } from "@/composables/simulacrum/useSimulacrumConfig";
 import { useAbove } from "@/composables/useBreakpoint";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 import type { BarCreateAction } from "@/composables/useBarCreate";
@@ -238,7 +235,6 @@ const route = useRoute();
 const router = useRouter();
 const appUi = useAppUiStore();
 const campaignStore = useCampaignStore();
-const { open: tableOpen } = useTableAccess();
 const auth = useAuthStore();
 const scratchpad = useScratchpadStore();
 const { isPro } = useSubscription();
@@ -246,32 +242,21 @@ const { canInstall, hasNativePrompt, install } = usePwaInstall();
 
 const hasCampaign = computed(() => !!campaignStore.activeCampaignId);
 
-const { data: campaignRules } = useOptionalRules();
-const { mode: simulacrumMode } = useSimulacrumConfig();
-const { offers } = useGameSystem();
-
 // Drive the grid off the real nav registry. `desktopOnly` items (A4/letter
 // output tools) are impractical on phone-sized viewports but a tablet has the
 // room — and in bar mode this sheet is a tablet's ONLY path to them (no
-// sidebar) — so they're included at md+. Rule-gated items follow their
-// campaign rule.
+// sidebar) — so they're included at md+. What the campaign hides is
+// `useVisibleNav`'s call.
 //
 // Filtered per item rather than per group: Publish is no longer uniformly
 // A4-bound now that Gallery lives there, and Gallery is a list of images that a
 // phone handles fine. A group left with nothing after filtering drops out
 // entirely, so a heading never appears over an empty grid.
+const { groups: visibleGroups } = useVisibleNav();
 const wideEnough = useAbove("md");
 const groups = computed(() =>
-  NAV_GROUPS
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          (!item.desktopOnly || wideEnough.value) &&
-          (!item.ruleKey || isRuleEffectivelyEnabled(campaignRules.value, item.ruleKey)) &&
-          !navItemHiddenByFlag(item, simulacrumMode.value === "hidden", offers, tableOpen.value),
-      ),
-    }))
+  visibleGroups.value
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.desktopOnly || wideEnough.value) }))
     .filter((group) => group.items.length > 0),
 );
 

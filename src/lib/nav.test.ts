@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameFeature } from "@/systems/registry";
 import { NAV_ITEMS, SESSION_TAB_ROUTES, navItemHiddenByFlag, sessionTabs, type DmMode } from "@/lib/nav";
+import { routes } from "@/router/routes";
 
 const offersAll = () => true;
 /** A system that offers nothing beyond the neutral tools, like Generic. */
@@ -16,6 +17,15 @@ describe("the nav", () => {
   // the session bar silently instead of failing.
   it.each(Object.keys(SESSION_TAB_ROUTES) as DmMode[])("has a nav entry for every %s session tab", (mode) => {
     expect(sessionTabs(mode, offersAll, true).map((item) => item.to)).toEqual([...SESSION_TAB_ROUTES[mode]]);
+  });
+});
+
+// `singular` promises a "New x" action (#1437): without a route of its own the action is silently never offered.
+describe("a page that names its record", () => {
+  it("has a /new route", () => {
+    const paths = new Set(routes.map((route) => route.path));
+    const missing = NAV_ITEMS.filter((item) => item.singular && !paths.has(`${item.to}/new`)).map((item) => item.to);
+    expect(missing).toEqual([]);
   });
 });
 

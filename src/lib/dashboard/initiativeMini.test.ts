@@ -39,6 +39,19 @@ function state(partial: Partial<EncounterState> & { combatants_live: RunCombatan
 }
 
 describe("deriveInitiativeMiniState", () => {
+  // Bug caught: the card named the creature below the actor while the runner's Next went up to the late roller.
+  it("marks a hero who rolled above the actor after the fact as next", () => {
+    const s = state({
+      active_combatant_index: 1,
+      combatants_live: [
+        c({ instance_id: "a", initiative: 20, acted_round: 1 }),
+        c({ instance_id: "b", initiative: 10 }),
+        c({ instance_id: "h", type: "player", initiative: 30 }),
+      ],
+    });
+    expect(deriveInitiativeMiniState(s, "2014")?.rows.filter((r) => r.isNext).map((r) => r.instanceId)).toEqual(["h"]);
+  });
+
   // Bug caught: the dashboard showed "10/10, healthy" for a creature 2014 Exhaustion 4 had left with 5 hit points.
   it("reads each maximum with the combatant's own conditions on it", () => {
     const s = state({ combatants_live: [c({ instance_id: "a", initiative: 5, hp: 10, max_hp: 10, conditions: [{ name: "Exhaustion", level: 4 }] })] });
@@ -180,5 +193,33 @@ describe("deriveInitiativeMiniState", () => {
     expect(result?.rows).toHaveLength(1);
     expect(result?.rows[0]?.isActive).toBe(true);
     expect(result?.rows[0]?.isNext).toBe(false);
+  });
+
+  // Bug: a name peeks the wrong record (an NPC's stat-block monster), or a made-up creature offers a dead peek.
+  it.each([
+    [{ monster_id: "m1" }, { kind: "monster", id: "m1" }],
+    [{ npc_id: "n1" }, { kind: "npc", id: "n1" }],
+    [{ type: "player" as const, party_member_id: "pm1" }, { kind: "party_member", id: "pm1" }],
+    [{ stat_block: {} as RunCombatant["stat_block"] }, null],
+    [{ type: "player" as const, companion_id: "c1" }, null],
+  ])("puts the record behind %o on its row", (ids, subject) => {
+    const s = state({ combatants_live: [c({ instance_id: "a", initiative: 1, ...ids })] });
+    expect(deriveInitiativeMiniState(s, "2014")?.rows[0]?.subject).toEqual(subject);
+  });
+});
+
+describe("deriveInitiativeMiniState and the character sheets", () => {
+  const combatants_live = [c({ instance_id: "p", type: "player", party_member_id: "m1", hp: 10, max_hp: 10 })];
+
+  it("shows a hero's hit points as their sheet has them, not the fight's older copy", () => {
+    const sheet = { id: "m1", current_hp: 4, wildshape_state: null };
+    const rows = deriveInitiativeMiniState(state({ combatants_live }), "2014", [sheet])!.rows;
+    expect(rows[0]).toMatchObject({ hp: 4, maxHp: 10, hpState: "bloodied" });
+  });
+
+  it("shows the beast's pool for a wild-shaped hero", () => {
+    const sheet = { id: "m1", current_hp: 4, wildshape_state: { monster_id: "w", beast_name: "Wolf", beast_hp: 9, beast_max_hp: 11 } };
+    const rows = deriveInitiativeMiniState(state({ combatants_live }), "2014", [sheet])!.rows;
+    expect(rows[0]).toMatchObject({ hp: 9, maxHp: 11 });
   });
 });

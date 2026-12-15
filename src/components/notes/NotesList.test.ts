@@ -25,8 +25,8 @@ const note = (id: string, session_id: string | null) => ({
 describe("NotesList", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  it("lists the DM's own notes and leaves out a session's chronicle entry", () => {
-    // Fails if a note linked to a session still shows among the DM's notes (it is read on the Canon page).
+  it("lists a note written during a session with the rest (#1437)", () => {
+    // Fails if the list filters session notes out again, leaving every note but the recap nowhere to be found.
     notes.value = [note("loose", null), note("recap", "s1")];
     const w = mount(NotesList, {
       global: {
@@ -38,7 +38,7 @@ describe("NotesList", () => {
         },
       },
     });
-    expect(w.findAll(".row").map((r) => r.text())).toEqual(["loose"]);
-    expect(w.text()).toContain("1 of 1 notes");
+    expect(w.findAll(".row").map((r) => r.text())).toEqual(["loose", "recap"]);
+    expect(w.text()).toContain("2 of 2 notes");
   });
 });

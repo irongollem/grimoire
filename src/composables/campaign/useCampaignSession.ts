@@ -27,12 +27,6 @@ const session = ref<CampaignSession | null>(null);
 const loaded = ref(false);
 const pending = ref(false);
 
-/** How long a session may run before the app stops believing in it. Six hours
- *  is past a long evening and well short of "the DM closed the laptop on
- *  Thursday": the failure this catches is a session nobody ended, which then
- *  keeps broadcasting reveals at players who are not at the table. */
-export const STALE_SESSION_HOURS = 6;
-
 /** Running means started and not yet ended. */
 function isOpen(row: CampaignSession | null): boolean {
   return !!row && row.started_at !== null && row.ended_at === null;
@@ -76,15 +70,28 @@ async function fetchSession(campaignId: string) {
 export interface StartSessionOptions {
   number?: number | null;
   title?: string | null;
-  /** The scheduled session whose title prefilled the dialog. */
-  proposalId?: string | null;
+  /** Start this planned session (`p_session_id`): it becomes the running one, a proposed plan becomes confirmed. */
+  sessionId?: string | null;
+  /** Start this computed regular evening (`p_cadence_date`): a row recorded as that evening is inserted. */
+  cadenceDate?: string | null;
   /**
    * Continue this ended session instead of starting a new one (#1058): the row
    * is reopened, so an evening interrupted by a mis-tap on End or a long break
-   * stays one session. Number, title and proposal are the session's own then,
+   * stays one session. Number, title and plan are the session's own then,
    * and are ignored.
    */
   continueId?: string | null;
+}
+
+/** The one call that starts a session; `start()` and `ensureCampaignSession` both go through it. */
+function startSessionRpc(campaignId: string, options: StartSessionOptions) {
+  return supabase.rpc("start_campaign_session", {
+    p_campaign_id: campaignId,
+    p_number: options.number ?? undefined,
+    p_title: options.title?.trim() || undefined,
+    p_session_id: options.sessionId ?? undefined,
+    p_cadence_date: options.cadenceDate ?? undefined,
+  });
 }
 
 export function useCampaignSession() {
@@ -127,12 +134,7 @@ export function useCampaignSession() {
     try {
       const { data, error } = options.continueId
         ? await supabase.rpc("resume_campaign_session", { p_session_id: options.continueId })
-        : await supabase.rpc("start_campaign_session", {
-            p_campaign_id: campaignId,
-            p_number: options.number ?? undefined,
-            p_title: options.title?.trim() || undefined,
-            p_proposal_id: options.proposalId ?? undefined,
-          });
+        : await startSessionRpc(campaignId, options);
       if (error) throw error;
       const row = data as CampaignSession;
       adopt(row);
@@ -199,13 +201,19 @@ async function announceSessionStart(campaignId: string, message = "⚔️ The se
 }
 
 /**
- * Make sure a session is running, and say whether this call is what started it.
+ * Make sure a session is running, and say whether this call is what started it. The log is read first when
+ * this tab knows of none: a second tab, or a first read still in flight, would otherwise announce the open
+ * session the RPC hands back as a new one.
  *
- * A DM who hits **Run** on an encounter is unambiguously at the table, so
- * requiring them to have started a session first would be pure bookkeeping —
- * exactly the kind that makes people resent a modal app. Going live starts the
- * session instead, and the caller reports it rather than letting the change
- * happen silently.
+ * A DM who starts a fight is unambiguously at the table, so requiring them to
+ * have started a session first would be pure bookkeeping — exactly the kind that
+ * makes people resent a modal app. Starting the fight starts the session
+ * instead (the sheet says so), and the caller reports it rather than letting the
+ * change happen silently.
+ *
+ * `options` is what "Start session" would propose (`useSessionStartTarget().options`), so an implicit start
+ * starts the scheduled row instead of adding an unnumbered session beside it. Throws when the start fails:
+ * the caller's action does not go on without its session, and the caller says why.
  *
  * Deliberately a plain function, not part of `useCampaignSession()`: callers
  * are inside an event handler, not a component setup, and must not take out a
@@ -213,44 +221,20 @@ async function announceSessionStart(campaignId: string, message = "⚔️ The se
  */
 export async function ensureCampaignSession(
   campaignId: string,
-): Promise<{ id: string | null; started: boolean }> {
-  if (session.value && isOpen(session.value) && session.value.campaign_id === campaignId) {
-    return { id: session.value.id, started: false };
-  }
-  const { data, error } = await supabase.rpc("start_campaign_session", {
-    p_campaign_id: campaignId,
-  });
-  if (error) {
-    // Never fail the thing the DM actually asked for. Combat going live matters
-    // more than the session bookkeeping around it; the session can be started
-    // from the chrome afterwards.
-    console.error("Failed to start the campaign session", error);
-    return { id: null, started: false };
-  }
+  options: Omit<StartSessionOptions, "continueId"> = {},
+): Promise<{ id: string; started: boolean }> {
+  const known = () => (session.value && isOpen(session.value) && session.value.campaign_id === campaignId ? session.value : null);
+  if (!known()) await fetchSession(campaignId);
+  const open = known();
+  if (open) return { id: open.id, started: false };
+  const { data, error } = await startSessionRpc(campaignId, options);
+  if (error) throw error;
   const row = data as CampaignSession;
   adopt(row);
-  // Going live on an encounter starts the session, so the table hears about it
+  // Starting a fight starts the session, so the table hears about it
   // the same way it would have from the chrome control.
   void announceSessionStart(campaignId);
   return { id: row.id, started: true };
-}
-
-/**
- * Whether a running session has been running longer than anyone plays.
- *
- * Deliberately a pure function of the row and a clock rather than a timer: the
- * question is only ever asked on load and when the rail re-renders, and a
- * `setInterval` that fires at 3am to ask "still playing?" is worse than not
- * asking at all.
- */
-export function isSessionStale(
-  row: CampaignSession | null,
-  now: number = Date.now(),
-): boolean {
-  if (!row || !isOpen(row) || !row.started_at) return false;
-  const started = Date.parse(row.started_at);
-  if (Number.isNaN(started)) return false;
-  return now - started > STALE_SESSION_HOURS * 60 * 60 * 1000;
 }
 
 /**

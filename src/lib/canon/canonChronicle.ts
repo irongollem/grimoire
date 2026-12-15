@@ -9,26 +9,24 @@ import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 
 /**
- * The Chronicle and the almanac (#1226, frame 12). A chronicle entry is not a row of its own: it is the note a session
- * is linked to (`notes.session_id`), so every function here starts from the session log and looks a note up for each
- * session, never the other way round. A note with no session is not chronicle and never shows.
+ * The Chronicle and the almanac (#1226, frame 12). A chronicle entry is not a row of its own: it is the session's
+ * recap note (`campaign_sessions.recap_note_id`), so every function here starts from the session log and looks that
+ * note up for each session. Any other note is not chronicle and never shows, one written during a session included.
  */
 
 export interface ChronicleItem {
   session: CampaignSession;
-  /** The session's note; its newest when several were linked. Null when none is written yet. */
+  /** The session's recap note. Null when none is written yet. */
   note: Note | null;
 }
 
 /** The sessions as chronicle entries, newest first: each with its note, or none yet. */
 export function chronicleItems(sessions: readonly CampaignSession[], notes: readonly Note[]): ChronicleItem[] {
-  const noteOf = new Map<string, Note>();
-  for (const note of notes) {
-    if (note.session_id === null) continue;
-    const have = noteOf.get(note.session_id);
-    if (have === undefined || note.updated_at > have.updated_at) noteOf.set(note.session_id, note);
-  }
-  return sortSessionLog(sessions).map((session) => ({ session, note: noteOf.get(session.id) ?? null }));
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  return sortSessionLog(sessions).map((session) => ({
+    session,
+    note: (session.recap_note_id === null ? null : byId.get(session.recap_note_id)) ?? null,
+  }));
 }
 
 /** The date in the world the note carries for the session's start; all null when the note is undated or missing. */

@@ -13,6 +13,7 @@ import {
   sessionsWithoutNotes,
 } from "@/lib/sessions/sessionLog";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 function session(over: Partial<CampaignSession> & { id: string }): CampaignSession {
   return {
@@ -25,7 +26,7 @@ function session(over: Partial<CampaignSession> & { id: string }): CampaignSessi
     ended_at: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
-    ...over,
+    ...NO_PLAN, ...over,
   };
 }
 
@@ -105,12 +106,10 @@ describe("sessionsWithoutNotes", () => {
     session({ id: "old", played_on: "2026-08-01" }),
     session({ id: "mid", started_at: "2026-09-01T19:00:00Z", ended_at: "2026-09-01T22:00:00Z" }),
     session({ id: "live", started_at: "2026-10-06T19:00:00Z" }),
+    session({ id: "written", played_on: "2026-07-01", recap_note_id: "n1" }),
   ];
-  it("lists unnoted played sessions oldest first and skips the running one", () => {
-    expect(sessionsWithoutNotes(log, new Set()).map((s) => s.id)).toEqual(["old", "mid", "new"]);
-  });
-  it("drops sessions that have a note", () => {
-    expect(sessionsWithoutNotes(log, new Set(["old"])).map((s) => s.id)).toEqual(["mid", "new"]);
+  it("lists played sessions with no recap, oldest first, and skips the running one", () => {
+    expect(sessionsWithoutNotes(log).map((s) => s.id)).toEqual(["old", "mid", "new"]);
   });
 });
 

@@ -25,6 +25,11 @@ vi.mock("@/composables/memorials/useMemorials", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/memorials/useMemorials")>()),
   useWallMemorials: () => ({ data: { value: { memorials: [] } } }),
 }));
+// No database here: a card's reads must not go to the network, or one still in flight is aborted at teardown.
+vi.mock("@/lib/supabase", async () => {
+  const { createSupabaseFake } = await import("@/test/supabaseFake");
+  return { getCurrentUser: () => null, supabase: createSupabaseFake().client };
+});
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 // The 3D mini test mounts the real overlay to read its props; its mini lookup must not reach the local Supabase.
 vi.mock("@/composables/simulacrum/useMiniForSource", async () => {
@@ -188,7 +193,6 @@ describe("player party surfaces in low art", () => {
       props: {
         visibleCombatants: [combatant],
         activeInstanceId: null,
-        isInLobby: false,
         healthVis: "strategic",
         partyMap: new Map(),
       },

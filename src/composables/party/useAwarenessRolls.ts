@@ -6,7 +6,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useToast } from "@/composables/useToast";
 import { useActiveParty } from "@/composables/party/useActiveParty";
-import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
 import { formatAwarenessUse } from "@/rules/awareness";
 import type { AwarenessRoll } from "@/types/party.types";
 
@@ -55,7 +55,7 @@ export function useUseAwarenessRolls() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const { data: party } = useActiveParty();
-  const { jackFor, settled: classRowsSettled } = useCampaignJackOfAllTrades();
+  const { creatureOf, settled: skillsSettled } = useCampaignSkills();
 
   return useMutation({
     mutationFn: async (memberIds: string[]): Promise<UseResultRow[]> => {
@@ -68,12 +68,12 @@ export function useUseAwarenessRolls() {
     },
     onSuccess: async (rows) => {
       void queryClient.invalidateQueries({ queryKey: [KEY] });
-      // The totals include Jack of All Trades, so they wait for the class rows. The
+      // The totals include features and worn gear, so they wait for both. The
       // rolls are already used on the server, so a failure here is not a failed use.
       try {
-        await classRowsSettled();
+        await skillsSettled();
       } catch {
-        // The class rows query reports its own error; this says what it cost here.
+        // The failed query reports its own error; this says what it cost here.
         toast.error("The awareness rolls were used, but their totals could not be read. Reload to see them.");
         return;
       }
@@ -84,7 +84,7 @@ export function useUseAwarenessRolls() {
           row.used_d20 !== null && row.used_d20_second !== null
             ? { d20: row.used_d20, d20Second: row.used_d20_second }
             : null;
-        return member ? [{ name: member.name, member, jack: jackFor(member), used }] : [];
+        return member ? [{ name: member.name, member, creature: creatureOf(member), used }] : [];
       });
       const text = formatAwarenessUse(uses);
       if (text) toast.info(text, TOAST_MS);

@@ -41,30 +41,7 @@
           ft
         </label>
         <span v-if="areaReadout" class="text-label-lg font-semibold text-tone-danger" data-testid="area-readout">{{ areaReadout }}</span>
-        <AppInput
-          v-model.number="amount"
-          type="number"
-          min="1"
-          inputmode="numeric"
-          tone="filled"
-          size="sm"
-          align="center"
-          :block="false"
-          class="w-20"
-          placeholder="Damage"
-          aria-label="Damage amount"
-          @keydown.enter="damageAll"
-        />
-        <AppButton
-          variant="tinted"
-          tone="danger"
-          emphasis="outline"
-          size="xs"
-          :label="`Damage all ${selectedCount}`"
-          :disabled="selectedCount === 0 || amount === null || amount <= 0"
-          @click="damageAll"
-        />
-        <p class="basis-full text-center text-caption text-muted-foreground">Creatures inside are picked for you. You still roll their saves your way.</p>
+        <p class="basis-full text-center text-caption text-muted-foreground">Creatures inside are picked. Damage them from the bar above.</p>
       </template>
       <template v-else-if="tool === 'ping'">
         <span class="text-caption text-muted-foreground">Click or hold anywhere. Everyone sees a ripple with your name.</span>
@@ -103,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type Component } from "vue";
+import { computed, type Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import KeyCap from "@/components/common/controls/KeyCap.vue";
@@ -138,15 +115,13 @@ import {
  * above it. The keys it names are bound by the map that mounts it. The explore screen's map has only the tools that make
  * sense walking a site, so `tools` can narrow the belt.
  */
-const { tools = null, asPlayer = false, areaReadout = null, selectedCount = 0 } = defineProps<{
+const { tools = null, asPlayer = false, areaReadout = null } = defineProps<{
   /** The tools to show, in belt order; all seven when omitted. */
   tools?: readonly PlayTool[] | null;
   /** Fog's "As players see it" is on. */
   asPlayer?: boolean;
   /** "10 ft · 3 inside" for the area being placed. */
   areaReadout?: string | null;
-  /** How many creatures are selected: the ones Damage all hits. */
-  selectedCount?: number;
 }>();
 const tool = defineModel<PlayTool>("tool", { required: true });
 const fogKind = defineModel<FogBrushKind>("fogKind", { default: "reveal" });
@@ -160,16 +135,8 @@ const emit = defineEmits<{
   "reveal-all": [];
   "hide-all": [];
   "toggle-as-player": [];
-  "damage-all": [amount: number];
   "clear-drawings": [];
 }>();
-
-/** The amount typed for Damage all; the same plain number box the runner's sheet uses. */
-const amount = ref<number | null>(null);
-function damageAll() {
-  const n = amount.value;
-  if (n !== null && n > 0 && selectedCount > 0) emit("damage-all", n);
-}
 
 const TOOLS: { id: PlayTool; label: string; icon: Component }[] = [
   { id: "move", label: "Move", icon: IconHand },

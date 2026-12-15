@@ -54,3 +54,12 @@ describe("whileActiveError", () => {
     expect(whileActiveError([{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: Number.NaN }] }])).toContain("not finished");
   });
 });
+
+describe("endsText for a DM's ruling", () => {
+  // Bug caught: a ruling that lasts until the DM takes it back reading as "Until ended", as if the player could end it.
+  it("says who ends a DM's ruling, and that a next-roll one ends with their roll", () => {
+    expect(endsText("dismissed", "dm")).toBe("Until the DM removes it");
+    expect(endsText("dismissed")).toBe("Until ended");
+    expect(endsText("next_roll", "dm")).toBe("Until their next d20 roll");
+  });
+});

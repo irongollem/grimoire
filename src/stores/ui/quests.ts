@@ -1,6 +1,7 @@
 // Quest board filters and layout, and the quest drawer's width.
 import { defineStore } from "pinia";
-import { ref, computed, type Ref } from "vue";
+import { ref, computed } from "vue";
+import { storagePerKey } from "./storagePerKey";
 import { useStorage } from "@vueuse/core";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { DRAWER_DEFAULT_REM } from "@/lib/quests/drawer";
@@ -31,42 +32,16 @@ export const useQuestsUiStore = defineStore("ui:quests", () => {
     questsArcFilter.value !== "",
   );
 
-  // The drawer's width is a layout preference, kept per quest: a long beat
-  // wants it wide, a quick one narrow. Refs are cached so a quest's width is one
-  // reactive value however many components ask for it.
-  const drawerWidths = new Map<string, Ref<number>>();
-  function drawerWidthFor(questId: string) {
-    let width = drawerWidths.get(questId);
-    if (!width) {
-      width = useStorage(`grimoire:quest-drawer:${questId}`, DRAWER_DEFAULT_REM, safeLocalStorage());
-      drawerWidths.set(questId, width);
-    }
-    return width;
-  }
+  // The drawer's width is a layout preference, kept per quest: a long beat wants it wide, a quick one narrow.
+  const drawerWidthFor = storagePerKey<number>("grimoire:quest-drawer", () => DRAWER_DEFAULT_REM);
 
   // The session the toolbar files marks under, kept per campaign. Only the DM's
   // choice is stored ("" = no choice, so the default applies); the default is
   // derived from the log each time and so never goes stale.
-  const markSessionChoices = new Map<string, Ref<string>>();
-  function markSessionChoiceFor(campaignId: string) {
-    let choice = markSessionChoices.get(campaignId);
-    if (!choice) {
-      choice = useStorage(`grimoire:quest-mark-session:${campaignId}`, "", safeLocalStorage());
-      markSessionChoices.set(campaignId, choice);
-    }
-    return choice;
-  }
+  const markSessionChoiceFor = storagePerKey<string>("grimoire:quest-mark-session", () => "");
 
   // Whether the level plan (#1021 row 27) is folded to one line, kept per campaign: a layout preference, not a filter.
-  const levelPlanFolds = new Map<string, Ref<boolean>>();
-  function levelPlanFoldedFor(campaignId: string) {
-    let folded = levelPlanFolds.get(campaignId);
-    if (!folded) {
-      folded = useStorage(`grimoire:quests:level-plan-folded:${campaignId}`, false, safeLocalStorage());
-      levelPlanFolds.set(campaignId, folded);
-    }
-    return folded;
-  }
+  const levelPlanFoldedFor = storagePerKey<boolean>("grimoire:quests:level-plan-folded", () => false);
 
   function resetQuestsFilters() {
     questsSearch.value = "";

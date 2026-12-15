@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   moveParty: vi.fn((_request: unknown) => Promise.resolve(true)),
   updateLocation: vi.fn((_input: unknown, opts?: { onSuccess?: () => void; onError?: (e: Error) => void }) => opts?.onSuccess?.()),
   aiEnabled: { value: false },
-  canSpend: vi.fn(() => true),
+  canSpend: vi.fn(async () => true),
   fill: vi.fn(),
   toastError: vi.fn(),
   allLocations: { value: [] as Array<Record<string, unknown>> },
@@ -303,7 +303,7 @@ describe("SiteRoomList", () => {
 
     it("does not roll when the credit gate refuses", async () => {
       mocks.aiEnabled.value = true;
-      mocks.canSpend.mockReturnValueOnce(false);
+      mocks.canSpend.mockResolvedValueOnce(false);
       const wrapper = mount(SiteRoomList, { props: baseProps([room({ description: null })]), global: { stubs } });
       await openFill(wrapper);
       await byLabel(wrapper, "Roll it with AI").trigger("click");

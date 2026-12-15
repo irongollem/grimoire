@@ -110,6 +110,24 @@ describe("rollConcentrationSave", () => {
   });
 });
 
+describe("concentrationAfterDamage", () => {
+  it("ends concentration without a roll when the damage drops the character", async () => {
+    await concentration().concentrationAfterDamage(caster(), 8, 0);
+    expect(h.promptRoll).not.toHaveBeenCalled();
+    expect(h.updateMember).toHaveBeenCalledWith({ id: "pm", update: { concentration: null } });
+  });
+
+  it("asks for the save while the character still stands", async () => {
+    await concentration().concentrationAfterDamage(caster(), 8, 3);
+    expect(h.promptRoll).toHaveBeenCalled();
+  });
+
+  it("caps a 2024 character's DC at 30", async () => {
+    await concentration().rollConcentrationSave({ ...caster(), ruleset: "2024" } as PartyMember, 80);
+    expect(h.promptRoll.mock.calls[0][0].label).toContain("DC 30");
+  });
+});
+
 describe("prepareConcentration", () => {
   // Bug caught: casting the same spell again wrote the same concentration, so the database could not tell a new cast and left the
   // first one's target holding the spell beside the second's.

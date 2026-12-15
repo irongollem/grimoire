@@ -29,12 +29,11 @@ import {
   dropLoggedSession,
   ensureCampaignSession,
   formatSessionElapsed,
-  isSessionStale,
   refetchCampaignSession,
-  STALE_SESSION_HOURS,
   useCampaignSession,
 } from "./useCampaignSession";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 /** Reads the live session the way a ring or a reconcile does. */
 async function readSession(open: CampaignSession | null): Promise<void> {
@@ -64,7 +63,7 @@ function row(patch: Partial<CampaignSession> = {}): CampaignSession {
     ended_at: null,
     created_at: "2026-08-22T19:00:00.000Z",
     updated_at: "2026-08-22T19:00:00.000Z",
-    ...patch,
+    ...NO_PLAN, ...patch,
   };
 }
 
@@ -94,45 +93,6 @@ describe("formatSessionElapsed", () => {
   it("has nothing to say without a start", () => {
     expect(formatSessionElapsed(null)).toBe("");
     expect(formatSessionElapsed("not a date")).toBe("");
-  });
-});
-
-describe("isSessionStale", () => {
-  const started = "2026-08-22T19:00:00.000Z";
-
-  it("leaves a long evening alone", () => {
-    expect(isSessionStale(row({ started_at: started }), AT("2026-08-23T00:30:00.000Z"))).toBe(false);
-  });
-
-  // The failure this exists for: a DM closed the laptop on Thursday and every
-  // NPC they reveal while prepping on Sunday announces itself to players who
-  // are not at the table.
-  it("flags a session nobody ended", () => {
-    expect(isSessionStale(row({ started_at: started }), AT("2026-08-25T14:00:00.000Z"))).toBe(true);
-  });
-
-  it("turns over exactly at the threshold", () => {
-    const boundary = AT(started) + STALE_SESSION_HOURS * 60 * 60 * 1000;
-    expect(isSessionStale(row({ started_at: started }), boundary)).toBe(false);
-    expect(isSessionStale(row({ started_at: started }), boundary + 1)).toBe(true);
-  });
-
-  // Only a *running* session can be stale. An ended one keeps its started_at so
-  // it still describes a span, and reading that as staleness would prompt the
-  // DM about a session they already closed.
-  it("ignores a session that has ended", () => {
-    expect(
-      isSessionStale(
-        row({ started_at: started, ended_at: "2026-08-22T23:00:00.000Z" }),
-        AT("2026-08-25T14:00:00.000Z"),
-      ),
-    ).toBe(false);
-  });
-
-  it("treats an absent or unparseable start as not stale", () => {
-    expect(isSessionStale(null)).toBe(false);
-    expect(isSessionStale(row({ started_at: null }))).toBe(false);
-    expect(isSessionStale(row({ started_at: "whenever" }))).toBe(false);
   });
 });
 
@@ -184,15 +144,39 @@ describe("ensureCampaignSession", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  // A second tab, or a start before the first read landed: the RPC answers with the open session, unchanged.
+  it("announces nothing for an open session this tab had not read yet", async () => {
+    openRow = row({ id: "s15" });
+    answerRpcs({ start_campaign_session: row({ id: "s15" }) });
+    expect(await ensureCampaignSession("campaign-1")).toEqual({ id: "s15", started: false });
+    expect(announce).not.toHaveBeenCalled();
+  });
+
   it("starts a session when none is open, and says it did", async () => {
     answerRpcs({ start_campaign_session: row({ id: "new" }) });
     expect(await ensureCampaignSession("campaign-1")).toEqual({ id: "new", started: true });
   });
 
-  it("never fails the thing the DM asked for when the session cannot be started", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  // Without the row's id the RPC inserts a second, unnumbered session beside the scheduled one.
+  it("starts the scheduled row it is given, not a new session beside it", async () => {
+    answerRpcs({ start_campaign_session: row({ id: "planned-1" }) });
+    await ensureCampaignSession("campaign-1", { number: 15, title: "The Sunken Bell", sessionId: "planned-1" });
+    expect(rpc).toHaveBeenCalledWith(
+      "start_campaign_session",
+      expect.objectContaining({ p_session_id: "planned-1", p_number: 15, p_title: "The Sunken Bell" }),
+    );
+  });
+
+  it("records a regular evening as that evening", async () => {
+    answerRpcs({ start_campaign_session: row({ id: "new" }) });
+    await ensureCampaignSession("campaign-1", { number: 15, cadenceDate: "2026-12-10" });
+    expect(rpc).toHaveBeenCalledWith("start_campaign_session", expect.objectContaining({ p_cadence_date: "2026-12-10" }));
+  });
+
+  it("throws when the session cannot be started, and announces nothing", async () => {
     answerRpcs({ start_campaign_session: new Error("down") });
-    expect(await ensureCampaignSession("campaign-1")).toEqual({ id: null, started: false });
+    await expect(ensureCampaignSession("campaign-1")).rejects.toThrow("down");
+    expect(announce).not.toHaveBeenCalled();
   });
 });
 

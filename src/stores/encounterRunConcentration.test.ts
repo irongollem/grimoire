@@ -59,7 +59,7 @@ describe("runner concentration checks (#1018)", () => {
   it("drops checks for a removed holder and on reset", () => {
     const store = setup();
     store.adjustHp("mage", -4);
-    store.removeCombatant("mage");
+    store.dispatch({ type: "remove_combatant", instanceId: "mage" });
     expect(store.concentrationChecks).toEqual([]);
     store.combatants = [monster("mage"), monster("g", [hold])];
     store.adjustHp("mage", -4);

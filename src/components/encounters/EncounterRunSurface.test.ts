@@ -2,7 +2,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { nextTick, ref } from "vue";
+import { defineComponent, nextTick, ref } from "vue";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { useTestRun, type TestRun } from "@/composables/encounters/useTestRun";
 import EncounterRunSurface from "./EncounterRunSurface.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { Encounter, RunCombatant } from "@/types/encounter.types";
@@ -29,6 +31,8 @@ vi.mock("@/composables/monsters/useMonstersByIds", () => ({
 }));
 vi.mock("@/composables/encounters/useEncounterLive", () => ({
   useEncounterLive: () => ({ liveState: data.liveState, liveStateLoaded: ref(true) }),
+  // The same row under the module export `provideTestRun` reads; each test puts its own ref in place.
+  liveState: { get value() { return (data.liveState as { value: unknown }).value; } },
 }));
 
 const encounter = {
@@ -47,6 +51,9 @@ const encounter = {
 } as unknown as Encounter;
 
 const stubs = { EncounterRunner: true, LoadingSpinner: true };
+const plugins = () => [[VueQueryPlugin, { queryClient: new QueryClient() }] as [typeof VueQueryPlugin, object]];
+const mountSurface = (over: Record<string, object | boolean> = {}) =>
+  mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs: { ...stubs, ...over }, plugins: plugins() } });
 
 /** What the function answers to `open`: a new fight on the roster it was handed, or the one already under way. */
 function answerWith(combatants: RunCombatant[], over: Partial<FightAnswer["state"]> = {}): { answer: FightAnswer; batchId: string } {
@@ -73,7 +80,7 @@ describe("EncounterRunSurface: opening a run", () => {
     // A reload, or a second device: the row is already a fight in round 3, whatever roster this tab built.
     const underway = { instance_id: "x", type: "monster", name: "Ogre", faction_id: "f", initiative: 12, hp: 4, max_hp: 30, ac: "12", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 0 } as RunCombatant;
     data.send.mockResolvedValue(answerWith([underway], { current_round: 3 }));
-    mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
+    mountSurface();
     await flushPromises();
     const store = useEncounterRunStore();
     expect(store.encounterId).toBe("e1");
@@ -83,7 +90,7 @@ describe("EncounterRunSurface: opening a run", () => {
   });
 
   it("fails if a refetch of the encounter opens a second fight (a damage write rang it back and reset the run to the lobby)", async () => {
-    mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
+    mountSurface();
     await flushPromises();
     expect(data.send).toHaveBeenCalledTimes(1);
 
@@ -94,7 +101,7 @@ describe("EncounterRunSurface: opening a run", () => {
   });
 
   it("fails if End combat's reset lets a late refetch open a new fight on the one just ended", async () => {
-    mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
+    mountSurface();
     await flushPromises();
     useEncounterRunStore().reset();
     (data.encounter as { value: Encounter }).value = { ...encounter };
@@ -104,13 +111,14 @@ describe("EncounterRunSurface: opening a run", () => {
   });
 
   it("keeps the fight when the surface mounts again (the battle map and back reset it to the lobby)", async () => {
-    const first = mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
+    const first = mountSurface();
     await flushPromises();
     const store = useEncounterRunStore();
+    store.started = true;
     store.round = 3;
     first.unmount();
 
-    mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
+    mountSurface();
     await flushPromises();
     expect(store.round).toBe(3);
     expect(data.send).toHaveBeenCalledTimes(1);
@@ -118,7 +126,7 @@ describe("EncounterRunSurface: opening a run", () => {
 
   it("fails if a failed open leaves a blank screen instead of saying so, or Try again does not open the fight", async () => {
     data.send.mockRejectedValueOnce(new Error("offline"));
-    const w = mount(EncounterRunSurface, { props: { encounterId: "e1" }, global: { stubs } });
+    const w = mountSurface();
     await flushPromises();
     expect(w.text()).toContain("Couldn't open this fight");
     expect(useEncounterRunStore().encounterId).toBeNull();
@@ -126,5 +134,14 @@ describe("EncounterRunSurface: opening a run", () => {
     await w.find("button").trigger("click");
     await flushPromises();
     expect(useEncounterRunStore().encounterId).toBe("e1");
+  });
+
+  // Bug caught (#1437): the surface not providing the rule, so every write under the runner goes through.
+  it("tells what it mounts that a fight started without a session is a test run", async () => {
+    data.liveState = ref({ encounter_id: "e1", started_at: "2026-01-01", session_id: null });
+    let run: TestRun | undefined;
+    mountSurface({ EncounterRunner: defineComponent({ setup() { run = useTestRun(); return () => null; } }) });
+    await flushPromises();
+    expect(run!.active()).toBe(true);
   });
 });

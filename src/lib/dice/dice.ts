@@ -8,7 +8,7 @@
  */
 
 import { applyDieRules, showRerolls, type DieRule } from "./dieRules.ts";
-import type { RolledFaces } from "./diceRules.ts";
+import type { RolledFaces, Thrown } from "./diceRules.ts";
 
 /** A whole word of letters only; dice tokens like "2d6" contain digits so never match. */
 const LABEL_WORD = /\b[a-z]+\b/gi;
@@ -66,6 +66,10 @@ export interface RollResult {
   manual?: boolean;
   /** True for spell/weapon damage rolls — suppresses d20-centric display in chat. */
   isDamage?: boolean;
+  /** What was thrown, so the roll can be scored again (see `Thrown`); set by `rollWithRules`. */
+  thrown?: Thrown;
+  /** The lines that decided the d20's mode ("Disadvantage: Exhaustion 1", "Advantage: DM's ruling (High ground)"), as the card shows them. Plain strings; absent when nothing decided it. */
+  reasons?: string[];
 }
 
 export const ALL_DICE: DieSize[] = [4, 6, 8, 10, 12, 20, 100];

@@ -249,13 +249,13 @@ const onAsIs = () => {
 
 async function onRemoveBackground() {
   const file = flat.value;
-  if (!file || !requireCredits(picture.value)) return;
+  if (!file || !(await requireCredits(picture.value))) return;
   await route("removeBg", async () => cutouts.addFromBlob(await generation.lift(nookId, await redrawAsPng(file)), file.name));
 }
 
 async function onPaint() {
   const subject = prompt.value.trim();
-  if (!subject || !requireCredits(picture.value)) return;
+  if (!subject || !(await requireCredits(picture.value))) return;
   await route("paint", async () => {
     const ok = await cutouts.addFromBlob(await generation.paint(nookId, subject), subject);
     if (ok) prompt.value = "";
@@ -269,7 +269,7 @@ async function onLift(selection: LiftSelection) {
     toast.error("Sign in again to lift a cut-out.");
     return;
   }
-  if (!requireCredits(liftCredits(picture.value))) return;
+  if (!(await requireCredits(liftCredits(picture.value)))) return;
   await route("lift", async () => {
     const room = await loadPicture(roomSrc.value);
     const crop = paddedCrop(selection.bounds, { width: room.naturalWidth, height: room.naturalHeight });

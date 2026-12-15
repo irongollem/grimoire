@@ -23,6 +23,12 @@
           <h3 v-else class="cond-editor-title">{{ condition?.name }}</h3>
         </header>
 
+        <!-- The rule itself: the chip's hover tooltip does not exist on touch. -->
+        <section v-if="ruleText" class="cond-editor-section">
+          <p class="cond-editor-rule" data-testid="condition-rule">{{ ruleText }}</p>
+          <LookupName v-if="lookupSubject" :subject="lookupSubject" class="self-start text-caption" @shown="emit('close')">Open in Look up</LookupName>
+        </section>
+
         <section class="cond-editor-section">
           <label class="cond-editor-field">
             <span class="cond-editor-label">Applied by</span>
@@ -107,10 +113,14 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import LookupName from "@/components/common/entity/LookupName.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
+import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { buildCondition, conditionToForm, type ConditionForm } from "@/lib/encounters/conditionForm";
 import { parseExpression } from "@/lib/dice/dice";
+import type { LookupSubject } from "@/lib/search/lookupSubject";
+import { getCondition, getConditionDescription } from "@/rules/conditions";
 import { DAMAGE_TYPES } from "@/types/damage.types";
 import { SAVE_ABILITIES } from "@/types/statBlock.types";
 import type { AppliedCondition, TurnEdge } from "@/types/condition.types";
@@ -151,6 +161,18 @@ const anchorRef = computed(() => anchor);
 const { floatingRef, floatingStyle } = useAnchoredPopover(anchorRef, computed(() => open), () => emit("close"));
 
 const isNew = computed(() => condition === null);
+
+const { ruleset } = useTableRuleset();
+/** What the open condition does; null for a new one, or a name the DM made up. */
+const ruleText = computed(() => {
+  if (!condition) return null;
+  const text = getConditionDescription(condition.name, ruleset.value, condition.level);
+  return text === condition.name ? null : text;
+});
+/** Look up reads rules' conditions only, so a spell effect shows its text here and no link. */
+const lookupSubject = computed<LookupSubject | null>(() =>
+  condition && getCondition(condition.name, ruleset.value) ? { kind: "condition", name: condition.name, level: condition.level } : null,
+);
 
 const name = ref("");
 const sourceId = ref("");
@@ -265,6 +287,8 @@ function onEnter(event: KeyboardEvent) {
 .cond-editor {
   z-index: 300;
   width: min(22rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
   @apply bg-card border border-border rounded-lg shadow-xl;
 }
 
@@ -275,6 +299,7 @@ function onEnter(event: KeyboardEvent) {
   @apply flex flex-col gap-1.5 px-3 py-2 border-t border-border/50;
 }
 .cond-editor-head + .cond-editor-section { @apply border-t-0; }
+.cond-editor-rule { @apply max-h-32 overflow-y-auto whitespace-pre-line text-caption text-foreground; }
 
 .cond-editor-field { @apply flex flex-col gap-0.5; }
 .cond-editor-label { @apply text-caption text-muted-foreground; }

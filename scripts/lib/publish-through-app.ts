@@ -23,6 +23,8 @@ export interface PublishTarget {
  */
 export async function publishThroughApp(target: PublishTarget): Promise<void> {
   const { dbUrl, campaignId, app, mapId, siteId } = target;
+  const userId = sql(dbUrl, `select id from auth.users where email = ${quote(FIXTURE_EMAIL)}`);
+  if (!userId) throw new Error(`${FIXTURE_EMAIL} is not in the local stack; run npm run dev:auth first.`);
   const { chromium } = await import("playwright");
   // The installed Chrome, as the promo scripts use: the bundled build is only there after `npx playwright install`.
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -31,7 +33,8 @@ export async function publishThroughApp(target: PublishTarget): Promise<void> {
       viewport: { width: 1600, height: 1000 },
     });
     await context.addInitScript(
-      `localStorage.setItem("grimoire:user-mode", JSON.stringify("dm")); localStorage.setItem("grimoire_active_campaign", ${JSON.stringify(campaignId)}); localStorage.setItem("grimoire_active_campaign_dm", ${JSON.stringify(campaignId)});`,
+      // The lens is kept per account, unquoted (src/stores/ui/app.ts).
+      `localStorage.setItem(${JSON.stringify(`grimoire:user-mode:${userId}`)}, "dm"); localStorage.setItem("grimoire_active_campaign", ${JSON.stringify(campaignId)}); localStorage.setItem("grimoire_active_campaign_dm", ${JSON.stringify(campaignId)});`,
     );
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);

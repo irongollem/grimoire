@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
+// The AI-use notice (#1437 l5): `notice.answer` is the DM's choice; true is "already acknowledged".
+const notice = vi.hoisted(() => ({ answer: true }));
+vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 
 import type { RollAnswer } from "@/aiTable/lib/soloTypes";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -12,6 +16,7 @@ const stops: string[] = [];
 beforeEach(() => {
   setActivePinia(createPinia());
   stops.length = 0;
+  notice.answer = true;
 });
 
 const enc = new TextEncoder();
@@ -135,6 +140,7 @@ describe("useTableTurn", () => {
       return streamOf(good());
     });
     const first = t.send("say", "one");
+    await flushPromises();
     expect(t.running.value).toBe(true);
     expect(await t.send("say", "two")).toBe(false);
     expect(await t.send("say", "   ")).toBe(false);
@@ -343,6 +349,7 @@ describe("useTableTurn", () => {
       return streamOf(good());
     });
     const sent = t.send("say", "Hello");
+    await flushPromises();
     t.reset("other-session");
     release();
     await sent;
@@ -587,5 +594,23 @@ describe("the characters going on while the player listens", () => {
   it("cannot listen in a sitting that has not begun", async () => {
     const t = sitting(async () => streamOf(done()));
     expect(await t.listen()).toBe(false);
+  });
+});
+
+describe("useTableTurn: the AI-use notice (#1437 l5)", () => {
+  // Bug caught: a turn sent (and spent), or the player's line shown as sent, after the DM chose "Not now".
+  it("sends nothing and shows nothing when the notice is declined, for a move, the opening and a wordless turn", async () => {
+    notice.answer = false;
+    const transport = vi.fn(async () => streamOf(good()));
+    const t = sitting(transport);
+    expect(await t.send("say", "Who are you?")).toBe(false);
+    expect(await t.open()).toBe(false);
+    expect(transport).not.toHaveBeenCalled();
+    expect(t.live.value).toEqual([]);
+    expect(t.running.value).toBe(false);
+    const continued = sitting(transport, { sessionId: "s1" });
+    expect(await continued.listen()).toBe(false);
+    expect(await continued.helper("Pip")).toBe(false);
+    expect(transport).not.toHaveBeenCalled();
   });
 });

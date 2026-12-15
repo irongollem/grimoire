@@ -33,14 +33,14 @@ import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
 import { useCreationOriginFeat } from "@/composables/party/useCreationOriginFeat";
-import { passiveScore, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import type { SkillCheckSource } from "@/rules/skillCheck";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import {
   ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL, WIZARD_STEPS,
   type CharacterFormState, type AbilityKey, type AsiMode, type ScoreMode,
 } from "@/rules/characterCreation";
 import {
-  useCharacterEquipmentSeeding, buildStartingEquipmentPlan, recordStartingGrants, replayStartingGrants, StartingEquipmentError,
+  useCharacterEquipmentSeeding, useEquipmentPreview, buildStartingEquipmentPlan, recordStartingGrants, replayStartingGrants, StartingEquipmentError,
 } from "@/composables/party/useCharacterEquipmentSeeding";
 import { useCharacterBackgroundSelection } from "@/composables/party/useCharacterBackgroundSelection";
 
@@ -401,12 +401,12 @@ export function useCharacterCreationForm() {
     backgroundEquipmentCoins, classEquipmentChoice, importClassEquipment, classEquipmentPack,
   } = useCharacterEquipmentSeeding(
     () => (isEditMode.value ? f.class : savedClassName.value),
-    () => selectedBg.value?.equipment ?? null,
+    () => selectedBg.value?.equipment_grants ?? null,
     () => currency.value,
   );
-  /** The chosen loadout in words, gear then coins ("Dagger, Rope, 20 gp"); "" when it hands out nothing. */
-  const backgroundLoadoutText = computed(() =>
-    [...backgroundEquipmentItems.value, formatCoins(backgroundEquipmentCoins.value)].filter(Boolean).join(", "));
+  const { classLoadouts, gearById, backgroundLoadoutText } = useEquipmentPreview(
+    classEquipmentPack, chosenRuleset, backgroundEquipmentItems, backgroundEquipmentCoins, formatCoins,
+  );
 
   const { data: allFeatures } = useAllFeatures();
   const {
@@ -574,7 +574,7 @@ export function useCharacterCreationForm() {
     f.skill_proficiencies[key] = val;
   }
   function skillBonus(key: keyof typeof f.skill_proficiencies): string {
-    const bonus = skillCheckBonus(skillSource.value, key, jack.value);
+    const bonus = memberSkills.bonus(key, skillSource.value);
     return (bonus >= 0 ? "+" : "") + bonus;
   }
   function toggleSave(key: SaveKey) {
@@ -582,13 +582,12 @@ export function useCharacterCreationForm() {
     if (idx >= 0) f.saving_throw_proficiencies.splice(idx, 1); else f.saving_throw_proficiencies.push(key);
   }
   function saveBonus(key: SaveKey): string {
-    const base  = mod(f[key]);
-    const bonus = f.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
+    const bonus = memberSkills.saves({ ...skillSource.value, saving_throw_proficiencies: f.saving_throw_proficiencies })?.[key].bonus ?? 0;
     return (bonus >= 0 ? "+" : "") + bonus;
   }
 
-  // Editing scores Jack of All Trades from the member's granted features; a new character has no class yet, so none.
-  const { jack } = useJackOfAllTrades(() => existingMember.value);
+  // Editing scores the features, gear and rules of the saved character; a new character has none yet.
+  const memberSkills = useMemberSkills(() => existingMember.value);
 
   // The form scores like a member: same rules module as the sheet and the DM's tracker.
   const skillSource = computed<SkillCheckSource>(() => ({
@@ -596,9 +595,10 @@ export function useCharacterCreationForm() {
     proficiency_bonus: profBonus.value,
     skill_proficiencies: f.skill_proficiencies,
   }));
-  const passivePerception    = computed(() => passiveScore(skillSource.value, "perception", jack.value));
-  const passiveInsight       = computed(() => passiveScore(skillSource.value, "insight", jack.value));
-  const passiveInvestigation = computed(() => passiveScore(skillSource.value, "investigation", jack.value));
+  const { passive } = memberSkills;
+  const passivePerception    = computed(() => passive("perception", skillSource.value));
+  const passiveInsight       = computed(() => passive("insight", skillSource.value));
+  const passiveInvestigation = computed(() => passive("investigation", skillSource.value));
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   // Creating is two acts. Leaving Background saves the character as a classless level 1: its species,
@@ -883,7 +883,7 @@ export function useCharacterCreationForm() {
     portraitUrl, focalPoint,
     importBackgroundEquipment, backgroundEquipmentOptions, backgroundEquipmentChoice, backgroundEquipmentItems,
     backgroundLoadoutText,
-    classEquipmentChoice, importClassEquipment, classEquipmentPack, startingEquipmentDeferred,
+    classEquipmentChoice, importClassEquipment, classEquipmentPack: classLoadouts, gearById, startingEquipmentDeferred,
     // the saved character: classless until the level-up wizard gives it a class
     savedMember, classApplied, firstOpenStep, savedClassName, savedClassLabel,
     // ASI (new chars)

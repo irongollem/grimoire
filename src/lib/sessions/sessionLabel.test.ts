@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionLabel, sessionShortLabel } from "./sessionLabel";
+import { sessionLabel, sessionShortLabel, sessionTag } from "./sessionLabel";
 
 describe("sessionLabel", () => {
   it("joins number and title", () => {
@@ -26,5 +26,13 @@ describe("sessionShortLabel", () => {
     expect(sessionShortLabel({ number: 15 })).toBe("Session 15");
     expect(sessionShortLabel({ number: null })).toBe("No number");
     expect(sessionShortLabel({ number: 0 })).toBe("Session 0");
+  });
+});
+
+describe("sessionTag", () => {
+  it("names an unnumbered session instead of saying it has no number", () => {
+    expect(sessionTag({ number: null, title: "The long night" })).toBe("The long night");
+    expect(sessionTag({ number: null, title: null })).toBe("Unnumbered session");
+    expect(sessionTag({ number: 4, title: "The long night" })).toBe("Session 4");
   });
 });

@@ -59,26 +59,25 @@ export interface SittingRow {
   started_at: string | null;
   played_on: string | null;
   created_at: string;
+  recap_note_id: string | null;
 }
 
 export interface ChronicleRow {
-  session_id: string;
+  id: string;
   content: string | null;
-  created_at: string;
 }
 
 /**
- * The chronicle entry of the latest sitting that has one, ordered as the session log orders (when it ran, else the
- * day it was logged for, then its number), never by when the note was written: a chronicle written late for an
- * earlier session is still that session's. Within a sitting, its newest note.
+ * The chronicle entry (its recap note) of the latest sitting that has one, ordered as the session log orders (when it
+ * ran, else the day it was logged for, then its number), never by when the note was written: a chronicle written late
+ * for an earlier session is still that session's.
  */
 export function latestChronicle(sessions: readonly SittingRow[], notes: readonly ChronicleRow[]): ChronicleRow | null {
   const when = (s: SittingRow): number => Date.parse(s.started_at ?? s.played_on ?? s.created_at);
   const ordered = [...sessions].sort((a, b) => when(b) - when(a) || (b.number ?? -1) - (a.number ?? -1));
   for (const session of ordered) {
-    // Newest first by when the note was written; rows arrive in whatever order the database answers.
-    const mine = notes.filter((n) => n.session_id === session.id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    if (mine.length > 0) return mine[0];
+    const recap = notes.find((n) => n.id === session.recap_note_id);
+    if (recap) return recap;
   }
   return null;
 }

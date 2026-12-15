@@ -44,6 +44,8 @@ function sources(creature: D20Creature, ruleset: RulesetKey): { name: string; ta
   const out = new Map<string, Set<DisadvantageTarget>>();
   for (const { effect, source } of collectEffects(subject, { ruleset })) {
     if (effect.kind !== "d20_mode" || effect.mode !== "disadvantage" || effect.side === "against" || !holds(effect.when, subject, ruleset)) continue;
+    // A DM's ruling has its own sentence (`rulingNote`), and the control counts it from the rulings it is given (#1437 t11).
+    if (source.kind === "dm") continue;
     const targets = targetsOf(effect.test);
     if (targets === null) continue;
     const set = out.get(source.label) ?? new Set<DisadvantageTarget>();
@@ -83,4 +85,21 @@ export function disadvantageNote(
   return [...groups.values()]
     .map((g) => `${joinWords(g.names)}: disadvantage on ${joinWords(g.targets)}.`)
     .join(" ");
+}
+
+/**
+ * Whether anything imposes disadvantage on the kinds of roll shown (the same sources `disadvantageNote` words), so the
+ * "Roll with" row can tell whether an advantage (the player's pick or a DM's ruling) meets one.
+ */
+export function imposesDisadvantage(
+  creature: D20Creature | readonly AppliedCondition[],
+  ruleset: RulesetKey,
+  shown: readonly DisadvantageTarget[],
+): boolean {
+  return sources("conditions" in creature ? creature : { conditions: creature }, ruleset).some(({ targets }) => shown.some((t) => targets.has(t)));
+}
+
+/** Whether these modes cancel out (PHB 2014 "Advantage and Disadvantage"): any advantage with any disadvantage, however many of either. */
+export function modesCancelOut(modes: readonly (string | null | undefined)[]): boolean {
+  return modes.includes("advantage") && modes.includes("disadvantage");
 }

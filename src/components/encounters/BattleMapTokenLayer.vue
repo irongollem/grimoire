@@ -6,6 +6,7 @@
       class="token"
       :class="{ 'token-dead': tok.dead, 'token-draggable': tok.draggable, 'token-selected': tok.selected }"
       :style="tokenStyle(tok)"
+      :ref="(el) => registerTokenEl(tok.combatant.instance_id, el as HTMLElement | null)"
       :aria-label="tok.silhouette ? undefined : tok.combatant.name"
       @pointerdown="tok.draggable ? onTokenPointerDown(tok.combatant.instance_id, $event) : undefined"
     >
@@ -27,10 +28,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
+import { travel, travelMs } from "@/lib/motion";
 import { IconHide } from "@/lib/icons";
 import { HIDDEN, hiddenFromPlayers } from "@/rules/fight/stances";
-import { drawToken, type TokenEntity } from "@/lib/tokenRenderer";
+import { DEFAULT_TOKEN_RING_COLOR, drawToken, type TokenEntity } from "@/lib/tokenRenderer";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { cellToPixel, snapPixelToCell } from "@/lib/battlemap/tokenSnap";
 import { DEFAULT_FACTIONS, type RunCombatant, type FactionColor } from "@/types/encounter.types";
@@ -54,6 +56,8 @@ const {
   silhouetteUnseen = false,
   portraitOverrides = null,
   selectedInstanceIds = null,
+  walks = null,
+  onSlideEnd,
   onPositionChange,
   onSelect,
   onDragPreview,
@@ -85,6 +89,10 @@ const {
   silhouetteUnseen?: boolean;
   /** Tokens drawn with the selection ring (the Play screen's selection, shared with its initiative list). */
   selectedInstanceIds?: ReadonlySet<string> | null;
+  /** Cells a token walked, by instance id. A move that ends where its walk ends slides along it; any other slides straight. */
+  walks?: ReadonlyMap<string, readonly { x: number; y: number }[]> | null;
+  /** A token's slide to its new square settled, or could not play (reduced motion): what comes next may start. */
+  onSlideEnd?: (instanceId: string) => void;
   onPositionChange?: (instanceId: string, position: { x: number; y: number }) => void;
   /** A press-and-release on a token that did not move it. `additive` is Shift: add to or drop from the selection. */
   onSelect?: (instanceId: string, additive: boolean) => void;
@@ -126,6 +134,9 @@ interface RenderedToken {
   footprint: number;
   pxX: number;
   pxY: number;
+  /** The square the token stands on (never pixels, so zooming does not read as a move). */
+  cellX: number;
+  cellY: number;
   factionColor: string;
   active: boolean;
   dead: boolean;
@@ -166,7 +177,7 @@ function getFootprint(combatant: RunCombatant): number {
 }
 
 function getFactionColor(factionId: string): string {
-  return factionColorById.value.get(factionId) ?? "#3b82f6";
+  return factionColorById.value.get(factionId) ?? DEFAULT_TOKEN_RING_COLOR;
 }
 
 /** A token is the creature's face (2 Dec 2026): beast form → mini override →
@@ -257,6 +268,8 @@ const renderedTokens = computed<RenderedToken[]>(() => {
       combatant: c,
       hiddenMark: hideHidden ? null : hiddenMarkOf(c),
       footprint,
+      cellX,
+      cellY,
       pxX: dragMatch?.x ?? anchor.x,
       pxY: dragMatch?.y ?? anchor.y,
       factionColor: getFactionColor(c.faction_id),
@@ -344,6 +357,63 @@ watch(
   { deep: true, immediate: true },
 );
 
+// ── Sliding to a new square ───────────────────────────────────────────────
+// Presentation only: the token is already at its new left/top, and `travel` plays it in from where it was.
+
+const tokenEls = new Map<string, HTMLElement>();
+function registerTokenEl(instanceId: string, el: HTMLElement | null) {
+  if (el) tokenEls.set(instanceId, el);
+  else tokenEls.delete(instanceId);
+}
+
+/** A dropped token is already where the DM put it; its own drag was the move, so it must not slide on arrival. */
+const DROP_GRACE_MS = 2000;
+const droppedAt = new Map<string, number>();
+const lastCells = new Map<string, { x: number; y: number }>();
+
+function slideTo(tok: RenderedToken, from: { x: number; y: number }) {
+  const id = tok.combatant.instance_id;
+  const el = tokenEls.get(id);
+  if (!el) return;
+  const rest = { x: tok.cellX, y: tok.cellY };
+  const walk = walks?.get(id);
+  const walked = walk !== undefined && walk.length > 0 && walk[walk.length - 1].x === rest.x && walk[walk.length - 1].y === rest.y;
+  const cells = walked ? walk : [from];
+  const points = cells.map((c) => ({ x: (c.x - rest.x) * cellPx, y: (c.y - rest.y) * cellPx }));
+  let length = 0;
+  let prev = points[0];
+  for (const p of [...points.slice(1), { x: 0, y: 0 }]) {
+    length += Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
+  }
+  void travel(el, points, travelMs(length)).then(() => onSlideEnd?.(id));
+}
+
+watch(
+  renderedTokens,
+  (tokens) => {
+    const live = new Set<string>();
+    for (const tok of tokens) {
+      const id = tok.combatant.instance_id;
+      live.add(id);
+      const before = lastCells.get(id);
+      lastCells.set(id, { x: tok.cellX, y: tok.cellY });
+      if (before === undefined || (before.x === tok.cellX && before.y === tok.cellY)) continue;
+      const dropped = droppedAt.get(id);
+      droppedAt.delete(id);
+      if (dragging.value?.instanceId === id) continue;
+      if (dropped !== undefined && Date.now() - dropped < DROP_GRACE_MS) continue;
+      slideTo(tok, before);
+    }
+    for (const id of lastCells.keys()) if (!live.has(id)) lastCells.delete(id);
+  },
+  { flush: "post", immediate: true },
+);
+onScopeDispose(() => {
+  tokenEls.clear();
+  droppedAt.clear();
+});
+
 // ── Drag handling ─────────────────────────────────────────────────────────
 
 function onTokenPointerDown(instanceId: string, e: PointerEvent) {
@@ -412,7 +482,10 @@ function onWindowPointerUp(e: PointerEvent) {
   }
   const travelled = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
   if (travelled < CLICK_SLOP_PX) onSelect?.(drag.instanceId, drag.shift);
-  else onPositionChange?.(drag.instanceId, snappedCell(tok));
+  else {
+    droppedAt.set(drag.instanceId, Date.now());
+    onPositionChange?.(drag.instanceId, snappedCell(tok));
+  }
   cleanupDrag();
 }
 

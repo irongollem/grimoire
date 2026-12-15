@@ -53,8 +53,11 @@
          doesn't collide with the screen's own bottom action bar. -->
     <DmBottomNav v-if="!fullscreenMobile && !editorFocus" />
 
-    <!-- The right-hand dock the chat and the Familiar share; it comes first so its body exists before they teleport into it. -->
+    <!-- The right-hand dock Look up, the Familiar and the chat share; it comes first so its body exists before they teleport into it. -->
     <SideDock />
+
+    <!-- Look up: the dock's third tab, or a sheet on a phone. -->
+    <LookupPanel v-if="lookupWanted" />
 
     <CampaignChat />
 
@@ -64,7 +67,6 @@
 
     <!-- Asked once per load, and only of a DM: a session left running for days
          is still broadcasting reveals at players who are not at the table. -->
-    <StaleSessionPrompt v-if="isDm" />
 
     <!-- Add Sound hosts music generation; mounted the first time it opens, then kept, so a dismissed generation outlives it. -->
     <AddSoundDialog v-if="mountedAddSoundDialog" />
@@ -90,9 +92,12 @@
       :child-account="auth.isChildAccount"
     />
 
-    <!-- EU AI Act Art 50(1) consent gate — once-per-account notice for
-         campaigns where AI was already on before this account acknowledged it -->
+    <!-- The owner's AI choices on campaign open: the chooser for a campaign that never chose, and
+         the one-time Pro re-ask -->
     <AiUseNoticeGate />
+
+    <!-- EU AI Act Art 50(1) AI-use notice — asked by useAiUseGate before a DM's first AI action -->
+    <AiUseFirstActionGate />
 
     <!-- EU AI Act Art 50(1) likeness consent gate — opened by useLikenessGate
          before any portrait-bearing generation (Simulacrum, chronicle scene
@@ -107,17 +112,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onScopeDispose, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopBar from "@/components/layout/AppTopBar.vue";
 import DmBottomNav from "@/components/layout/DmBottomNav.vue";
-import StaleSessionPrompt from "@/components/layout/StaleSessionPrompt.vue";
 import DmCampaignGate from "@/components/campaign/DmCampaignGate.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
+import { useLookupUiStore } from "@/stores/ui/lookup";
+import { useCanLookUp } from "@/composables/layout/useCanLookUp";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useHotkeys } from "@/composables/useHotkeys";
 import AiGenerationBadge from "@/components/common/ai/AiGenerationBadge.vue";
@@ -128,6 +135,7 @@ import NpcPeekHost from "@/components/npcs/NpcPeekHost.vue";
 import DowngradeCampaignPickerModal from "@/components/billing/DowngradeCampaignPickerModal.vue";
 import SuspensionBanner from "@/components/billing/SuspensionBanner.vue";
 import AiUseNoticeGate from "@/components/campaign/AiUseNoticeGate.vue";
+import AiUseFirstActionGate from "@/components/campaign/AiUseFirstActionGate.vue";
 import AnnouncementBanner from "@/components/announcements/AnnouncementBanner.vue";
 import LikenessNoticeGate from "@/components/campaign/LikenessNoticeGate.vue";
 import TermsGate from "@/components/account/TermsGate.vue";
@@ -149,6 +157,9 @@ import { provideSecretDisclosures } from "@/composables/npcs/useCampaignSecrets"
 import { useCanAsk } from "@/composables/ask/useCanAsk";
 import { useSoundboardUiStore } from "@/stores/ui/soundboard";
 import { useLazyMount } from "@/composables/useLazyMount";
+
+// Look up brings the fight store and its rules with it, so it loads when first asked for.
+const LookupPanel = defineAsyncComponent(() => import("@/components/lookup/LookupPanel.vue"));
 
 // Async, and it must stay async: the dialog's closure (the sound forms, the generation composables) would
 // otherwise ride in the entry chunk, which no cold page load can use. It mounts on its first open and then
@@ -196,6 +207,23 @@ useHotkeys(
     },
   ],
   { layer: "global", enabled: canAsk },
+);
+// Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
+const lookup = useLookupUiStore();
+const dockOpen = useSideDockOpen();
+// Kept once mounted, so what was typed survives the dock being shut.
+const lookupWanted = ref(false);
+watch(
+  () => dockOpen.value || lookup.open,
+  (wanted) => {
+    if (wanted) lookupWanted.value = true;
+  },
+  { immediate: true },
+);
+const canLookUp = useCanLookUp();
+useHotkeys(
+  [{ combo: "mod+k", description: "Look up anything", allowInTextEntry: true, handler: () => lookup.openPanel() }],
+  { layer: "global", enabled: canLookUp },
 );
 // Fills the campaign's search index behind the DM's back, once per session.
 useBackgroundIndexing(isDm);

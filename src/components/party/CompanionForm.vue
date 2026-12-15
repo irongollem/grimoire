@@ -329,6 +329,8 @@ const props = defineProps<{
   /** When set, the companion's owner is fixed (player editing their own roster) — the
    * owner select is replaced with a read-only display. */
   lockedOwnerId?: string | null;
+  /** Who a new companion starts out belonging to (added from that hero's card); an existing one keeps its own. */
+  defaultOwnerId?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -430,7 +432,7 @@ function toCompanionDraft(c: Companion | null): CompanionDraft {
     selectedNpcId: c?.source_npc_id ?? "",
     name: c?.name ?? "",
     companionType: c?.companion_type ?? "ally",
-    ownerMemberId: props.lockedOwnerId ?? c?.owner_party_member_id ?? "",
+    ownerMemberId: props.lockedOwnerId ?? (c ? c.owner_party_member_id : props.defaultOwnerId) ?? "",
     combatReady: c?.combat_ready ?? true,
     maxHp: c?.max_hp ?? 1,
     currentHp: c?.current_hp ?? 1,

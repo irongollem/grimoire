@@ -9,7 +9,7 @@ vi.mock("@/composables/party/useHpMax", async () => {
   return { ...kit.hpMaxFake({ features: [kit.TOUGHNESS], known: () => h.known }), HP_MAX_UNKNOWN: "not loaded" };
 });
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: h.update }) }));
-vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ rollConcentrationSave: vi.fn(), endConcentration: vi.fn() }) }));
+vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ concentrationAfterDamage: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: h.error }) }));
 
 // 40 from hit dice, +5 Dwarven Toughness, at full health.

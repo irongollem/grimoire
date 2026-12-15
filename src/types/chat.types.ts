@@ -1,6 +1,7 @@
 import type { Coins } from "../lib/currency/currency.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { ItemQuality } from "./inventory.types.ts";
+import type { RollModeKey, Thrown } from "../lib/dice/diceRules.ts";
 import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export type MessageType = "chat" | "roll" | "system" | "item_drop" | "currency_drop" | "vendor_offer" | "player_offer" | "loot_chest" | "dm_roll";
@@ -12,6 +13,26 @@ export type RollMetadata = {
   modifier: number;
   isCrit: boolean;
   isFumble: boolean;
+  /** A crit only if the roll hits (a 19 with a wider critical range). */
+  critNeedsHit?: true;
+  /** What was thrown, so a DM can correct the roll afterwards (#1437 t11). Absent on cards from before. */
+  thrown?: Thrown;
+  /** The lines that decided the d20's mode, as the roll was made ("Disadvantage: Exhaustion 1"); never rewritten by a correction, whose own line is derived from `correction.applies`. */
+  reasons?: string[];
+  /** A DM's correction of the roll; the card's own fields hold the corrected score, `was` the first one. `applies` is a roll option key, or "normal" for a straight roll. */
+  correction?: {
+    applies: RollModeKey;
+    by: string;
+    at: string;
+    was: {
+      label: string;
+      total: number;
+      breakdown: { val: number; dropped: boolean }[];
+      isCrit: boolean;
+      isFumble: boolean;
+      critNeedsHit?: true;
+    };
+  };
   manual?: boolean;
   /** True for spell/weapon damage rolls — suppresses d20-centric display in chat. */
   isDamage?: boolean;

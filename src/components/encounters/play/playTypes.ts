@@ -25,6 +25,17 @@ export interface PlayViewState {
   showLegend: boolean;
 }
 
+/** The View toggles in the order the menu lists them: the View button on a wide bar and More on a narrow one print the same. */
+export const PLAY_VIEW_ENTRIES: { key: keyof PlayViewState; label: string }[] = [
+  { key: "asPlayer", label: "As players see it" },
+  { key: "showGrid", label: "Grid" },
+  { key: "showZones", label: "Zones" },
+  { key: "showTokens", label: "Tokens" },
+  { key: "showFog", label: "Fog" },
+  { key: "followTurn", label: "Follow the turn" },
+  { key: "showLegend", label: "Legend" },
+];
+
 export const DEFAULT_PLAY_VIEW: PlayViewState = {
   showTokens: true,
   showZones: true,

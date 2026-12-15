@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { markSessionLabel, resolveMarkSessionId } from "./markSession";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
 const row = (id: string, over: Partial<CampaignSession> = {}): CampaignSession => ({
   id, campaign_id: "c", user_id: "u", number: null, title: null, played_on: null,
-  started_at: null, ended_at: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...over,
+  started_at: null, ended_at: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...NO_PLAN, ...over,
 });
 const old = row("s1", { number: 1, started_at: "2026-02-01T18:00:00Z", ended_at: "2026-02-01T22:00:00Z" });
 const recent = row("s2", { number: 2, started_at: "2026-03-01T18:00:00Z", ended_at: "2026-03-01T22:00:00Z" });

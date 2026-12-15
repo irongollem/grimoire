@@ -33,7 +33,8 @@ export function useTableD20Extras(member: MaybeRefOrGetter<PartyMember | null | 
       proficiencyBonus: m.proficiency_bonus,
       toggles: [...activeToggles(m.class_choices)],
       abilityScores: characterScores(m, { worn: wornGearFor(m.id), features: jack.value.features, form: activeWildshape.value !== null ? (beastMonster.value?.stat_block ?? null) : null }),
-      ...ruleExtrasOf(m.rule_effects),
+      // A DM's ruling for the next roll is read too: the card shows it and claims it, and the attack drops what the card did not win (`claimedExtras`).
+      ...ruleExtrasOf(m.rule_effects, { nextRoll: true }),
       ...d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null, burden: burdenFor(m, jack.value.features) }),
     };
   });

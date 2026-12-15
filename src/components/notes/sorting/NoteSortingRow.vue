@@ -17,7 +17,7 @@
         </AppSelect>
       </label>
 
-      <NoteSessionPicker v-if="kind === 'session'" v-model="sessionId" :own-note-id="item.note.id" />
+      <NoteSessionPicker v-if="kind === 'session'" v-model="sessionId" />
 
       <label v-else-if="kind === 'backstory' || kind === 'dm-note'" class="flex items-center gap-1.5">
         <span class="text-label-lg font-semibold text-muted-foreground">Character</span>

@@ -14,31 +14,33 @@
     max-height="none"
   >
     <div class="divide-y divide-border">
-      <RouterLink
-        v-for="row in rows"
-        :key="row.id"
-        to="/party?tab=journal"
-        class="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30"
-        @click="markRead(row.id)"
-      >
-        <div class="min-w-0 flex-1">
+      <div v-for="row in rows" :key="row.id" class="px-4 py-2.5 transition-colors hover:bg-muted/30">
+        <RouterLink to="/party?tab=journal" class="group flex items-center gap-3" @click="markRead(row.id)">
           <p
-            class="truncate text-heading-xs font-semibold text-foreground transition-colors group-hover:text-primary"
+            class="min-w-0 flex-1 truncate text-heading-xs font-semibold text-foreground transition-colors group-hover:text-primary"
           >
             {{ row.title }}
           </p>
-          <p class="text-caption text-muted-foreground italic">{{ row.authorName }}</p>
-        </div>
-        <AppButton
-          as="span"
-          variant="tinted"
-          tone="caution"
-          emphasis="soft"
-          size="xs"
-          class="shrink-0"
-          :label="timeAgo(row.updatedAt)"
-        />
-      </RouterLink>
+          <AppButton
+            as="span"
+            variant="tinted"
+            tone="caution"
+            emphasis="soft"
+            size="xs"
+            class="shrink-0"
+            :label="timeAgo(row.updatedAt)"
+          />
+        </RouterLink>
+        <!-- Beside the link, not in it: looking the character up does not mark the entry read. -->
+        <p class="text-caption text-muted-foreground italic">
+          <DashboardName
+            kind="party_member"
+            :id="row.partyMemberId"
+            :name="row.authorName"
+            class="text-caption font-normal italic text-muted-foreground"
+          />
+        </p>
+      </div>
     </div>
   </DashboardWidget>
 </template>
@@ -61,6 +63,7 @@
  */
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
+import DashboardName from "@/components/dashboard/DashboardName.vue";
 import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useSharedJournalEntries } from "@/composables/notes/usePlayerJournal";

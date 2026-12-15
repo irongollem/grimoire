@@ -1,6 +1,6 @@
 // App-wide keyboard-shortcut registry.
 //
-// Replaces the pattern where every shortcut (GlobalSearch's Cmd/Ctrl+K,
+// Replaces the pattern where every shortcut (Look up's Cmd/Ctrl+K,
 // ImageLightbox's Escape, the cartographer editor's tool hotkeys, ...) opens
 // its own `document.addEventListener("keydown", ...)` with nothing aware of
 // what anything else has bound. One shared listener here means a collision

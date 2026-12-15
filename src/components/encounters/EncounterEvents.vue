@@ -1,10 +1,6 @@
 <template>
-  <div class="rounded-lg border border-border bg-card overflow-hidden">
-    <div class="px-3 py-2 border-b border-border bg-muted/20 flex items-center justify-between">
-      <span class="text-label-lg font-semibold text-muted-foreground">
-        Events
-        <span v-if="localEvents.length" class="font-fell font-normal">({{ localEvents.length }})</span>
-      </span>
+  <div class="flex flex-col gap-2">
+    <div class="flex justify-end">
       <AppButton
         variant="link"
         size="inline"
@@ -14,199 +10,197 @@
       />
     </div>
 
-    <div class="p-3 flex flex-col gap-2">
-      <template v-for="event in localEvents" :key="event.id">
+    <template v-for="event in localEvents" :key="event.id">
 
-        <!-- Inline edit form -->
-        <div v-if="editingEventId === event.id" class="flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3">
-          <AppInput v-model="editEventData.name" tone="card" size="body" placeholder="Event name…" />
-          <div class="flex flex-col gap-1">
-            <label class="text-label font-semibold text-muted-foreground">TRIGGER</label>
-            <AppSelect v-model="editEventData.triggerType" size="body" block>
-              <option value="round_start">Round Start</option>
-              <option value="combatant_hp_pct">HP Threshold</option>
-              <option value="combatant_dies">On Death</option>
-              <option value="manual">Manual Only</option>
-            </AppSelect>
-            <AppInput v-if="editEventData.triggerType === 'round_start'" v-model.number="editEventData.round" type="number" size="body" tone="card" min="1" placeholder="Round number" />
-            <template v-if="editEventData.triggerType === 'combatant_hp_pct' || editEventData.triggerType === 'combatant_dies'">
-              <EntityCombobox
-                :model-value="editEventData.combatant_def_id"
-                :options="monsterCombatantOptions"
-                placeholder="Select combatant"
-                @update:model-value="editEventData.combatant_def_id = $event"
-              />
-              <div v-if="editEventData.triggerType === 'combatant_hp_pct'" class="flex items-center gap-2">
-                <AppInput v-model.number="editEventData.pct" type="number" size="body" tone="card" :block="false" min="1" max="99" class="w-20" />
-                <span class="text-caption text-muted-foreground">% HP or below</span>
-              </div>
-            </template>
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-label font-semibold text-muted-foreground">ACTION</label>
-            <AppSelect v-model="editEventData.actionType" size="body" block>
-              <option value="spawn_combatants">Spawn Combatants</option>
-              <option value="broadcast_message">Broadcast Message</option>
-              <option value="effect">Put rules on creatures</option>
-            </AppSelect>
-            <template v-if="editEventData.actionType === 'spawn_combatants'">
-              <EntityCombobox
-                :model-value="editEventData.spawnMonster"
-                :options="props.pickableMonsters"
-                placeholder="Select monster"
-                @update:model-value="editEventData.spawnMonster = $event"
-              />
-              <div class="flex items-center gap-2">
-                <div class="flex items-center gap-1">
-                  <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconMinus" @click="editEventData.spawnCount = Math.max(1, editEventData.spawnCount - 1)" />
-                  <span class="text-heading-sm font-bold w-6 text-center">{{ editEventData.spawnCount }}</span>
-                  <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconAdd" @click="editEventData.spawnCount = Math.min(20, editEventData.spawnCount + 1)" />
-                </div>
-                <EntityCombobox
-                  :model-value="editEventData.spawnFaction"
-                  :options="props.factions"
-                  placeholder="Faction…"
-                  @update:model-value="editEventData.spawnFaction = $event"
-                />
-              </div>
-            </template>
-            <AppInput v-if="editEventData.actionType === 'broadcast_message'" v-model="editEventData.message" tone="card" size="body" placeholder="Message to broadcast…" />
-            <EventEffectFields
-              v-if="editEventData.actionType === 'effect'"
-              v-model:targets="editEventData.effectTargets"
-              v-model:save-ability="editEventData.effectSaveAbility"
-              v-model:save-dc="editEventData.effectSaveDc"
-              v-model:effects="editEventData.effects"
-            />
-          </div>
-          <div class="flex items-center gap-3">
-            <AppCheckbox
-              v-model="editEventData.fire_once"
-              label="Fire once"
-              label-role="label-lg"
-              label-weight="normal"
-            />
-            <AppCheckbox
-              v-model="editEventData.is_player_visible"
-              label="Show to players"
-              label-role="label-lg"
-              label-weight="normal"
-            />
-          </div>
-          <p v-if="editEventError" class="text-caption text-destructive">{{ editEventError }}</p>
-          <div class="flex gap-2 justify-end pt-1">
-            <AppButton variant="ghost" size="sm" label="Cancel" @click="cancelEditEvent" />
-            <AppButton variant="primary" size="sm" label="Save" @click="saveEditEvent" />
-          </div>
-        </div>
-
-        <!-- Summary row -->
-        <div v-else class="flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-2">
-          <div class="flex-1 min-w-0">
-            <div class="text-caption font-semibold text-foreground truncate">{{ event.name }}</div>
-            <div class="text-caption text-muted-foreground mt-0.5 truncate">{{ eventSummary(event) }}</div>
-          </div>
-          <span v-if="!event.fire_once" class="shrink-0 text-label px-1 py-0.5 rounded bg-primary/10 text-primary" title="Repeating">∞</span>
-          <AppButton
-            variant="ghost"
-            size="inline-xs"
-            class="shrink-0"
-            :active="event.is_player_visible"
-            :icon="event.is_player_visible ? IconReveal : IconHide"
-            :tooltip="event.is_player_visible ? 'Visible to players' : 'Hidden from players'"
-            @click="toggleVisibility(event)"
-          />
-          <AppButton variant="ghost" size="inline-xs" class="shrink-0" :icon="IconEdit" tooltip="Edit" @click="startEditEvent(event)" />
-          <AppButton variant="ghost" tone="danger" size="inline-xs" class="shrink-0" :icon="IconClose" @click="removeEvent(event.id)" />
-        </div>
-
-      </template>
-
-      <p v-if="!localEvents.length && !showEventForm" class="text-caption text-muted-foreground italic px-1 py-0.5">
-        No events configured.
-      </p>
-
-      <!-- Add event form -->
-      <div v-if="showEventForm" class="flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3">
-        <AppInput v-model="newEvent.name" tone="card" size="body" placeholder="Event name…" />
+      <!-- Inline edit form -->
+      <div v-if="editingEventId === event.id" class="flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3">
+        <AppInput v-model="editEventData.name" tone="card" size="body" placeholder="Event name…" />
         <div class="flex flex-col gap-1">
           <label class="text-label font-semibold text-muted-foreground">TRIGGER</label>
-          <AppSelect v-model="newEvent.triggerType" size="body" block>
+          <AppSelect v-model="editEventData.triggerType" size="body" block>
             <option value="round_start">Round Start</option>
             <option value="combatant_hp_pct">HP Threshold</option>
             <option value="combatant_dies">On Death</option>
             <option value="manual">Manual Only</option>
           </AppSelect>
-          <AppInput v-if="newEvent.triggerType === 'round_start'" v-model.number="newEvent.round" type="number" size="body" tone="card" min="1" placeholder="Round number" />
-          <template v-if="newEvent.triggerType === 'combatant_hp_pct' || newEvent.triggerType === 'combatant_dies'">
+          <AppInput v-if="editEventData.triggerType === 'round_start'" v-model.number="editEventData.round" type="number" size="body" tone="card" min="1" placeholder="Round number" />
+          <template v-if="editEventData.triggerType === 'combatant_hp_pct' || editEventData.triggerType === 'combatant_dies'">
             <EntityCombobox
-              :model-value="newEvent.combatant_def_id"
+              :model-value="editEventData.combatant_def_id"
               :options="monsterCombatantOptions"
               placeholder="Select combatant"
-              @update:model-value="newEvent.combatant_def_id = $event"
+              @update:model-value="editEventData.combatant_def_id = $event"
             />
-            <div v-if="newEvent.triggerType === 'combatant_hp_pct'" class="flex items-center gap-2">
-              <AppInput v-model.number="newEvent.pct" type="number" size="body" tone="card" :block="false" min="1" max="99" class="w-20" />
+            <div v-if="editEventData.triggerType === 'combatant_hp_pct'" class="flex items-center gap-2">
+              <AppInput v-model.number="editEventData.pct" type="number" size="body" tone="card" :block="false" min="1" max="99" class="w-20" />
               <span class="text-caption text-muted-foreground">% HP or below</span>
             </div>
           </template>
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-label font-semibold text-muted-foreground">ACTION</label>
-          <AppSelect v-model="newEvent.actionType" size="body" block>
+          <AppSelect v-model="editEventData.actionType" size="body" block>
             <option value="spawn_combatants">Spawn Combatants</option>
             <option value="broadcast_message">Broadcast Message</option>
             <option value="effect">Put rules on creatures</option>
           </AppSelect>
-          <template v-if="newEvent.actionType === 'spawn_combatants'">
+          <template v-if="editEventData.actionType === 'spawn_combatants'">
             <EntityCombobox
-              :model-value="newEvent.spawnMonster"
+              :model-value="editEventData.spawnMonster"
               :options="props.pickableMonsters"
               placeholder="Select monster"
-              @update:model-value="newEvent.spawnMonster = $event"
+              @update:model-value="editEventData.spawnMonster = $event"
             />
             <div class="flex items-center gap-2">
               <div class="flex items-center gap-1">
-                <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconMinus" @click="newEvent.spawnCount = Math.max(1, newEvent.spawnCount - 1)" />
-                <span class="text-heading-sm font-bold w-6 text-center">{{ newEvent.spawnCount }}</span>
-                <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconAdd" @click="newEvent.spawnCount = Math.min(20, newEvent.spawnCount + 1)" />
+                <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconMinus" @click="editEventData.spawnCount = Math.max(1, editEventData.spawnCount - 1)" />
+                <span class="text-heading-sm font-bold w-6 text-center">{{ editEventData.spawnCount }}</span>
+                <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconAdd" @click="editEventData.spawnCount = Math.min(20, editEventData.spawnCount + 1)" />
               </div>
               <EntityCombobox
-                :model-value="newEvent.spawnFaction"
+                :model-value="editEventData.spawnFaction"
                 :options="props.factions"
                 placeholder="Faction…"
-                @update:model-value="newEvent.spawnFaction = $event"
+                @update:model-value="editEventData.spawnFaction = $event"
               />
             </div>
           </template>
-          <AppInput v-if="newEvent.actionType === 'broadcast_message'" v-model="newEvent.message" tone="card" size="body" placeholder="Message to broadcast to players…" />
+          <AppInput v-if="editEventData.actionType === 'broadcast_message'" v-model="editEventData.message" tone="card" size="body" placeholder="Message to broadcast…" />
           <EventEffectFields
-            v-if="newEvent.actionType === 'effect'"
-            v-model:targets="newEvent.effectTargets"
-            v-model:save-ability="newEvent.effectSaveAbility"
-            v-model:save-dc="newEvent.effectSaveDc"
-            v-model:effects="newEvent.effects"
+            v-if="editEventData.actionType === 'effect'"
+            v-model:targets="editEventData.effectTargets"
+            v-model:save-ability="editEventData.effectSaveAbility"
+            v-model:save-dc="editEventData.effectSaveDc"
+            v-model:effects="editEventData.effects"
           />
         </div>
         <div class="flex items-center gap-3">
           <AppCheckbox
-            v-model="newEvent.fire_once"
+            v-model="editEventData.fire_once"
             label="Fire once"
             label-role="label-lg"
             label-weight="normal"
           />
           <AppCheckbox
-            v-model="newEvent.is_player_visible"
+            v-model="editEventData.is_player_visible"
             label="Show to players"
             label-role="label-lg"
             label-weight="normal"
           />
         </div>
-        <p v-if="eventFormError" class="text-caption text-destructive">{{ eventFormError }}</p>
+        <p v-if="editEventError" class="text-caption text-destructive">{{ editEventError }}</p>
         <div class="flex gap-2 justify-end pt-1">
-          <AppButton variant="ghost" size="sm" label="Cancel" @click="showEventForm = false; eventFormError = ''" />
-          <AppButton variant="primary" size="sm" label="Add Event" @click="addEvent" />
+          <AppButton variant="ghost" size="sm" label="Cancel" @click="cancelEditEvent" />
+          <AppButton variant="primary" size="sm" label="Save" @click="saveEditEvent" />
         </div>
+      </div>
+
+      <!-- Summary row -->
+      <div v-else class="flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-2">
+        <div class="flex-1 min-w-0">
+          <div class="text-caption font-semibold text-foreground truncate">{{ event.name }}</div>
+          <div class="text-caption text-muted-foreground mt-0.5 truncate">{{ eventSummary(event) }}</div>
+        </div>
+        <span v-if="!event.fire_once" class="shrink-0 text-label px-1 py-0.5 rounded bg-primary/10 text-primary" title="Repeating">∞</span>
+        <AppButton
+          variant="ghost"
+          size="inline-xs"
+          class="shrink-0"
+          :active="event.is_player_visible"
+          :icon="event.is_player_visible ? IconReveal : IconHide"
+          :tooltip="event.is_player_visible ? 'Visible to players' : 'Hidden from players'"
+          @click="toggleVisibility(event)"
+        />
+        <AppButton variant="ghost" size="inline-xs" class="shrink-0" :icon="IconEdit" tooltip="Edit" @click="startEditEvent(event)" />
+        <AppButton variant="ghost" tone="danger" size="inline-xs" class="shrink-0" :icon="IconClose" @click="removeEvent(event.id)" />
+      </div>
+
+    </template>
+
+    <p v-if="!localEvents.length && !showEventForm" class="text-caption text-muted-foreground italic px-1 py-0.5">
+      No events configured.
+    </p>
+
+    <!-- Add event form -->
+    <div v-if="showEventForm" class="flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3">
+      <AppInput v-model="newEvent.name" tone="card" size="body" placeholder="Event name…" />
+      <div class="flex flex-col gap-1">
+        <label class="text-label font-semibold text-muted-foreground">TRIGGER</label>
+        <AppSelect v-model="newEvent.triggerType" size="body" block>
+          <option value="round_start">Round Start</option>
+          <option value="combatant_hp_pct">HP Threshold</option>
+          <option value="combatant_dies">On Death</option>
+          <option value="manual">Manual Only</option>
+        </AppSelect>
+        <AppInput v-if="newEvent.triggerType === 'round_start'" v-model.number="newEvent.round" type="number" size="body" tone="card" min="1" placeholder="Round number" />
+        <template v-if="newEvent.triggerType === 'combatant_hp_pct' || newEvent.triggerType === 'combatant_dies'">
+          <EntityCombobox
+            :model-value="newEvent.combatant_def_id"
+            :options="monsterCombatantOptions"
+            placeholder="Select combatant"
+            @update:model-value="newEvent.combatant_def_id = $event"
+          />
+          <div v-if="newEvent.triggerType === 'combatant_hp_pct'" class="flex items-center gap-2">
+            <AppInput v-model.number="newEvent.pct" type="number" size="body" tone="card" :block="false" min="1" max="99" class="w-20" />
+            <span class="text-caption text-muted-foreground">% HP or below</span>
+          </div>
+        </template>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-label font-semibold text-muted-foreground">ACTION</label>
+        <AppSelect v-model="newEvent.actionType" size="body" block>
+          <option value="spawn_combatants">Spawn Combatants</option>
+          <option value="broadcast_message">Broadcast Message</option>
+          <option value="effect">Put rules on creatures</option>
+        </AppSelect>
+        <template v-if="newEvent.actionType === 'spawn_combatants'">
+          <EntityCombobox
+            :model-value="newEvent.spawnMonster"
+            :options="props.pickableMonsters"
+            placeholder="Select monster"
+            @update:model-value="newEvent.spawnMonster = $event"
+          />
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1">
+              <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconMinus" @click="newEvent.spawnCount = Math.max(1, newEvent.spawnCount - 1)" />
+              <span class="text-heading-sm font-bold w-6 text-center">{{ newEvent.spawnCount }}</span>
+              <AppButton variant="subtle" size="icon-xs" surface="card" :icon="IconAdd" @click="newEvent.spawnCount = Math.min(20, newEvent.spawnCount + 1)" />
+            </div>
+            <EntityCombobox
+              :model-value="newEvent.spawnFaction"
+              :options="props.factions"
+              placeholder="Faction…"
+              @update:model-value="newEvent.spawnFaction = $event"
+            />
+          </div>
+        </template>
+        <AppInput v-if="newEvent.actionType === 'broadcast_message'" v-model="newEvent.message" tone="card" size="body" placeholder="Message to broadcast to players…" />
+        <EventEffectFields
+          v-if="newEvent.actionType === 'effect'"
+          v-model:targets="newEvent.effectTargets"
+          v-model:save-ability="newEvent.effectSaveAbility"
+          v-model:save-dc="newEvent.effectSaveDc"
+          v-model:effects="newEvent.effects"
+        />
+      </div>
+      <div class="flex items-center gap-3">
+        <AppCheckbox
+          v-model="newEvent.fire_once"
+          label="Fire once"
+          label-role="label-lg"
+          label-weight="normal"
+        />
+        <AppCheckbox
+          v-model="newEvent.is_player_visible"
+          label="Show to players"
+          label-role="label-lg"
+          label-weight="normal"
+        />
+      </div>
+      <p v-if="eventFormError" class="text-caption text-destructive">{{ eventFormError }}</p>
+      <div class="flex gap-2 justify-end pt-1">
+        <AppButton variant="ghost" size="sm" label="Cancel" @click="showEventForm = false; eventFormError = ''" />
+        <AppButton variant="primary" size="sm" label="Add Event" @click="addEvent" />
       </div>
     </div>
   </div>

@@ -1,7 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { computed, ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PartyView from "./PartyView.vue";
+import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
+import { useAppUiStore } from "@/stores/ui/app";
 import { useLowArt } from "@/composables/useLowArt";
 import { forgetAiArtAnswers, useHideAiArt } from "@/composables/ai/useHideAiArt";
 
@@ -27,9 +30,10 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: tr
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: false }) }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => computed(() => false) }));
 
-const mountView = () =>
+const mountView = (pinia = createPinia()) =>
   mount(PartyView, {
     global: {
+      plugins: [pinia],
       stubs: {
         PageHeader: { template: "<div><slot name='actions' /><slot /></div>" },
         PartyTracker: true,
@@ -94,5 +98,38 @@ describe("PartyView group portrait", () => {
     } finally {
       useHideAiArt().setHideAiArt(false);
     }
+  });
+});
+
+describe("PartyView layout", () => {
+  const shown = (w: ReturnType<typeof mountView>) => w.findComponent({ name: "PartyTracker" }).props("layout");
+  async function choose(w: ReturnType<typeof mountView>, layout: "rows" | "grid") {
+    w.findComponent(ListLayoutToggle).vm.$emit("update:modelValue", layout);
+    await flushPromises();
+  }
+
+  // #1437: cards to prepare, one row per hero at the table. Runs first, while nothing is stored.
+  it("opens on cards for prep and on rows once a session runs", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const w = mountView(pinia);
+    expect(shown(w)).toBe("grid");
+    useAppUiStore().sessionRunning = true;
+    await flushPromises();
+    expect(shown(w)).toBe("rows");
+  });
+
+  // Bug: one shared key, so switching layout during a session overwrites what the DM chose for prep.
+  it("keeps the prep choice and the session choice apart", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const w = mountView(pinia);
+    await choose(w, "rows");
+    useAppUiStore().sessionRunning = true;
+    await choose(w, "grid");
+    expect(shown(w)).toBe("grid");
+    useAppUiStore().sessionRunning = false;
+    await flushPromises();
+    expect(shown(w)).toBe("rows");
   });
 });

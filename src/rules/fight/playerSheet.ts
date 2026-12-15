@@ -13,17 +13,19 @@ import type { CharacterClass } from "../../types/multiclass.types.ts";
 import type { SpellcastingClassDefinitions } from "../spellcastingByClass.ts";
 import type { SaveAbility } from "../../types/statBlock.types.ts";
 import type { EngineFeature } from "../../systems/dnd5e/engine/subject.types.ts";
+import type { D20Roll } from "../../systems/dnd5e/engine/effects.types.ts";
 import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
 import { monsterArmorClass } from "./targeting.ts";
-import { calculateAc, characterScores, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
+import { calculateAc, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
 import { savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
-import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
-import type { D20Extras } from "../d20.ts";
+import { NO_JACK, passiveScore, skillCheckAnswer } from "../skillCheck.ts";
+import type { D20Creature, D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
 import { ruleExtrasOf } from "../ruleEffects.ts";
+import { sheetInForm } from "../wildshapeSheet.ts";
 import type { BurdenLevel } from "../../lib/inventory/pack.ts";
 import { characterHpMax, ownHpExtras, type HpMax } from "../hpMax.ts";
 
@@ -51,7 +53,7 @@ export type PlayerSheetRow = Pick<
    * fights with (#1021). No entry is none spent; the maxima are the pools the held features give, never stored.
    */
   resources_used: PartyMember["resources_used"];
-  /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillBonus`). Absent reads as none. */
+  /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillCheck`). Absent reads as none. */
   skill_proficiencies?: PartyMember["skill_proficiencies"];
   /** The DM's override of the carrying capacity, which the Encumbrance variant's bands follow (`playerBurdens`). */
   carry_capacity_override?: PartyMember["carry_capacity_override"];
@@ -152,20 +154,24 @@ function memberRow(sheets: PlayerSheets, memberId: string): PlayerSheetRow | nul
 
 /**
  * The six scores this player rolls and fights with: the row's, what their worn gear and held features set or raise, and a Wild
- * Shape form's Str, Dex and Con over them. The one path every server reader takes (`characterScores`). Null when the row was not read.
+ * Shape form's Str, Dex and Con over them. The one path every server reader takes (`sheetInForm`). Null when the row was not read.
  */
 export function playerScores(sheets: PlayerSheets, memberId: string): AbilityScores | null {
   const member = memberRow(sheets, memberId);
   return member ? scoresOfRow(sheets, member) : null;
 }
 
+/** The row and its scores as they stand, a Wild Shape form's scores, proficiencies and printed numbers in them (`sheetInForm`). */
+function rowInForm(sheets: PlayerSheets, member: PlayerSheetRow) {
+  const form = member.wildshape_state;
+  const block = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
+  const worn = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
+  return sheetInForm(member, block, { worn, features: memberFeatures(sheets, member.id) });
+}
+
 /** The same scores for a row the caller already holds. */
 export function scoresOfRow(sheets: PlayerSheets, member: PlayerSheetRow): AbilityScores {
-  const memberId = member.id;
-  const form = member.wildshape_state;
-  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
-  const worn = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  return characterScores(member, { worn, features: memberFeatures(sheets, memberId), form: form !== null && beast !== null ? beast : null });
+  return rowInForm(sheets, member).scores;
 }
 
 /**
@@ -192,9 +198,9 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditi
  * gear's effects), once, so no bonus is counted here as well. Null when the character's row was not read.
  */
 export function playerSaveBonus(sheets: PlayerSheets, memberId: string, ability: SaveAbility): number | null {
-  const member = memberRow(sheets, memberId);
-  const scores = playerScores(sheets, memberId);
-  if (!member || !scores) return null;
+  const row = memberRow(sheets, memberId);
+  if (!row) return null;
+  const { member, scores } = rowInForm(sheets, row);
   const entry = savingThrowEntries(member, scores)?.[ability];
   return entry ? entry.bonus : null;
 }
@@ -210,24 +216,41 @@ export function playerAbilityModifier(sheets: PlayerSheets, memberId: string, ab
 }
 
 /**
- * The bonus on this player's skill check (Stealth to hide, Perception to search or notice): the ability modifier from the scores in
- * effect (a Wild Shape form's STR, DEX and CON replace theirs) plus their proficiency or expertise. Jack of All Trades is not
- * added (the sheet this reads does not say whether the character has it). Null when the character's row was not read.
+ * This player's skill check as the server rolls it (Stealth to hide, Perception to search): the number on the sheet before
+ * any effect, and what the roll is (its ability, and whether it uses proficiency). Features, worn gear and custom rules reach
+ * the die through the engine (`playerD20Extras`), once, so none is counted here; what the roll is comes from the same
+ * derivation the sheet uses, so an effect that asks about it (Jack of All Trades) is judged alike. Null when the row was not read.
  */
-export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies): number | null {
-  const member = memberRow(sheets, memberId);
-  const scores = playerScores(sheets, memberId);
-  if (!member || !scores) return null;
-  const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
-  return skillCheckBonus(source, skill, NO_JACK, scores);
+export function playerSkillCheck(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies): { base: number; test: D20Roll } | null {
+  const row = memberRow(sheets, memberId);
+  if (!row) return null;
+  const { member, scores } = rowInForm(sheets, row);
+  const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies, form_floors: member.form_floors };
+  const answer = skillCheckAnswer(source, skill, NO_JACK);
+  return answer === null ? null : { base: answer.base, test: { roll: "check", ability: answer.ability, skill, proficient: answer.proficient } };
+}
+
+/**
+ * This player's passive score for a skill, by the same derivation the sheet uses (`passiveScore`, #1439): their features,
+ * worn gear and custom rules in it, a DM's ruling for their next roll not. `fight` is what a fight adds: the combatant's
+ * conditions and the effects of applied events. Null when the character's row was not read.
+ */
+export function playerPassiveScore(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies, fight: Partial<Pick<D20Creature, "conditions" | "rules">> = {}): number | null {
+  const row = memberRow(sheets, memberId);
+  if (!row) return null;
+  const { member, scores } = rowInForm(sheets, row);
+  const creature = playerD20Extras(sheets, memberId);
+  const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies, form_floors: member.form_floors };
+  return passiveScore(source, skill, member.ruleset, { ...creature, conditions: fight.conditions ?? [], rules: [...(creature.rules ?? []), ...(fight.rules ?? [])] });
 }
 
 /**
  * What a player's features do to their d20 rolls (#911 wave 4 seam, filled in wave 5a): the features they hold, their level, proficiency
  * bonus and scores, with a Wild Shape form's STR, DEX and CON in place of their own, as the table's browser reads them
- * (`memberD20Extras`). Nothing for a character whose row was not read.
+ * (`memberD20Extras`). Nothing for a character whose row was not read. `nextRoll`: the extras are for a roll the server makes for the
+ * character now, so a DM's ruling for their next roll counts (the roll claims it; #1437 t11); every other reader leaves it off.
  */
-export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extras {
+export function playerD20Extras(sheets: PlayerSheets, memberId: string, options: { nextRoll?: boolean } = {}): D20Extras {
   const member = memberRow(sheets, memberId);
   if (!member) return {};
   const form = member.wildshape_state;
@@ -236,7 +259,7 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
   return {
     features: memberFeatures(sheets, memberId),
     items: gearEffects(gear).effects,
-    ...ruleExtrasOf(member.rule_effects),
+    ...ruleExtrasOf(member.rule_effects, options.nextRoll === true ? { nextRoll: true } : {}),
     // How burdened they are, under the Encumbrance variant: on the person, so a Wild Shape form keeps it.
     ...(sheets.burdens === undefined || sheets.burdens[member.id] === undefined ? {} : { burden: sheets.burdens[member.id] }),
     // What they wear, so an effect that asks about armour or a shield is judged true to life; nothing while Wild Shaped (the form wears none).

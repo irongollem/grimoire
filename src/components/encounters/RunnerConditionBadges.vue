@@ -5,6 +5,13 @@
     :level="getExhaustionLevel(displayConditions)"
     @update="onExhaustionChange"
   />
+  <!-- Exhaustion's chip is its pips, with no editor to open, so its rule has its own way in. -->
+  <LookupName
+    v-if="getExhaustionLevel(displayConditions) > 0"
+    :subject="{ kind: 'condition', name: EXHAUSTION, level: getExhaustionLevel(displayConditions) }"
+    class="self-center text-caption"
+    aria-label="Read the Exhaustion rule"
+  >Rule</LookupName>
 
   <span v-for="cond in nonExhaustion" :key="cond.name" class="cond-group">
     <AppButton
@@ -93,6 +100,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import LookupName from "@/components/common/entity/LookupName.vue";
 import { IconClose, IconLightning } from "@/lib/icons";
 import ExhaustionChip from "@/components/common/statblock/ExhaustionChip.vue";
 import ConditionEditor from "@/components/encounters/ConditionEditor.vue";
@@ -100,7 +108,7 @@ import ConditionPicker from "@/components/encounters/ConditionPicker.vue";
 import { useRunnerConditions } from "@/composables/encounters/useRunnerConditions";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { describeConditionEnd, describeConditionSource, describeOngoing } from "@/rules/conditionLabels";
-import { findCondition, getConditionDescription, getExhaustionLevel } from "@/rules/conditions";
+import { EXHAUSTION, findCondition, getConditionDescription, getExhaustionLevel } from "@/rules/conditions";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { AppliedCondition } from "@/types/condition.types";
 import type { RunCombatant } from "@/types/encounter.types";

@@ -110,7 +110,6 @@ import NoteRow from "@/components/notes/NoteRow.vue";
 import EntityCollection from "@/components/common/list/EntityCollection.vue";
 import { useListLayout } from "@/composables/useListLayout";
 import { useBreakpointColumns } from "@/composables/useGridColumns";
-import { listedNotes } from "@/lib/notes/noteSessions";
 import { sortEntities, type SortField } from "@/lib/noteSort";
 import type { Note } from "@/types/notes.types";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
@@ -156,8 +155,7 @@ const NOTE_ROW_PX = 170;
 const NOTE_LIST_ROW_PX = 118;
 
 const { data: allNotes, isLoading } = useNotes();
-// Session-linked notes are the chronicle, read on the Canon page; this list is the DM's own notes.
-const notes = computed(() => listedNotes(allNotes.value ?? []));
+const notes = computed(() => allNotes.value ?? []);
 const { mutate: reorder } = useReorderNotes();
 
 // Search lives in the store so they survive navigating into a note

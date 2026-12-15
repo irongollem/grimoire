@@ -68,6 +68,19 @@ describe("DEFAULT_LAYOUTS", () => {
   });
 });
 
+describe("the At the table default (#1437)", () => {
+  const order = (surface: "prep" | "session") => DEFAULT_LAYOUTS[surface].widgets.map((placed) => placed.id);
+
+  it("puts the fight and the initiative before the party", () => {
+    expect(order("session").slice(0, 3)).toEqual(["live-encounter", "initiative-mini", "party"]);
+  });
+
+  it("leaves Level up to the prep board", () => {
+    expect(order("session")).not.toContain("level-up");
+    expect(order("prep")).toContain("level-up");
+  });
+});
+
 describe("heights (#768)", () => {
   it("offers only real heights, and prefers one it offers", () => {
     for (const widget of DASHBOARD_WIDGETS) {

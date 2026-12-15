@@ -21,7 +21,7 @@ const cheatSheetOpen = ref(false);
 useHotkeys(
   [
     {
-      // Not plain mod+K — GlobalSearch owns that for jumping between entities,
+      // Not plain mod+K — Look up owns that for jumping between entities,
       // and taking it would swap one useful thing for another.
       combo: "mod+shift+k",
       description: "Fire a sound or scene",

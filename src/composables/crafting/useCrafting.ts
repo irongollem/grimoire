@@ -541,7 +541,7 @@ export function useAttemptCraft() {
         rollArgs = await withRolls(crafter, async (rolls) => rolls.args(rolls.toolCheck(params.ability, profBonus > 0), base, toolMode));
       } else {
         // A crafter the party list does not hold has no conditions or features to judge: the tool is the only source.
-        rollArgs = { modifier: base, modes: toolMode === null ? [] : [toolMode], reasons: [], offers: [], bonusDice: [], floor: null };
+        rollArgs = { modifier: base, modes: toolMode === null ? [] : [toolMode], reasons: [], ownRoll: true, offers: [], bonusDice: [], floor: null };
       }
       const rollResult = await promptRoll({
         counts: { 20: 1 },

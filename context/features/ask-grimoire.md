@@ -6,8 +6,8 @@ The design is the canvas *Ask Grimoire* (claude.ai artifact `FK4DhWkHuZjcHW6VNdB
 
 ## Where it is
 
-- **The Ask button** beside the global search: `AppSidebar` on a desktop, `AppTopBar` on a tablet and a phone (`src/components/ask/AskButton.vue`, icon `IconAsk`). `mod+J` opens it (`DefaultLayout`); `mod+K` stays search. The button carries a dot while a result the DM has not seen is waiting.
-- **The search row.** From two typed characters, the search dropdown (`GlobalSearch`) and the phone search sheet (`AppTopBar`) offer "Ask Grimoire" with the query under it as their first row (`AskSearchRow`). Pressing it, or `mod+Enter`, opens the panel and sends the query. Search results still show below it, and plain Enter does what it always did.
+- **The Ask button** beside the Look up trigger: `AppSidebar` on a desktop, `AppTopBar` on a tablet and a phone (`src/components/ask/AskButton.vue`, icon `IconAsk`). `mod+J` opens it (`DefaultLayout`); `mod+K` opens Look up. The button carries a dot while a result the DM has not seen is waiting.
+- **The last row of Look up.** From two typed characters, Look up (`LookupSurface`, the dock tab and the phone sheet; see world-building.md → Search) ends in "Ask the Familiar about …" (`AskSearchRow`). Pressing it, or `mod+Enter`, switches to the Familiar, carries the words over and sends them. Plain Enter never takes it unless the arrow keys are on it, since asking can cost credits.
 - **Who sees it:** `useCanAsk()` (`src/composables/ask/useCanAsk.ts`), the one rule every entry point asks: the DM lens, in a campaign with AI switched on. That is where a DM could run a generator from its own page.
 
 ## The panel (`src/components/ask/`)
@@ -173,7 +173,7 @@ How each input is drawn (`AskFormField`): boolean = switch; enum of up to six wo
 
 ## Opened by a button (#1270 story 2)
 
-A page's Generate button calls `useOpenGenerator().open(id, { inputs?, target?, concept? })` (`src/composables/ask/useOpenGenerator.ts`). It opens the Familiar (on the desktop dock the Familiar's tab comes to the front, since `SideDock` keeps one of chat and Familiar open) and leaves a pending generator in `useAskUiStore` (`openGenerator`, taken once with `takePendingGenerator`). `AskPanel` takes it and the conversation (`openGenerator`) adds a proposal item to the thread with `origin: "button"`, `inputs = { ...generator.opened, ...given }` and `state: "quote"`. No model is asked and nothing is charged, and the thread is not cleared (the DM may be mid-conversation). A card the model proposed has no `origin` and keeps its closed Adjust.
+A page's Generate button calls `useOpenGenerator().open(id, { inputs?, target?, concept? })` (`src/composables/ask/useOpenGenerator.ts`). It opens the Familiar (on the desktop dock the Familiar's tab comes to the front, since `SideDock` keeps only one of Look up, the Familiar and Chat open) and leaves a pending generator in `useAskUiStore` (`openGenerator`, taken once with `takePendingGenerator`). `AskPanel` takes it and the conversation (`openGenerator`) adds a proposal item to the thread with `origin: "button"`, `inputs = { ...generator.opened, ...given }` and `state: "quote"`. No model is asked and nothing is charged, and the thread is not cleared (the DM may be mid-conversation). A card the model proposed has no `origin` and keeps its closed Adjust.
 
 A card opened by a button differs in three ways: its concept is an editable box as the first field (`concept` on the generator, `setConcept` on the conversation, a native textarea in the hand because it is a model-prompt box), disabled gilt button while a required concept is empty; its form is open and has no Adjust; and on a phone the sheet opens at full height with the total and gilt button pinned at the foot while the form scrolls.
 

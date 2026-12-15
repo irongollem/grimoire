@@ -13,6 +13,9 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
     from public.encounter_state state
     where state.campaign_id = p_campaign_id
       and state.is_running
+      -- A fight that has not begun is nobody's to see, and nor is one outside a session.
+      and state.current_round >= 1
+      and private.campaign_in_session(p_campaign_id)
       and (
         private.is_campaign_member(p_campaign_id)
         or private.is_campaign_dm(p_campaign_id)
@@ -73,6 +76,7 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
           'name', '???',
           'faction_id', visible.combatant->'faction_id',
           'initiative', visible.combatant->'initiative',
+          'acted_round', visible.combatant->'acted_round',
           'hp', 1,
           'max_hp', 1,
           'ac', '',
@@ -101,11 +105,12 @@ CREATE FUNCTION public.get_player_encounter_state(p_campaign_id uuid) RETURNS TA
               'instance_id', 'type', 'name', 'faction_id', 'initiative',
               'hp', 'max_hp', 'temp_hp', 'conditions', 'death_saves',
               'monster_id', 'npc_id', 'party_member_id', 'companion_id',
-              'dex_mod', 'initiative_bonus',
+              'dex_mod', 'initiative_bonus', 'acted_round',
               'portrait_url', 'portrait_focal_point', 'token_url',
               'reveal_state', 'wildshape', 'position', 'footprint',
               'size', 'size_override'
-            ]::text[]))
+            ]::text[])
+               or (kv.key = 'surprised' and visible.combatant->>'type' = 'player'))
           || jsonb_build_object('ac', '', 'curses', '[]'::jsonb)
           -- What an event of the fight does to it: the name when the event is the players' to see, and the rules of it only to whoever
           -- plays this character, whose own rolls they change.

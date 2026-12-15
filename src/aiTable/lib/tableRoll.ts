@@ -2,6 +2,7 @@ import { SKILLS } from "@/types/party.types";
 import type { SaveKey } from "@/types/party.types";
 import { parseBonusDice } from "@/lib/dice/bonusDice";
 import { decideMode } from "@/systems/dnd5e/dice/rollMode";
+import type { D20Extras } from "@/rules/d20";
 import type { RollAnswer, RollAsk, RollMode, Rolled } from "./soloTypes";
 
 const ABILITIES: readonly SaveKey[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -128,4 +129,13 @@ export function rollLine(rolled: Rolled, who: string): RollLine {
     title: `${who} rolled ${rolled.label}`,
     detail: `${dice}${bonus}${keep}${rolled.atTable ? " · rolled at the table" : ""}`,
   };
+}
+
+/**
+ * The extras a roll is scored with once its card has claimed: a DM's next-roll ruling stays only if the card won its claim
+ * (`won` holds the effect ids), so the engine composes the roll the card decided. Persistent sources are untouched.
+ */
+export function claimedExtras(extras: D20Extras, won: readonly string[]): D20Extras {
+  if (extras.rules === undefined) return extras;
+  return { ...extras, rules: extras.rules.filter((s) => s.source.once === undefined || won.includes(s.source.once.effect)) };
 }

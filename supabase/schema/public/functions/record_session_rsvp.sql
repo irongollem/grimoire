@@ -10,43 +10,27 @@ CREATE FUNCTION public.record_session_rsvp(p_token uuid, p_available boolean) RE
     AS $$
 declare
   v_invite record;
-  v_status text;
 begin
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
     raise exception 'record_session_rsvp can only be called by service_role';
   end if;
-
   if p_token is null or p_available is null then
     return null;
   end if;
-
-  select spi.id, spi.campaign_id, spi.session_proposal_id, spi.user_id
-  into v_invite
-  from public.session_proposal_invites spi
-  where spi.token = p_token;
-
+  select sri.id, sri.campaign_id, sri.session_id, sri.user_id
+    into v_invite
+    from public.session_rsvp_invites sri
+   where sri.token = p_token;
   if not found then
     return null;
   end if;
-
-  select sp.status into v_status
-  from public.session_proposals sp
-  where sp.id = v_invite.session_proposal_id;
-
-  if v_status = 'cancelled' then
-    return jsonb_build_object('recorded', false, 'reason', 'cancelled')
-           || coalesce(public.get_session_rsvp_invite(p_token), '{}'::jsonb);
-  end if;
-
-  insert into public.session_availability (session_proposal_id, campaign_id, user_id, available)
-  values (v_invite.session_proposal_id, v_invite.campaign_id, v_invite.user_id, p_available)
-  on conflict (session_proposal_id, user_id) do update
+  insert into public.session_availability (session_id, campaign_id, user_id, available)
+  values (v_invite.session_id, v_invite.campaign_id, v_invite.user_id, p_available)
+  on conflict (session_id, user_id) do update
     set available = excluded.available;
-
-  update public.session_proposal_invites
+  update public.session_rsvp_invites
      set responded_at = now()
    where id = v_invite.id;
-
   return jsonb_build_object('recorded', true, 'available', p_available)
          || coalesce(public.get_session_rsvp_invite(p_token), '{}'::jsonb);
 end;
@@ -55,7 +39,7 @@ $$;
 --
 -- Name: FUNCTION record_session_rsvp(p_token uuid, p_available boolean); Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON FUNCTION public.record_session_rsvp(p_token uuid, p_available boolean) IS 'Records one player''s availability for a proposed session from their RSVP token — the one-click link or the METHOD:REPLY their mail app sent. service_role only; null for an unknown token.';
+COMMENT ON FUNCTION public.record_session_rsvp(p_token uuid, p_available boolean) IS 'Records one player''s availability for a planned session from their RSVP token — the one-click link or the METHOD:REPLY their mail app sent. service_role only; null for an unknown token.';
 
 --
 -- Name: FUNCTION record_session_rsvp(p_token uuid, p_available boolean); Type: ACL; Schema: public; Owner: -

@@ -3,7 +3,12 @@ import { mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 import SessionLogCard from "@/components/sessions/SessionLogCard.vue";
 import type { CampaignSession } from "@/types/session.types";
+import { NO_PLAN } from "@/test/sessionPlan";
 
+vi.mock("@/composables/ask/useCanAsk", async () => {
+  const { ref } = await import("vue");
+  return { useCanAsk: () => ref(true) };
+});
 // The chronicle line reads the party, the canon and the learned list; its own test covers it.
 vi.mock("@/components/sessions/SessionChronicleLine.vue", () => ({ default: { template: "<div />" } }));
 const NOTE = { id: "n1" } as Note;
@@ -21,7 +26,7 @@ function session(over: Partial<CampaignSession> = {}): CampaignSession {
     ended_at: "2026-10-04T23:10:00Z",
     created_at: "2026-10-04T19:30:00Z",
     updated_at: "2026-10-04T23:10:00Z",
-    ...over,
+    ...NO_PLAN, ...over,
   };
 }
 

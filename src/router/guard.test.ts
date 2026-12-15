@@ -42,7 +42,7 @@ vi.mock("@/lib/themeRuntime", () => ({ setTheme: () => {}, setPlayerSeat: () => 
 vi.mock("@/layouts/layoutLoader", () => ({ preloadLayout: async () => undefined }));
 
 import { setupRouterGuard } from "./index";
-import { lensRefusal } from "./lens";
+import { lensReadFailed, lensRefusal, lensUnresolved } from "./lens";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -107,6 +107,18 @@ function makeRouter(memberships: { campaign_id: string; role: "dm" | "player" }[
   return { router, fetchQuery };
 }
 
+/** As `makeRouter`, but each memberships read waits for `release()`, so a test can look mid-read. */
+function makeRouterHeld(memberships: { campaign_id: string; role: "dm" | "player" }[]) {
+  const waiting: (() => void)[] = [];
+  const fetchQuery = vi.fn(() => new Promise((resolve) => waiting.push(() => resolve(memberships))));
+  const router = createRouter({ history: createMemoryHistory(), routes: TEST_ROUTES });
+  setupRouterGuard(router, { fetchQuery } as unknown as QueryClient);
+  const release = () => {
+    while (waiting.length) waiting.shift()?.();
+  };
+  return { router, fetchQuery, release };
+}
+
 /** Signed in, in the DM lens, with `campaignId` active — and no membership row
  *  loaded, so the fence has to go and resolve one. */
 async function signedInDm(campaignId: string | null) {
@@ -124,6 +136,8 @@ beforeEach(() => {
   fake.reset();
   setActivePinia(createPinia());
   lensRefusal.value = null;
+  lensUnresolved.value = false;
+  lensReadFailed.value = false;
 });
 
 /** A `child_accounts` row for u1, who turns 16 (leaves the fence) on `adultOn`. */
@@ -372,7 +386,6 @@ describe("account pages for an account with no mode yet (#919)", () => {
     const auth = useAuthStore();
     await auth.initialize();
     auth.user = { id: "u1" } as User;
-    vi.spyOn(auth, "inferUserMode").mockResolvedValue(null);
 
     await router.push("/account/family/add?request=abc");
 
@@ -457,11 +470,10 @@ describe("who may be where", () => {
   // An account that predates the lens (or a fresh device) takes it from its
   // memberships instead of being asked again.
   it("infers the lens of a modeless account from its memberships, and does not ask it to choose", async () => {
-    const { router } = makeRouter([]);
+    const { router } = makeRouter([{ campaign_id: "c1", role: "player" }, { campaign_id: "c2", role: "dm" }]);
     const auth = useAuthStore();
     await auth.initialize();
     auth.user = { id: "u1" } as User;
-    vi.spyOn(auth, "inferUserMode").mockResolvedValue("dm");
 
     await router.push("/npcs");
 
@@ -469,12 +481,166 @@ describe("who may be where", () => {
     expect(useAppUiStore().userMode).toBe("dm");
   });
 
+  // #1437 y1: the lens was one key per browser, so the player fixture signing in after the DM
+  // landed on the DM dashboard (with New Campaign open over "Switch to Player").
+  it("opens a player-only account in Player on a device where a DM chose DM", async () => {
+    const { router } = makeRouter([{ campaign_id: "c1", role: "player" }]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "the-dm" } as User;
+    useAppUiStore().userMode = "dm";
+    auth.user = { id: "the-player" } as User;
+
+    await router.push("/dashboard");
+
+    expect(router.currentRoute.value.name).toBe("play-home");
+    expect(useAppUiStore().userMode).toBe("player");
+  });
+
+  it("keeps a lens the account chose, even one its memberships would not pick", async () => {
+    const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "dm" }, { campaign_id: "c2", role: "player" }]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+    useAppUiStore().userMode = "player";
+
+    await router.push("/npcs");
+
+    expect(router.currentRoute.value.name).toBe("play-home");
+    expect(fetchQuery).not.toHaveBeenCalled();
+  });
+
+  // The memberships cache is not keyed by account: a sign-out and sign-in in one tab would read the
+  // last account's list and pick its lens.
+  it("reads the memberships fresh rather than from the cache", async () => {
+    const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "player" }]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    await router.push("/npcs");
+
+    expect(fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ staleTime: 0 }));
+  });
+
+  // A read fails for reasons that pass by themselves: a token refresh not through yet, a cache reset
+  // cancelling it. Aborting the navigation for it left the loading screen up for good (#1448).
+  it("goes where it was asked once a failed membership read succeeds, without another navigation", async () => {
+    const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "player" }]);
+    fetchQuery.mockRejectedValueOnce(new Error("refused during a token refresh"));
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+    let heldAtResolve: boolean | undefined;
+    router.beforeResolve(() => void (heldAtResolve = lensUnresolved.value));
+
+    vi.useFakeTimers();
+    const landing = router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(500);
+    await landing;
+    vi.useRealTimers();
+
+    expect(router.currentRoute.value.name).toBe("play-home");
+    // Still up until the route lands: lifted on the read itself, a player sees the start location's DM shell.
+    expect(heldAtResolve).toBe(true);
+    expect(lensUnresolved.value).toBe(false);
+    expect(lensReadFailed.value).toBe(false);
+  });
+
+  // Unknown is not "never chose": a failing read must neither send the account to /welcome nor guess a
+  // lens. It keeps asking, until there is nobody left to ask for.
+  it("holds the screen and keeps asking while the read fails, and stops once signed out", async () => {
+    const { router, fetchQuery } = makeRouter(new Error("network down"));
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    vi.useFakeTimers();
+    const landing = router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchQuery.mock.calls.length).toBeGreaterThan(5);
+    expect(router.currentRoute.value.name).toBeUndefined();
+    expect(useAppUiStore().userMode).toBe("");
+    expect(lensUnresolved.value).toBe(true);
+    expect(lensReadFailed.value).toBe(true);
+
+    auth.user = null;
+    await vi.advanceTimersByTimeAsync(5_000);
+    await landing;
+    const asked = fetchQuery.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    vi.useRealTimers();
+
+    expect(router.currentRoute.value.name).toBe("login");
+    expect(fetchQuery.mock.calls.length).toBe(asked);
+    expect(lensUnresolved.value).toBe(false);
+    expect(lensReadFailed.value).toBe(false);
+  });
+
+  // Two loops left running would have the older one write its lens over whatever came after it.
+  it("stops asking for a navigation that a newer one has replaced", async () => {
+    const { router, fetchQuery } = makeRouter(new Error("network down"));
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    vi.useFakeTimers();
+    void router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(0);
+    void router.push("/dashboard");
+    await vi.advanceTimersByTimeAsync(0);
+    const asked = fetchQuery.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(500);
+    const after = fetchQuery.mock.calls.length;
+    auth.user = null;
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.useRealTimers();
+
+    expect(after - asked).toBe(1);
+  });
+
+  // The loading screen covers the DM shell of the start location while the first read is out; left up
+  // after it lands, it would cover the whole app for good.
+  it("holds the loading screen during the first read and lifts it once the lens is known", async () => {
+    const { router, release } = makeRouterHeld([{ campaign_id: "c1", role: "player" }]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    const landing = router.push("/npcs");
+    await vi.waitFor(() => expect(lensUnresolved.value).toBe(true));
+    release();
+    await landing;
+
+    expect(router.currentRoute.value.name).toBe("play-home");
+    expect(lensUnresolved.value).toBe(false);
+  });
+
+  // An account in no campaign reads its memberships on every navigation; the shell on screen is already
+  // the right one, so swapping it for the loading screen each time is a flash of nothing.
+  it("does not put the loading screen up for a later navigation's read", async () => {
+    const { router, fetchQuery, release } = makeRouterHeld([]);
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+    const first = router.push("/welcome");
+    await vi.waitFor(() => expect(fetchQuery).toHaveBeenCalledTimes(1));
+    release();
+    await first;
+
+    const later = router.push("/account");
+    await vi.waitFor(() => expect(fetchQuery).toHaveBeenCalledTimes(2));
+    expect(lensUnresolved.value).toBe(false);
+    release();
+    await later;
+    expect(router.currentRoute.value.name).toBe("account");
+  });
+
   it("lets a signed-in account with no mode and no memberships choose one", async () => {
     const { router } = makeRouter([]);
     const auth = useAuthStore();
     await auth.initialize();
     auth.user = { id: "u1" } as User;
-    vi.spyOn(auth, "inferUserMode").mockResolvedValue(null);
 
     await router.push("/welcome");
 
@@ -560,7 +726,6 @@ describe("the password reset link", () => {
     const auth = useAuthStore();
     await auth.initialize();
     auth.user = { id: "u1" } as User;
-    vi.spyOn(auth, "inferUserMode").mockResolvedValue(null);
 
     await router.push("/reset-password");
 
@@ -584,7 +749,6 @@ describe("the password reset link", () => {
     const auth = useAuthStore();
     await auth.initialize();
     auth.user = { id: "u1" } as User;
-    vi.spyOn(auth, "inferUserMode").mockResolvedValue(null);
 
     await router.push("/npcs");
 

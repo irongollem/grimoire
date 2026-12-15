@@ -2,7 +2,7 @@ import type { AppliedCondition } from "./condition.types.ts";
 import type { AbilityKey, PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 import type { RewardCurrencyPool } from "./quest.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
-import type { MonsterSize } from "./monster.types.ts";
+import type { MonsterSize, MonsterStatBlock } from "./monster.types.ts";
 import type { Database, Tables, TablesInsert } from "./database.generated.ts";
 export type { RewardCurrencyPool };
 
@@ -58,7 +58,7 @@ export type CombatantDef = {
  * - `lair_owner_def_id`: references a `CombatantDef.id` in `combatants[]`.
  *   Null means no owner chosen yet.
  * - `audio_theme`: theme label requested from the soundboard when this
- *   encounter goes live, matched against music playlists tagged with it. Null
+ *   fight is on the runner, matched against music playlists tagged with it. Null
  *   leaves audio alone.
  *
  * What the columns mean beyond their type:
@@ -322,6 +322,11 @@ export type RunCombatant = {
   def_id?: string;
   party_member_id?: string;
   companion_id?: string;
+  /**
+   * The stat block of a creature the DM made up mid-fight (#1437), which has no `monster_id`, `npc_id` or
+   * `companion_id` to read one from. Set only then. DM-only: left out of the players' projection.
+   */
+  stat_block?: MonsterStatBlock;
   /** The creature's own DEX modifier (a Wild Shape form's is read from `wildshape.beast_dex`). */
   dex_mod: number;
   /**
@@ -394,6 +399,8 @@ export type RunCombatant = {
   movement_used?: number;
   action_used?: boolean;
   bonus_used?: boolean;
+  /** The last round this combatant had a turn: the next turn goes to the highest in the order without one this round (`nextTurnIndex`). */
+  acted_round?: number;
   // VTT battle map — anchor cell (top-left of footprint) on the encounter's
   // location map. Null/undefined = unplaced; the runner stages unplaced
   // combatants near the map origin so the DM can drag them in.
@@ -413,6 +420,10 @@ export type RunCombatant = {
 };
 
 // ── XP / CR tables (D&D 5e) ──────────────────────────────────────────────────
+
+// About 290 library monsters store a fractional CR as a decimal ("0.25"), the
+// rest as the book writes it ("1/4").
+export const FRACTION_FOR_DECIMAL: Record<string, string> = { "0.125": "1/8", "0.25": "1/4", "0.5": "1/2" };
 
 export const CR_XP: Record<string, number> = {
   "0": 10, "1/8": 25, "1/4": 50, "1/2": 100,
@@ -449,7 +460,8 @@ export const XP_THRESHOLDS: Record<number, { easy: number; medium: number; hard:
 
 export function crToXp(cr: string | null | undefined): number {
   if (!cr) return 0;
-  return CR_XP[String(cr)] ?? 0;
+  const key = String(cr);
+  return CR_XP[FRACTION_FOR_DECIMAL[key] ?? key] ?? 0;
 }
 
 export function monsterMultiplier(count: number): number {
@@ -551,7 +563,7 @@ function nextMultiplierTier(m: number, dir: 1 | -1): number {
  *  read (banner, session rail, encounter lists, initiative widget). */
 export type RunningEncounterState = Pick<
   EncounterState,
-  "encounter_id" | "is_running" | "current_round" | "active_combatant_index" | "combatants_live"
+  "encounter_id" | "is_running" | "current_round" | "active_combatant_index" | "combatants_live" | "started_at" | "session_id"
 >;
 
 /** A sphere of magical darkness the DM placed (story 10 of #1073): centre in battle-map image cells (fractional, the
@@ -572,8 +584,8 @@ type PlayerEncounterStateRow = Database["public"]["Functions"]["get_player_encou
  * only one of them carries is optional. The row's server bookkeeping
  * (`owed_writes`, `pending_reaction`, `xp_awarded_at`) is not read here.
  *
- * - `session_id`: the session this combat ran inside (#758). Null for rows
- *   that predate it, or where the session could not be started.
+ * - `session_id`: the session this combat ran inside (#758). Null for a test
+ *   run (`rules/fight/testRun.ts`), the AI table's fights and older rows.
  * - `active_combatant_instance_id`: player-safe projection only. Null when the
  *   active combatant is hidden.
  * - `location_id`: player-safe projection only: the battle location, since

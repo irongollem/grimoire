@@ -13,6 +13,8 @@ export interface RollBasis {
 /** What the roll will actually be, once the ticked offers are folded in. */
 export interface RollPlan {
   mode: RollModeKey;
+  /** Every source's option, undecided (the basis's and the ticked offers'), as combined into `mode`. */
+  modes: RollModeKey[];
   modifier: number;
   bonus: BonusDie[];
   floor: number | null;
@@ -34,7 +36,9 @@ export function planRoll(
   acceptedIds: readonly string[],
 ): RollPlan {
   const taken = offers.filter((o) => acceptedIds.includes(o.id));
-  const modes = [...basis.modes];
+  // A source that says "normal" (a player who picked Normal) pulls neither way: it is no source at all, and a roll keeps
+  // only the sources that pulled, so a correction later reads them as they were.
+  const modes = basis.modes.filter((m) => m !== NORMAL_ROLL);
   let modifier = basis.modifier;
   const bonus = [...basis.bonus];
   let floor = basis.floor;
@@ -52,6 +56,7 @@ export function planRoll(
   }
   return {
     mode: modes.length === 0 ? NORMAL_ROLL : rules.combine(modes),
+    modes,
     modifier,
     bonus: sortBonusDice(bonus),
     floor,

@@ -38,15 +38,23 @@ const router = useRouter();
 const isBarNav = useIsBarNav();
 
 // The builder draws the deck itself, and an editor that owns the screen wants
-// all of it; a phone takeover route owns its own bottom edge too.
+// all of it (the Cartographer, the Play screen); a phone takeover route owns its
+// own bottom edge too. The one editor that still wants the deck is a running
+// fight (#1437): its screen sets `deckDuringFight`, and the deck then draws as
+// a tucked handle or an open drawer, never at the size saved for other pages.
 const onBoard = computed(() => route.path.startsWith("/soundboard"));
+const inFight = computed(() => ui.deckDuringFight !== null);
+const deckAllowed = computed(() => !app.editorFocus || inFight.value);
 const visible = computed(
-  () => !onBoard.value && !app.editorFocus && !(isBarNav.value && route.meta.fullscreenMobile === true),
+  () => !onBoard.value && deckAllowed.value && !(isBarNav.value && route.meta.fullscreenMobile === true),
 );
 
 // A key 1 to 8 reaches for the deck, so it peeks like a hand on its edge would.
-// Off while an editor owns the screen: the Cartographer and the Play screen
-// bind their own letters (X, E, O, V), and one key must not do two things.
+// Off while an editor owns the screen: the Cartographer binds its own letters
+// (X, E, O, V), and one key must not do two things. A running fight is the
+// exception, and there one rule settles the collisions with the map's V, M, T,
+// F, K, P, D: while the drawer is open its keys win (overlay layer), while it is
+// closed the map's win (global layer, which a page binding shadows).
 useDeckHotkeys(
   {
     dispatch(action: DeckAction) {
@@ -56,7 +64,7 @@ useDeckHotkeys(
     },
     keyRow: () => deck.snapshot.value.keyRow,
   },
-  { enabled: () => !app.editorFocus },
+  { enabled: () => deckAllowed.value, overlay: () => ui.deckDuringFight === "open" },
 );
 useDeckMidiShared();
 
@@ -70,7 +78,7 @@ useHotkeys(
       },
     },
   ],
-  { layer: "global", enabled: () => !onBoard.value && !app.editorFocus },
+  { layer: "global", enabled: () => !onBoard.value && !app.editorFocus && !inFight.value },
 );
 
 // Simple or Full is settled once, from whether the campaign already had sounds.

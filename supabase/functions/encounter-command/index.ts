@@ -23,7 +23,7 @@ import { judge, JEV_MODEL, judgingKey } from "../_shared/typesafe.ts";
 import { rollMessageRow, secureDie } from "../_shared/serverRoll.ts";
 import { loadStandInIds } from "../_shared/standIns.ts";
 import { itemRefColumns } from "../../../src/lib/itemRef.ts";
-import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
+import { sessionDeps } from "./openSession.ts";
 import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
 import type { EncounterEvent } from "../../../src/types/encounter.types.ts";
 import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
@@ -31,6 +31,7 @@ import { idClock } from "../../../src/rules/fight/fightSpawn.ts";
 import { TABLE_RULE_KEYS, tableRulesOf } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import {
   FightCommandError,
+  fightSaveError,
   MAX_BODY_CHARACTERS,
   runBatch,
   validateRequest,
@@ -112,7 +113,7 @@ serve(withCors(async (req: Request) => {
       async loadFight(encounterId) {
         const { data, error } = await admin
           .from("encounter_state")
-          .select("id, version, combatants_live, current_round, active_combatant_index, events_fired, lair_fired_rounds, pending_events, applied_command_ids, is_running, ended_at, started_at, pending_reaction, owed_writes")
+          .select("id, version, combatants_live, current_round, active_combatant_index, events_fired, lair_fired_rounds, pending_events, applied_command_ids, is_running, ended_at, started_at, session_id, pending_reaction, owed_writes")
           .eq("encounter_id", encounterId)
           .eq("campaign_id", campaignId)
           .maybeSingle();
@@ -147,13 +148,7 @@ serve(withCors(async (req: Request) => {
         return { id: data[0].id as string, version: data[0].version as number };
       },
       loadPartyRows: (ids) => loadPartyIngestRows(admin, campaignId, ids),
-      async isCampaignSession(sessionId) {
-        // A value that is no uuid names no session; asking the database would fail on the cast rather than answer no.
-        if (!isUuid(sessionId)) return false;
-        const { data, error } = await admin.from("campaign_sessions").select("id").eq("id", sessionId).eq("campaign_id", campaignId).maybeSingle();
-        if (error) throw new Error(`campaign_sessions: ${error.message}`);
-        return data !== null;
-      },
+      ...sessionDeps(admin, campaignId),
       async saveFight(rowId, expectedVersion, next) {
         // The version guard is the whole point: zero rows back means another writer got there first.
         const { data, error } = await admin
@@ -162,7 +157,7 @@ serve(withCors(async (req: Request) => {
           .eq("id", rowId)
           .eq("version", expectedVersion)
           .select("version");
-        if (error) throw new Error(`encounter_state update: ${error.message}`);
+        if (error) throw fightSaveError(error);
         return data.length > 0 ? { version: data[0].version as number } : null;
       },
       async clearOwedWrites(rowId, batchId) {
@@ -177,16 +172,6 @@ serve(withCors(async (req: Request) => {
       async persistCompanion(id, patch) {
         const { error } = await admin.from("companions").update(patch).eq("id", id).eq("campaign_id", campaignId);
         if (error) throw new Error(`companions update: ${error.message}`);
-      },
-      async stopOtherRunningFights(encounterId) {
-        // One live fight per campaign, so a player's single-live-row view cannot flip between two.
-        const { error } = await admin
-          .from("encounter_state")
-          .update({ is_running: false })
-          .eq("campaign_id", campaignId)
-          .eq("is_running", true)
-          .neq("encounter_id", encounterId);
-        if (error) throw new Error(`encounter_state stop: ${error.message}`);
       },
       async loadEndContext(siteId) {
         const { data, error } = await admin.from("campaigns").select("explore_party").eq("id", campaignId).maybeSingle();
@@ -284,6 +269,11 @@ serve(withCors(async (req: Request) => {
           p_innate: spend.innate,
         });
         if (error) throw new Error(`spend_from_sheet: ${error.message}`);
+      },
+      async spendNextRoll(memberId, effectIds) {
+        // The DM's next-roll rulings a roll counted, taken off the sheet; an id already gone is a no-op, so a retry changes nothing (#1437 t11).
+        const { error } = await admin.rpc("spend_next_roll_effects", { p_member_id: memberId, p_effect_ids: effectIds });
+        if (error) throw new Error(`spend_next_roll_effects: ${error.message}`);
       },
       async judgeNote(noteQuestions, alreadyThisBatch) {
         // The same rule as campaign search's rerank: AI on for the campaign and a platform key, else the rules pick alone.

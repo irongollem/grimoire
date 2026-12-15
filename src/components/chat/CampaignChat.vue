@@ -3,6 +3,7 @@
   <Teleport v-if="docked" to="#side-dock-body" defer>
     <div v-show="appUi.chatOpen" class="flex min-h-0 flex-1 flex-col">
       <ChatPanelContent
+        v-if="chatOpened"
         docked
         :messages="messages"
         :loading="loading"
@@ -40,7 +41,7 @@
       v-if="!appUi.chatOpen && !hideTab"
       type="button"
       class="chat-no-print fixed right-[env(safe-area-inset-right)] z-40 flex flex-col items-center gap-1.5 px-2 py-3 rounded-l-xl border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-lg select-none"
-      :class="askOpen ? 'md:hidden' : ''"
+      :class="dockOpen ? 'md:hidden' : ''"
       :style="{ top: tabTop + 'px', touchAction: 'none' }"
       title="Open chat"
       @pointerdown="onTabPointerDown"
@@ -100,14 +101,14 @@
 
 <script setup lang="ts">
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import { ref, watch, computed, onMounted, onUnmounted } from "vue";
+import { ref, watch, computed, onMounted, onUnmounted, defineAsyncComponent } from "vue";
 import { IconMessage } from '@/lib/icons';
 import { loadReadMarker, resolveChatUnread, saveReadMarker, type ReadMarker } from "@/components/chat/chatUnread";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAbove } from "@/composables/useBreakpoint";
 import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
-import { useAskUiStore } from "@/stores/ui/ask";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { useCampaignMessages, loadChatHistory } from "@/composables/campaign/useCampaignMessages";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useAuthStore } from "@/stores/auth";
@@ -121,10 +122,11 @@ import { useParty } from "@/composables/party/useParty";
 import { useNpcs } from "@/composables/npcs/useNpcs";
 import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { getNpcPlayerFace } from "@/lib/npcPlayerFace";
-import ChatPanelContent from "./ChatPanelContent.vue";
 import { useLootRollClock } from "@/composables/campaign/useLootRollClock";
 import type { RollResult } from "@/lib/dice/dice";
 import { mightBeAnswered, type StoredMention } from "@/lib/chat/chatMentions";
+import { sendChatLine } from "./chatSend";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import type { ItemDropMetadata, LootRollChoice, CurrencyDropMetadata, VendorOfferMetadata, PlayerOfferMetadata, LootChestMetadata } from "@/types/chat.types";
 import { canAfford, hasCoins, type Coins } from "@/lib/currency/currency";
 import { knownCoins } from "@/lib/dungeon-features/lootTableRoll";
@@ -133,6 +135,9 @@ import { useCurrency } from "@/composables/currency/useCurrency";
 import { itemRefColumns } from "@/lib/itemRef";
 import { offerItemRef } from "@/lib/chat/offerItemRef";
 import type { Item } from "@/types/item.types";
+
+// Every page carries the chat's tab; its messages and their cards load when it is first opened.
+const ChatPanelContent = defineAsyncComponent(() => import("./ChatPanelContent.vue"));
 
 const { hideTab = false } = defineProps<{ hideTab?: boolean }>();
 
@@ -202,16 +207,25 @@ onUnmounted(() => {
 });
 
 const appUi = useAppUiStore();
+// Kept once opened, so the dock's other tabs hide the chat rather than rebuild it.
+const chatOpened = ref(false);
+watch(
+  () => appUi.chatOpen,
+  (open) => {
+    if (open) chatOpened.value = true;
+  },
+  { immediate: true },
+);
 const isDesktop = useAbove("md");
 // On a phone the sheet reaches from the status bar to the keyboard while one is up, over the bottom bar.
 const keyboard = useKeyboardSheet();
-// The tab sits on the right edge; with the Familiar open in the dock (md and up) it is not needed.
-const askUi = useAskUiStore();
-const askOpen = computed(() => askUi.open);
-// The dock is there from `md`; the chat sits in it while open, and stays mounted behind the Familiar so a draft survives a tab switch.
-const docked = computed(() => isDesktop.value && (appUi.chatOpen || askOpen.value));
+// The tab sits on the right edge; with the dock open on another tab (md and up) it is not needed.
+const dockOpen = useSideDockOpen();
+// The dock is there from `md`; the chat sits in it while open, and stays mounted behind the other tabs so a draft survives a tab switch.
+const docked = computed(() => isDesktop.value && dockOpen.value);
 const auth = useAuthStore();
 const campaign = useCampaignStore();
+const { ensureAiNotice } = useAiUseGate();
 const { messages, unreadMessages, loading, loadingOlder, hasOlder, loadOlder, ensureMessage, sendMessage, askCharacterReply, sendRoll, claimItemDrop, grabItemDrop, chooseLootRoll, resolveLootRoll, claimCurrencyDrop, claimLootChestAtom, sendVendorOffer, claimVendorOffer, claimPlayerOffer, deleteMessage, deleteAllMessages, myUserId } =
   useCampaignMessages();
 const toast = useToast();
@@ -517,9 +531,12 @@ async function handleSend({
   mentions: StoredMention[];
 }): Promise<boolean> {
   try {
-    const id = await sendMessage(text, recipientUserId, mentions);
-    if (id && mightBeAnswered(party.value ?? [])) void askCharacterReply(id);
-    return true;
+    return await sendChatLine({
+      mightBeAnswered: mightBeAnswered(party.value ?? []),
+      ensureAiNotice,
+      post: () => sendMessage(text, recipientUserId, mentions),
+      askCharacterReply: (id) => void askCharacterReply(id),
+    });
   } catch (e) {
     reportMessageFailure(e, recipientUserId !== null);
     return false;

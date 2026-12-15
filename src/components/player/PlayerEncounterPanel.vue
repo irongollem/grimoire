@@ -25,12 +25,16 @@
     <div class="flex-1 overflow-y-auto">
       <div class="p-3 space-y-3">
 
-        <!-- No encounter in progress -->
-        <div v-if="!liveState" class="text-center py-12 space-y-3">
-          <IconEncounter class="h-8 w-8 text-muted-foreground/30 mx-auto" />
-          <p class="text-body text-muted-foreground">No encounter in progress.</p>
-          <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
-        </div>
+        <template v-if="!liveState">
+          <!-- No encounter in progress -->
+          <div class="text-center py-12 space-y-3">
+            <IconEncounter class="h-8 w-8 text-muted-foreground/30 mx-auto" />
+            <p class="text-body text-muted-foreground">No encounter in progress.</p>
+            <p class="text-caption text-muted-foreground italic">Your DM will start a live encounter when combat begins.</p>
+          </div>
+
+          <PlayerFightCompanions :member-id="myMemberId" :fighting="false" />
+        </template>
 
         <template v-else>
           <!-- A save the DM asked of your character: it comes before anything else, since the DM is waiting on it. -->
@@ -38,10 +42,9 @@
 
           <!-- Your initiative — players roll their own each encounter (#504). Until
                they have, this is the one thing the panel asks of them, so it sits
-               first and carries the only solid button. After the roll it settles
-               into a line saying what happens next. -->
+               first and carries the only solid button. -->
           <div
-            v-if="myPlayer && showMyInitiative && myInitiative === null"
+            v-if="myPlayer && myInitiative === null"
             class="space-y-3 rounded-lg border border-primary bg-primary/5 px-4 py-4"
           >
             <div>
@@ -60,17 +63,6 @@
               @click="rollMyInitiative"
             />
           </div>
-          <div
-            v-else-if="myPlayer && showMyInitiative"
-            class="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
-          >
-            <span class="text-title font-bold text-primary tabular-nums" aria-hidden="true">{{ myInitiative }}</span>
-            <p class="text-body text-foreground">
-              {{ myRolledInitiative === null ? `Your initiative is ${myInitiative}.` : `You rolled ${myInitiative}.` }}
-              Waiting for the DM to start.
-            </p>
-          </div>
-
           <!-- View battle map: phones play on it too (#1125 decision 14) -->
           <AppButton
             v-if="canShowBattleMap"
@@ -86,7 +78,7 @@
 
           <!-- Your Turn! banner -->
           <div
-            v-if="isMyTurn && !isInLobby"
+            v-if="isMyTurn"
             class="flex items-center justify-center gap-2 rounded-lg border border-primary bg-primary/10 px-4 py-3 animate-pulse"
           >
             <IconEncounter class="h-4 w-4 text-primary shrink-0" />
@@ -95,102 +87,50 @@
           </div>
 
           <TurnSavePrompts
-            v-if="isMyTurn && !isInLobby"
+            v-if="isMyTurn"
             :prompts="turnPrompts"
             :results="turnResults"
             :rolling="rollingTurnSave"
             @roll="rollTurnSave"
           />
 
-          <!-- Lobby header -->
-          <div
-            v-if="isInLobby"
-            class="flex items-center gap-3 rounded-lg border border-tone-caution/30 bg-tone-caution/5 px-4 py-3"
-          >
-            <IconEncounter class="h-4 w-4 text-ink-caution/60 shrink-0" />
-            <span class="text-heading-sm font-semibold text-ink-caution/80">Gathering Party…</span>
-            <span class="text-caption text-muted-foreground italic ml-auto">DM is preparing</span>
-          </div>
-
-          <!-- Your companions — bench/unbench before the DM starts the encounter (#569).
-               Writes combat_ready directly; the DM's runner reacts to the change live. -->
-          <div
-            v-if="isInLobby && myCompanions.length > 0"
-            class="rounded-lg border border-tone-caution/30 bg-tone-caution/5 px-3 py-2.5 space-y-2"
-          >
-            <span class="text-label-lg font-semibold text-ink-caution/80">YOUR COMPANIONS</span>
-            <div
-              v-for="companion in myCompanions"
-              :key="companion.id"
-              class="flex items-center gap-2.5"
-            >
-              <div v-if="!lowArt" class="shrink-0 w-8 h-8 rounded-full overflow-hidden border border-border bg-muted">
-                <FocalImage
-                  :src="companion.portrait_url"
-                  format="token"
-                  :focal-point="companion.portrait_focal_point ?? null"
-                  :placeholder="placeholderUrl('companion')"
-                  record
-                />
-              </div>
-              <span class="min-w-0 flex-1 text-body text-foreground truncate">{{ companion.name }}</span>
-              <AppButton
-                variant="subtle"
-                size="caption"
-                shape="pill"
-                surface="muted"
-                fill="muted"
-                :active="companionCombatReady(companion)"
-                role="switch"
-                :aria-checked="companionCombatReady(companion)"
-                :label="companionCombatReady(companion) ? 'Joining' : 'Elsewhere'"
-                class="shrink-0"
-                @click="toggleCompanionCombatReady(companion)"
-              />
-            </div>
-          </div>
-
-          <!-- Round + active turn header (full / compact variants, CSS picks which).
-               Explicit !isInLobby (not v-else): the companions strip sits between
-               this and the lobby header, and v-else would pair with *its* v-if. -->
-          <template v-if="!isInLobby">
-            <div class="round-header-full flex items-center justify-center flex-wrap gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
-              <div class="text-label-lg font-semibold text-muted-foreground">ROUND</div>
-              <div class="text-title font-bold text-primary">{{ liveState.current_round }}</div>
-              <div v-if="activeCombatant" class="ml-4 flex items-center gap-2 min-w-0">
-                <span class="text-label-lg text-muted-foreground shrink-0">ACTIVE:</span>
-                <span class="text-heading-sm font-bold text-foreground wrap-break-word min-w-0">
-                  {{
-                    activeCombatant.type === "monster" &&
-                    (activeCombatant.reveal_state ?? "hidden") === "hidden"
-                      ? "???"
-                      : activeCombatant.name
-                  }}
-                </span>
-              </div>
-            </div>
-
-            <div class="round-header-compact rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-              <span class="text-heading-sm font-bold text-primary shrink-0">{{ liveState.current_round }}:</span>
-              <span class="text-caption font-semibold text-foreground truncate">
+          <!-- Round + active turn header (full / compact variants, CSS picks which) -->
+          <div class="round-header-full flex items-center justify-center flex-wrap gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
+            <div class="text-label-lg font-semibold text-muted-foreground">ROUND</div>
+            <div class="text-title font-bold text-primary">{{ liveState.current_round }}</div>
+            <div v-if="activeCombatant" class="ml-4 flex items-center gap-2 min-w-0">
+              <span class="text-label-lg text-muted-foreground shrink-0">ACTIVE:</span>
+              <span class="text-heading-sm font-bold text-foreground wrap-break-word min-w-0">
                 {{
-                  activeCombatant
-                    ? (activeCombatant.type === "monster" && (activeCombatant.reveal_state ?? "hidden") === "hidden"
-                        ? "???"
-                        : activeCombatant.name)
-                    : "—"
+                  activeCombatant.type === "monster" &&
+                  (activeCombatant.reveal_state ?? "hidden") === "hidden"
+                    ? "???"
+                    : activeCombatant.name
                 }}
               </span>
             </div>
-          </template>
+          </div>
+
+          <div class="round-header-compact rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
+            <span class="text-heading-sm font-bold text-primary shrink-0">{{ liveState.current_round }}:</span>
+            <span class="text-caption font-semibold text-foreground truncate">
+              {{
+                activeCombatant
+                  ? (activeCombatant.type === "monster" && (activeCombatant.reveal_state ?? "hidden") === "hidden"
+                      ? "???"
+                      : activeCombatant.name)
+                  : "—"
+              }}
+            </span>
+          </div>
 
           <!-- Turn timer (optional rule) — a shared soft countdown for the active turn -->
-          <div v-if="turnTimerSeconds !== null && !isInLobby" class="flex items-center justify-center">
+          <div v-if="turnTimerSeconds !== null" class="flex items-center justify-center">
             <TurnTimer :seconds="turnTimerSeconds" :reset-key="turnResetKey" />
           </div>
 
           <!-- Player-visible narrative events — fired events with is_player_visible=true -->
-          <template v-if="playerVisibleFiredEvents.length > 0 && !isInLobby">
+          <template v-if="playerVisibleFiredEvents.length > 0">
             <div
               v-for="event in playerVisibleFiredEvents"
               :key="event.id"
@@ -215,11 +155,12 @@
           <EncounterCombatantList
             :visible-combatants="visibleCombatants"
             :active-instance-id="activeCombatant?.instance_id ?? null"
-            :is-in-lobby="isInLobby"
             :health-vis="healthVis"
             :party-map="partyMap"
             @combatant-click="onCombatantClick"
           />
+
+          <PlayerFightCompanions :member-id="myMemberId" fighting />
         </template>
 
       </div>
@@ -238,12 +179,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useLowArt } from "@/composables/useLowArt";
 import { IconClose, IconDice, IconEncounter, IconMap, IconScrollText } from '@/lib/icons';
 import { usePlayerBattleSurface } from "@/composables/encounters/usePlayerBattleSurface";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useCompanions, useUpdateCompanion } from "@/composables/encounters/useCompanions";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { liveState } from "@/composables/encounters/useEncounterLive";
@@ -254,13 +193,13 @@ import { sortCombatantsByInitiative } from "@/rules/combatantSort";
 import { healthVisibilityOf } from "@/lib/healthVisibility";
 import type { RunCombatant, HealthVisibility, FiredPlayerEvent } from "@/types/encounter.types";
 import type { PlayerNpc } from "@/types/npc.types";
-import type { Companion } from "@/types/companion.types";
 import { usePlayerCombatPrefs } from "@/composables/player/usePlayerCombatPrefs";
 import { useTurnChime } from "@/composables/player/useTurnChime";
 import { useScreenShake } from "@/composables/useScreenShake";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
+import PlayerFightCompanions from "@/components/player/PlayerFightCompanions.vue";
 import PlayerEventSave from "@/components/player/PlayerEventSave.vue";
 import TurnSavePrompts from "@/components/player/TurnSavePrompts.vue";
 import { useTurnPrompts } from "@/composables/encounters/useEventSaves";
@@ -269,14 +208,12 @@ import EncounterCombatantList from "@/components/player/EncounterCombatantList.v
 import PlayerNpcLightbox from "@/components/player/PlayerNpcLightbox.vue";
 import EncounterCombatantLightbox from "@/components/player/EncounterCombatantLightbox.vue";
 import TurnTimer from "@/components/encounters/TurnTimer.vue";
-import FocalImage from "@/components/common/media/FocalImage.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useToast } from "@/composables/useToast";
-import { takesPartInCombat } from "@/lib/encounters/companionCombat";
-import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
 defineEmits<{ close: [] }>();
 
+const toast = useToast();
 const campaign = useCampaignStore();
 const auth = useAuthStore();
 
@@ -291,7 +228,6 @@ const playerVisibleFiredEvents = computed<FiredPlayerEvent[]>(() =>
   liveState.value?.fired_player_events ? liveState.value.fired_player_events : [],
 );
 
-const { lowArt } = useLowArt();
 const { turnAudioEnabled } = usePlayerCombatPrefs();
 const { playTurnChime } = useTurnChime();
 const { isShaking, triggerShake } = useScreenShake();
@@ -324,40 +260,6 @@ const myPlayer = computed(
   () => sortedCombatants.value.find((c) => c.party_member_id === myMemberId.value) ?? null,
 );
 
-const isInLobby = computed(() => (liveState.value?.current_round ?? 1) === 0);
-
-// ── Bench/unbench own companions from the lobby (#569) ──────────────────────
-// Writes combat_ready directly to the companions row (RLS lets the owning
-// player update their own companion); the DM's runner reacts to the change
-// live while parked in the lobby. Local overrides keep the toggle snappy
-// instead of waiting on the query invalidation round-trip.
-const { data: companions } = useCompanions();
-const { mutateAsync: updateCompanion } = useUpdateCompanion();
-const toast = useToast();
-const companionOverrides = ref<Record<string, boolean>>({});
-
-const myCompanions = computed(() =>
-  // A pet has no switch to flip: it never joins an encounter (#1115).
-  (companions.value ?? []).filter(
-    (c) => c.owner_party_member_id === myMemberId.value && takesPartInCombat(c),
-  ),
-);
-
-function companionCombatReady(companion: Companion): boolean {
-  return companionOverrides.value[companion.id] ?? companion.combat_ready;
-}
-
-async function toggleCompanionCombatReady(companion: Companion) {
-  const next = !companionCombatReady(companion);
-  companionOverrides.value[companion.id] = next;
-  try {
-    await updateCompanion({ id: companion.id, update: { combat_ready: next } });
-  } catch (error) {
-    companionOverrides.value[companion.id] = !next;
-    toast.error(toast.fromError(error, "Couldn't change combat readiness."));
-  }
-}
-
 // ── Turn timer (optional rule) — restarts whenever the DM advances the turn ──
 const { turnTimerSeconds, turnResetKey } = useTurnTimerConfig(
   computed(() => liveState.value?.current_round ?? 0),
@@ -378,10 +280,6 @@ const myRolledInitiative = ref<number | null>(null);
 const myInitiative = computed<number | null>(
   () => myPlayer.value?.initiative ?? myRolledInitiative.value,
 );
-// Show the chip while gathering (lobby) or whenever this player still has no
-// initiative — i.e. exactly the "prefilled + disabled" case players complained
-// about is now a live Roll button instead.
-const showMyInitiative = computed(() => isInLobby.value || myInitiative.value === null);
 // The one initiative rule (#1149), fed this player's own combatant: its DEX (the Wild Shape
 // form's while shaped), the bonus and Jack of All Trades the DM's runner put in `initiative_extra`,
 // the 2024 Exhaustion penalty and check disadvantage. It is the number the DM's runner would roll
@@ -397,8 +295,8 @@ const dexModLabel = computed(() => (rollModifier.value >= 0 ? `+${rollModifier.v
 
 // A new encounter clears the local echo so a stale value can't linger.
 watch(() => liveState.value?.encounter_id, () => { myRolledInitiative.value = null; });
-// ...and so does the encounter ending: the DM re-running the same one opens a
-// fresh lobby, and an old echo would read as a roll already made.
+// ...and so does the encounter ending: the DM may run the same one again, and
+// an old echo would read as a roll already made.
 watch(() => liveState.value === null, (ended) => { if (ended) myRolledInitiative.value = null; });
 
 async function rollMyInitiative() {
@@ -433,7 +331,7 @@ async function rollMyInitiative() {
 }
 
 const isMyTurn = computed(() => {
-  if (!myPlayer.value || !liveState.value || isInLobby.value) return false;
+  if (!myPlayer.value || !liveState.value) return false;
   return activeCombatant.value?.instance_id === myPlayer.value.instance_id;
 });
 

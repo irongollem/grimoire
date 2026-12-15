@@ -1,9 +1,9 @@
 <template>
-  <!-- Initiative entry + a per-combatant roll button, shared by the desktop row
-       and the mobile card. The roll button only exists while the encounter is
-       still being prepped — once combat starts the order is locked and a stray
-       re-roll would shuffle the turn everyone is standing in. -->
-  <span class="init-field">
+  <span v-if="!editable && combatant.initiative !== null" class="init-num" data-testid="row-init">
+    {{ combatant.initiative }}
+    <span v-if="tied" class="init-tie-note" :title="tieHint">tie</span>
+  </span>
+  <span v-else class="init-field">
     <input
       type="number"
       :value="combatant.initiative ?? ''"
@@ -15,13 +15,12 @@
       @change="(e) => store.setInitiative(combatant.instance_id, Number((e.target as HTMLInputElement).value))"
     />
     <button
-      v-if="!store.started"
+      v-if="combatant.initiative === null"
       type="button"
       class="init-roll-btn"
       :disabled="store.rollingInitiative"
-      :title="combatant.initiative === null
-        ? `Roll initiative for ${combatant.name}`
-        : `Re-roll initiative for ${combatant.name}`"
+      :title="`Roll initiative for ${combatant.name}`"
+      :aria-label="`Roll initiative for ${combatant.name}`"
       @click.stop="store.rollInitiative(combatant.instance_id)"
     >
       <IconDiceRoll class="h-3 w-3" />
@@ -36,10 +35,13 @@ import { IconDiceRoll } from "@/lib/icons";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
 
-const { combatant } = defineProps<{ combatant: RunCombatant }>();
+/** `editable=false` with a value set is the plain number and its tie marker (a card that only reads the order). A blank value stays the field, so it can still be rolled. */
+const { combatant, editable = true } = defineProps<{ combatant: RunCombatant; editable?: boolean }>();
 
 const store = useEncounterRunStore();
 
+// Initiative entry + a per-combatant roll button. The value stays editable all fight; the die is only for a
+// blank one (a slow player), since re-rolling a set value is "Roll initiative again" in More.
 // Equal totals are ordered by Dexterity (higher first), then as the list already
 // stands. Marking them tells the DM where that call was made, and editing either
 // value is how they overrule it: monsters are the DM's to order, and players
@@ -54,6 +56,9 @@ const tieHint = "Tied. Higher Dexterity goes first. Change a value to reorder.";
 .init-field {
   @apply inline-flex flex-wrap items-center justify-center gap-x-1;
 }
+
+.init-num { @apply text-heading-sm font-bold text-foreground text-center; }
+.init-tie-note { @apply block text-caption-sm font-normal text-ink-caution; }
 
 .init-input {
   @apply w-10 text-center bg-muted border border-border rounded px-1 py-0.5 text-heading-sm font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-ring;

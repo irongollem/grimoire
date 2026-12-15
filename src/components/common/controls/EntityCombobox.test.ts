@@ -142,6 +142,26 @@ describe("EntityCombobox", () => {
     });
   });
 
+  describe("keepQuery", () => {
+    // Bug: the field showed the new search while the caller still held the earlier pick.
+    it("drops the pick when the reader types, and keeps what was typed", async () => {
+      const w = mount(EntityCombobox, {
+        props: { modelValue: "a", options, keepQuery: true, "onUpdate:modelValue": (v: string) => w.setProps({ modelValue: v }) },
+        global: { stubs: { Teleport: true }, directives: { "no-pwm": {} } },
+      });
+      await w.get("input").setValue("bi");
+      expect(w.emitted("update:modelValue")).toEqual([[""]]);
+      expect((w.get("input").element as HTMLInputElement).value).toBe("bi");
+    });
+
+    // Bug: a picker that drops the query on close lost its pick the moment the reader searched and backed out.
+    it("leaves the pick alone without keepQuery", async () => {
+      const w = mountBox({ modelValue: "a", options });
+      await w.get("input").setValue("bi");
+      expect(w.emitted("update:modelValue")).toBeUndefined();
+    });
+  });
+
   describe("footer slot", () => {
     function mountWithFooter(withFooter: boolean) {
       return mount(EntityCombobox, {

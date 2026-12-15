@@ -1,9 +1,10 @@
 // Runs in the filmed page before any app code (see stage.ts). Plain JS because
 // it is browser code and the scripts' tsconfig has no DOM types. `stage.ts`
-// defines `__promoArgs` ({ mode, campaignId, seed }) in front of this file.
+// defines `__promoArgs` ({ mode, userId, campaignId, seed }) in front of this file.
 (() => {
-  const { mode, campaignId, seed } = window.__promoArgs;
-  localStorage.setItem("grimoire:user-mode", JSON.stringify(mode));
+  const { mode, userId, campaignId, seed } = window.__promoArgs;
+  // The lens is kept per account, unquoted (src/stores/ui/app.ts).
+  localStorage.setItem(`grimoire:user-mode:${userId}`, mode);
   localStorage.setItem("grimoire_active_campaign", campaignId);
   localStorage.setItem(`grimoire_active_campaign_${mode}`, campaignId);
   localStorage.setItem("grimoire_dice_mode", "tool");

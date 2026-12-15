@@ -614,8 +614,9 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
-  async function signOut() {
-    await supabase.auth.signOut();
+  /** `local` ends only this device's session, and does so without needing the network. */
+  async function signOut(options?: { scope: "local" }) {
+    await supabase.auth.signOut(options);
     user.value = null;
     session.value = null;
     membership.value = null;
@@ -632,20 +633,6 @@ export const useAuthStore = defineStore("auth", () => {
   // changes, to refresh membership state for the correct campaign.
   async function refreshMembership(campaignId?: string) {
     if (user.value) await loadMembership(user.value.id, campaignId);
-  }
-
-  // Fresh-device mode inference must not depend on whichever membership row
-  // happened to be loaded first. A user who owns any campaign starts in the
-  // DM lens; otherwise an existing player membership selects the player lens.
-  async function inferUserMode(): Promise<CampaignRole | null> {
-    if (!user.value) return null;
-    const { data } = await supabase
-      .from("campaign_members")
-      .select("role")
-      .eq("user_id", user.value.id);
-    if (data?.some((row) => row.role === "dm")) return "dm";
-    if (data?.some((row) => row.role === "player")) return "player";
-    return null;
   }
 
   // Mode switch (#729): drop the current membership without loading another.
@@ -683,7 +670,6 @@ export const useAuthStore = defineStore("auth", () => {
     signOut,
     loadChildLink,
     refreshMembership,
-    inferUserMode,
     clearMembership,
   };
 });

@@ -93,7 +93,7 @@ All five tables are tiny to small, so the saving is small in absolute terms. Thi
 
 **Prefix-redundant (a non-unique index whose columns lead another index).** Worth a human look rather than a bulk drop, because a narrower index can win on size for scans that need only the leading column:
 
-- Strictly covered by a unique constraint on the same leading column: `campaign_members_campaign_idx` (by `(campaign_id, user_id)`), `session_availability_proposal_idx`, `character_classes_member_idx`, `store_items_location_id_idx`, `location_doors_from_idx`, `character_content_reviews_party_member_idx`.
+- Strictly covered by a unique constraint on the same leading column: `campaign_members_campaign_idx` (by `(campaign_id, user_id)`), `character_classes_member_idx`, `store_items_location_id_idx`, `location_doors_from_idx`, `character_content_reviews_party_member_idx`.
 - Covered by another non-unique composite: `npcs_user_idx` (by `npcs_relationship_idx` and `npcs_status_idx`), `calendar_events_user_idx` (by `calendar_events_year_idx`), `notes_user_id_idx` (by `notes_category_idx`), `scriptorium_docs_user_idx` (by `scriptorium_docs_type_idx`). Here the single-column index is smaller and may serve RLS `user_id = ...` scans better; keep unless size matters.
 
 `campaign_members_campaign_idx` deserves a specific note: `campaign_members` is the hot table and receives a write for every join and role change; the unique `(campaign_id, user_id)` index fully replaces it.
@@ -135,7 +135,7 @@ Costs inherent to that shape:
 
 - No `srd_*` tables, columns or functions in `public`; shared content is `library_*` throughout. Pass.
 - `updated_at` triggers: 139 use `update_updated_at()` (the sanctioned form). Two tables carry an `updated_at` column with no trigger: `ai_model_pricing` and `encounter_state_player_updates`. The latter is an append-style table so the column may be insert-only; `ai_model_pricing` is admin-edited config where a stale `updated_at` is misleading.
-- RLS: every table has RLS enabled (zero without). 168 tables carry policies; the 8 embedding tables, `parental_consent_requests` and `session_proposal_invites` are deny-all by design (documented in CLAUDE.md as the `rls_enabled_no_policy` category). The CRUD four-policy pattern is not universal: 50-odd tables have fewer than four commands. Spot checks show these are server-written tables (ledgers, jobs, config) where writes go through RPCs; that is a convention variance and not a hole.
+- RLS: every table has RLS enabled (zero without). 168 tables carry policies; the 8 embedding tables, `parental_consent_requests` and `session_rsvp_invites` are deny-all by design (documented in CLAUDE.md as the `rls_enabled_no_policy` category). The CRUD four-policy pattern is not universal: 50-odd tables have fewer than four commands. Spot checks show these are server-written tables (ledgers, jobs, config) where writes go through RPCs; that is a convention variance and not a hole.
 - Types: no `timestamp without time zone`, no `uuid_generate_*`, 6 enums against 251 CHECK constraints (CHECK is the dominant idiom, which is consistent).
 - Outliers: 24 tables use text PKs (all shared content, expected). `library_art_overrides` (since #1292 the one art table) has a uuid key and a text `entry_id`.
 

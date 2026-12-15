@@ -21,6 +21,10 @@ values ('10213000-0000-4000-8000-000000000010', '10213000-0000-4000-8000-0000000
 insert into public.encounters (id, user_id, campaign_id, name)
 values ('10213000-0000-4000-8000-000000000020', '10213000-0000-4000-8000-000000000001', '10213000-0000-4000-8000-000000000010', 'Ambush');
 
+-- Players are in a fight only while a session is open (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('10213000-0000-4000-8000-000000000010', '10213000-0000-4000-8000-000000000001', now());
+
 insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_running, current_round, active_combatant_index, combatants_live, started_at)
 values (
   '10213000-0000-4000-8000-000000000040', '10213000-0000-4000-8000-000000000020', '10213000-0000-4000-8000-000000000010',

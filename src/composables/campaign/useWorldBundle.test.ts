@@ -1040,11 +1040,14 @@ describe("what lasts on a character is not carried (#911 wave 10)", () => {
   // Bug caught: a bundle carrying `by_member` ids of the table it was written at, which name no character of the table that imports it.
   it("a bundle is written without it", () => {
     expect(stripPartyMemberRow({ id: "pm-1", name: "Brannor", active_effects: lasting })).not.toHaveProperty("active_effects");
+    // Bug caught: a bundle carrying a pending rest call to another table.
+    expect(stripPartyMemberRow({ id: "pm-1", name: "Brannor", rest_called: "long" })).not.toHaveProperty("rest_called");
   });
 
   // Bug caught: an import sending a bundle's `active_effects` along (the database blanks them, but the old table's caster ids must not travel).
   it("an import never sends it", () => {
     const ctx = { idMap: new Map(), campaignId: "c", userId: "u" } as unknown as Parameters<typeof remapPartyMemberForImport>[1];
     expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", active_effects: lasting }, ctx)).not.toHaveProperty("active_effects");
+    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", rest_called: "long" }, ctx)).not.toHaveProperty("rest_called");
   });
 });

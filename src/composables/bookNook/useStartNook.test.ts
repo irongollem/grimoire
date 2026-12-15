@@ -54,7 +54,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:local");
   URL.revokeObjectURL = vi.fn();
   m.create.mockResolvedValue({ id: "n1", rev: 1 });
-  m.require.mockReturnValue(true);
+  m.require.mockResolvedValue(true);
   m.upload.mockResolvedValue("https://cdn.example.invalid/room.webp");
 });
 
@@ -124,7 +124,7 @@ describe("startFromUpload", () => {
 
 describe("startFromPainted", () => {
   it("spends nothing and makes nothing when the DM is out of credits", async () => {
-    m.require.mockReturnValue(false);
+    m.require.mockResolvedValue(false);
     expect(await useStartNook().startFromPainted(null, "a cellar")).toBeNull();
     expect(m.generate).not.toHaveBeenCalled();
     expect(m.create).not.toHaveBeenCalled();

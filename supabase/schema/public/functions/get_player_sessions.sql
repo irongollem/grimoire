@@ -4,7 +4,7 @@
 --
 -- Name: get_player_sessions(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.get_player_sessions(p_campaign_id uuid) RETURNS TABLE(id uuid, number integer, title text, played_on date, started_at timestamp with time zone, ended_at timestamp with time zone)
+CREATE FUNCTION public.get_player_sessions(p_campaign_id uuid) RETURNS TABLE(id uuid, number integer, title text, played_on date, started_at timestamp with time zone, ended_at timestamp with time zone, scheduled_on date, scheduled_time time without time zone, duration_minutes integer, schedule_status text, replaces_date date, min_attendance integer, schedule_note text)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'private'
     AS $$
@@ -12,9 +12,10 @@ begin
   if auth.uid() is null or not coalesce(private.is_campaign_member(p_campaign_id), false) then
     raise exception 'Not authorized';
   end if;
-
   return query
-  select s.id, s.number, s.title, coalesce(s.started_at::date, s.played_on), s.started_at, s.ended_at
+  select s.id, s.number, s.title, coalesce(s.started_at::date, s.played_on), s.started_at, s.ended_at,
+         s.scheduled_on, s.scheduled_time, s.duration_minutes,
+         s.schedule_status, s.replaces_date, s.min_attendance, s.schedule_note
     from public.campaign_sessions s
    where s.campaign_id = p_campaign_id;
 end;

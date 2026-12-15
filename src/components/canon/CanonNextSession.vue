@@ -23,16 +23,17 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
-import { useSessionCadence, useSessionProposals } from "@/composables/calendar/useScheduling";
+import { useAllCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { useSessionCadence } from "@/composables/sessions/useSessionSchedule";
 import { useTonight } from "@/composables/canon/useTonight";
-import { pickNextSession } from "@/lib/calendar/nextSession";
+import { pickNextSession } from "@/lib/sessions/sessionSchedule";
 
 const { plan, planLine, planned } = useTonight();
 const today = useLocalToday();
-const { data: proposals } = useSessionProposals();
+const { data: rows } = useAllCampaignSessions();
 const { data: cadence } = useSessionCadence();
 
-const next = computed(() => (proposals.value ? pickNextSession(cadence.value, proposals.value, today.value) : null));
+const next = computed(() => (rows.value ? pickNextSession(cadence.value, rows.value, today.value) : null));
 const dateLabel = computed(() => {
   if (next.value === null) return "";
   const [y, m, d] = next.value.date.split("-").map(Number);

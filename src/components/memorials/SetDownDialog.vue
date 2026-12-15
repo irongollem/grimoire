@@ -114,7 +114,7 @@ import { classLabel } from "@/lib/party/classLabel";
 import { useCampaignMemorials, useEditMemorialAccount, useSetCharacterDown } from "@/composables/memorials/useMemorials";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
 import { useToast } from "@/composables/useToast";
-import { formatGameDate } from "@/lib/memorials/gameDate";
+import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import { writtenOrNull } from "@/lib/memorials/writing";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
@@ -212,7 +212,8 @@ function fill() {
     farewell.value = null;
     return;
   }
-  gameDate.value = formatGameDate(calendar.adapter, campaign.todayYear, campaign.todayMonth, campaign.todayDay);
+  // No calendar chosen: leave the date for the DM to write rather than carve "1 Month 1 1" into the stone.
+  gameDate.value = campaignDateLabel(calendar.adapter, campaign.todayYear, campaign.todayMonth, campaign.todayDay) ?? "";
   realDate.value = todayIso();
   const prior = earlier.value;
   account.value = prior ? prior.account : null;

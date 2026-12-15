@@ -181,7 +181,7 @@ export type WeaponMasteryProperty = (typeof WEAPON_MASTERY_PROPERTIES)[number];
 
 /** One entry in a pack/bundle's contents list. */
 export type BundleItemEntry = {
-  name: string;
+  library_item_id: string;
   quantity?: number;
 };
 
@@ -365,7 +365,7 @@ export type ItemInsert = Omit<
 };
 export type ItemUpdate = Partial<ItemInsert>;
 /** Subset used by static data files — fields managed by the DB are omitted */
-export type StaticItemData = Omit<ItemInsert, "user_id" | "curse_description" | "is_arcane_focus">;
+export type StaticItemData = Omit<ItemInsert, "user_id" | "curse_description" | "is_arcane_focus"> & { is_arcane_focus?: boolean };
 
 /** A player- or DM-authored addition to a document item's writing. Append-only:
  *  authors own their own entries (RLS), nobody edits or deletes another's. `content` is a Tiptap JSON string, capped

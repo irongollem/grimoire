@@ -74,6 +74,7 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import { supabase } from "@/lib/supabase";
+import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 
 /** A proposal as the server sends it and takes it back: one flat shape (`proposalInput` in `_shared/campaignPrep.ts`). */
 export interface PrepProposal {
@@ -120,6 +121,7 @@ const KIND_LABELS: Record<PrepProposal["kind"], string> = { hazard: "Hazard", pl
 const words = (s: string): string => s.replace(/_/g, " ");
 
 const client = useQueryClient();
+const { ensureAiNotice } = useAiUseGate();
 const step = ref<"intro" | "list" | "done">("intro");
 const busy = ref(false);
 const problem = ref<string | null>(null);
@@ -182,6 +184,8 @@ async function ask(body: Parameters<PrepTransport>[0]): Promise<Record<string, u
 }
 
 async function propose(): Promise<void> {
+  // Reading the campaign is the AI action; making the kept proposals (`create`) asks no model. "Not now" drops it.
+  if (!(await ensureAiNotice())) return;
   const answer = await ask({ action: "propose", campaignId });
   if (answer === null) return;
   proposals.value = Array.isArray(answer.proposals) ? (answer.proposals as PrepProposal[]) : [];

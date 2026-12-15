@@ -9,7 +9,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: tr
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ isPro: ref(true) }) }));
-vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: () => true }) }));
+vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: async () => true }) }));
 vi.mock("@/lib/documentImport/pageCount", () => ({
   countPages: async () => ({ ok: true, kind: "pdf", pageCount: 2 }),
 }));

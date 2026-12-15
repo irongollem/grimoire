@@ -24,6 +24,7 @@ import type { FeatureMechanics } from "../../../src/rules/features/mechanics.typ
 import type { CharacterClass } from "../../../src/types/multiclass.types";
 import type { AllySpellRow } from "../../../src/rules/fight/playerSheet";
 import { broadcastEvent, combatant, GOBLIN, pc } from "../../../src/rules/fight/fightTestKit";
+import { passivePerceptionOf } from "./takeTurn";
 import type { FightXpAward } from "../../../src/rules/fight/fightXp";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe";
 import {
@@ -32,6 +33,7 @@ import {
   ALL_RESOLVING_COMMANDS_LISTED,
   APPLIED_IDS_KEPT,
   FightCommandError,
+  fightSaveError,
   runBatch,
   validateRequest,
   type BatchDeps,
@@ -52,6 +54,7 @@ import { hiddenCondition } from "../../../src/rules/fight/stances";
 import { NO_TABLE_RULES, type TableRules } from "../../../src/systems/dnd5e/optionalRules/tableRules";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands";
 import { fight as fightOf } from "../../../src/rules/fight/fightTestKit";
+import { madeUpStatBlock, typicalForCr } from "../../../src/rules/fight/madeUpCreature.ts";
 
 function row(over: Partial<FightRow> = {}): FightRow {
   return {
@@ -67,6 +70,7 @@ function row(over: Partial<FightRow> = {}): FightRow {
     is_running: false,
     ended_at: null,
     started_at: null,
+    session_id: null,
     pending_reaction: null,
     owed_writes: null,
     ...over,
@@ -78,7 +82,6 @@ interface Harness {
   /** The encounter's fight row; null before `open` has made one. */
   store: { row: FightRow | null };
   /** Other fights of the campaign: encounter id to whether it is running. */
-  others: Record<string, boolean>;
   companions: Array<{ id: string; patch: unknown }>;
   explore: { before: ExploreParty | null; written: ExploreParty[] };
   /** What `loadEndContext` treats as this campaign's places. */
@@ -97,6 +100,10 @@ interface Harness {
   gearWrites: GearWrite[][];
   /** The batches (member and batch id) that have spent from a sheet: the database's ledger, so a spend sent again changes nothing. */
   spendsApplied: Set<string>;
+  /** The next-roll rulings each `spendNextRoll` took off a sheet, in order. */
+  nextRollSpends: Array<{ memberId: string; effectIds: string[] }>;
+  /** The next `spendNextRoll` fails. */
+  failNextRollSpend: boolean;
   /** The spell slot list each spend left on an ally's sheet, in order (the harness's sheet is `players`, and a spend changes it). */
   slotWrites: Array<{ memberId: string; slots: SpellSlotEntry[] }>;
   /** The uses each spend left on an ally's innate spell row, in order. */
@@ -169,7 +176,7 @@ function harness(
     judge?: (request: JudgeRequest) => JudgeResult | null;
     /** The spell records the library and the campaign hold. */
     spells?: SpellRecord[];
-    /** The campaign's own session ids; absent means just "sess-1". */
+    /** The campaign's open session ids; absent means just "sess-1". */
     sessions?: string[];
     /** The campaign uses the Experience Points rule. */
     xpLevelling?: boolean;
@@ -185,7 +192,6 @@ function harness(
 ): Harness {
   const h: Harness = {
     store: { row: initial ? structuredClone(initial) : null },
-    others: {},
     companions: [],
     explore: { before: null, written: [] },
     sites: [],
@@ -199,6 +205,8 @@ function harness(
     drops: [],
     gearWrites: [],
     spendsApplied: new Set(),
+    nextRollSpends: [],
+    failNextRollSpend: false,
     slotWrites: [],
     resourceWrites: [],
     innateWrites: [],
@@ -252,12 +260,12 @@ function harness(
       const built = options.roster ?? { combatants: roster() };
       return structuredClone({ combatants: built.combatants, legendaryCaps: built.legendaryCaps ?? {} });
     },
-    async isCampaignSession(sessionId) {
+    async isOpenCampaignSession(sessionId) {
       return (options.sessions ?? ["sess-1"]).includes(sessionId);
     },
     async createFight(_encounterId, first) {
       if (h.store.row) return null;
-      h.store.row = { id: "row-new", version: 1, started_at: null, pending_reaction: null, owed_writes: null, ...structuredClone(first) };
+      h.store.row = { id: "row-new", version: 1, started_at: null, session_id: null, pending_reaction: null, owed_writes: null, ...structuredClone(first) };
       h.log.push("create");
       return { id: "row-new", version: 1 };
     },
@@ -290,10 +298,6 @@ function harness(
     async persistCompanion(id, patch) {
       h.log.push("companion");
       h.companions.push({ id, patch });
-    },
-    async stopOtherRunningFights() {
-      h.log.push("stop_others");
-      for (const key of Object.keys(h.others)) h.others[key] = false;
     },
     async loadEndContext(siteId) {
       return { exploreParty: h.explore.before, siteId: siteId !== null && h.sites.includes(siteId) ? siteId : null };
@@ -348,6 +352,11 @@ function harness(
     async writeGear(writes) {
       h.log.push("gear");
       h.gearWrites.push(structuredClone(writes));
+    },
+    async spendNextRoll(memberId, effectIds) {
+      if (h.failNextRollSpend) throw new Error("sheet is down");
+      h.log.push("next_roll");
+      h.nextRollSpends.push({ memberId, effectIds: [...effectIds] });
     },
     async spendFromSheet(spend, batchId) {
       // The database's own rules (`public.spend_from_sheet`): one spend per batch and member, taken off the sheet as it is now.
@@ -533,15 +542,15 @@ describe("runBatch", () => {
     expect(hpOf(result.state, "nessa")).toBe(15);
   });
 
-  it("fails if a player's roll in the lobby is not ingested, or a stale roll is ingested before the lobby is open", async () => {
-    const lobby = (is_running: boolean) => row({ is_running, current_round: 0, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: null as unknown as number })] });
+  it("fails if a sheet's roll is not ingested into a shared fight, or is ingested into one the players do not see", async () => {
+    const unbegunRow = (is_running: boolean) => row({ is_running, current_round: 0, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: null as unknown as number })] });
     const rolled: PartyIngestRow = {
       id: "pm-nessa", current_hp: 20, temp_hp: 0, current_initiative: 17, conditions: [], concentration: null,
       wildshape_state: null, death_save_successes: 0, death_save_failures: 0,
     };
-    const shown = await runBatch(batch("l1", { type: "sync_party" }), harness(lobby(true), { party: [rolled] }).deps);
+    const shown = await runBatch(batch("l1", { type: "sync_party" }), harness(unbegunRow(true), { party: [rolled] }).deps);
     expect(shown.state.combatants_live[0].initiative).toBe(17);
-    const hidden = await runBatch(batch("l2", { type: "sync_party" }), harness(lobby(false), { party: [rolled] }).deps);
+    const hidden = await runBatch(batch("l2", { type: "sync_party" }), harness(unbegunRow(false), { party: [rolled] }).deps);
     expect(hidden.state.combatants_live[0].initiative).toBeNull();
   });
 
@@ -706,6 +715,7 @@ describe("fight lifecycle", () => {
   it("fails if a second open resets a fight that is under way (a reload must not wipe the damage)", async () => {
     const h = harness(null);
     await runBatch(batch("o1", { type: "open" }), h.deps);
+    await runBatch(batch("c1", { type: "start", sessionId: null, surprised: [] }), h.deps);
     await runBatch(batch("d1", { type: "adjust_hp", instanceId: "goblin", delta: -3 }), h.deps);
     const before = structuredClone(stored(h));
     const again = await runBatch(batch("o2", { type: "open" }), h.deps);
@@ -713,6 +723,15 @@ describe("fight lifecycle", () => {
     expect(hpOf(again.state, "goblin")).toBe(4);
     expect(again.applied).toBe(false);
     expect(stored(h)).toEqual(before);
+  });
+
+  // #1437: with no lobby, a roster built before the DM changed the encounter must not be the one that is fought.
+  it("fails if open on a fight that never began keeps the old roster", async () => {
+    const h = harness(opened({ combatants_live: [combatant("removed-in-the-builder")], is_running: true }));
+    const result = await runBatch(batch("o2", { type: "open" }), h.deps);
+    expect(result.applied).toBe(true);
+    expect(stored(h).combatants_live.map((c) => c.instance_id)).toEqual(["nessa", "goblin"]);
+    expect(stored(h).is_running).toBe(false);
   });
 
   // Bug: a resume (a reload, a second device) building the roster again: a database read per reload, and a roster nobody asked for.
@@ -772,26 +791,146 @@ describe("fight lifecycle", () => {
     expect(h.saved[0]).toMatchObject({ started_at: null, session_id: null, magical_darkness: [] });
   });
 
-  it("fails if go_live does not show the fight, does not stop the campaign's other live fight, or clears no rolls before combat", async () => {
-    const h = harness(opened({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), combatant("goblin", { initiative: 5 })] }));
-    h.others = { "enc-other": true, "enc-idle": false };
-    const result = await runBatch(batch("g1", { type: "go_live", sessionId: "sess-1" }), h.deps);
-    expect(result).toMatchObject({ is_running: true, ended_at: null });
-    expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T20:00:00.000Z" });
-    expect(h.others).toEqual({ "enc-other": false, "enc-idle": false });
-    // Round 0: the player's roll from the last session is blanked, on the fight and on their sheet; the goblin's stays.
-    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([null, 5]);
-    expect(h.persisted).toEqual([{ id: "pm-nessa", patch: { current_initiative: null } }]);
-    // The fight's own row first, the other tables after.
-    expect(h.log).toEqual(["save", "persist", "stop_others"]);
+  const sheetOf = (id: string): PartyIngestRow => ({
+    id, current_hp: 20, temp_hp: 0, current_initiative: 3, conditions: [], concentration: null,
+    wildshape_state: null, death_save_successes: 0, death_save_failures: 0,
+  });
+  const unbegun = () => opened({
+    combatants_live: [
+      pc("nessa", { hp: 20, max_hp: 20, initiative: 15, faction_id: "players" }),
+      combatant("goblin", { initiative: 5, faction_id: "enemy" }),
+    ],
   });
 
-  it("fails if go_live in round 2 wipes the rolls that are the turn order", async () => {
-    const h = harness(row({ current_round: 2, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 })] }));
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps);
+  // Bug caught: the events that fire as combat begins are worked out, saved as fired, and never carried out.
+  it("fails if start does not perform what combat beginning sets off", async () => {
+    const h = harness(unbegun(), { events: [broadcastEvent("r1", { type: "round_start", round: 1 }, "Steel is drawn.")] });
+    await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: [] }), h.deps);
+    expect(h.broadcasts).toEqual(["Steel is drawn."]);
+  });
+
+  it("fails if start does not mark the surprised, begin combat and share the fight in one save", async () => {
+    const h = harness(unbegun());
+    const result = await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: ["enemies"] }), h.deps);
+    expect(result).toMatchObject({ applied: true, is_running: true, ended_at: null });
+    expect(result.state).toMatchObject({ current_round: 1, active_combatant_index: 0 });
+    expect(result.effects.map((e) => e.type)).toContain("round_started");
+    expect(h.saves).toBe(1);
+    expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T20:00:00.000Z", current_round: 1 });
+    expect(stored(h).combatants_live.map((c) => c.surprised ?? false)).toEqual([false, true]);
+    // What the fight holds was typed or rolled for it and stays; the sheet's roll is blanked.
+    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 5]);
+    expect(h.persisted).toEqual([{ id: "pm-nessa", patch: { current_initiative: null } }]);
+    // The fight's own row first, the other tables after.
+    // The fight's own row, then the sheets. Stopping the campaign's other fights is the database's job (a trigger), not this command's.
+    expect(h.log).toEqual(["save", "persist"]);
+  });
+
+  it("fails if a test run is shown to the players or blanks their sheets", async () => {
+    const h = harness(unbegun(), { party: [sheetOf("pm-nessa")] });
+    const result = await runBatch(batch("s1", { type: "start", sessionId: null, surprised: [] }), h.deps);
+    expect(result).toMatchObject({ applied: true, is_running: false });
+    expect(h.saved[0]).toMatchObject({ is_running: false, session_id: null, current_round: 1, started_at: "2026-11-15T20:00:00.000Z" });
     expect(stored(h).combatants_live[0].initiative).toBe(15);
     expect(h.persisted).toEqual([]);
-    expect(stored(h).is_running).toBe(true);
+  });
+
+  it("fails if start on a begun fight changes it or writes anywhere", async () => {
+    const h = harness(row({ current_round: 2, combatants_live: [pc("nessa", { initiative: 15, faction_id: "players" })] }));
+    const before = structuredClone(stored(h));
+    const result = await runBatch(batch("s1", { type: "start", sessionId: "sess-1", surprised: ["party"] }), h.deps);
+    expect(result.applied).toBe(false);
+    expect(stored(h)).toEqual(before);
+    expect(h.saves).toBe(0);
+    expect(h.persisted).toEqual([]);
+  });
+
+  it("fails if start shares the fight into a session that is not open here", async () => {
+    const h = harness(unbegun(), { sessions: ["sess-1"] });
+    await expect(runBatch(batch("s1", { type: "start", sessionId: "sess-ended", surprised: [] }), h.deps)).rejects.toMatchObject({ status: 400 });
+    expect(h.saves).toBe(0);
+  });
+
+  describe("fightSaveError", () => {
+    // Bug caught: two fights going live at the same moment answering 500 "duplicate key" instead of a 409 the DM can act on.
+    it("fails if a unique violation on the live index is not a 409 in plain words", () => {
+      const error = fightSaveError({ code: "23505", message: 'duplicate key value violates unique constraint "encounter_state_one_live"' });
+      expect(error).toBeInstanceOf(FightCommandError);
+      expect(error).toMatchObject({ status: 409, message: "Another fight just went live. Reload and try again." });
+    });
+
+    it("keeps every other save failure an ordinary error", () => {
+      const error = fightSaveError({ code: "42501", message: "permission denied" });
+      expect(error).not.toBeInstanceOf(FightCommandError);
+      expect(error.message).toBe("encounter_state update: permission denied");
+    });
+  });
+
+  describe("make_live", () => {
+    const paused = (over: Partial<FightRow> = {}) => row({ current_round: 2, is_running: false, started_at: "2026-11-15T19:00:00.000Z", session_id: "sess-1", ...over });
+    const makeLive = (id = "m1", sessionId = "sess-1") => batch(id, { type: "make_live", sessionId });
+
+    // Bug caught: the paused fight not set running, or its session, start time or round changed on the way.
+    it("fails if make_live does not just set the paused fight running in the open session", async () => {
+      const h = harness(paused());
+      const result = await runBatch(makeLive(), h.deps);
+      expect(result).toMatchObject({ applied: true, is_running: true });
+      expect(h.saved[0]).toMatchObject({ is_running: true, session_id: "sess-1", started_at: "2026-11-15T19:00:00.000Z", current_round: 2 });
+      expect(h.log).toEqual(["save"]);
+    });
+
+    // Bug caught: a rehearsal shown to the players.
+    it("fails if a test run is made live", async () => {
+      const h = harness(paused({ session_id: null }));
+      await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
+      expect(h.saves).toBe(0);
+    });
+
+    // Bug caught: an ended fight coming back to life.
+    it("fails if an ended fight is made live", async () => {
+      const h = harness(paused({ ended_at: "2026-11-15T19:30:00.000Z" }));
+      await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
+      expect(h.saves).toBe(0);
+    });
+
+    // Bug caught: a fight that never began going live with no turn order.
+    it("fails if a fight still at round 0 is made live", async () => {
+      const h = harness(paused({ current_round: 0, started_at: null, session_id: null }));
+      await expect(runBatch(makeLive(), h.deps)).rejects.toMatchObject({ status: 409 });
+      expect(h.saves).toBe(0);
+    });
+
+    // Bug caught: shared into a session that is over or another campaign's.
+    it("fails if it is shared into a session that is not open here", async () => {
+      const h = harness(paused(), { sessions: ["sess-1"] });
+      await expect(runBatch(makeLive("m2", "sess-ended"), h.deps)).rejects.toMatchObject({ status: 400 });
+      expect(h.saves).toBe(0);
+    });
+
+    it("fails if make_live is accepted without a session, or mixed with another command", () => {
+      const send = (commands: unknown[]) => () => validateRequest({ encounterId: "e", batchId: "b", commands });
+      expect(send([{ type: "make_live", sessionId: "s" }])).not.toThrow();
+      expect(send([{ type: "make_live" }])).toThrow(FightCommandError);
+      expect(send([{ type: "make_live", sessionId: "" }])).toThrow(FightCommandError);
+      expect(send([{ type: "make_live", sessionId: "s" }, { type: "next_turn" }])).toThrow(FightCommandError);
+    });
+  });
+
+  // #1437: what the sheets hold at the start is last session's roll, never one made for this fight.
+  it("fails if a sheet's last-session roll is taken after start, even when blanking the sheet failed", async () => {
+    const party = [sheetOf("pm-nessa"), sheetOf("pm-brug")];
+    const h = harness(opened({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), pc("brug", { hp: 20, max_hp: 20, initiative: null as unknown as number })] }), { party });
+    h.deps.persistPartyMember = async () => {
+      throw new Error("down");
+    };
+    const result = await runBatch(batch("g1", { type: "start", sessionId: "sess-1", surprised: [] }), h.deps);
+    expect(result.effectFailures).toEqual(["clear_initiative: down", "clear_initiative: down"]);
+    await runBatch(batch("s1", { type: "sync_party" }), h.deps);
+    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, null]);
+    // A roll made now is news, and is taken.
+    party[1]!.current_initiative = 18;
+    await runBatch(batch("s2", { type: "sync_party" }), h.deps);
+    expect(stored(h).combatants_live.map((c) => c.initiative)).toEqual([15, 18]);
   });
 
   it("fails if end_combat does not write each player's hit points, conditions without due flags, the companion and the party's standing", async () => {
@@ -839,6 +978,14 @@ describe("fight lifecycle", () => {
       expect(h.xpAwards).toEqual([{ total: 100, each: 50, memberIds: ["pm-nessa", "pm-bram"] }]);
       // Given after the fight is saved as ended: the database gives it only for an ended fight.
       expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("fight_xp"));
+    });
+
+    // CR 2 is 450 XP (DMG "Experience Points"), shared by the two characters (#1437).
+    it("fails if a made-up foe, whose challenge rating is only on the combatant, gives no XP", async () => {
+      const thug = combatant("thug", { faction_id: "enemy", hp: 0, stat_block: madeUpStatBlock({ name: "Thug", ...typicalForCr("2") }) });
+      const h = harness(row({ is_running: true, combatants_live: [pc("nessa", { faction_id: "players" }), pc("bram", { faction_id: "players" }), thug] }), { xpLevelling: true });
+      await runBatch(batch("e1", { type: "end_combat" }), h.deps);
+      expect(h.xpAwards).toEqual([{ total: 450, each: 225, memberIds: ["pm-nessa", "pm-bram"] }]);
     });
 
     it("fails if a campaign that levels by milestone is given XP", async () => {
@@ -908,34 +1055,11 @@ describe("fight lifecycle", () => {
     expect(hpOf(stored(h), "nessa")).toBe(9);
   });
 
-  it("fails if go_private ends the fight, clears the rolls, or leaves it shown to the players", async () => {
-    const h = harness(row({ is_running: true, current_round: 2, combatants_live: [pc("nessa", { hp: 9, max_hp: 20, initiative: 15 })] }));
-    const result = await runBatch(batch("p1", { type: "go_private" }), h.deps);
-    expect(result).toMatchObject({ applied: true, is_running: false, ended_at: null });
-    // The fight goes on exactly as it was: same round, same rolls, no write to any character.
-    expect(stored(h)).toMatchObject({ is_running: false, ended_at: null, current_round: 2 });
-    expect(stored(h).combatants_live[0]).toMatchObject({ hp: 9, initiative: 15 });
-    expect(h.persisted).toEqual([]);
-    expect(h.companions).toEqual([]);
-    // A retry of the same batch is answered, not applied again.
-    const again = await runBatch(batch("p1", { type: "go_private" }), h.deps);
-    expect(again.applied).toBe(false);
-    expect(h.saves).toBe(1);
-  });
-
-  it("fails if go_private is accepted on an ended fight or with no fight, or mixed with another command", async () => {
-    const ended = harness(row({ ended_at: "2026-11-14T10:00:00.000Z" }));
-    await expect(runBatch(batch("p2", { type: "go_private" }), ended.deps)).rejects.toMatchObject({ status: 409 });
-    const none = harness(null);
-    await expect(runBatch(batch("p3", { type: "go_private" }), none.deps)).rejects.toMatchObject({ status: 404 });
-    expect(() => validateRequest({ encounterId: "e", batchId: "b", commands: [{ type: "go_private" }, { type: "next_turn" }] })).toThrow(FightCommandError);
-  });
-
-  it("fails if a fight command or go_live is accepted on an ended fight", async () => {
+  it("fails if a fight command or start is accepted on an ended fight", async () => {
     const ended = row({ ended_at: "2026-11-14T10:00:00.000Z" });
     const h = harness(ended);
     await expect(runBatch(batch("b1", { type: "next_turn" }), h.deps)).rejects.toMatchObject({ status: 409 });
-    await expect(runBatch(batch("b2", { type: "go_live", sessionId: null }), h.deps)).rejects.toMatchObject({ status: 409 });
+    await expect(runBatch(batch("b2", { type: "start", sessionId: null, surprised: [] }), h.deps)).rejects.toMatchObject({ status: 409 });
     await expect(runBatch(batch("b3", { type: "end_combat" }), h.deps)).rejects.toMatchObject({ status: 409 });
     await expect(runBatch(batch("b4", { type: "abandon" }), h.deps)).rejects.toMatchObject({ status: 409 });
     expect(h.saves).toBe(0);
@@ -943,7 +1067,7 @@ describe("fight lifecycle", () => {
 
   it("fails if a lifecycle command without a fight is anything but a 404", async () => {
     const h = harness(null);
-    await expect(runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps)).rejects.toMatchObject({ status: 404 });
+    await expect(runBatch(batch("g1", { type: "start", sessionId: null, surprised: [] }), h.deps)).rejects.toMatchObject({ status: 404 });
   });
 
   it("fails if a lifecycle batch sent twice is applied twice", async () => {
@@ -976,8 +1100,12 @@ describe("fight lifecycle", () => {
     const send = (commands: unknown[]) => () => validateRequest({ encounterId: "e", batchId: "b", commands });
     expect(send([{ type: "abandon" }, { type: "next_turn" }])).toThrow(FightCommandError);
     expect(send([{ type: "next_turn" }, { type: "end_combat" }])).toThrow(FightCommandError);
-    expect(send([{ type: "go_live", sessionId: null }, { type: "go_live", sessionId: null }])).toThrow(FightCommandError);
-    expect(send([{ type: "go_live" }])).toThrow(FightCommandError);
+    const start = { type: "start", sessionId: null, surprised: [] };
+    expect(send([start, start])).toThrow(FightCommandError);
+    expect(send([start])).not.toThrow();
+    expect(send([{ type: "start", surprised: [] }])).toThrow(FightCommandError);
+    expect(send([{ type: "start", sessionId: null }])).toThrow(FightCommandError);
+    expect(send([{ type: "start", sessionId: null, surprised: ["everyone"] }])).toThrow(FightCommandError);
     expect(send([{ type: "open", playedMemberId: "" }])).toThrow(FightCommandError);
     expect(send([{ type: "open", playedMemberId: 7 }])).toThrow(FightCommandError);
     expect(send([{ type: "open", playedMemberId: "x".repeat(101) }])).toThrow(FightCommandError);
@@ -1154,6 +1282,15 @@ describe("resolving commands", () => {
     const resolved = result.effects.find((e) => e.type === "resolved");
     expect(resolved).toMatchObject({ resolved: { kind: "attack", attackerId: "wolf", targetId: "victim", natural: 9, total: 13, hit: true, damageTotal: 7 } });
     expect(h.dieCalls).toBe(2);
+  });
+
+  // #1437: the attacker has no bestiary row; its block is on the combatant. d20 9 + 4 = 13 meets AC 13, 2d8+3 with 5 and 6 is 14.
+  it("fails if a made-up creature's attack is refused or rolled from anything but its own block", async () => {
+    const field = arena();
+    field.combatants_live[0] = combatant("wolf", { hp: 45, max_hp: 45, initiative: 12, position: { x: 1, y: 1 }, stat_block: madeUpStatBlock({ name: "Thug", ...typicalForCr("2") }) });
+    const h = harness(field, { sources: SOURCES, dieFaces: [9, 5, 6] });
+    await runBatch(batch("b1", attack({ action: "Attack" })), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(26);
   });
 
   // The paralyzed target is attacked with advantage and a hit within 5 feet is a critical (PHB 2014 appendix A "Paralyzed"):
@@ -1600,6 +1737,45 @@ describe("take_turn", () => {
     expect(h.posted.map((p) => p.result.total)).toEqual([13, 7]);
     expect(result.state.active_combatant_index).toBe(before.active_combatant_index);
     expect(result.state.current_round).toBe(before.current_round);
+  });
+
+  // Bug caught: a hidden roll still posted to the campaign log the players read (the chip would only be a label).
+  it("fails if hideRolls still posts the turn's rolls, or drops the effects, or hiding changes what the turn did", async () => {
+    const shown = harness(duel(), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const shownResult = await runBatch(batch("b1", takeTurn()), shown.deps);
+    const hidden = harness(duel(), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const hiddenResult = await runBatch(batch("b1", takeTurn({ hideRolls: true })), hidden.deps);
+    expect(shown.posted).toHaveLength(2);
+    expect(hidden.posted).toEqual([]);
+    expect(hiddenResult.effects).toEqual(shownResult.effects);
+    expect(hiddenResult.effects.some((e) => e.type === "resolved")).toBe(true);
+    expect(hpOf(stored(hidden), "victim")).toBe(33);
+  });
+
+  // Bug caught: hideRolls typed loosely ("false" is truthy to a careless check), so a string hid or showed rolls by accident.
+  it("fails if a non-boolean hideRolls is accepted on take_turn or answer_reaction", () => {
+    const send = (command: unknown) => () => validateRequest({ encounterId: "e", batchId: "b", commands: [command] });
+    for (const bad of ["true", 1, null]) {
+      expect(send({ type: "take_turn", instanceId: "wolf", hideRolls: bad }), `take_turn ${String(bad)}`).toThrow(FightCommandError);
+      expect(send({ type: "answer_reaction", answer: "pass", offerId: "o1", hideRolls: bad }), `answer_reaction ${String(bad)}`).toThrow(FightCommandError);
+    }
+    expect(send({ type: "take_turn", instanceId: "wolf", hideRolls: false })).not.toThrow();
+    expect(send({ type: "answer_reaction", answer: "pass", offerId: "o1", hideRolls: true })).not.toThrow();
+  });
+
+  // The wolf walks (0,0) to (3,-1) and bites. Bug caught: the walk not reaching the screen (the token jumps instead of sliding), a path sent for a turn
+  // that did not move, or the path saved into the fight, where every later read of the row would carry it.
+  it("fails if a moving turn omits its path (start included), a standing turn reports one, or the path is saved with the fight", async () => {
+    const h = harness(duel(), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const result = await runBatch(batch("b1", takeTurn()), h.deps);
+    const taken = result.effects[0] as { type: "turn_taken"; turn: { path?: Array<{ x: number; y: number }> } };
+    expect(taken.turn.path?.[0]).toEqual({ x: 0, y: 0 });
+    expect(taken.turn.path?.at(-1)).toEqual({ x: 3, y: -1 });
+    expect(JSON.stringify(stored(h))).not.toContain("\"path\"");
+    // Standing next to the ox already: it bites without walking.
+    const near = harness(duel({ wolf: { position: { x: 3, y: 0 } } }), { sources: SOURCES, map: mapOf(), dieFaces: [9, 5] });
+    const standing = await runBatch(batch("b1", takeTurn()), near.deps);
+    expect((standing.effects[0] as unknown as { turn: Record<string, unknown> }).turn).not.toHaveProperty("path");
   });
 
   // App convention (`src/rules/fight/sides.ts`): the encounter's factions say who fights whom. Bug caught: the server
@@ -2873,6 +3049,9 @@ describe("a batch that must be refused before anything is saved", () => {
       ["remove_condition with no name", { type: "remove_condition", instanceId: "a" }],
       ["set_action_used with a string", { type: "set_action_used", instanceId: "a", used: "true" }],
       ["remove_combatant with no instanceId", { type: "remove_combatant" }],
+      ["set_death_saves with a string tally", { type: "set_death_saves", instanceId: "a", successes: "2", failures: 0 }],
+      ["set_death_saves with no failures", { type: "set_death_saves", instanceId: "a", successes: 1 }],
+      ["set_death_saves with a negative tally", { type: "set_death_saves", instanceId: "a", successes: -1, failures: 0 }],
       ["set_boss_mechanics with a string flag", { type: "set_boss_mechanics", lairEnabled: "yes", lairOwnerInstanceId: null }],
       ["prime_legendary_actions with a string cap", { type: "prime_legendary_actions", caps: { a: "3" } }],
     ];
@@ -2885,6 +3064,7 @@ describe("a batch that must be refused before anything is saved", () => {
     const fine: Record<string, unknown>[] = [
       { type: "adjust_hp", instanceId: "a", delta: -4, critical: true },
       { type: "set_hp", instanceId: "a", value: 0 },
+      { type: "set_death_saves", instanceId: "a", successes: 2, failures: 1 },
       { type: "set_initiative", instanceId: "a", value: null },
       { type: "set_initiative", instanceId: "a", value: 17 },
       { type: "record_move", instanceId: "a", feet: 15 },
@@ -2973,25 +3153,6 @@ describe("the fight's own memory across writers and retries", () => {
     expect(hpOf(stored(h), "victim")).toBe(26);
     // The second read asks only for what is new.
     expect(asked[1]).toEqual(["m-new"]);
-  });
-
-  // Bug: going live again restarted the window the note-judgment cap counts from.
-  it("fails if going live again moves the start time of the fight", async () => {
-    const h = harness(row({ started_at: "2026-11-15T19:00:00.000Z" }));
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), h.deps);
-    expect(h.saved[0].started_at).toBe("2026-11-15T19:00:00.000Z");
-    const fresh = harness(row());
-    await runBatch(batch("g1", { type: "go_live", sessionId: null }), fresh.deps);
-    expect(fresh.saved[0].started_at).toBe("2026-11-15T20:00:00.000Z");
-  });
-
-  // Bug: a session id of another campaign (or none at all) was stored on the fight.
-  it("fails if go_live stores a session that is not this campaign's", async () => {
-    const h = harness(row(), { sessions: ["sess-1"] });
-    await expect(runBatch(batch("g1", { type: "go_live", sessionId: "sess-of-another-campaign" }), h.deps)).rejects.toMatchObject({ status: 400 });
-    expect(h.saves).toBe(0);
-    await runBatch(batch("g2", { type: "go_live", sessionId: "sess-1" }), h.deps);
-    expect(h.saved[0].session_id).toBe("sess-1");
   });
 
   // Bug: End combat saved the fight and then its write to the character failed; the retry with the same batch id was
@@ -5864,6 +6025,25 @@ describe("a Reaction: Counterspell", () => {
 
 // ── hiding and finding (#1021 row 13) ────────────────────────────────────────────
 
+// #1439: a watching character's passive Perception left out what an active Perception roll adds. PHB 2014 ch. 7 "Passive Perception": 10 plus
+// everything added to the check. Nessa has Wisdom 10 and no proficiency, so 10 before the rule or the fight's event.
+describe("passivePerceptionOf", () => {
+  const plus = (value: number) => ({ kind: "d20_bonus" as const, test: { roll: "check" as const, skills: ["perception" as const] }, add: [{ kind: "flat" as const, value }] });
+  const keen = { rule_id: "r1", label: "Keen", value: null, effects: [plus(5)], source: "rule" as const, reason: null, once_for: null };
+  const players: PlayerSheets = { ...NESSA_IN_PLATE, members: NESSA_IN_PLATE.members.map((m) => ({ ...m, rule_effects: [keen] as unknown as typeof m.rule_effects })) };
+
+  it("adds a custom rule's and a fight event's bonus to a character's passive Perception", () => {
+    const watched: RunCombatant["fight_effects"] = [{ id: "ev", label: "On watch", shown: true, effects: [plus(2)] }];
+    expect(passivePerceptionOf(pc("nessa"), { players, sources: SOURCES })).toBe(15);
+    expect(passivePerceptionOf(pc("nessa", { fight_effects: watched }), { players, sources: SOURCES })).toBe(17);
+  });
+
+  // PHB 2014 "Passive Checks" and "Poisoned": disadvantage on ability checks takes 5 off the watcher's score.
+  it("takes 5 off a poisoned watcher's", () => {
+    expect(passivePerceptionOf(pc("nessa", { conditions: [{ name: "Poisoned" }] }), { players, sources: SOURCES })).toBe(10);
+  });
+});
+
 describe("take_turn: hide, search, and what a hidden creature cannot be aimed at", () => {
   /** A wolf of Intelligence 12 (a tactical creature is offered Hide) with Stealth +4 and Perception +5 listed. */
   const wise = (over: Record<string, unknown> = {}): StatBlockSources => ({ monsters: [monster("m-wolf", { int: 12, skills: { stealth: "+4", perception: "+5" }, ...over }), monster("m-ox")], npcs: [], companions: [] });
@@ -6045,6 +6225,21 @@ describe("the person's own Reaction: Shield and Counterspell pause the turn", ()
     expect(totals(h)).toEqual([12]);
   });
 
+  // Bug caught: answer_reaction ignoring hideRolls (the replay of a paused turn posted its rolls anyway), or the paused take_turn's saved command keeping hideRolls.
+  it("fails if an answer with hideRolls posts the replay's rolls, drops its effects, or the saved pause keeps hideRolls", async () => {
+    const h = at({ dieFaces: [8] });
+    await runBatch(batch("t1", wolfBites({ hideRolls: true })), h.deps);
+    expect(pendingOf(h)?.command).not.toHaveProperty("hideRolls");
+    const result = await runBatch(batch("a1", { ...answer("cast", "t1"), hideRolls: true } as never), h.deps);
+    expect(result.applied).toBe(true);
+    expect(result.effects.find((e) => e.type === "resolved")).toBeDefined();
+    expect(h.posted).toEqual([]);
+    const shown = at({ dieFaces: [8] });
+    await runBatch(batch("t1", wolfBites()), shown.deps);
+    await runBatch(batch("a1", answer("cast", "t1")), shown.deps);
+    expect(totals(shown)).toEqual([12]);
+  });
+
   // "pass": the hit lands as it was rolled, with the damage dice an unpaused run throws: d20 8, then 1d6+2 with a 4 is 6 (20 -> 14), the Reaction and slot untouched.
   // The reference is the same turn with a Shield-less Tam: its posted totals [12, 6] must be the replay's. Bug caught: a pass that casts anyway, or a replay whose dice differ from the first run's.
   it("fails if answering pass changes the hit or the damage an unpaused turn would have dealt", async () => {
@@ -6164,7 +6359,7 @@ describe("the person's own Reaction: Shield and Counterspell pause the turn", ()
       const h = await waiting();
       await expect(runBatch(batch("x1", { type: "adjust_hp", instanceId: "wolf", delta: -1 }), h.deps)).rejects.toMatchObject({ status: 409, message: "The fight is waiting for tam's reaction." });
       await expect(runBatch(batch("x2", takeTurn({ instanceId: "tam", playedMemberId: "pm-tam" })), h.deps)).rejects.toMatchObject({ status: 409 });
-      await expect(runBatch(batch("x3", { type: "go_live", sessionId: null }), h.deps)).rejects.toMatchObject({ status: 409 });
+      await expect(runBatch(batch("x3", { type: "start", sessionId: null, surprised: [] }), h.deps)).rejects.toMatchObject({ status: 409 });
       expect(hpOf(stored(h), "wolf")).toBe(11);
     });
 
@@ -6850,5 +7045,257 @@ describe("settle_rule_event", () => {
     await expect(runBatch(batch("b", settle("gas:0")), h.deps)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/not a rule's/) });
     await expect(runBatch(batch("c", settle("rule:massive:nobody:0")), h.deps)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/No waiting event/) });
     expect(stored(h).pending_events.map((p) => p.id)).toEqual(["gas:0"]);
+  });
+});
+
+// ── a DM's ruling for a character's next roll, on the server's own d20s (#1437 t11) ──────────────────────────
+describe("a DM's ruling for a player's next roll", () => {
+  const HELD: AppliedCondition = { name: "Restrained", source: { id: "mage", spell: "Black Tentacles" }, breakFree: { abilities: ["str", "dex"], dc: 14 } };
+  const STRONG: StatBlockSources = { monsters: [monster("m-wolf", { str: 16, dex: 10 }), monster("m-ox")], npcs: [], companions: [] };
+  const free = () => ({ type: "break_free", instanceId: "nessa", name: "Restrained" }) as CommandRequest["commands"][number];
+  const ADVANTAGE = { kind: "d20_mode", mode: "advantage", test: { roll: "any" } };
+  const ruling = (id = "e1", memberId = "pm-nessa") => ({ rule_id: id, label: "DM's ruling", value: null, effects: [ADVANTAGE], source: "dm" as const, reason: "High ground", once_for: memberId });
+  const LINE = "Advantage: DM's ruling (High ground)";
+  /** Nessa's sheet with the rulings on her. */
+  const sheetsWith = (rulings: unknown[]): PlayerSheets => ({ ...NESSA_IN_PLATE, members: NESSA_IN_PLATE.members.map((m) => ({ ...m, rule_effects: rulings as typeof m.rule_effects })) });
+  const held = () => row({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, conditions: [HELD], concentration: { spellId: null, spellName: "Bless", castAtLevel: 1, startedRound: 1, appliedEffectIds: [] } })] });
+  /** A second d20 for the same character in the same attempt: her concentration save, after the check to break free. */
+  const keep = () => ({ type: "resolve_concentration", instanceId: "nessa", damage: 24 }) as CommandRequest["commands"][number];
+  const downed = () => row({ combatants_live: [
+    pc("nessa", { faction_id: "p", hp: 0, max_hp: 20, initiative: 12, position: { x: 1, y: 1 }, death_saves: { successes: 0, failures: 0 }, conditions: [{ name: "Unconscious" }] }),
+    combatant("victim", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 2, y: 1 } }),
+  ] });
+
+  // Bug caught: the ruling counted by every d20 the PC rolls in the attempt: the second check would ask for two faces and the
+  // scripted dice run out, or roll with advantage again.
+  it("counts the ruling on the first d20 of an attempt only, and spends it once after the save", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5, 4] });
+    await runBatch(batch("b", free(), keep()), h.deps);
+    expect(h.posted).toHaveLength(2);
+    expect(h.posted[0].result.breakdown).toHaveLength(2);
+    expect(h.posted[1].result.breakdown).toHaveLength(1);
+    expect(h.posted[1].result.reasons).toBeUndefined();
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
+  });
+
+  // PHB 2024 "Counterspell": the caster makes a Constitution save. Tam (an ally the AI plays) casts Fireball, a hostile mage counters, and
+  // the DM gave Tam advantage on her next roll: the save is thrown with two dice (1 and 1, both fail), names the ruling, and spends it.
+  // Bug caught: the save built by hand with the decided mode but no claim, so the ruling counted here, was never spent, and counted again.
+  it("spends a ruling the 2024 Counterspell save counts, and names it on the card", async () => {
+    const mage = { id: "m-mage", name: "Mage", stat_block: mageBlock() } as unknown as Monster;
+    const fight = row({
+      combatants_live: [
+        pc("tam", { faction_id: "p", hp: 20, max_hp: 20, initiative: 12, position: { x: 1, y: 1 } }),
+        combatant("victim", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 6, y: 1 } }),
+        combatant("warden", { monster_id: "m-mage", faction_id: "m", hp: 40, max_hp: 40, initiative: 3, position: { x: 5, y: 2 } }),
+      ],
+    });
+    const base = wizardTamSheets();
+    const players: PlayerSheets = { ...base, members: base.members.map((m) => ({ ...m, rule_effects: [ruling("e9", "pm-tam")] as unknown as typeof m.rule_effects })) };
+    const h = harness(fight, {
+      sources: { ...SOURCES, monsters: [...SOURCES.monsters, mage] }, players, map: mapOf(), ruleset: "2024",
+      spells: [fireBolt({ ruleset: "2024" }), fireball({ ruleset: "2024" }), counterspell({ ruleset: "2024" })], dieFaces: [1, 1],
+    });
+    await runBatch(batch("t-ruled", takeTurn({ instanceId: "tam", playedMemberId: "pm-pip", optionId: BALL })), h.deps);
+    const save = h.posted.find((p) => p.result.label?.startsWith("Counterspell: CON save"));
+    expect(save?.result.breakdown).toHaveLength(2);
+    expect(save?.result.reasons).toEqual([LINE]);
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-tam", effectIds: ["e9"] }]);
+  });
+
+  // PHB 2014 "Counterspell": against a spell of a higher level than the slot, the counterer makes an ability check with its spellcasting
+  // ability, DC 10 + the spell's level. Tam (an ally the AI plays, only 3rd-level slots) counters a mage's Charm Monster (4th level), and
+  // the DM gave her advantage on her next roll: the check is thrown with two dice, names the ruling, and spends it.
+  // Bug caught: the check built by hand with no mode at all, so a ruling (or a condition) never reached a counterer's check.
+  it("spends a ruling a 2014 Counterspell check counts, and names it on the card", async () => {
+    const mageVersusTam = row({
+      combatants_live: [
+        combatant("mage", { monster_id: "m-mage", faction_id: "m", hp: 40, max_hp: 40, initiative: 12, position: { x: 1, y: 1 } }),
+        pc("tam", { faction_id: "p", hp: 20, max_hp: 20, initiative: 8, position: { x: 4, y: 1 } }),
+      ],
+    });
+    const grant = (name: string, level: number): AllySpellRow => ({ id: `${name}-row`, party_member_id: "pm-tam", name, level, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-wiz", casting_ability: null, uses_per_day: null, uses_remaining: null });
+    const base = wizardTamSheets({ spells: [grant("Counterspell", 3)] });
+    const players: PlayerSheets = { ...base, members: base.members.map((m) => ({ ...m, rule_effects: [ruling("e8", "pm-tam")] as unknown as typeof m.rule_effects })) };
+    const sources: StatBlockSources = { ...SOURCES, monsters: [...SOURCES.monsters, { id: "m-mage", name: "Mage", stat_block: mageWithCharm() } as unknown as Monster] };
+    const h = harness(mageVersusTam, { sources, players, map: mapOf(), spells: [counterspell(), charmMonster()], dieFaces: [20, 20] });
+    await runBatch(batch("t-c-ruled", takeTurn({ instanceId: "mage", playedMemberId: "pm-pip", optionId: "spell:Charm Monster:4:tam" })), h.deps);
+    const check = h.posted.find((p) => p.result.label?.startsWith("Counterspell: spellcasting check"));
+    expect(check?.result.breakdown).toHaveLength(2);
+    expect(check?.result.reasons).toEqual([LINE]);
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-tam", effectIds: ["e8"] }]);
+  });
+
+  // Bug caught: the claims carried over a version conflict: the retried attempt would find the ruling already counted and roll straight,
+  // or spend it twice.
+  it("counts the ruling again in an attempt retried after a version conflict, and spends it once", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5, 3, 6] });
+    h.rival.run = rivalEdit(h, () => {});
+    await runBatch(batch("b", free()), h.deps);
+    expect(h.saves).toBe(2);
+    expect(h.posted).toHaveLength(1);
+    expect(h.posted[0].result.breakdown).toHaveLength(2);
+    expect(h.posted[0].result.reasons).toEqual([LINE]);
+    expect(h.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
+  });
+
+  // Bug caught: the spend sent before the save (a ruling lost for a roll that was never kept), or sent when the save failed for good.
+  it("spends after the save, and never when the save fails", async () => {
+    const ok = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5] });
+    await runBatch(batch("b", free()), ok.deps);
+    expect(ok.log.indexOf("next_roll")).toBeGreaterThan(ok.log.indexOf("save"));
+    const lost = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5, 2, 5, 2, 5, 2, 5, 2, 5] });
+    lost.rival.run = rivalEdit(lost, () => {});
+    lost.rival.always = true;
+    await expect(runBatch(batch("b", free()), lost.deps)).rejects.toMatchObject({ status: 409 });
+    expect(lost.nextRollSpends).toEqual([]);
+  });
+
+  // Bug caught: a failed spend failing the batch (the fight is saved; the failure is reported, the ruling only counts again).
+  it("reports a failed spend without failing the saved fight", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5] });
+    h.failNextRollSpend = true;
+    const result = await runBatch(batch("b", free()), h.deps);
+    expect(result.applied).toBe(true);
+    expect(result.effectFailures).toEqual([expect.stringMatching(/next_roll: sheet is down/)]);
+  });
+
+  // Bug caught: a death save thrown with no effects at all, so neither the ruling nor a condition applies to it.
+  it("rolls a downed character's death save with the ruling, and with a condition", async () => {
+    const ruled = harness(downed(), { sources: SOURCES, players: sheetsWith([ruling()]), map: mapOf(), dieFaces: [3, 15] });
+    const result = await runBatch(batch("b", takeTurn({ instanceId: "nessa" })), ruled.deps);
+    expect(result.effects[0]).toMatchObject({ turn: { deathSave: { d20: 15, status: "dying" } } });
+    expect(combatantOf(stored(ruled), "nessa").death_saves).toEqual({ successes: 1, failures: 0 });
+    expect(ruled.posted[0].result.reasons).toEqual([LINE]);
+    expect(ruled.nextRollSpends).toEqual([{ memberId: "pm-nessa", effectIds: ["e1"] }]);
+    // A condition that gives disadvantage on saves (Exhaustion 3) reaches it the same way: two faces, the lower kept.
+    const poisoned = row({ combatants_live: [
+      pc("nessa", { faction_id: "p", hp: 0, max_hp: 20, initiative: 12, position: { x: 1, y: 1 }, death_saves: { successes: 0, failures: 0 }, conditions: [{ name: "Unconscious" }, { name: "Exhaustion", level: 3 }] }),
+      combatant("victim", { monster_id: "m-ox", faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 2, y: 1 } }),
+    ] });
+    const sick = harness(poisoned, { sources: SOURCES, players: sheetsWith([]), map: mapOf(), dieFaces: [15, 4] });
+    await runBatch(batch("b", takeTurn({ instanceId: "nessa" })), sick.deps);
+    expect(sick.posted[0].result.breakdown).toHaveLength(2);
+  });
+
+  // Bug caught: a claim for a member whose sheet this fight did not read being spent. The RPC does no campaign scoping of its own, so
+  // the function must never hand it an id the fight's own sheets (read scoped to the campaign) do not hold.
+  it("spends only for members whose sheets the fight read", async () => {
+    const h = harness(held(), { sources: STRONG, players: sheetsWith([ruling()]), dieFaces: [2, 5] });
+    const read = h.deps.loadPlayerSheets;
+    h.deps.loadPlayerSheets = async (ids) => {
+      const sheets = await read(ids);
+      // Another member's ruling claims a member the sheets do not hold.
+      return { ...sheets, members: sheets.members.map((m) => ({ ...m, rule_effects: [...m.rule_effects, ruling("e9", "pm-stranger")] as typeof m.rule_effects })) };
+    };
+    await runBatch(batch("b", free()), h.deps);
+    expect(h.nextRollSpends.map((s) => s.memberId)).toEqual(["pm-nessa"]);
+  });
+});
+
+// ── a test run leaves no trace (#1437) ───────────────────────────────────────────────
+// The maintainer's decision: "Just me, a test run" is a rehearsal. Its own row moves; no sheet, companion, explored party, XP,
+// chat line or inventory does. A test run is `started_at` set and `session_id` null (`rules/fight/testRun.ts`).
+describe("a test run leaves no trace", () => {
+  const REHEARSAL = { started_at: "2026-11-15T19:00:00.000Z", session_id: null };
+  /** The AI table's fight: no session either, but begun by `start_combat`, so it has no start time. It writes. */
+  const AI_TABLE = { started_at: null, session_id: null };
+  const SHARED = { started_at: "2026-11-15T19:00:00.000Z", session_id: "sess-1" };
+  type Identity = typeof REHEARSAL | typeof AI_TABLE | typeof SHARED;
+
+  /** Everything the harness saw written outside the fight's own row. */
+  const traces = (h: Harness): string[] =>
+    Object.entries({
+      sheets: h.persisted, companions: h.companions, explore: h.explore.written, xp: h.xpAwards, chat: h.broadcasts, rolls: h.posted,
+      drops: h.drops, gear: h.gearWrites, spends: [...h.spendsApplied], rulings: h.nextRollSpends,
+    }).flatMap(([name, seen]) => (seen.length > 0 ? [name] : []));
+
+  const RULING = { rule_id: "e1", label: "DM's ruling", value: null, effects: [{ kind: "d20_mode", mode: "advantage", test: { roll: "any" } }], source: "dm" as const, reason: "High ground", once_for: "pm-nessa" };
+  const ended = (identity: Identity, over: Partial<FightRow> = {}) =>
+    row({
+      ...identity,
+      combatants_live: [
+        pc("nessa", { faction_id: "players", position: { x: 3, y: 4 } }),
+        combatant("wolf", { type: "player", companion_id: "comp-1", hp: 5, max_hp: 11 }),
+        combatant("g1", { faction_id: "enemy", monster_id: "m-goblin", hp: 0 }),
+      ],
+      ...over,
+    });
+  const endHarness = (identity: Identity, over: Partial<FightRow> = {}) => {
+    const h = harness(ended(identity, over), { xpLevelling: true, sources: { monsters: [GOBLIN], npcs: [], companions: [] } });
+    h.sites = ["site-1"];
+    return h;
+  };
+
+  const scenarios: Array<{ name: string; written: string[]; send: CommandRequest["commands"][number]; make: (identity: Identity) => Harness }> = [
+    {
+      name: "a hit on a character",
+      written: ["sheets"],
+      send: { type: "adjust_hp", instanceId: "nessa", delta: -5 },
+      make: (identity) => harness(row({ ...identity, combatants_live: [pc("nessa", { hp: 20, max_hp: 20 })] })),
+    },
+    {
+      name: "an event's chat message",
+      written: ["chat"],
+      send: { type: "fire_event", eventId: "r1" },
+      make: (identity) => harness(row(identity), { events: [broadcastEvent("r1", { type: "round_start", round: 9 }, "Steel is drawn.")] }),
+    },
+    {
+      name: "an ally's thrown dagger",
+      written: ["rolls", "drops", "gear"],
+      send: tamTurn({ optionId: THROW }),
+      make: (identity) => harness({ ...archerFight(), ...identity }, { sources: SOURCES, players: tamSheets({ gear: [daggers(2)], items: [DAGGER] }), map: mapOf(), dieFaces: [15, 4] }),
+    },
+    {
+      name: "an ally's spell",
+      written: ["rolls", "spends"],
+      send: tamTurn({ optionId: BALL }),
+      make: (identity) => harness({ ...archerFight(), ...identity }, { sources: SOURCES, players: wizardTamSheets(), map: mapOf(), spells: [fireBolt(), fireball()], dieFaces: [2, 1, 1, 1, 1, 1, 1, 1, 1] }),
+    },
+    {
+      name: "a roll that takes a DM's next-roll ruling",
+      written: ["rolls", "rulings"],
+      send: { type: "break_free", instanceId: "nessa", name: "Restrained" },
+      make: (identity) =>
+        harness(row({ ...identity, combatants_live: [pc("nessa", { hp: 20, max_hp: 20, conditions: [{ name: "Restrained", source: { id: "mage", spell: "Black Tentacles" }, breakFree: { abilities: ["str", "dex"], dc: 14 } }] })] }), {
+          players: { ...NESSA_IN_PLATE, members: NESSA_IN_PLATE.members.map((m) => ({ ...m, rule_effects: [RULING] as unknown as typeof m.rule_effects })) },
+          dieFaces: [2, 5],
+        }),
+    },
+    { name: "End combat", written: ["sheets", "companions", "explore", "xp"], send: { type: "end_combat", siteId: "site-1" }, make: (identity) => endHarness(identity) },
+    { name: "a retried End combat", written: ["sheets", "companions", "explore", "xp"], send: { type: "end_combat", siteId: "site-1" }, make: (identity) => endHarness(identity, { ended_at: "2026-11-15T19:30:00.000Z", applied_command_ids: ["t1"] }) },
+    { name: "Abandon", written: ["sheets"], send: { type: "abandon" }, make: (identity) => endHarness(identity) },
+    { name: "a retried Abandon", written: ["sheets"], send: { type: "abandon" }, make: (identity) => endHarness(identity, { ended_at: "2026-11-15T19:30:00.000Z", applied_command_ids: ["t1"] }) },
+    {
+      name: "a sheet write an earlier answer still owes",
+      written: ["spends"],
+      send: { type: "sync_party" },
+      make: (identity) =>
+        harness(row({ ...identity, owed_writes: { batchId: "old", spends: [{ memberId: "pm-tam", slots: [{ level: 3, pool: "spellcasting", count: 1 }], resources: [], innate: [] }] } }), { players: wizardTamSheets() }),
+    },
+  ];
+
+  it.each(scenarios)("$name writes nothing outside a test run's own row", async ({ make, send }) => {
+    const h = make(REHEARSAL);
+    const result = await runBatch(batch("t1", send), h.deps);
+    expect(result.effectFailures).toEqual([]);
+    expect(traces(h)).toEqual([]);
+  });
+
+  // The other side of the gate: the same batch on a fight that is no test run lands everywhere it should. Bug caught: "no
+  // session" alone taken for a test run, which would stop the AI table's fights writing the player's own sheet.
+  it.each(scenarios)("$name still writes for the AI table's fight and for a shared one", async ({ make, send, written }) => {
+    for (const identity of [AI_TABLE, SHARED]) {
+      const h = make(identity);
+      await runBatch(batch("t1", send), h.deps);
+      expect(traces(h)).toEqual(written);
+    }
+  });
+
+  // The fight itself is played as usual: the damage is saved on its row.
+  it("saves the fight itself in a test run", async () => {
+    const h = harness(row({ ...REHEARSAL, combatants_live: [pc("nessa", { hp: 20, max_hp: 20 })] }));
+    await runBatch(batch("t1", { type: "adjust_hp", instanceId: "nessa", delta: -5 }), h.deps);
+    expect(hpOf(stored(h), "nessa")).toBe(15);
   });
 });

@@ -1,244 +1,45 @@
 <template>
   <div class="runner-root">
     <RunnerUnsavedNotice :unsent="store.unsentBatches" :failures="store.sendFailures" />
-    <RunnerPhoneHeader
-      v-if="isMobile"
+    <!-- Before round 1 there is nothing to run: the runner only asks how to start (#1437). -->
+    <RunnerNotStarted
+      v-if="!store.started && store.encounterId === mountedFor"
       :encounter-id="encounterId"
-      :is-live="isLive"
-      :going-live="goingLive"
-      :can-go-live="!!campaign.activeCampaignId"
-      :can-open-battle-map="canOpenBattleMap"
-      :turn-timer-seconds="turnTimerSeconds"
-      :turn-reset-key="turnResetKey"
-      :can-generate="campaign.isAiEnabled"
-      @tools="toolsOpen = true"
-      @go-live="handleGoLive"
-      @table-screen="openTableScreen"
-      @generate="openGenerator"
-      @roll-initiative="handleRollInitiative"
-      @abandon="handleAbandon"
-      @end-combat="handleEndCombat"
+      :encounter-name="store.encounterName"
+      :ready="readyToStart"
+      :send="sendStart"
     />
 
-    <!-- Tablet and up, with a battle map: one Play screen, initiative + map + sheet (#1125). -->
+    <!-- A fight that is over has left the store: nothing is drawn while the page leaves. One screen for every
+         started fight, with or without a map and at every width (#1437): the layout decides what the width allows. -->
     <PlayLayout
-      v-else-if="canOpenBattleMap"
+      v-else-if="store.started"
       class="flex-1"
       v-model:selected-id="selectedId"
       v-model:selected-trap-id="selectedTrapId"
       v-model:tools-open="toolsOpen"
+      :pinned="pinned"
+      :shown-id="shownId"
+      :status="status"
+      :return-to="returnTo"
+      :has-map="canOpenBattleMap"
+      :battle-map-reason="battleMapDisabledReason"
+      :location-id="encounter?.location_id ?? null"
       :encounter-id="encounterId"
-      :is-live="isLive"
-      :going-live="goingLive"
-      :can-go-live="!!campaign.activeCampaignId"
+      :heroes="heroes"
+      :test-run="testRun"
       :can-generate="campaign.isAiEnabled"
       :turn-timer-seconds="turnTimerSeconds"
       :turn-reset-key="turnResetKey"
       :party-members="partyMembers ?? []"
-      @roll-initiative="handleRollInitiative"
-      @start-combat="handleStartCombat"
-      @go-live="handleGoLive"
+      @toggle-pin="togglePin"
+      @back-to-turn="showTurn"
       @table-screen="openTableScreen"
       @generate="openGenerator"
       @abandon="handleAbandon"
       @end-fight="handleEndCombat"
+      @reroll-initiative="handleRerollInitiative"
     />
-
-    <!-- No battle map: the classic runner, a top bar over the list and a sheet. -->
-    <div v-else class="runner-topbar">
-      <RouterLink :to="`/encounters/${encounterId}`" class="back-link">
-        ← Back to Builder
-      </RouterLink>
-
-      <div class="round-controls">
-        <AppButton
-          variant="outline"
-          size="sm"
-          :icon="IconChevronLeft"
-          aria-label="Previous turn"
-          :disabled="store.round === 0 || store.busy"
-          @click="store.prevTurn()"
-        />
-        <span class="round-label">{{ store.round === 0 ? 'Pre-Combat' : 'Round ' + store.round }}</span>
-        <TurnTimer
-          v-if="turnTimerSeconds !== null && store.round > 0"
-          :seconds="turnTimerSeconds"
-          :reset-key="turnResetKey"
-        />
-        <AppButton
-          variant="primary"
-          size="sm"
-          label="Next Turn"
-          :icon-right="IconChevronRight"
-          :disabled="store.round === 0"
-          :loading="store.busy"
-          @click="store.nextTurn()"
-        />
-        <AppCheckbox
-          v-model="autopilot"
-          label="Autopilot"
-          title="Play every creature's turn for me and pass it on. Stops at a player's turn."
-          data-testid="runner-autopilot"
-        />
-      </div>
-
-      <div class="top-right">
-        <span class="encounter-name">{{ store.encounterName }}</span>
-        <ManualHelpLink page="encounter-runner" />
-        <AppButton
-          v-if="!store.started"
-          variant="primary"
-          size="sm"
-          :icon="IconDiceRoll"
-          label="Roll Initiative"
-          tooltip="Roll initiative for everyone who hasn't rolled yet"
-          :disabled="store.rollingInitiative"
-          @click="handleRollInitiative"
-        />
-        <AppButton
-          v-if="store.round === 0"
-          variant="live"
-          size="sm"
-          :icon="IconEncounter"
-          label="Start Combat"
-          :disabled="store.rollingInitiative"
-          @click="handleStartCombat"
-        />
-        <!-- While live this button stops it, so its name says so: "● Live"
-             alone named the state and hid the action. `go-live-btn` and
-             `live-active` carry no style: scripts/promo waits on them. -->
-        <AppButton
-          v-if="campaign.activeCampaignId"
-          class="go-live-btn"
-          :class="{ 'live-active': isLive }"
-          :variant="isLive ? 'tinted' : 'outline'"
-          tone="success"
-          size="sm"
-          :icon="IconLive"
-          :label="goingLive ? 'Starting…' : isLive ? '● Live' : 'Go Live'"
-          :aria-label="isLive ? 'Live. Stop sharing with players' : undefined"
-          :tooltip="isLive ? 'Live. Click to stop sharing with players' : appUi.sessionRunning ? 'Go Live' : 'Go Live (also starts the session)'"
-          :disabled="goingLive"
-          @click="handleGoLive"
-        />
-        <!-- Why there is no map to fight on: the Play screen needs a calibrated battle map. -->
-        <AppButton
-          variant="outline"
-          size="sm"
-          :icon="IconMap"
-          label="Battle Map"
-          :tooltip="battleMapDisabledReason"
-          disabled
-        />
-        <RunnerGenerateMenu v-if="campaign.isAiEnabled" @generate="openGenerator" />
-        <AppButton
-          variant="outline"
-          size="sm"
-          :icon="IconDungeon"
-          label="Abandon"
-          tooltip="Abandon: end run without syncing HP or discovering monsters"
-          @click="handleAbandon"
-        />
-        <AppButton
-          variant="tinted"
-          tone="danger"
-          emphasis="outline"
-          size="sm"
-          :icon="IconFlag"
-          label="End Combat"
-          @click="handleEndCombat"
-        />
-      </div>
-    </div>
-
-    <!-- Rolls the turn hooks left to the DM, and conditions that just ended -->
-    <RunnerDueConditions v-if="isMobile || !canOpenBattleMap" />
-    <!-- Events that came up and wait for the DM to apply or skip them -->
-    <RunnerPendingEvents v-if="isMobile || !canOpenBattleMap" />
-
-    <!-- Phone: one column, the list owns the screen. Surprise, events, traps,
-         spawn and the DM note live in the tools sheet; the stat block is a
-         full-screen layer; the turn bar sits above the bottom nav. -->
-    <template v-if="isMobile">
-      <div v-if="canOpenBattleMap" class="shrink-0 border-b border-border bg-card px-3 py-1.5">
-        <SegmentedControl v-model="phoneTab" :options="PHONE_TABS" variant="outline" size="sm" block />
-      </div>
-      <PlayPhoneMap v-if="canOpenBattleMap && phoneTab === 'map'" :encounter-id="encounterId" />
-      <div v-else class="min-h-0 flex-1 overflow-y-auto">
-        <div class="px-3 pt-2 empty:hidden"><RunnerBossMechanics /></div>
-        <RunnerCombatantList :selected-id="selectedId" @select="selectedId = $event" />
-      </div>
-      <RunnerTurnBar
-        @roll-initiative="handleRollInitiative"
-        @start-combat="handleStartCombat"
-        @prev="store.prevTurn()"
-        @next="store.nextTurn()"
-        @open-active="openActiveCombatant"
-      />
-      <RunnerToolsSheet
-        v-model:open="toolsOpen"
-        :encounter-id="encounterId"
-        v-model:selected-trap-id="selectedTrapId"
-        @update:selected-trap-id="(id) => { if (id) selectedId = null; }"
-      />
-      <Teleport to="body">
-        <div
-          v-if="selectedId !== null || selectedTrapId !== null"
-          class="fixed inset-0 z-50 flex flex-col bg-card pt-safe pb-safe"
-        >
-          <RunnerEntityDetail
-            class="min-h-0 flex-1"
-            :selected-id="selectedId"
-            :selected-trap-id="selectedTrapId"
-            :monsters="store.availableMonsters"
-            :party-members="partyMembers ?? []"
-            @close="selectedId = null; selectedTrapId = null"
-          />
-        </div>
-      </Teleport>
-    </template>
-
-    <!-- Body: list + optional detail panel -->
-    <div v-else-if="!canOpenBattleMap" class="runner-body-wrap">
-      <!-- Initiative list -->
-      <div class="runner-body">
-        <!-- Surprise strip, then lair + legendary actions -->
-        <RunnerSurprisePanel />
-        <RunnerBossMechanics />
-        <!-- Events, hazards in play and traps: a strip, and only when the fight has any -->
-        <div class="px-3 py-1.5 empty:hidden">
-          <RunnerDmTools
-            v-model:selected-trap-id="selectedTrapId"
-            @update:selected-trap-id="(id) => { if (id) selectedId = null; }"
-          />
-        </div>
-        <RunnerCombatantList
-          :selected-id="selectedId"
-          @select="selectedId = $event"
-        />
-        <!-- Spawn panel at the bottom of the main list -->
-        <RunnerSpawnPanel />
-        <!-- The DM's note on this encounter, at the foot of the list so it scrolls
-             with the run rather than competing with the stat block panel. -->
-        <div class="p-3">
-          <DmNoteBox type="encounter" :id="encounterId" :label="store.encounterName" />
-        </div>
-      </div>
-
-      <!-- Stat block detail panel with draggable left border -->
-      <template v-if="selectedId !== null || selectedTrapId !== null">
-        <ResizeHandle @mousedown="startMouse" @touchstart="startTouch" />
-        <div class="panel-shell" :style="{ width: detailWidth + 'px' }">
-          <RunnerEntityDetail
-            :selected-id="selectedId"
-            :selected-trap-id="selectedTrapId"
-            :monsters="store.availableMonsters"
-            :party-members="partyMembers ?? []"
-            @close="selectedId = null; selectedTrapId = null"
-          />
-        </div>
-      </template>
-    </div>
 
     <ComplicationGeneratorDialog v-if="campaign.isAiEnabled" v-model="generatorOpen" :mode="generatorMode" :steer-seed="generatorSeed" />
   </div>
@@ -246,34 +47,33 @@
 
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
+import { useHotkeys } from "@/composables/useHotkeys";
 import { useEncounterSite } from "@/composables/locations/useEncounterSite";
 import { afterFightRoute } from "@/lib/locations/explore";
-import { takesPartInCombat } from "@/lib/encounters/companionCombat";
-import { wholePartyAudience } from "@/lib/reveal";
 const { confirm } = useConfirm();
 import { ref, computed, watch, onUnmounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { IconChevronLeft, IconChevronRight, IconDiceRoll, IconDungeon, IconEncounter, IconFlag, IconLive, IconMap } from '@/lib/icons';
-import AppButton from '@/components/common/controls/AppButton.vue';
-import ManualHelpLink from '@/components/common/ManualHelpLink.vue';
+import { useMadeUpDraftStore } from "@/stores/ui/madeUpDraft";
+import { useRunnerPanelFollow } from "@/composables/encounters/useRunnerPanelFollow";
+import { rerollInitiativeConfirm } from "@/lib/encounters/rerollInitiativeConfirm";
+import { failureLine } from "@/lib/encounters/fightWire";
 import { useEncounter } from "@/composables/encounters/useEncounters";
 import { useCombatExploration } from "@/composables/encounters/useCombatExploration";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useActiveParty } from "@/composables/party/useActiveParty";
-import { useCompanions } from "@/composables/encounters/useCompanions";
 import { useUpdateNpc } from "@/composables/npcs/useNpcs";
 import { buildNpcSyncUpdate } from "@/lib/encounters/npcEncounterSync";
 import { useEncounterLive } from "@/composables/encounters/useEncounterLive";
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { useFightCommands } from "@/composables/encounters/useFightCommands";
-import { RUNNER_STAND_INS, RUNNER_TAKE_TURN, autopilotDownTakesTurn, autopilotStopsAt, createRunnerTakeTurn, standInIdsOf } from "@/components/encounters/runnerResolve";
+import type { FightLifecycleCommand } from "@/lib/encounters/fightWire";
+import { RUNNER_STAND_INS, RUNNER_TAKE_TURN, autopilotDownTakesTurn, autopilotStopsAt, createRunnerTakeTurn } from "@/components/encounters/runnerResolve";
+import { standInIdsOf } from "@/lib/encounters/standIns";
 import { useCreatureTurns } from "@/composables/encounters/useCreatureTurns";
+import { provideTurnPlayback } from "@/composables/encounters/useTurnPlayback";
 import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
-import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
-import { ensureCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
-import { useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { initiativePromptArgs } from "@/composables/encounters/initiativePrompt";
 import { useCombatantExtras } from "@/composables/encounters/useCombatantExtras";
@@ -283,30 +83,12 @@ import { tableRulesOf } from "@/systems/dnd5e/optionalRules/tableRules";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
 import { requestAudioTheme, releaseAudioTheme } from "@/lib/audio/audioTriggers";
 import { useEvergreenWildShape } from "@/composables/encounters/useEvergreenWildShape";
-import RunnerCombatantList from "./RunnerCombatantList.vue";
 import RunnerUnsavedNotice from "./RunnerUnsavedNotice.vue";
-import RunnerDueConditions from "./RunnerDueConditions.vue";
-import RunnerPendingEvents from "./RunnerPendingEvents.vue";
-import RunnerEntityDetail from "./RunnerEntityDetail.vue";
-import RunnerDmTools from "./RunnerDmTools.vue";
-import RunnerGenerateMenu from "./RunnerGenerateMenu.vue";
 import ComplicationGeneratorDialog from "./ComplicationGeneratorDialog.vue";
 import { useAskPrefill } from "@/ai/ask/screens/useAskPrefill";
 import type { ComplicationMode } from "@/ai/useComplicationGeneration";
-import RunnerBossMechanics from "./RunnerBossMechanics.vue";
-import RunnerSurprisePanel from "./RunnerSurprisePanel.vue";
-import RunnerPhoneHeader from "./RunnerPhoneHeader.vue";
 import PlayLayout from "./play/PlayLayout.vue";
-import PlayPhoneMap from "./play/PlayPhoneMap.vue";
-import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import ResizeHandle from "@/components/common/layout/ResizeHandle.vue";
-import { useDetailResize } from "@/composables/encounters/useDetailResize";
-import RunnerTurnBar from "./RunnerTurnBar.vue";
-import RunnerToolsSheet from "./RunnerToolsSheet.vue";
-import { useIsMobile } from "@/composables/useBreakpoint";
-import DmNoteBox from "@/components/notes/DmNoteBox.vue";
-import RunnerSpawnPanel from "./RunnerSpawnPanel.vue";
-import TurnTimer from "./TurnTimer.vue";
+import RunnerNotStarted from "./RunnerNotStarted.vue";
 
 const store = useEncounterRunStore();
 const router = useRouter();
@@ -317,14 +99,20 @@ const mountedFor = route.params.id as string;
 const encounterId = computed(() => mountedFor);
 const fightSite = useEncounterSite(encounterId);
 const campaign = useCampaignStore();
-const appUi = useAppUiStore();
 const toast = useToast();
-const { isLive, liveStateLoaded } = useEncounterLive(encounterId.value);
-const goingLive = ref(false);
+const { liveState, liveStateLoaded } = useEncounterLive(encounterId.value);
+// The loaded flag and the row are shared by every screen, so right after switching fights they can still describe
+// the last one, so a start waits for this.
+const liveRowRead = computed(
+  () => liveStateLoaded.value && (liveState.value === null || liveState.value.encounter_id === mountedFor),
+);
+// A rehearsal: started without a session, so the players are not shown it and it leaves no trace.
+const run = useTestRun();
+const testRun = computed(() => run.active());
 
 // Every change to the fight goes to the server as a command (`store.dispatch`, queued behind what the screen
 // shows at once); this keeps them moving and brings the server's answers back. It also sends the lifecycle
-// commands below: going live, going private, ending and abandoning. A fight the server will not take
+// commands below: starting, ending and abandoning. A fight the server will not take
 // commands for any more (ended on another device, gone) leaves the runner.
 const fight = useFightCommands(encounterId, {
   onLost: () => {
@@ -333,8 +121,16 @@ const fight = useFightCommands(encounterId, {
   },
 });
 
-// Every panel that lists a creature's actions offers "Run this turn for me" through this (Runner, Play, phone).
-const runnerTakeTurn = createRunnerTakeTurn(fight.takeTurn, (error) => toast.fromError(error, "Couldn't run that turn."));
+// Every panel that lists a creature's actions offers "Run this turn for me" through this (Runner, Play, phone). A
+// failure shows on that creature's panel with no retry: asking again is a new request, which could play the turn twice.
+// What the server played is shown at a pace the table can follow (the slide, then the dice, then the damage): the map and
+// the card read this playback, and the turn waits for it before the autopilot passes on.
+const playback = provideTurnPlayback();
+const runnerTakeTurn = createRunnerTakeTurn(
+  fight.takeTurn,
+  (error) => failureLine("Couldn't run that turn.", error),
+  (run, before) => playback.play(run, before),
+);
 provide(RUNNER_TAKE_TURN, runnerTakeTurn);
 
 // Autopilot (#1203, carried into #1021 row 5a): a standing switch that has the server play every creature's turn
@@ -361,11 +157,19 @@ useCreatureTurns({
     return result === undefined || result.provokedPlayer.length === 0;
   },
   next: () => store.nextTurn(),
+  // The playback has already taken its time; this is only the beat before the turn passes.
+  pauseMs: 1200,
+});
+// Passing the turn by hand (or any way but the autopilot's own, whose playback has finished) shows everything at once,
+// and so does turning the autopilot off mid-play.
+watch(
+  () => `${store.round}:${store.activeCombatant?.instance_id}`,
+  () => playback.skip(),
+);
+watch(autopilot, (on) => {
+  if (!on) playback.skip();
 });
 
-// The runner resolves combatants' stored monster_id (detail panel, auto-discover
-// on go-live) rather than letting the DM pick, so scoping must stay off here.
-const { data: companions } = useCompanions();
 const { data: encounter } = useEncounter(encounterId);
 // Shared with the Play map (via useEncounterRoom internally): the two must never disagree
 // about which map an encounter opens on, which cells are its focus room, or when it is legal.
@@ -377,32 +181,43 @@ function openTableScreen() {
   window.open(`/locations/${mapPlaceId.value}/table`, "_blank", "noopener,noreferrer");
 }
 const { mutateAsync: updateNpc } = useUpdateNpc();
-const { mutateAsync: autoDiscover } = useAutoDiscoverMonsters();
 
-const selectedId = ref<string | null>(null);
+// What the card shows (#1437 t4): whoever's turn it is, unless the DM picks or pins someone. The same at every width.
+const activeId = () => store.activeCombatant?.instance_id ?? null;
+const { selectedId, shownId, pinned, status, togglePin, backToTurn } = useRunnerPanelFollow({
+  activeId,
+  presentIds: () => store.combatants.map((c) => c.instance_id),
+  follow: () => true,
+});
 const selectedTrapId = ref<string | null>(null);
-
-// Phone shell (below md): its own header, turn bar and tools sheet.
-const isMobile = useIsMobile();
-const toolsOpen = ref(false);
-// Phone with a battle map: the list, or the same map as the Play screen.
-type PhoneTab = "list" | "map";
-const phoneTab = ref<PhoneTab>("list");
-const PHONE_TABS: { value: PhoneTab; label: string }[] = [
-  { value: "list", label: "List" },
-  { value: "map", label: "Map" },
-];
-
-/** The turn bar's centre: open the active combatant's stat block and actions. */
-function openActiveCombatant() {
-  const active = store.activeCombatant;
-  if (!active) return;
+// A trap on show is a passing pick too: the next turn takes the card back.
+watch(activeId, () => {
   selectedTrapId.value = null;
-  selectedId.value = active.instance_id;
+});
+const returnTo = computed(() => {
+  if (status.value !== "picked" && status.value !== "pinned") return null;
+  return shownId.value === activeId() ? null : (store.activeCombatant?.name ?? null);
+});
+
+function showTurn() {
+  selectedTrapId.value = null;
+  backToTurn();
 }
 
-// The AI complication / reinforcement generator, opened from the top bar's menu
-// or the phone's overflow menu. Hidden, not disabled, when the campaign's AI is off.
+function closeDetail() {
+  if (selectedTrapId.value !== null) selectedTrapId.value = null;
+  else selectedId.value = null;
+}
+// Escape puts a picked combatant or trap away; it is live only while one is picked. It comes after the deck, the Tools
+// sheet and the map's tool (each binds its own Escape while it is open), so one press closes one thing.
+useHotkeys(
+  [{ combo: "escape", description: "Close the combatant on show", hidden: true, dismiss: true, handler: closeDetail }],
+  { layer: "overlay", enabled: () => selectedId.value !== null || selectedTrapId.value !== null },
+);
+const toolsOpen = ref(false);
+
+// The AI complication / reinforcement generator, opened from the header's More
+// menu. Hidden, not disabled, when the campaign's AI is off.
 const generatorOpen = ref(false);
 const generatorMode = ref<ComplicationMode>("complication");
 
@@ -418,7 +233,25 @@ useAskPrefill("complication", (text, inputs) => {
   openGenerator(inputs.mode === "reinforcements" ? "reinforcements" : "complication");
 });
 
-const { detailWidth, startMouse, startTouch } = useDetailResize(320);
+// The spawn panel's "Ask the Familiar for a match" (#1437): the Reinforcements card, with the name and CR filled in.
+const madeUp = useMadeUpDraftStore();
+watch(
+  () => madeUp.request,
+  (request) => {
+    if (!request) return;
+    generatorSeed.value = { text: `${request.name}, CR ${request.cr}` };
+    openGenerator("reinforcements");
+  },
+);
+
+/** The fight's heroes, for the headers' "who is here". */
+const heroes = computed(() =>
+  store.combatants.flatMap((c) =>
+    c.type === "player" && c.party_member_id
+      ? [{ partyMemberId: c.party_member_id, name: c.name, portraitUrl: c.portrait_url ?? null, portraitFocalPoint: c.portrait_focal_point ?? null }]
+      : [],
+  ),
+);
 
 // ── Initiative rolling ───────────────────────────────────────────────────────
 // The store owns the "who still needs a value" logic; the actual d20 goes
@@ -472,15 +305,10 @@ const { turnTimerSeconds, turnResetKey } = useTurnTimerConfig(
   computed(() => store.activeCombatant?.instance_id),
 );
 
-function handleRollInitiative() {
-  void store.rollAllInitiatives();
-}
-
 // ── Themed audio ─────────────────────────────────────────────────────────────
 //
-// Fired on Start Combat rather than Go Live: Go Live is about the player
-// portal, and most tables running this are in one room. The music should come
-// up when the fight starts, whether or not anyone is watching remotely.
+// Fired on Start fight, test run or not: the music should come up when the
+// fight starts, whether or not anyone is watching remotely.
 //
 // This asks; it does not command. If nothing is tagged with the encounter's
 // theme the soundboard leaves the room exactly as it found it.
@@ -504,72 +332,36 @@ function releaseEncounterAudio() {
   releaseAudioTheme(audioSourceId.value);
 }
 
-/**
- * Start Combat in the lobby. Players roll their own initiative on their phones,
- * so some may not have yet: ask once, then fill in everyone still blank (monsters
- * too) and go. `startCombat` never overwrites a roll that exists. Cancelling is
- * "wait", and the lobby stays open for them.
- */
-async function handleStartCombat() {
-  if (store.rollingInitiative) return;
-  const waiting = store.unrolledPlayers;
-  if (waiting.length > 0) {
-    const names = waiting.map((c) => c.name).join(", ");
-    const who = waiting.length === 1 ? "1 player hasn't" : `${waiting.length} players haven't`;
-    const go = await confirm(
-      `${who} rolled: ${names}. Roll for them and start now, or cancel to wait for them.`,
-      { title: "Not everyone has rolled", confirmLabel: "Roll for them", danger: false },
-    );
-    if (!go) return;
-    // The answer can come after the fight was ended or another one opened: start only the fight that was asked about.
-    if (store.encounterId !== mountedFor) return;
-  }
-  await store.startCombat();
-  requestEncounterAudio();
+const readyToStart = computed(() => liveRowRead.value && partyMembers.value !== undefined);
+
+/** The `start` command, and the music once the fight has begun. */
+async function sendStart(command: Extract<FightLifecycleCommand, { type: "start" }>) {
+  await fight.lifecycle(command);
+  if (store.encounterId === mountedFor) requestEncounterAudio();
 }
 
-async function handleGoLive() {
-  if (isLive.value) {
-    // Stops showing the fight to the players; the fight itself goes on.
-    try {
-      await fight.lifecycle({ type: "go_private" });
-    } catch (error) {
-      toast.error(toast.fromError(error, "Couldn't stop sharing with players."));
-    }
-    return;
-  }
-  const campaignId = campaign.activeCampaignId;
-  if (!campaignId) return;
-  goingLive.value = true;
-  try {
-    // Combat runs *inside* a session, so going live starts one if the DM has not (unnumbered; the DM can
-    // number it from the log). `session_id` is that `campaign_sessions` row, which is what makes "what did we
-    // play on Thursday" answerable from one column. See #758. The server stops the campaign's other live
-    // fight and, in the lobby, blanks last session's rolls so the only initiative a fight ever takes was made for it.
-    const session = await ensureCampaignSession(campaignId);
-    await fight.lifecycle({ type: "go_live", sessionId: session.id });
-    // Going live starts the session when there isn't one, because a DM hitting
-    // Run is at the table. Said out loud rather than done quietly: the session
-    // is what makes NPC reveals announce themselves to players, and that is not
-    // a thing to switch on behind someone's back. See #758.
-    if (session.started) toast.info("Session started. Reveals now announce to your players.");
+// A fight already under way is not started again, so an intent that reaches one is only dropped.
+if (store.started && route.query.start !== undefined) {
+  const rest = { ...route.query };
+  delete rest.start;
+  delete rest.test;
+  delete rest.surprised;
+  void router.replace({ query: rest });
+}
 
-    // Auto-discover only revealed monsters when going live — hidden/unseen
-    // combatants haven't been seen by players yet.
-    const monsterIds = new Set(
-      store.combatants
-        .filter((c) => c.type === "monster" && c.monster_id && c.reveal_state === "revealed")
-        .map((c) => c.monster_id!),
-    );
-    if (monsterIds.size > 0) {
-      const monstersToDiscover = store.availableMonsters.filter((m) => monsterIds.has(m.id));
-      await autoDiscover({ monsters: monstersToDiscover, audience: wholePartyAudience() });
-    }
-  } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't go live."));
-  } finally {
-    goingLive.value = false;
-  }
+// A toast outlives this screen, so its Try again does nothing once the runner is gone.
+let unmounted = false;
+
+/** A failed lifecycle command: what did not happen, why, and the same thing again. */
+function reportWithRetry(what: string, error: unknown, again: () => void) {
+  toast.error(failureLine(what, error), undefined, {
+    action: {
+      label: "Try again",
+      run: () => {
+        if (!unmounted) again();
+      },
+    },
+  });
 }
 
 // The party's sheets reach the fight through the server (`sync_party`, see useFightCommands), and the
@@ -589,6 +381,8 @@ watch(
     .filter((c) => c.type === "monster" && c.npc_id)
     .map((c) => ({ npcId: c.npc_id!, seen: c.reveal_state === "revealed", died: c.hp <= 0 })),
   (rows) => {
+    // A test run kills and reveals nobody.
+    if (run.active()) return;
     const partyMemberIds = (partyMembers.value ?? []).map((m) => m.id);
     for (const row of rows) {
       if (!row.seen && !row.died) continue;
@@ -603,38 +397,8 @@ watch(
   },
 );
 
-// ── Companion bench sync (lobby only) ────────────────────────────────────────
-// A companion's `combat_ready` flag can flip while the lobby (round 0) is open
-// — the DM benches one from CompanionCard, or the owning player toggles theirs.
-// The `companions` query is kept fresh by useCampaignLiveSync (mounted in the
-// layout, "companions" is in its SYNC_TABLES list), so this watch reconciles
-// the roster against it: benched → drop the combatant, un-benched → add it
-// back. Runs `immediate` so a stale `combatants_live` row (bench toggled while
-// no one had the runner open) is reconciled the moment it mounts. Once combat
-// starts (round > 0) the roster is locked — companions already in the fight
-// stay in it regardless of a bench toggle.
-watch(
-  companions,
-  (comps) => {
-    if (!comps || store.round !== 0) return;
-    const enc = encounter.value;
-    if (!enc) return;
-    for (const compId of enc.companion_ids ?? []) {
-      const comp = comps.find((c) => c.id === compId);
-      if (!comp || !takesPartInCombat(comp)) continue;
-      const instanceId = `c-${comp.id}`;
-      const exists = store.combatants.some((c) => c.instance_id === instanceId);
-      if (comp.combat_ready === false) {
-        if (exists) store.removeCombatant(instanceId);
-      } else if (!exists) {
-        store.addCompanionCombatant(comp, enc.party_member_factions?.[comp.id] ?? "players");
-      }
-    }
-  },
-  { deep: true, immediate: true },
-);
-
 onUnmounted(() => {
+  unmounted = true;
   store.setInitiativeRoller(null);
   // Leaving the runner mid-fight still gives the slot back. Without this the
   // battle music would follow the DM around the app with nothing left on screen
@@ -642,29 +406,24 @@ onUnmounted(() => {
   releaseEncounterAudio();
 });
 
-// The Explore screen's "Start it" arrives with ?live=1 (#1133 decision 7): go live once the live row has been read,
-// (declared after the party sync it uses, since an immediate watch runs at once) through the same handler as the button (which also ensures a session), then drop the query so a reload does not retry.
-let liveIntentHandled = false;
-watch(
-  [() => route.query.live, liveStateLoaded],
-  async ([intent, loaded]) => {
-    if (intent !== "1" || !loaded || liveIntentHandled) return;
-    liveIntentHandled = true;
-    if (!isLive.value) await handleGoLive();
-    const rest = { ...route.query };
-    delete rest.live;
-    await router.replace({ query: rest });
-  },
-  { immediate: true },
-);
+/** The server rolls for everyone (`reshuffle_initiative`): no dice prompts, and a typed number is replaced like any other. */
+async function handleRerollInitiative() {
+  const ask = rerollInitiativeConfirm();
+  const sure = await confirm(ask.message, ask.options);
+  if (sure) store.reshuffleInitiative();
+}
 
 async function handleAbandon() {
   if (!await confirm("Abandon this run? Party HP and conditions will NOT be updated.")) return;
+  await abandonRun();
+}
+
+async function abandonRun() {
   try {
     // Hit points and conditions stay as they were; the server clears the rolls, which belonged to this fight.
     await fight.lifecycle({ type: "abandon" });
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't abandon the fight."));
+    reportWithRetry("Couldn't abandon the fight.", error, () => void abandonRun());
     return;
   }
   releaseEncounterAudio();
@@ -673,13 +432,20 @@ async function handleAbandon() {
 }
 
 async function handleEndCombat() {
-  if (!await confirm("End combat? Party HP, conditions, and curses will be updated.")) return;
+  const ask = run.active()
+    ? "End this test run? Nothing from it is saved to the party."
+    : "End combat? Party HP, conditions, and curses will be updated.";
+  if (!await confirm(ask)) return;
+  await endFight();
+}
+
+async function endFight() {
   try {
     // The server writes what the fight leaves on each character, companion and the party's standing, from the
     // sheets as the players last changed them and the tokens as they stand (#1133 decision 7).
     await fight.lifecycle({ type: "end_combat", siteId: fightSite.value?.id ?? null });
   } catch (error) {
-    toast.error(toast.fromError(error, "Couldn't end the fight."));
+    reportWithRetry("Couldn't end the fight.", error, () => void endFight());
     return;
   }
   // Hands the music slot back to whatever was playing before the fight, or
@@ -696,48 +462,5 @@ async function handleEndCombat() {
 
 .runner-root {
   @apply flex flex-col h-full min-h-0;
-}
-
-.runner-topbar {
-  @apply flex items-center gap-4 px-4 py-3 border-b border-border bg-card shrink-0 flex-wrap;
-}
-
-.back-link {
-  @apply text-label-lg text-muted-foreground hover:text-foreground transition-colors;
-}
-
-.round-controls {
-  @apply flex items-center gap-1 ml-auto;
-}
-
-.round-label {
-  @apply text-heading-sm font-bold text-foreground px-2;
-}
-
-.top-right {
-  @apply flex items-center gap-2;
-}
-
-.encounter-name {
-  @apply text-heading-sm font-bold text-foreground hidden sm:block;
-}
-
-.runner-body-wrap {
-  @apply flex flex-1 min-h-0 overflow-hidden;
-}
-
-/* The combatant rows lay themselves out by the list's own width, which the
-   stat block panel beside it takes from (RunnerCombatantRow). */
-.runner-body {
-  @apply flex-1 overflow-y-auto min-w-0;
-  container: runner-list / inline-size;
-}
-
-.panel-shell {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 0;
 }
 </style>

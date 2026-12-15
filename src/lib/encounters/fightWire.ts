@@ -4,9 +4,11 @@
  * (`fightSync` and `useFightCommands` own those); one request in, one answer or one error out.
  */
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import type { FightEffect } from "@/rules/fight/fightState";
 import type { ReactionAnswer } from "@/rules/fight/reactionOffer";
+import type { SurpriseSide } from "@/rules/fight/surprise";
 import type { EncounterState, PendingEvent, RunCombatant } from "@/types/encounter.types";
 import type { ConfirmedFight, ObservedRow } from "./fightSync";
 
@@ -14,15 +16,17 @@ import type { ConfirmedFight, ObservedRow } from "./fightSync";
 export type FightLifecycleCommand =
   /** The server builds the roster (#1021 row 16); `playedMemberId` names the AI table's played character. */
   | { type: "open"; playedMemberId?: string }
-  | { type: "go_live"; sessionId: string | null }
-  | { type: "go_private" }
+  /** Begins combat in one save. `sessionId` (the open session) shares it with the players; null is a test run. */
+  | { type: "start"; sessionId: string | null; surprised: SurpriseSide[] }
+  /** Makes a paused fight the live one: the server stops the campaign's other running fights, then shares this one in `sessionId` (the open session). */
+  | { type: "make_live"; sessionId: string }
   | { type: "end_combat"; siteId?: string | null }
   | { type: "abandon" }
-  /** Asks the server to play a creature's turn (#1203). Never ends the turn; the creature need not be the active one. */
-  | { type: "take_turn"; instanceId: string; optionId?: string; playedMemberId?: string }
+  /** Asks the server to play a creature's turn (#1203). Never ends the turn; the creature need not be the active one. `hideRolls`: post no roll rows to the log (delivery only, never stored); the effects still come back. */
+  | { type: "take_turn"; instanceId: string; optionId?: string; playedMemberId?: string; hideRolls?: boolean }
   | { type: "provoke"; moverId: string; path: Array<{ x: number; y: number }> }
   /** The person's answer to a `reaction_offered` (`offerId` is that effect's); sent alone, it replays the paused turn with the answer (#1021). */
-  | { type: "answer_reaction"; answer: ReactionAnswer; offerId: string }
+  | { type: "answer_reaction"; answer: ReactionAnswer; offerId: string; hideRolls?: boolean }
   /** The AI table's answer to a `rule:` card (Massive Damage, Morale, Lingering Injuries): the server rolls its saves and applies or skips it (#1393). A resolving command, sent alone here. */
   | { type: "settle_rule_event"; id: string };
 
@@ -64,15 +68,33 @@ export class FightRequestError extends Error {
   }
 }
 
-/** The JSON body of a refusal, which is `{ error }`; supabase-js leaves it unread on `error.context`. */
-async function refusalMessage(context: Response, fallback: string): Promise<string> {
+/** The JSON body of a refusal, which is `{ error }`; supabase-js leaves it unread on `error.context`. Null when the reply holds no such words. */
+async function refusalMessage(context: Response): Promise<string | null> {
   try {
     const body: unknown = await context.json();
     if (body !== null && typeof body === "object" && "error" in body && typeof body.error === "string") return body.error;
   } catch {
-    // A reply that is not JSON (the runtime's own 5xx): the status says enough.
+    // A reply that is not JSON (the runtime's own refusals and 5xx): the status says enough.
   }
-  return fallback;
+  return null;
+}
+
+/**
+ * What the DM reads when a request fails. `status` is null when no answer came; `serverWords` is the
+ * function's own `{ error }`, which is kept below 500 (`isRetryable` reads it). Never supabase-js's
+ * own message, which speaks of Edge Functions and status codes.
+ */
+export function fightFailureWords(status: number | null, serverWords: string | null): string {
+  if (status === null) return "The server could not be reached. Check your connection.";
+  if (status === 401) return "You are signed out. Sign in again.";
+  if (status >= 500) return "The server had a problem. Try again in a moment.";
+  return serverWords || `The server refused this (code ${status}).`;
+}
+
+/** One line for a failed fight action: what did not happen, then why. */
+export function failureLine(what: string, error: unknown): string {
+  const reason = error instanceof FightRequestError ? error.message : toast.fromError(error, "Try again in a moment.");
+  return `${what} ${reason}`;
 }
 
 /**
@@ -83,8 +105,9 @@ export async function postFightBatch(encounterId: string, batchId: string, comma
   const { data, error } = await supabase.functions.invoke("encounter-command", { body: { encounterId, batchId, commands } });
   if (error) {
     const context: unknown = (error as { context?: unknown }).context;
-    if (context instanceof Response) throw new FightRequestError(await refusalMessage(context, error.message), context.status);
-    throw new FightRequestError(error.message, null);
+    const status = context instanceof Response ? context.status : null;
+    const serverWords = context instanceof Response ? await refusalMessage(context) : null;
+    throw new FightRequestError(fightFailureWords(status, serverWords), status);
   }
   return data as FightAnswer;
 }
@@ -143,7 +166,7 @@ export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
 const CLOSING: ReadonlySet<string> = new Set(["end_combat", "abandon"]);
 
 /**
- * Sends one command that goes alone (open, go_live, go_private, end_combat, abandon, take_turn, sync_party) with its own
+ * Sends one command that goes alone (open, start, end_combat, abandon, take_turn, sync_party) with its own
  * batch id, made once and kept across the tries so a reply lost after the server applied it is answered, not
  * applied again. Gives up after `attempts` tries and throws the last error.
  */

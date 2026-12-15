@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-2">
     <label class="flex items-center gap-1.5">
-      <span class="text-label-lg font-semibold text-muted-foreground">Session</span>
+      <span class="text-label-lg font-semibold text-muted-foreground">Written during</span>
       <div class="w-72 max-w-full">
         <EntityCombobox
           v-model="selected"
@@ -50,7 +50,6 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import PastSessionFields, { isPastSessionComplete, pastSessionInput, type PastSessionDraft } from "@/components/sessions/PastSessionFields.vue";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
-import { useNotes } from "@/composables/notes/useNotes";
 import { useCampaignSessions, useCreatePastSession } from "@/composables/sessions/useCampaignSessions";
 import { sessionPickerOptions, type SessionPickerOption } from "@/lib/notes/noteSessions";
 import { nextSessionNumber } from "@/lib/sessions/sessionPrefill";
@@ -58,20 +57,14 @@ import { nextSessionNumber } from "@/lib/sessions/sessionPrefill";
 /** Not a session id: the list's last row, which opens the inline form instead of selecting. */
 const NEW_SESSION = "__new_session__";
 
-const { ownNoteId = null } = defineProps<{
-  /** The note being edited, so its own session does not read as already written up. */
-  ownNoteId?: string | null;
-}>();
-
 /** The chosen session's id, or null for none. */
 const sessionId = defineModel<string | null>({ required: true });
 
 const { data: log } = useCampaignSessions();
-const { data: notes } = useNotes();
 const { mutateAsync: createSession, isPending: creating } = useCreatePastSession();
 
 const pickerOptions = computed<SessionPickerOption[]>(() =>
-  sessionPickerOptions(log.value ?? [], notes.value ?? [], ownNoteId),
+  sessionPickerOptions(log.value ?? []),
 );
 
 const options = computed(() => [
@@ -79,16 +72,10 @@ const options = computed(() => [
   { id: NEW_SESSION, name: "A session that is not in the log yet" },
 ]);
 
-const STATE_COPY: Record<SessionPickerOption["state"], string> = {
-  "no-note": "no notes yet",
-  "has-note": "has a note",
-  running: "running",
-};
-
 function detailOf(id: string): string {
   const option = pickerOptions.value.find((o) => o.id === id);
   if (!option) return "";
-  return [option.day, STATE_COPY[option.state]].filter((p) => p !== "").join(" · ");
+  return [option.day, option.running ? "running" : ""].filter((p) => p !== "").join(" · ");
 }
 
 const adding = ref(false);

@@ -54,7 +54,7 @@ vi.mock("@/composables/quests/useCreateQuestFromHook", () => ({
   useCreateQuestFromHook: () => ({ createFromHook: mocks.createFromHook }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));
-const requireCredits = vi.fn(() => true);
+const requireCredits = vi.fn(async () => true);
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({
   useCampaignProviders: () => ({ textMultiplier: ref(1), textCredits: (base: number) => Math.ceil(base) }),
@@ -109,7 +109,7 @@ describe("QuestDesignerPanel", () => {
     designerState.error.value = "";
     isAiEnabled.value = true;
     canCreateQuest.value = true;
-    requireCredits.mockReset().mockReturnValue(true);
+    requireCredits.mockReset().mockResolvedValue(true);
   });
 
   // Bug caught: Ask Grimoire opened the Designer with an empty box, so the DM had to describe the quest again.
@@ -241,7 +241,7 @@ describe("QuestDesignerPanel — quota gate (quests, checked before spending cre
     designerState.turn.value = 0;
     designerState.questions.value = [];
     designerState.isGenerating.value = false;
-    requireCredits.mockReset().mockReturnValue(true);
+    requireCredits.mockReset().mockResolvedValue(true);
   });
 
   it("keeps Propose a tree visible and enabled-looking at the quest limit", async () => {
@@ -297,7 +297,7 @@ describe("QuestDesignerPanel — credit gate (checked after the quota gate)", ()
   });
 
   it("keeps Propose a tree enabled-looking when short on credits", async () => {
-    requireCredits.mockReturnValue(false);
+    requireCredits.mockResolvedValue(false);
     const wrapper = mountPanel();
     await wrapper.get("textarea").setValue("A dragon cult under the old mill.");
 
@@ -305,7 +305,7 @@ describe("QuestDesignerPanel — credit gate (checked after the quota gate)", ()
   });
 
   it("opens the out-of-credits dialog instead of proposing when short on credits", async () => {
-    requireCredits.mockReturnValue(false);
+    requireCredits.mockResolvedValue(false);
     const wrapper = mountPanel();
     await wrapper.get("textarea").setValue("A dragon cult under the old mill.");
 
@@ -320,7 +320,7 @@ describe("QuestDesignerPanel — credit gate (checked after the quota gate)", ()
     designerState.questions.value = [
       { key: "q1", about: null, question: "Does the guard survive?", why: "It forks the next beat.", options: [{ key: "a", label: "Yes" }] },
     ];
-    requireCredits.mockReturnValue(false);
+    requireCredits.mockResolvedValue(false);
     const wrapper = mountPanel();
 
     await wrapper.get('button[aria-label="Yes"]').trigger("click");
@@ -353,7 +353,7 @@ describe("QuestDesignerPanel — answering, starting over and creating", () => {
     designerState.error.value = "";
     isAiEnabled.value = true;
     canCreateQuest.value = true;
-    requireCredits.mockReset().mockReturnValue(true);
+    requireCredits.mockReset().mockResolvedValue(true);
   });
 
   it("a typed note alone is an answer: sent trimmed, as the note, and the box empties", async () => {
@@ -363,6 +363,7 @@ describe("QuestDesignerPanel — answering, starting over and creating", () => {
     await noteInput(wrapper).setValue("  Make it grim  ");
     expect(sendButton(wrapper).attributes("disabled")).toBeUndefined();
     await sendButton(wrapper).trigger("click");
+    await flushPromises();
     expect(mocks.answer).toHaveBeenCalledWith([{ question_key: "note", question: "Anything else to tell it?", answer: "Make it grim" }]);
     expect((noteInput(wrapper).element as HTMLInputElement).value).toBe("");
     expect(sendButton(wrapper).attributes("disabled")).toBeDefined();

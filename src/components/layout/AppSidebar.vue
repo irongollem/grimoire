@@ -3,9 +3,9 @@
     class="hidden sidenav:flex flex-col w-60 shrink-0 border-r border-border bg-card h-dvh sticky top-0 z-40"
   >
     <!-- z-40: `sticky` makes the aside its own stacking context, so without a
-         z-index the ⌘K results slip, which floats past the sidebar over the
-         page (#1031), was painted under the page's torn cards. Sticky page
-         chrome tops out at z-30; modals and toasts stay above at z-50. -->
+         z-index a popover that floats past the sidebar over the page (#1031)
+         is painted under the page's torn cards. Sticky page chrome tops out at
+         z-30; modals and toasts stay above at z-50. -->
     <!-- Logo -->
     <div class="px-4 py-4 border-b border-border space-y-2.5">
       <!-- Brand row: title left, status indicators right -->
@@ -30,12 +30,10 @@
     <!-- Campaign switcher -->
     <CampaignSwitcher />
 
-    <!-- Global search -->
+    <!-- Look up (#1437) -->
     <div class="flex items-center gap-1.5 px-3 py-2 border-b border-border">
-      <div class="min-w-0 flex-1">
-        <GlobalSearch />
-      </div>
-      <!-- Ask Grimoire (DM only): mod+j opens it the way mod+k opens the search. -->
+      <LookUpButton label-always testid="sidebar-lookup" class="min-w-0 flex-1 justify-start" />
+      <!-- Ask Grimoire (DM only): mod+j opens it the way mod+k opens Look up. -->
       <AskButton v-if="canAsk" />
     </div>
 
@@ -218,20 +216,16 @@ import { useUpdateCampaignMember } from "@/composables/campaign/useCampaignMembe
 import LegalFooterLinks from "@/components/layout/LegalFooterLinks.vue";
 import BrandIcon from "@/components/brand/BrandIcon.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
-import { useTableAccess } from "@/composables/campaign/useTableAccess";
-import { NAV_GROUPS, navItemHiddenByFlag } from "@/lib/nav";
-import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useSubscription } from "@/composables/billing/useSubscription";
-import { useGameSystem } from "@/composables/rules/useGameSystem";
-import { useSimulacrumConfig } from "@/composables/simulacrum/useSimulacrumConfig";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import LookUpButton from "@/components/lookup/LookUpButton.vue";
+import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { cn } from "@/lib/utils";
 import AccountMenuItem from "./AccountMenuItem.vue";
 import NavItem from "./NavItem.vue";
 import CampaignSwitcher from "./CampaignSwitcher.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
-import GlobalSearch from "./GlobalSearch.vue";
 import AskButton from "@/components/ask/AskButton.vue";
 import { useCanAsk } from "@/composables/ask/useCanAsk";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
@@ -241,7 +235,6 @@ import ModeToggle from "./ModeToggle.vue";
 
 const auth = useAuthStore();
 const canAsk = useCanAsk();
-const { open: tableOpen } = useTableAccess();
 const router = useRouter();
 const { canInstall, hasNativePrompt, install } = usePwaInstall();
 const { url: discordUrl, visible: showDiscord } = useDiscordInvite();
@@ -266,18 +259,7 @@ onClickOutside(userMenuRef, (e) => {
   menuOpen.value = false;
 });
 
-const { data: campaignRules } = useOptionalRules();
-const { mode: simulacrumMode } = useSimulacrumConfig();
-const { offers } = useGameSystem();
-const visibleNavGroups = computed(() =>
-  NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) =>
-      (!item.ruleKey || isRuleEffectivelyEnabled(campaignRules.value, item.ruleKey)) &&
-      !navItemHiddenByFlag(item, simulacrumMode.value === "hidden", offers, tableOpen.value),
-    ),
-  })).filter((group) => group.items.length > 0),
-);
+const { groups: visibleNavGroups } = useVisibleNav();
 const { mutateAsync: updateMember } = useUpdateCampaignMember();
 
 const displayName = computed(() => auth.membership?.display_name ?? "");

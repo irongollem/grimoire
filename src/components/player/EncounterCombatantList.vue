@@ -128,14 +128,12 @@ const { lowArt } = useLowArt();
 const {
   visibleCombatants,
   activeInstanceId,
-  isInLobby,
   healthVis,
   partyMap,
 } = defineProps<{
   visibleCombatants: RunCombatant[];
-  /** instance_id of the currently active combatant, or null when in lobby */
+  /** instance_id of the currently active combatant, or null when nobody is acting */
   activeInstanceId: string | null;
-  isInLobby: boolean;
   healthVis: HealthVisibility;
   partyMap: Map<string, PartyMember>;
 }>();
@@ -150,7 +148,6 @@ const nameOf: NameOf = (id) => visibleCombatants.find((c) => c.instance_id === i
 defineEmits<{ "combatant-click": [combatant: RunCombatant] }>();
 
 function isActive(combatant: RunCombatant): boolean {
-  if (isInLobby || !activeInstanceId) return false;
   return combatant.instance_id === activeInstanceId;
 }
 

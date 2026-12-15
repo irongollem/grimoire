@@ -1,3 +1,4 @@
+import { isPlanned } from "@/lib/sessions/sessionSchedule";
 import { sortSessionLog } from "@/lib/sessions/sessionPrefill";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession, PlayerSessionLabel } from "@/types/session.types";
@@ -12,26 +13,19 @@ export function sessionOf<T extends { id: string }>(
 }
 
 /**
- * The session note of the most recent session that is over and has a dated
- * note: "last time", for a new note's start date to follow. Ordered by when the
- * session sits in the log, never by its number, which is only a label.
+ * The recap of the most recent session that is over and has a dated one: "last
+ * time", for a new note's start date to follow. Ordered by when the session sits
+ * in the log, never by its number, which is only a label.
  */
 export function previousSessionNote(notes: readonly Note[], log: readonly CampaignSession[]): Note | null {
-  const bySession = new Map<string, Note>();
-  for (const n of notes) {
-    if (n.session_id === null) continue;
-    if (n.session_start_year === null && n.session_end_year === null) continue;
-    bySession.set(n.session_id, n);
-  }
+  const byId = new Map(notes.map((n) => [n.id, n]));
   for (const s of sortSessionLog(log)) {
     if (s.started_at && !s.ended_at) continue; // still running
-    const note = bySession.get(s.id);
-    if (note) return note;
+    const note = s.recap_note_id === null ? undefined : byId.get(s.recap_note_id);
+    if (note && (note.session_start_year !== null || note.session_end_year !== null)) return note;
   }
   return null;
 }
-
-export type SessionPickerState = "no-note" | "has-note" | "running";
 
 export interface SessionPickerOption {
   id: string;
@@ -39,7 +33,7 @@ export interface SessionPickerOption {
   name: string;
   /** "Sat 27 Sep", or "" when the log row carries no usable date. */
   day: string;
-  state: SessionPickerState;
+  running: boolean;
 }
 
 /** "Session 13 · Bells of Daggerford" — the picker's own separator, unlike `sessionLabel`'s colon. */
@@ -64,57 +58,56 @@ export function formatPickerDay(
   return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 }
 
-/**
- * The picker's list: sessions without a note first (what the DM most likely
- * means to write up), then the rest, each group newest first. `ownNoteId` is
- * the note being edited, so its own session is not reported as taken.
- */
-export function sessionPickerOptions(
-  log: readonly CampaignSession[],
-  notes: readonly Pick<Note, "id" | "session_id">[],
-  ownNoteId: string | null,
-): SessionPickerOption[] {
-  const taken = new Set<string>();
-  for (const n of notes) {
-    if (n.session_id !== null && n.id !== ownNoteId) taken.add(n.session_id);
-  }
-  const options = sortSessionLog(log).map((s): SessionPickerOption => ({
+/** The picker's list: every session, newest first. */
+export function sessionPickerOptions(log: readonly CampaignSession[]): SessionPickerOption[] {
+  return sortSessionLog(log).map((s) => ({
     id: s.id,
     name: pickerName(s),
     day: formatPickerDay(s),
-    state: s.started_at && !s.ended_at ? "running" : taken.has(s.id) ? "has-note" : "no-note",
+    running: !!s.started_at && !s.ended_at,
   }));
-  return [...options.filter((o) => o.state !== "has-note"), ...options.filter((o) => o.state === "has-note")];
 }
 
 /**
- * The notes the DM's Notes list shows. A note linked to a session is that session's chronicle entry and is read on
- * its session's page, not among the DM's own notes.
+ * The player's DM Notes: every shared note that is not a session's recap, one written during a session included
+ * (it carries its session's tag there). `recapIds` is `get_player_recap_note_ids`.
  */
-export function listedNotes<T extends Pick<Note, "session_id">>(notes: readonly T[]): T[] {
-  return notes.filter((n) => n.session_id === null);
+export function listedNotes<T extends Pick<Note, "id">>(notes: readonly T[], recapIds: ReadonlySet<string>): T[] {
+  return notes.filter((n) => !recapIds.has(n.id));
 }
 
 /**
- * The list a note lives in, where saving or deleting it lands: its session's page for a session note (the Notes list
- * leaves those out, see `listedNotes`), else the Notes list.
+ * Where saving or deleting a note lands: a session's recap on that session's page, every other note on the Notes list.
+ * `sessionId` is the note's session as it is being saved; moving a recap off its session ends its being the recap.
  */
-export function noteHomeRoute(sessionId: string | null): string {
-  return sessionId === null ? "/notes" : `/sessions/${sessionId}`;
+export function noteHomeRoute(
+  noteId: string,
+  sessionId: string | null,
+  log: readonly Pick<CampaignSession, "id" | "recap_note_id">[] | undefined,
+): string {
+  const recap = log?.some((s) => s.id === sessionId && s.recap_note_id === noteId) ?? false;
+  return recap ? `/sessions/${sessionId}` : "/notes";
 }
 
 /**
- * The notes a player's Chronicle lists: the shared notes linked to a session, newest session first (the session's own
- * day, else the note's creation). The rest are the player's DM Notes (`listedNotes`).
+ * The notes a player's Chronicle lists: the shared session recaps, newest session first (the session's own day, else
+ * the note's creation). The rest are the player's DM Notes (`listedNotes`).
  */
-export function chronicleNotes<T extends Pick<Note, "session_id" | "created_at">>(
+export function chronicleNotes<T extends Pick<Note, "id" | "session_id" | "created_at">>(
   notes: readonly T[],
-  sessions: readonly Pick<PlayerSessionLabel, "id" | "started_at" | "played_on">[] | undefined,
+  recapIds: ReadonlySet<string>,
+  sessions: readonly Pick<PlayerSessionLabel, "id" | "started_at" | "played_on" | "schedule_status">[] | undefined,
 ): T[] {
   const when = (n: T): number => {
     const s = sessionOf(sessions, n.session_id);
     const day = s?.started_at ?? (s?.played_on ? `${s.played_on}T12:00:00` : n.created_at);
     return Date.parse(day);
   };
-  return notes.filter((n) => n.session_id !== null).sort((a, b) => when(b) - when(a));
+  // The list players read holds planned sessions too (the next one). A plan has no evening to chronicle, so a note
+  // pointing at one waits until the session is held.
+  const isPlan = (n: T): boolean => {
+    const s = sessionOf(sessions, n.session_id);
+    return s !== null && isPlanned(s);
+  };
+  return notes.filter((n) => recapIds.has(n.id) && !isPlan(n)).sort((a, b) => when(b) - when(a));
 }

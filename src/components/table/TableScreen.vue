@@ -47,6 +47,7 @@
           :origin-x="gridOrigin.x"
           :origin-y="gridOrigin.y"
           :combatants="combatants"
+          :walks="walks"
           :hide-hidden="true"
           :silhouette-unseen="true"
           :factions="factions"
@@ -93,6 +94,7 @@ import BattleMapTokenLayer from "@/components/encounters/BattleMapTokenLayer.vue
 import { useCombatantMinis } from "@/composables/encounters/useCombatantMinis";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { useTableChannel } from "@/composables/table/useTableChannel";
+import { walkCells } from "@/lib/table/messages";
 import { cellSizeInDisplay, gridOriginInDisplay } from "@/lib/battlemap/battleMapGeometry";
 import type { FogCellKey } from "@/lib/battlemap/fogMask";
 import type { DarknessZone } from "@/lib/battlemap/illumination";
@@ -199,6 +201,8 @@ watch(
 // ── The table channel: marks only arrive here, this window sends none ───────
 const campaign = useCampaignStore();
 const channel = useTableChannel(() => campaign.activeCampaignId, { identity: () => null });
+// The DM's walk moments: a token that was walked slides along its path here too; with none it jumps straight, as before.
+const walks = computed(() => walkCells(channel.walks.value));
 
 const pinger = ref<string | null>(null);
 let pingerTimer: ReturnType<typeof setTimeout> | null = null;

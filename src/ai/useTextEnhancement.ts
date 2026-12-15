@@ -62,7 +62,7 @@ export function useTextEnhancement() {
     if (request.selectedText.length > AI_PROMPT_LIMIT_LONG) {
       throw new Error(`Select at most ${AI_PROMPT_LIMIT_LONG.toLocaleString()} characters to enhance.`);
     }
-    if (!requireCredits(creditCost.value)) return null;
+    if (!(await requireCredits(creditCost.value))) return null;
 
     const constraints = [line("Context", request.context)];
     if (request.styleHint) constraints.push(line("Writing style", request.styleHint));

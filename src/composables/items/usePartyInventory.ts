@@ -1,3 +1,4 @@
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
@@ -94,10 +95,11 @@ export function useAddInventoryItems() {
 
 export function useUpdateInventoryItem() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   const campaign = useCampaignStore();
   return useMutation({
-    mutationFn: ({ id, update }: { id: string; update: PartyInventoryUpdate }) =>
-      updateItem(id, update),
+    mutationFn: async ({ id, update }: { id: string; update: PartyInventoryUpdate }) =>
+      run.active() ? undefined : updateItem(id, update),
     onMutate: async ({ id, update }) => {
       const qk = [QUERY_KEY, campaign.activeCampaignId];
       await queryClient.cancelQueries({ queryKey: qk });
@@ -116,8 +118,9 @@ export function useUpdateInventoryItem() {
 
 export function useRemoveInventoryItem() {
   const queryClient = useQueryClient();
+  const run = useTestRun();
   return useMutation({
-    mutationFn: removeItem,
+    mutationFn: async (id: string) => (run.active() ? undefined : removeItem(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
   });
 }

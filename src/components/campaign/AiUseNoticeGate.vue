@@ -3,7 +3,7 @@
     v-if="mounted"
     v-model="open"
     :kind="kind"
-    :mode="mode"
+    mode="choose"
     :pro-reoffer="proReoffer"
     @confirm="handleConfirm"
     @cancel="handleCancel"
@@ -12,18 +12,13 @@
 
 <script setup lang="ts">
 /**
- * Three things live here, all keyed off the active campaign's tri-state
- * `ai_enabled` (context/compliance/ai-act.md §4):
+ * The owner's AI choices, asked when a campaign opens, both keyed off its
+ * tri-state `ai_enabled` (context/compliance/ai-act.md §4). The plain AI-use
+ * notice for a campaign that already has AI on used to open here too; it is
+ * asked before the DM's first AI action instead (`useAiUseGate`,
+ * `AiUseFirstActionGate.vue`, #1437 l5), because on page load it landed
+ * straight after the Terms dialog and came back on every reload.
  *
- *  - `ai_enabled === true`, this account is a DM of the campaign, and it
- *    hasn't acknowledged the AI-use notice yet → the plain once-per-account
- *    notice (mode "notice") — for campaigns where AI was already on before
- *    this account ever saw the dialog. A fresh toggle-on goes through
- *    `AiTab.vue`'s own gate instead, which records the acknowledgement
- *    before the toggle takes effect. Players never see this notice
- *    (`shouldShowAiUseNotice`, 9 Sep 2026): it explains what the DM is
- *    about to send to a provider, and what a player is owed is the marker on
- *    the content, which the portal already carries.
  *  - `ai_enabled === null` (never explicitly chosen) and the current user is
  *    the campaign's OWNER (`shouldOfferAiChoice`) → the inviting-but-honest
  *    chooser (mode "choose", kind "ai_use"). Confirm records the `ai_use`
@@ -49,9 +44,7 @@
  *    "no" is final, on every device, forever (the acknowledgement is
  *    user-level, not per-campaign — see `shouldOfferProReoffer`). These two
  *    branches are mutually exclusive by construction (`ai_enabled` can't be
- *    both `null` and `false`), and this branch never fires ahead of the two
- *    above: a null campaign already prompts regardless of plan, and a
- *    true-but-unacknowledged campaign only needs the plain notice.
+ *    both `null` and `false`).
  *
  * Multi-campaign note: the re-ask fires for whichever owned AI-off campaign
  * this account opens first after upgrading. Because `ai_pro_reoffer` is
@@ -70,12 +63,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import { useAiAcknowledgements, type AiAcknowledgementKind } from "@/composables/ai/useAiAcknowledgements";
-import {
-  useAiUseNoticeDismissal,
-  shouldOfferAiChoice,
-  shouldOfferProReoffer,
-  shouldShowAiUseNotice,
-} from "@/composables/ai/useAiUseNoticeDismissal";
+import { shouldOfferAiChoice, shouldOfferProReoffer } from "@/composables/ai/aiNoticeRules";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useTermsGate } from "@/composables/account/useTermsGate";
 import { useChildAccount } from "@/composables/account/useChildAccount";
@@ -92,13 +80,11 @@ const {
   hasAcknowledged,
   acknowledge,
 } = useAiAcknowledgements();
-const { dismissed, dismissForSession } = useAiUseNoticeDismissal();
 const { visible: termsGateVisible, settled: termsSettled } = useTermsGate();
 const { isChild } = useChildAccount();
 const { mutateAsync: updateCampaign } = useUpdateCampaign();
 
 const open = ref(false);
-const mode = ref<"notice" | "choose">("notice");
 const kind = ref<AiAcknowledgementKind>("ai_use");
 const proReoffer = ref(false);
 const mounted = useLazyMount(open);
@@ -111,12 +97,11 @@ watch(
     acknowledgementsLoading.value,
     acknowledgementsError.value,
     acknowledgements.value,
-    auth.isDM,
     termsGateVisible.value,
     termsSettled.value,
     isChild.value,
   ] as const,
-  ([c, userId, pro, loading, loadFailed, , , termsVisible, settled, child]) => {
+  ([c, userId, pro, loading, loadFailed, , termsVisible, settled, child]) => {
     // The Terms gate (#919) is answered first: opening now would take the top
     // of the modal stack and bury it. A child account never uses AI at all,
     // so it is never offered the choice or the notice.
@@ -127,7 +112,7 @@ watch(
     // `hasAcknowledged()` reads an async query. Do not interpret its initial
     // empty value as an explicit "not acknowledged" result, and observe the
     // rows themselves so this watcher reruns when the fetch completes.
-    if (!c || dismissed.value || loading) return;
+    if (!c || loading) return;
     // A backend/network failure is not evidence that the account has never
     // acknowledged the notice. Suppress the gate until the read can succeed;
     // otherwise the failure itself creates an undismissable popup loop.
@@ -137,22 +122,13 @@ watch(
     }
     if (c.ai_enabled === null) {
       if (shouldOfferAiChoice(c, userId)) {
-        mode.value = "choose";
         kind.value = "ai_use";
         proReoffer.value = false;
         open.value = true;
       }
       return;
     }
-    if (shouldShowAiUseNotice(c, auth.isDM, hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION))) {
-      mode.value = "notice";
-      kind.value = "ai_use";
-      proReoffer.value = false;
-      open.value = true;
-      return;
-    }
     if (shouldOfferProReoffer(c, userId, pro, hasAcknowledged("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION))) {
-      mode.value = "choose";
       kind.value = "ai_pro_reoffer";
       proReoffer.value = true;
       open.value = true;
@@ -179,7 +155,6 @@ async function handleProReofferConfirm() {
 }
 
 function handleConfirm() {
-  if (mode.value !== "choose") return;
   if (kind.value === "ai_pro_reoffer") {
     void handleProReofferConfirm();
     return;
@@ -188,10 +163,6 @@ function handleConfirm() {
 }
 
 function handleCancel() {
-  if (mode.value !== "choose") {
-    dismissForSession();
-    return;
-  }
   if (kind.value === "ai_pro_reoffer") {
     // "Keep AI off" on the re-ask: the dialog's cancel() never auto-records (only
     // confirm does), so this gate records it explicitly. ai_enabled is

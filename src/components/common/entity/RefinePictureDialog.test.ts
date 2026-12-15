@@ -45,7 +45,7 @@ const type = async (w: Awaited<ReturnType<typeof mountDialog>>, text: string) =>
 describe("RefinePictureDialog", () => {
   beforeEach(() => {
     mocks.refine.mockReset().mockResolvedValue("https://cdn/new.webp");
-    mocks.requireCredits.mockReset().mockReturnValue(true);
+    mocks.requireCredits.mockReset().mockResolvedValue(true);
   });
 
   it("keeps Refine disabled while the instruction is blank, so an empty request is never paid for", async () => {
@@ -69,10 +69,25 @@ describe("RefinePictureDialog", () => {
   });
 
   it("spends nothing and stays open when the DM is out of credits", async () => {
-    mocks.requireCredits.mockReturnValue(false);
+    mocks.requireCredits.mockResolvedValue(false);
     const w = await mountDialog();
     await type(w, "make the cloak green");
     await refineButton(w).vm.$emit("click");
+    await flushPromises();
+    expect(mocks.refine).not.toHaveBeenCalled();
+    expect(w.emitted("refined")).toBeUndefined();
+  });
+
+  it("sends nothing while the AI-use notice is still open, and nothing once the DM declines it", async () => {
+    // Bug: the gate became async; reading its Promise as a boolean (`!promise` is always false) sent the refine at once.
+    let answer: (allowed: boolean) => void = () => {};
+    mocks.requireCredits.mockReturnValue(new Promise<boolean>((resolve) => { answer = resolve; }));
+    const w = await mountDialog();
+    await type(w, "make the cloak green");
+    await refineButton(w).vm.$emit("click");
+    await flushPromises();
+    expect(mocks.refine).not.toHaveBeenCalled();
+    answer(false);
     await flushPromises();
     expect(mocks.refine).not.toHaveBeenCalled();
     expect(w.emitted("refined")).toBeUndefined();

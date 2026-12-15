@@ -288,9 +288,9 @@ lines a take posted. It must not assume the take got as far as its last shot.
 
 `Episode.prepare({ offstage })` runs once after setup and before the first
 shot, unfilmed, for a state only a browser can make: a fight already under way
-when the Reel opens exists only after someone has clicked through the lobby, so
-the combat episodes let the offstage DM go live, set initiatives and start
-combat there.
+when the Reel opens exists only after someone has clicked through Start fight, so
+the combat episodes let the offstage DM start combat (which also starts the
+session) there.
 Like `setup`, it writes to the local stack's demo campaign only.
 
 ## Devices and the camera

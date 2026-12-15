@@ -8,24 +8,21 @@ vi.mock("@/composables/notes/useNotes", () => ({
     return { data: ref([
       { id: "n1", title: "The ferry", session_id: "s4" },
       { id: "n2", title: "Loose note", session_id: null },
-      { id: "n3", title: "Untied", session_id: "gone" },
+      { id: "n3", title: "Shop list", session_id: "s4" },
     ]) };
   },
 }));
 vi.mock("@/composables/sessions/useCampaignSessions", () => ({
-  useCampaignSessions: () => ({ data: ref([{ id: "s4", number: 4, title: "Into the Mere" }]) }),
+  useCampaignSessions: () => ({ data: ref([{ id: "s4", number: 4, title: "Into the Mere", recap_note_id: "n1" }]) }),
 }));
 
 const { useChronicleSessionOptions } = await import("./askSessionNotes");
 
 describe("useChronicleSessionOptions", () => {
-  // Bug caught: a recap could be drafted about a loose note (the card's picker listed every note), and the server refused it after the button.
-  it("lists only notes linked to a session, labelled by their session, and a note whose session is gone by its title", () => {
+  // Bug caught: a recap drafted from any note of the evening (#1437), where only the session's recap is its Chronicle entry.
+  it("lists only each session's recap, labelled by its session", () => {
     const { options } = useChronicleSessionOptions(() => true);
-    expect(options.value).toEqual([
-      { id: "n1", name: "Session 4: Into the Mere: The ferry" },
-      { id: "n3", name: "Untied" },
-    ]);
+    expect(options.value).toEqual([{ id: "n1", name: "Session 4: Into the Mere: The ferry" }]);
   });
 
   // Bug caught: the always-mounted panel read every note of the campaign before any recap was asked for.

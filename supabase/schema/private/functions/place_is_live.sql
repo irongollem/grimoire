@@ -11,7 +11,7 @@ CREATE FUNCTION private.place_is_live(p_location_id uuid) RETURNS boolean
   select coalesce(exists (
     select 1
       from public.locations l
-      join public.encounter_state s on s.campaign_id = l.campaign_id and s.is_running and s.ended_at is null
+      join public.encounter_state s on s.campaign_id = l.campaign_id and s.is_running and s.ended_at is null and private.campaign_in_session(s.campaign_id)
       join public.encounters e on e.id = s.encounter_id
      where l.id = p_location_id
        and e.location_id is not null

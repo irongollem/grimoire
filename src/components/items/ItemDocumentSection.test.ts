@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { Item } from "@/types/item.types";
 
+const written = vi.hoisted(() => ({ entries: [] as unknown[] }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([]) }) }));
@@ -10,7 +11,7 @@ vi.mock("@/composables/campaign/useCampaignDmIds", () => ({ useCampaignDmIds: ()
 vi.mock("@/composables/items/useItemEntries", () => {
   const mutation = () => ({ mutateAsync: vi.fn(), isPending: ref(false) });
   return {
-    useItemEntries: () => ({ data: ref([]) }),
+    useItemEntries: () => ({ data: ref(written.entries) }),
     useAddItemEntry: mutation,
     useUpdateItemEntry: mutation,
     useDeleteItemEntry: mutation,
@@ -60,5 +61,17 @@ describe("ItemDocumentSection on a library item", () => {
     ["no active campaign", { campaignId: null }],
   ])("does not tell %s to copy it", (_who, over) => {
     expect(section(LIBRARY_ITEM, over).text()).not.toContain(COPY_FIRST);
+  });
+});
+
+// Bug: the reader of the Look up tab (#1437) offers Edit and Delete on the reader's own entry.
+describe("ItemDocumentSection read only", () => {
+  it("offers no way to change an entry, the reader's own included", () => {
+    written.entries = [{ id: "e1", user_id: "u1", party_member_id: null, created_at: "2026-01-01T00:00:00Z", content: "{}" }];
+    const props = { item: { id: VAULT_ITEM, content: null } as Item, campaignId: "11111111-1111-4111-8111-111111111111", canWriteEntries: false, authorPartyMemberId: null, canModerate: true };
+    const labels = (readOnly: boolean) => mount(ItemDocumentSection, { props: { ...props, readOnly } }).findAll("button").map((b) => b.text());
+    expect(labels(false)).toEqual(["Edit", "Delete"]);
+    expect(labels(true)).toEqual([]);
+    written.entries = [];
   });
 });

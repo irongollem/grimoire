@@ -40,7 +40,7 @@ export interface PickerDeity extends PickerNamed {
 export interface PickerNote extends PickerAudienceFields {
   id: string;
   title: string;
-  /** A note linked to a session is that session's chronicle entry (#1226 story 6); the book prints only those. */
+  /** The session the note was written during; the book's chronicle prints only notes that have one. */
   session_id: string | null;
 }
 

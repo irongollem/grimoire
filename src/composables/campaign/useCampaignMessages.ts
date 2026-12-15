@@ -1,3 +1,4 @@
+import { useTestRun } from "@/composables/encounters/useTestRun";
 import { itemRefColumns } from "@/lib/itemRef";
 import { ref, computed, watch, effectScope } from "vue";
 import { supabase } from "@/lib/supabase";
@@ -347,6 +348,8 @@ export function useCampaignMessages() {
   const { formatCoins } = useCurrency();
   const appUi = useAppUiStore();
   const tableUi = useTableUiStore();
+  // Under a test run's runner nothing reaches the chat (#1437): each post the runner can make is dropped below.
+  const testRun = useTestRun();
   // Both lists are read only to resolve a name or a played character (#999), so
   // they load only when there is one to resolve: a linked or played
   // character for the sender name, a played character for the whisper filter, or the
@@ -439,7 +442,7 @@ export function useCampaignMessages() {
 
   async function sendFlavorMessage(text: string, skillLabel?: string) {
     const cid = campaign.activeCampaignId;
-    if (!cid || !auth.user?.id) return;
+    if (testRun.active() || !cid || !auth.user?.id) return;
     const speaker = currentSpeaker();
     const metadata: FlavorMetadata | SpeakerMetadata | null = skillLabel
       ? { skill_label: skillLabel, ...forTag(speaker) }
@@ -525,7 +528,7 @@ export function useCampaignMessages() {
   async function sendSystemMessages(texts: string[], senderName: string) {
     const cid = campaign.activeCampaignId;
     const uid = auth.user?.id;
-    if (!cid || !uid || !texts.length) return;
+    if (testRun.active() || !cid || !uid || !texts.length) return;
     const inserts: CampaignMessageInsert[] = texts.map(text => ({
       campaign_id: cid,
       user_id: uid,
@@ -546,7 +549,7 @@ export function useCampaignMessages() {
 
   async function sendRoll(result: RollResult, recipientUserId: string | null = null, senderName?: string) {
     const cid = campaign.activeCampaignId;
-    if (!cid || !auth.user?.id) return;
+    if (testRun.active() || !cid || !auth.user?.id) return;
     // Crits are always public — too exciting to hide. One that still has to hit is not yet a crit: a miss must stay whispered.
     const effectiveRecipient = result.isCrit && result.critNeedsHit !== true ? null : recipientUserId;
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
@@ -592,7 +595,7 @@ export function useCampaignMessages() {
   async function sendItemDrop(itemName: string, itemId: string | null, quantity: number, rarity: string | null, opts: ItemDropOptions = {}) {
     const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, attunedMemberId, rollMode, giveTo } = opts;
     const cid = campaign.activeCampaignId;
-    if (!cid || !auth.user?.id) return;
+    if (testRun.active() || !cid || !auth.user?.id) return;
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
     const metadata: ItemDropMetadata = {
       ...itemRefColumns(itemId), item_name: itemName, item_rarity: rarity, quantity,

@@ -40,7 +40,9 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
   ('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000002', 'player', 'Ada', '93640000-0000-4000-8000-0000000000e1'),
   ('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000003', 'player', 'Bo',  '93640000-0000-4000-8000-0000000000e2');
 
--- A running fight with Ada's and Bo's tokens on the board.
+-- A running fight with Ada's and Bo's tokens on the board, in an open session (#1437).
+insert into public.campaign_sessions (campaign_id, user_id, started_at)
+values ('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000001', now());
 insert into public.encounters (id, user_id) values
   ('93640000-0000-4000-8000-0000000000f1', '93640000-0000-4000-8000-000000000001');
 insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_running, combatants_live) values

@@ -54,9 +54,6 @@
             <InvitesTab />
           </div>
         </div>
-        <div v-else-if="activeTab === 'scheduling'" class="max-w-2xl">
-          <SchedulingTab />
-        </div>
         <div v-else-if="activeTab === 'rules'" class="max-w-lg">
           <RulesTab />
         </div>
@@ -121,7 +118,6 @@ import DetailsTab from "@/components/campaign/DetailsTab.vue";
 const DangerZoneTab = lazyPanel(() => import("@/components/campaign/DangerZoneTab.vue"));
 const MembersTab = lazyPanel(() => import("@/components/campaign/MembersTab.vue"));
 const InvitesTab = lazyPanel(() => import("@/components/campaign/InvitesTab.vue"));
-const SchedulingTab = lazyPanel(() => import("@/components/campaign/SchedulingTab.vue"));
 const RulesTab = lazyPanel(() => import("@/components/campaign/RulesTab.vue"));
 const TravelTab = lazyPanel(() => import("@/components/campaign/TravelTab.vue"));
 const ClassesTab = lazyPanel(() => import("@/components/campaign/ClassesTab.vue"));
@@ -136,7 +132,6 @@ const OpenBookTab = lazyPanel(() => import("@/components/campaign/OpenBookTab.vu
 type SettingsTab =
   | "details"
   | "members"
-  | "scheduling"
   | "rules"
   | "travel"
   | "classes"
@@ -150,14 +145,13 @@ type SettingsTab =
   | "danger";
 
 const VALID_TABS = new Set<SettingsTab>([
-  "details", "members", "scheduling", "rules", "travel", "classes", "species",
+  "details", "members", "rules", "travel", "classes", "species",
   "ai", "connections", "spotify", "backup", "bundle", "openbook", "danger",
 ]);
 
 const ALL_TABS: { id: SettingsTab; label: string }[] = [
   { id: "details", label: "Details" },
   { id: "members", label: "Members & Invites" },
-  { id: "scheduling", label: "Scheduling" },
   { id: "rules", label: "Rules" },
   { id: "travel", label: "Travel" },
   { id: "classes", label: "Classes" },
