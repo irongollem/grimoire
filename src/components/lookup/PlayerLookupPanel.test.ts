@@ -24,7 +24,18 @@ vi.mock("@/composables/features/useCharacterFeatures", () => ({
 }));
 vi.mock("@/composables/party/useCharacterSpells", () => ({ useCharacterSpellsWithDetails: () => read("spells") }));
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => read("inventory") }));
-vi.mock("@/composables/notes/usePlayerJournal", () => ({ useMyJournalEntries: () => read("journal"), JOURNAL_CATEGORIES: {} }));
+vi.mock("@/composables/notes/usePlayerJournal", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMyJournalEntries: () => read("journal"),
+  useSharedJournalEntries: () => read("partyJournal"),
+  JOURNAL_CATEGORIES: { session: { label: "Session" }, character: { label: "Character" } },
+}));
+vi.mock("@/composables/memorials/useMemorials", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCampaignMemorials: () => read("memorials"),
+}));
+vi.mock("@/composables/deities/useDeities", () => ({ usePlayerDeities: () => read("deities") }));
+vi.mock("@/composables/rules/useFeatures", () => ({ useAllFeats: () => read("feats") }));
 vi.mock("@/composables/notes/useNotes", () => ({ usePlayerVisibleNotes: () => read("notes") }));
 vi.mock("@/composables/sessions/usePlayerSessions", () => ({ usePlayerSessions: () => read("sessions") }));
 vi.mock("@/composables/sessions/useRecapNote", () => ({
@@ -61,6 +72,8 @@ vi.mock("vue-router", async () => ({ useRouter: () => ({ push: vi.fn() }), Route
 import PlayerLookupPanel from "./PlayerLookupPanel.vue";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+// The reader is loaded on first use; loaded here, a tap draws it at once instead of whenever the import lands.
+import "@/components/lookup/PlayerLookupDetail.vue";
 import { usePlayerUiStore } from "@/stores/ui/player";
 
 const body = () => new DOMWrapper(document.body);
@@ -96,8 +109,8 @@ describe("PlayerLookupPanel", () => {
     expect(reads).toContain("inventory");
   });
 
-  // Bug caught: the party's whole inventory offered as the player's own things.
-  it("finds only the pack of the player's own character", async () => {
+  // Bug caught: another hero's pack offered as the player's things, or the party stash missing from them.
+  it("finds the player's own pack and the party stash, and no one else's", async () => {
     data.inventory = [
       { id: "i1", name: "Rope of Bram", quantity: 1, carried_by: "bram" },
       { id: "i2", name: "Rope of Mira", quantity: 1, carried_by: "mira" },
@@ -106,7 +119,52 @@ describe("PlayerLookupPanel", () => {
     await search("rope");
     expect(sheetText()).toContain("Rope of Bram");
     expect(sheetText()).not.toContain("Rope of Mira");
-    expect(sheetText()).not.toContain("Rope in the stash");
+    expect(sheetText()).toContain("Rope in the stash");
+    expect(sheetText()).toContain("party stash");
+  });
+
+  const entry = (id: string, title: string, over: object = {}) => ({ id, title, content: "", category: "session", party_member_id: null, ...over });
+  const openPage = async (name: string) => {
+    await body().findAll("button").find((b) => b.text().includes(name))!.trigger("click");
+    await flushPromises();
+    return body().findAll("a").find((a) => a.text().includes("Open page"));
+  };
+
+  // Bug caught: the party's entries unsearchable, or opened on My Journal, which does not hold them.
+  it("finds a shared entry and opens it on the Party Journal", async () => {
+    data.partyJournal = [entry("p1", "Lantern debts")];
+    await search("lantern");
+    expect(sheetText()).toContain("Party Journal");
+    expect((await openPage("Lantern debts"))!.attributes("href")).toBe("/play/journal?tab=party");
+  });
+
+  // Bug caught: a fallen character's notes turning up in the living journal, in either half of it.
+  it("leaves out the character notes of the fallen", async () => {
+    const dead = { category: "character", party_member_id: "old-hero" };
+    data.memorials = [{ party_member_id: "old-hero", restored_at: null }];
+    data.journal = [entry("j1", "Grave of mine", dead)];
+    data.partyJournal = [entry("p1", "Grave of theirs", dead), entry("p2", "Grave road")];
+    await search("grave");
+    expect(sheetText()).toContain("Grave road");
+    expect(sheetText()).not.toContain("Grave of mine");
+    expect(sheetText()).not.toContain("Grave of theirs");
+  });
+
+  // Bug caught: a feat of the other edition, or one written for another campaign, listed for this table.
+  it("lists the feats of this table's edition and campaign", async () => {
+    useCampaignStore().activeCampaignId = "kind-country";
+    data.feats = [
+      { id: "f1", name: "Alert", ruleset: "2014", campaign_id: null },
+      { id: "f2", name: "Alert of the hills", ruleset: null, campaign_id: "kind-country" },
+      { id: "f3", name: "Alert revised", ruleset: "2024", campaign_id: null },
+      { id: "f4", name: "Alert of the coast", ruleset: null, campaign_id: "lantern-coast" },
+    ];
+    data.deities = [{ id: "g1", name: "Alerta, the watcher", description: "" }];
+    await search("alert");
+    expect(sheetText()).toContain("Alert of the hills");
+    expect(sheetText()).toContain("Alerta, the watcher");
+    expect(sheetText()).not.toContain("Alert revised");
+    expect(sheetText()).not.toContain("Alert of the coast");
   });
 
   // Bug caught: a session's recap sent to the DM Notes tab, which leaves recaps out, so the page does not hold it.

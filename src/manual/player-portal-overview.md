@@ -33,7 +33,7 @@ The portal is built for a phone and follows the screen it is on. A player's own 
 
 On the bar and the rail, anything past those slots is in a **More** sheet. Players can drag-reorder their tabs in Settings; the one order serves all three, and the sidebar keeps it within each group.
 
-**Search** finds a player's own things by name: their features, spells and inventory, their journal, DM notes, quests and handouts, the rules and the creatures they have discovered, and the portal's pages. It is the magnifying glass in the top bar on a phone, **Search** at the foot of the rail, the **Search** box in the sidebar, and **⌘K** / **Ctrl+K** on a keyboard. It only ever finds what that player may see.
+**Search** finds a player's own things by name: their features, spells and inventory, the party stash, their journal and the Party Journal, DM notes, quests and handouts, the rules (deities and feats included) and the creatures they have discovered, and the portal's pages. It is the magnifying glass in the top bar on a phone, **Search** at the foot of the rail, the **Search** box in the sidebar, and **⌘K** / **Ctrl+K** on a keyboard. It only ever finds what that player may see.
 
 Which tabs come first depends on the character: one with spell slots gets Hearth, Character, Spellbook and Inventory on a phone, everyone else Hearth, Character, Inventory and Journal. A player who has reordered keeps their own order, and **Reset to default** in Settings returns to this one. The number on **Hearth** counts new handouts, a rest your DM has called and, while a session runs, loot still up for grabs.
 

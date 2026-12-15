@@ -1,17 +1,26 @@
 import { computed, type Ref } from "vue";
 import { refDebounced } from "@vueuse/core";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
-import { useMyJournalEntries, JOURNAL_CATEGORIES } from "@/composables/notes/usePlayerJournal";
+import {
+  useMyJournalEntries,
+  useSharedJournalEntries,
+  withoutFallenCharacterNotes,
+  JOURNAL_CATEGORIES,
+} from "@/composables/notes/usePlayerJournal";
 import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
+import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
 import { useSeatMember } from "@/composables/player/usePlayerNavPrefs";
 import { usePlayerDiscoveries } from "@/composables/encounters/useDiscoveredMonsters";
 import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import { usePlayerVisibleQuests } from "@/composables/quests/useQuests";
 import { useBackgrounds } from "@/composables/rules/useBackgrounds";
 import { useAllSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
+import { usePlayerDeities } from "@/composables/deities/useDeities";
+import { useAllFeats } from "@/composables/rules/useFeatures";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
+import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useLibraryRuleSearch, usePlayerVisibleRules } from "@/composables/rules/useRules";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
 import { usePlayerRecapNoteIds } from "@/composables/sessions/useRecapNote";
@@ -51,6 +60,11 @@ export function usePlayerLookupReads(query: Ref<string>) {
   const spells = useCharacterSpellsWithDetails(computed(() => (offers("spellbook") ? memberId.value : null)));
   const inventory = usePartyInventory();
   const journal = useMyJournalEntries();
+  const partyJournal = useSharedJournalEntries();
+  const memorials = useCampaignMemorials();
+  const deities = usePlayerDeities(() => offers("reliquary"));
+  const feats = useAllFeats();
+  const { ruleset } = useTableRuleset();
   const notes = usePlayerVisibleNotes();
   const sessions = usePlayerSessions();
   const recaps = usePlayerRecapNoteIds();
@@ -75,8 +89,9 @@ export function usePlayerLookupReads(query: Ref<string>) {
       for (const f of granted.values()) out.push({ kind: "feature", id: f.id, name: f.name, note: "your feature", body: f.description });
       // The party's inventory holds every pack; only this character's own is "yours".
       for (const row of inventory.data.value ?? []) {
-        if (!memberId.value || row.carried_by !== memberId.value) continue;
-        out.push({ kind: "item", id: row.id, name: `${row.name} ×${row.quantity}`, note: "your inventory" });
+        // Nobody's pack is the party stash; another hero's pack is not the player's to look through here.
+        const note = row.carried_by === null ? "party stash" : row.carried_by === memberId.value ? "your inventory" : null;
+        if (note) out.push({ kind: "item", id: row.id, name: `${row.name} ×${row.quantity}`, note });
       }
     }
     if (offers("spellbook")) {
@@ -89,15 +104,20 @@ export function usePlayerLookupReads(query: Ref<string>) {
 
   const written = computed<PlayerRow[]>(() => {
     const out: PlayerRow[] = [];
-    for (const e of journal.data.value ?? []) {
-      const title = e.title?.trim();
-      out.push({
-        kind: "journal",
-        id: e.id,
-        name: title ? title : "Untitled entry",
-        note: JOURNAL_CATEGORIES[e.category].label,
-        text: tiptapToPlainText(e.content),
-      });
+    // As the Journal page: a fallen character's notes have gone with them to the Hall.
+    for (const tab of ["mine", "party"] as const) {
+      const entries = (tab === "mine" ? journal : partyJournal).data.value ?? [];
+      for (const e of withoutFallenCharacterNotes(entries, memorials.data.value)) {
+        const title = e.title?.trim();
+        out.push({
+          kind: "journal",
+          id: e.id,
+          name: title ? title : "Untitled entry",
+          note: tab === "mine" ? JOURNAL_CATEGORIES[e.category].label : "Party Journal",
+          text: tiptapToPlainText(e.content),
+          tab,
+        });
+      }
     }
     for (const n of notes.data.value ?? []) {
       const session = (sessions.data.value ?? []).find((s) => s.id === n.session_id);
@@ -129,6 +149,12 @@ export function usePlayerLookupReads(query: Ref<string>) {
         if (!classes.has(c.class_name)) classes.set(c.class_name, c.id);
       }
       for (const [name, id] of classes) out.push({ kind: "class", id, name, note: "Codex, class" });
+      for (const d of deities.data.value ?? []) out.push({ kind: "deity", id: d.id, name: d.name, note: "Codex, deity", body: d.description });
+      // The table's edition, and never a feat written for another campaign.
+      for (const f of allowedCampaignScoped(feats.data.value ?? [], campaign.activeCampaignId)) {
+        if (f.ruleset && f.ruleset !== ruleset.value) continue;
+        out.push({ kind: "feat", id: f.id, name: f.name, note: "Feat", body: f.description });
+      }
     }
     if (offers("bestiary")) {
       for (const d of discoveries.data.value ?? []) {
@@ -153,12 +179,12 @@ export function usePlayerLookupReads(query: Ref<string>) {
     { label: "Features", failed: () => !!features.error.value },
     { label: "Spells", failed: () => spells.isError.value },
     { label: "Inventory", failed: () => inventory.isError.value },
-    { label: "Journal", failed: () => journal.isError.value },
+    { label: "Journal", failed: () => journal.isError.value || partyJournal.isError.value || memorials.isError.value },
     { label: "DM notes", failed: () => notes.isError.value || sessions.isError.value },
     { label: "Quests", failed: () => quests.isError.value },
     { label: "Handouts", failed: () => handouts.isError.value },
     { label: "Rules", failed: () => compendium.isError.value || houseRules.isError.value },
-    { label: "Codex", failed: () => systemClasses.isError.value },
+    { label: "Codex", failed: () => systemClasses.isError.value || deities.isError.value || feats.isError.value },
     { label: "Bestiary", failed: () => discoveries.isError.value },
   ];
 
@@ -166,7 +192,7 @@ export function usePlayerLookupReads(query: Ref<string>) {
     () =>
       // A character's features are a chain of reads; with no character there is nothing to wait for.
       (offers("party") && !!member.value && features.isPending.value && !features.error.value) ||
-      [spells, inventory, journal, notes, quests, handouts, compendium, houseRules, species, backgrounds, systemClasses, customClasses, discoveries].some((q) => q.isLoading.value) ||
+      [spells, inventory, journal, partyJournal, memorials, deities, feats, notes, quests, handouts, compendium, houseRules, species, backgrounds, systemClasses, customClasses, discoveries].some((q) => q.isLoading.value) ||
       monsters.isLoading.value,
   );
 

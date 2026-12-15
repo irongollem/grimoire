@@ -7,7 +7,7 @@ import { GROUP_CAP, type SearchGroup } from "@/lib/search/mergeSearchHits";
 export type PlayerRowKind =
   | "feature" | "spell" | "item"
   | "journal" | "note" | "quest" | "handout"
-  | "condition" | "compendium" | "house_rule" | "creature" | "species" | "background" | "class";
+  | "condition" | "compendium" | "house_rule" | "creature" | "species" | "background" | "class" | "deity" | "feat";
 
 export interface PlayerRow {
   kind: PlayerRowKind;
@@ -20,7 +20,7 @@ export interface PlayerRow {
   /** Plain text searched as well as the name. */
   text?: string;
   /** The quest, handout or journal tab the page opens on, where the kind alone does not say. */
-  tab?: "mine" | "dm-notes" | "sessions";
+  tab?: "mine" | "party" | "dm-notes" | "sessions";
   image?: { src: string; focalPoint: { x: number; y: number } | null };
 }
 
@@ -40,30 +40,34 @@ export const PLAYER_KIND_LABELS: Record<PlayerRowKind, string> = {
   species: "Species",
   background: "Background",
   class: "Class",
+  deity: "Deity",
+  feat: "Feat",
 };
 
 /** Kinds read in full where they are found; the rest show a short card and lead to their page. */
 export const PLAYER_TEXT_KINDS: ReadonlySet<PlayerRowKind> = new Set([
-  "feature", "spell", "condition", "compendium", "house_rule", "species", "background", "class",
+  "feature", "spell", "condition", "compendium", "house_rule", "species", "background", "class", "deity", "feat",
 ]);
 
-/** The page a row opens on; null for a condition, which has none. */
+/** The page a row opens on; null for a condition or a feat, which have none in the portal. */
 export function playerRoute(row: PlayerRow): string | null {
   switch (row.kind) {
     case "feature": return "/play/character?tab=features";
     case "spell": return "/play/spells";
     case "item": return "/play/inventory";
-    case "journal": return "/play/journal?tab=mine";
+    case "journal": return `/play/journal?tab=${row.tab ?? "mine"}`;
     case "note": return `/play/journal?tab=${row.tab ?? "dm-notes"}`;
     case "quest": return `/play/quests/${row.id}`;
     case "handout": return `/play/handouts/${row.id}`;
-    case "condition": return null;
+    case "condition":
+    case "feat": return null;
     case "compendium": return "/play/rules?tab=compendium";
     case "house_rule": return "/play/rules?tab=houserules";
     case "creature": return "/play/bestiary";
     case "species":
     case "background":
-    case "class": return "/play/rules?tab=codex";
+    case "class":
+    case "deity": return "/play/rules?tab=codex";
   }
 }
 
@@ -80,7 +84,7 @@ const SECTION_OF: Record<PlayerRowKind, Section> = {
   feature: "yours", spell: "yours", item: "yours",
   journal: "journal", note: "journal", quest: "journal", handout: "journal",
   condition: "rules", compendium: "rules", house_rule: "rules", creature: "rules",
-  species: "rules", background: "rules", class: "rules",
+  species: "rules", background: "rules", class: "rules", deity: "rules", feat: "rules",
 };
 
 const SNIPPET_LEAD = 24;
