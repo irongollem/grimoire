@@ -222,6 +222,28 @@ function clearScalarRef(
   });
 }
 
+/**
+ * The name culture a species or faction pins (`name_culture_id`, #1449): a uuid is one of the account's roll tables, anything
+ * else a library table's id, which is shared and always travels. A table copied in the same batch is followed to its copy;
+ * one the target campaign can see stays; one it cannot is cleared and named, as any other dangling reference.
+ */
+function carryNameCulture(
+  payload: Record<string, unknown>,
+  idMap: ReadonlyMap<string, string> | undefined,
+  targetCampaignId: string | null,
+  referenced: ReadonlyMap<string, ReferencedRow>,
+  dropped: DroppedReference[],
+): void {
+  const pin = payload.name_culture_id;
+  if (!isNonEmptyString(pin) || !isUserRowId(pin)) return;
+  const copied = idMap?.get(pin);
+  if (copied) {
+    payload.name_culture_id = copied;
+    return;
+  }
+  clearScalarRef(payload, "name_culture_id", targetCampaignId, referenced, "Name culture", dropped);
+}
+
 /** Tables whose rows carry `source_document_key`/`source_record_key`/
  *  `source_revision` and therefore a `<table>_source_identity_unique` index on
  *  `(user_id, source_document_key, source_record_key)` — not scoped by
@@ -295,8 +317,9 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
       }
       return out;
     }
-    // A species points at spells only through its trait rows (`traitReferencedIds`).
+    // A species points at spells only through its trait rows (`traitReferencedIds`); its own reference is the culture it names.
     case "species":
+      return isNonEmptyString(row.name_culture_id) && isUserRowId(row.name_culture_id) ? { roll_tables: [row.name_culture_id] } : {};
     case "spells":
     case "traps":
       return {};
@@ -311,7 +334,11 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
       // A House's seat is the one reference column; every other relationship
       // a faction holds lives in a join table (npc/faction membership, faction
       // relations), which `joinRowReferencedIds` covers instead.
-      return isNonEmptyString(row.seat_location_id) ? { locations: [row.seat_location_id] } : {};
+      // The culture it pins is the other: a roll table of the account's, when the pin is a uuid.
+      return {
+        ...(isNonEmptyString(row.seat_location_id) ? { locations: [row.seat_location_id] } : {}),
+        ...(isNonEmptyString(row.name_culture_id) && isUserRowId(row.name_culture_id) ? { roll_tables: [row.name_culture_id] } : {}),
+      };
   }
 }
 
@@ -541,6 +568,7 @@ export function buildCopyPlan(
     }
     case "species":
       // Its spells are on its trait rows, planned with them (`copySpeciesTraits`).
+      carryNameCulture(payload, idMap, targetCampaignId, referenced, dropped);
       break;
     case "puzzle_rooms": {
       clearScalarRef(payload, "location_id", targetCampaignId, referenced, "Location", dropped);
@@ -662,6 +690,7 @@ export function buildCopyPlan(
       // (the same-campaign trigger would refuse it otherwise). Memberships live
       // in join tables, not here. See `buildJoinRowPayload`.
       clearScalarRef(payload, "seat_location_id", targetCampaignId, referenced, "Seat", dropped);
+      carryNameCulture(payload, idMap, targetCampaignId, referenced, dropped);
       // The audience is still cleared to `nobody`, though, for the same
       // categorical reason as npcs and puzzle_rooms above: it names the SOURCE
       // campaign's party. Factions have no is_shared/is_revealed sibling to

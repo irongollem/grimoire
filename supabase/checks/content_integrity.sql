@@ -277,6 +277,49 @@ select check_name, cnt from (
          case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
        cross join lateral regexp_matches(e->>'label', '\{\{table:([A-Za-z0-9_-]+)\}\}', 'g') as m
        where not exists (select 1 from library_roll_tables s where s.id = m[1]))
+  -- ---- name cultures (#1449) ----------------------------------------------
+  -- A place, faction or species pins a culture by `name_culture_id`: a uuid is a campaign roll table, anything else a
+  -- library table's text id. No FK can hold the mixed kinds, so a pin that stops resolving falls to the default
+  -- culture silently; this is the only thing that notices.
+  union all select 'locations.name_culture_id (library id) -> library_roll_tables',
+    (select count(*) from locations x
+       where x.name_culture_id is not null
+         and x.name_culture_id !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  union all select 'locations.name_culture_id (uuid) -> roll_tables',
+    (select count(*) from locations x
+       where x.name_culture_id ~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from roll_tables s where s.id::text = x.name_culture_id))
+  union all select 'factions.name_culture_id (library id) -> library_roll_tables',
+    (select count(*) from factions x
+       where x.name_culture_id is not null
+         and x.name_culture_id !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  union all select 'factions.name_culture_id (uuid) -> roll_tables',
+    (select count(*) from factions x
+       where x.name_culture_id ~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from roll_tables s where s.id::text = x.name_culture_id))
+  union all select 'species.name_culture_id (library id) -> library_roll_tables',
+    (select count(*) from species x
+       where x.name_culture_id is not null
+         and x.name_culture_id !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  union all select 'species.name_culture_id (uuid) -> roll_tables',
+    (select count(*) from species x
+       where x.name_culture_id ~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from roll_tables s where s.id::text = x.name_culture_id))
+  union all select 'library_species.name_culture_id -> library_roll_tables',
+    (select count(*) from library_species x
+       where x.name_culture_id is not null
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  -- A culture's every entry names its slot and its concept; the engine draws parts by slot.
+  union all select 'library_roll_tables (name culture) entries without slot or concept',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       where lt.name_patterns is not null
+         and (e->>'slot' is distinct from 'start' and e->>'slot' is distinct from 'end'
+              or coalesce(e->>'concept', '') = ''))
   union all select 'roll_tables.entries[].ref (monster) -> library_monsters',
     (select count(*) from roll_tables rt
        cross join lateral jsonb_array_elements(

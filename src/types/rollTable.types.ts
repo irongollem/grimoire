@@ -27,6 +27,9 @@ export const ROLL_TABLE_DIE_MAX: Record<RollTableDie, number> = {
   "1d100": 100,
 };
 
+/** The two lists a name culture draws its parts from. */
+export type NamePartSlot = "start" | "end";
+
 export type RollTableEntry = {
   /** Stable client-side uuid for v-for keying + reorder safety. */
   id: string;
@@ -53,10 +56,16 @@ export type RollTableEntry = {
   /** One or two plain sentences a player reads under the picture when the table is
    *  sent as a question (#1212). Unlike `notes`, players see it. */
   blurb?: string | null;
+  /** A name culture's part (`name_patterns` set on the table, #1449): which list it is drawn from. `label` is the part's text. */
+  slot?: NamePartSlot;
+  /** A name culture's part: what it means (`bird`, `late, kept`), shown under a name and edited like any entry. */
+  concept?: string;
 };
 
 /** A roll table, as `roll_tables` holds it. */
-export type RollTable = Omit<Tables<"roll_tables">, "dice" | "entries" | "ai_provenance"> & {
+export type RollTable = Omit<Tables<"roll_tables">, "dice" | "entries" | "ai_provenance" | "name_patterns"> & {
+  /** Null on an ordinary table; a name culture lists the name shapes it builds (#1449), and has no die. */
+  name_patterns?: string[] | null;
   /** Null when the table is weighted. */
   dice: RollTableDie | null;
   entries: RollTableEntry[];
@@ -86,10 +95,16 @@ export type LibraryRollTableEntry = {
   notes: string | null;
   weight?: number;
   roll_twice?: boolean;
+  /** A name culture's part: which list it is drawn from (`label` is its text). */
+  slot?: NamePartSlot;
+  /** A name culture's part: what it means. */
+  concept?: string;
 };
 
 /** A Grimoire-authored roll table (#1060), as `library_roll_tables` holds it; copied into the DM's own table on use. */
-export type LibraryRollTable = Omit<Tables<"library_roll_tables">, "dice" | "entries"> & {
+export type LibraryRollTable = Omit<Tables<"library_roll_tables">, "dice" | "entries" | "name_patterns"> & {
+  /** Null on an ordinary table; a name culture lists the name shapes it builds (#1449), and has no die. */
+  name_patterns?: string[] | null;
   dice: RollTableDie | null;
   entries: LibraryRollTableEntry[];
 };

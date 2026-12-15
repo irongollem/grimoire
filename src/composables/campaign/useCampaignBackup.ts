@@ -21,6 +21,7 @@ import {
 } from "@/lib/campaign/campaignSerialization";
 import { legacyTiesToLinks, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
 import { restoredRollEntries } from "@/lib/campaign/rollEntryTransfer";
+import { restoredNameCulture } from "@/lib/campaign/nameCulturePin";
 import { restoreSessions } from "@/lib/campaign/backupSessions";
 import { localDateString } from "@/composables/calendar/useLocalToday";
 import { remapMentionIds as rMention } from "@/lib/campaign/mentionRemap";
@@ -709,6 +710,7 @@ export async function executeImport(
         user_id: userId,
         parent_id: r(loc.parent_id, idMap),
         npc_owner_id: r(loc.npc_owner_id, idMap),
+        name_culture_id: restoredNameCulture(loc.name_culture_id, idMap, true),
         map_pins: remapMapPins(loc.map_pins, idMap),
         description: rMention(loc.description, idMap),
       })),
@@ -761,6 +763,7 @@ export async function executeImport(
         id: r(f.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
+        name_culture_id: restoredNameCulture(f.name_culture_id, idMap, true),
         description: rMention(f.description, idMap),
       })),
     );

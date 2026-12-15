@@ -390,6 +390,20 @@ The AI returns a full table (name, CR-tier tags, one-line description, and entri
 
 The system prompt is stored in `ai_system_prompts` (`generator_type = 'roll_table'`); the credit cost is `roll_table_generation` in `ai_generation_credit_costs`. Both seeded in migration `20260623000003_roll_table_ai_generation.sql`.
 
+### Name cultures (#1449)
+
+A **culture** is a roll table with `name_patterns` set (null on an ordinary table), on `roll_tables` and `library_roll_tables` alike (migration `20261215151715`). `name_patterns` lists the shapes it builds, from the fixed vocabulary `family`, `given_short`, `given_compound`, `given_family`, `compound_given_family`, `compound_given_house` (a CHECK holds it to that list, at least one, and `dice` null: a culture is rolled by weights, parts drawn by slot, never by a die). Its entries carry `slot` (`start` or `end`) and `concept` beside `label` (the part's text, lower case) and `weight`; a part in both lists is two entries. A place, a faction or a species points at a culture by `name_culture_id` (text on `locations`, `factions`, `species`, `library_species`): a uuid names the campaign's own roll table, anything else a `library_roll_tables` id, the same convention as `{{table:<id>}}`. No FK can hold the two kinds, so `supabase/checks/content_integrity.sql` does. Copy to campaign follows a pinned table to its copy, keeps one the target can see and otherwise clears the pin and reports "Name culture"; a backup restore follows it to the restored table; a world bundle, which carries no roll tables, keeps a library pin and clears a uuid one (`src/lib/campaign/nameCulturePin.ts`).
+
+**The library book `grimoire-names`** ("Grimoire Names", eleven cultures: ids `grimoire_names_<file stem>`, hyphens as underscores) is opt-in per campaign like the other Grimoire books and is not in `enable_default_sources`. The maintainer keeps editing its drafts (one markdown file per culture, outside the repo, in `grimoire-designs/analog-generators/content/names/`), so the content migration is generated, never hand-written:
+
+```bash
+node scripts/names/build-migration.mjs            # Mode 1: rewrites supabase/migrations/*_name_cultures_content.sql in place (while it is unpushed)
+node scripts/names/build-migration.mjs --new      # Mode 2 (after that migration has shipped): a fresh migration via `supabase migration new`; prints its path
+node scripts/names/build-migration.mjs --stdout   # print the SQL
+```
+
+Add a directory as the first argument to read other drafts. The SQL is the same either way: the book row and each culture upserted by an id from the file name (editing the parts never changes it), the library species that use a culture set, and any `grimoire-names` row whose file is gone deleted (species pointing at it cleared first). Same drafts, byte-identical SQL. It stops with `file:line: message` on a part with no concept, a duplicate in a list, an unknown pattern, a missing section or a pattern whose list is empty. Apply locally with `docker exec -i supabase_db_grimoire psql -U postgres -v ON_ERROR_STOP=1 -1 < <file>`; migrations auto-apply from CI on push. The shared frame (book row, stable ids, upsert and prune, writing, escaping) is `scripts/content-books/frame.mjs`; `scripts/names/` holds only the names format. `scripts/names/drafts.test.ts` parses the real drafts when the directory exists (it skips, saying so, in CI).
+
 ### Table questions: sending a table to the players (#1212)
 
 A roll table is a list of options, so it has a second use: the DM sends it to the table as a **question**. The maintainer found the need choosing pets with two child players (16 Nov 2026): the only way to let them choose was a hand-made page with every pet's picture, a short read-aloud line and a Pick button. It worked because the children could see the options.

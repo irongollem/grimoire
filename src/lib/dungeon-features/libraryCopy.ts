@@ -62,6 +62,8 @@ export function libraryRollTableToInsert(table: LibraryRollTable, campaignId: st
         notes: e.notes,
         ...(e.weight === undefined ? {} : { weight: e.weight }),
         ...(e.roll_twice === undefined ? {} : { roll_twice: e.roll_twice }),
+        ...(e.slot === undefined ? {} : { slot: e.slot }),
+        ...(e.concept === undefined ? {} : { concept: e.concept }),
       }),
     ),
   };

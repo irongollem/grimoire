@@ -1051,3 +1051,33 @@ describe("what lasts on a character is not carried (#911 wave 10)", () => {
     expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", rest_called: "long" }, ctx)).not.toHaveProperty("rest_called");
   });
 });
+
+describe("a bundle's name culture pins (#1449)", () => {
+  const own = "aaaaaaaa-0000-4000-8000-000000000001";
+
+  // Bug caught: an imported place, faction or species pinned to the exporter's roll table, which never travelled, so its names
+  // fall back silently; or the library culture it names cleared with it.
+  it("keeps a library culture and clears a campaign table the bundle does not carry", async () => {
+    auth.user = { id: "importer" };
+    fake.reset();
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2014" }]);
+    const bundle = emptyBundle({
+      locations: [
+        { id: "l1", name: "Harbour", name_culture_id: "grimoire_names_coastal" },
+        { id: "l2", name: "Hold", name_culture_id: own },
+      ],
+      factions: [{ id: "f1", name: "Guild", name_culture_id: own }],
+    });
+    await executeImport({ bundle, includeTypes: new Set(["locations", "factions"]), campaignId: "camp-new" });
+    const places = fake.rows("locations");
+    expect(places.find((l) => l.name === "Harbour")!.name_culture_id).toBe("grimoire_names_coastal");
+    expect(places.find((l) => l.name === "Hold")!.name_culture_id).toBeNull();
+    expect(fake.rows("factions")[0].name_culture_id).toBeNull();
+  });
+
+  it("does the same for a species", () => {
+    const ctx: ImportRemapCtx = { idMap: new Map(), campaignId: "camp-new", userId: "importer" };
+    expect(remapSpeciesForImport({ id: "s1", name: "Kenku", name_culture_id: "grimoire_names_orcish" }, ctx).name_culture_id).toBe("grimoire_names_orcish");
+    expect(remapSpeciesForImport({ id: "s2", name: "Kenku", name_culture_id: own }, ctx).name_culture_id).toBeNull();
+  });
+});

@@ -1123,3 +1123,50 @@ describe("buildCopyPlan — roll_tables, tables inside entries and entry refs (#
     expect(second.payload.id).toBeUndefined();
   });
 });
+
+describe("buildCopyPlan — the name culture a species or faction pins (#1449)", () => {
+  const MINE = "eeeeeeee-0000-4000-8000-000000000001";
+  const AWAY = "eeeeeeee-0000-4000-8000-000000000002";
+  const lookups = refMap([
+    { id: MINE, name: "Dockside Names", campaignId: TARGET_CAMPAIGN },
+    { id: AWAY, name: "Salt Names", campaignId: OTHER_CAMPAIGN },
+  ]);
+  const tables = ["species", "factions"] as BulkScopeTable[];
+
+  // Bug caught: a library id (never a row of the account's) sent into an `id in (…)` read of a uuid column, which
+  // fails the whole copy; or an uuid pin never looked up, so every pin reads as unreachable.
+  it.each(tables)("%s: looks up a uuid pin and never a library id", (table) => {
+    expect(referencedIds(table, { name_culture_id: MINE })).toMatchObject({ roll_tables: [MINE] });
+    expect(referencedIds(table, { name_culture_id: "grimoire_names_coastal" })).not.toHaveProperty("roll_tables");
+    expect(referencedIds(table, { name_culture_id: null })).not.toHaveProperty("roll_tables");
+  });
+
+  // Bug caught: the copy clearing a pin it could keep (a library culture is shared), or keeping one it cannot read.
+  it.each(tables)("%s: keeps a library or visible pin, clears one the target cannot see and names it", (table) => {
+    expect(buildCopyPlan(table, { id: "r1", name_culture_id: "grimoire_names_coastal" }, TARGET_CAMPAIGN, USER_ID, lookups).payload.name_culture_id).toBe("grimoire_names_coastal");
+    const kept = buildCopyPlan(table, { id: "r1", name_culture_id: MINE }, TARGET_CAMPAIGN, USER_ID, lookups);
+    expect(kept.payload.name_culture_id).toBe(MINE);
+    expect(kept.dropped).toEqual([]);
+    const lost = buildCopyPlan(table, { id: "r1", name_culture_id: AWAY }, TARGET_CAMPAIGN, USER_ID, lookups);
+    expect(lost.payload.name_culture_id).toBeNull();
+    expect(lost.dropped).toEqual([
+      { label: "Name culture", names: ["Salt Names"], removedEntries: false, entryNoun: { singular: "name culture", plural: "name cultures" } },
+    ]);
+  });
+
+  // Bug caught: a pin to a table copied in the same batch still naming the original (the other campaign's table).
+  it("follows a culture copied in the same batch to its copy", () => {
+    const copy = "ffffffff-0000-4000-8000-000000000009";
+    const plan = buildCopyPlan("factions", { id: "f1", name_culture_id: AWAY }, TARGET_CAMPAIGN, USER_ID, lookups, new Map([[AWAY, copy]]));
+    expect(plan.payload.name_culture_id).toBe(copy);
+    expect(plan.dropped).toEqual([]);
+  });
+
+  // Bug caught: a copied culture losing its shape: the entries rebuilt without slot and concept, or the marker dropped.
+  it("a culture table keeps its patterns and each part's slot and concept", () => {
+    const row = { id: "rt1", name_patterns: ["family"], dice: null, entries: [{ id: "e1", label: "gull", slot: "start", concept: "bird", weight: 1 }] };
+    const { payload } = buildCopyPlan("roll_tables", row, TARGET_CAMPAIGN, USER_ID, new Map());
+    expect(payload.name_patterns).toEqual(["family"]);
+    expect(payload.entries).toEqual([{ id: "e1", label: "gull", slot: "start", concept: "bird", weight: 1 }]);
+  });
+});

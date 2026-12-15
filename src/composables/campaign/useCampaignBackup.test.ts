@@ -1282,3 +1282,32 @@ describe("executeImport roll table entries (#1449)", () => {
     expect(second).toEqual({ id: "e2", label: "Quiet", ref: { kind: "item", id: "srd_rope" } });
   });
 });
+
+describe("executeImport name cultures (#1449)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: a restored place or faction still pinned to the old campaign's roll table (unreadable here, so its names
+  // fall back silently), or a library culture lost on the way.
+  it("points a pin at the restored table, and keeps a library one", async () => {
+    const culture = "aaaaaaaa-0000-4000-8000-000000000001";
+    const backup = backupWith({
+      locations: [
+        { id: "loc-1", campaign_id: "old-camp", name: "Harbour", name_culture_id: culture },
+        { id: "loc-2", campaign_id: "old-camp", name: "Hold", name_culture_id: "grimoire_names_highcairn" },
+      ],
+      factions: [{ id: "fac-1", campaign_id: "old-camp", name: "Guild", name_culture_id: culture }],
+      roll_tables: [{ id: culture, campaign_id: "old-camp", name: "Harbour Names", dice: null, name_patterns: ["family"], entries: [] }],
+    });
+    await executeImport(backup, "Restored");
+    const restored = inserted.find((i) => i.table === "roll_tables")!.rows[0];
+    expect(restored.id).not.toBe(culture);
+    expect(restored.name_patterns).toEqual(["family"]);
+    const places = inserted.find((i) => i.table === "locations")!.rows;
+    expect(places.find((l) => l.name === "Harbour")!.name_culture_id).toBe(restored.id);
+    expect(places.find((l) => l.name === "Hold")!.name_culture_id).toBe("grimoire_names_highcairn");
+    expect(inserted.find((i) => i.table === "factions")!.rows[0].name_culture_id).toBe(restored.id);
+  });
+});

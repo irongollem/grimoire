@@ -248,7 +248,10 @@ export type Location = Omit<
   | "ai_provenance"
   | "setting_source"
   | "demo_source"
+  | "name_culture_id"
 > & {
+  /** The name culture this place pins (#1449): a campaign roll table's uuid or a library table's id; null inherits the parent's. */
+  name_culture_id?: string | null;
   climate: Climate | null;
   terrain: Terrain | null;
   map_pins: MapPin[];
