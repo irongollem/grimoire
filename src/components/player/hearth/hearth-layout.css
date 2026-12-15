@@ -60,7 +60,7 @@
     align-items: start;
     gap: 1rem;
   }
-  .hearth-turn-do {
+  .hearth-turn-act {
     grid-area: 1 / 1 / span 3;
   }
   .hearth-turn-waiting {
@@ -92,7 +92,36 @@
   .hearth-turn-self {
     grid-area: 1 / 2 / span 2;
   }
-  .hearth-turn-do {
+  .hearth-turn-act {
     grid-area: 1 / 3 / span 2;
+  }
+}
+
+/* A fight (the encounter panel open beside the page): two columns however wide
+   the page is, what I can do beside the initiative list and everything about me
+   after it. After the rules above, which it overrides. */
+@container (min-width: 40rem) {
+  .hearth-turn.hearth-fight {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto 1fr;
+  }
+  /* Its two halves become grid items of their own. */
+  .hearth-fight .hearth-turn-act {
+    display: contents;
+  }
+  .hearth-fight .hearth-turn-do {
+    grid-area: 1 / 1 / span 4;
+  }
+  .hearth-fight .hearth-turn-self {
+    grid-area: 1 / 2;
+  }
+  .hearth-fight .hearth-turn-waiting {
+    grid-area: 2 / 2;
+  }
+  .hearth-fight .hearth-turn-checks {
+    grid-area: 3 / 2;
+  }
+  .hearth-fight .hearth-turn-now {
+    grid-area: 4 / 2;
   }
 }

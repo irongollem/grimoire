@@ -1,7 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia, type Pinia } from "pinia";
 import { nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerHearthView from "./PlayerHearthView.vue";
+import { usePlayerUiStore } from "@/stores/ui/player";
 
 const state = vi.hoisted(() => ({
   linkedPartyMemberId: null as string | null,
@@ -15,7 +17,9 @@ const state = vi.hoisted(() => ({
   classes: undefined as Record<string, unknown>[] | undefined,
   beast: null as { name: string } | null,
   restCalled: null as string | null,
+  isMobile: false,
 }));
+let pinia: Pinia;
 
 /** What the view handed the turn's hooks, and what they hand back. */
 const turn = vi.hoisted(() => ({
@@ -26,6 +30,10 @@ const turn = vi.hoisted(() => ({
 }));
 const appUi = vi.hoisted(() => ({ playerCampaignsOpen: false }));
 
+vi.mock("@/composables/useBreakpoint", async () => {
+  const { computed } = await import("vue");
+  return { useIsMobile: () => computed(() => state.isMobile) };
+});
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => appUi }));
 vi.mock("@/composables/party/useCharacterRolls", async () => {
   const { ref: makeRef } = await import("vue");
@@ -146,7 +154,7 @@ function mountView() {
     template: `<button data-section="HearthVitals" @click="$emit('roll', { label: 'Poisoned', dice: 4, modifier: 0, total: 4 })" />`,
   };
   stubs.RollToast = { props: ["result"], template: `<p data-testid="toast">{{ result?.label }}</p>` };
-  return mount(PlayerHearthView, { global: { stubs: { HearthLevelToSpend: true, ...stubs } } });
+  return mount(PlayerHearthView, { global: { plugins: [pinia], stubs: { HearthLevelToSpend: true, ...stubs } } });
 }
 
 /** The session board and the rest card are loaded on demand: wait for their chunks, then for the render. */
@@ -185,6 +193,9 @@ describe("PlayerHearthView", () => {
     state.classes = undefined;
     state.beast = null;
     state.restCalled = null;
+    state.isMobile = false;
+    pinia = createPinia();
+    setActivePinia(pinia);
     turn.rollsMember.length = 0;
     turn.featuresMember.length = 0;
     turn.projectionEnabled.length = 0;
@@ -298,6 +309,25 @@ describe("PlayerHearthView", () => {
     expect(turn.rollsMember[0]!()).toMatchObject({ id: "pm-1" });
     expect(turn.featuresMember[0]!()).toMatchObject({ id: "pm-1" });
     expect(turn.projectionEnabled[0]!()).toBe(true);
+  });
+
+  // #1437 y5, TabletFight: "Right now returns when the panel closes"; no frame draws the note away.
+  it("drops Right now, and only it, while the encounter panel is open beside the Hearth", async () => {
+    const wrapper = await mountAtTheTable();
+    usePlayerUiStore().encounterPanelOpen = true;
+    await nextTick();
+    expect(sections(wrapper)).not.toContain("HearthRightNow");
+    expect(sections(wrapper)).toEqual(expect.arrayContaining(["HearthQuickNote", "HearthChecks", "HearthWaiting"]));
+    usePlayerUiStore().encounterPanelOpen = false;
+    await nextTick();
+    expect(sections(wrapper)).toContain("HearthRightNow");
+  });
+
+  // Below md the layout draws no aside, though the flag is still set when a fight reaches the player.
+  it("keeps Right now on a phone, where an open panel flag puts nothing beside the page", async () => {
+    state.isMobile = true;
+    usePlayerUiStore().encounterPanelOpen = true;
+    expect(sections(await mountAtTheTable())).toContain("HearthRightNow");
   });
 
   it("shows the toast for a roll a section reports, so a condition's save is not silent", async () => {

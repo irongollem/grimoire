@@ -1,15 +1,19 @@
 <template>
   <!-- At the table, in the order of a turn (#1437 y2): DOM order is the
-       phone's. With room `.hearth-turn` places the four wrappers in three
+       phone's. With room `.hearth-turn` places the wrappers in three
        columns: [waiting / right now, note] [vitals] [what I can do]; in
-       two, what I can do comes first and the rest beside it. -->
-  <div class="hearth-board hearth-stack hearth-live">
+       two, what I can do comes first and the rest beside it. With the fight
+       panel open beside it (y5): [attacks, features, slots] [vitals /
+       waiting / checks / note], and "Right now" waits for the panel to close.
+       Every button is 44px under a finger; links drawn as buttons say so
+       themselves. -->
+  <div class="hearth-board hearth-stack hearth-live pointer-coarse:[&_button]:min-h-11">
     <HearthLiveBanner :member-id="member.id" :number="sessionNumber" :title="sessionTitle" />
     <!-- A character handed over (#1059): what the sheet says, with its button. -->
     <CharacterCaretakingNotice :member="member" class="hearth-wide torn hearth-paper" />
     <HearthTableQuestions :member="member" class="hearth-wide" />
     <HearthLevelToSpend class="hearth-wide" />
-    <div class="hearth-turn">
+    <div class="hearth-turn" :class="{ 'hearth-fight': fight }">
       <div class="hearth-col hearth-turn-waiting">
         <!-- t7's claim cards join the rest card in this slot (#1437). -->
         <HearthWaiting>
@@ -22,21 +26,26 @@
         <HearthWhileAway :member="member" active-only />
         <HearthVitals :member="member" :rolls="turn.rolls" @roll="onChildRoll" />
       </div>
-      <div class="hearth-col hearth-turn-do">
-        <HearthAttacks :member="member" :sheet="turn" :features="features" />
-        <!-- A beast form uses none of the character's own features, as on the Combat tab. -->
-        <HearthFeatures
-          v-if="!turn.beastMonster.value"
-          :member="member"
-          :rolls="turn.rolls"
-          :features="features"
-          @roll="onChildRoll"
-        />
-        <HearthSpellcasting :member="member" />
-        <HearthChecks :member="member" :sheet="turn" />
+      <!-- One column of its own, except in a fight, where Checks moves beside Vitals. -->
+      <div class="hearth-col hearth-turn-act">
+        <div class="hearth-col hearth-turn-do">
+          <HearthAttacks :member="member" :sheet="turn" :features="features" />
+          <!-- A beast form uses none of the character's own features, as on the Combat tab. -->
+          <HearthFeatures
+            v-if="!turn.beastMonster.value"
+            :member="member"
+            :rolls="turn.rolls"
+            :features="features"
+            @roll="onChildRoll"
+          />
+          <HearthSpellcasting :member="member" />
+        </div>
+        <div class="hearth-col hearth-turn-checks">
+          <HearthChecks :member="member" :sheet="turn" />
+        </div>
       </div>
       <div class="hearth-col hearth-turn-now">
-        <HearthRightNow />
+        <HearthRightNow v-if="!fight" />
         <HearthQuickNote :started-at="startedAt" />
       </div>
     </div>
@@ -64,7 +73,9 @@ import HearthWhileAway from "@/components/player/hearth/HearthWhileAway.vue";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useCharacterRolls } from "@/composables/party/useCharacterRolls";
+import { useIsMobile } from "@/composables/useBreakpoint";
 import { useLazyMount } from "@/composables/useLazyMount";
+import { usePlayerUiStore } from "@/stores/ui/player";
 import type { PartyMember } from "@/types/party.types";
 import "./hearth-layout.css";
 
@@ -86,6 +97,11 @@ const { member, startedAt, sessionNumber, sessionTitle } = defineProps<{
 const HearthRestCard = defineAsyncComponent(() => import("@/components/player/hearth/HearthRestCard.vue"));
 // Latched: the call clears as the rest is taken, and the saves and recharged items that follow are the card's to show.
 const restMounted = useLazyMount(computed(() => !!member.rest_called));
+
+// The encounter panel is an aside only from md up (PlayerLayout); below that the flag draws nothing beside the page.
+const playerUi = usePlayerUiStore();
+const isMobile = useIsMobile();
+const fight = computed(() => playerUi.encounterPanelOpen && !isMobile.value);
 
 // One set of d20 answers and one feature graph for the whole turn.
 const turn = useCharacterRolls(computed(() => member));

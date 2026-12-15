@@ -8,6 +8,7 @@
         <AppButton
           variant="primary"
           size="sm"
+          class="pointer-coarse:min-h-11"
           :to="{ name: 'play-character-levelup', query: { memberId: c.id } }"
           label="Choose what it brings"
         />

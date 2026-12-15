@@ -1,7 +1,7 @@
 <template>
   <HearthSection title="Vitals">
-    <!-- Most players hold a tablet: every control here is 44px under a finger (#1437 y2). -->
-    <div class="flex flex-col gap-3 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:min-h-11">
+    <!-- Most players hold a tablet: the fields are 44px under a finger, as the board's buttons are (#1437 y2). -->
+    <div class="flex flex-col gap-3 pointer-coarse:[&_input]:min-h-11">
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div class="flex items-baseline gap-1.5" :aria-label="`Hit points ${hp.current} of ${hp.max}`">
           <span class="hearth-num" :class="hp.textClass">{{ hp.current }}</span>
