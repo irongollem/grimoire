@@ -16,6 +16,14 @@ describe("createIdentityChangeGate", () => {
     expect(changed("dm-2", "SIGNED_IN")).toBe(true);
   });
 
+  it("says nothing when auth-js announces the stored session on a reload, whatever it calls it (#1448)", () => {
+    for (const event of ["SIGNED_IN", "TOKEN_REFRESHED"]) {
+      const changed = createIdentityChangeGate("dm-1");
+      expect(changed("dm-1", event)).toBe(false);
+      expect(changed("dm-2", "SIGNED_IN")).toBe(true);
+    }
+  });
+
   it("still reports a first sighting that arrives as SIGNED_IN", () => {
     const changed = createIdentityChangeGate();
     expect(changed("dm-1", "SIGNED_IN")).toBe(true);
