@@ -41,7 +41,7 @@ export interface RolledAction {
 
 /** A rolled preview held for the DM's yes. */
 export interface RolledDraft {
-  /** What Create says ("Create NPC", "Add as item"). */
+  /** What Create says ("Create NPC", "Add as item"). Empty when the draft has no `create` (a rumour). */
   action: string;
   /** What it makes, for the discard line and the folded notes ("NPC", "trinket"). */
   noun: string;
@@ -50,8 +50,11 @@ export interface RolledDraft {
   parts: readonly RolledPart[];
   /** A fresh value for one part from a seed, given the other parts as they stand (a name that follows the species). Pure. */
   reroll(key: string, seed: number, parts: readonly RolledPart[]): RolledPart;
-  /** Saves the parts as they stand. Resolves with `record: null` and a failed part when nothing was saved; never throws for that. */
-  create(parts: readonly RolledPart[]): Promise<AskRunResult>;
+  /**
+   * Saves the parts as they stand. Resolves with `record: null` and a failed part when nothing was saved; never throws for that.
+   * Absent on a draft that makes no record (a rumour: it is copied or pinned): the card draws no Create then.
+   */
+  create?(parts: readonly RolledPart[]): Promise<AskRunResult>;
   /** Extra buttons (Copy, Pin to a notice board). */
   actions?: readonly RolledAction[];
   /** The hand-off to the AI route: the proposal's concept and inputs the rows become. Absent where the generator has no AI route. */
