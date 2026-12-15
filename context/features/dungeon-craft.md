@@ -317,6 +317,8 @@ The shared campaign realtime registry listens for `puzzle_rooms` changes. Becaus
 
 ## Roll Tables
 
+*Epic #1449 (15 Dec 2026) redesigns tables as generators: weights, a table inside an entry, roll twice, a trace, and a card in the Familiar for every table. Not built yet; the decisions are in [ask-grimoire.md](ask-grimoire.md#design-record-grimoire-works-without-ai).*
+
 ### What they are
 
 Roll tables are random-result tables built around a single die. They are used for wandering monster tables, random event tables, and similar "what happens next?" mechanics. Each entry covers an inclusive numeric range; rolling the die lands on one entry.
