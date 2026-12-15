@@ -112,6 +112,17 @@ values ('srd_guard_test_pack', 'Guard Test Pack', 'srd-2014', 'guard_test_pack',
 insert into entity_notes (user_id, entity_type, entity_id, is_private, shared_with_dm)
 values ('$U', 'monster', 'srd_guard_test_missing', false, false);
 
+-- A roll table entry creature link (#1449) to a library monster that is not there: on a library table, and on a
+-- campaign copy that carries a library id.
+insert into library_roll_tables (id, name, entries, source)
+values ('guard_test_table', 'Guard Test Table',
+  jsonb_build_array(jsonb_build_object('label', 'x', 'min', 1, 'max', 1,
+    'ref', jsonb_build_object('kind', 'monster', 'id', 'srd_guard_test_missing'))), 'grimoire-dungeon-craft');
+insert into roll_tables (user_id, name, entries)
+values ('$U', 'Guard Test Copy',
+  jsonb_build_array(jsonb_build_object('label', 'x', 'min', 1, 'max', 1,
+    'ref', jsonb_build_object('kind', 'monster', 'id', 'srd_guard_test_missing'))));
+
 \i $CHECK_FILE
 rollback;
 SQL
@@ -124,7 +135,9 @@ for expected in \
   'entity_notes.entity_id' \
   'pending grants and pack contents' \
   'encounters.item_ids' \
-  'class_features.mechanics.grants.spells\[\].spell_id'
+  'class_features.mechanics.grants.spells\[\].spell_id' \
+  'library_roll_tables.entries\[\].ref (monster)' \
+  'roll_tables.entries\[\].ref (monster)'
 do
   echo "$caught" | grep -q "$expected" \
     || fail "guard did not report a planted violation of: $(echo "$expected" | tr -d '\\')"
@@ -167,6 +180,19 @@ insert into entity_notes (user_id, entity_type, entity_id, is_private, shared_wi
 values ('$U', 'item',    'srd_guard_test_longsword',  false, false),
        ('$U', 'spell',   'srd_guard_test_light',      false, false),
        ('$U', 'monster', gen_random_uuid()::text,     false, false);
+
+-- Entry links that resolve, or name a campaign monster by uuid: silent.
+insert into library_monsters (id, name, monster_type, stat_block, ruleset, conceptual_key, source_document_key, source_record_key)
+values ('srd_guard_test_wolf', 'Guard Test Wolf', 'beast', '{}'::jsonb, '2014', 'guard_test_wolf', 'srd-2014', 'guard_test_wolf');
+insert into library_roll_tables (id, name, entries, source)
+values ('guard_test_table', 'Guard Test Table',
+  jsonb_build_array(jsonb_build_object('label', 'x', 'min', 1, 'max', 1,
+    'ref', jsonb_build_object('kind', 'monster', 'id', 'srd_guard_test_wolf'))), 'grimoire-dungeon-craft');
+insert into roll_tables (user_id, name, entries)
+values ('$U', 'Guard Test Copy',
+  jsonb_build_array(
+    jsonb_build_object('label', 'x', 'min', 1, 'max', 1, 'ref', jsonb_build_object('kind', 'monster', 'id', 'srd_guard_test_wolf')),
+    jsonb_build_object('label', 'y', 'min', 2, 'max', 2, 'ref', jsonb_build_object('kind', 'monster', 'id', gen_random_uuid()::text))));
 
 \i $CHECK_FILE
 rollback;

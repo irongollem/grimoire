@@ -277,6 +277,16 @@ select check_name, cnt from (
          case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
        cross join lateral regexp_matches(e->>'label', '\{\{table:([A-Za-z0-9_-]+)\}\}', 'g') as m
        where not exists (select 1 from library_roll_tables s where s.id = m[1]))
+  -- A roll table entry's creature link (`ref`, #1212; the Grimoire Tables wilderness entries carry one, #1449) is a campaign
+  -- monster's uuid or a library monster's text id. A library table's ref is always a library id (the campaign copies are
+  -- checked below, `roll_tables.entries[].ref (monster)`). A text id that stops resolving loses the entry's picture and stat
+  -- block without a sound.
+  union all select 'library_roll_tables.entries[].ref (monster) -> library_monsters',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       where e->'ref'->>'kind' = 'monster'
+         and not exists (select 1 from library_monsters s where s.id = e->'ref'->>'id'))
   -- ---- name cultures (#1449) ----------------------------------------------
   -- A place, faction or species pins a culture by `name_culture_id`: a uuid is a campaign roll table, anything else a
   -- library table's text id. No FK can hold the mixed kinds, so a pin that stops resolving falls to the default
