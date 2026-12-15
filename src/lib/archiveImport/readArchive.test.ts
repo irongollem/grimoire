@@ -287,8 +287,10 @@ describe("limits", () => {
     // A tiny zip whose entries claim to unpack past the guard. Building the real
     // 101 MB took long enough to time out under a full parallel run, and a
     // claim with nothing behind it also proves the guard fires on the declared
-    // sizes alone, before anything is inflated.
-    const archive = zip({ "a.md": "a", "b.md": "b" });
+    // sizes alone, before anything is inflated. The entries are stored, not
+    // deflated: since fflate 0.8.4 a deflated entry claiming more than 1032x its
+    // compressed size is refused as corrupt before the filter ever sees it.
+    const archive = { name: "export.zip", bytes: zipSync({ "a.md": strToU8("a"), "b.md": strToU8("b") }, { level: 0 }) };
     claimUncompressedSize(archive.bytes, MAX_ARCHIVE_BYTES / 2 + 1);
     expect(() => readArchive([archive])).toThrowError(expect.objectContaining({ code: "too_large" }));
   });

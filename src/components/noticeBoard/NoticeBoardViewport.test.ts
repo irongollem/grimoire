@@ -21,6 +21,8 @@ afterEach(() => {
 
 async function mountBoard(props: Record<string, unknown> = {}) {
   const w = mount(NoticeBoardViewport, { props: { surface: "cork", pins: [goat, grell, sealed], ...props }, attachTo: document.body });
+  // jsdom (31.2+) throws NotFoundError when capturing a pointer it never saw go down, and these pointers are synthetic.
+  Object.assign(w.get("[data-viewport]").element, { setPointerCapture: () => undefined });
   await w.vm.$nextTick();
   return w;
 }

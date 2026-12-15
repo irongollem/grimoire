@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import { useRoute, useRouter, type RouteLocationRaw } from "vue-router";
+import { historyBack } from "@/lib/historyBack";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useMyCharacters, useParty } from "@/composables/party/useParty";
@@ -96,12 +97,11 @@ export function usePickerCharacter() {
 
   /** Where to go after changing `m`. */
   function afterChangeRoute(m: PartyMember): RouteLocationRaw {
-    const back: unknown = router.options.history.state.back;
     return pickerReturnRoute({
       isOtherCharacter: isOtherCharacter.value,
       campaignId: m.campaign_id,
       memberId: m.id,
-      back: typeof back === "string" ? back : null,
+      back: historyBack(router),
     });
   }
 

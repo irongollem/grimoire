@@ -2,6 +2,7 @@ import { ref, reactive, computed, watch, type InjectionKey } from "vue";
 import { useAutosave } from "@/composables/useAutosave";
 import { changedColumns, cloneDraftValue, draftValueEqual, mergeDraft } from "@/composables/useRecordDraft";
 import { useRouter, useRoute } from "vue-router";
+import { historyBack } from "@/lib/historyBack";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
@@ -518,7 +519,7 @@ export function useCharacterCreationForm() {
   async function finishEditing() {
     await autosave?.saveNow();
     if (autosave?.saveError.value) return; // the status line says what failed; stay so the edit is not lost
-    const cameFrom = (router.options.history.state as { back?: string | null }).back;
+    const cameFrom = historyBack(router);
     if (cameFrom) router.back(); else void router.push(backRoute);
   }
 
