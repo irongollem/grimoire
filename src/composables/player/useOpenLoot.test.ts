@@ -68,6 +68,28 @@ describe("useOpenLoot", () => {
     expect(history).not.toHaveBeenCalled();
   });
 
+  // Bug: fifty claimed drops pushing an older open one past the limit, so a player never sees it.
+  it("asks only for what is still open", async () => {
+    const at = (minute: number) => `2026-12-14T19:${String(minute).padStart(2, "0")}:00Z`;
+    const claimed = Array.from({ length: 50 }, (_, i) =>
+      row(`claimed${i}`, { created_at: at(i + 1), metadata: { claimed_by_user_id: "p2", quantity_remaining: 0 } }),
+    );
+    fake.seed("campaign_messages", [
+      row("oldButOpen", { created_at: at(0), metadata: { claimed_by_user_id: null, quantity_remaining: 1 } }),
+      ...claimed,
+      row("emptied", { created_at: at(52), metadata: { claimed_by_user_id: null, quantity_remaining: 0 } }),
+      row("taken", { type: "currency_drop", created_at: at(53), metadata: { claimed_by_user_id: "p2" } }),
+      row("split", { type: "currency_drop", created_at: at(54), metadata: { claimed_by_user_id: "dm", split: { acks: [] } } }),
+      row("pile", { type: "currency_drop", created_at: at(55), metadata: { claimed_by_user_id: null } }),
+      row("sold", { type: "player_offer", created_at: at(56), metadata: { sold_to_user_id: "p2" } }),
+      row("paid", { type: "vendor_offer", created_at: at(57), metadata: { paid_by_user_id: "p2" } }),
+      row("forSale", { type: "vendor_offer", created_at: at(58), metadata: { paid_by_user_id: null } }),
+    ]);
+    const { result } = run();
+    await flushPromises();
+    expect(result.messages.value.map((m) => m.id)).toEqual(["forSale", "pile", "split", "oldButOpen"]);
+  });
+
   // Bug: one campaign's or one evening's cached loot served for another.
   it("keys the cache by campaign and session start", async () => {
     const { client, sinceRef } = run();
@@ -98,8 +120,8 @@ describe("useOpenLoot", () => {
   // Bug: a refused read passing for "nothing waiting" with no report (CLAUDE.md Client Reads).
   it("fails the query when the read fails", async () => {
     fake.failNext("campaign_messages", { message: "denied" });
-    const { client } = run();
+    const { result } = run();
     await flushPromises();
-    expect(client.getQueryCache().getAll()[0]?.state.status).toBe("error");
+    expect(result.failed.value).toBe(true);
   });
 });

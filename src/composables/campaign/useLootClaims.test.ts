@@ -21,7 +21,10 @@ const { fake, claims, invalidate, failure } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 vi.mock("@tanstack/vue-query", () => ({ useQueryClient: () => ({ invalidateQueries: invalidate }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => claims }));
-vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: failure }) }));
+vi.mock("@/composables/campaign/chatSendErrors", async (original) => ({
+  ...(await original<object>()),
+  useChatSendFailure: () => ({ reportChatFailure: failure }),
+}));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: { value: [] } }) }));
 vi.mock("@/composables/party/useSpeaker", () => ({ useSpeaker: () => ({ speakerName: () => "" }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ linkedPartyMemberId: "m1", publicName: "Ann" }) }));
@@ -50,12 +53,28 @@ describe("useLootClaims", () => {
     expect(invalidated()).toEqual(expect.arrayContaining(["open-loot", also]));
   });
 
-  // Bug: a lost race toasted as a failure, or refreshing as if something was delivered.
-  it("says nothing when someone else was first", async () => {
-    claims.claimItemDrop.mockRejectedValue(new Error("already claimed"));
-    await useLootClaims().claimItem(item, false);
-    expect(invalidated()).toEqual([]);
+  // Bug: a lost race toasted as a failure, refreshing packs as if something was delivered, or leaving the gone drop up.
+  it.each([
+    ["a claim", "claimItemDrop", "Already claimed", () => useLootClaims().claimItem(item, false)],
+    ["a grab", "grabItemDrop", "stack exhausted", () => useLootClaims().grabItem(item, 1, false)],
+    ["coins", "claimCurrencyDrop", "Already claimed", () => useLootClaims().claimCurrency(coins)],
+  ] as const)("only re-reads the table when someone else was first: %s", async (_name, fn, said, act) => {
+    claims[fn].mockRejectedValue({ message: said });
+    await act();
+    expect(invalidated()).toEqual(["open-loot"]);
     expect(failure).not.toHaveBeenCalled();
+  });
+
+  // Bug: a refused or failed claim swallowed, so the button seems to do nothing.
+  it.each([
+    ["a claim", "claimItemDrop", () => useLootClaims().claimItem(item, false)],
+    ["a grab", "grabItemDrop", () => useLootClaims().grabItem(item, 1, false)],
+    ["coins", "claimCurrencyDrop", () => useLootClaims().claimCurrency(coins)],
+  ] as const)("reports any other failure of %s", async (_name, fn, act) => {
+    claims[fn].mockRejectedValue({ message: "Not a campaign member" });
+    await act();
+    expect(failure).toHaveBeenCalledOnce();
+    expect(invalidated()).toEqual([]);
   });
 
   // Bug: a closed roll swallowed silently, so the press seems to have counted.

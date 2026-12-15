@@ -49,7 +49,7 @@
         variant="primary"
         size="md"
         class="pointer-coarse:min-h-11"
-        :label="takesAll ? 'Take' : 'Take one'"
+        :label="takeLabel"
         :loading="busy"
         :disabled="busy"
         @click="emit('take')"
@@ -161,6 +161,11 @@ const money = (amount: Coins) => formatCoins(amount, currency.value);
 const rollOpen = computed(() => item.value?.roll !== undefined && item.value.roll.resolved_at === null);
 /** A drop with no list of takers is claimed whole, as the chat's "Claim" does. */
 const takesAll = computed(() => item.value?.claims === undefined && (item.value?.quantity ?? 1) > 1);
+/** The word says how much the tap takes: of a pile that is shared out, one; a single thing needs no count. */
+const takeLabel = computed(() => {
+  if (takesAll.value) return "Take all";
+  return (item.value?.quantity ?? 1) > 1 ? "Take one" : "Take";
+});
 
 const { lowArt } = useLowArt();
 const { shownArt } = useHideAiArt();

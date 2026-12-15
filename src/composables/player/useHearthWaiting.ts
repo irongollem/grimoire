@@ -48,7 +48,7 @@ export function useHearthWaiting() {
   const auth = useAuthStore();
   const { data: sessionState } = usePlayerSessionState(() => campaign.activeCampaignId);
   const startedAt = () => sessionState.value?.startedAt ?? null;
-  const { messages } = useOpenLoot(startedAt);
+  const { messages, failed: lootFailed, retry: retryLoot } = useOpenLoot(startedAt);
   const seated = computed(() => !!campaign.activeCampaignId && !!memberId.value);
 
   const rows = computed<WaitingRow[]>(() => {
@@ -94,5 +94,5 @@ export function useHearthWaiting() {
 
   // `messages` is every loot message of the session, open for me or not: a roll I have already entered
   // still needs its clock watched.
-  return { rows, rest, count, messages };
+  return { rows, rest, count, messages, lootFailed, retryLoot };
 }

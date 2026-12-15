@@ -1,7 +1,7 @@
 <template>
   <!-- A phone has no room for an empty notice: Attacks belong on its first screen. Hidden, not removed, so the rest
        card in the slot keeps its follow-up dialogs. -->
-  <HearthSection title="Waiting for you" :class="rows.length || rest ? undefined : 'max-md:hidden'">
+  <HearthSection title="Waiting for you" :class="rows.length || rest || lootFailed ? undefined : 'max-md:hidden'">
     <template v-if="count" #end>
       <span class="flex items-center gap-1.5 text-label text-muted-foreground">
         <EntityNewDot :is-new="true" size="sm" :title="`${count} waiting`" />
@@ -11,6 +11,11 @@
 
     <!-- What needs more than a card of this list, such as a called rest; it is in the count but not in the list. -->
     <slot name="cards" />
+
+    <div v-if="lootFailed" role="alert" class="flex flex-wrap items-center gap-2 text-body text-ink-caution">
+      <span>Couldn't read the loot on the table.</span>
+      <AppButton variant="subtle" size="md" class="pointer-coarse:min-h-11" label="Try again" @click="retryLoot" />
+    </div>
 
     <ul v-if="rows.length" class="flex flex-col gap-1.5">
       <HearthWaitingCard
@@ -26,7 +31,7 @@
         @open-chat="appUi.openChatAt(w.messageId)"
       />
     </ul>
-    <p v-else-if="!rest" class="text-body text-muted-foreground">Nothing waiting for you.</p>
+    <p v-else-if="!rest && !lootFailed" class="text-body text-muted-foreground">Nothing waiting for you.</p>
   </HearthSection>
 </template>
 
@@ -34,6 +39,7 @@
 import { reactive } from "vue";
 import HearthSection from "./HearthSection.vue";
 import HearthWaitingCard from "./HearthWaitingCard.vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useLootClaims } from "@/composables/campaign/useLootClaims";
@@ -48,7 +54,7 @@ import type { ItemDropMetadata, LootRollChoice } from "@/types/chat.types";
  * tapped first wins. A chest and an offer open in the chat; a handout opens its page.
  */
 const appUi = useAppUiStore();
-const { rows, rest, count, messages } = useHearthWaiting();
+const { rows, rest, count, messages, lootFailed, retryLoot } = useHearthWaiting();
 const { memberId } = useSeatMember();
 const loot = useLootClaims({ memberId: () => memberId.value });
 loot.watchRollClock(messages);

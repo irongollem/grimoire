@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
     watchRollClock: vi.fn(),
   },
   messages: null as unknown,
+  lootFailed: false,
+  retryLoot: vi.fn(),
 }));
 
 vi.mock("@/composables/player/useHearthWaiting", () => ({
@@ -27,6 +29,8 @@ vi.mock("@/composables/player/useHearthWaiting", () => ({
     rest: computed(() => state.rest),
     count: computed(() => state.rows.length + (state.rest ? 1 : 0)),
     messages: state.messages,
+    lootFailed: computed(() => state.lootFailed),
+    retryLoot: state.retryLoot,
   }),
 }));
 vi.mock("@/composables/campaign/useLootClaims", () => ({
@@ -64,6 +68,7 @@ beforeEach(() => {
   state.rest = null;
   state.rows = [];
   state.messages = ref([]);
+  state.lootFailed = false;
   vi.clearAllMocks();
 });
 
@@ -75,6 +80,17 @@ describe("HearthWaiting", () => {
     expect(empty.find("section").classes()).toContain("max-md:hidden");
     state.rest = "short";
     expect(render().find("section").classes()).not.toContain("max-md:hidden");
+  });
+
+  // Bug caught: a failed loot read telling the player nothing is waiting, on a phone by hiding the section.
+  it("says the loot could not be read, and offers to try again", async () => {
+    state.lootFailed = true;
+    const wrapper = render();
+    expect(wrapper.text()).toContain("Couldn't read the loot on the table.");
+    expect(wrapper.text()).not.toContain("Nothing waiting for you.");
+    expect(wrapper.find("section").classes()).not.toContain("max-md:hidden");
+    await wrapper.findAll("button").find((b) => b.text() === "Try again")?.trigger("click");
+    expect(state.retryLoot).toHaveBeenCalledOnce();
   });
 
   // Bug caught: "Nothing waiting" printed under a rest card, or the card's slot dropped.

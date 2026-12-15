@@ -101,6 +101,15 @@ describe("HearthWaitingCard", () => {
     expect(wrapper.emitted("open-chat")).toHaveLength(1);
   });
 
+  // Bug caught: a button that says less than the tap takes, or "one" of a single thing.
+  it.each([
+    ["Take all", { quantity: 3 }],
+    ["Take one", { quantity: 3, claims: [] }],
+    ["Take", { quantity: 1, claims: [] }],
+  ])("says %s", (label, over) => {
+    expect(labels(render({ row: row("item", { ...potion, claims: undefined, ...over }) }))[0]).toBe(label);
+  });
+
   // Bug caught: a second tap while the claim is in flight.
   it.each([
     ["Take one", row("item", potion)],

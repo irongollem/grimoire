@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { OPEN_LOOT_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
-import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
+import { postgrestMessage, useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useLootRollClock } from "@/composables/campaign/useLootRollClock";
 import { useParty } from "@/composables/party/useParty";
 import { useSpeaker } from "@/composables/party/useSpeaker";
@@ -15,8 +15,8 @@ import type { CampaignMessage, CurrencyDropMetadata, ItemDropMetadata, LootRollC
  *
  * Each takes the message itself (the Hearth's rows are not in the chat's message list) and goes through the claim
  * functions of `useCampaignMessages`, so the chat singleton is patched too. After a claim the open-loot read and the
- * inventory, item and party queries are refreshed. A lost race is normal and silent for a claim; anything else on a
- * roll or an acknowledgement is reported through the chat's own failure toast.
+ * inventory, item and party queries are refreshed. A lost race for a claim is normal and silent, and re-reads the
+ * table; any other failure is reported through the chat's own failure toast.
  *
  * `enabled` gates the party read that names the claimer: the chat is mounted on every DM page and passes whether its
  * panel is open; the Hearth leaves it on. `memberId` is who receives the loot: the chat leaves it at the linked
@@ -52,6 +52,13 @@ export function useLootClaims(options: { enabled?: () => boolean; memberId?: () 
     void queryClient.invalidateQueries({ queryKey: ["items"] });
   }
 
+  /** Someone else being first is the table working; anything else is a failure the player has to hear about. */
+  function claimFailed(e: unknown, what: string) {
+    const said = postgrestMessage(e);
+    if (said === "Already claimed" || said === "stack exhausted") refreshOpenLoot();
+    else reportChatFailure(e, what);
+  }
+
   /** A roll that settled with winners moved items into inventories. */
   function refreshAfterRoll(meta: ItemDropMetadata) {
     refreshOpenLoot();
@@ -67,8 +74,9 @@ export function useLootClaims(options: { enabled?: () => boolean; memberId?: () 
     // so a tab close or network drop cannot mark it claimed yet lose the item.
     try {
       await claimItemDrop(message.id, resolveClaimerName(), partyMemberId);
-    } catch {
-      return; // already claimed by someone else or RLS denied: nothing delivered
+    } catch (e) {
+      claimFailed(e, "take that drop");
+      return;
     }
     refreshInventory();
     refreshOpenLoot();
@@ -81,8 +89,9 @@ export function useLootClaims(options: { enabled?: () => boolean; memberId?: () 
     // grab_item_drop records the grab AND delivers the quantity atomically.
     try {
       await grabItemDrop(message.id, qty, resolveClaimerName(), partyMemberId);
-    } catch {
-      return; // stack exhausted or RLS denied: nothing delivered
+    } catch (e) {
+      claimFailed(e, "take that drop");
+      return;
     }
     refreshInventory();
     refreshOpenLoot();
@@ -112,8 +121,9 @@ export function useLootClaims(options: { enabled?: () => boolean; memberId?: () 
     // claim_currency_drop credits the purse in the transaction that stamps the claim.
     try {
       await claimCurrencyDrop(message.id, resolveClaimerName(), receiverId());
-    } catch {
-      return; // lost the race or RLS denied: nothing credited
+    } catch (e) {
+      claimFailed(e, "take those coins");
+      return;
     }
     void queryClient.invalidateQueries({ queryKey: ["party"] });
     refreshOpenLoot();
