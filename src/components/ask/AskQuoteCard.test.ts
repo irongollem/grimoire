@@ -23,7 +23,7 @@ function adapters(quote: AskQuote | null, screen = false): AskAdapters {
   };
 }
 
-function card(quote: AskQuote | null, over: { state?: "quote" | "running" | "cancelled"; screen?: boolean; button?: boolean; concept?: string; quick?: boolean } = {}) {
+function card(quote: AskQuote | null, over: { state?: "quote" | "running" | "cancelled"; screen?: boolean; button?: boolean; concept?: string; quick?: boolean; aiOff?: boolean } = {}) {
   const wrapped = adapters(quote, over.screen);
   if (over.quick) {
     const base = wrapped.adapterFor("npc");
@@ -33,6 +33,7 @@ function card(quote: AskQuote | null, over: { state?: "quote" | "running" | "can
     props: {
       item: { kind: "proposal", id: 1, proposal: { ...proposal, concept: over.concept ?? proposal.concept }, state: over.state ?? "quote", choices: {}, ...(over.button ? { origin: "button" as const } : {}) },
       adapters: wrapped,
+      ...(over.aiOff ? { aiOff: true } : {}),
     },
     global: { stubs: { RouterLink: true } },
   });
@@ -246,5 +247,15 @@ describe("AskQuoteCard", () => {
       const broke = card({ ...ready, block: { reason: "credits", message: "Short." } }, { button: true, quick: true, concept: "a baker" });
       expect(broke.get('[data-testid="ask-quick"]').attributes("disabled")).toBeUndefined();
     });
+  });
+});
+
+describe("AskQuoteCard with AI off (#1449)", () => {
+  // Bug: a generator that works in its own screen is still opened from a card left in the thread.
+  it("offers no way into a generator's own screen, and says why", () => {
+    const w = card(null, { screen: true, aiOff: true });
+    expect(w.text()).toContain("This one works in its own screen.");
+    expect(w.findAll("button")).toHaveLength(0);
+    expect(w.text()).toContain("Generative AI is off for this campaign.");
   });
 });

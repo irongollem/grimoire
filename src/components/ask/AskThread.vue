@@ -21,7 +21,7 @@
         @choose="emit('choose', item.id, $event)"
       />
       <AskRead v-else-if="item.kind === 'read'" :records="item.records" />
-      <AskIdeas v-else-if="item.kind === 'ideas'" :ideas="item.ideas" :handed-off="item.handedOff" @hand-off="emit('hand-off', item.id, $event)" />
+      <AskIdeas v-else-if="item.kind === 'ideas'" :ai-off="aiOff" :ideas="item.ideas" :handed-off="item.handedOff" @hand-off="emit('hand-off', item.id, $event)" />
       <AskPending
         v-else-if="item.kind === 'proposal' && item.state !== 'quote' && item.state !== 'cancelled' && generatorAction(item)"
         :state="item.state"
@@ -59,6 +59,7 @@
         v-else-if="item.kind === 'proposal'"
         :item="item"
         :adapters="adapters"
+        :ai-off="aiOff"
         @confirm="emit('confirm', item.id)"
         @cancel="emit('cancel', item.id)"
         @adjust="emit('adjust', item.id, $event)"
@@ -74,6 +75,7 @@
         :action="proposalAction(item.proposalItemId)"
         :noun="proposalNoun(item.proposalItemId)"
         :again="againFor(item.proposalItemId)"
+        :ai-off="aiOff"
         @create="emit('create', item.id)"
         @again="emit('again', item.id)"
         @act="(section, row) => emit('act', item.id, section, row)"
@@ -86,6 +88,7 @@
       <AskResultCard
         v-else-if="item.kind === 'result'"
         :item="item"
+        :ai-off="aiOff"
         @retry="emit('retry', item.id, $event)"
         @leave="emit('leave', item.id, $event)"
       />
@@ -104,6 +107,7 @@
         :item="item"
         :pitch-written="walk?.pitchWritten ?? false"
         :species-kept="walk?.speciesKept ?? false"
+        :ai-off="aiOff"
         @write="emit('walk-write', item.id, $event)"
         @enhance="emit('walk-enhance', item.id, $event)"
         @again="emit('walk-again', item.id)"
@@ -150,7 +154,7 @@ import type { WalkStopRef } from "@/lib/canon/canonWalk";
 // A rolled table brings the reads of what its entries name, so its card loads when there is one.
 const AskTableCard = defineAsyncComponent(() => import("@/components/ask/AskTableCard.vue"));
 
-const { items, adapters, running = false, replayable = false, playingText = null, walk = undefined } = defineProps<{
+const { items, adapters, running = false, replayable = false, playingText = null, walk = undefined, aiOff = false } = defineProps<{
   items: AskItem[];
   adapters: AskAdapters;
   running?: boolean;
@@ -160,6 +164,8 @@ const { items, adapters, running = false, replayable = false, playingText = null
   playingText?: string | null;
   /** "Design it with me" (#1282), while it has something to show. */
   walk?: AskWalkView;
+  /** The campaign is short of Everything: cards already here keep what was made and offer nothing that asks a model. */
+  aiOff?: boolean;
 }>();
 const emit = defineEmits<{
   choose: [itemId: number, choice: AskChoice];

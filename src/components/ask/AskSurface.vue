@@ -57,6 +57,7 @@
 
     <!-- Kept mounted behind the shelf, so it scrolls to and focuses what a choice on the shelf adds. -->
     <AskThread
+      :ai-off="!words"
       v-show="!showShelf"
       :items="items"
       :walk="walk"

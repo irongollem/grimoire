@@ -522,6 +522,15 @@ describe("AskPanel without words (#1449)", () => {
     w.unmount();
   });
 
+  // Bug caught: the thread not told AI is off, so its cards keep their AI buttons.
+  it("tells the thread the campaign's AI is off", async () => {
+    useAskUiStore().openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("aiOff")).toBe(true);
+    w.unmount();
+  });
+
   // Bug caught: a table asked for while the reads are on their way rolled never, or rolled again each time they refetch
   // (or the panel remounts).
   it("rolls a waiting table once, when the tables arrive", async () => {

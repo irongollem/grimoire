@@ -20,6 +20,8 @@ export interface AskPreviewsDeps {
   /** Whether a thread is still its campaign's live one: false once the DM started it over, so a late press writes nothing into it. */
   alive: (thread: AskThreadState) => boolean;
   adapters: AskAdapters;
+  /** Whether a model may be asked in the campaign on screen: "Again" asks one. Create saves what is already paid for. */
+  canAskInWords: () => boolean;
   /** A finished run's end (the result card and the panel's notice), in the thread it started in. */
   land: (thread: AskThreadState, item: ProposalItem, result: AskRunResult, from: { startedAt: string; campaignName: string; credits: number }) => void;
 }
@@ -101,7 +103,7 @@ export function useAskPreviews(deps: AskPreviewsDeps) {
     const thread = deps.thread();
     const card = findItem(thread.items, previewId, "preview");
     const keep = thread.held.get(previewId);
-    if (!card || !keep || card.phase !== "ready") return;
+    if (!card || !keep || card.phase !== "ready" || !deps.canAskInWords()) return;
     // A press on a row made a record from this generation, and a second generation would orphan it (the adapter's own
     // record of what was built belongs to the one shown). A save of unknown outcome is the same: check the list first.
     if (hasRow(card, "running") || hasRow(card, "done")) return;

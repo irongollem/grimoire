@@ -133,3 +133,24 @@ describe("AskThread", () => {
     expect(w.emitted("review")?.[0]).toEqual([report]);
   });
 });
+
+describe("AskThread with AI off (#1449)", () => {
+  // Bug: a kind of card is left out of the pass-down and keeps its AI button.
+  it("tells every card that can ask a model", () => {
+    const told = (name: string) => ({ props: ["aiOff"], template: `<i data-card="${name}" :data-off="String(aiOff)" />` });
+    const items = [
+      { kind: "proposal", id: 1, proposal, state: "quote", choices: {} },
+      { kind: "result", id: 2, name: "Mara", noun: "NPC", review: false, record: null, route: null, parts: [] },
+      { kind: "ideas", id: 3, ideas: [], handedOff: [] },
+      { kind: "preview", id: 4, proposalItemId: 1, phase: "ready", rows: {}, shown: { title: "T", sections: [] } },
+      { kind: "walk-block", id: 5, stop: { step: "voice", memberId: null, memberName: null }, answer: "", phase: "open" },
+    ] satisfies AskItem[];
+    const w = mount(AskThread, {
+      props: { items, adapters, aiOff: true },
+      global: { stubs: { AskQuoteCard: told("quote"), AskResultCard: told("result"), AskIdeas: told("ideas"), AskPreviewCard: told("preview"), AskWalkBlock: told("walk") } },
+    });
+    expect(w.findAll("[data-card]").map((c) => [c.attributes("data-card"), c.attributes("data-off")])).toEqual(
+      ["quote", "result", "ideas", "preview", "walk"].map((name) => [name, "true"]),
+    );
+  });
+});

@@ -201,8 +201,7 @@ export function useAskConversation(deps: AskConversationDeps) {
     thread: () => current,
     alive,
     adapters: deps.adapters,
-    land: (thread, item, result, from) => land(thread, item, result, from),
-  });
+    land: (thread, item, result, from) => land(thread, item, result, from), canAskInWords: () => deps.canAskInWords() });
   const { generating, holding } = previews;
 
   /** Adds to a thread (the one on screen unless a run that started in another says so). */
@@ -470,7 +469,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   function handOff(itemId: number, ideaIndex: number) {
     const item = find(itemId, "ideas");
     const idea = item?.ideas[ideaIndex];
-    if (!item || !idea?.handoff || item.handedOff.includes(ideaIndex)) return;
+    if (!item || !idea?.handoff || item.handedOff.includes(ideaIndex) || !deps.canAskInWords()) return;
     item.handedOff.push(ideaIndex);
     push({
       kind: "proposal",
@@ -558,6 +557,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   async function launch(itemId: number, how: "run" | "quick") {
     const first = find(itemId, "proposal");
     if (first?.state !== "quote") return;
+    if (how === "run" && !deps.canAskInWords()) return;
     // The answers as they stand at the press: a change after it, or while the notice is asked, cannot reach the run.
     const choices = { ...first.choices };
     // Quick create asks no model, so only the AI route needs the notice; a "Not now" leaves the quote as it was.
@@ -569,7 +569,8 @@ export function useAskConversation(deps: AskConversationDeps) {
       // Look again after the wait: a second press, a cancel or a new conversation may have got in first.
     }
     const item = find(itemId, "proposal");
-    if (item?.state !== "quote") return;
+    // The setting may have changed while the notice was up or the adapter loaded.
+    if (item?.state !== "quote" || (how === "run" && !deps.canAskInWords())) return;
     const { proposal } = item;
     const generator = askGenerator(proposal.generator);
     if (!generator || !adapter) return;
@@ -669,6 +670,8 @@ export function useAskConversation(deps: AskConversationDeps) {
     const item = find(resultId, "result");
     const part = item?.parts[index];
     if (!item || !part?.retry || part.left) return;
+    // A retry that costs nothing saves what was already made; every other one asks a model.
+    if (part.retry.credits !== 0 && !deps.canAskInWords()) return;
     const key = `${resultId}:${index}`;
     if (retrying.has(key)) return;
     retrying.add(key);

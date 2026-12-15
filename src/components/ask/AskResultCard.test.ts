@@ -6,8 +6,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 
 const phone = ref(false);
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/composables/useBreakpoint", () => ({ useIsMobile: () => phone }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }), RouterLink: { props: ["to"], template: "<a><slot /></a>" } }));
+vi.mock("@/composables/useBreakpoint", () => ({ useIsMobile: () => phone, useIsTouch: () => ref(false) }));
 
 import AskResultCard from "./AskResultCard.vue";
 import { useAskUiStore } from "@/stores/ui/ask";
@@ -56,5 +56,19 @@ describe("AskResultCard: opening the result", () => {
       expect(ask.open).toBe(staysOpen);
       w.unmount();
     }
+  });
+});
+
+describe("AskResultCard with AI off (#1449)", () => {
+  const failed = (credits: number) => item({ parts: [{ label: "Portrait", ok: false, credits: 0, retry: { credits, run: vi.fn() } }] });
+  const off = (credits: number) => mount(AskResultCard, { props: { item: failed(credits), aiOff: true }, global: { stubs: { AiImageBadge: true, RouterLink: { props: ["to"], template: "<a><slot /></a>" } } } });
+
+  // Bug: a paid repaint offered with AI off, or the free save of a paid draft taken away with it.
+  it("offers only the retry that costs nothing", () => {
+    const paid = off(3);
+    expect(paid.find('[data-testid="ask-retry"]').exists()).toBe(false);
+    expect(paid.text()).toContain("Generative AI is off for this campaign.");
+    expect(paid.text()).toContain("Leave it");
+    expect(off(0).find('[data-testid="ask-retry"]').exists()).toBe(true);
   });
 });

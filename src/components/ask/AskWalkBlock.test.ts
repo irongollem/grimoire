@@ -142,3 +142,17 @@ describe("AskWalkBlock", () => {
     expect(block("voice", { phase: "skipped" }).get("[data-testid=walk-skipped]").text()).toContain("progress list");
   });
 });
+
+describe("AskWalkBlock with AI off (#1449)", () => {
+  // Bug: the walk's cards keep drafting after the campaign's AI is turned off.
+  it.each(["open", "failed", "drafted"] as const)("offers no drafting on a %s block, and says why", (phase) => {
+    const stop = { step: "voice" as const, memberId: null, memberName: null };
+    const w = mount(AskWalkBlock, {
+      props: { item: { kind: "walk-block", id: 7, stop, answer: "warm", phase }, pitchWritten: true, speciesKept: true, aiOff: true },
+      global: { stubs: { CanonReview: true, RouterLink: { props: ["to"], template: "<a><slot /></a>" } } },
+    });
+    expect(w.find('[data-testid="walk-enhance"]').exists()).toBe(false);
+    expect(w.find('[data-testid="walk-again"]').exists()).toBe(false);
+    expect(w.text()).toContain("Generative AI is off for this campaign.");
+  });
+});

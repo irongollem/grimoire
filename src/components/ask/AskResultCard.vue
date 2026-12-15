@@ -24,8 +24,11 @@
             <span v-if="!part.ok && part.error" class="block text-caption text-muted-foreground">{{ part.error }}</span>
           </span>
         </div>
-        <div v-if="!part.ok && part.retry && !part.left" class="flex gap-2 pl-5">
+        <div v-if="!part.ok && part.retry && !part.left" class="flex flex-wrap gap-2 pl-5">
+          <!-- A retry that costs nothing saves what was already made; every other one asks a model. -->
+          <AiOffNotice v-if="aiOff && part.retry.credits !== 0" />
           <AppButton
+            v-else
             variant="outline"
             size="xs"
             :loading="part.retrying === true"
@@ -59,12 +62,13 @@ import { useRouter } from "vue-router";
 import { IconCheck, IconClose } from "@/lib/icons";
 import type { AskItem, ResultPart } from "@/composables/ask/useAskConversation";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useAskUiStore } from "@/stores/ui/ask";
 
-const { item } = defineProps<{ item: Extract<AskItem, { kind: "result" }> }>();
+const { item, aiOff = false } = defineProps<{ item: Extract<AskItem, { kind: "result" }>; aiOff?: boolean }>();
 const emit = defineEmits<{ retry: [index: number]; leave: [index: number] }>();
 
 const router = useRouter();

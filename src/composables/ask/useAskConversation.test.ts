@@ -719,14 +719,14 @@ describe("useAskConversation: a held generation", () => {
   async function held(over: { preview?: AskPreviewAdapter["preview"]; quote?: AskQuote } = {}) {
     const first = made();
     const preview = vi.fn(over.preview ?? (async () => ({ ok: true as const, preview: first })));
-    const price = { quote: over.quote ?? readyQuote };
+    const price = { quote: over.quote ?? readyQuote, words: true };
     const adapter: AskPreviewAdapter = { id: "npc", quote: () => price.quote, preview };
     const onFinished = vi.fn();
     const responses = [sse([{ type: "propose", proposal }, done])];
     const transport = vi.fn(async () => responses.shift() ?? sse([done]));
     const convo = useAskConversation({
       campaignId: () => "c1",
-      canAskInWords: () => true,
+      canAskInWords: () => price.words,
       campaignName: () => "Kind Country",
       context: () => ({ route: "/dashboard" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined },
@@ -762,6 +762,16 @@ describe("useAskConversation: a held generation", () => {
     expect(onFinished).toHaveBeenCalledTimes(1);
     expect(onFinished.mock.calls[0][0]).toMatchObject({ credits: 4, route: "/npcs/n1" });
     expect(previewItem()).toMatchObject({ phase: "saved" });
+  });
+
+  // Bug: a generation held from before the AI was turned down buys another one.
+  it("Again does nothing once AI is off, and Create still saves what was paid for", async () => {
+    const { convo, preview, first, previewItem, price } = await held();
+    price.words = false;
+    await convo.againPreview(previewItem()?.id ?? -1);
+    expect(preview).toHaveBeenCalledTimes(1);
+    await convo.createPreview(previewItem()?.id ?? -1);
+    expect(first.create).toHaveBeenCalledTimes(1);
   });
 
   // Bug caught: a double press on Create making two records.
@@ -1252,5 +1262,43 @@ describe("useAskConversation table rolls (#1449)", () => {
     convo.fail("something else");
     convo.addTableRoll(table, roll("third"));
     expect(convo.items.value.map((i) => i.kind)).toEqual(["table", "error", "table"]);
+  });
+});
+
+describe("useAskConversation: cards already there once AI is turned down (#1449)", () => {
+  // Bug: a priced quote left in the thread still reaches the model.
+  it("does not run a quote", async () => {
+    let words = true;
+    const { convo, run, card } = await withProposal({ words: () => words });
+    words = false;
+    await convo.confirm(card.id);
+    expect(run).not.toHaveBeenCalled();
+    expect(card).toMatchObject({ state: "quote" });
+  });
+
+  // Bug: a failed picture is painted again, and charged, with AI off; or a paid draft can no longer be saved.
+  it.each([
+    [3, 0],
+    [null, 0],
+    [0, 1],
+  ])("retries a part priced %s this many times: %i", async (credits, times) => {
+    let words = true;
+    const retry = vi.fn(async () => ({ label: "Draft", ok: true, credits: 0 }));
+    const { convo, card } = await withProposal({ words: () => words, run: async () => ({ record: null, route: null, parts: [{ label: "Draft", ok: false, credits: 0, retry: { credits, run: retry } }] }) });
+    await convo.confirm(card.id);
+    words = false;
+    await convo.retryPart(convo.items.value.find((i) => i.kind === "result")?.id ?? -1, 0);
+    expect(retry).toHaveBeenCalledTimes(times);
+  });
+
+  // Bug: an idea's handoff opens a generator with AI off.
+  it("does not turn an idea into a card", async () => {
+    let words = true;
+    const idea = { title: "The baker", lines: [], handoff: { generator: "npc", concept: "a baker", inputs: {} } };
+    const { convo } = setup({ words: () => words, responses: [sse([{ type: "ideas", ideas: [idea] }, done])] });
+    await convo.send("ideas");
+    words = false;
+    convo.handOff(convo.items.value.find((i) => i.kind === "ideas")?.id ?? -1, 0);
+    expect(convo.items.value.some((i) => i.kind === "proposal")).toBe(false);
   });
 });
