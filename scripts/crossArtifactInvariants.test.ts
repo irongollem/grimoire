@@ -239,8 +239,12 @@ describe("component tags resolve to real imports", () => {
       const outside =
         source.slice(0, template.index) + source.slice(template.index! + template[0].length);
 
+      // A <script setup> component may render itself: Vue resolves its own tag
+      // from the filename, so a recursive tree (RollTrace, #1449) needs no import.
+      const ownName = file.split("/").pop()!.replace(/\.vue$/, "");
+
       for (const tag of new Set([...template[1].matchAll(/<([A-Z][A-Za-z0-9_]*)/g)].map((m) => m[1]))) {
-        if (BUILT_IN.has(tag)) continue;
+        if (BUILT_IN.has(tag) || tag === ownName) continue;
         checked++;
 
         // Imported by name, via a named/aliased import, or declared locally —
