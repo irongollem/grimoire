@@ -42,14 +42,14 @@ describe("AskForm asides", () => {
   });
 });
 
-describe("AskForm without (#1449)", () => {
+describe("AskForm aiOff (#1449)", () => {
   // Bug caught: Portrait and Alter ego still drawn on the NPC card of a DM with generative AI off; or hiding them dropping their values from the card's inputs.
-  it("draws no field it is told to leave out, and does not touch the inputs", () => {
+  it("draws no aiOnly field short of Everything, and does not touch the inputs", () => {
     const inputs = { portrait: true, alter_ego: true, race: "Elf" };
     const all = form(inputs);
     expect(all.find('[data-testid="ask-field-portrait"]').exists()).toBe(true);
     expect(all.find('[data-testid="ask-field-alter_ego"]').exists()).toBe(true);
-    const w = mount(AskForm, { props: { generator: npc, inputs, without: ["portrait", "alter_ego"] }, global: { stubs: { GeneratorLinksField: true } } });
+    const w = mount(AskForm, { props: { generator: npc, inputs, aiOff: true }, global: { stubs: { GeneratorLinksField: true } } });
     expect(w.find('[data-testid="ask-field-portrait"]').exists()).toBe(false);
     expect(w.find('[data-testid="ask-field-alter_ego"]').exists()).toBe(false);
     expect(w.find('[data-testid="ask-field-race"]').exists()).toBe(true);
