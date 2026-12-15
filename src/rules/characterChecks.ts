@@ -6,6 +6,7 @@ import type { Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineSubject } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AbilityScores } from "../types/multiclass.types.ts";
 import { abilityMod } from "./abilityScore.ts";
+import type { FormFloors } from "./skillCheck.ts";
 import type { PartyMember, SaveKey } from "../types/party.types.ts";
 
 export const ABILITY_KEYS: readonly SaveKey[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -57,14 +58,16 @@ function applied(own: AbilityScores, effects: readonly Sourced[], subject: Engin
  * with the gear's effects in `D20Creature.items`), once; `savingThrowShown` is the number a sheet displays.
  */
 export function savingThrowEntries(
-  member: Pick<PartyMember, "saving_throw_proficiencies" | "proficiency_bonus"> | null | undefined,
+  member: (Pick<PartyMember, "saving_throw_proficiencies" | "proficiency_bonus"> & { form_floors?: FormFloors }) | null | undefined,
   scores: AbilityScores,
 ): Record<string, SaveEntry> | undefined {
   if (!member) return undefined;
   return Object.fromEntries(
     ABILITY_KEYS.map((key) => {
       const proficient = member.saving_throw_proficiencies?.includes(key) ?? false;
-      return [key, { bonus: abilityMod(scores[key]) + (proficient ? member.proficiency_bonus : 0), proficient }];
+      const own = abilityMod(scores[key]) + (proficient ? member.proficiency_bonus : 0);
+      const printed = member.form_floors?.saves[key];
+      return [key, { bonus: printed === undefined ? own : Math.max(own, printed), proficient }];
     }),
   );
 }

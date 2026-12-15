@@ -24,6 +24,14 @@ export interface SkillCheckSource extends AbilityScores {
   class_choices?: Record<string, unknown>;
   proficiency_bonus: number;
   skill_proficiencies?: SkillProficiencies | null;
+  /** Set for a Wild Shape form only (`sheetInForm`): the numbers its stat block prints that replace the character's own where higher. */
+  form_floors?: FormFloors;
+}
+
+/** The stat block modifiers a Wild Shaped character may use instead of its own, by save and by skill. */
+export interface FormFloors {
+  saves: Partial<Record<AbilityKey, number>>;
+  skills: Partial<Record<SkillKey, number>>;
 }
 
 /**
@@ -93,7 +101,10 @@ export function checkAnswer(input: {
   const proficient = level === "proficient" || level === "expertise";
   const pb = source.proficiency_bonus;
   const scores = input.overrideScores ?? source;
-  const base = abilityMod(scores[ability]) + (level === "expertise" ? pb * 2 : proficient ? pb : 0);
+  const own = abilityMod(scores[ability]) + (level === "expertise" ? pb * 2 : proficient ? pb : 0);
+  // A form's printed skill modifier is for the skill's usual ability.
+  const printed = skill !== undefined && SKILLS.find((s) => s.key === skill)?.ability === ability ? source.form_floors?.skills[skill] : undefined;
+  const base = printed === undefined ? own : Math.max(own, printed);
   const answer = askD20(
     d20Subject({
       conditions: input.conditions === undefined ? [] : input.conditions,

@@ -108,7 +108,7 @@ const emit = defineEmits<{ "hit-points": [now: { current: number; max: number }]
 
 const { lowArt } = useLowArt();
 const { wildshape, beastMonster, armorClass, initiative, speed, hp } = useMemberVitals(() => member);
-const { bonus: skillBonus } = useMemberSkills(() => member);
+const { bonus: skillBonus, proficiency } = useMemberSkills(() => member);
 const { action: levelUp, ready, earned } = useLevelUp(() => member);
 const grantLevels = useGrantLevels();
 const router = useRouter();
@@ -145,7 +145,7 @@ const conditionNames = computed(() => [
 
 // Only what the character is trained in: eighteen rows of "+0" would bury the three that matter.
 const skills = computed(() =>
-  SKILLS.filter((s) => (member.skill_proficiencies?.[s.key] ?? "none") !== "none").map((s) => ({
+  SKILLS.filter((s) => proficiency(s.key) !== "none").map((s) => ({
     key: s.key,
     label: s.label,
     bonus: skillBonus(s.key),

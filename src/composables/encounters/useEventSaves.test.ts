@@ -17,10 +17,9 @@ vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
   useRollsAtTheRoll: () => async (_m: unknown, roll: (r: unknown) => Promise<unknown>, inFight?: unknown) => {
     h.inFight.push(inFight);
-    return roll({ creature: () => ({ conditions: [], abilityScores: { con: 12 } }), save: () => "normal", args: () => ({ modifier: 1 }) });
+    return roll({ creature: () => ({ conditions: [] }), saveEntry: () => ({ bonus: 1 }), save: () => "normal", args: () => ({ modifier: 1 }) });
   },
 }));
-vi.mock("@/rules/characterChecks", () => ({ savingThrowEntries: () => ({ con: { bonus: 1 } }) }));
 vi.mock("@/rules/effectPrompts", () => ({ effectPrompts: h.prompts }));
 
 import { useTurnPrompts } from "./useEventSaves";

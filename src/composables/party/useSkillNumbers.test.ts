@@ -7,6 +7,8 @@ vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useCampaignGrants: () => ({ ready: { value: true }, grantedFor: () => [], settled: () => Promise.resolve() }),
   useMemberGrants: () => ({ granted: { value: [] } }),
 }));
+vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: { value: [] } }) }));
+vi.mock("@/composables/monsters/usePlayerMonstersByIds", async () => { const { ref } = await import("vue"); return { usePlayerMonstersByIds: () => ({ data: { value: new Map() }, isLoading: ref(false) }) }; });
 vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => worn.gear, isReady: { value: true } }) }));
 
 import { useCampaignSkills, useMemberSkills } from "./useSkillNumbers";

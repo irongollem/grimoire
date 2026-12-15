@@ -18,13 +18,14 @@ import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
 import { monsterArmorClass } from "./targeting.ts";
-import { calculateAc, characterScores, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
+import { calculateAc, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
 import { savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, passiveScore, skillCheckAnswer } from "../skillCheck.ts";
 import type { D20Creature, D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
 import { ruleExtrasOf } from "../ruleEffects.ts";
+import { sheetInForm } from "../wildshapeSheet.ts";
 import type { BurdenLevel } from "../../lib/inventory/pack.ts";
 import { characterHpMax, ownHpExtras, type HpMax } from "../hpMax.ts";
 
@@ -153,20 +154,24 @@ function memberRow(sheets: PlayerSheets, memberId: string): PlayerSheetRow | nul
 
 /**
  * The six scores this player rolls and fights with: the row's, what their worn gear and held features set or raise, and a Wild
- * Shape form's Str, Dex and Con over them. The one path every server reader takes (`characterScores`). Null when the row was not read.
+ * Shape form's Str, Dex and Con over them. The one path every server reader takes (`sheetInForm`). Null when the row was not read.
  */
 export function playerScores(sheets: PlayerSheets, memberId: string): AbilityScores | null {
   const member = memberRow(sheets, memberId);
   return member ? scoresOfRow(sheets, member) : null;
 }
 
+/** The row and its scores as they stand, a Wild Shape form's scores, proficiencies and printed numbers in them (`sheetInForm`). */
+function rowInForm(sheets: PlayerSheets, member: PlayerSheetRow) {
+  const form = member.wildshape_state;
+  const block = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
+  const worn = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
+  return sheetInForm(member, block, { worn, features: memberFeatures(sheets, member.id) });
+}
+
 /** The same scores for a row the caller already holds. */
 export function scoresOfRow(sheets: PlayerSheets, member: PlayerSheetRow): AbilityScores {
-  const memberId = member.id;
-  const form = member.wildshape_state;
-  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
-  const worn = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  return characterScores(member, { worn, features: memberFeatures(sheets, memberId), form: form !== null && beast !== null ? beast : null });
+  return rowInForm(sheets, member).scores;
 }
 
 /**
@@ -193,9 +198,9 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditi
  * gear's effects), once, so no bonus is counted here as well. Null when the character's row was not read.
  */
 export function playerSaveBonus(sheets: PlayerSheets, memberId: string, ability: SaveAbility): number | null {
-  const member = memberRow(sheets, memberId);
-  const scores = playerScores(sheets, memberId);
-  if (!member || !scores) return null;
+  const row = memberRow(sheets, memberId);
+  if (!row) return null;
+  const { member, scores } = rowInForm(sheets, row);
   const entry = savingThrowEntries(member, scores)?.[ability];
   return entry ? entry.bonus : null;
 }
@@ -217,9 +222,10 @@ export function playerAbilityModifier(sheets: PlayerSheets, memberId: string, ab
  * derivation the sheet uses, so an effect that asks about it (Jack of All Trades) is judged alike. Null when the row was not read.
  */
 export function playerSkillCheck(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies): { base: number; test: D20Roll } | null {
-  const member = memberRow(sheets, memberId);
-  if (!member) return null;
-  const source = { ...scoresOfRow(sheets, member), proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
+  const row = memberRow(sheets, memberId);
+  if (!row) return null;
+  const { member, scores } = rowInForm(sheets, row);
+  const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies, form_floors: member.form_floors };
   const answer = skillCheckAnswer(source, skill, NO_JACK);
   return answer === null ? null : { base: answer.base, test: { roll: "check", ability: answer.ability, skill, proficient: answer.proficient } };
 }
@@ -230,10 +236,11 @@ export function playerSkillCheck(sheets: PlayerSheets, memberId: string, skill: 
  * conditions and the effects of applied events. Null when the character's row was not read.
  */
 export function playerPassiveScore(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies, fight: Partial<Pick<D20Creature, "conditions" | "rules">> = {}): number | null {
-  const member = memberRow(sheets, memberId);
-  if (!member) return null;
+  const row = memberRow(sheets, memberId);
+  if (!row) return null;
+  const { member, scores } = rowInForm(sheets, row);
   const creature = playerD20Extras(sheets, memberId);
-  const source = { ...scoresOfRow(sheets, member), proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
+  const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies, form_floors: member.form_floors };
   return passiveScore(source, skill, member.ruleset, { ...creature, conditions: fight.conditions ?? [], rules: [...(creature.rules ?? []), ...(fight.rules ?? [])] });
 }
 

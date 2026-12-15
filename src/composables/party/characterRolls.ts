@@ -1,4 +1,5 @@
 import type { PromptedRollArgs } from "@/composables/dice/usePromptedRoll";
+import { savingThrowEntries, type SaveEntry } from "@/rules/characterChecks";
 import { checkAnswer, jackOfAllTrades, type CheckAnswer } from "@/rules/skillCheck";
 import { activeToggles } from "@/rules/features/characterFeatures";
 import { attackRollMode } from "@/rules/combat/attackRoll";
@@ -17,7 +18,7 @@ import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import type { AbilityScores } from "@/types/multiclass.types";
 import type { FightEffectOnCombatant } from "@/types/encounter.types";
 import type { D20Gear } from "@/composables/party/d20Gear";
-import type { PartyMember, SkillKey } from "@/types/party.types";
+import type { PartyMember, SkillKey, SkillProfLevel } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 
@@ -42,6 +43,10 @@ export interface CharacterRolls {
    * character adds its proficiency bonus, so Jack of All Trades is left out when it does. The caller scores its own base.
    */
   toolCheck(ability: AbilityKey | undefined, proficient: boolean): D20Answer;
+  /** The save before any effect: ability modifier and proficiency, a Wild Shape form's in them. What a roll is handed. */
+  saveEntry(ability: SaveAbility): SaveEntry | undefined;
+  /** How proficient the character is in a skill, a Wild Shape form's proficiencies included. */
+  skillLevel(skill: SkillKey): SkillProfLevel;
   /** A saving throw. `against` is stated only when known: unstated, an effect that waits on it is offered. */
   save(ability: SaveAbility, opts?: { against?: readonly string[]; kind?: "save" | "concentration" | "death_save" }): D20Answer;
   /**
@@ -132,6 +137,8 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
   return {
     creature,
     scores: () => src.scores(),
+    saveEntry: (ability) => savingThrowEntries(src.member(), src.scores())?.[ability],
+    skillLevel: (skill) => src.member()?.skill_proficiencies?.[skill] ?? "none",
     check(ability, skill) {
       const member = src.member();
       // A character that is not loaded has nothing to score a check by: a flat sheet, which no roll is made from.

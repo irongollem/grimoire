@@ -7,6 +7,15 @@ import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 import type { PartyMember } from "@/types/party.types";
 
+// The one Wild Shape form of the tests below, wherever a form's block is read. PHB 2014 "Wild Shape".
+const WOLF = vi.hoisted(() => ({
+  id: "wolf", name: "Wolf", size: "Medium", monster_type: "beast",
+  stat_block: { str: 16, dex: 14, con: 12, int: 3, wis: 12, cha: 6, saving_throws: "Con +3, Wis +1", skills: { perception: "+9", stealth: "+6" }, speed: "40 ft.", armor_class: 12, hit_points: "11", challenge_rating: "1/4" },
+}));
+vi.mock("@/composables/monsters/usePlayerMonstersByIds", async () => {
+  const { ref } = await import("vue");
+  return { usePlayerMonstersByIds: () => ({ data: ref(new Map([["wolf", WOLF]])), isLoading: ref(false) }) };
+});
 const { fake, worn, route } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   const item = {
@@ -65,7 +74,9 @@ import PartyCompactRow from "@/components/party/PartyCompactRow.vue";
 import AwarenessRollButton from "@/components/party/AwarenessRollButton.vue";
 import { useCharacterCreationForm, type CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
 import { useSheetNumbers } from "@/composables/party/useSheetNumbers";
-import { playerD20Extras, playerSkillCheck, type PlayerSheets } from "@/rules/fight/playerSheet";
+import { playerD20Extras, playerPassiveScore, playerSaveBonus, playerSkillCheck, type PlayerSheets } from "@/rules/fight/playerSheet";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
+import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import { d20Subject } from "@/rules/d20";
 import { NO_JACK } from "@/rules/skillCheck";
 import { askD20 } from "@/systems/dnd5e/engine/resolve";
@@ -262,5 +273,78 @@ describe("an item's save and check bonus shows on every surface", () => {
     expect([props.saves.dex.bonus, props.checkExtras.str.amount]).toEqual([3, 4]);
     table(w).vm.$emit("roll-save", "dex", "DEX", 3);
     expect(w.emitted("roll-d20")?.[0]).toEqual([expect.objectContaining({ base: 0 })]);
+  });
+});
+
+// A 2014 druid as a wolf: PB +2, WIS 16, proficient in Intelligence and Wisdom saves and in Perception. The form gives STR 16,
+// DEX 14, CON 12 and the druid keeps INT, WIS and CHA.
+// Saves: Wisdom 3 + 2 = +5 (the wolf's +1 is lower); Constitution is gained, 1 + 2 = +3; Intelligence 0 + 2 = +2.
+// Perception: both proficient and the wolf's +9 beats 3 + 2, so +9 and passive 19. Stealth is gained: 2 + 2 = +4, and the
+// wolf's +6 is not taken, the druid having had no such proficiency of their own.
+describe("a Wild Shaped druid's numbers are the same on every surface", () => {
+  const DRUID = {
+    ...HERO, wis: 16, skill_proficiencies: { perception: "proficient" }, saving_throw_proficiencies: ["int", "wis"],
+    wildshape_state: { monster_id: "wolf", beast_name: "Wolf", beast_ac: 12, beast_hp: 11, beast_max_hp: 11, beast_dex: 14 },
+  } as unknown as PartyMember;
+  const druidSheets = {
+    ...sheets, members: [{ ...DRUID, levels_spent: 1, resources_used: {} }], beasts: [WOLF],
+  } as unknown as PlayerSheets;
+  const combatant = () => reactive({ instance_id: "i", type: "player", party_member_id: "pm", conditions: [], name: "Nessa", wildshape: DRUID.wildshape_state });
+
+  beforeEach(() => {
+    fake.reset();
+    route.query = {};
+  });
+
+  type Table = { scores: Record<string, number>; saves: Record<string, { bonus: number; proficient: boolean }> };
+
+  it.each([
+    ["the runner's Wild Shape panel", RunnerPcWildshape],
+    ["the runner's character panel", RunnerPcPanel],
+  ])("on %s, the table and the number a save is rolled from", (_name, panel) => {
+    const w = shallowMount(panel as typeof RunnerPcPanel, {
+      props: { combatant: combatant(), member: DRUID, monsters: [WOLF] } as never,
+      global: { plugins: plugins() },
+    });
+    const table = w.findComponent(AbilityScoreTable);
+    const { scores, saves } = table.props() as unknown as Table;
+    expect([scores.str, scores.dex, scores.int, scores.wis]).toEqual([16, 14, 10, 16]);
+    expect([saves.wis.bonus, saves.con.bonus, saves.int.bonus]).toEqual([5, 3, 2]);
+    expect(saves.con.proficient).toBe(true);
+    table.vm.$emit("roll-save", "con", "CON", 3);
+    expect(w.emitted("roll-d20")?.[0]).toEqual([expect.objectContaining({ base: 3 })]);
+  });
+
+  it("on the runner's skill list", () => {
+    const w = shallowMount(RunnerPcPanel, {
+      props: { combatant: combatant(), member: DRUID, monsters: [WOLF] } as never,
+      global: { plugins: plugins() },
+    });
+    expect(w.text()).toMatch(/Perception\s*\+9/);
+    expect(w.text()).toMatch(/Stealth\s*\+4/);
+  });
+
+  it("on the player's sheet, as shown and as rolled", () => {
+    const sheet = withApp(() => useCharacterRolls(() => DRUID));
+    expect([sheet.saves.value?.wis.bonus, sheet.saves.value?.con.bonus]).toEqual([5, 3]);
+    expect(sheet.rolls.check("wis", "perception").modifier).toBe(9);
+    expect([sheet.rolls.check("dex", "stealth").modifier, sheet.rolls.skillLevel("stealth")]).toEqual([4, "proficient"]);
+  });
+
+  it("on a save rolled where no sheet is open (concentration, a rest)", async () => {
+    const withRolls = withApp(() => useRollsAtTheRoll());
+    expect(await withRolls(DRUID, async (rolls) => rolls.saveEntry("con")?.bonus)).toBe(3);
+  });
+
+  it("on the AI table's sheet and the party's passive Perception", () => {
+    const solo = shallowMount(SoloSheet, { props: { member: DRUID }, global: { plugins: plugins() } });
+    expect(solo.text()).toMatch(/Stealth\s*\+4/);
+    expect(withApp(() => useCampaignSkills()).passiveOf(DRUID, "perception")).toBe(19);
+  });
+
+  it("on the server", () => {
+    expect([playerSaveBonus(druidSheets, "pm", "wis"), playerSaveBonus(druidSheets, "pm", "con")]).toEqual([5, 3]);
+    expect([playerSkillCheck(druidSheets, "pm", "perception")?.base, playerSkillCheck(druidSheets, "pm", "stealth")?.base]).toEqual([9, 4]);
+    expect(playerPassiveScore(druidSheets, "pm", "perception")).toBe(19);
   });
 });

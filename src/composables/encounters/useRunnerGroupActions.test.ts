@@ -42,7 +42,7 @@ vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: ()
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: mocks.promptRoll }) }));
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
   useRollsAtTheRoll: () => async (_m: unknown, roll: (r: unknown) => unknown) =>
-    roll({ args: () => ({}), save: () => ({}), scores: () => ({ con: 10 }) }),
+    roll({ args: () => ({}), save: () => ({}), saveEntry: () => ({ bonus: 0 }) }),
 }));
 vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 10 }) }));

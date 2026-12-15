@@ -12,13 +12,14 @@ import type { RollToastResult } from "@/components/common/feedback/RollToast.vue
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
 import { characterScores } from "@/rules/armorClass";
-import { ABILITY_KEYS, checkExtraOf, savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
+import { ABILITY_KEYS, checkExtraOf, savingThrowShown } from "@/rules/characterChecks";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useFightEffectsStore } from "@/stores/fightEffects";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
+import { sheetInForm } from "@/rules/wildshapeSheet";
 import type { SaveAbility } from "@/types/statBlock.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -42,19 +43,18 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
   const { burdenFor, settled: burdenSettled } = useCarryBurden();
   const flankingOn = useIsRuleEnabled("flanking");
 
-  // What the worn gear and held features set or raise (`characterScores`), then the beast's ability scores over STR/DEX/CON; player keeps INT/WIS/CHA.
-  const effectiveScores = computed(() => {
+  // The character as it stands (`sheetInForm`): the scores its gear and features give, and in a Wild Shape form the form's
+  // Str, Dex and Con, the beast's proficiencies and its printed numbers where they beat the character's own.
+  const shaped = computed(() => {
     const m = toValue(member);
-    const shaped = activeWildshape.value;
-    // The form's block gives its three scores; until it has loaded, the Dexterity the state keeps (`beast_dex`) is still the form's.
-    const beast = shaped === null ? null : (beastMonster.value?.stat_block ?? (m ? { str: m.str, dex: shaped.beast_dex, con: m.con } : null));
-    return characterScores(m, { worn: m ? wornGearFor(m.id) : [], features: features.value, form: beast });
+    return m ? sheetInForm(m, beastMonster.value?.stat_block, { worn: wornGearFor(m.id), features: features.value }) : null;
   });
+  const effectiveScores = computed(() => shaped.value?.scores ?? characterScores(null, { features: features.value }));
   /** What a skill list takes as `override-scores`: the scores in effect, which differ from the stored ones whenever gear, a feature or a Wild Shape form moves them. */
   const overrideScores = computed(() => effectiveScores.value);
 
   const rolls: CharacterRolls = characterRolls({
-    member: () => toValue(member),
+    member: () => shaped.value?.member,
     // Until the grants land the answers see no features: display only, a roll awaits `settled()` first.
     features: () => (features.value === undefined ? [] : features.value),
     level: () => level.value,
@@ -99,7 +99,13 @@ export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | 
   // The save as the sheet shows it is the number a roll adds the die to: the entry (ability modifier, proficiency) plus the
   // engine's flat bonus for a save (gear, features, Exhaustion), the one `rollSave` rolls with. `against` is unstated here, so
   // an effect that waits on what the save resists is offered at the roll, not shown.
-  const saveEntries = computed(() => savingThrowEntries(toValue(member), effectiveScores.value));
+  const saveEntries = computed(() => {
+    if (!toValue(member)) return undefined;
+    return Object.fromEntries(ABILITY_KEYS.flatMap((key) => {
+      const entry = rolls.saveEntry(key);
+      return entry === undefined ? [] : [[key, entry]];
+    }));
+  });
   const saves = computed(() => {
     const entries = saveEntries.value;
     if (entries === undefined) return undefined;
