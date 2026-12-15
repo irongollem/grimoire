@@ -17,16 +17,21 @@ export interface ResolvedCulture {
 /** The neutral biome used when a place says nothing: grassland, the grid's plainest row, rather than inventing a region. */
 const NEUTRAL_BIOME: Biome = "grassland";
 
-/** Picks the culture: the nearest pin, else the species' own culture, else the human grid for the biome and era. */
+/**
+ * Picks the culture: the nearest pin whose culture exists, else the species' own culture if it exists, else the human
+ * grid for the biome and era. A pin to a culture that is switched off or deleted is passed over, not stopped at, so
+ * the next pin up the chain (or the species) still gets its say. `exists` says whether a culture id resolves.
+ */
 export function resolveCulture(input: {
   pins: readonly CulturePin[];
   speciesCultureId: string | null;
   biome: Biome | null;
   era: Era;
+  exists: (cultureId: string) => boolean;
 }): ResolvedCulture {
-  const pin = input.pins.find((p) => p.cultureId !== null);
+  const pin = input.pins.find((p) => p.cultureId !== null && input.exists(p.cultureId));
   if (pin?.cultureId) return { cultureId: pin.cultureId, from: "pin", pinLabel: pin.label };
-  if (input.speciesCultureId !== null) return { cultureId: input.speciesCultureId, from: "species" };
+  if (input.speciesCultureId !== null && input.exists(input.speciesCultureId)) return { cultureId: input.speciesCultureId, from: "species" };
   return { cultureId: humanCulture(input.biome ?? NEUTRAL_BIOME, input.era), from: "biome" };
 }
 

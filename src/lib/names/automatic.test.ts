@@ -32,6 +32,12 @@ describe("automaticCulture", () => {
     expect(automaticCulture({ ...base, pins: [{ cultureId: "gone", label: "Saltmere" }] })).toMatchObject({ culture: COASTAL, from: "biome" });
   });
 
+  // Bug caught: a missing nearest pin stopping at the grid when a farther pin or the species is switched on.
+  it("falls through a missing pin to the species, and to a farther pin", () => {
+    expect(automaticCulture({ ...base, pins: [{ cultureId: "gone", label: "A" }], speciesCultureId: "species" })).toMatchObject({ culture: SPECIES, from: "species" });
+    expect(automaticCulture({ ...base, pins: [{ cultureId: "gone", label: "A" }, { cultureId: "pinned", label: "B" }] })).toMatchObject({ culture: PINNED, from: "pin", pinLabel: "B" });
+  });
+
   // Bug caught: no culture at all when the grid's book is off but another culture exists; null only when there are none.
   it("uses any culture there is when the grid's is missing, and null when there are none", () => {
     const only = [PINNED];

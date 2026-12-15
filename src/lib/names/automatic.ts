@@ -1,4 +1,3 @@
-import { humanCulture } from "./defaults";
 import type { Biome, Era } from "./biome";
 import { resolveCulture, type CulturePin } from "./resolve";
 import type { NameCulture } from "./types";
@@ -11,9 +10,9 @@ export interface AutomaticCulture {
 }
 
 /**
- * The culture the picks lead to (#1449): the nearest pin, else the species' own, else the human grid for the biome and
- * era. A pin or species to a culture that is not switched on falls back to the grid, then to any culture there is, so
- * a name can still be built. Shared by the Name card and the NPC card's die, so they cannot disagree.
+ * The culture the picks lead to (#1449): the nearest pin whose culture is switched on, else the species' own if it is,
+ * else the human grid for the biome and era, then any culture there is when even the grid's is missing, so a name can
+ * still be built. Shared by the Name card and the NPC card's die, so they cannot disagree.
  */
 export function automaticCulture(input: {
   pins: readonly CulturePin[];
@@ -23,9 +22,9 @@ export function automaticCulture(input: {
   cultureById: (id: string) => NameCulture | null;
   all: readonly NameCulture[];
 }): AutomaticCulture {
-  const resolved = resolveCulture({ pins: input.pins, speciesCultureId: input.speciesCultureId, biome: input.biome, era: input.era });
+  const resolved = resolveCulture({ pins: input.pins, speciesCultureId: input.speciesCultureId, biome: input.biome, era: input.era, exists: (id) => input.cultureById(id) !== null });
   const direct = input.cultureById(resolved.cultureId);
   if (direct) return { culture: direct, from: resolved.from, pinLabel: resolved.pinLabel };
-  const grid = humanCulture(input.biome ?? "grassland", input.era);
-  return { culture: input.cultureById(grid) ?? input.all[0] ?? null, from: "biome" };
+  // Only the grid's own culture can be missing here: any pin or species that won was checked to exist.
+  return { culture: input.all[0] ?? null, from: "biome" };
 }
