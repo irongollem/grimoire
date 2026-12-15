@@ -171,7 +171,7 @@
 
     <template v-if="phone" #foot>
       <div :style="{ paddingBottom: 'var(--dock-bottom, 0px)' }">
-        <PlayTurnBar @prev="store.prevTurn()" @next="store.nextTurn()" @open-active="openActive" />
+        <PlayTurnBar @prev="store.prevTurn()" @next="store.passTurn()" @open-active="openActive" />
       </div>
     </template>
 

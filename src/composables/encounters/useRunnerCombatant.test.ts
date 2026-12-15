@@ -4,6 +4,8 @@ import { createApp, effectScope, nextTick, ref } from "vue";
 import type { RunCombatant } from "@/types/encounter.types";
 
 const discover = vi.hoisted(() => vi.fn());
+const usage = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count: usage.count }));
 const store = vi.hoisted(() => ({
   adjustHp: vi.fn(),
   setHp: vi.fn(),
@@ -26,7 +28,7 @@ vi.mock("@/composables/party/useConcentration", () => ({
 }));
 // The sheet AC with the conditions it is asked with: one more for each condition on the combatant.
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: (_m: unknown, conditions: unknown[] = []) => 10 + conditions.length }) }));
-vi.mock("@/composables/useToast", () => ({ useToast: () => ({}) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn() }) }));
 
 import { useRunnerCombatant } from "./useRunnerCombatant";
 import { RUNNER_PLAYBACK, useTurnPlayback, type TurnPlayback } from "./useTurnPlayback";
@@ -46,6 +48,7 @@ function setup(initial: RunCombatant, playback?: TurnPlayback) {
 beforeEach(() => {
   vi.useFakeTimers();
   store.adjustHp.mockReset();
+  usage.count.mockReset();
   store.setHp.mockReset();
 });
 afterEach(() => vi.useRealTimers());
@@ -158,5 +161,36 @@ describe("useRunnerCombatant: a server-played turn's damage lands after its dice
     expect(store.setHp).toHaveBeenCalledWith("goblin", 5);
     expect(api.flashInfo.value?.delta).toBe(2); // from the real 3, not the held 7
     expect(pb.stage.value).toBe("landed");
+  });
+});
+
+describe("useRunnerCombatant usage counts (#1437 d1)", () => {
+  // Bug caught: five +/- taps counted as five damage, or the tap run counted as the wrong kind.
+  it("counts a run of taps once, as damage or heal by the sign it settles at", () => {
+    const { api } = setup(monster("goblin"));
+    api.handleAdjustHp(-1);
+    api.handleAdjustHp(-1);
+    vi.advanceTimersByTime(600);
+    api.handleAdjustHp(2);
+    vi.advanceTimersByTime(600);
+    expect(usage.count.mock.calls).toEqual([["action", "damage"], ["action", "heal"]]);
+  });
+
+  it("counts a quick heal, and not one the dead refuse", () => {
+    const { api } = setup(monster("goblin"));
+    api.quickAmount.value = 4;
+    api.quickHeal();
+    expect(usage.count.mock.calls).toEqual([["action", "heal"]]);
+    store.adjustHp.mockReturnValueOnce("healing-refused-dead");
+    api.quickAmount.value = 4;
+    api.quickHeal();
+    expect(usage.count).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a quick damage once", async () => {
+    const { api } = setup(monster("goblin"));
+    api.quickAmount.value = 4;
+    await api.quickDamage();
+    expect(usage.count.mock.calls).toEqual([["action", "damage"]]);
   });
 });

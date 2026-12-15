@@ -4,6 +4,8 @@ import { createApp, defineComponent, effectScope, h, nextTick, watch } from "vue
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 
+const usage = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count: usage.count }));
 const mocks = vi.hoisted(() => ({
   store: undefined as unknown as {
     sortedCombatants: unknown[];
@@ -74,11 +76,33 @@ function setup(combatants: RunCombatant[], picked = combatants) {
 
 beforeEach(() => {
   mocks.store.adjustHp.mockClear();
+  usage.count.mockClear();
   mocks.store.applyCondition.mockClear();
   mocks.store.endConcentration.mockClear();
   mocks.updateMember.mockClear();
   mocks.promptRoll.mockClear();
   mocks.party = [];
+});
+
+describe("useRunnerGroupActions usage counts (#1437 d1)", () => {
+  // Bug caught: a group hit or heal counted once per creature, so one heal on six creatures read as six.
+  it("counts a hit on three creatures as one damage", async () => {
+    await setup([monster("a"), monster("b"), monster("c")]).damage({ amount: 8, savedIds: [] });
+    expect(usage.count.mock.calls).toEqual([["action", "damage"]]);
+  });
+
+  it("counts a heal on three creatures as one heal", async () => {
+    await setup([monster("a"), monster("b"), monster("c")]).heal(5);
+    expect(usage.count.mock.calls).toEqual([["action", "heal"]]);
+  });
+
+  // Bug caught: a press that touched nobody counted as a heal.
+  it("counts nothing when nobody is picked, or every picked creature is dead", async () => {
+    await setup([monster("a")], []).heal(5);
+    mocks.store.adjustHp.mockReturnValueOnce("healing-refused-dead");
+    await setup([monster("a")]).heal(5);
+    expect(usage.count).not.toHaveBeenCalled();
+  });
 });
 
 describe("useRunnerGroupActions damage", () => {

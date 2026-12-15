@@ -81,7 +81,7 @@ describe("RunnerTurnSection", () => {
   it("fails if Next turn does not advance the fight", async () => {
     const w = mountSection(false);
     const store = useEncounterRunStore();
-    const next = vi.spyOn(store, "nextTurn").mockResolvedValue(undefined as never);
+    const next = vi.spyOn(store, "passTurn").mockResolvedValue(undefined as never);
     await w.get("[data-testid=turn-next]").trigger("click");
     expect(next).toHaveBeenCalledTimes(1);
   });

@@ -388,7 +388,16 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
 
   function nextTurn() {
     dispatch({ type: "next_turn" });
-    count("action", "turn_taken");
+  }
+
+  /**
+   * A person passes the turn (a button, not the autopilot or the AI table's solo host, which call `nextTurn`). Counted
+   * once, and only when the turn really moved, so a press that changed nothing is not a turn taken (#1437 d1).
+   */
+  function passTurn() {
+    const before = `${round.value}:${activeCombatant.value?.instance_id}`;
+    nextTurn();
+    if (`${round.value}:${activeCombatant.value?.instance_id}` !== before) count("action", "turn_taken");
   }
 
   /** False on the first turn of the fight, where Previous turn would do nothing (the reducer's own test). */
@@ -418,8 +427,6 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   function adjustHp(instanceId: string, delta: number, options?: { critical?: boolean }): DyingOutcome {
     const raised = dispatch({ type: "adjust_hp", instanceId, delta, critical: options?.critical });
     const dying = raised.find((e) => e.type === "dying_outcome");
-    if (delta < 0) count("action", "damage");
-    else if (delta > 0) count("action", "heal");
     return dying ? dying.outcome : null;
   }
 
@@ -735,6 +742,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     startCombat,
     setInitiative,
     nextTurn,
+    passTurn,
     prevTurn,
     canPrevTurn,
     adjustHp,
