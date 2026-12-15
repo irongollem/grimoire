@@ -30,7 +30,7 @@ A campaign is the container for everything you build in Grimoire: notes, NPCs, q
 
 ## Campaign Settings overview
 
-Open **Campaign Settings** (the gear in the sidebar's Campaign group, or the settings icon next to any campaign in the switcher) to configure every aspect of your campaign. It's a DM-only screen, split into tabs:
+Open **Campaign Settings** (the gear beside the campaign name, or the settings icon next to any campaign in the switcher) to configure every aspect of your campaign. It's a DM-only screen, split into tabs:
 
 | Tab | What it controls |
 | --- | --- |

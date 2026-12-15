@@ -9,7 +9,7 @@ keywords: gallery, images, pictures, art, generated, ai pictures, portrait, scen
 
 The **Gallery** is where every picture the AI has painted for your current campaign ends up: NPC portraits, monster art, item and spell art, maps, places, factions, deities and more. You do nothing to get a picture in there: it is filed the moment it is made. Use it to find a picture again, see the words that made it, or jump back to the thing it belongs to.
 
-Open **Gallery** under **Publish** in the sidebar. It needs a campaign, and it shows the pictures of the campaign you have open. It works on a phone too.
+Open **Gallery** under **Make** in the sidebar. It needs a campaign, and it shows the pictures of the campaign you have open. It works on a phone too.
 
 ## Finding a picture
 

@@ -19,16 +19,24 @@ This page answers "where is everything, and how do I get there fast?" Grimoire's
 
 ## Using the sidebar (desktop)
 
-The sidebar, always visible on a wide pointer-driven window, has, top to bottom:
+The sidebar, always there on a wide pointer-driven window, has, top to bottom:
 
-1. **Grimoire** logo (click to go to the Dashboard) and the dice roller.
+1. The **Grimoire** logo (click to go to the Dashboard) and the **«** button, which folds the sidebar to a rail.
 2. The **session rail** (DM only): shows and controls the campaign session.
-3. The **campaign switcher**: see below.
-4. **Look up…**, with the Familiar button beside it: see below and [Ask your Familiar](#ask-your-familiar).
-5. The three nav groups (Campaign / Compendium / Publish): see [Welcome to Grimoire](#welcome-to-grimoire).
-6. Your account menu, at the bottom: click your name to open it.
+3. The **campaign switcher** (see below), with a gear beside it that opens **Campaign settings**.
+4. **Look up…**, with the Familiar button, the dice roller and DM notes beside it: see below and [Ask your Familiar](#ask-your-familiar).
+5. The four nav groups (Run / World / Library / Make): see [Welcome to Grimoire](#welcome-to-grimoire). A name that does not say what the page holds has a plain second line under it (**Reliquary**, rules). Click a group's heading to fold it; **Library** and **Make** start folded, and your choice is remembered.
+6. Your account menu, at the bottom: click your name to open it. **Edit sidebar** sits beside it.
 
 The account menu holds: **Edit display name**, the DM/Player mode toggle, **Account**, **Billing** (DM only, shows a gold "Pro" badge if you're subscribed), **Install app** (on supporting browsers), **Join our Discord** (when an invite is set up), **Report a bug**, and **Sign out**.
+
+### Making the sidebar yours
+
+**Edit sidebar** lets you drag pages into another order within their group and **Hide** the ones you never use (**Show** brings one back). **Done** ends editing and **Reset to default** restores the original order and shows everything. A hidden page is still found by **Look up**. The order, the hidden pages and the folded groups are kept for your account on this device; the bottom bar has its own choice.
+
+### The rail
+
+**«**, or **⌘\\** (**Ctrl+\\** off a Mac), folds the sidebar to a narrow rail of icons; **»** or the same key opens it again. It never opens on hover. Each icon shows its name when you point at it. **Library** and **Make** are one icon each that opens its list when clicked, and the campaign, the session, Look up, the dice, DM notes and your account are all still there. The encounter runner, exploring a site and the Scriptorium's book editor open with the rail; every other page opens with the full sidebar. Whatever you choose on a page is remembered for that page.
 
 ## Switching campaigns
 
@@ -68,6 +76,7 @@ These shortcuts work from anywhere in the app:
 | **⌘K** / **Ctrl+K** | Open Look up (see above). |
 | **⌘⇧K** / **Ctrl+Shift+K** | Open the sound palette to fire a sound or scene from wherever you are, without leaving the screen you're on. |
 | **⌘J** / **Ctrl+J** | Open the Familiar, the assistant that answers questions about your campaign, the rules and Grimoire itself. |
+| **⌘\\** / **Ctrl+\\** | Fold or open the sidebar (on a desktop). |
 | **?** | Open the keyboard shortcuts cheat sheet. |
 
 Shortcuts never fire while you're typing in a text field, with the one deliberate exception of the search shortcut: it's meant to pull focus away from whatever you were typing.
@@ -88,18 +97,18 @@ Open **More** and tap **Edit bar**. Pick **Prep** or **At the table**, then drag
 
 ## Getting help on any screen
 
-Most screens carry a small **ⓘ** icon next to their title or near a specific control. Clicking it opens this manual straight to the page that explains that screen: the same manual you're reading now, at **Compendium → Reliquary → Manual**.
+Most screens carry a small **ⓘ** icon next to their title or near a specific control. Clicking it opens this manual straight to the page that explains that screen: the same manual you're reading now, at **Library → Reliquary → Manual**.
 
 ## What your players see
 
-Players get their own navigation (a bottom bar, a rail or a sidebar by screen), their own **Search** of what their character may see (the magnifying glass, the foot of the rail, the sidebar box, or **⌘K** / **Ctrl+K**) and their own account menu (with the DM/Player mode toggle, so a player can switch to DM mode without a second account): the sidebar's Campaign/Compendium/Publish groups are DM-only. See [Player Portal: Overview](#player-portal-overview) for the player-side layout.
+Players get their own navigation (a bottom bar, a rail or a sidebar by screen), their own **Search** of what their character may see (the magnifying glass, the foot of the rail, the sidebar box, or **⌘K** / **Ctrl+K**) and their own account menu (with the DM/Player mode toggle, so a player can switch to DM mode without a second account): the sidebar's Run/World/Library/Make groups are DM-only. See [Player Portal: Overview](#player-portal-overview) for the player-side layout.
 
 ## Tips
 
 > If a nav item you expect is missing, check **Campaign Settings → Rules**: Workshop and Interlude only appear once their optional rule is switched on for the active campaign.
 
 - A brand-new account gets a one-time guided tour (skippable, and it won't come back once finished) pointing out the party list, quests, the session clock, the sidebar, and the account menu.
-- Everything in Compendium is visible with no campaign selected; everything in Campaign is dimmed until you pick or create one.
+- Everything in Library is visible with no campaign selected; most of Run and World is dimmed until you pick or create one.
 
 ## Related
 

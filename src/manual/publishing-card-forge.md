@@ -7,7 +7,7 @@ summary: Print physical trading-card-style cards for NPCs, monsters, items, spel
 keywords: card forge, cards, print cards, make cards, flashcards, handout cards, card sheet, card, print, image, png, save card, mtg, tarot, npc, monster, item, spell, duplex, library, inked, modern, loot deck, deck back
 ---
 
-**Card Forge** generates print-ready sheets of cards for your campaign entities. Find it in the sidebar under **Publish → Card Forge**. It is desktop only.
+**Card Forge** generates print-ready sheets of cards for your campaign entities. Find it in the sidebar under **Make → Card Forge**. It is desktop only.
 
 ## Key ideas
 

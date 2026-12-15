@@ -9,7 +9,7 @@ keywords: book nook, living picture, animated, cut-out, layers, depth, parallax,
 
 A **nook** is a picture of a room that comes to life. You keep the painting, cut the things that should move out of it (a flame, a curtain, a cat), and Book Nook moves them a little, again and again, so the room seems to breathe. Nothing leaves the picture and nothing flashes: it is a quiet window into the room.
 
-Find it under **Publish → Book Nook** in the sidebar (desktop only), at `/book-nook`.
+Find it under **Make → Book Nook** in the sidebar (desktop only), at `/book-nook`.
 
 ## Making one from a location's picture
 

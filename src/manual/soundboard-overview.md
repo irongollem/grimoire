@@ -7,7 +7,7 @@ summary: The deck, a grid of sound pads docked under every page, for music, ambi
 keywords: soundboard, deck, pad, lane, take, sound, sound effects, music, ambient, ambience, scene, spotify, playlist, page, mixer, volume, hush, launchpad, midi, controller, trim, effects, filter, cast, chromecast, carplay, bluetooth, direct output, stutter, upload audio, add sound, board settings, share music
 ---
 
-Use the Soundboard to play music, ambience and effects at the table without leaving the page you are on. It is an instrument you play at the table. Its **deck** is one grid of pads, docked at the bottom of every page, so the rain, the tavern song and the door slam are always one tap away, whatever you are looking at. You build the deck on the **Soundboard** page (**Campaign → Soundboard** in the sidebar, `/soundboard`).
+Use the Soundboard to play music, ambience and effects at the table without leaving the page you are on. It is an instrument you play at the table. Its **deck** is one grid of pads, docked at the bottom of every page, so the rain, the tavern song and the door slam are always one tap away, whatever you are looking at. You build the deck on the **Soundboard** page (**Run → Soundboard** in the sidebar, `/soundboard`).
 
 ## The deck
 

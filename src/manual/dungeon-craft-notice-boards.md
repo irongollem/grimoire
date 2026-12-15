@@ -7,7 +7,7 @@ summary: Pin quests as notes, wanted posters, sealed letters and pictures on a b
 keywords: notice board, bounty board, wanted poster, sealed letter, note, pin, notice, quest, handout, present, take, cork, planks, tavern, guildhall
 ---
 
-A notice board is a wall your players can read: a tavern's cork board, an outpost's plank wall. You pin notices to it, and a notice can carry a quest and a handout, so a player picking one up at the table is how the party finds the job. Find boards under **Compendium → Dungeon Craft**, the **Notice Boards** tab.
+A notice board is a wall your players can read: a tavern's cork board, an outpost's plank wall. You pin notices to it, and a notice can carry a quest and a handout, so a player picking one up at the table is how the party finds the job. Find boards under **Library → Dungeon Craft**, the **Notice Boards** tab.
 
 ## Key ideas
 

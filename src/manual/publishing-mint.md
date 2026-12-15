@@ -7,7 +7,7 @@ summary: Create printable circular tokens for combat and custom campaign coins.
 keywords: mint, token, tokens, coin, coins, print, roll20, foundry, owlbear, vtt, combat, portrait, ring, circular, standee, cutout, print sheet, make a token, currency prop
 ---
 
-**The Mint** makes two things: round tokens for your virtual tabletop or for printing as standees, and custom coins to print for your table. Find it in the sidebar under **Publish → The Mint**. It is desktop only. It has two tabs, **Tokens** and **Coins**.
+**The Mint** makes two things: round tokens for your virtual tabletop or for printing as standees, and custom coins to print for your table. Find it in the sidebar under **Make → The Mint**. It is desktop only. It has two tabs, **Tokens** and **Coins**.
 
 ## Tokens tab
 

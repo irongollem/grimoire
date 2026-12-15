@@ -15,7 +15,7 @@ Cartographer is reachable from two places in the nav — both open the same edit
 | Entry point       | Where in nav                | Mental framing                                                      |
 | ----------------- | --------------------------- | ------------------------------------------------------------------- |
 | Dungeon Craft tab | `/dungeon-craft` (6th tab)  | "I'm prepping a dungeon" — map authoring sits next to traps/puzzles |
-| Publishing Tools  | Publishing group in sidebar | "I'm making a printable/exportable artifact"                        |
+| Publishing Tools  | Make group in sidebar | "I'm making a printable/exportable artifact"                        |
 
 Routes (all):
 

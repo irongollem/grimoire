@@ -7,7 +7,7 @@ summary: Track in-world dates, seasons, sessions and events on a month grid or a
 keywords: calendar, event, date, harptos, faerun, timeline, chronicle, session, festival, travel
 ---
 
-The Calendar tracks your campaign's in-world dates (festivals, session markers, deadlines, travel) on a month grid or a long zoomable timeline. Find it under **Campaign → Calendar** in the sidebar (`/calendar`).
+The Calendar tracks your campaign's in-world dates (festivals, session markers, deadlines, travel) on a month grid or a long zoomable timeline. Find it under **World → Calendar** in the sidebar (`/calendar`).
 
 ## Key ideas
 

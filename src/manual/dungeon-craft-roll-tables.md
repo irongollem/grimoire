@@ -7,7 +7,7 @@ summary: Create random encounter and event tables, generate one with AI, and rol
 keywords: roll table, random table, library, use in campaign, d20, d100, encounter link, roll, result, generate, ai
 ---
 
-Roll tables let you codify random events (wandering monster tables, wild magic surges, random NPC quirks, weather tables) and roll on them directly in Grimoire. Find them under **Compendium → Dungeon Craft**, the **Roll Tables** tab.
+Roll tables let you codify random events (wandering monster tables, wild magic surges, random NPC quirks, weather tables) and roll on them directly in Grimoire. Find them under **Library → Dungeon Craft**, the **Roll Tables** tab.
 
 ## Key ideas
 

@@ -7,7 +7,7 @@ summary: Export a printable PDF character sheet: clean or fully illustrated, fro
 keywords: character sheet, export, pdf, print, printable, download, page size, a4, letter, theme, illustrated, clean, export sheet, paper
 ---
 
-The Character Sheet export (**Publish → Character Sheet** in the sidebar for the DM, `/character-sheet`; players reach the same tool with **Export Sheet** on their own character page) generates a printable PDF from a party member's live record (stats, inventory, spells, and all) for the table or for sharing with a player. Because it pulls straight from the character's current data, the export always reflects the latest HP, inventory, and stats; there's nothing to keep in sync separately.
+The Character Sheet export (**Make → Character Sheet** in the sidebar for the DM, `/character-sheet`; players reach the same tool with **Export Sheet** on their own character page) generates a printable PDF from a party member's live record (stats, inventory, spells, and all) for the table or for sharing with a player. Because it pulls straight from the character's current data, the export always reflects the latest HP, inventory, and stats; there's nothing to keep in sync separately.
 
 ## Key ideas
 
@@ -19,7 +19,7 @@ The Character Sheet export (**Publish → Character Sheet** in the sidebar for t
 
 ## Exporting a sheet (DM)
 
-1. Go to **Publish → Character Sheet**.
+1. Go to **Make → Character Sheet**.
 2. Pick a character from the **Choose a character…** box: the export tool isn't tied to a single party member. Once you have chosen, the box moves into the settings card on the right, headed **Character**, so you can switch to another.
 3. In the settings card, choose your **Style** (**Clean** or **Illustrated**), **Page size** (**A4** or **Letter**), and a **Theme**:
    - Clean themes: Default, Horror, Fairy & Whimsey, Adventure, Sumi-e.

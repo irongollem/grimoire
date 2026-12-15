@@ -11,7 +11,7 @@ The AI table lets you play a character in your own campaign while an AI **Narrat
 
 ## Is it open for you?
 
-The **Table** entry in the Campaign group of the menu (marked Beta) appears only when two things are true: AI is switched on for the campaign, and the table has been enabled for the account that owns the campaign. It is released to chosen accounts for now. If you do not see **Table**, the table is not enabled for you yet. A campaign that plays no 5e system, so has no characters to play, does not offer it either.
+The **Table** entry in the Run group of the menu (marked Beta) appears only when two things are true: AI is switched on for the campaign, and the table has been enabled for the account that owns the campaign. It is released to chosen accounts for now. If you do not see **Table**, the table is not enabled for you yet. A campaign that plays no 5e system, so has no characters to play, does not offer it either.
 
 ## Starting a sitting
 

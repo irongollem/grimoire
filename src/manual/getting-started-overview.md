@@ -7,7 +7,7 @@ summary: What Grimoire is, how it's organized, and where to go first.
 keywords: overview, introduction, grimoire, what is, new dm, getting started, start, begin, nav, navigation, sidebar, tutorial, first steps, player portal, tour
 ---
 
-Grimoire is a campaign manager for Dungeons & Dragons 5e (and, with the Generic game system, for other tabletop games too). It gives you, the Dungeon Master, one place to build your world, prep sessions, run live combat, and hand your players a view of the campaign that updates as you play. You're reading this manual inside the app itself: **Compendium → Reliquary**, **DM Manual** tab. The Familiar, an assistant beside Look up, answers questions from this manual: see [Ask your Familiar](#ask-your-familiar). Most screens also carry a small ⓘ icon next to their title that jumps straight to the matching page here.
+Grimoire is a campaign manager for Dungeons & Dragons 5e (and, with the Generic game system, for other tabletop games too). It gives you, the Dungeon Master, one place to build your world, prep sessions, run live combat, and hand your players a view of the campaign that updates as you play. You're reading this manual inside the app itself: **Library → Reliquary**, **DM Manual** tab. The Familiar, an assistant beside Look up, answers questions from this manual: see [Ask your Familiar](#ask-your-familiar). Most screens also carry a small ⓘ icon next to their title that jumps straight to the matching page here.
 
 ## Key ideas
 
@@ -15,19 +15,22 @@ Grimoire is a campaign manager for Dungeons & Dragons 5e (and, with the Generic 
 | --- | --- |
 | **DM side** | Everything under the sidebar you're looking at now: full read/write access to the whole campaign. |
 | **Player Portal** | A separate app your players see after joining. Role-gated: they never see DM screens, and you never land on theirs by accident. |
-| **Campaign / Compendium / Publish** | The three groups in the sidebar: see "The three nav groups" below. |
+| **Run / World / Library / Make** | The four groups in the sidebar: see "The four nav groups" below. |
 | **Prep / Play mode** | A DM-only state the app tracks for you. It switches to Play automatically while your campaign session is running, and changes what the bottom bar (phone/tablet) puts within reach: see [Finding Your Way Around](#finding-your-way-around). |
 | **Credits** | How AI generation is paid for: credits, on every plan. See [AI Generation & Credits](#ai-generation-credits). |
 
-## The three nav groups
+## The four nav groups
 
-The sidebar (or, on a phone/tablet, the bottom bar's **More** sheet) is organized into three groups, in this order:
+The sidebar (or, on a phone/tablet, the bottom bar's **More** sheet) is organized into four groups by the job, in this order:
 
 | Group | What belongs there |
 | --- | --- |
-| **Campaign** | The story you're authoring and the things you reach for at the table: Dashboard, Notes, Canon, Quests, Calendar, NPCs, Atlas, Encounters, Soundboard, Table (when the AI table is open to you), Party, Factions, Pantheon, Web, Workshop, Interlude, Sessions, and Settings. |
-| **Compendium** | The 5e material a campaign draws on: Reliquary (DM screen, rules, this manual), Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft, and Hall of Heroes. Not gated to a campaign: you can browse it before picking one. |
-| **Publish** | Tools that turn campaign data into something outside the app: Gallery, Scriptorium, Character Sheet, Card Forge, The Mint, Simulacrum, Book Nook, and Cartographer. The Illuminator picture editor lives inside the Scriptorium. Everything except Gallery is desktop-only (A4/letter output isn't practical on a phone). |
+| **Run** | What you touch at the table: Dashboard, Party, Encounters, Sessions, Soundboard, Notes, Workshop, Interlude, and Table (when the AI table is open to you). |
+| **World** | The campaign's own records: NPCs, Atlas, Quests, Factions, Pantheon, Canon, Web and Calendar. |
+| **Library** | The 5e material a campaign draws on: Reliquary (DM screen, rules, this manual), Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft and Hall of Heroes. Not gated to a campaign: you can browse it before picking one. |
+| **Make** | Tools that produce something to print, hand out or show: Gallery, Scriptorium, Illuminator, Character Sheet, Card Forge, The Mint, Simulacrum, Book Nook and Cartographer. Everything except Gallery and Scriptorium is desktop-only (A4/letter output isn't practical on a phone). |
+
+**Campaign settings** is the gear beside the campaign name. You can reorder and hide pages: see [Finding Your Way Around](#finding-your-way-around).
 
 Workshop and Interlude only appear once you've switched their optional rule on for the active campaign (**Campaign Settings → Rules**): that's not a bug if you don't see them yet.
 
@@ -74,7 +77,7 @@ Nothing on this page: it's the DM's front door. Once they join via your invite l
 > If you've never run a session here before, do steps 1–3 above before anything else: an empty campaign with no players invited is the single biggest reason a first session stalls.
 
 - Free gets the full DM and player experience by hand, with modest limits on how much you can create: see [Billing & Subscription](#billing-subscription). **AI generation works on Free too**, billed to credits, once the campaign's AI Assistant toggle is on; Pro adds a monthly credit allowance. See [AI Generation & Credits](#ai-generation-credits).
-- The Compendium group (Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft, Hall of Heroes) is visible even with no campaign selected: browse it while you're still deciding what to build.
+- The Library group (Reliquary, Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft, Hall of Heroes) is visible even with no campaign selected: browse it while you're still deciding what to build.
 
 ## Related
 

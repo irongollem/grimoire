@@ -7,7 +7,7 @@ summary: Build drop tables for items and currency, generate a hoard with AI, rol
 keywords: loot table, loot tables, hoard, treasure, loot, drop, chest, currency, item, rarity, random, roll, chat, claim, AI, generate, hoard, monster
 ---
 
-Use loot tables to decide what a hoard or a monster drops, roll it, and hand the result to players through campaign chat. Find them under **Compendium → Dungeon Craft**, the **Loot Tables** tab.
+Use loot tables to decide what a hoard or a monster drops, roll it, and hand the result to players through campaign chat. Find them under **Library → Dungeon Craft**, the **Loot Tables** tab.
 
 ## Key ideas
 

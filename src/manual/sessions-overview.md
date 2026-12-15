@@ -87,7 +87,7 @@ If an interrupted evening already became two sessions, merge them from the log (
 
 ## The Sessions section
 
-**Sessions** sits at the bottom of the Campaign group in the sidebar, above Settings. It remembers every evening.
+**Sessions** is in the sidebar's **Run** group. It remembers every evening.
 
 - **The log** lists your sessions, newest first, each with its date, how long it ran and what came of it (people met, combat). A session with no recap yet shows **Write notes**. A session you started without a number shows **Number it** and **Delete**, so test runs do not clutter the log. Two sessions with the same number are allowed, but usually mean one evening logged twice (run with **Start session** and also written up as a note), so the log says so and offers **Merge them**: the time it ran, its encounters, the title, the notes and everything the party learned become one session. If they really are different evenings, give one another number instead.
 - **Add a past session** logs one you played before the log existed or away from the app: a number, a title and the date.
@@ -132,7 +132,7 @@ Below the session control, a small indented list shows everything currently runn
 
 > If you're prepping on a Sunday afternoon and revealing an NPC just to check how it looks, make sure no session is still running from Wednesday: otherwise that reveal reaches your players' chat right now.
 
-- The dice roller in the sidebar's brand row is always available; it isn't tied to a session, because it's a tool you reach for, not a thing that runs.
+- The dice roller in the sidebar (beside Look up) is always available; it isn't tied to a session, because it's a tool you reach for, not a thing that runs.
 - Session dates (the real-world "when do we play next" agreement) live in [Campaign Settings](#campaign-settings), not here.
 
 ## Related

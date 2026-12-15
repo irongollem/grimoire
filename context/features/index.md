@@ -79,49 +79,44 @@ Epic #910 ("offer AI help wherever a DM authors content") added a generator or f
 ## Navigation
 
 `src/lib/nav.ts` is the single registry. Three surfaces read it: the desktop
-sidebar, the bottom bar (`DmBottomNav` and its editor `DmBarEditor`, through
+sidebar and its rail, the bottom bar (`DmBottomNav` and its editor `DmBarEditor`, through
 `useDmBarPrefs`), and the "All sections" sheet (`DmNavMoreSheet`). Nothing else should hold its own copy of a
 destination — the bar used to, and carried a second set of labels and icons that
 could disagree with the registry about either.
 
-### The three groups
+### The four groups (#1437 n1)
 
 | Group | What belongs there |
 | --- | --- |
-| **Campaign** | The story you author and the things you reach for at the table |
-| **Compendium** | The 5e content a campaign draws on — statblocks, spells, items, species, rules |
-| **Publish** | Tools that turn a campaign into something outside the app |
+| **Run** | What the DM touches at the table |
+| **World** | The campaign's own records |
+| **Library** | Reference shared across campaigns |
+| **Make** | Tools that produce something to print, hand out or show |
 
-This replaced **Campaign / Reference / Assets / Publish**, and the two names that
-went were both describing a split that had stopped existing:
+Until #1437 n1 they were Campaign / Compendium / Publish. A flavour name keeps its
+name and carries a plain second line (`NavItem.plain`, Reliquary: "rules"), which
+Look up also matches. Campaign settings is in no group (`CAMPAIGN_SETTINGS`): it is
+the gear beside the campaign name, and stays in `NAV_ITEMS` for Look up and the bar.
+The design is frames *Sidebar* and *Rail* of the UX-audit navigation board.
 
-- **"Reference" held exactly one item** (Reliquary). A group heading over a
-  single row is chrome that says nothing, and Reliquary is rules content by any
-  reading, so it joined the rest of it.
-- **"Assets" implied a global library standing apart from the campaign.** That
-  stopped being true when Bestiary, Spellbook and Item Vault gained per-campaign
-  source gating (`campaign_enabled_sources`) and `campaign_id` scoping: switching
-  campaign changes what is in them, exactly as it does for Notes.
+**Library entries stay ungated** (`requiresCampaign` unset). That is a preference,
+not an oversight: Bestiary, Spellbook and Item Vault narrow to the active campaign,
+Hall of Heroes and most of the Codex do not, so there is no single honest answer,
+and letting a DM browse content before picking a campaign is the friendlier one.
 
-So the line between the first two groups is **not scope, it is kind** — above is
-the story you write, below is the material you write it from. Judge a new entry
-by that, not by whether it happens to be campaign-scoped.
+**The DM makes it theirs.** "Edit sidebar" reorders and hides pages within a group,
+and groups fold (Library and Make start folded). `useDmNavPrefs` keeps order, hidden
+pages and folds per account in local storage (`grimoire:dm-nav:<user id>`). Hiding
+affects the sidebar and rail only: Look up, the More sheet and the bar still offer
+the page, and the page being looked at stays listed.
 
-**Compendium entries stay ungated** (`requiresCampaign` unset) while every
-Campaign entry is gated. That is a preference, not an oversight: the group is a
-mix — Bestiary, Spellbook and Item Vault narrow to the active campaign, Hall of
-Heroes and most of the Codex do not — so there is no single honest answer, and
-letting a DM browse content before picking a campaign is the friendlier one.
-
-### Order
-
-Campaign is ordered by how often a DM opens each entry, not by when it was
-built, which is what the order used to be. Dashboard, Notes, Quests and Calendar
-lead as the session loop (what happened, what is next, when); NPCs and Atlas
-follow as the two things looked up mid-scene; Encounters and Soundboard sit with
-them as live-play surfaces. Party is lower than its importance suggests only
-because the Dashboard already shows it. Factions, Pantheon, Workshop and
-Interlude are world-building you set up once. Settings is last everywhere.
+**The rail** is the folded sidebar (64px): one glyph per Run and World page, one each
+for Library and Make opening a flyout. It opens by its button or `mod+\`, never on
+hover. The encounter runner, exploring a site and the Scriptorium book editor open
+with it (`lib/sidebarPage.ts`, `appUi.focusSidebar`); every other page opens full,
+and the choice is remembered per nav section (`useDmSidebarFold`,
+`grimoire:dm-sidebar-fold:<user id>`). The other `editorFocus` surfaces (the Table
+screen players watch, the map editors, the Book Nook studio) show no sidebar at all.
 
 ### `SESSION_TAB_ROUTES` — the bar's default ranking
 
@@ -144,7 +139,7 @@ are not defaults; pinned, they leave the bar while the rule is off.
 The bar is a *compression* of the sidebar for when there is no room, and the
 `barnav` / `sidenav` variants switch on **pointer type**, not width, so an iPad in
 landscape gets the bar and a same-width laptop gets the sidebar. Collapsing
-desktop onto the bar too would trade a grouped, fully-visible 29-item list for a
+desktop onto the bar too would trade a grouped list for a
 flat top-10 plus a sheet — the grouping only pays off where there is room to show
 it. The drift risk that suggests merging them is real, and is answered by the
 shared registry rather than by deleting a surface.

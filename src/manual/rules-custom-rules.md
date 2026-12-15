@@ -7,7 +7,7 @@ summary: Write your own house rules, optionally with a tracker, and choose which
 keywords: rules, house rules, custom rules, homebrew rules, write a rule, new rule, reliquary, category, tags, player visible, share with players, hide rule, generate rule, draft rule, ai
 ---
 
-The **Custom Rules** tab of the Reliquary (**Compendium → Reliquary**, `/rules` → Custom Rules) is where you write your campaign's own rulings, house rules and homebrew systems, such as weather tables, crafting rules or a sanity track. You decide which rules your players can read: they see only the ones you mark visible, in their own Reliquary.
+The **Custom Rules** tab of the Reliquary (**Library → Reliquary**, `/rules` → Custom Rules) is where you write your campaign's own rulings, house rules and homebrew systems, such as weather tables, crafting rules or a sanity track. You decide which rules your players can read: they see only the ones you mark visible, in their own Reliquary.
 
 ## Active optional rules
 

@@ -7,7 +7,7 @@ summary: A shared library of iconic pre-generated characters you can drop into a
 keywords: hall of heroes, hero, heroes, pregen, premade, ready-made character, iconic character, import, setting, npc, add to campaign, famous npc
 ---
 
-The Hall of Heroes (**Compendium → Hall of Heroes** in the sidebar, `/hall-of-heroes`) is a library of ready-made, iconic characters, organised by D&D setting, that any DM can pull into a campaign as an instant NPC. It's shared across every campaign on Grimoire rather than owned by one, the same as the SRD compendium.
+The Hall of Heroes (**Library → Hall of Heroes** in the sidebar, `/hall-of-heroes`) is a library of ready-made, iconic characters, organised by D&D setting, that any DM can pull into a campaign as an instant NPC. It's shared across every campaign on Grimoire rather than owned by one, the same as the SRD compendium.
 
 ## Key ideas
 

@@ -7,7 +7,7 @@ summary: Where campaign-wide configuration lives: details, members, rules, class
 keywords: campaign settings, members, invites, rules, classes, species, ai, ruleset, edition
 ---
 
-Campaign Settings is where every setting that applies to the whole campaign (rather than to one NPC, quest, or location) lives, organized into tabs. Open it from **Campaign → Settings** at the bottom of the sidebar's Campaign group (it's always last in the list), or go straight to `/campaign/settings`. It's DM-only: players are blocked from this route entirely.
+Campaign Settings is where every setting that applies to the whole campaign (rather than to one NPC, quest, or location) lives, organized into tabs. Open it with the gear beside the campaign name (at the top of the sidebar, and in the **All sections** sheet on a phone or tablet), or go straight to `/campaign/settings`. It's DM-only: players are blocked from this route entirely.
 
 This page covers the tabs you'll use most: **Details**, **Members & Invites**, **Rules**, **Travel**, **Classes**, **Species**, and **AI Assistant**. The more occasional, administrative tabs (**Spotify**, **Backup**, **World Bundle**, and **Danger Zone**) are covered on [Campaign Settings: Backup, Sharing & Danger Zone](#campaign-settings-backup-sharing-danger-zone). Connecting an external AI assistant (Claude, etc.) to *read* your campaign by conversation is a different tab, **AI Connections**, covered on its own page: [Connecting an AI Assistant](#connecting-an-ai-assistant).
 
@@ -83,7 +83,7 @@ The **Rules** tab has two parts, the game system and the optional rules.
 Anything that exists only for a rules system is hidden in a Generic campaign, so it opens as a world-building and story tool. These are not in the sidebar:
 
 - **Encounters**, **Party**, the **Table**, and **Character Sheet**, because there are no characters to build or fight with.
-- In **Compendium**: **Reliquary**, **Bestiary**, **Spellbook**, **Item Vault** and **Character Codex**.
+- In **Library**: **Reliquary**, **Bestiary**, **Spellbook**, **Item Vault** and **Character Codex**.
 
 In the same way, **Campaign Settings** drops the **Classes** and **Species** tabs, and the **Rules** tab has no optional rules to toggle. Dice roll as plain dice, with no advantage or disadvantage. Quests, the Atlas and maps, NPCs, factions, notes, the calendar, sessions, the soundboard and chat all work as in any campaign. A Generic campaign starts with a single coin you can rename or add to in **Canon**, under **How the world works**. Characters built for 5e cannot join a Generic table, and no conversion is offered.
 

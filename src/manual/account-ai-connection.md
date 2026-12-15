@@ -7,7 +7,7 @@ summary: Let an external AI assistant like Claude read and edit your campaigns b
 keywords: mcp, oauth, connector, connector url, claude, claude desktop, claude.ai, claude code, chatgpt, external ai, ai assistant, connected apps, revoke, disconnect, voice coach, soundboard, ai connections
 ---
 
-Grimoire can act as a data source for your own AI assistant (Claude Desktop, claude.ai, or Claude Code), so you can ask it for an NPC's backstory, a monster's stat block, or a recap of an active quest instead of clicking through pages. It is a connector that lets an *external* AI tool work with your Grimoire data by conversation, separate from the in-app AI generation used for portraits and stat blocks. Set it up from **Campaign → Settings → AI Connections**. Every DM sees this tab, co-DMs included, because the connection belongs to your account, not to one campaign.
+Grimoire can act as a data source for your own AI assistant (Claude Desktop, claude.ai, or Claude Code), so you can ask it for an NPC's backstory, a monster's stat block, or a recap of an active quest instead of clicking through pages. It is a connector that lets an *external* AI tool work with your Grimoire data by conversation, separate from the in-app AI generation used for portraits and stat blocks. Set it up from **Campaign settings** (the gear beside the campaign name) **→ AI Connections**. Every DM sees this tab, co-DMs included, because the connection belongs to your account, not to one campaign.
 
 What a connected AI can do:
 

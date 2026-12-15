@@ -7,7 +7,7 @@ summary: Chart your world as a tree of places, from a whole plane down to a sing
 keywords: atlas, locations, places, map, hierarchy, world, region, city, town, dungeon, pin, tree, scale rail, measure, distance, travel time, route, road, roads, journey, set out, travel, party position, rations, explored, cleared, looted, loot, reveal, populate
 ---
 
-The Atlas is Grimoire's location system: every place in your world, nested as deep as you like, each with its own description, art, map and player-visibility rules. Find it under **Campaign → Atlas** in the sidebar (`/locations`). A location that can hold rooms and a floor plan (a building, dungeon, store, tavern, inn or wilds) is called a **site**; running one at the table has its own page, [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
+The Atlas is Grimoire's location system: every place in your world, nested as deep as you like, each with its own description, art, map and player-visibility rules. Find it under **World → Atlas** in the sidebar (`/locations`). A location that can hold rooms and a floor plan (a building, dungeon, store, tavern, inn or wilds) is called a **site**; running one at the table has its own page, [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
 
 ## Key ideas
 

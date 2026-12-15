@@ -7,7 +7,7 @@ summary: Design encounters with combatants, factions, events, loot, traps, pre-p
 keywords: encounter, builder, new encounter, combatant, roster, faction, event, loot, trap, difficulty, xp, cr, boss, legendary, lair, token, battlefield, setup, generator, ai, mark done, finished, reopen, start fight, done, autosave
 ---
 
-Use the Encounter Builder to prepare a fight before you run it: who's in it, what happens automatically, what it's worth in loot, and how hard it actually is. Everything you set here carries straight into the live Encounter Runner. Find it at **Campaign → Encounters** in the sidebar (`/encounters`).
+Use the Encounter Builder to prepare a fight before you run it: who's in it, what happens automatically, what it's worth in loot, and how hard it actually is. Everything you set here carries straight into the live Encounter Runner. Find it at **Run → Encounters** in the sidebar (`/encounters`).
 
 ## Key ideas
 

@@ -7,7 +7,7 @@ summary: What Dungeon Craft contains and when to use each of its seven tabs.
 keywords: dungeon craft, overview, traps, traproom, puzzles, enigmarium, roll tables, loot tables, notice boards, features, cartographer, hidden doors, library, sources, sourcebook, generate
 ---
 
-Use **Dungeon Craft** to prepare the secrets, hazards, puzzles, tables and maps of an adventure in one place. It is a hub of seven tools. Find it under **Compendium → Dungeon Craft** in the sidebar. It isn't just for dungeons: use it any time you want scripted hazards, interactive puzzles, random tables, a loot drop, a board of notices for the party, or a tile-based map.
+Use **Dungeon Craft** to prepare the secrets, hazards, puzzles, tables and maps of an adventure in one place. It is a hub of seven tools. Find it under **Library → Dungeon Craft** in the sidebar. It isn't just for dungeons: use it any time you want scripted hazards, interactive puzzles, random tables, a loot drop, a board of notices for the party, or a tile-based map.
 
 ## The seven tabs
 
@@ -37,7 +37,7 @@ Cork and plank boards where you pin notes, wanted posters, sealed letters and pi
 
 ### Cartographer
 
-Grimoire's tile-based map editor, embedded here as a seventh tab so map-drawing sits next to the rest of your dungeon prep. It's the same editor as the standalone **Publish → Cartographer** entry in the sidebar (desktop only): both open the same list of maps. See [Cartographer: Overview](#cartographer-overview).
+Grimoire's tile-based map editor, embedded here as a seventh tab so map-drawing sits next to the rest of your dungeon prep. It's the same editor as the standalone **Make → Cartographer** entry in the sidebar (desktop only): both open the same list of maps. See [Cartographer: Overview](#cartographer-overview).
 
 ## Ready-made content: Dungeon Craft sources
 

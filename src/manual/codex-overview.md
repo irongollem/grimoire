@@ -7,7 +7,7 @@ summary: The compendium of species, backgrounds, classes, archetypes, and abilit
 keywords: codex, character codex, species, race, background, class, archetype, subclass, ability, feature, feat, compendium, sources, library, import, open5e, homebrew, adventurer's rest, character pool, durable character, attach, detach, clone, copy, champions, set active
 ---
 
-The **Character Codex** (**Compendium → Character Codex** in the sidebar) is the rulebook behind character creation for your table. It holds every species, background, class, archetype, ability and feat your players can pick from. You build and curate it here; players read it, and pick from it, while creating or levelling their own characters. Every tab has a layout toggle at the top right, switching between cards and rows, and its own search and filters.
+The **Character Codex** (**Library → Character Codex** in the sidebar) is the rulebook behind character creation for your table. It holds every species, background, class, archetype, ability and feat your players can pick from. You build and curate it here; players read it, and pick from it, while creating or levelling their own characters. Every tab has a layout toggle at the top right, switching between cards and rows, and its own search and filters.
 
 ## Key ideas
 

@@ -7,7 +7,7 @@ summary: What the Vault is, how to build it, hand items to players, and what pla
 keywords: vault, item vault, item, items, equipment, gear, magic items, weapon, armor, overview, template, library, source, book, generate, clone, customize, copy, campaign, hand out, give item, party stash, attunement, equip, charges, quality, paper doll, coin, inventory, weight, cursed, identify
 ---
 
-Use the **Vault** to build and hand out items. It is your library of item templates, mundane gear and magic items alike (**Compendium → Item Vault** in the sidebar, **Items** on the mobile bottom bar). Everything a character can carry, a shop can sell, or a chest can hold starts here as a template; handing one to an NPC or player creates an inventory entry that references it.
+Use the **Vault** to build and hand out items. It is your library of item templates, mundane gear and magic items alike (**Library → Item Vault** in the sidebar, **Items** on the mobile bottom bar). Everything a character can carry, a shop can sell, or a chest can hold starts here as a template; handing one to an NPC or player creates an inventory entry that references it.
 
 ## Key ideas
 
