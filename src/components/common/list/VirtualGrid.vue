@@ -51,7 +51,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import { scrollParentOf } from "@/lib/scrollParent";
-import { autoFillColumns, rowCount, rowItems } from "@/lib/gridLayout";
+import { fittingColumns, rowCount, rowItems } from "@/lib/gridLayout";
 
 const {
   items,
@@ -73,14 +73,6 @@ const {
   overscan?: number;
 }>();
 
-/**
- * The narrowest a card may be drawn (rem). `columns` follows the window, but a
- * docked side panel takes the list's room without changing the window, and four
- * cards of 99px hold neither a name nor the chips over the picture. 8rem fits
- * the widest of those chips.
- */
-const MIN_CARD_REM = 8;
-
 defineSlots<{
   default(props: { item: T; index: number }): unknown;
 }>();
@@ -89,13 +81,10 @@ const rootRef = ref<HTMLElement | null>(null);
 const scrollEl = shallowRef<HTMLElement | null>(null);
 const scrollMargin = ref(0);
 const gapPx = ref(0);
-const minCardPx = ref(0);
+const remPx = ref(0);
 const width = ref(0);
 
-/** `columns`, or fewer where the list is too narrow for that many cards. */
-const shown = computed(() =>
-  width.value > 0 ? Math.min(columns, autoFillColumns(width.value, minCardPx.value, gapPx.value)) : columns,
-);
+const shown = computed(() => fittingColumns(columns, width.value, remPx.value, gapPx.value));
 const rows = computed(() => rowCount(items.length, shown.value));
 
 const virtualizer = useVirtualizer(
@@ -147,9 +136,8 @@ function remeasure() {
   const root = rootRef.value;
   if (!root) return;
 
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  gapPx.value = gap * rem;
-  minCardPx.value = MIN_CARD_REM * rem;
+  remPx.value = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  gapPx.value = gap * remPx.value;
   width.value = root.getBoundingClientRect().width;
 
   const scroller = resolveScroller(root);
