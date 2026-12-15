@@ -3,6 +3,7 @@
   <Transition v-bind="railTransition()">
     <aside
       v-if="open && isDesktop"
+      v-show="showsTab"
       class="flex w-104 shrink-0"
       :class="asideClass"
       aria-label="Look up, Familiar and Chat"
@@ -15,11 +16,11 @@
         <div class="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
           <div class="flex min-w-0 flex-1 items-center gap-1" role="tablist" aria-label="Right-hand dock">
             <AppButton
-              v-if="!contained && canLookUp"
+              v-if="hasLookupTab"
               role="tab"
               variant="ghost"
               size="sm"
-              label="Look up"
+              :label="contained ? 'Search' : 'Look up'"
               :active="lookup.open"
               :aria-selected="lookup.open"
               aria-controls="side-dock-body"
@@ -87,8 +88,11 @@ import { useAskUiStore } from "@/stores/ui/ask";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import AppButton from "@/components/common/controls/AppButton.vue";
 
-/** The player layout (no Look up there) lays the dock inside its own column and never over the page. */
-const { contained = false } = defineProps<{ contained?: boolean }>();
+/**
+ * `contained`: the player layout lays the dock inside its own column and never over the page. `lookupDocked`: there,
+ * Search is a tab of the dock (a player with a sidebar); without it Search is a sheet of its own.
+ */
+const { contained = false, lookupDocked = false } = defineProps<{ contained?: boolean; lookupDocked?: boolean }>();
 
 const appUi = useAppUiStore();
 const ask = useAskUiStore();
@@ -99,6 +103,9 @@ const isDesktop = useAbove("md");
 const roomToPush = useMediaQuery("(min-width: 110rem)");
 
 const open = useSideDockOpen();
+const hasLookupTab = computed(() => canLookUp.value && (!contained || lookupDocked));
+// With only a sheet's Search open the column is hidden, not removed: the chat and the Familiar teleport into it.
+const showsTab = computed(() => appUi.chatOpen || ask.open || (lookup.open && hasLookupTab.value));
 const overlay = computed(() => !contained && !roomToPush.value);
 const asideClass = computed(() => {
   if (overlay.value) return "fixed right-0 top-0 z-40 h-dvh shadow-[-12px_0_24px_rgb(43_32_25/0.18)]";
@@ -130,14 +137,6 @@ watch(
     ask.closePanel();
   },
 );
-// Left open from a DM page, it would give the player's dock a column with no tab and nothing in it.
-watch(
-  () => contained && lookup.open,
-  (stray) => {
-    if (stray) lookup.closePanel();
-  },
-  { immediate: true },
-);
 
 /**
  * While the dock is on screen it publishes its width as `--dock-right` on <html>, and `AppModal` keeps clear of it
@@ -147,7 +146,7 @@ watch(
  */
 const DOCK_WIDTH = "26rem";
 watch(
-  () => open.value && isDesktop.value && !contained,
+  () => showsTab.value && isDesktop.value && !contained,
   (docked) => {
     const root = document.documentElement;
     if (docked) root.style.setProperty("--dock-right", DOCK_WIDTH);

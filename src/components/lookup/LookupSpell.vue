@@ -2,7 +2,7 @@
   <LookupShell
     :kind-line="kindLine"
     :title="spell?.name ?? subject.name ?? LOOKUP_KIND_LABELS.spell"
-    :to="lookupPageRoute(subject)"
+    :to="to ?? lookupPageRoute(subject)"
     :loading="!spell && isPending && !error"
     :missing="spell ? null : error ? 'This spell could not be loaded.' : 'This spell could not be found.'"
     @back="emit('back')"
@@ -23,7 +23,11 @@ import { spellLevelLabel } from "@/types/spell.types";
 
 const SpellSheet = defineAsyncComponent({ loader: () => import("@/components/spells/SpellSheet.vue"), loadingComponent: lookupSheetLoading });
 
-const { subject } = defineProps<{ subject: Extract<LookupSubject, { id: string }> }>();
+const { subject, to = undefined } = defineProps<{
+  subject: Extract<LookupSubject, { id: string }>;
+  /** Where "Open page" goes, where it is not the DM's spell page. */
+  to?: string;
+}>();
 const emit = defineEmits<{ back: []; navigate: [] }>();
 
 const { spell, isPending, error } = useSpellWithArt(computed(() => subject.id));

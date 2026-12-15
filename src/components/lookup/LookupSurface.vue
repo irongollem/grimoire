@@ -9,8 +9,8 @@
           :model-value="query"
           tone="default"
           size="body"
-          placeholder="Search or ask…"
-          aria-label="Find a page, record or rule, or ask"
+          :placeholder="source.placeholder"
+          :aria-label="source.boxLabel"
           class="pl-7 pr-12"
           data-testid="lookup-box"
           @update:model-value="type"
@@ -34,15 +34,9 @@
   </Teleport>
 
   <Teleport to="#side-dock-body" defer :disabled="!docked">
-    <div v-show="!docked || lookup.open" class="flex min-h-0 flex-1 flex-col" aria-label="Look up" data-testid="lookup-panel">
+    <div v-show="!docked || lookup.open" class="flex min-h-0 flex-1 flex-col" :aria-label="title" data-testid="lookup-panel">
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto">
-        <LookupDetail
-          v-if="lookup.subject"
-          class="p-3"
-          :subject="lookup.subject"
-          @back="lookup.clearSubject()"
-          @navigate="emit('leave')"
-        />
+        <slot v-if="reading" name="detail" />
         <template v-else>
           <template v-if="conditionRows.length > 0 || ruleGroups.length > 0">
             <div class="px-3 pt-2 pb-1 text-label-lg font-semibold text-foreground">Rules</div>
@@ -63,26 +57,28 @@
               :density="density"
               :focused-index="focusedIndex - starts.rules"
               :is-semantic-pending="campaignGroups.length === 0 && isSemanticPending"
-              :failed-message="campaignGroups.length === 0 ? partialFailure : null"
+              :failed-message="campaignGroups.length === 0 ? failedMessage : null"
               @pick="showHit"
               @hover="focusedIndex = starts.rules + $event"
             />
           </template>
 
-          <div v-if="campaignGroups.length > 0" class="px-3 pt-2 pb-1 text-label-lg font-semibold text-foreground">In this campaign</div>
+          <div v-if="source.groupsHeading && campaignGroups.length > 0" class="px-3 pt-2 pb-1 text-label-lg font-semibold text-foreground">
+            {{ source.groupsHeading }}
+          </div>
           <div v-if="searchState" class="flex items-center justify-center gap-2 px-3 py-3 text-center text-caption text-muted-foreground">
             <BannerLoader v-if="searchState.busy" class="h-3.5" />
             {{ searchState.text }}
           </div>
           <SearchResultList
-            kind-labels
+            :kind-labels="source.kindLabels"
             selectable
             :groups="campaignGroups"
             :thumbnails="thumbnails"
             :density="density"
             :focused-index="focusedIndex - starts.campaign"
             :is-semantic-pending="isSemanticPending"
-            :failed-message="partialFailure"
+            :failed-message="failedMessage"
             :show-pro-upsell="showProUpsell"
             @pick="showHit"
             @hover="focusedIndex = starts.campaign + $event"
@@ -124,11 +120,11 @@
 
 <script setup lang="ts">
 /**
- * The search-or-ask box and what it finds (#1437): rules, the campaign's records, pages, actions and the Familiar,
- * as one keyboard list. A record or a condition is read here; `LookupPanel` decides dock or phone sheet and carries
- * out what an action names.
+ * The search box and what it finds (#1437) as one keyboard list: rules, records, pages, actions and the Familiar.
+ * Who is searching is the `source` (the DM's Look up, a player's Search); what is read in place of the results is
+ * the `detail` slot. The panel around it decides dock or sheet and carries out what an action names.
  */
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRouter } from "vue-router";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -138,63 +134,49 @@ import KeyCap from "@/components/common/controls/KeyCap.vue";
 import AskSearchRow from "@/components/ask/AskSearchRow.vue";
 import SearchResultList from "@/components/layout/SearchResultList.vue";
 import LookupCommandRows from "@/components/lookup/LookupCommandRows.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
-import { useTableRuleset } from "@/composables/rules/useRuleset";
-import { useLookupCommands } from "@/composables/search/useLookupCommands";
-import { failedGroupsMessage, useGlobalSearch, type SearchGroup } from "@/composables/useGlobalSearch";
+import type { SearchGroup } from "@/composables/useGlobalSearch";
 import { formatCombo, isMacPlatform } from "@/lib/hotkeys";
 import { IconClose, IconSearch } from "@/lib/icons";
 import type { LookupCommand } from "@/lib/search/lookupCommands";
-import { matchConditions } from "@/lib/search/lookupSubject";
-import type { SearchKind } from "@/lib/search/searchRoute";
+import type { LookupSourceFactory } from "@/lib/search/lookupSource";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 
-// The readers (spell, monster, item and NPC sheets) load when something is first read, not with every page.
-const LookupDetail = defineAsyncComponent(() => import("@/components/lookup/LookupDetail.vue"));
-
-/** The kinds that are rules rather than this campaign's own records. */
-const RULE_KINDS: ReadonlySet<string> = new Set<SearchKind>(["spell", "monster", "item"]);
-
-const { docked = false } = defineProps<{
-  /** In the side dock; otherwise in the phone's sheet. */
+const { docked = false, source: makeSource, title = "Look up" } = defineProps<{
+  /** In the side dock; otherwise in a sheet. */
   docked?: boolean;
+  /** Read once, in setup. */
+  source: LookupSourceFactory;
+  /** What this search is called. */
+  title?: string;
 }>();
 const query = defineModel<string>("query", { required: true });
 const emit = defineEmits<{
-  /** The reader is going to another page or another surface: a phone's sheet closes. */
+  /** The reader is going to another page or another surface: a sheet closes. */
   leave: [];
   run: [name: NonNullable<LookupCommand["run"]>];
 }>();
+defineSlots<{ detail: () => unknown }>();
 
 const router = useRouter();
 const lookup = useLookupUiStore();
 const ask = useAskUiStore();
 const appUi = useAppUiStore();
-const canAskHere = useCanAsk();
-const { ruleset } = useTableRuleset();
 const openCombo = formatCombo("mod+k", isMacPlatform());
 
-const { data, isFetching, isError, isSemanticPending, showProUpsell, dismissProUpsell, thumbnails } = useGlobalSearch(query);
-const { pages, actions } = useLookupCommands(query);
+const source = makeSource(query);
+const {
+  conditions, ruleGroups, groups: campaignGroups, pages, actions, thumbnails, isFetching, isError, isSemanticPending,
+  failedMessage, showProUpsell, dismissProUpsell, reading,
+} = source;
 
 /** Records are searched from two characters, and a question needs as many. */
 const searching = computed(() => query.value.trim().length >= 2);
-const canAsk = computed(() => canAskHere.value && searching.value);
+const canAsk = computed(() => source.canAsk.value && searching.value);
 const density = computed(() => (docked ? "compact" : "touch"));
+const groups = computed<SearchGroup[]>(() => [...ruleGroups.value, ...campaignGroups.value]);
 
-const groups = computed<SearchGroup[]>(() =>
-  searching.value && !isFetching.value && !isError.value ? (data.value?.groups ?? []) : [],
-);
-const ruleGroups = computed(() => groups.value.filter((g) => RULE_KINDS.has(g.type)));
-const campaignGroups = computed(() => groups.value.filter((g) => !RULE_KINDS.has(g.type)));
-const failedGroups = computed(() => data.value?.failedGroups ?? []);
-const partialFailure = computed(() => (failedGroups.value.length > 0 ? failedGroupsMessage(failedGroups.value) : null));
-
-const conditions = computed(() =>
-  matchConditions(query.value, ruleset.value).flatMap((s) => (s.kind === "condition" ? [s] : [])),
-);
 const conditionRows = computed(() => conditions.value.map((c) => ({ id: c.name, label: c.name, note: "Condition" })));
 const pageRows = computed(() => pages.value.map((c) => ({ id: c.id, label: c.label, note: c.detail })));
 const actionRows = computed(() => actions.value.map((c) => ({ id: c.id, label: c.label, note: c.detail })));
@@ -204,7 +186,7 @@ const hitsOf = (list: SearchGroup[]) =>
 
 /** Every row on screen, in screen order: the one list the arrow keys walk. */
 const rows = computed<(() => void)[]>(() => [
-  ...conditions.value.map((c) => () => lookup.show(c)),
+  ...conditions.value.map((c) => c.show),
   ...hitsOf(ruleGroups.value).map((hit) => () => showHit(hit)),
   ...hitsOf(campaignGroups.value).map((hit) => () => showHit(hit)),
   ...pages.value.map((c) => () => follow(c)),
@@ -227,24 +209,23 @@ const searchState = computed<{ text: string; busy: boolean } | null>(() => {
     return rows.value.length === 0 ? { text: "Type at least 2 characters to search", busy: false } : null;
   }
   if (isFetching.value) return { text: "Searching…", busy: true };
-  // Every read failed: the search is down, which is not "no matches".
   if (isError.value) return { text: "Search failed. Try again.", busy: false };
   if (groups.value.length > 0) return null;
   // Keyword found nothing but the by-meaning tier may still: not "No results" yet.
   if (isSemanticPending.value) return { text: "Searching by meaning…", busy: true };
-  if (partialFailure.value) return { text: partialFailure.value, busy: false };
+  if (failedMessage.value) return { text: failedMessage.value, busy: false };
   const otherRows = conditions.value.length + pages.value.length + actions.value.length;
   return otherRows === 0 ? { text: `No results for "${query.value.trim()}"`, busy: false } : null;
 });
 
 const focusedIndex = ref(-1);
-watch([query, groups], () => {
+watch([query, ruleGroups, campaignGroups], () => {
   focusedIndex.value = -1;
 });
 
 function moveFocus(delta: number) {
   const length = rows.value.length;
-  if (lookup.subject || length === 0) return;
+  if (reading.value || length === 0) return;
   // Up from the box (no row focused) is the last row.
   const from = focusedIndex.value < 0 && delta < 0 ? 0 : focusedIndex.value;
   focusedIndex.value = (from + delta + length) % length;
@@ -255,8 +236,7 @@ function activate(index: number) {
 }
 
 function showHit(hit: { kind: string; id: string; name: string }) {
-  const item = groups.value.flatMap((g) => g.items).find((i) => i.id === hit.id);
-  lookup.show({ kind: hit.kind as SearchKind, id: hit.id, name: hit.name, detail: item?.tie ?? item?.detail ?? null });
+  source.pick(hit, groups.value.flatMap((g) => g.items).find((i) => i.id === hit.id));
 }
 
 function follow(command: LookupCommand) {
@@ -283,7 +263,7 @@ function onEnter(event: KeyboardEvent) {
   // Another tab has the dock: the rows are out of sight, so Enter only brings them forward.
   if (docked && !lookup.open) return lookup.openPanel();
   if ((event.metaKey || event.ctrlKey) && canAsk.value) return askFamiliar();
-  if (lookup.subject) return;
+  if (reading.value) return;
   if (focusedIndex.value >= 0) return activate(focusedIndex.value);
   // While records are still on their way only a condition keeps its place at the top.
   if (searching.value && isFetching.value && conditions.value.length === 0) return;
@@ -301,7 +281,7 @@ function type(value: string | number | null | undefined) {
 const input = useTemplateRef<AppInputHandle>("input");
 
 function onEscape() {
-  if (lookup.subject) return lookup.clearSubject();
+  if (reading.value) return lookup.clearSubject();
   lookup.closePanel();
   ask.closePanel();
   appUi.chatOpen = false;
@@ -314,12 +294,9 @@ function clear() {
 }
 
 const scroller = useTemplateRef<HTMLElement>("scroller");
-watch(
-  () => lookup.subject,
-  () => {
-    if (scroller.value) scroller.value.scrollTop = 0;
-  },
-);
+watch(reading, () => {
+  if (scroller.value) scroller.value.scrollTop = 0;
+});
 
 defineExpose({ focus: () => input.value?.focus() });
 </script>

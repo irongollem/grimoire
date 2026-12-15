@@ -29,13 +29,16 @@ function ranked<T>(entries: readonly T[], rank: (entry: T) => number | null): T[
     .map((hit) => hit.entry);
 }
 
+/** What a page is found by. A player's tabs carry no description, so theirs are found by name only. */
+export type PageEntry = Pick<NavItem, "to" | "label" | "aliases"> & { description?: string };
+
 /** Pages by name or alias first (starts-with, then holds), then by description. */
-export function matchPages(items: readonly NavItem[], query: string): LookupCommand[] {
+export function matchPages(items: readonly PageEntry[], query: string): LookupCommand[] {
   const q = normalise(query);
   if (!q) return [];
-  return ranked(items, (item) => nameRank([item.label, ...(item.aliases ?? [])], q) ?? (normalise(item.description).includes(q) ? 2 : null))
+  return ranked(items, (item) => nameRank([item.label, ...(item.aliases ?? [])], q) ?? (item.description !== undefined && normalise(item.description).includes(q) ? 2 : null))
     .slice(0, PAGE_LIMIT)
-    .map((item) => ({ id: `page:${item.to}`, kind: "page", label: item.label, detail: item.description, to: item.to }));
+    .map((item) => ({ id: `page:${item.to}`, kind: "page", label: item.label, detail: item.description ?? null, to: item.to }));
 }
 
 /** "New {singular}" for every page that names its record and has a route to make one. */

@@ -115,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
@@ -221,6 +221,13 @@ useHotkeys(
 );
 // Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
 const lookup = useLookupUiStore();
+// What was being read belongs to the side it was found on: nothing of it crosses to or from the player portal.
+function forgetLookup() {
+  lookup.clearSubject();
+  lookup.closePanel();
+}
+forgetLookup();
+onBeforeUnmount(forgetLookup);
 const dockOpen = useSideDockOpen();
 // Kept once mounted, so what was typed survives the dock being shut.
 const lookupWanted = ref(false);

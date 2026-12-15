@@ -13,10 +13,11 @@ vi.mock("@vueuse/core", async (importOriginal) => ({ ...(await importOriginal<ob
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useAbove: () => ref(true) }));
 vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}) }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ meta: {} }) }));
 
 import SideDock from "./SideDock.vue";
 
-const mountDock = (props: { contained?: boolean } = {}) => mount(SideDock, { props, global: { stubs: { Transition: false } } });
+const mountDock = (props: { contained?: boolean; lookupDocked?: boolean } = {}) => mount(SideDock, { props, global: { stubs: { Transition: false } } });
 
 describe("SideDock", () => {
   beforeEach(() => {
@@ -76,17 +77,30 @@ describe("SideDock", () => {
     w.unmount();
   });
 
-  // Bug caught: the player given a Look up tab, or an empty column left by a DM's open Look up.
-  it("a contained dock has no Look up tab and does not show for one", async () => {
+  // Bug caught: a sheet's Search also putting up an empty column in the player layout, or losing the chat's way into it.
+  it("keeps a contained dock out of sight while Search is a sheet, and offers no tab for it", async () => {
     const lookup = useLookupUiStore();
     lookup.openPanel();
     const w = mountDock({ contained: true });
     await nextTick();
-    expect(lookup.open).toBe(false);
-    expect(w.find('[data-testid="side-dock"]').exists()).toBe(false);
+    expect(lookup.open).toBe(true);
+    const column = () => w.get<HTMLElement>('[data-testid="side-dock"]').element.style.display;
+    expect(column()).toBe("none");
     useAppUiStore().chatOpen = true;
     await nextTick();
+    expect(column()).toBe("");
     expect(w.find('[data-testid="side-dock-tab-lookup"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Bug caught: a player with a sidebar given no way back to Search from the chat, or one labelled like the DM's.
+  it("gives a contained dock with docked Search a Search tab", async () => {
+    useAppUiStore().chatOpen = true;
+    const w = mountDock({ contained: true, lookupDocked: true });
+    await w.get('[data-testid="side-dock-tab-lookup"]').trigger("click");
+    expect(w.get('[data-testid="side-dock-tab-lookup"]').text()).toBe("Search");
+    expect([useLookupUiStore().open, useAppUiStore().chatOpen]).toEqual([true, false]);
+    expect(w.get<HTMLElement>('[data-testid="side-dock"]').element.style.display).toBe("");
     w.unmount();
   });
 
