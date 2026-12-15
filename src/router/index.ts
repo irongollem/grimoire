@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
+import { levelAllows } from "@edge-shared/aiCalls.ts";
 import { systemOffers } from "@/systems/registry";
 import { featureForPath } from "./systemFeatures";
 import { campaignOwnerKey, fetchCampaignOwner, fetchTableAccess, tableAccessKey, TABLE_ACCESS_STALE_MS } from "@/composables/campaign/useTableAccess";
@@ -268,9 +269,9 @@ function isTableRoute(to: RouteLocationNormalized): boolean {
 }
 
 /**
- * The same line `useTableAccess().open` draws: AI on for the campaign (never for a child account), then the owner
+ * The same line `useTableAccess().open` draws: the campaign at Everything (never for a child account), then the owner
  * granted the table. Closed whenever an answer cannot be had. On a reload the campaign row has not arrived yet, so
- * its owner and AI switch are read by the remembered id rather than guessed.
+ * its owner and AI choice are read by the remembered id rather than guessed.
  */
 async function tableIsOpen(
   queryClient: QueryClient,
@@ -280,14 +281,14 @@ async function tableIsOpen(
   const campaignId = campaignStore.activeCampaignId;
   if (!campaignId) return false;
   const row = campaignStore.activeCampaign;
-  const known = row && row.id === campaignId ? { ownerId: row.user_id, aiEnabled: row.ai_enabled === true } : null;
+  const known = row && row.id === campaignId ? { ownerId: row.user_id, canGenerate: levelAllows(row.ai_level, "everything") } : null;
   const campaign =
     known ??
     (await queryClient
       .fetchQuery({ queryKey: campaignOwnerKey(campaignId), queryFn: () => fetchCampaignOwner(campaignId), staleTime: TABLE_ACCESS_STALE_MS })
       .catch(() => null));
-  if (!campaign || !campaign.aiEnabled) return false;
-  // `campaignStore.isAiEnabled` is false for a child account; the fact may not be loaded on a deep link.
+  if (!campaign || !campaign.canGenerate) return false;
+  // `campaignStore.canGenerate` is false for a child account; the fact may not be loaded on a deep link.
   if (auth.user && !auth.childLinkLoaded) await auth.loadChildLink(auth.user.id);
   if (!auth.childLinkLoaded || auth.isChildAccount) return false;
   const granted = await queryClient

@@ -2404,7 +2404,8 @@ export type Database = {
       }
       campaigns: {
         Row: {
-          ai_enabled: boolean | null
+          ai_level: string | null
+          ai_level_reask: boolean
           allow_chronicle_promotion: boolean
           allows_mixed_rulesets: boolean
           battle_map_show_tokens: boolean
@@ -2455,7 +2456,8 @@ export type Database = {
           weather_pins: Json
         }
         Insert: {
-          ai_enabled?: boolean | null
+          ai_level?: string | null
+          ai_level_reask?: boolean
           allow_chronicle_promotion?: boolean
           allows_mixed_rulesets?: boolean
           battle_map_show_tokens?: boolean
@@ -2506,7 +2508,8 @@ export type Database = {
           weather_pins?: Json
         }
         Update: {
-          ai_enabled?: boolean | null
+          ai_level?: string | null
+          ai_level_reask?: boolean
           allow_chronicle_promotion?: boolean
           allows_mixed_rulesets?: boolean
           battle_map_show_tokens?: boolean

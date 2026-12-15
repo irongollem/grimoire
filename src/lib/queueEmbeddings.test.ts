@@ -69,6 +69,13 @@ describe("queueEmbeddings", () => {
     expect(mocks.report).toHaveBeenCalledTimes(1);
   });
 
+  // Bug (#1449): a campaign with no AI reported as a failed index, and retried.
+  it("counts rows of a campaign with no AI as handled, not failed", async () => {
+    mocks.invoke.mockResolvedValue(ok({ embedded: [], unchanged: [], off: ["id0", "id1"] }));
+    const result = await queueEmbeddings("npc", ["id0", "id1"]);
+    expect(result).toMatchObject({ embedded: 0, processed: 2, failed: 0 });
+  });
+
   it("treats a skipped (child account) answer as nothing embedded", async () => {
     mocks.invoke.mockResolvedValue(ok({ skipped: "child_account" }));
     expect(await queueEmbeddings("npc", ids(3))).toEqual({ embedded: 0, processed: 0, failed: 3, rateLimited: false });

@@ -22,7 +22,7 @@ const MAX_CONSTRAINT_CHARS = 400;
 export function useEnhanceAvailable() {
   const campaign = useCampaignStore();
   const auth = useAuthStore();
-  return computed(() => campaign.isAiEnabled && auth.isDM && campaign.activeCampaign !== null);
+  return computed(() => campaign.canGenerate && auth.isDM && campaign.activeCampaign !== null);
 }
 
 export interface EnhanceRequest {
@@ -58,7 +58,7 @@ export function useTextEnhancement() {
    */
   async function enhance(request: EnhanceRequest): Promise<string | null> {
     const active = campaign.activeCampaign;
-    if (!campaign.isAiEnabled || !active) throw new Error("AI is off for this campaign.");
+    if (!campaign.canGenerate || !active) throw new Error("AI is off for this campaign.");
     if (request.selectedText.length > AI_PROMPT_LIMIT_LONG) {
       throw new Error(`Select at most ${AI_PROMPT_LIMIT_LONG.toLocaleString()} characters to enhance.`);
     }

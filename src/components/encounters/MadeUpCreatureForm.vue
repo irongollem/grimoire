@@ -47,7 +47,7 @@
     </p>
 
     <AppButton
-      v-if="campaign.isAiEnabled"
+      v-if="campaign.canGenerate"
       variant="outline"
       size="sm"
       class="self-start"

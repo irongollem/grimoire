@@ -10,7 +10,7 @@ const habitatState = vi.hoisted(() => ({
 const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true, whereReady: true, places: undefined as { id: string; name: string }[] | undefined }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),

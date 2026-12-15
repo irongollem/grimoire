@@ -66,7 +66,7 @@ export function useRefinePicture() {
 
   async function refine(opts: RefineOptions): Promise<string | null> {
     if (isRefining.value) return null;
-    if (!campaign.isAiEnabled) {
+    if (!campaign.canGenerate) {
       error.value = "AI features are disabled for this campaign.";
       return null;
     }

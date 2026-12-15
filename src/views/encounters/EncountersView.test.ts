@@ -5,7 +5,7 @@ import { shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 
 const open = vi.fn();
-const campaign = { isAiEnabled: true, activeCampaign: { current_location_id: "place-1" } as { current_location_id: string | null } };
+const campaign = { canGenerate: true, activeCampaign: { current_location_id: "place-1" } as { current_location_id: string | null } };
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));

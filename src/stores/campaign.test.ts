@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: {}, getCurrentUser: () => null }));
 const setTheme = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/themeRuntime", () => ({ setTheme, setPlayerSeat: () => {} }));
 
-// isAiEnabled reads useAuthStore().isChildAccount directly (#919) rather than
+// canGenerate reads useAuthStore().isChildAccount directly (#919) rather than
 // the useQuery-backed useChildAccount() composable, which a Pinia setup
 // store's own computed cannot call (no injection context outside a mounted
 // app). Mocked wholesale so this file never has to build a real auth store.
@@ -111,32 +111,25 @@ describe("switchUserMode — the lens decides which campaign may be restored", (
   });
 });
 
-describe("isAiEnabled — the campaign toggle and the child-account fence (#919)", () => {
+describe("canGenerate — the campaign toggle and the child-account fence (#919)", () => {
   beforeEach(() => {
     localStorage.clear();
     setActivePinia(createPinia());
     mockUseAuthStore.mockReturnValue({ isChildAccount: false });
   });
 
-  it("is off when the campaign has never turned AI on", () => {
+  // Bugs: an unchosen campaign generating, or losing search; "search" generating; "none" still searching.
+  it.each([
+    [null, false, true],
+    ["none", false, false],
+    ["search", false, true],
+    ["everything", true, true],
+  ])("a campaign set to %s: generates %s, searches %s", (level, generates, searches) => {
     const store = useCampaignStore();
-    store.activeCampaign = { ai_enabled: null } as unknown as Campaign;
+    store.activeCampaign = { ai_level: level } as unknown as Campaign;
 
-    expect(store.isAiEnabled).toBe(false);
-  });
-
-  it("is off when the campaign explicitly declined AI", () => {
-    const store = useCampaignStore();
-    store.activeCampaign = { ai_enabled: false } as unknown as Campaign;
-
-    expect(store.isAiEnabled).toBe(false);
-  });
-
-  it("is on when the campaign enabled AI and the account is not a child", () => {
-    const store = useCampaignStore();
-    store.activeCampaign = { ai_enabled: true } as unknown as Campaign;
-
-    expect(store.isAiEnabled).toBe(true);
+    expect(store.canGenerate).toBe(generates);
+    expect(store.canSmartSearch).toBe(searches);
   });
 
   // The gap #919 leaves without this: a child account DMing its own campaign
@@ -144,9 +137,10 @@ describe("isAiEnabled — the campaign toggle and the child-account fence (#919)
   it("is off for a child account even when the campaign enabled AI", () => {
     mockUseAuthStore.mockReturnValue({ isChildAccount: true });
     const store = useCampaignStore();
-    store.activeCampaign = { ai_enabled: true } as unknown as Campaign;
+    store.activeCampaign = { ai_level: "everything" } as unknown as Campaign;
 
-    expect(store.isAiEnabled).toBe(false);
+    expect(store.canGenerate).toBe(false);
+    expect(store.canSmartSearch).toBe(false);
   });
 });
 

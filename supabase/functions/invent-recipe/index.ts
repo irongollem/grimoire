@@ -144,6 +144,7 @@ serve(serveUser(async ({ user, req, userClient: supabase, report }) => {
   // the access rule here is "anyone who got that far": the campaign is named by the context, not by the body, and
   // is not the DM's to gate. The campaign read (its error checked) and the AI switch are the shared ones.
   const load = await loadAiCampaign<InventionCampaign>(admin, context.campaign_id, user.id, {
+    call: "invent-recipe",
     columns: ["game_system"],
     access: async () => true,
   });

@@ -59,7 +59,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
   const deps: PrepDeps = {
     // The DM only, and anyone else is told the campaign does not exist: a 403 would say it does.
     loadCampaign: (campaignId, userId) =>
-      loadAiCampaign<PrepCampaign>(admin, campaignId, userId, { columns: ["name"], aiSwitch: "table", hideFromOutsiders: true }),
+      loadAiCampaign<PrepCampaign>(admin, campaignId, userId, { call: "campaign-prep", columns: ["name"], table: true, hideFromOutsiders: true }),
 
     async loadDigest(campaign): Promise<PrepDigest> {
       const [quests, beats, places, hazards, items, tables, features, levelling] = await Promise.all([

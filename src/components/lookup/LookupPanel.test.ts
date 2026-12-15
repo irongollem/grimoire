@@ -57,6 +57,9 @@ import LookupPanel from "./LookupPanel.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
+import { useAuthStore } from "@/stores/auth";
+import { useCampaignStore } from "@/stores/campaign";
+import type { AiLevel } from "@edge-shared/aiCalls.ts";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 
 const hit = (id: string, name: string, route: string, detail?: string) => ({ id, name, route, detail, matchedBy: "name" as const });
@@ -103,6 +106,19 @@ describe("LookupPanel", () => {
   });
 
   // Bug caught: the hotkey opening the dock with the caret still on the page, so the typing lands on page shortcuts.
+  // Bugs (#1449): a DM with no AI not told why meaning search finds nothing, or told so when it is running.
+  it.each([
+    ["none", true],
+    ["search", false],
+  ] as [AiLevel, boolean][])("a campaign set to %s says it matches words only: %s", async (level, said) => {
+    useAuthStore().membership = { role: "dm" } as never;
+    const campaign = useCampaignStore();
+    campaign.activeCampaignId = "c1";
+    campaign.activeCampaign = { id: "c1", ai_level: level } as never;
+    await opened();
+    expect(body().find('[data-testid="lookup-words-only"]').exists()).toBe(said);
+  });
+
   it("puts the caret in the box when asked to open", async () => {
     await opened();
     expect(document.activeElement).toBe(box().element);

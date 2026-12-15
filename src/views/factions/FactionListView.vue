@@ -14,7 +14,7 @@
         @click="handlePopulate"
       />
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('faction')"
@@ -238,7 +238,7 @@ import { bulkScopeAllowsGeneral } from "@/composables/campaign/useBulkCampaignSc
 const factionsUi = useFactionsUiStore();
 const { open: openGenerator } = useOpenGenerator();
 const campaign = useCampaignStore();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 
 // world_links has a NOT NULL campaign_id (#1084) — a general move can
 // never carry a faction's links, so the bar never offers it here. See

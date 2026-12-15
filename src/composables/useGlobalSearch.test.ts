@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchArt: vi.fn(),
   isDM: true,
   isPro: true,
+  canSmartSearch: true,
   subscriptionLoading: false,
   isChild: false,
   slugs: ["srd-2024"] as string[] | null,
@@ -57,6 +58,7 @@ vi.mock("@/lib/supabase", () => ({
 }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({
     get activeCampaignId() { return mocks.campaignId; },
+    get canSmartSearch() { return mocks.canSmartSearch; },
     get activeCampaign() { return mocks.campaignId === null ? null : { id: mocks.campaignId, user_id: "user-1" }; },
   }) }));
 vi.mock("@/composables/library/useEnabledSources", () => ({
@@ -118,6 +120,7 @@ describe("useGlobalSearch", () => {
     mocks.invoke.mockResolvedValue({ data: { hits: [] }, error: null });
     mocks.isDM = true;
     mocks.isPro = true;
+    mocks.canSmartSearch = true;
     mocks.subscriptionLoading = false;
     mocks.isChild = false;
     localStorage.clear();
@@ -579,6 +582,13 @@ describe("useGlobalSearch", () => {
       // Not "searching by meaning" forever: the tier is simply not there.
       expect(free.isSemanticPending.value).toBe(false);
       mocks.isPro = true;
+
+      // A campaign with no AI is searched by words alone (#1449).
+      mocks.canSmartSearch = false;
+      const wordsOnly = await runSemantic();
+      expect(mocks.invoke).not.toHaveBeenCalled();
+      expect(wordsOnly.isSemanticPending.value).toBe(false);
+      mocks.canSmartSearch = true;
 
       mocks.isDM = true;
       const short = ref("in");

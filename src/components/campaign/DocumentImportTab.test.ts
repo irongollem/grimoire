@@ -6,7 +6,7 @@ import type { DocumentImport } from "@/types/documentImport.types";
 
 const mocks = vi.hoisted(() => ({ active: { value: null as unknown }, aiEnabled: true }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get canSmartSearch() { return mocks.aiEnabled; } }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ isPro: ref(false) }) }));

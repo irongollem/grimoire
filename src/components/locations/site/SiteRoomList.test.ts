@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return mocks.aiEnabled.value; },
+    get canGenerate() { return mocks.aiEnabled.value; },
     activeCampaign: {},
   }),
 }));

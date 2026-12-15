@@ -37,7 +37,8 @@ export interface GateMessages {
 
 export interface GateCampaign {
   id: string;
-  ai_enabled: boolean | null;
+  /** Whether the campaign's AI choice (and, for the table, the grant) lets this conversation run. */
+  ai_on: boolean;
 }
 
 export interface GateSession {
@@ -112,7 +113,7 @@ export async function admitConversation<C extends GateCampaign, S extends GateSe
 
   const campaign = await deps.loadCampaign(input.campaignId);
   if (!campaign) return refuse(404, messages.noCampaign);
-  if (campaign.ai_enabled !== true) return refuse(403, messages.aiOff);
+  if (campaign.ai_on !== true) return refuse(403, messages.aiOff);
   if (!(await deps.isDm(campaign, userId))) return refuse(403, messages.forbidden);
 
   // Someone else's conversation, one in another campaign, or one of another function's kind is "not found": a 403

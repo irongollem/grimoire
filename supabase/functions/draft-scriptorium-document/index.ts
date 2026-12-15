@@ -278,6 +278,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // faction and session data; a player calling this directly would otherwise
   // read it. (audience "players" still only limits what the DRAFT contains.)
   const load = await loadAiCampaign<DraftCampaign>(admin, request.campaignId, user.id, {
+    call: "draft-scriptorium-document",
     columns: ["game_system"],
   });
   if (!load.ok) return load.response;

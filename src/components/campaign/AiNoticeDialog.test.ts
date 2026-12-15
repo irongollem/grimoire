@@ -2,7 +2,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AiNoticeDialog from "./AiNoticeDialog.vue";
-import { AI_USE_NOTICE_VERSION } from "@/lib/legal";
+import { AI_PRO_REOFFER_NOTICE_VERSION, AI_USE_NOTICE_VERSION } from "@/lib/legal";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 
 const acknowledge = vi.fn();
@@ -41,23 +41,69 @@ beforeEach(() => {
   acknowledge.mockResolvedValue(undefined);
 });
 
-describe("AiNoticeDialog chooser: AI is the default", () => {
-  it.each(["modal-close", "header-close"])("closing it (%s) records the notice and chooses AI on", async (cls) => {
+describe("AiNoticeDialog chooser: the three stops (#1449)", () => {
+  const range = (wrapper: ReturnType<typeof render>) => wrapper.find('input[type="range"]');
+
+  it.each(["modal-close", "header-close"])("closing it untouched (%s) records the notice and chooses everything", async (cls) => {
     const wrapper = render("choose");
     await wrapper.find(`.${cls}`).trigger("click");
     await flushPromises();
     expect(acknowledge).toHaveBeenCalledWith("ai_use", AI_USE_NOTICE_VERSION);
-    expect(wrapper.emitted("confirm")).toHaveLength(1);
+    expect(wrapper.emitted("confirm")).toEqual([["everything"]]);
     expect(wrapper.emitted("cancel")).toBeUndefined();
   });
 
-  it("only Keep AI off turns it off, without recording the notice", async () => {
+  // Bugs: the slider moved but "everything" stored; a DM who declined generation recorded as having accepted its notice.
+  it.each([
+    [0, "none"],
+    [1, "search"],
+  ])("stop %i is stored as %s, without recording the notice about generated content", async (position, level) => {
     const wrapper = render("choose");
-    await button(wrapper, "Keep AI off").trigger("click");
+    await range(wrapper).setValue(position);
+    await button(wrapper, "Use this").trigger("click");
     await flushPromises();
     expect(acknowledge).not.toHaveBeenCalled();
-    expect(wrapper.emitted("cancel")).toHaveLength(1);
+    expect(wrapper.emitted("confirm")).toEqual([[level]]);
+  });
+
+  // Bug: the re-ask comes back on every visit because turning it down left no record.
+  it("records the Pro re-ask whichever stop answers it", async () => {
+    const wrapper = mount(AiNoticeDialog, {
+      props: { modelValue: true, kind: "ai_pro_reoffer", mode: "choose", proReoffer: true },
+      global: { stubs },
+    });
+    await wrapper.find('input[type="range"]').setValue(1);
+    await button(wrapper, "Use this").trigger("click");
+    await flushPromises();
+    expect(acknowledge).toHaveBeenCalledWith("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
+  });
+
+  // Bugs (#1449): the second ask opening on Everything, or a close turning generation on for a DM who had said no.
+  it("on the second ask starts on smart search, and a close keeps it even with the slider moved", async () => {
+    const wrapper = mount(AiNoticeDialog, {
+      props: { modelValue: true, kind: "ai_use", mode: "choose", reask: true },
+      global: { stubs },
+    });
+    const range = wrapper.find<HTMLInputElement>('input[type="range"]');
+    expect(range.element.value).toBe("1");
+    await range.setValue(2);
+    await wrapper.find(".modal-close").trigger("click");
+    await flushPromises();
+    expect(wrapper.emitted("confirm")).toEqual([["search"]]);
+    expect(acknowledge).not.toHaveBeenCalled();
+  });
+
+  // Bug: offline, every close retries the save, so the dialog can never be left.
+  it("closes without choosing once a save has failed", async () => {
+    acknowledge.mockRejectedValue(new Error("offline"));
+    const wrapper = render("choose");
+    await button(wrapper, "Use this").trigger("click");
+    await flushPromises();
+    await wrapper.find(".modal-close").trigger("click");
+    await flushPromises();
+    expect(acknowledge).toHaveBeenCalledTimes(1);
     expect(wrapper.emitted("confirm")).toBeUndefined();
+    expect(wrapper.emitted("cancel")).toHaveLength(1);
   });
 });
 
@@ -95,7 +141,7 @@ describe("AiNoticeDialog before the first AI request (#1437 l5)", () => {
 });
 
 describe("AiNoticeDialog chooser: Hide AI art (#1178)", () => {
-  const toggle = (wrapper: ReturnType<typeof render>) => wrapper.find('[aria-label="Hide AI art"]');
+  const toggle = (wrapper: ReturnType<typeof render>) => wrapper.find('[aria-label="Hide AI art on my screen"]');
 
   // Bug: the chooser opens with AI pictures already hidden for a viewer who never asked for it.
   it("offers the switch off by default", () => {
@@ -107,7 +153,7 @@ describe("AiNoticeDialog chooser: Hide AI art (#1178)", () => {
   it("turns the viewer's own switch on, whichever way they answer for the campaign", async () => {
     const wrapper = render("choose");
     await toggle(wrapper).trigger("click");
-    await button(wrapper, "Keep AI off").trigger("click");
+    await button(wrapper, "Use this").trigger("click");
     expect(useHideAiArt().hideAiArt.value).toBe(true);
   });
 });

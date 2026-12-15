@@ -60,6 +60,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // DMs only: no player surface calls this, and it spends the campaign's
   // credits (see _shared/campaignAccess.ts).
   const load = await loadAiCampaign<EntityImageCampaign>(admin, campaign_id, user.id, {
+    call: "generate-entity-image",
     columns: ["image_provider"],
   });
   if (!load.ok) return load.response;

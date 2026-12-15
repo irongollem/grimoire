@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import IllustrationSuggestionNodeView from "./IllustrationSuggestionNodeView.vue";
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: true }) }));
 vi.mock("@tiptap/vue-3", () => ({
   nodeViewProps: {
     editor: { type: Object, required: true },

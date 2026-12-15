@@ -77,7 +77,8 @@ serve(serveUser(async ({ user, req, report }) => {
     // (`aiOn`), because AI off is a quiet "nobody answered" rather than a refusal.
     async loadCampaign(campaignId, userId) {
       const load = await loadAiCampaign<ReplyCampaign>(admin, campaignId, userId, {
-        access: "member", aiSwitch: false, forbiddenMessage: "Only someone at this campaign can ask its characters to answer.",
+        call: null,
+        access: "member", forbiddenMessage: "Only someone at this campaign can ask its characters to answer.",
       });
       if (load.ok) campaignRow = load.campaign;
       return load;

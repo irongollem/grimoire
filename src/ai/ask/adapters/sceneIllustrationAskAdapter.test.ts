@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ start: vi.fn() }));
 const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, loading: false }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   // Landscape is one and a half times square, as the server prices it.

@@ -9,8 +9,8 @@
           :model-value="query"
           tone="default"
           size="body"
-          placeholder="Search or ask…"
-          aria-label="Find a page, record or rule, or ask"
+          :placeholder="canAskHere ? 'Search or ask…' : 'Search…'"
+          :aria-label="canAskHere ? 'Find a page, record or rule, or ask' : 'Find a page, record or rule'"
           class="pl-7 pr-12"
           data-testid="lookup-box"
           @update:model-value="type"
@@ -30,6 +30,9 @@
           @click="clear"
         />
       </div>
+      <p v-if="wordsOnly" class="mt-1 text-caption text-ink-caution" data-testid="lookup-words-only">
+        Smart search is off: matching words only
+      </p>
     </div>
   </Teleport>
 
@@ -149,6 +152,8 @@ import { matchConditions } from "@/lib/search/lookupSubject";
 import type { SearchKind } from "@/lib/search/searchRoute";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
+import { useAuthStore } from "@/stores/auth";
+import { useCampaignStore } from "@/stores/campaign";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 
 // The readers (spell, monster, item and NPC sheets) load when something is first read, not with every page.
@@ -175,6 +180,10 @@ const appUi = useAppUiStore();
 const canAskHere = useCanAsk();
 const { ruleset } = useTableRuleset();
 const openCombo = formatCombo("mod+k", isMacPlatform());
+const campaign = useCampaignStore();
+const auth = useAuthStore();
+/** A DM's campaign with no AI is searched by words alone (#1449), and is told so where they type. */
+const wordsOnly = computed(() => auth.isDM && campaign.activeCampaignId !== null && campaign.aiLevel === "none");
 
 const { data, isFetching, isError, isSemanticPending, showProUpsell, dismissProUpsell, thumbnails } = useGlobalSearch(query);
 const { pages, actions } = useLookupCommands(query);

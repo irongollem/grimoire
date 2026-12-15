@@ -13,7 +13,7 @@ vi.mock("@/composables/useUnsavedGuard", () => ({ useUnsavedGuard: () => ({ allo
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: mocks.open }) }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaignId: "camp-1" }),
+  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaignId: "camp-1" }),
 }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ textProvider: ref("openai"), imageProvider: ref("openai") }) }));
 vi.mock("@/composables/notes/useNotes", () => ({

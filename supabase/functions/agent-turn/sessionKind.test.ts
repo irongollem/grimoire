@@ -20,7 +20,7 @@ function session(kind: string | undefined): SessionRow {
 function depsWith(stored: SessionRow): AgentTurnDeps {
   const deps: Partial<AgentTurnDeps> = {
     accountRefusal: async () => null,
-    loadCampaign: async () => ({ id: CAMPAIGN, user_id: DM, name: "c", game_system: null, ai_enabled: true, table_violence: "moderate" } as never),
+    loadCampaign: async () => ({ id: CAMPAIGN, user_id: DM, name: "c", game_system: null, ai_on: true, table_violence: "moderate" } as never),
     isDm: async () => true,
     loadSession: async () => stored,
     now: () => Date.now(),

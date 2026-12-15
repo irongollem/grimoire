@@ -53,7 +53,7 @@ export function useGroupPortrait() {
   }
 
   async function generateGroupPortrait() {
-    if (!store.isAiEnabled) return;
+    if (!store.canGenerate) return;
     if (!store.activeCampaignId || !store.activeCampaign) return;
     if (!(await ensureLikenessAck())) return;
     if (!(await requireCredits(groupPortraitCost.value))) return;

@@ -18,7 +18,7 @@
       :has-spell="!!spell"
       :is-shared="isShared"
       :source-label="sourceLabel"
-      :is-ai-enabled="isAiEnabled"
+      :can-generate="canGenerate"
       :is-saving="isSaving"
       :is-deleting="isDeleting"
       :is-sending-to-scriptorium="isSendingToScriptorium"
@@ -714,7 +714,7 @@ async function confirmDelete() {
 }
 
 // ── AI generation ─────────────────────────────────────────────────────────────
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 // Generate is a card in the Familiar that fills this form (#1270): nothing is saved, the DM reviews the sheet.
 const { open: openGenerator } = useOpenGenerator();
 const { bind: bindSheet } = useAskFormFill<SpellAiGenerated>("spell_sheet", { context: () => undefined, apply: onAiGenerated }, () => true, () => props.spell?.id ?? null);

@@ -71,7 +71,7 @@ vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
     activeCampaign: mocks.activeCampaignName ? { name: mocks.activeCampaignName } : null,
     activeCampaignId: "campaign-1",
-    get isAiEnabled() { return mocks.aiEnabled; },
+    get canGenerate() { return mocks.aiEnabled; },
   }),
 }));
 vi.mock("@/composables/useToast", () => ({

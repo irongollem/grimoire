@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   requireCredits: vi.fn(async () => true),
 }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get canSmartSearch() { return mocks.aiEnabled; } }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ get isPro() { return ref(mocks.isPro); } }) }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: mocks.requireCredits }) }));
@@ -110,10 +110,10 @@ describe("ArchiveResultStep", () => {
     expect(startButton(wrapper).attributes("disabled")).toBeDefined();
   });
 
-  it("is hidden with a one-line reason when the campaign has AI off", () => {
+  it("is hidden with a one-line reason when the campaign has no smart search", () => {
     mocks.aiEnabled = false;
     const wrapper = mountResult();
-    expect(wrapper.text()).toContain("AI is turned off for this campaign");
+    expect(wrapper.text()).toContain("Smart search is off for this campaign");
     expect(wrapper.findAll("input[type=checkbox]")).toHaveLength(0);
   });
 

@@ -31,8 +31,8 @@
  * starts a fresh conversation (a new sitting); `/quit` leaves.
  *
  * Local only, by construction: `readLocalStack` refuses a stack that is not on
- * loopback. It grants the fixture the `ai_table` feature and switches `ai_enabled` on for the chosen LOCAL campaign, because a
- * fresh demo copy has it off, and says so. Every turn is a real model call on
+ * loopback. It grants the fixture the `ai_table` feature and sets `ai_level` to everything on the chosen LOCAL campaign, because a
+ * fresh demo copy has not chosen it, and says so. Every turn is a real model call on
  * the key in `supabase/functions/.env`, at about a tenth of a US cent a turn.
  */
 import { createClient } from "@supabase/supabase-js";
@@ -65,7 +65,7 @@ const userId = signedIn.session.user.id;
 // The fixture's own campaigns only: the query names the owner, it does not lean on RLS to do it.
 const { data: campaigns, error: campaignsError } = await client
   .from("campaigns")
-  .select("id, name, ai_enabled")
+  .select("id, name, ai_level")
   .eq("user_id", userId)
   .order("name", { ascending: true });
 if (campaignsError) throw campaignsError;
@@ -78,8 +78,8 @@ if (!campaign) {
 const campaignId = campaign.id as string;
 const campaignName = campaign.name as string;
 
-if (campaign.ai_enabled !== true) {
-  const { error } = await admin.from("campaigns").update({ ai_enabled: true }).eq("id", campaignId).eq("user_id", userId);
+if (campaign.ai_level !== "everything") {
+  const { error } = await admin.from("campaigns").update({ ai_level: "everything" }).eq("id", campaignId).eq("user_id", userId);
   if (error) throw error;
   console.log(`Switched AI on for the local campaign "${campaignName}".`);
 }

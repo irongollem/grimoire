@@ -26,7 +26,6 @@ CREATE TABLE public.campaigns (
     group_portrait_url text,
     current_month integer DEFAULT 1 NOT NULL,
     current_day integer DEFAULT 1 NOT NULL,
-    ai_enabled boolean,
     current_location_id uuid,
     battle_map_show_tokens boolean DEFAULT true NOT NULL,
     disabled_species_ids text[] DEFAULT '{}'::text[] NOT NULL,
@@ -54,6 +53,9 @@ CREATE TABLE public.campaigns (
     presented_notice_board_id uuid,
     presented_at timestamp with time zone,
     presents_on_table_screen boolean DEFAULT false NOT NULL,
+    ai_level text,
+    ai_level_reask boolean DEFAULT false NOT NULL,
+    CONSTRAINT campaigns_ai_level_check CHECK ((ai_level = ANY (ARRAY['none'::text, 'search'::text, 'everything'::text]))),
     CONSTRAINT campaigns_climate_check CHECK ((climate = ANY (ARRAY['polar'::text, 'cold'::text, 'temperate'::text, 'warm'::text, 'tropical'::text, 'arid'::text, 'underground'::text]))),
     CONSTRAINT campaigns_currency_valid CHECK (private.valid_currency(currency)),
     CONSTRAINT campaigns_explore_party_shape CHECK (private.is_explore_party(explore_party)),
@@ -272,9 +274,14 @@ CREATE POLICY campaigns_select ON public.campaigns FOR SELECT USING (((( SELECT 
 CREATE POLICY campaigns_update ON public.campaigns FOR UPDATE USING (((( SELECT auth.uid() AS uid) = user_id) OR private.is_campaign_dm(id))) WITH CHECK (((( SELECT auth.uid() AS uid) = user_id) OR private.is_campaign_dm(id)));
 
 --
--- Name: COLUMN campaigns.ai_enabled; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN campaigns.ai_level; Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON COLUMN public.campaigns.ai_enabled IS 'Tri-state AI consent, EU AI Act Art 50 gateway (context/compliance/ai-act.md §4): true = owner opted in, false = owner explicitly declined, null = not chosen yet (all new campaigns start here). Only the campaign owner may choose (client-enforced, see AiUseNoticeGate.vue); an unchosen (null) campaign behaves as AI-off everywhere (useCampaignStore().isAiEnabled and every edge-function gate check "=== true", never "!== false").';
+COMMENT ON COLUMN public.campaigns.ai_level IS 'The campaign owner''s AI choice, EU AI Act Art 50 gateway (context/compliance/ai-act.md §4): ''none'', ''search'' (smart search only) or ''everything''; null = not chosen yet (all new campaigns start here) and behaves as ''search'' until chosen. Only the owner may set it. Which model calls each value allows is supabase/functions/_shared/aiCalls.ts.';
+
+--
+-- Name: COLUMN campaigns.ai_level_reask; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaigns.ai_level_reask IS 'True for a campaign whose AI was switched off before the three stops existed (#1449): its owner is shown the chooser once, on smart search, and answering or closing it sets this false. Only the owner may set it.';
 
 --
 -- Name: COLUMN campaigns.allows_mixed_rulesets; Type: COMMENT; Schema: public; Owner: -

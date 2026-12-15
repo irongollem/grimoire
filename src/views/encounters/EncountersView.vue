@@ -6,7 +6,7 @@
 
     <template #actions>
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="generate"
@@ -83,7 +83,7 @@ const encountersUi = useEncountersUiStore();
 const layout = useListLayout("encounters", "grid");
 const { open: openGenerator } = useOpenGenerator();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const { data: quests } = useQuests();
 const { canCreate } = useQuota("encounters");
 const showPaywall = ref(false);

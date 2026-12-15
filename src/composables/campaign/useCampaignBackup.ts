@@ -36,6 +36,7 @@ import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeTrackerStateRows } from "@/lib/campaign/legacyTrackerState";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
+import { upgradeLegacyAiLevel } from "@/lib/campaign/legacyAiLevel";
 import { upgradeRuleKey } from "@/lib/campaign/legacyRuleKeys";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1351,7 +1352,7 @@ export function parseBackupFile(file: File): Promise<GrimoireBackup> {
     reader.onload = (e) => {
       try {
         const json = JSON.parse(e.target!.result as string) as GrimoireBackup;
-        if (json && typeof json.campaign === "object" && json.campaign !== null) json.campaign = upgradeLegacyGameSystem(json.campaign);
+        if (json && typeof json.campaign === "object" && json.campaign !== null) json.campaign = upgradeLegacyAiLevel(upgradeLegacyGameSystem(json.campaign));
         if (json.file_type !== "backup") {
           reject(new Error("Invalid file type. This appears to be a world bundle (.grimoire), not a campaign backup."));
           return;

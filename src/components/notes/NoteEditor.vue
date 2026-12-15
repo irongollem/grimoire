@@ -286,8 +286,8 @@ const campaignStore = useCampaignStore();
 // run on (useCampaignProviders resolves it the way the edge functions do);
 // with AI off they are hidden outright, while the scene library stays.
 const { textProvider, imageProvider } = useCampaignProviders();
-const showWriteChronicle = computed(() => campaignStore.isAiEnabled && textProvider.value !== null);
-const showGenerateScene = computed(() => campaignStore.isAiEnabled && imageProvider.value !== null);
+const showWriteChronicle = computed(() => campaignStore.canGenerate && textProvider.value !== null);
+const showGenerateScene = computed(() => campaignStore.canGenerate && imageProvider.value !== null);
 
 // Write Chronicle and Scene illustration are cards in the Familiar (#1270), opened with this note as their target; a
 // note not saved yet has none, and the card fills the open editor all the same (`provideNoteSurface` below).
@@ -307,14 +307,14 @@ function noteTarget(): { target: AskRecordRef } {
 function openChroniclerGenerate() {
   // Defensive: the toolbar button is hidden while AI is off, so this only
   // guards a stray keyboard/programmatic trigger.
-  if (!campaignStore.isAiEnabled) return;
+  if (!campaignStore.canGenerate) return;
   // A toolbar scene goes to the cursor: a suggestion clicked earlier and left is not what this one replaces.
   illustrationTarget.value = null;
   openGenerator("scene_illustration", noteTarget());
 }
 
 function openChroniclerWrite() {
-  if (!campaignStore.isAiEnabled) return;
+  if (!campaignStore.canGenerate) return;
   openGenerator("chronicle", noteTarget());
 }
 
@@ -377,7 +377,7 @@ const illustrationTarget = ref<IllustrationTarget | null>(null);
 
 function onIllustrationClick(target: IllustrationTarget) {
   // The chip renders inert while AI is off; this guards a stray trigger.
-  if (!campaignStore.isAiEnabled) return;
+  if (!campaignStore.canGenerate) return;
   illustrationTarget.value = target;
   openGenerator("scene_illustration", { ...noteTarget(), concept: target.prompt });
 }

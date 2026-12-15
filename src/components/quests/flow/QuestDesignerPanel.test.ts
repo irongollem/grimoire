@@ -34,15 +34,15 @@ vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRouter: () => ({ push: mocks.push }),
 }));
-const isAiEnabled = ref(true);
+const canGenerate = ref(true);
 // The free-plan quests quota — each propose/answer turn spends a credit, so
 // this is checked before every turn, separately from the AI-on/off toggle.
 const canCreateQuest = ref(true);
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() {
-      return isAiEnabled.value;
+    get canGenerate() {
+      return canGenerate.value;
     },
     activeCampaign: {},
   }),
@@ -107,7 +107,7 @@ describe("QuestDesignerPanel", () => {
     designerState.note.value = "";
     designerState.isGenerating.value = false;
     designerState.error.value = "";
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     canCreateQuest.value = true;
     requireCredits.mockReset().mockResolvedValue(true);
   });
@@ -222,7 +222,7 @@ describe("QuestDesignerPanel", () => {
   });
 
   it("shows AiOffNotice instead of the designer when AI is off, on any plan", () => {
-    isAiEnabled.value = false;
+    canGenerate.value = false;
     const wrapper = mountPanel();
     expect(wrapper.find('button[aria-label="Propose a tree"]').exists()).toBe(false);
     expect(wrapper.text()).toContain("AI is off for this campaign");
@@ -233,7 +233,7 @@ describe("QuestDesignerPanel", () => {
 // credit, so it's checked before every turn even though the AI toggle is on.
 describe("QuestDesignerPanel — quota gate (quests, checked before spending credits)", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     canCreateQuest.value = true;
     mocks.propose.mockReset();
     mocks.answer.mockReset();
@@ -285,7 +285,7 @@ describe("QuestDesignerPanel — quota gate (quests, checked before spending cre
 // `requireCredits`, checked after the quota gate for both Propose and Send.
 describe("QuestDesignerPanel — credit gate (checked after the quota gate)", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     canCreateQuest.value = true;
     mocks.propose.mockReset();
     mocks.answer.mockReset();
@@ -351,7 +351,7 @@ describe("QuestDesignerPanel — answering, starting over and creating", () => {
     designerState.turnsLeft.value = 8;
     designerState.isGenerating.value = false;
     designerState.error.value = "";
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     canCreateQuest.value = true;
     requireCredits.mockReset().mockResolvedValue(true);
   });

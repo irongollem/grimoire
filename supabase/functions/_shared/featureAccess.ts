@@ -6,6 +6,7 @@
 // it must be quiet, so there is one gate and no second set of refusals to keep in step.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { levelAllows } from "./aiCalls.ts";
 
 export type GatedFeature = "ai_table";
 
@@ -20,14 +21,10 @@ export async function hasFeature(admin: SupabaseClient, userId: string, feature:
 }
 
 /**
- * AI is on for a campaign only when its owner said so (`ai_enabled === true`): an undecided campaign (null) is off,
- * as the page has it (`campaign.isAiEnabled`). Every handler of the table refuses on `!== true`.
- *
- * The campaign's own AI switch, as the table's functions should read it: off when the owner has not been granted
- * the table, whatever the campaign says. A campaign with AI already off is not looked up.
+ * Whether the AI table is open in a campaign: its owner chose Everything, and has been granted the table. Every handler
+ * of the table refuses when not. A campaign short of Everything is not looked up.
  */
-export async function tableAiEnabled(admin: SupabaseClient, campaign: { user_id: unknown; ai_enabled: unknown }): Promise<boolean | null> {
-  const own = (campaign.ai_enabled as boolean | null) ?? null;
-  if (own === false || typeof campaign.user_id !== "string") return false;
-  return (await hasFeature(admin, campaign.user_id, "ai_table")) ? own : false;
+export async function tableAiEnabled(admin: SupabaseClient, campaign: { user_id: unknown; ai_level: unknown }): Promise<boolean> {
+  if (!levelAllows(campaign.ai_level, "everything") || typeof campaign.user_id !== "string") return false;
+  return hasFeature(admin, campaign.user_id, "ai_table");
 }

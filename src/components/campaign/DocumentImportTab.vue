@@ -151,7 +151,7 @@
         <template v-else>Free plan: up to {{ FREE_PAGE_LIMIT }} pages per import; Pro raises this to {{ PRO_PAGE_LIMIT }}.</template>
       </p>
 
-      <SegmentedControl v-if="aiEnabled" v-model="sourceMode" :options="SOURCE_MODE_OPTIONS" />
+      <SegmentedControl v-if="canImport" v-model="sourceMode" :options="SOURCE_MODE_OPTIONS" />
       <p v-else class="text-caption text-muted-foreground">
         Importing from a PDF, page photos or pasted text uses AI, which is off for this campaign. A wiki export is read without it.
       </p>
@@ -505,14 +505,14 @@ const { estimate: costEstimate, isLoading: costLoading, isError: costErrored } =
 // the two is showing.
 
 type ImportSourceMode = "upload" | "paste" | "book" | "archive";
-// Upload and paste are AI extraction; a wiki export is not (#932). With the
-// campaign's AI off only the wiki export is offered, so the tab stays useful
+// Upload and paste are AI extraction; a wiki export is not (#932). At No AI
+// only the wiki export is offered, so the tab stays useful
 // instead of disappearing.
 const campaignStore = useCampaignStore();
-const aiEnabled = computed(() => campaignStore.isAiEnabled);
-const sourceMode = ref<ImportSourceMode>(campaignStore.isAiEnabled ? "upload" : "archive");
+const canImport = computed(() => campaignStore.canSmartSearch);
+const sourceMode = ref<ImportSourceMode>(campaignStore.canSmartSearch ? "upload" : "archive");
 const SOURCE_MODE_OPTIONS = computed<SegmentedOption<ImportSourceMode>[]>(() => [
-  ...(aiEnabled.value
+  ...(canImport.value
     ? [
         { value: "upload" as const, label: "Upload", icon: IconUpload },
         { value: "paste" as const, label: "Paste text", icon: IconClipboard },
@@ -521,7 +521,7 @@ const SOURCE_MODE_OPTIONS = computed<SegmentedOption<ImportSourceMode>[]>(() => 
     : []),
   { value: "archive", label: "Wiki export", icon: IconArchive },
 ]);
-watch(aiEnabled, (on) => {
+watch(canImport, (on) => {
   if (!on) sourceMode.value = "archive";
 });
 
@@ -531,7 +531,7 @@ watch(aiEnabled, (on) => {
 const { held: heldStory } = useHeldStory(
   () => (reviewRow.value ?? archiveRow.value ?? extractingRow.value ?? pendingRow.value ?? failedView.value ?? completeView.value) !== null,
   () => {
-    if (aiEnabled.value) sourceMode.value = "paste";
+    if (canImport.value) sourceMode.value = "paste";
   },
 );
 

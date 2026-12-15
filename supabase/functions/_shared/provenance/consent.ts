@@ -7,9 +7,9 @@
  */
 
 /**
- * Version of the AI-use notice shown before a campaign's `ai_enabled` toggle
- * is switched on. Recorded once per account in `ai_acknowledgements`
- * (kind: 'ai_use').
+ * Version of the AI-use notice shown before an account's campaign `ai_level`
+ * first becomes `everything`. Recorded once per account in
+ * `ai_acknowledgements` (kind: 'ai_use').
  *
  * Deliberately NOT bumped when #641 dropped fal.ai from the notice's list of
  * recipients. Re-acknowledgement exists so nobody's consent silently comes to
@@ -32,7 +32,7 @@ export const AI_LIKENESS_NOTICE_VERSION = "2026-08-04";
 
 /**
  * Version of the one-time free->Pro AI re-offer, shown to a campaign owner
- * who previously declined AI (`ai_enabled = false`) once they're on Pro
+ * whose campaign has smart search only (`ai_level = 'search'`) once they're on Pro
  * (context/compliance/ai-act.md §4, owner decision 4 Aug 2026). Recorded
  * once per account in `ai_acknowledgements` (kind: 'ai_pro_reoffer'),
  * whichever way the owner answers — this is a UI courtesy re-ask, not a

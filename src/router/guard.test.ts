@@ -816,11 +816,11 @@ describe("the game-system fence (#934)", () => {
 
 // #1021: the AI table is released to chosen accounts only (`feature_access`). The nav hides it; this is the typed address.
 describe("the AI table's routes", () => {
-  type Owner = { ownerId: string; aiEnabled: boolean };
+  type Owner = { ownerId: string; canGenerate: boolean };
   /** `row` false is a reload: the campaign id is remembered but the row has not arrived. */
   async function openTable(
     granted: boolean | Error,
-    { path = "/table", row = true, owner = { ownerId: "u1", aiEnabled: true } }: { path?: string; row?: boolean; owner?: Owner | Error } = {},
+    { path = "/table", row = true, owner = { ownerId: "u1", canGenerate: true } }: { path?: string; row?: boolean; owner?: Owner | Error } = {},
   ) {
     const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "dm" }]);
     fetchQuery.mockImplementation(((options: { queryKey: readonly unknown[] }) => {
@@ -829,7 +829,7 @@ describe("the AI table's routes", () => {
       return Promise.resolve([{ campaign_id: "c1", role: "dm" }]);
     }) as never);
     await signedInDm("c1");
-    if (row) useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_enabled: true, game_system: "dnd5e-2014" } as never;
+    if (row) useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_level: "everything", game_system: "dnd5e-2014" } as never;
     await router.push(path);
     return router.currentRoute.value.name;
   }
@@ -861,7 +861,7 @@ describe("the AI table's routes", () => {
     fetchQuery.mockImplementation(((options: { queryKey: readonly unknown[] }) =>
       options.queryKey[0] === "feature-access" ? Promise.resolve(true) : Promise.resolve([{ campaign_id: "c1", role: "dm" }])) as never);
     await signedInDm("c1");
-    useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_enabled: false, game_system: "dnd5e-2014" } as never;
+    useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_level: "search", game_system: "dnd5e-2014" } as never;
     await router.push("/table");
     expect(router.currentRoute.value.name).toBe("dashboard");
     // The mock is declared with no parameters, so its recorded calls are read as plain lists.
@@ -877,7 +877,7 @@ describe("the AI table's routes", () => {
   it("clear a remembered sitting when refusing, so the player lens and banner do not outlive it", async () => {
     const { router } = makeRouter([{ campaign_id: "c1", role: "dm" }]);
     await signedInDm("c1");
-    useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_enabled: true, game_system: "dnd5e-2014" } as never;
+    useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_level: "everything", game_system: "dnd5e-2014" } as never;
     useTableUiStore().enterTablePlay("m1", "s1");
     await router.push("/table");
     expect(useTableUiStore().tablePlay).toBeNull();

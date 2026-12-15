@@ -1,7 +1,8 @@
+import type { AiLevel } from "@edge-shared/aiCalls.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  campaign: null as { ai_enabled: boolean | null } | null,
+  campaign: null as { ai_level: AiLevel | null } | null,
   isDM: true,
   acknowledged: false,
   loaded: true,
@@ -19,7 +20,7 @@ vi.mock("@/composables/ai/useAiAcknowledgements", () => ({
 const { useAiUseGate } = await import("./useAiUseGate");
 
 beforeEach(() => {
-  state.campaign = { ai_enabled: true };
+  state.campaign = { ai_level: "everything" };
   state.isDM = true;
   state.acknowledged = false;
   state.loaded = true;
@@ -50,9 +51,9 @@ describe("useAiUseGate (#1437 l5)", () => {
     state.isDM = false;
     await expect(gate.ensureAiNotice()).resolves.toBe(true);
     state.isDM = true;
-    state.campaign = { ai_enabled: false };
+    state.campaign = { ai_level: "search" };
     await expect(gate.ensureAiNotice()).resolves.toBe(true);
-    state.campaign = { ai_enabled: true };
+    state.campaign = { ai_level: "everything" };
     state.acknowledged = true;
     await expect(gate.ensureAiNotice()).resolves.toBe(true);
     expect(gate.open.value).toBe(false);

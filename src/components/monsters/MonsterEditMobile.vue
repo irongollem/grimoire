@@ -186,7 +186,7 @@
   <MobileSheet v-model:open="showMenu" title="Actions">
     <div class="flex flex-col gap-1 pb-2">
       <AppButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         variant="menu"
         size="md"
         block
@@ -302,7 +302,7 @@ const {
   isCloning = false,
   isDuplicating = false,
   isSendingToScriptorium = false,
-  isAiEnabled = false,
+  canGenerate = false,
 } = defineProps<{
   form: MonsterEditForm;
   sb: MonsterStatBlock;
@@ -313,7 +313,7 @@ const {
   isCloning?: boolean;
   isDuplicating?: boolean;
   isSendingToScriptorium?: boolean;
-  isAiEnabled?: boolean;
+  canGenerate?: boolean;
 }>();
 
 type LocationOption = LocationSummary & { depth: number };

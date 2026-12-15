@@ -51,7 +51,7 @@
           <InventoryCatalogueActions
             :item="conversionRow"
             :catalogue="catalogue ?? []"
-            :ai-enabled="campaign.isAiEnabled"
+            :can-generate="campaign.canGenerate"
             @busy="conversionBusy = $event"
             @linked="conversionRow = null"
           />

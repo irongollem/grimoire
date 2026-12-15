@@ -282,13 +282,13 @@ function cloneRichestCampaign(dbUrl: string, ownerId: string): number {
       id, user_id, name, setting, current_year, calendar_id, theme,
       excluded_monster_ids, health_visibility, immersive_rolls, disabled_class_names,
       allow_chronicle_promotion, is_archived, current_month, current_day,
-      ai_enabled, game_system, currency
+      ai_level, game_system, currency
     )
     select n.id, ${quote(ownerId)}, c.name || ' (fixture)', c.setting,
            c.current_year, c.calendar_id, c.theme, c.excluded_monster_ids,
            c.health_visibility, c.immersive_rolls, c.disabled_class_names,
            c.allow_chronicle_promotion, c.is_archived,
-           c.current_month, c.current_day, c.ai_enabled, c.game_system, c.currency
+           c.current_month, c.current_day, c.ai_level, c.game_system, c.currency
       from public.campaigns c cross join _new_campaign n
      where c.id = ${quote(sourceId)};
 

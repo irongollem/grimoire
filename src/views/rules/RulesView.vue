@@ -20,7 +20,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <template v-if="activeTab === 'custom'">
             <ListActionButton
-              v-if="campaignStore.isAiEnabled"
+              v-if="campaignStore.canGenerate"
               :icon="IconGenerate"
               label="Generate"
               @click="openGenerator('house_rule')"

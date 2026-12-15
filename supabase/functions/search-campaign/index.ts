@@ -7,6 +7,7 @@ import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
 import { recordFreeGeneration } from "../_shared/credits.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { EmbeddingProviderConfigError, resolveEmbeddingProvider, toVectorLiteral } from "../_shared/embeddings.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
 import { judge, JEV_MODEL, judgingKey, noulOf } from "../_shared/typesafe.ts";
 import {
   buildEntry,
@@ -56,11 +57,10 @@ import { loadAiCampaign, type BaseCampaign } from "../_shared/pipeline/aiCampaig
  * Pro" (generation spends credits on every plan): nothing is generated here.
  * `is_user_pro` fails closed, so a failed check answers `pro_only`.
  *
- * WHY IT DOES NOT GATE ON `ai_enabled`. embed-on-write already embeds the
- * campaign's content whatever that flag says, and the query is the DM's own
- * text. Nothing is generated and no model reads the DM's prose here: the only
- * provider call is one embedding of the query. The flag governs generation,
- * and this is not generation.
+ * THE CAMPAIGN'S CHOICE (#1449). At No AI nothing is sent: the answer is
+ * `unavailable: "ai_off"` and the client falls back to matching words. At
+ * Smart search only and Everything, both the query embedding and the judged
+ * rerank run; neither writes anything.
  *
  * EVERY DEGRADATION ANSWERS 200 with `unavailable` (child account, not Pro,
  * no embedding provider, rate limited) so the client falls back to keyword search
@@ -149,13 +149,14 @@ serve(serveUser(async ({ user, req }) => {
   }
   if (child) return unavailable("child_account");
 
-  // The AI switch is not checked here: embedding the query is search, and only the rerank below needs AI on.
   const load = await loadAiCampaign<SearchCampaign>(admin, campaignId, user.id, {
+    call: null,
     columns: ["game_system"],
-    aiSwitch: false,
-  });
+      });
   if (!load.ok) return load.response;
   const campaign = load.campaign;
+  // No AI: nothing of this campaign is sent, so the query is not embedded either.
+  if (!allowsCall(campaign.ai_level, "search-campaign")) return unavailable("ai_off");
 
   // Before the provider and the rate limit, so a free account costs nothing.
   if (!(await isUserPro(admin, user.id))) return unavailable("pro_only");
@@ -212,8 +213,8 @@ serve(serveUser(async ({ user, req }) => {
   try {
     const pool = rerankPool(allHits);
     let apiKey: string | null = null;
-    if (campaign.ai_enabled === true && pool.length > 0) {
-      apiKey = judgingKey(campaign.ai_enabled, (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
+    if (pool.length > 0) {
+      apiKey = judgingKey(true, (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
     }
     if (apiKey !== null) {
       const key = apiKey;

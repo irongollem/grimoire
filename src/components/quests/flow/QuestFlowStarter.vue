@@ -92,32 +92,28 @@ const { parentId = null } = defineProps<{ parentId?: string | null }>();
 type StartMode = "type" | "paste" | "design";
 const startMode = ref<StartMode>("type");
 const campaign = useCampaignStore();
-// "Paste a page" and "Design it" both run the campaign's AI — the paste mode
-// is a document extraction, the designer a model conversation — so a DM who
-// switched AI off for this campaign does not see them at all, the same way
-// the NPC and monster sheets hide their AI buttons rather than offering a
-// mode that only leads to a refusal. Only "Type it" is unconditional.
+// "Paste a page" extracts a document, which smart search covers; "Design it" is a
+// model writing, which needs everything (#1449). A campaign that allows neither
+// does not see them, the same way the NPC and monster sheets hide their AI
+// buttons rather than offering a mode that only leads to a refusal. Only "Type
+// it" is unconditional.
 const START_MODE_OPTIONS = computed<SegmentedOption<StartMode>[]>(() => [
   { value: "type", label: "Type it", icon: IconEdit },
-  ...(campaign.isAiEnabled
-    ? [
-      { value: "paste" as const, label: "Paste a page", icon: IconClipboard },
-      { value: "design" as const, label: "Design it", icon: IconGenerate },
-    ]
-    : []),
+  ...(campaign.canSmartSearch ? [{ value: "paste" as const, label: "Paste a page", icon: IconClipboard }] : []),
+  ...(campaign.canGenerate ? [{ value: "design" as const, label: "Design it", icon: IconGenerate }] : []),
 ]);
-// Ask Grimoire (#1253) opens the Designer with the DM's description in its first message. With AI off for the
-// campaign the mode has no button, so the request is dropped rather than shown in a mode the DM cannot reach.
+// Ask Grimoire (#1253) opens the Designer with the DM's description in its first message. Without generative AI for
+// the campaign the mode has no button, so the request is dropped rather than shown in a mode the DM cannot reach.
 const designerProse = ref("");
 useAskPrefill("quest_designer", (text) => {
-  if (!campaign.isAiEnabled) return;
+  if (!campaign.canGenerate) return;
   designerProse.value = text;
   startMode.value = "design";
 });
-// AI switched off mid-visit: an AI mode with no button is not a state to
-// leave the page in.
-watch(() => campaign.isAiEnabled, (enabled) => {
-  if (!enabled && startMode.value !== "type") startMode.value = "type";
+// Choice changed mid-visit: an AI mode with no button is not a state to leave
+// the page in.
+watch(START_MODE_OPTIONS, (options) => {
+  if (!options.some((option) => option.value === startMode.value)) startMode.value = "type";
 });
 const router = useRouter();
 const createQuest = useCreateQuest();

@@ -2,6 +2,7 @@ import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { levelAllows } from "@edge-shared/aiCalls.ts";
 
 /**
  * Whether the AI table is open in the active campaign (#1021; `feature_access`, migration `20261119125826`).
@@ -27,10 +28,10 @@ export const campaignOwnerKey = (campaignId: string) => ["campaign-owner", campa
  * Who owns a campaign and whether it has AI on, read by id. The route fence needs this on a cold load, a reload or a
  * deep link, when the remembered campaign id is known at once but the campaign row has not arrived yet.
  */
-export async function fetchCampaignOwner(campaignId: string): Promise<{ ownerId: string; aiEnabled: boolean }> {
-  const { data, error } = await supabase.from("campaigns").select("user_id, ai_enabled").eq("id", campaignId).single();
+export async function fetchCampaignOwner(campaignId: string): Promise<{ ownerId: string; canGenerate: boolean }> {
+  const { data, error } = await supabase.from("campaigns").select("user_id, ai_level").eq("id", campaignId).single();
   if (error) throw error;
-  return { ownerId: data.user_id, aiEnabled: data.ai_enabled === true };
+  return { ownerId: data.user_id, canGenerate: levelAllows(data.ai_level, "everything") };
 }
 
 export const TABLE_ACCESS_STALE_MS = 5 * 60 * 1000;
@@ -46,12 +47,12 @@ export function useTableAccess() {
     },
     // Asked only where the answer can matter: with AI off the table is closed whatever the grant says, so a campaign
     // without AI (most of them, and every child's) pays no request for a feature it cannot have.
-    enabled: () => ownerId.value !== null && campaign.isAiEnabled,
+    enabled: () => ownerId.value !== null && campaign.canGenerate,
     staleTime: TABLE_ACCESS_STALE_MS,
   });
-  /** The owner has been granted the table, whatever the campaign's AI switch says. */
+  /** The owner has been granted the table, whatever the campaign's AI choice says. */
   const granted = computed(() => query.data.value === true);
   /** The table can be used here: granted, and AI is on for the campaign. */
-  const open = computed(() => granted.value && campaign.isAiEnabled);
+  const open = computed(() => granted.value && campaign.canGenerate);
   return { granted, open };
 }

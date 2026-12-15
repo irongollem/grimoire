@@ -92,6 +92,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // DMs only: this reads DM-only campaign content with the service role (see
   // _shared/campaignAccess.ts for why a player member must not get through).
   const load = await loadAiCampaign<VoiceCampaign>(admin, campaign_id, user.id, {
+    call: "generate-npc-voice",
     columns: ["current_year", "current_month", "current_day"],
   });
   if (!load.ok) return load.response;

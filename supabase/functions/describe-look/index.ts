@@ -59,7 +59,7 @@ serve(serveUser(async ({ user, req, report }) => {
   const { campaignId, images, currentLook } = checked.request;
 
   // DMs only: it spends the campaign's credits.
-  const load = await loadAiCampaign<LookCampaign>(admin, campaignId, user.id, {});
+  const load = await loadAiCampaign<LookCampaign>(admin, campaignId, user.id, { call: "describe-look" });
   if (!load.ok) return load.response;
 
   const { data: promptRow, error: promptError } = await admin

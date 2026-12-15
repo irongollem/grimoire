@@ -293,6 +293,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // DMs only: the helper reads every truth, including secrets, with the service role, and a player must not
   // be able to ask the model to echo them.
   const load = await loadAiCampaign<CanonCampaign>(admin, campaign_id, user.id, {
+    call: "suggest-canon",
     columns: ["game_system", "disabled_species_ids"],
   });
   if (!load.ok) return load.response;

@@ -10,7 +10,7 @@
     />
     <div class="flex items-center gap-2">
       <AppButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         variant="tinted"
         tone="primary"
         emphasis="outline"
@@ -87,7 +87,7 @@ defineProps<{
   isShared: boolean;
   /** The book this library spell comes from, when it names one. */
   sourceLabel: string | null;
-  isAiEnabled: boolean;
+  canGenerate: boolean;
   isSaving: boolean;
   isDeleting: boolean;
   isSendingToScriptorium: boolean;

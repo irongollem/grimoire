@@ -16,7 +16,7 @@ const setAside = ref<{ target_name: string; claim: string; reason: string }[]>([
 const provenance = ref<{ generatorType: string } | null>({ generatorType: "npc_relationship_suggestion" });
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled.value; } }),
+  useCampaignStore: () => ({ get canGenerate() { return mocks.aiEnabled.value; } }),
 }));
 vi.mock("@/composables/connections/useConnections", () => ({
   useCreateConnection: () => ({ mutateAsync: mocks.create }),

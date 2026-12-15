@@ -191,7 +191,7 @@ begin
   -- 4. The campaign row. Built from the template, minus everything that is the
   --    author's rather than the campaign's: the Spotify client, the
   --    iCal feed token (a capability URL), the template flags, and the AI
-  --    choice. `ai_enabled` is the owner's consent under the AI Act (see
+  --    choice. `ai_level` is the owner's consent under the AI Act (see
   --    context/compliance/ai-act.md §4) -- only the owner may give it, so the
   --    copy starts unchosen and asks its new owner, whatever the author picked.
   --    The picture provider choice goes with it. AI provenance on the content itself
@@ -205,7 +205,8 @@ begin
     'is_archived', false,
     'ical_token', gen_random_uuid(),
     'spotify_client_id', null,
-    'ai_enabled', null,
+    'ai_level', null,
+    'ai_level_reask', false,
     'image_provider', null,
     'current_location_id', null,
     'created_at', now(),

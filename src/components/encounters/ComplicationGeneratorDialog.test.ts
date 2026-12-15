@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   monsters: [] as { id: string; name: string }[],
 }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: true }) }));
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => ({ availableNpcs: mocks.npcs, factions: [{ id: "enemy", name: "Enemies" }], addGeneratedEvent: mocks.addEvent }) }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => ({ data: ref(mocks.monsters) }) }));
 vi.mock("@/ai/useComplicationGeneration", () => ({

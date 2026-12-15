@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ generateAndCreate: vi.fn() }));
 const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true, portrait: "party.png" as string | null, provider: "openai" as string | null }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, get activeCampaign() { return { name: "Sugarwell", group_portrait_url: state.portrait }; } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, get activeCampaign() { return { name: "Sugarwell", group_portrait_url: state.portrait }; } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),

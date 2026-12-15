@@ -12,7 +12,7 @@
     :is-cloning="cloning"
     :is-duplicating="duplicating"
     :is-sending-to-scriptorium="sendingToScriptorium"
-    :is-ai-enabled="isAiEnabled"
+    :can-generate="canGenerate"
     @save="save"
     @cancel="onCancel"
     @delete="remove"
@@ -56,7 +56,7 @@
     >
       <template #extra-actions>
         <AppButton
-          v-if="isAiEnabled"
+          v-if="canGenerate"
           variant="tinted"
           tone="primary"
           emphasis="outline"
@@ -490,7 +490,7 @@ function onCutoutUrlUpdate(url: string | null) {
   else form.cutout_url = url ?? "";
 }
 // AI generation
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 // Generate is a card in the Familiar that fills this form (#1270): nothing is saved, the DM reviews the sheet.
 const { open: openGenerator } = useOpenGenerator();
 const { bind: bindSheet } = useAskFormFill<MonsterAiGenerated>("monster_sheet", { context: () => undefined, apply: onAiGenerated }, () => true, () => props.monster?.id ?? null);

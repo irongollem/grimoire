@@ -44,12 +44,12 @@ export interface ChoiceQuestion {
 export type Question = ScoreQuestion | NoulQuestion | ChoiceQuestion;
 
 /**
- * A model judgment (an import match, a search rerank, a narration check) runs only with AI switched
- * on for the campaign AND a platform key, because the text goes to a third party. Anything but a literal `true`
- * (null, undefined, a missing column) is off.
+ * A model judgment (an import match, a search rerank, a narration check) runs only when the campaign's AI choice
+ * allows the call it is part of (`allowsCall`, passed as `allowed`) AND a platform key exists, because the text goes to
+ * a third party. Anything but a literal `true` is no.
  */
-export function judgingKey(aiEnabled: unknown, platformKey: string | undefined): string | null {
-  if (aiEnabled !== true) return null;
+export function judgingKey(allowed: unknown, platformKey: string | undefined): string | null {
+  if (allowed !== true) return null;
   return platformKey && platformKey.length > 0 ? platformKey : null;
 }
 

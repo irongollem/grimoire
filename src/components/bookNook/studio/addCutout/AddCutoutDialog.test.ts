@@ -26,7 +26,7 @@ vi.mock("@/ai/useNookPartGeneration", () => ({
 vi.mock("@/composables/bookNook/useAddCutout", () => ({
   useAddCutout: () => ({ add: vi.fn(), addFromBlob: h.addFromBlob, addFromStock: h.addFromStock, addLifted: vi.fn(), busy: ref(false) }),
 }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return h.ai; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get canGenerate() { return h.ai; } }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u" } }) }));
 vi.mock("./canvas", () => ({ blobHasTransparency: vi.fn(async () => false), canvasLiftDeps: h.deps, redrawAsPng: vi.fn(async () => h.png) }));
 vi.mock("@/lib/loadPicture", () => ({ loadPicture: h.loadPicture }));

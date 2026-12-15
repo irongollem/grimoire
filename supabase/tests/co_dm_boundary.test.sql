@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(60);
+select plan(61);
 
 -- #590. A co-DM takes the chair on their own account: they run the owner's
 -- campaign, read and edit everything in it, read the owner's library, and
@@ -114,8 +114,11 @@ select lives_ok(
 select is((select current_year from public.campaigns where id = '59000000-0000-4000-8000-000000000010'), 1496,
   'and it lands');
 select throws_ok(
-  $$update public.campaigns set ai_enabled = true where id = '59000000-0000-4000-8000-000000000010'$$,
-  '42501', null, 'a co-DM cannot switch the owner''s AI on');
+  $$update public.campaigns set ai_level = 'everything' where id = '59000000-0000-4000-8000-000000000010'$$,
+  '42501', null, 'a co-DM cannot change the owner''s AI choice');
+select throws_ok(
+  $$update public.campaigns set ai_level_reask = true where id = '59000000-0000-4000-8000-000000000010'$$,
+  '42501', null, 'nor put the question back in front of the owner');
 select throws_ok(
   $$update public.campaigns set ical_token = gen_random_uuid() where id = '59000000-0000-4000-8000-000000000010'$$,
   '42501', null, 'nor rotate the calendar feed');

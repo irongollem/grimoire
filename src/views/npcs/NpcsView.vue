@@ -21,7 +21,7 @@
         @click="handlePopulate"
       />
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="open('npc')"
@@ -290,7 +290,7 @@
           variant="menu"
           size="body"
           block
-          v-if="isAiEnabled"
+          v-if="canGenerate"
           label="Generate"
           @click="overflowOpen = false; open('npc')"
         >
@@ -407,7 +407,7 @@ watch(
   { immediate: true },
 );
 const campaign = useCampaignStore();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("npcs", "/npcs/new");
 const isMobile = useIsMobile();
 const layout = useListLayout("npcs", "grid");

@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MiniStylizeStep from "./MiniStylizeStep.vue";
 import type { Mini } from "@/types/mini.types";
 
-const isAiEnabled = ref(true);
+const canGenerate = ref(true);
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() {
-      return isAiEnabled.value;
+    get canGenerate() {
+      return canGenerate.value;
     },
   }),
 }));
@@ -48,7 +48,7 @@ function mountStep() {
 // there is no Pro gate on Simulacrum forging (see ai-policy-spec.md).
 describe("MiniStylizeStep — AI-on/off, every plan", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
   });
 
   it("shows the real Stylize portrait button once AI is on", () => {
@@ -58,7 +58,7 @@ describe("MiniStylizeStep — AI-on/off, every plan", () => {
   });
 
   it("shows AiOffNotice instead of the Stylize button when AI is off", () => {
-    isAiEnabled.value = false;
+    canGenerate.value = false;
     const wrapper = mountStep();
     expect(wrapper.find('button[aria-label="Stylize portrait"]').exists()).toBe(false);
     expect(wrapper.text()).toContain("AI is off for this campaign");
@@ -69,7 +69,7 @@ describe("MiniStylizeStep — AI-on/off, every plan", () => {
 // it is what opens the shared out-of-credits dialog via `requireCredits`.
 describe("MiniStylizeStep — credit gate", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     requireCredits.mockReset();
     mocks.stylize.mockReset();
   });
@@ -103,7 +103,7 @@ describe("MiniStylizeStep — credit gate", () => {
 
 describe("MiniStylizeStep, running a stylize", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     requireCredits.mockReset().mockResolvedValue(true);
     mocks.stylize.mockReset();
     mocks.waitForStylize.mockReset();

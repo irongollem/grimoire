@@ -25,7 +25,7 @@
         @click="handlePopulate"
       />
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('location')"
@@ -79,7 +79,7 @@ import { LOCATION_TYPE_LABELS } from "@/types/location.types";
 const { open: openGenerator } = useOpenGenerator();
 const locationsUi = useLocationsUiStore();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("locations", "/locations/new");
 
 const TYPE_OPTIONS = [

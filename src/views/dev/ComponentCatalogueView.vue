@@ -473,6 +473,16 @@
     </CatalogueSection>
 
     <CatalogueSection
+      title="StopSlider"
+      note="A few ordered choices drawn as one slider, each stop's name a button under it (#1449, how much AI a campaign has). For a scale where each stop includes the one before; unrelated options are a SegmentedControl. Check at a narrow width: a long name wraps inside its column."
+    >
+      <div class="flex max-w-md flex-col gap-4">
+        <StopSlider v-model="stopValue" :stops="STOP_DEMO" label="Demo stops" />
+        <StopSlider v-model="stopValue" :stops="STOP_DEMO" label="Disabled stops" disabled />
+      </div>
+    </CatalogueSection>
+
+    <CatalogueSection
       title="AppCheckbox"
       note="size × labelRole from checkboxVariants. One box recipe: the 100 raw checkboxes it replaced had drifted into twelve visual states (#751). Two accents only: `amber` is semantic (DM-private, like the amber DM Notes panel). There is no `gold`: gold-500 is a fixed literal that happens to equal the default theme's primary, so five soundboard checkboxes had silently opted out of theming; switch this page to ?theme=tome to see what that would have looked like. labelWeight/labelTone are opt-out axes: omit them and the role's own bundle stands. Bound to a string[] it behaves as Vue's checkbox group."
     >
@@ -728,6 +738,7 @@ import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppRange from "@/components/common/controls/AppRange.vue";
+import StopSlider from "@/components/common/controls/StopSlider.vue";
 import { RANGE_ACCENTS, RANGE_SIZES } from "@/components/common/controls/rangeVariants";
 import { CHECKBOX_SIZES, CHECKBOX_LABEL_ROLES, CHECKBOX_ACCENTS } from "@/components/common/controls/checkboxVariants";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -781,6 +792,12 @@ const SWITCH_ROWS = [
 const switchStates = ref<Record<string, boolean>>({ md: true, lg: true });
 const insetValue = ref("");
 const rangeValue = ref(40);
+const STOP_DEMO = [
+  { value: "none", label: "No AI" },
+  { value: "search", label: "Smart search only" },
+  { value: "everything", label: "Everything" },
+] as const;
+const stopValue = ref<(typeof STOP_DEMO)[number]["value"]>("search");
 const wrapValue = ref("Debts outlive the people who owe them, and a ledger page is never really closed.");
 
 const SEGMENT_OPTIONS = [

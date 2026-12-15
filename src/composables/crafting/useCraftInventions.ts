@@ -21,7 +21,7 @@ export const INVENTION_NOTE_LIMIT = 500;
 export function useInventionAvailable() {
   const ruleOn = useIsRuleEnabled("crafting_ai_invention");
   const campaign = useCampaignStore();
-  return computed(() => ruleOn.value && campaign.isAiEnabled && systemOffers(campaign.activeGameSystem, "rules-ai"));
+  return computed(() => ruleOn.value && campaign.canGenerate && systemOffers(campaign.activeGameSystem, "rules-ai"));
 }
 
 /** The refusals a player can cause, in words; anything else keeps its own message. */

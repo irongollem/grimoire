@@ -61,7 +61,7 @@ function harness(over: Partial<ChatLine> = {}) {
   h.deps = {
     loadLine: async () => h.line,
     // Member-only and AI-on are `loadAiCampaign`'s rules (its own test); here only that its refusal is passed through.
-    loadCampaign: async () => (h.loadRefusal ? { ok: false, response: h.loadRefusal } : { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_enabled: true } }),
+    loadCampaign: async () => (h.loadRefusal ? { ok: false, response: h.loadRefusal } : { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_level: "everything" } }),
     aiOn: async () => h.aiOn,
     loadParty: async () => h.party,
     answeredBy: async () => h.answered,

@@ -4,7 +4,7 @@ import { ref } from "vue";
 
 const mocks = vi.hoisted(() => ({ costOf: vi.fn((_key: string, opts?: { size?: string }) => (opts?.size === "1024x1536" ? 15 : 10)) }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: true }) }));
 vi.mock("@/ai/useEntityImageGeneration", () => ({ useEntityImageGeneration: () => ({ generate: vi.fn(), error: ref(null) }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: mocks.costOf }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ imageCredits: (n: number) => n }) }));

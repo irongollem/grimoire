@@ -6,7 +6,7 @@ import QuestBeatColumn from "./QuestBeatColumn.vue";
 const mocks = vi.hoisted(() => ({ replace: vi.fn(), ai: true, thread: undefined as string | undefined, transitions: [] as Array<{ to_beat_id: string | null }>, context: null as unknown, b1: {} as Record<string, unknown> }));
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: mocks.thread ? { thread: mocks.thread } : {} }), useRouter: () => ({ replace: mocks.replace }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1", get isAiEnabled() { return mocks.ai; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1", get canGenerate() { return mocks.ai; } }) }));
 vi.mock("@/composables/quests/useQuests", () => ({ useQuestObjectives: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/useHotkeys", () => ({ useHotkeys: vi.fn() }));
 vi.mock("@/composables/quests/useQuestFlow", () => ({

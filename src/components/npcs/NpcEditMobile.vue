@@ -263,7 +263,7 @@
   <MobileSheet v-model:open="showMenu" title="Actions">
     <div class="flex flex-col gap-1 pb-2">
       <AppButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         variant="menu"
         size="md"
         block
@@ -356,7 +356,7 @@ const {
   isNew = false,
   isSaving = false,
   isSendingToScriptorium = false,
-  isAiEnabled = false,
+  canGenerate = false,
   loreEditorRevision = 0,
 } = defineProps<{
   form: NpcForm;
@@ -369,7 +369,7 @@ const {
   isNew?: boolean;
   isSaving?: boolean;
   isSendingToScriptorium?: boolean;
-  isAiEnabled?: boolean;
+  canGenerate?: boolean;
   loreEditorRevision?: number;
 }>();
 

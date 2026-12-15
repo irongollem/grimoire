@@ -8,10 +8,10 @@
 
 export function aiOffered(
   campaignId: string | null,
-  campaign: { activeCampaignId: string | null; isAiEnabled: boolean },
+  campaign: { activeCampaignId: string | null; canGenerate: boolean },
   isDm: boolean,
 ): campaignId is string {
-  return campaignId !== null && campaignId === campaign.activeCampaignId && campaign.isAiEnabled && isDm;
+  return campaignId !== null && campaignId === campaign.activeCampaignId && campaign.canGenerate && isDm;
 }
 
 export function canPayFor(credits: number | null, affordable: (credits: number) => boolean): boolean {

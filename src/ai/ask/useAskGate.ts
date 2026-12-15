@@ -27,7 +27,7 @@ export function useAskGate(resource: QuotaResource | null, noun: string, plural 
   const quota = resource ? useQuota(resource) : null;
 
   function blockFor({ total, fiveE }: AskGateInput): AskQuoteBlock | null {
-    if (!campaign.isAiEnabled) {
+    if (!campaign.canGenerate) {
       return { reason: "system", message: "AI is switched off for this campaign." };
     }
     if (fiveE && !offers("stat-blocks")) {

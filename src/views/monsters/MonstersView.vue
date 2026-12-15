@@ -29,7 +29,7 @@
       </SourcesPickerPanel>
 
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('monster')"
@@ -238,7 +238,7 @@
           variant="menu"
           size="body"
           block
-          v-if="isAiEnabled"
+          v-if="canGenerate"
           label="Generate"
           @click="overflowOpen = false; openGenerator('monster')"
         >
@@ -325,7 +325,7 @@ const router = useRouter();
 const monstersUi = useMonstersUiStore();
 const { open: openGenerator } = useOpenGenerator();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const { canCreate } = useQuota("monsters");
 const showPaywall = ref(false);
 const isMobile = useIsMobile();

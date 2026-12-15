@@ -70,7 +70,7 @@ serve(serveUser(async ({ user, req, userClient, report }) => {
 
   // DMs only: no player surface calls this, and it spends the campaign's
   // credits (see _shared/campaignAccess.ts).
-  const load = await loadAiCampaign(admin, campaignId, user.id);
+  const load = await loadAiCampaign(admin, campaignId, user.id, { call: "generate-cutout" });
   if (!load.ok) return load.response;
 
   const pictureColumn = PICTURE_COLUMN[table];

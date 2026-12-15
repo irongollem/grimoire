@@ -1,44 +1,43 @@
 <template>
   <!-- A young DM's campaign (#919): no controls to show at all, rather than a
-       toggle that would flip a DB field the store's own `isAiEnabled` then
+       toggle that would flip a DB field the store's own `canGenerate` then
        overrides anyway — that reads as broken, not as a boundary. -->
   <div v-if="isChild" class="max-w-md rounded-lg border border-border bg-card p-4">
     <p class="text-body text-muted-foreground">AI features aren't available on young players' accounts.</p>
   </div>
 
-  <form v-else class="max-w-md flex flex-col gap-6" @submit.prevent="save">
+  <form v-else class="max-w-xl flex flex-col gap-6" @submit.prevent="save">
 
-    <!-- AI enabled toggle — free users can turn this on/off; everything else
-         in this tab (the image choice) is Pro. -->
-    <div class="rounded-lg border border-border bg-card p-4">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <p class="text-caption font-semibold text-foreground">AI Assistant</p>
-          <p class="text-caption text-muted-foreground italic mt-0.5">
-            When disabled, every AI generation control across the campaign is replaced with an "AI is off" notice. Players who prefer a fully hand-crafted experience won't see any AI UI to generate with.
-          </p>
-        </div>
-        <ToggleSwitch
-          :model-value="form.ai_enabled"
-          size="lg"
-          aria-label="AI Assistant"
-          class="shrink-0"
-          @update:model-value="toggleAi"
+    <!-- How much AI this campaign has (#1449). Free users choose too; everything
+         else in this tab is Pro. -->
+    <div class="flex flex-col gap-2">
+      <div class="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
+        <h2 class="text-heading-sm font-bold text-foreground">AI in this campaign</h2>
+        <StopSlider
+          :model-value="form.ai_level"
+          :stops="AI_LEVEL_STOPS"
+          label="AI in this campaign"
+          @update:model-value="chooseLevel"
         />
+        <p class="text-body text-foreground">{{ aiLevelDescription(form.ai_level) }}</p>
+        <p v-if="form.ai_level === 'none'" class="text-caption text-muted-foreground">{{ AI_NONE_PICTURES }}</p>
+        <HideAiArtRow class="border-t border-border pt-3" />
       </div>
+      <p class="text-caption text-muted-foreground">{{ AI_ALWAYS_THERE }}</p>
     </div>
 
-    <!-- EU AI Act Art 50(1) consent gate — shown before AI is switched on for
-         this account for the first time. Cancel leaves the toggle off. -->
-    <AiNoticeDialog v-model="showAiNoticeDialog" kind="ai_use" @confirm="form.ai_enabled = true" />
+    <!-- EU AI Act Art 50(1) consent gate — shown before this account allows
+         everything for the first time. Cancel puts the slider back. -->
+    <AiNoticeDialog v-model="showAiNoticeDialog" kind="ai_use" @cancel="form.ai_level = levelBeforeNotice" />
+
+    <template v-if="form.ai_level === 'everything'">
 
     <ProFeatureGate
       v-if="!isPro"
-      class="max-w-md"
-      message="Choosing how images are made is a Pro feature. Free campaigns still generate with AI once the toggle above is on, paid in credits."
+      message="Choosing how images are made is a Pro feature. Free campaigns still generate with AI at Everything, paid in credits."
     />
 
-    <template v-else-if="form.ai_enabled">
+    <template v-else>
 
     <!-- Generation. Which model writes or draws is the platform's decision and
          is never shown: text runs on whatever the admin enabled, and the DM is
@@ -81,8 +80,11 @@
       subtitle="Credits spent on generations."
     />
 
-    <!-- Promotional consent -->
-    <div class="rounded-lg border border-border bg-card overflow-hidden">
+    </template>
+    </template><!-- end v-if="form.ai_level === 'everything'" -->
+
+    <!-- Promotional consent: about pictures already made, so it stays whatever is chosen now. -->
+    <div v-if="isPro" class="rounded-lg border border-border bg-card overflow-hidden">
       <div class="px-4 py-3 border-b border-border bg-muted/20">
         <span class="text-label-lg font-semibold text-muted-foreground">Chronicler Promotion</span>
       </div>
@@ -97,8 +99,6 @@
         </p>
       </div>
     </div>
-
-    </template><!-- end v-if="form.ai_enabled" -->
 
     <div class="flex justify-end">
       <AppButton
@@ -127,47 +127,47 @@ import { imageOffered } from "@edge-shared/providerChoice.ts";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { wholeCredits } from "@edge-shared/credit-math.ts";
 import { useAiAcknowledgements } from "@/composables/ai/useAiAcknowledgements";
-import { AI_USE_NOTICE_VERSION } from "@/lib/legal";
+import { AI_PRO_REOFFER_NOTICE_VERSION, AI_USE_NOTICE_VERSION } from "@/lib/legal";
 import AiUsageStatsPanel from "@/components/common/ai/AiUsageStatsPanel.vue";
 import AiNoticeDialog from "@/components/campaign/AiNoticeDialog.vue";
 import ProFeatureGate from "@/components/billing/ProFeatureGate.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
+import StopSlider from "@/components/common/controls/StopSlider.vue";
+import HideAiArtRow from "@/components/campaign/HideAiArtRow.vue";
+import { AI_ALWAYS_THERE, AI_LEVEL_STOPS, AI_NONE_PICTURES, aiLevelDescription } from "@/data/aiLevels";
+import { effectiveAiLevel, type AiLevel } from "@edge-shared/aiCalls.ts";
 
 const { isPro } = useSubscription();
 const { isChild } = useChildAccount();
-const { hasAcknowledged } = useAiAcknowledgements();
+const { hasAcknowledged, acknowledge } = useAiAcknowledgements();
 
 const campaign = useCampaignStore();
 const { mutateAsync: updateCampaign } = useUpdateCampaign();
 
 const form = ref({
-  // The toggle is binary; a campaign that hasn't chosen yet (null) starts it
-  // off, same as an explicit false — see context/compliance/ai-act.md §4.
-  ai_enabled:        campaign.activeCampaign?.ai_enabled === true,
+  // A campaign that hasn't chosen yet (null) shows what it behaves as, smart
+  // search — see context/compliance/ai-act.md §4.
+  ai_level:          effectiveAiLevel(campaign.activeCampaign?.ai_level ?? null),
   image_provider:   campaign.activeCampaign?.image_provider ?? "openai",
   allow_chronicle_promotion: campaign.activeCampaign?.allow_chronicle_promotion ?? false,
 });
 
 const showAiNoticeDialog = ref(false);
 
+const levelBeforeNotice = ref<AiLevel>(form.value.ai_level);
+
 /**
- * Turning AI on is the opt-in moment (EU AI Act Art 50(1)) — see
- * context/compliance/provenance-architecture.md §3. Once per account: if
- * this account already acknowledged the current notice version, the toggle
- * flips immediately, same as turning it off.
+ * Allowing everything is the opt-in moment (EU AI Act Art 50(1)) — see
+ * context/compliance/provenance-architecture.md §3. Once per account: an
+ * account that acknowledged the current notice version is not asked again.
  */
-function toggleAi() {
-  if (form.value.ai_enabled) {
-    form.value.ai_enabled = false;
-    return;
+function chooseLevel(level: AiLevel) {
+  if (level === "everything" && form.value.ai_level !== "everything" && !hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) {
+    levelBeforeNotice.value = form.value.ai_level;
+    showAiNoticeDialog.value = true;
   }
-  if (hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) {
-    form.value.ai_enabled = true;
-    return;
-  }
-  showAiNoticeDialog.value = true;
+  form.value.ai_level = level;
 }
 
 const isSaving     = ref(false);
@@ -213,7 +213,7 @@ watch(
   () => campaign.activeCampaign,
   (c) => {
     if (c) {
-      form.value.ai_enabled       = c.ai_enabled === true;
+      form.value.ai_level         = effectiveAiLevel(c.ai_level);
       form.value.image_provider   = c.image_provider ?? "openai";
       form.value.allow_chronicle_promotion = c.allow_chronicle_promotion ?? false;
     }
@@ -224,10 +224,15 @@ async function save() {
   if (!campaign.activeCampaignId || !campaign.activeCampaign) return;
   isSaving.value = true;
   try {
+    // A Pro owner who has just chosen smart search is not then asked whether Pro changes their mind (#1449).
+    if (isPro.value && form.value.ai_level === "search" && !hasAcknowledged("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION)) {
+      await acknowledge("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
+    }
     const updated = await updateCampaign({
       id: campaign.activeCampaignId,
       update: {
-        ai_enabled:        form.value.ai_enabled,
+        ai_level:          form.value.ai_level,
+        ai_level_reask:    false,
         image_provider:    form.value.image_provider || null,
         allow_chronicle_promotion: form.value.allow_chronicle_promotion,
       },

@@ -35,7 +35,7 @@
         @click="toggleSelecting"
       />
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('item')"
@@ -180,7 +180,7 @@ const {
   pruneTo,
 } = useBulkSelection();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const itemListRef = ref<InstanceType<typeof ItemList> | null>(null);
 // The Source filter's options come from the same server page the grid shows.
 const { labelFor } = useSourceTitles();

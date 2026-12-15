@@ -84,7 +84,7 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ isAiEnabled: false, activeCampaignId: ref("campaign-1") }),
+  useCampaignStore: () => ({ canGenerate: false, activeCampaignId: ref("campaign-1") }),
 }));
 
 vi.mock("@/composables/locations/useLocations", () => ({

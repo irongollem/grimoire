@@ -8,9 +8,9 @@ import { useCampaignStore } from "@/stores/campaign";
 /**
  * Keeps a campaign's search index whole without asking the DM.
  *
- * Saving a record already embeds it (embed-on-write), whatever the plan or the
- * campaign's AI switch (context/compliance/ai-act.md: indexing is not
- * generation). What that misses is content that never went through a save:
+ * Saving a record already embeds it (embed-on-write), whatever the plan,
+ * unless the campaign is set to No AI, where the server leaves it unindexed
+ * (context/compliance/ai-act.md §4). What that misses is content that never went through a save:
  * rows `transfer_campaign_ownership` clones in SQL (#841), content from before
  * a kind was indexed, a vector left behind by a failed embed, and every row
  * after the embed-text builder or the platform embedding model changes (#848).

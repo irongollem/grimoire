@@ -91,7 +91,7 @@ function harness() {
     voiceOn: () => h.on,
     loadSession: async (id) => (h.session && id === h.session.id ? { ...h.session } : null),
     // DM-only and AI-on are `loadAiCampaign`'s rules (its own test); here only that its refusal is passed through.
-    loadCampaign: async (_c, _u, aiSwitch) => (h.switches.push(aiSwitch), h.campaignRefusal ? { ok: false, response: h.campaignRefusal } : { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_enabled: true } }),
+    loadCampaign: async (_c, _u, aiSwitch) => (h.switches.push(aiSwitch), h.campaignRefusal ? { ok: false, response: h.campaignRefusal } : { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_level: "everything" } }),
     rateLimit: async () => h.allowed,
     keyFits: (sessionId, line, key) => lineKeyFits(SECRET, sessionId, line, key),
     voiceLineFits: (at, text, key) => voiceLineKeyFits(SECRET, at, text, key),

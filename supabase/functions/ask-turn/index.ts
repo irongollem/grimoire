@@ -11,6 +11,7 @@ import { isCampaignDm } from "../_shared/campaignAccess.ts";
 import { retrieveCampaignHits } from "../_shared/campaignRetrieval.ts";
 import { recordFreeGeneration, type CreditLogFields } from "../_shared/credits.ts";
 import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
 import { judge, JEV_MODEL, judgingKey } from "../_shared/typesafe.ts";
 import { ASK_SCOPE_TIMEOUT_MS } from "../_shared/agent/askScope.ts";
 import { EmbeddingProviderConfigError, resolveEmbeddingProvider, toVectorLiteral } from "../_shared/embeddings.ts";
@@ -97,7 +98,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadCampaign(campaignId): Promise<AskCampaignRow | null> {
       const { data, error } = await admin
         .from("campaigns")
-        .select("id, user_id, name, ai_enabled, game_system")
+        .select("id, user_id, name, ai_level, game_system")
         .eq("id", campaignId)
         .maybeSingle();
       if (error) throw error;
@@ -109,7 +110,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         name: data.name,
         game_system: data.game_system,
         // Not plan-gated: Ask is open to every plan and bills its answers. Only the campaign's own switch applies.
-        ai_enabled: data.ai_enabled === true,
+        ai_on: allowsCall(data.ai_level, "ask-turn"),
       };
     },
 

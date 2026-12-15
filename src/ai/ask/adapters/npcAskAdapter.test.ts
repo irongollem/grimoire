@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return state.aiEnabled; },
+    get canGenerate() { return state.aiEnabled; },
     activeCampaignId: "c1",
     activeCampaign: { name: "Late in the Kind Country" },
     todayYear: 1495,

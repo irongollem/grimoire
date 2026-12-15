@@ -12,7 +12,7 @@ vi.mock("vue-router", () => ({
   useRoute: () => ({ query: { tab: mocks.tab } }),
   useRouter: () => ({ replace: vi.fn() }),
 }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: true }) }));
 vi.mock("@/composables/rules/useGameSystem", () => ({
   useGameSystem: () => ({ offers: (feature: string) => systemOffers(mocks.system as GameSystemKey, feature as GameFeature) }),
 }));

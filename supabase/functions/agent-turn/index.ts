@@ -246,7 +246,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadCampaign(campaignId): Promise<CampaignRow | null> {
       const { data, error } = await admin
         .from("campaigns")
-        .select("id, user_id, name, ai_enabled, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar, current_location_id")
+        .select("id, user_id, name, ai_level, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar, current_location_id")
         .eq("id", campaignId)
         .maybeSingle();
       if (error) throw error;
@@ -260,7 +260,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         game_system: data.game_system,
         current_location_id: (data.current_location_id as string | null) ?? null,
         table_violence: tableViolenceOf(data.table_violence),
-        ai_enabled: await tableAiEnabled(admin, data),
+        ai_on: await tableAiEnabled(admin, data),
         today: dateOrNull(data),
         date: campaignToday(data),
       };

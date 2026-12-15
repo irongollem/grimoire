@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ start: vi.fn() }));
 const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, activeCampaignId: "camp-1" as string | null }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, get activeCampaignId() { return state.activeCampaignId; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, get activeCampaignId() { return state.activeCampaignId; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: (_key: string, opts?: { size?: string }) => (opts?.size === "1024x1024" ? 4 : 6), affordable: () => state.affordable }),

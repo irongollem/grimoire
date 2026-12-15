@@ -247,8 +247,8 @@ async function submit() {
       immersive_rolls: false,
       spotify_client_id: null,
       is_archived: false,
-      // ai_enabled deliberately omitted — new campaigns start unchosen
-      // (null); see the column comment on campaigns.ai_enabled.
+      // ai_level deliberately omitted — new campaigns start unchosen
+      // (null); see the column comment on campaigns.ai_level.
       battle_map_show_tokens: true,
       custom_calendar: calendarId === "custom" ? customCalendarDef.value : null,
     });

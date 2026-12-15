@@ -340,7 +340,8 @@ export function canCreateFromPage(kind: ImportEntityKind, data: Record<string, u
  *     review surface can show, not something this importer ever merges into;
  *   - a monster the page didn't give real stats for defaults to `generate`
  *     rather than `create`, since `create` would land a CR-0 stub
- *     (`canCreateFromPage`);
+ *     (`canCreateFromPage`). Only where the campaign may generate (#1449):
+ *     otherwise generating would be refused, so it falls to `create`;
  *   - a deity or a canon entry links only to an exact match, and otherwise
  *     creates (#1226);
  *   - everything else defaults to `create`.
@@ -349,6 +350,7 @@ export function defaultDecision(
   kind: ImportEntityKind,
   data: Record<string, unknown>,
   candidates: readonly EntityCandidate[],
+  canGenerate = true,
 ): ImportDecision {
   const first = candidates[0];
   // A god or a canon entry links only to an exact match. A canon title is a whole sentence ("The bridge was never
@@ -365,7 +367,7 @@ export function defaultDecision(
     const best = judged.reduce((a, b) => (b.verdict! > a.verdict! ? b : a));
     if (best.verdict! >= LINK_VERDICT) return { action: "link", candidate: best };
   }
-  if (kind === "monsters" && !canCreateFromPage(kind, data)) {
+  if (kind === "monsters" && canGenerate && !canCreateFromPage(kind, data)) {
     return { action: "generate" };
   }
   return { action: "create" };

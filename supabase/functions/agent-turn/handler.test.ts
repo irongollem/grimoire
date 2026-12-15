@@ -366,7 +366,7 @@ function harness(script: Script = [step(600)]): Harness {
     reserved: [],
     script,
     state: {
-      campaign: { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_enabled: true, table_violence: "standard", current_location_id: null, date: START_DATE },
+      campaign: { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_on: true, table_violence: "standard", current_location_id: null, date: START_DATE },
       isDm: true,
       provider: { provider: "openai", model: "m1", callModel },
       price: { inputPerMillion: 0, outputPerMillion: 10, cachedInputPerMillion: null },
@@ -1023,7 +1023,7 @@ describe("who may play", () => {
 
   it("refuses a campaign with AI switched off", async () => {
     const h = harness();
-    h.state.campaign = { ...h.state.campaign!, ai_enabled: false };
+    h.state.campaign = { ...h.state.campaign!, ai_on: false };
     expect((await play(h))?.status).toBe(403);
     expect(h.modelCalls()).toBe(0);
   });
@@ -2929,7 +2929,7 @@ describe("quests and time", () => {
   it("puts the date, what is marked on the place and what the characters remember in the state, not the instructions", async () => {
     const h = harness();
     existingSession(h, { at: CELLAR });
-    h.state.campaign = { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_enabled: true, table_violence: "standard", current_location_id: null, today: "7 Marpenoth, 1492 DR" };
+    h.state.campaign = { id: CAMPAIGN, user_id: DM, name: "Cup Town", game_system: "dnd5e-2024", ai_on: true, table_violence: "standard", current_location_id: null, today: "7 Marpenoth, 1492 DR" };
     h.state.site = { places: [{ name: "Cellar", facts: ["cleared"] }], doors: [] };
     h.state.sceneMemories = [{ npcId: "n1", name: "Maren", body: "The party paid the ferry toll.", createdAt: "2026-11-01T10:00:00Z" }];
     await play(h, { body: BODY });

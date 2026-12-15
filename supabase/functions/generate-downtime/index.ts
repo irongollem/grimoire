@@ -80,6 +80,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // who is merely a campaign member must not be able to spend the owner's credits
   // here — hence owner-only, not the membership check the trap generator uses.
   const load = await loadAiCampaign<DowntimeCampaign>(admin, campaign_id, user.id, {
+    call: "generate-downtime",
     columns: ["game_system"],
     access: "owner",
     forbiddenMessage: "Only the campaign's owner can draft a downtime outcome.",

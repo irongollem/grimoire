@@ -25,7 +25,7 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ replace: mocks.replace }),
 }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ activeCampaign: { id: "c1", name: "Test" }, isAiEnabled: mocks.aiEnabled, isOwner: mocks.isOwner }),
+  useCampaignStore: () => ({ activeCampaign: { id: "c1", name: "Test" }, canGenerate: mocks.aiEnabled, isOwner: mocks.isOwner }),
 }));
 
 const stub = (name: string) => ({ name, template: `<div data-stub="${name}" />` });
@@ -74,9 +74,9 @@ describe("CampaignSettingsView tabs", () => {
     expect(w.find("[data-stub=DetailsTab]").exists()).toBe(true);
   });
 
-  it("shows the owner every tab, including AI Assistant and Danger Zone", () => {
+  it("shows the owner every tab, including AI and Danger Zone", () => {
     const l = labels(mountView());
-    expect(l).toContain("AI Assistant");
+    expect(l).toContain("AI");
     expect(l).toContain("Danger Zone");
   });
 
@@ -93,7 +93,7 @@ describe("CampaignSettingsView tabs", () => {
   it("hides the owner-only tabs from a co-DM but keeps AI Connections (#590)", () => {
     mocks.isOwner = false;
     const l = labels(mountView());
-    expect(l).not.toContain("AI Assistant");
+    expect(l).not.toContain("AI");
     expect(l).not.toContain("Danger Zone");
     expect(l).toContain("AI Connections");
     expect(l).toContain("Rules");
@@ -127,7 +127,7 @@ describe("CampaignSettingsView tabs", () => {
     expect(labels(mountView())).toContain("Members & Invites");
   });
 
-  it("hides Open Book from a co-DM too, and falls back to Details for a deep link to it or to AI Assistant", () => {
+  it("hides Open Book from a co-DM too, and falls back to Details for a deep link to it or to AI", () => {
     mocks.isOwner = false;
     expect(labels(mountView())).not.toContain("Open Book");
     for (const tab of ["openbook", "ai"]) {

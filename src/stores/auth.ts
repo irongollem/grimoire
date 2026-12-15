@@ -131,7 +131,7 @@ export const useAuthStore = defineStore("auth", () => {
    * behind a `useQuery` composable: a Pinia setup store's own computed cannot
    * open a TanStack query (no injection context outside a mounted app — every
    * store test in this repo, including this file's own, builds the store
-   * without one), so `campaign.isAiEnabled` needs this to live here instead.
+   * without one), so `campaign.canGenerate` needs this to live here instead.
    * `useChildAccount()` is now a thin reader over these two refs.
    *
    * This is presentation only, same as `useChildAccount`'s original docblock:

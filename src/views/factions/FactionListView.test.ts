@@ -64,7 +64,7 @@ vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => reactive({
     activeCampaignId: ref("camp-1"),
     activeCampaign: ref({ id: "camp-1", name: "Neverwinter" }),
-    isAiEnabled: computed(() => aiFlag.on),
+    canGenerate: computed(() => aiFlag.on),
   }),
 }));
 

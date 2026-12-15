@@ -67,7 +67,7 @@
       <template v-else-if="activeTab === 'roll-tables'">
         <template v-if="!rollTablesTabRef?.selectedRollTableId && !rollTablesTabRef?.inlineNewRollTable">
           <ListActionButton
-            v-if="isAiEnabled"
+            v-if="canGenerate"
             :icon="IconGenerate"
             label="Generate"
             @click="openGenerator('roll_table')"
@@ -123,7 +123,7 @@
       <!-- Puzzles tab actions -->
       <template v-else>
         <ListActionButton
-          v-if="isAiEnabled"
+          v-if="canGenerate"
           :icon="IconGenerate"
           label="Generate"
           @click="openGenerator('puzzle')"
@@ -185,11 +185,11 @@ const route  = useRoute();
 const router = useRouter();
 const { open: openGenerator } = useOpenGenerator();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 // Dungeon features, traps and loot tables are written by generators that put out a
 // rules system's mechanics; the server refuses them in a Generic campaign (#934).
 const { offers } = useGameSystem();
-const rulesAiAvailable = computed(() => isAiEnabled.value && offers("rules-ai"));
+const rulesAiAvailable = computed(() => canGenerate.value && offers("rules-ai"));
 
 type Tab = "features" | "traps" | "puzzles" | "roll-tables" | "loot-tables" | "notice-boards" | "cartographer";
 const TABS: { id: Tab; label: string }[] = [

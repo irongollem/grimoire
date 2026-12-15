@@ -36,7 +36,7 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => reactive({ activeCampaignId, isAiEnabled: false }),
+  useCampaignStore: () => reactive({ activeCampaignId, canGenerate: false }),
 }));
 const mockRouterPush = vi.hoisted(() => vi.fn());
 const mockRouterReplace = vi.hoisted(() => vi.fn());
@@ -374,7 +374,7 @@ describe("SpellDetail copy to campaign", () => {
 describe("SpellDetailHeader send actions", () => {
   const baseProps = {
     hasSpell: true,
-    isAiEnabled: false,
+    canGenerate: false,
     isSaving: false,
     isDeleting: false,
     isSendingToScriptorium: false,

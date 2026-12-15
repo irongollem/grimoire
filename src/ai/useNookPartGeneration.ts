@@ -49,7 +49,7 @@ export function useNookPartGeneration() {
     extra: { subject?: string; image?: Blob; mask?: Blob },
   ): Promise<Blob> {
     if (isGenerating.value) throw new Error("A part is already being made.");
-    if (!campaign.isAiEnabled) throw failed("AI features are disabled for this campaign.");
+    if (!campaign.canGenerate) throw failed("AI features are disabled for this campaign.");
     const campaignId = campaign.activeCampaign?.id;
     if (!campaignId) throw failed("No active campaign selected.");
 

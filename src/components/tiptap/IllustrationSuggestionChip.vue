@@ -35,7 +35,7 @@ const campaignStore = useCampaignStore();
 const isEditable = computed(() => props.editable);
 // The chip only offers to generate when AI is on; with AI off it reads as a
 // plain note, like it does for a viewer.
-const canGenerate = computed(() => isEditable.value && campaignStore.isAiEnabled);
+const canGenerate = computed(() => isEditable.value && campaignStore.canGenerate);
 const prompt     = computed(() => props.prompt);
 const truncated  = computed(() => {
   const p = prompt.value;

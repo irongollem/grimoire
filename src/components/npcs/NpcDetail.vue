@@ -15,7 +15,7 @@
     :is-new="!npc"
     :is-saving="isSaving"
     :is-sending-to-scriptorium="isSendingToScriptorium"
-    :is-ai-enabled="isAiEnabled"
+    :can-generate="canGenerate"
     :lore-editor-revision="loreEditorRevision"
     @save="save"
     @cancel="onMobileCancel"
@@ -335,7 +335,7 @@ const artTab = ref<NpcArtTab>(
   props.npc?.disguise_name || props.npc?.disguise_portrait_url ? 'alter-ego' : 'true-form'
 )
 
-const isAiEnabled = computed(() => campaign.isAiEnabled)
+const canGenerate = computed(() => campaign.canGenerate)
 
 // Generate is a card in the Familiar that fills this form (#1270): nothing is saved, the DM reviews the sheet.
 const { open: openGenerator } = useOpenGenerator()
@@ -795,7 +795,7 @@ const { copyOpen, copyIds, openCopy, onCopied, onQuotaExceeded } = useCopyEntity
 defineExpose({
   isSaving,
   isSendingToScriptorium,
-  isAiEnabled,
+  canGenerate,
   form,
   sendToScriptorium,
   confirmDelete,

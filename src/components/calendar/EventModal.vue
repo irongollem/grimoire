@@ -111,7 +111,7 @@
               <span class="text-muted-foreground font-fell normal-case tracking-normal">(optional)</span>
             </label>
             <AppButton
-              v-if="campaign.isAiEnabled"
+              v-if="campaign.canGenerate"
               type="button"
               variant="link"
               size="inline"

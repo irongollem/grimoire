@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: 
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return state.aiEnabled; },
+    get canGenerate() { return state.aiEnabled; },
     activeCampaign: { name: "Sugarwell" },
   }),
 }));

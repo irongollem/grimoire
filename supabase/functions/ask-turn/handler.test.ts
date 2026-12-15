@@ -77,7 +77,7 @@ function harness(): Harness {
   };
   h.deps = {
     accountRefusal: async () => null,
-    loadCampaign: async (id) => (id === CAMPAIGN ? { id: CAMPAIGN, user_id: DM, name: "Kind Country", game_system: "dnd5e-2024", ai_enabled: true } : null),
+    loadCampaign: async (id) => (id === CAMPAIGN ? { id: CAMPAIGN, user_id: DM, name: "Kind Country", game_system: "dnd5e-2024", ai_on: true } : null),
     isDm: async (_c, userId) => userId === DM,
     loadCanonDigest: async () => ["Truth: Salt keeps the dead quiet"],
     loadSession: async (id) => { const s = h.sessions.get(id); return s ? { ...s } : null; },
@@ -167,7 +167,7 @@ describe("the gates", () => {
 
   it("refuses a campaign with AI off", async () => {
     const h = harness();
-    h.deps.loadCampaign = async () => ({ id: CAMPAIGN, user_id: DM, name: "c", game_system: null, ai_enabled: false });
+    h.deps.loadCampaign = async () => ({ id: CAMPAIGN, user_id: DM, name: "c", game_system: null, ai_on: false });
     expect(await ask(h)).toEqual({ status: 403, error: ASK_MESSAGES.aiOff });
   });
 

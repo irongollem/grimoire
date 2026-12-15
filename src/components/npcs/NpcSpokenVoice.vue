@@ -1,5 +1,5 @@
 <template>
-  <section v-if="aiOn" class="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3.5" data-testid="npc-spoken-voice">
+  <section v-if="canGenerate" class="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3.5" data-testid="npc-spoken-voice">
     <p class="text-label-lg font-semibold text-muted-foreground">SPOKEN VOICE</p>
 
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -66,8 +66,8 @@ const toast = useToast();
 // Only where the campaign has AI on: the voice is heard at the AI table and nowhere else, so elsewhere the control
 // would be a choice that does nothing. Off, it renders nothing and the registry is never read.
 const campaignStore = useCampaignStore();
-const aiOn = computed(() => campaignStore.isAiEnabled);
-const { data: voices } = useSpeechVoices(aiOn);
+const canGenerate = computed(() => campaignStore.canGenerate);
+const { data: voices } = useSpeechVoices(canGenerate);
 const update = useUpdateNpc();
 const sample = useVoiceSample();
 const { playing, loading } = sample;

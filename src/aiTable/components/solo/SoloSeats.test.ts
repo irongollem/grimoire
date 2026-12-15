@@ -25,7 +25,7 @@ async function mountSeats(playedId: string | null) {
   useAuthStore().user = { id: "u1" } as User;
   const campaign = useCampaignStore();
   campaign.activeCampaignId = "c1";
-  campaign.activeCampaign = { id: "c1", user_id: "u1", name: "Sugarwell", ai_enabled: true } as Campaign;
+  campaign.activeCampaign = { id: "c1", user_id: "u1", name: "Sugarwell", ai_level: "everything" } as Campaign;
   const wrapper = mount(SoloSeats, {
     props: { playedId },
     global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }]] },

@@ -20,7 +20,7 @@
           placeholder="Pick an Atlas location with a picture…"
         />
         <p v-if="!picturedPlaces.length" class="text-caption text-muted-foreground italic">
-          None of your Atlas locations has a picture yet. Upload one{{ campaign.isAiEnabled ? " or paint one" : "" }} instead.
+          None of your Atlas locations has a picture yet. Upload one{{ campaign.canGenerate ? " or paint one" : "" }} instead.
         </p>
         <p v-else class="text-caption text-muted-foreground">
           The nook takes over that location's picture in the Atlas, for you and for your players.
@@ -122,7 +122,7 @@ const picturedPlaces = computed(() => places.value.filter((p) => !!p.image_url &
 const sources = computed(() => [
   { value: "picture" as const, label: "From the Atlas" },
   { value: "upload" as const, label: "Upload" },
-  ...(campaign.isAiEnabled ? [{ value: "paint" as const, label: "Paint with AI", icon: IconGenerate }] : []),
+  ...(campaign.canGenerate ? [{ value: "paint" as const, label: "Paint with AI", icon: IconGenerate }] : []),
 ]);
 
 const source = ref<Source>("picture");

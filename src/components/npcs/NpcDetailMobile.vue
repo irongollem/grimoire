@@ -121,7 +121,7 @@
          form (they require the form to be mounted), so these route into it. -->
     <template #menu="{ close }">
       <AppButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :to="`/npcs/${npc.id}?edit=true`"
         variant="menu"
         size="body"
@@ -219,7 +219,7 @@ const { npc } = defineProps<{
 
 const router = useRouter();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 
 // ── Display helpers (mirror the desktop sheet) ──────────────────────────────────
 const displayName = computed(() => getNpcDisplayName(npc) ?? "???");

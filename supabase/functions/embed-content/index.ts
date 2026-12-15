@@ -11,6 +11,8 @@ import { buildCanonEmbedText, buildFactionEmbedText, buildItemEmbedText, buildLo
 import { loadTieExtras, type TieExtras, type TieSubjectKind } from "../_shared/embedTies.ts";
 import { upsertEmbeddingsInChunks } from "../_shared/embeddingUpsert.ts";
 import { authorizeRows, campaignIdsToCheck, parseManyIds, type OwnedRow } from "../_shared/embedMany.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
+import { embeddable, type GatedRow } from "../_shared/embeddingGate.ts";
 import { isCampaignDm } from "../_shared/campaignAccess.ts";
 import { classifyEmbeddings, type AuditKindRow } from "../_shared/embeddingAudit.ts";
 import {
@@ -132,7 +134,7 @@ interface EntityConfig {
 const ENTITIES: Record<EntityKind, EntityConfig> = {
   npc: {
     table: "npcs",
-    select: "id, user_id, updated_at, location_id, name, race, occupation, alignment, tags, appearance, personality, backstory",
+    select: "id, user_id, campaign_id, updated_at, location_id, name, race, occupation, alignment, tags, appearance, personality, backstory",
     tieKind: "npc",
     sideTable: "npc_embeddings",
     idColumn: "npc_id",
@@ -151,7 +153,7 @@ const ENTITIES: Record<EntityKind, EntityConfig> = {
   },
   faction: {
     table: "factions",
-    select: "id, user_id, updated_at, seat_location_id, name, faction_type, alignment, tags, description",
+    select: "id, user_id, campaign_id, updated_at, seat_location_id, name, faction_type, alignment, tags, description",
     tieKind: "faction",
     sideTable: "faction_embeddings",
     idColumn: "faction_id",
@@ -167,7 +169,7 @@ const ENTITIES: Record<EntityKind, EntityConfig> = {
   },
   location: {
     table: "locations",
-    select: "id, user_id, updated_at, name, location_type, tags, player_summary, description",
+    select: "id, user_id, campaign_id, updated_at, name, location_type, tags, player_summary, description",
     tieKind: "location",
     sideTable: "location_embeddings",
     idColumn: "location_id",
@@ -199,7 +201,7 @@ const ENTITIES: Record<EntityKind, EntityConfig> = {
   // library sword against the same query on the same terms.
   item: {
     table: "items",
-    select: "id, user_id, updated_at, name, item_type, rarity, subtype, requires_attunement, attunement_requirements, cost, tags, description",
+    select: "id, user_id, campaign_id, updated_at, name, item_type, rarity, subtype, requires_attunement, attunement_requirements, cost, tags, description",
     sideTable: "item_embeddings",
     idColumn: "item_id",
     tieKind: "item",
@@ -414,9 +416,12 @@ async function findStaleCandidates(
   const config = ENTITIES[kind];
   const [rows, storedById] = await Promise.all([fetchAllSourceRows(config), fetchAllStoredMeta(config)]);
 
-  const texts = await buildTexts(config, rows);
+  // Rows whose campaign chose No AI are never embedded, by the backfill either. Shared rows have no campaign.
+  const may = await embeddable(admin, "embed-content", rows as GatedRow[]);
+  const allowedRows = rows.filter((row) => may(row as GatedRow));
+  const texts = await buildTexts(config, allowedRows);
   const stale: Candidate[] = [];
-  for (const row of rows) {
+  for (const row of allowedRows) {
     const id = row.id as string;
     const text = texts.get(id)!;
     const hash = await entityEmbedHash(text);
@@ -614,6 +619,16 @@ async function handleSingle(req: Request, body: { entity?: unknown; id?: unknown
     if (!(await dmCampaignIds([row.campaign_id], user.id)).has(row.campaign_id)) return json({ error: "Forbidden" }, 403);
   }
 
+  // The campaign chose No AI: nothing of it is sent to a provider.
+  let may: boolean;
+  try {
+    may = (await embeddable(admin, "embed-content", [row as GatedRow]))(row as GatedRow);
+  } catch (e) {
+    console.error("embed-content single AI choice check failed:", e);
+    return json({ error: "Failed to check the campaign's AI choice" }, 500);
+  }
+  if (!may) return json({ embedded: false, entity, id, reason: "ai_off" });
+
   const provider = await resolvePlatformProvider();
   if (provider instanceof Response) return provider;
 
@@ -720,8 +735,19 @@ async function handleMany(req: Request, body: { entity?: unknown; ids?: unknown 
     console.error("embed-content many campaign check failed:", e);
     return json({ error: "Failed to check campaign access" }, 500);
   }
-  const { allowed, forbidden, notFound } = authorizeRows(ids, rows, user.id, dmCampaigns);
-  const result = { embedded: [] as string[], unchanged: [] as string[], forbidden, notFound };
+  const authorised = authorizeRows(ids, rows, user.id, dmCampaigns);
+  const { forbidden, notFound } = authorised;
+  let may: (row: GatedRow) => boolean;
+  try {
+    may = await embeddable(admin, "embed-content", authorised.allowed as GatedRow[]);
+  } catch (e) {
+    console.error("embed-content many AI choice check failed:", e);
+    return json({ error: "Failed to check the campaign's AI choice" }, 500);
+  }
+  const allowed = authorised.allowed.filter((r) => may(r as GatedRow));
+  // `off`: rows left alone because their campaign chose No AI. Handled, not failed.
+  const off = authorised.allowed.filter((r) => !may(r as GatedRow)).map((r) => r.id);
+  const result = { embedded: [] as string[], unchanged: [] as string[], off, forbidden, notFound };
   if (allowed.length === 0) return json(result);
 
   const provider = await resolvePlatformProvider();
@@ -875,7 +901,7 @@ async function handleAudit(req: Request, body: { campaign_id?: unknown }): Promi
 
   const { data: campaign, error: campaignError } = await admin
     .from("campaigns")
-    .select("id, user_id")
+    .select("id, user_id, ai_level")
     .eq("id", campaignId)
     .maybeSingle();
   if (campaignError) {
@@ -886,11 +912,16 @@ async function handleAudit(req: Request, body: { campaign_id?: unknown }): Promi
     return json({ error: "Forbidden" }, 403);
   }
 
+  // library_item is shared content with no campaign or author to scope to.
+  const kinds = ENTITY_KINDS.filter((k) => ENTITIES[k].supportsSingle !== false);
+  // At No AI nothing is missing from the index, because nothing belongs in it.
+  if (!allowsCall(campaign.ai_level, "embed-content")) {
+    return json({ kinds: kinds.map((kind) => ({ kind, missing: [], outdated: [] })) });
+  }
+
   const provider = await resolvePlatformProvider();
   if (provider instanceof Response) return provider;
 
-  // library_item is shared content with no campaign or author to scope to.
-  const kinds = ENTITY_KINDS.filter((k) => ENTITIES[k].supportsSingle !== false);
   try {
     const result = await Promise.all(kinds.map((k) => auditKind(k, campaignId, user.id, provider.model)));
     return json({ kinds: result });

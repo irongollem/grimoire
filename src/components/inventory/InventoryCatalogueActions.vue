@@ -34,7 +34,7 @@
       <div class="flex flex-wrap gap-2">
         <AppButton variant="subtle" size="sm" label="Link existing" @click="chooseExisting" />
         <AppButton variant="subtle" size="sm" label="Create item" @click="mode = 'manual'" />
-        <AppButton v-if="aiEnabled" variant="subtle" size="sm" label="Generate with AI" @click="mode = 'ai'" />
+        <AppButton v-if="canGenerate" variant="subtle" size="sm" label="Generate with AI" @click="mode = 'ai'" />
       </div>
     </template>
     <p v-if="errorMessage" class="text-caption text-destructive" role="alert">{{ errorMessage }}</p>
@@ -55,10 +55,10 @@ import { ITEM_RARITY_LABELS } from "@/types/item.types";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
 
 const InventoryCatalogueCreate = defineAsyncComponent(() => import("./InventoryCatalogueCreate.vue"));
-const { item, catalogue, aiEnabled } = defineProps<{
+const { item, catalogue, canGenerate } = defineProps<{
   item: PartyInventoryItem;
   catalogue: ItemIndexEntry[];
-  aiEnabled: boolean;
+  canGenerate: boolean;
 }>();
 const emit = defineEmits<{ linked: [item: PartyInventoryItem]; busy: [busy: boolean] }>();
 const { mutateAsync: updateLink } = useLinkInventoryCatalogueItem();

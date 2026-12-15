@@ -86,7 +86,7 @@ vi.mock("vue-router", () => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ isAiEnabled: false, activeCampaignId: ref("campaign-1") }),
+  useCampaignStore: () => ({ canGenerate: false, activeCampaignId: ref("campaign-1") }),
 }));
 
 // Read directly on each call, so a test can switch the DM into Play mode.

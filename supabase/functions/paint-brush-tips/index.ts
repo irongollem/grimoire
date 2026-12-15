@@ -48,7 +48,7 @@ serve(serveUser(async ({ user, req, report }) => {
   const { campaign_id: campaignId, description } = validation.request;
 
   // Cheap, early, before any credit reservation: DM first, then the AI switch.
-  const load = await loadAiCampaign(admin, campaignId, user.id);
+  const load = await loadAiCampaign(admin, campaignId, user.id, { call: "paint-brush-tips" });
   if (!load.ok) return load.response;
 
   const [platformKeys, providerConfigs] = await Promise.all([
