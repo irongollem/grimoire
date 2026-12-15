@@ -59,7 +59,7 @@
     <!-- Look up: the dock's third tab, or a sheet on a phone. -->
     <LookupPanel v-if="lookupWanted" />
 
-    <CampaignChat />
+    <CampaignChat :hide-tab="isBarNav && !fullscreenMobile && !editorFocus" />
 
     <!-- Quick create (#1437): mounted the first time a DM asks for it, then kept, so a save outlives the sheet. -->
     <QuickCreateSheet v-if="isDm && quickCreateWanted" />

@@ -196,8 +196,8 @@ import StartSessionOffer from "@/components/sessions/StartSessionOffer.vue";
 import { WIDGET_COMPONENTS } from "@/components/dashboard/widgetComponents";
 import { useDashboardLayout } from "@/composables/dashboard/useDashboardLayout";
 import { useToast } from "@/composables/useToast";
-import { useIsMobile } from "@/composables/useBreakpoint";
 import { IconCheck, IconGridView } from "@/lib/icons";
+import { useTopBarTitle } from "@/composables/layout/useTopBarTitle";
 import {
   addWidget,
   configureEntry,
@@ -370,12 +370,10 @@ function widgetProps(entry: DashboardLayoutEntry): Record<string, unknown> {
   return { settings: entry.settings };
 }
 
-// A phone's header shares its row with search and Start session, so the long
-// name truncated to "Campaign Das…". The page is the campaign's anyway.
-const isMobile = useIsMobile();
-const title = computed(() =>
-  view.value === "session" ? "At the Table" : isMobile.value ? "Dashboard" : "Campaign Dashboard",
-);
+// The page's own h1 is hidden below md (PageHeader), so a phone reads the title
+// from the top bar instead.
+const title = computed(() => (view.value === "session" ? "At the table" : "Campaign Dashboard"));
+useTopBarTitle(() => (view.value === "session" ? "At the table" : "Prep"));
 const description = computed(() =>
   view.value === "session" ? "What is in front of you" : "What still needs preparing",
 );

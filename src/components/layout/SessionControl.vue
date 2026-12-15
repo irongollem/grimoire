@@ -64,7 +64,8 @@
       </AppButton>
     </div>
     <!-- One quiet line, never a modal: a session forgotten overnight buries the next one. -->
-    <StaleSessionNotice v-if="isRunning && stale && startedAt" class="mt-1 px-1" :started-at="startedAt" @end="endOpen = true" />
+    <!-- On a phone the notice wraps inside the chip's own width: left to size itself it widened the top bar's chip and squeezed the page title ("At T…"). -->
+    <StaleSessionNotice v-if="isRunning && stale && startedAt" class="mt-1 px-1 max-md:w-0 max-md:min-w-full" :started-at="startedAt" @end="endOpen = true" />
   </div>
 
   <SessionSheet

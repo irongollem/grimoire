@@ -106,7 +106,7 @@
           />
           <AskSearchRow
             v-if="canAsk"
-            :query="query"
+            :query="askWords"
             :touch="!docked"
             :focused="focusedIndex === starts.ask"
             @ask="askFamiliar"
@@ -173,7 +173,9 @@ const {
 
 /** Records are searched from two characters, and a question needs as many. */
 const searching = computed(() => query.value.trim().length >= 2);
-const canAsk = computed(() => source.canAsk.value && searching.value);
+/** The ask row is always the last row when asking is allowed; its words are the query only once it is searched. */
+const canAsk = source.canAsk;
+const askWords = computed(() => (searching.value ? query.value.trim() : ""));
 const density = computed(() => (docked ? "compact" : "touch"));
 const groups = computed<SearchGroup[]>(() => [...ruleGroups.value, ...campaignGroups.value]);
 
@@ -206,7 +208,7 @@ const starts = computed(() => {
 /** What stands where the records will be while there are none to show. */
 const searchState = computed<{ text: string; busy: boolean } | null>(() => {
   if (!searching.value) {
-    return rows.value.length === 0 ? { text: "Type at least 2 characters to search", busy: false } : null;
+    return rows.value.length === (canAsk.value ? 1 : 0) ? { text: "Type at least 2 characters to search", busy: false } : null;
   }
   if (isFetching.value) return { text: "Searching…", busy: true };
   if (isError.value) return { text: "Search failed. Try again.", busy: false };
@@ -253,7 +255,7 @@ function follow(command: LookupCommand) {
 
 /** The words go with the question; the Familiar takes the dock (or the phone's sheet) from here. */
 function askFamiliar() {
-  ask.openPanel(query.value);
+  ask.openPanel(askWords.value);
   query.value = "";
   lookup.closePanel();
 }
@@ -262,7 +264,7 @@ function askFamiliar() {
 function onEnter(event: KeyboardEvent) {
   // Another tab has the dock: the rows are out of sight, so Enter only brings them forward.
   if (docked && !lookup.open) return lookup.openPanel();
-  if ((event.metaKey || event.ctrlKey) && canAsk.value) return askFamiliar();
+  if ((event.metaKey || event.ctrlKey) && canAsk.value && searching.value) return askFamiliar();
   if (reading.value) return;
   if (focusedIndex.value >= 0) return activate(focusedIndex.value);
   // While records are still on their way only a condition keeps its place at the top.

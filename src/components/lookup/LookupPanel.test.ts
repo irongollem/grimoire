@@ -173,13 +173,26 @@ describe("LookupPanel", () => {
   // Bug caught: Ask offered to a campaign with AI off, or for a single letter.
   it.each([
     { allowed: false, query: "Mara" },
-    { allowed: true, query: "M" },
+    { allowed: false, query: "" },
   ])("offers no Ask row with AI $allowed and the words '$query'", async ({ allowed, query }) => {
     canAsk.value = allowed;
     await opened(query);
     expect(askRow().exists()).toBe(false);
     await box().trigger("keydown", { key: "Enter", ctrlKey: true });
     expect(useAskUiStore().open).toBe(false);
+  });
+
+  // Bug caught: Ask folded into search but hidden until typing, or a bare Enter on an empty box asking.
+  it("offers Ask at rest, opens it empty, and Enter on an empty box does not ask", async () => {
+    await opened();
+    expect(askRow().exists()).toBe(true);
+    expect(askRow().text()).toContain("Ask the Familiar");
+    await box().trigger("keydown", { key: "Enter" });
+    expect(useAskUiStore().open).toBe(false);
+    await askRow().trigger("click");
+    const ask = useAskUiStore();
+    expect(ask.open).toBe(true);
+    expect(ask.pendingQuery).toBeFalsy();
   });
 
   // Bug caught: the words lost on the way to the Familiar, or left in the box to be searched again.

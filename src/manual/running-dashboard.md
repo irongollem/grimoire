@@ -9,6 +9,8 @@ keywords: dashboard, home, home screen, widgets, customize, rearrange, layout, a
 
 Use the Dashboard as your home screen and your cheat sheet at the table. It is where Grimoire lands you. It's a grid of cards ("widgets") summarising the parts of your campaign you check most (quests in progress, party HP, what still needs prepping, what happened last session), and it is the first thing you see when you open the app (**Run → Dashboard** in the sidebar, or just `/`).
 
+On a phone or tablet the top bar titles the dashboard by its surface, **At the table** or **Prep**, rather than "Campaign Dashboard".
+
 ## Key ideas
 
 | Term | Meaning |

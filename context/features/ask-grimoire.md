@@ -6,8 +6,8 @@ The design is the canvas *Ask Grimoire* (claude.ai artifact `FK4DhWkHuZjcHW6VNdB
 
 ## Where it is
 
-- **The Ask button** beside the Look up trigger: `AppSidebar` on a desktop, `AppTopBar` on a tablet and a phone (`src/components/ask/AskButton.vue`, icon `IconAsk`). `mod+J` opens it (`DefaultLayout`); `mod+K` opens Look up. The button carries a dot while a result the DM has not seen is waiting.
-- **The last row of Look up.** From two typed characters, Look up (`LookupSurface`, the dock tab and the phone sheet; see world-building.md → Search) ends in "Ask the Familiar about …" (`AskSearchRow`). Pressing it, or `mod+Enter`, switches to the Familiar, carries the words over and sends them. Plain Enter never takes it unless the arrow keys are on it, since asking can cost credits.
+- **The Ask button** beside the Look up trigger: `AppSidebar` on a desktop (`src/components/ask/AskButton.vue`, icon `IconAsk`). On a tablet and a phone the top bar has no Ask button (until #1437 p2 it did): Look up ends in the "Ask the Familiar" row even before anything is typed, and the top bar's search button carries the dot. `mod+J` opens Ask (`DefaultLayout`); `mod+K` opens Look up. The button, or the phone's search button, carries a dot while a result the DM has not seen is waiting.
+- **The last row of Look up.** Look up (`LookupSurface`, the dock tab and the phone sheet; see world-building.md → Search) ends in "Ask the Familiar" (`AskSearchRow`; it shows even before you type, and from two typed characters it reads "Ask the Familiar about …"). Pressing it, or `mod+Enter`, switches to the Familiar, carries the words over and sends them. Plain Enter never takes it unless the arrow keys are on it, since asking can cost credits.
 - **Who sees it:** `useCanAsk()` (`src/composables/ask/useCanAsk.ts`), the one rule every entry point asks: the DM lens, in a campaign with AI switched on. That is where a DM could run a generator from its own page.
 
 ## The panel (`src/components/ask/`)

@@ -19,6 +19,13 @@ vi.mock("vue-router", async () => {
     RouterLink: { props: ["to"], setup: (props: { to: unknown }) => () => h("a", { href: JSON.stringify(props.to) }) },
   };
 });
+const deckPads = await vi.hoisted(async () => (await import("vue")).reactive<{ data: unknown[] | undefined }>({ data: [] }));
+const soundboardUi = await vi.hoisted(async () => (await import("vue")).reactive({ deckSize: "row" }));
+vi.mock("@/composables/soundboard/useDeckPads", async () => {
+  const { toRef } = await import("vue");
+  return { useDeckPads: () => ({ data: toRef(deckPads, "data") }) };
+});
+vi.mock("@/stores/ui/soundboard", () => ({ useSoundboardUiStore: () => soundboardUi }));
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => app }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: false, isAppAdmin: false, user: null }) }));
 vi.mock("@/composables/campaign/useCampaignPresence", () => ({ useCampaignPresence: () => ({ onlineUsers: { value: [] } }) }));
@@ -65,6 +72,26 @@ describe("DmNavMoreSheet", () => {
     campaign.activeCampaignId = "c";
     quickCreate.close();
     quickCreate.remember("npc");
+    deckPads.data = [];
+    soundboardUi.deckSize = "row";
+  });
+
+  // Bug caught: with the phone's empty strip gone, a row that invites to an empty deck (or none at all once a deck plays).
+  it("offers Sound deck only once the deck has pads", async () => {
+    await open();
+    expect(body().find('[data-test="sound-deck"]').exists()).toBe(false);
+    deckPads.data = [{ id: "p" }];
+    await flushPromises();
+    expect(body().find('[data-test="sound-deck"]').exists()).toBe(true);
+  });
+
+  // Bug caught: the row closes More but leaves the deck tucked, or opens the deck under the sheet.
+  it("opens the deck and closes More from the Sound deck row", async () => {
+    deckPads.data = [{ id: "p" }];
+    const wrapper = await open();
+    await body().get('[data-test="sound-deck"]').trigger("click");
+    expect(soundboardUi.deckSize).toBe("deck");
+    expect(wrapper.emitted("update:open")).toEqual([[false]]);
   });
 
   // Bug caught: play mode, whose centre button is the dice roller, left with no way to create.

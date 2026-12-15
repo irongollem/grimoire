@@ -104,6 +104,20 @@
       @click="reloadApp"
     />
 
+    <!-- The phone deck's way open now that its empty strip is gone (#1437): only once there is a deck to open. -->
+    <AppButton
+      v-if="hasDeck"
+      variant="menu"
+      size="md"
+      block
+      class="mt-4 gap-3"
+      :icon="IconMusic"
+      icon-size="md"
+      label="Sound deck"
+      data-test="sound-deck"
+      @click="openDeck"
+    />
+
     <AppButton
       v-if="auth.isDM"
       variant="menu"
@@ -225,11 +239,13 @@ import SessionRail from "./SessionRail.vue";
 import ModeToggle from "./ModeToggle.vue";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { useSubscription } from "@/composables/billing/useSubscription";
-import { IconAdd, IconBilling, IconBug, IconDownload, IconLogOut, IconNote, IconRefresh, IconShieldCheck, IconUserCircle } from "@/lib/icons";
+import { IconAdd, IconBilling, IconBug, IconDownload, IconLogOut, IconMusic, IconNote, IconRefresh, IconShieldCheck, IconUserCircle } from "@/lib/icons";
 import { type NavItem } from "@/lib/nav";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { updateAvailable, reloadApp } from "@/composables/useAppUpdate";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useSoundboardUiStore } from "@/stores/ui/soundboard";
+import { useDeckPads } from "@/composables/soundboard/useDeckPads";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useScratchpadStore } from "@/stores/scratchpad";
@@ -263,6 +279,8 @@ const vPrefetch = usePrefetchOnIntent();
 const route = useRoute();
 const router = useRouter();
 const appUi = useAppUiStore();
+const soundboardUi = useSoundboardUiStore();
+const deckPads = useDeckPads();
 const campaignStore = useCampaignStore();
 const auth = useAuthStore();
 const scratchpad = useScratchpadStore();
@@ -310,6 +328,13 @@ async function signOut() {
   emit("update:open", false);
   await auth.signOut();
   router.push({ name: "login" });
+}
+
+const hasDeck = computed(() => (deckPads.data.value ?? []).length > 0);
+
+function openDeck() {
+  emit("update:open", false);
+  soundboardUi.deckSize = "deck";
 }
 
 function onCreate() {
