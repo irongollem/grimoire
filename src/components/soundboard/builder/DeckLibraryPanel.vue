@@ -174,7 +174,7 @@ const countLabel = computed(() => {
 function rowProps(row: LibraryRow) {
   return {
     row,
-    onPage: isOnPage(row),
+    placed: isOnPage(row),
     playing: isPlaying(row),
     locked,
     canDrag,
