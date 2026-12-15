@@ -56,6 +56,9 @@ export const useAppUiStore = defineStore("ui:app", () => {
   // sets it on mount and clears it on unmount, so no route can leave the app chrome
   // hidden behind it.
   const editorFocus = ref(false);
+  // What an editorFocus surface keeps of the sidebar. "rail" is for the ones the DM still navigates from
+  // (#1437: runner, Scriptorium); they set it on mount and put "none" back on unmount.
+  const focusSidebar = ref<"none" | "rail">("none");
 
   // DM "talk as" NPC — DM can speak/act as any NPC
   const dmTalkAsNpcId   = ref("");
@@ -146,6 +149,7 @@ export const useAppUiStore = defineStore("ui:app", () => {
 
   return {
     editorFocus,
+    focusSidebar,
     playerCampaignsOpen,
     chatOpen,
     chatHasUnread,
