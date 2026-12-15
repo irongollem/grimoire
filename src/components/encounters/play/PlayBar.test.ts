@@ -6,16 +6,17 @@ import type { FightSite } from "@/lib/locations/explore";
 
 const h = await vi.hoisted(async () => {
   const { ref: vueRef } = await import("vue");
-  return { site: vueRef<{ id: string; name: string } | null>(null), back: { value: null as string | null }, narrow: vueRef(false), compact: vueRef(false) };
+  return { site: vueRef<{ id: string; name: string } | null>(null), back: { value: null as string | null }, push: vi.fn(), narrow: vueRef(false), compact: vueRef(false) };
 });
 vi.mock("@/composables/useBreakpoint", async (orig) => ({ ...(await orig<object>()), useIsMobile: () => h.narrow, useBelow: (bp: string) => (bp === "lg" ? h.compact : h.narrow) }));
 vi.mock("@/composables/locations/useEncounterSite", () => ({ useEncounterSite: () => h.site }));
 vi.mock("vue-router", async (orig) => ({
   ...(await orig<object>()),
-  useRouter: () => ({ options: { history: { state: { back: h.back.value } } } }),
+  useRouter: () => ({ options: { history: { state: { back: h.back.value } } }, push: h.push }),
 }));
 
 import PlayBar from "./PlayBar.vue";
+import { manualPageRoute } from "@/lib/nav";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useRunnerAutopilot } from "@/composables/encounters/useRunnerAutopilot";
 
@@ -99,6 +100,20 @@ describe("PlayBar grouping", () => {
     }
     expect(w.emitted("generate")).toEqual([["reinforcements"]]);
     expect(w.emitted("abandon")).toHaveLength(1);
+  });
+
+  // The info link is only on the wide bar (#1437): a tablet or phone had no way to the manual from the fight.
+  it("opens the runner's manual page from More on a compact bar, and only there", async () => {
+    const item = () => document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='How the runner works']");
+    const wide = mountBar();
+    await wide.get("button[aria-label='More combat actions']").trigger("click");
+    expect(item()).toBeNull();
+    wide.unmount();
+    h.compact.value = true;
+    const compact = mountBar();
+    await compact.get("button[aria-label='More combat actions']").trigger("click");
+    item()!.click();
+    expect(h.push).toHaveBeenCalledWith(manualPageRoute("encounter-runner"));
   });
 
   it("asks the runner to roll initiative again", async () => {
@@ -328,7 +343,8 @@ describe("PlayBar below laptop width", () => {
     document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='View: Grid']")!.click();
     await w.vm.$nextTick();
     expect(w.emitted("update:view")![0][0]).toMatchObject({ showGrid: false });
-    await w.get("button[aria-label='More combat actions']").trigger("click");
+    // A View toggle is a switch: the menu stays open for the next one.
+    expect(document.body.querySelector("[role=dialog]")).not.toBeNull();
     document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label='End fight']")!.click();
     expect(w.emitted("end-fight")).toHaveLength(1);
     h.compact.value = false;

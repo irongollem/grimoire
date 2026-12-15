@@ -26,7 +26,7 @@ When your players sit down, you **start a session**. The control is the **Start 
 1. Click **Start session** in the sidebar (or top bar / More sheet on touch devices), or the **Start session** button on the dashboard's Sessions widget.
 2. A dialog titled **Start the session** asks which session it is:
    - **Session number** is filled in with one more than your highest so far. Change it if you like.
-   - **Title** is optional. If today is a confirmed session date on your calendar, its title is filled in, and that scheduled session is marked as the one that happened.
+   - **Title** is optional. A scheduled session fills in its own title and number, with a line under the title saying where they came from (for example **From today's scheduled session.**), and that session is the one that gets marked as played. When there is more than one choice, **Which session** picks between them.
    - A **Last time** line reminds you which session you played last.
 3. Click **Start session** (the button names the number, for example **Start session 15**) to begin, or **Cancel** to back out.
 4. Once running, the control becomes a status pill reading **Session 15 live** (or **Session live** for an unnumbered one) with an elapsed-time clock next to it.

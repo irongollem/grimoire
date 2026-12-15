@@ -100,7 +100,8 @@ const { floatingRef, floatingStyle } = useAnchoredPopover(triggerRef, open, () =
 });
 
 function pick(key: string) {
-  open.value = false;
+  // A ticked entry is a switch: flipping several in a row (the View toggles) should not cost a reopen each.
+  if (items.find((i) => i.key === key)?.checked === undefined) open.value = false;
   emit("select", key);
 }
 </script>

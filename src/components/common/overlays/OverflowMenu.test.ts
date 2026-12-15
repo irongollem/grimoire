@@ -89,3 +89,23 @@ describe("OverflowMenu", () => {
     wrapper.unmount();
   });
 });
+
+// Bug: three View toggles cost three reopenings of the menu, because a ticked entry closed it like an action does.
+describe("OverflowMenu switches", () => {
+  it("stays open after a ticked entry is flipped, and closes after a plain action", async () => {
+    const wrapper = mount(OverflowMenu, {
+      props: { label: "More", items: [{ key: "grid", label: "View: Grid", checked: true }, { key: "go", label: "Go" }] },
+      attachTo: document.body,
+    });
+    await wrapper.get("button[aria-label='More']").trigger("click");
+    const press = (text: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.includes(text))!.click();
+    press("View: Grid");
+    await wrapper.vm.$nextTick();
+    expect(document.body.textContent).toContain("View: Grid");
+    press("Go");
+    await wrapper.vm.$nextTick();
+    expect(document.body.textContent).not.toContain("View: Grid");
+    expect(wrapper.emitted("select")).toEqual([["grid"], ["go"]]);
+    wrapper.unmount();
+  });
+});

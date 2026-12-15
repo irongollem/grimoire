@@ -48,7 +48,7 @@
       <TurnTimer v-if="turnTimerSeconds !== null" :seconds="turnTimerSeconds" :reset-key="turnResetKey" />
     </div>
 
-    <ManualHelpLink v-if="!compact" page="encounter-runner" />
+    <ManualHelpLink v-if="!compact" :page="MANUAL_PAGE" />
 
     <div :class="onePerRow" class="ml-auto flex items-center gap-2">
       <LookUpButton v-if="!compact" testid="play-lookup" />
@@ -101,11 +101,13 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import { VIEW_PREFIX, runnerMoreItems, toolsBadgeCount } from "@/lib/encounters/runnerMenu";
 import { IconChevronLeft, IconChevronRight, IconFlag, IconMonitor, IconTool } from "@/lib/icons";
+import { manualPageRoute } from "@/lib/nav";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import { useRunnerBack } from "@/composables/encounters/useRunnerBack";
 import { FIRST_TURN_NOTE } from "@/lib/encounters/runnerBack";
@@ -155,6 +157,8 @@ const emit = defineEmits<{
   "reroll-initiative": [];
 }>();
 
+const MANUAL_PAGE = "encounter-runner";
+const router = useRouter();
 const store = useEncounterRunStore();
 const back = useRunnerBack(() => encounterId);
 
@@ -180,6 +184,7 @@ const moreItems = computed(() =>
     tableScreen: hasMap && compact.value,
     endInMenu: compact.value,
     lookUp: compact.value && canLookUp.value,
+    help: compact.value,
     view: hasMap && compact.value ? PLAY_VIEW_ENTRIES.map((e) => ({ ...e, checked: view.value[e.key] })) : undefined,
   }),
 );
@@ -191,6 +196,7 @@ function onMore(key: string) {
     view.value = { ...view.value, [toggle]: !view.value[toggle] };
   } else if (key === "reset-view") emit("reset-view");
   else if (key === "look-up") lookup.openPanel();
+  else if (key === "help") void router.push(manualPageRoute(MANUAL_PAGE));
   else if (key === "autopilot") autopilot.value = !autopilot.value;
   else if (key === "table-screen") emit("table-screen");
   else if (key === "end-fight") emit("end-fight");

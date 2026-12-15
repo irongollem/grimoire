@@ -23,7 +23,15 @@
       @remove="removeFromFight"
     />
 
-    <!-- Everything under the head scrolls as one: a short window leaves the stat block its share instead of clipping it. -->
+    <!-- The roll's answer is the head ribbon's: it stays put while the card below scrolls, so a skill rolled far down a long
+         card shows its result without a scroll back up. -->
+    <div class="shrink-0" data-testid="detail-roll">
+      <RunnerRollBanner :last-check="lastCheck" />
+
+      <RunnerRollModeToggle :roll-mode="rollMode" @update:roll-mode="rollMode = $event" />
+    </div>
+
+    <!-- Everything under the ribbon scrolls as one: a short window leaves the stat block its share instead of clipping it. -->
     <div ref="body" class="detail-body" data-testid="detail-body">
     <RunnerManageBlock
       :combatant="selectedCombatant"
@@ -31,11 +39,6 @@
       :party-members="partyMembers"
       :companions="companions ?? []"
     />
-
-    <!-- Roll result banner -->
-    <RunnerRollBanner :last-check="lastCheck" />
-
-    <RunnerRollModeToggle :roll-mode="rollMode" @update:roll-mode="rollMode = $event" />
 
     <!-- Only the creature whose turn it is: a turn belongs to one creature, whatever else is on show. -->
     <RunnerTurnSection

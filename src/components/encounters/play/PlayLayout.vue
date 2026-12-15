@@ -86,8 +86,14 @@
           class="shrink-0 border-b border-border px-4 py-1.5 text-caption text-muted-foreground"
           data-testid="play-no-map"
         >
-          No battle map for this fight · <AppButton variant="link" size="xs" label="Choose a map" :tooltip="battleMapReason ?? undefined" @click="chooseMapOpen = true" />
+          No battle map for this fight · <AppButton variant="link" size="xs" label="Choose a map" @click="chooseMapOpen = true" />
         </p>
+        <!-- A touch screen has no tooltip, so why a map cannot open is a line of its own. -->
+        <p
+          v-if="!hasMap && battleMapReason"
+          class="shrink-0 border-b border-border px-4 pb-1.5 text-caption text-muted-foreground/80"
+          data-testid="play-no-map-reason"
+        >{{ battleMapReason }}</p>
 
         <div v-if="phone && hasMap" class="shrink-0 border-b border-border bg-card px-3 py-1.5">
           <SegmentedControl v-model="pane" :options="PANES" variant="outline" size="sm" block />

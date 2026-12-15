@@ -24,7 +24,7 @@ Until you have a number, the panel leads with **Roll for initiative**, showing d
 
 ## Before the fight
 
-The fight appears once the DM starts round 1, so there is nothing to wait in beforehand. If you own companions that can fight, open yours on the **People** tab and set it to **Joining** or **Elsewhere** before the fight starts. Once combat starts, that is locked.
+The fight appears once the DM starts round 1, so there is nothing to wait in beforehand. If you own companions that can fight, set each to **Joining** or **Elsewhere** before the fight starts: on the **People** tab (open the companion), or under **Your companions** on the Encounter panel. Once combat starts, that fight's roster is locked, and the panel's switch is marked **For the next fight**.
 
 ## During the fight
 

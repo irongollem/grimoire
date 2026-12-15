@@ -22,7 +22,7 @@
         :spread="isLg && !newToYouItems.length"
         :can-add="!!viewerMemberId"
         @open-member="selectedMember = $event"
-        @open-companion="selectedCompanion = $event"
+        @open-companion="selectedCompanionId = $event.id"
         @open-group="lightboxSrc = groupPortraitUrl"
         @add="openCompanionForm(null)"
       />
@@ -312,8 +312,10 @@ function showHp(entry: PartyEntry): boolean {
 const selectedMember = ref<PartyMember | null>(null);
 function closeMember() { selectedMember.value = null; }
 
-const selectedCompanion = ref<Companion | null>(null);
-function closeCompanion() { selectedCompanion.value = null; }
+// The id, not the row: the card must show what its own controls just wrote.
+const selectedCompanionId = ref<string | null>(null);
+const selectedCompanion = computed(() => companions.value?.find((c) => c.id === selectedCompanionId.value) ?? null);
+function closeCompanion() { selectedCompanionId.value = null; }
 
 function ownerName(c: Companion): string {
   if (!c.owner_party_member_id) return "";
