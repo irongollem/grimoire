@@ -30,10 +30,10 @@
       <div class="detail-divider" />
       <AbilityScoreTable
         :scores="wildshapeScores"
-        :saves="wildshapeSaves"
-        :check-bonus="abilityCheckBonus"
+        :saves="shownSaves"
+        :check-extras="abilityExtras"
         @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-        @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
+        @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, wildshapeSaves[key].bonus))"
       />
       <RunnerActionList :combatant="combatant" :sections="wildshapeActionSections" />
     </template>
@@ -119,10 +119,13 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
-import type { SaveEntry } from "@/rules/characterChecks";
+import { abilityCheckExtras, savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
+import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import { useWornGear } from "@/composables/party/useWornGear";
+import { useRuleset } from "@/composables/rules/useRuleset";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
-import { listedSaveBonus, saveBonusFromStatBlock } from "@/rules/combat/savingThrow";
-import type { PartyMember } from "@/types/party.types";
+import { listedSaveBonus, saveBonusFromStatBlock, saveRollMode } from "@/rules/combat/savingThrow";
+import type { PartyMember, SaveKey } from "@/types/party.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import { useCombatantHpMax } from "@/composables/party/useHpMax";
@@ -131,9 +134,7 @@ import { useDmPinnedForms, useTogglePinnedForm } from "@/composables/player/useP
 import { availableWildShapeForms, knownFormIds, wildShapeFormCost } from "@/rules/wildshape";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus } from "@/rules/skillCheck";
-import { abilityCheckAsk, abilitySaveAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { abilityCheckAsk, abilitySaveAsk, memberD20Extras, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 
 const { combatant, member, monsters } = defineProps<{
   combatant: RunCombatant;
@@ -154,13 +155,6 @@ const { hpOf } = useCombatantHpMax();
 const memberId = computed(() => member.id);
 const { data: pinnedForms } = useDmPinnedForms(memberId);
 const { mutate: togglePinnedForm } = useTogglePinnedForm();
-// A form keeps the character's class features (PHB 2014 / SRD 5.2 "Wild Shape"), so a
-// 2014 Bard's plain checks in it still take Jack of All Trades.
-const { jack } = useJackOfAllTrades(() => member);
-const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, member.proficiency_bonus, "ability", wildshapeScores.value);
-  return amount === 0 ? null : { amount, source: "Jack of All Trades" };
-});
 // ── Class helpers ─────────────────────────────────────────────────────────────
 
 const {
@@ -267,6 +261,22 @@ const wildshapeSaves = computed<Record<string, SaveEntry>>(() => {
     }),
   );
 });
+
+// A form keeps the character's class features and custom rules (PHB 2014 / SRD 5.2 "Wild Shape") and wears nothing, so the
+// engine judges the form's saves and plain checks as that creature: the same one the runner's rolls are made for.
+const grants = useMemberGrants(() => member);
+const { wornGearFor, isReady: gearReady } = useWornGear();
+const { ruleset } = useRuleset();
+const creature = computed(() => ({
+  conditions: member.conditions,
+  ...memberD20Extras(member, grants.granted.value, wildshapeScores.value, { worn: wornGearFor(member.id), ready: gearReady.value }),
+  abilityScores: wildshapeScores.value,
+}));
+const abilityExtras = computed(() => abilityCheckExtras(ruleset.value, creature.value));
+// What the table shows: the stat block's save with what the engine adds. The roll is handed `wildshapeSaves`, the number before it.
+const shownSaves = computed<Record<string, SaveEntry>>(() => Object.fromEntries(
+  Object.entries(wildshapeSaves.value).map(([key, entry]) => [key, { ...entry, bonus: savingThrowShown(entry, saveRollMode({ creature: creature.value, ability: key as SaveKey, ruleset: ruleset.value })) }]),
+));
 
 const wildshapeActionSections = computed(() => {
   const sb = wildshapeMonster.value?.stat_block;

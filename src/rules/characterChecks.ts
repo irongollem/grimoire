@@ -1,4 +1,7 @@
 import { composeAbilityScores } from "../systems/dnd5e/engine/compose.ts";
+import { askD20, type D20Answer } from "../systems/dnd5e/engine/resolve.ts";
+import { saveRollMode } from "./combat/savingThrow.ts";
+import { d20Subject, type D20Creature } from "./d20.ts";
 import type { Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineSubject } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AbilityScores } from "../types/multiclass.types.ts";
@@ -73,4 +76,48 @@ export function savingThrowEntries(
  */
 export function savingThrowShown(entry: SaveEntry, answer: { bonus: number }): number {
   return entry.bonus + answer.bonus;
+}
+
+/**
+ * The six saves of a character as it stands: the entry plus everything the engine adds to that save (a Ring of Protection, a
+ * feature, a custom rule, what its conditions take off), judged over `scores`. The one place a shown save is worked out:
+ * the printed sheets, the forms and the runner read it. A roll adds the engine's answer to the entry itself, so hand a roll
+ * the entry (`savingThrowEntries`), never this number.
+ */
+export function savesShown(
+  member: Pick<PartyMember, "saving_throw_proficiencies" | "proficiency_bonus">,
+  scores: AbilityScores,
+  ruleset: "2014" | "2024",
+  creature: D20Creature,
+): Record<SaveKey, SaveEntry> {
+  const entries = savingThrowEntries(member, scores)!;
+  const judged = { ...creature, abilityScores: scores };
+  return Object.fromEntries(
+    ABILITY_KEYS.map((ability) => [ability, { ...entries[ability], bonus: savingThrowShown(entries[ability], saveRollMode({ creature: judged, ability, ruleset })) }]),
+  ) as Record<SaveKey, SaveEntry>;
+}
+
+/** What a plain ability check adds beyond the ability modifier, and what gives it. */
+export interface CheckExtra {
+  amount: number;
+  /** Dice the roll adds ("1d4", "-1d4"). */
+  dice: string[];
+  sources: string[];
+}
+
+/** The extra of an engine's answer for a plain check, or null when the modifier is all there is. */
+export function checkExtraOf(answer: D20Answer): CheckExtra | null {
+  if (answer.bonus === 0 && answer.dice.length === 0) return null;
+  const sources = answer.reasons.filter((r) => r.effect.kind === "d20_bonus").map((r) => r.source.label);
+  return { amount: answer.bonus, dice: answer.dice, sources: [...new Set(sources)] };
+}
+
+/** `checkExtraOf` for each ability, for a creature that uses no proficiency on the check (which is what lets Jack of All Trades apply). */
+export function abilityCheckExtras(ruleset: "2014" | "2024", creature: D20Creature): Partial<Record<SaveKey, CheckExtra>> {
+  const out: Partial<Record<SaveKey, CheckExtra>> = {};
+  for (const ability of ABILITY_KEYS) {
+    const extra = checkExtraOf(askD20(d20Subject(creature), { ruleset, test: { roll: "check", ability, proficient: false } }));
+    if (extra !== null) out[ability] = extra;
+  }
+  return out;
 }

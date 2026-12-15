@@ -581,8 +581,7 @@ export function useCharacterCreationForm() {
     if (idx >= 0) f.saving_throw_proficiencies.splice(idx, 1); else f.saving_throw_proficiencies.push(key);
   }
   function saveBonus(key: SaveKey): string {
-    const base  = mod(f[key]);
-    const bonus = f.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
+    const bonus = memberSkills.saves({ ...skillSource.value, saving_throw_proficiencies: f.saving_throw_proficiencies })?.[key].bonus ?? 0;
     return (bonus >= 0 ? "+" : "") + bonus;
   }
 

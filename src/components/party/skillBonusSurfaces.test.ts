@@ -1,5 +1,5 @@
-// #1439 and its sequel: the roll counted an item's bonus to a skill and the screens did not, each having worked the number
-// out for itself. One +7 item, and every place that states a skill number or rolls one must show it.
+// #1439 and its sequel: the roll counted an item's bonus and the screens did not, each having worked the number out for
+// itself. One item apiece for skills, saves and plain checks, and every place that states one of those numbers must show it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, reactive } from "vue";
 import { flushPromises, mount, shallowMount } from "@vue/test-utils";
@@ -13,9 +13,17 @@ const { fake, worn, route } = await vi.hoisted(async () => {
     id: "cloak", name: "Cloak of Tests", item_type: "wondrous", subtype: null, requires_attunement: false, armor: null, tags: [],
     mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "check", skills: ["stealth", "perception"] }, add: [{ kind: "flat", value: 7 }] }] },
   };
+  const on = (id: string, name: string, test: object, value: number) => ({
+    item: { ...item, id, name, mechanics: { passive: [{ kind: "d20_bonus", test, add: [{ kind: "flat", value }] }] } },
+    slot: null, equipped: true, attuned: true, identified: true,
+  });
   return {
     fake: createSupabaseFake(),
-    worn: [{ item, slot: null, equipped: true, attuned: true, identified: true }],
+    worn: [
+      { item, slot: null, equipped: true, attuned: true, identified: true },
+      on("ring", "Ring of Tests", { roll: "save" }, 3),
+      on("gauntlet", "Gauntlet of Tests", { roll: "check", abilities: ["str"] }, 4),
+    ],
     route: { name: "party", query: {} as Record<string, string>, params: {} },
   };
 });
@@ -50,6 +58,9 @@ import PartyMemberForm from "@/components/party/PartyMemberForm.vue";
 import PartyMemberProficienciesTab from "@/components/party/PartyMemberProficienciesTab.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import TabBar from "@/components/common/controls/TabBar.vue";
+import RunnerPcWildshape from "@/components/encounters/RunnerPcWildshape.vue";
+import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
+import { useCharacterRolls } from "@/composables/party/useCharacterRolls";
 import PartyCompactRow from "@/components/party/PartyCompactRow.vue";
 import AwarenessRollButton from "@/components/party/AwarenessRollButton.vue";
 import { useCharacterCreationForm, type CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
@@ -172,5 +183,84 @@ describe("an item's skill bonus shows on every surface", () => {
     expect(check!.base + engine.bonus).toBe(9);
     const hero = { instance_id: "i", type: "player", party_member_id: "pm", conditions: [] };
     expect(passivePerceptionOf(hero as never, { players: sheets, sources: {} as never })).toBe(17);
+  });
+});
+
+// DEX 10, no save proficiency: the Dexterity save is the ring's +3. STR 10: a plain Strength check is the gauntlet's +4.
+describe("an item's save and check bonus shows on every surface", () => {
+  beforeEach(() => {
+    fake.reset();
+    route.query = {};
+  });
+
+  const table = (w: ReturnType<typeof shallowMount>) => w.findComponent(AbilityScoreTable);
+
+  it("on the clean printed sheet and the illustrated one", () => {
+    const numbers = withApp(() => useSheetNumbers(() => HERO)).numbers.value;
+    const classInput = { rows: [], definitions: { system: [], custom: [], subclasses: [] } };
+    const clean = shallowMount(CharacterSheetRenderer, {
+      props: { member: HERO, inventory: [], classInput, ac: 10, numbers, jack: NO_JACK } as never,
+      global: { plugins: plugins() },
+    });
+    expect(clean.text()).toMatch(/\+3\s*Dexterity|Dexterity\s*\+3/);
+    const front = toFront(HERO, [], classInput, null, null, 10, numbers, NO_JACK);
+    expect(front.abilities.find((a) => a.key === "dex")?.save).toBe("+3");
+  });
+
+  it("on the DM's member form, proficiencies tab", async () => {
+    const w = shallowMount(PartyMemberForm, {
+      props: { member: HERO },
+      global: { plugins: plugins(), stubs: { PartyMemberProficienciesTab: false, AppCheckbox: false } },
+    });
+    w.findComponent(TabBar).vm.$emit("update:modelValue", "profs");
+    await flushPromises();
+    expect(w.findComponent(PartyMemberProficienciesTab).text()).toMatch(/Dexterity\s*\+3/);
+  });
+
+  it("on the character creation and edit form", async () => {
+    fake.seed("party_members", [HERO as unknown as Record<string, unknown>]);
+    fake.seed("campaign_members", []);
+    route.query = { memberId: "pm" };
+    route.name = "play-character-edit";
+    let form!: CharacterCreationForm;
+    mount(defineComponent({ setup() { form = useCharacterCreationForm(); return () => null; } }), { global: { plugins: plugins() } });
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    useCampaignStore().activeCampaignId = "c1";
+    await flushPromises();
+    await vi.waitFor(() => expect(form.f.name).toBe("Nessa"));
+    expect(form.saveBonus("dex")).toBe("+3");
+  });
+
+  it("on the player's sheet, as the number rolled", () => {
+    const sheet = withApp(() => useCharacterRolls(() => HERO));
+    expect(sheet.saves.value?.dex.bonus).toBe(3);
+    expect(sheet.abilityCheckExtras.value.str).toEqual({ amount: 4, dice: [], sources: ["Gauntlet of Tests"] });
+    expect(sheet.abilityCheckExtras.value.dex).toBeUndefined();
+  });
+
+  it("on the runner's character panel, handing the roll the number before the bonus", () => {
+    const w = shallowMount(RunnerPcPanel, {
+      props: { combatant: reactive({ instance_id: "i", type: "player", party_member_id: "pm", conditions: [], name: "Nessa" }), member: HERO, monsters: [] } as never,
+      global: { plugins: plugins() },
+    });
+    const props = table(w).props() as { saves: Record<string, { bonus: number }>; checkExtras: Record<string, { amount: number }> };
+    expect([props.saves.dex.bonus, props.checkExtras.str.amount]).toEqual([3, 4]);
+    table(w).vm.$emit("roll-save", "dex", "DEX", 3);
+    expect(w.emitted("roll-d20")?.[0]).toEqual([expect.objectContaining({ base: 0 })]);
+  });
+
+  // A form wears nothing, so here the bonuses are a custom rule's, which a form keeps.
+  it("on the runner's Wild Shape panel, handing the roll the number before the bonus", () => {
+    const rule = (test: object, value: number) => ({ rule_id: "r", label: "Blessed", value: null, effects: [{ kind: "d20_bonus", test, add: [{ kind: "flat", value }] }], source: "rule", reason: null, once_for: null });
+    const druid = { ...HERO, rule_effects: [rule({ roll: "save" }, 3), rule({ roll: "check", abilities: ["str"] }, 4)] } as unknown as PartyMember;
+    const wolf = { id: "wolf", name: "Wolf", size: "Medium", monster_type: "beast", stat_block: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, speed: "40 ft.", armor_class: 12, hit_points: 11, challenge_rating: "1/4" } };
+    const w = shallowMount(RunnerPcWildshape, {
+      props: { combatant: reactive({ instance_id: "i", type: "player", party_member_id: "pm", conditions: [], name: "Nessa", wildshape: { monster_id: "wolf", beast_ac: 12, beast_hp: 11, beast_max_hp: 11 } }), member: druid, monsters: [wolf] } as never,
+      global: { plugins: plugins() },
+    });
+    const props = table(w).props() as { saves: Record<string, { bonus: number }>; checkExtras: Record<string, { amount: number }> };
+    expect([props.saves.dex.bonus, props.checkExtras.str.amount]).toEqual([3, 4]);
+    table(w).vm.$emit("roll-save", "dex", "DEX", 3);
+    expect(w.emitted("roll-d20")?.[0]).toEqual([expect.objectContaining({ base: 0 })]);
   });
 });

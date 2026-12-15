@@ -145,7 +145,7 @@ export function toFront(
       const saveProf = (m.saving_throw_proficiencies ?? []).includes(k);
       return {
         key: k, name: ABNAME[k], mod: signed(am), score: scores[k],
-        save: signed(am + (saveProf ? pb : 0)), saveProf,
+        save: signed(numbers.saves[k].bonus), saveProf,
       };
     }),
     ac: String(ac),

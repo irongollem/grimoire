@@ -76,7 +76,7 @@ import { SKILLS } from "@/types/party.types";
 import { TOOL_PROFICIENCY_GROUPS, LANGUAGE_GROUPS } from "@/lib/proficiency-lists";
 import type { ProficienciesFormSlice } from "./partyMemberForm.types";
 import type { SkillCheckSource } from "@/rules/skillCheck";
-import type { SkillProfLevel, SaveKey, SkillProficiencies } from "@/types/party.types";
+import type { PartyMember, SkillProfLevel, SaveKey, SkillProficiencies } from "@/types/party.types";
 
 const SAVE_STATS = [
   { key: "str" as SaveKey, label: "Strength" },
@@ -93,9 +93,11 @@ const PROF_LEVELS: { value: SkillProfLevel; label: string }[] = [
   { value: "expertise", label: "E" },
 ];
 
-const { form, profBonus, bonus } = defineProps<{
+const { form, profBonus, bonus, saves } = defineProps<{
   form: ProficienciesFormSlice;
   profBonus: number;
+  /** The saving throws from what is being typed, with what the saved character's features, gear and rules add. */
+  saves: (source: SkillCheckSource & Pick<PartyMember, "saving_throw_proficiencies">) => Record<SaveKey, { bonus: number }> | undefined;
   /** A skill's bonus from what is being typed, with what the saved character's features, gear and rules add. */
   bonus: (skill: keyof SkillProficiencies, source: SkillCheckSource) => number;
 }>();
@@ -106,10 +108,6 @@ const emit = defineEmits<{
 
 function patch(p: Partial<ProficienciesFormSlice>) {
   emit("update:form", p);
-}
-
-function mod(score: number) {
-  return Math.floor((score - 10) / 2);
 }
 
 function setSkillProf(key: keyof ProficienciesFormSlice["skill_proficiencies"], val: SkillProfLevel) {
@@ -130,8 +128,8 @@ function toggleSave(key: SaveKey) {
 }
 
 function saveBonus(key: SaveKey): string {
-  const base = mod(form[key]);
-  const bonus = form.saving_throw_proficiencies.includes(key) ? base + profBonus : base;
-  return (bonus >= 0 ? "+" : "") + bonus;
+  const source = { ...form, proficiency_bonus: profBonus, saving_throw_proficiencies: form.saving_throw_proficiencies };
+  const total = saves(source)?.[key].bonus ?? 0;
+  return (total >= 0 ? "+" : "") + total;
 }
 </script>

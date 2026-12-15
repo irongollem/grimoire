@@ -63,6 +63,7 @@
           :form="proficienciesSlice"
           :prof-bonus="profBonus"
           :bonus="bonus"
+          :saves="saves"
           @update:form="applyProficienciesPatch"
         />
 
@@ -172,7 +173,7 @@ provideCharacterRuleset(() => props.member);
 const memberId = computed(() => props.member.id);
 const { data: characterClassRows } = useCharacterClasses(memberId);
 // Jack of All Trades from the saved class rows; "none" until they load.
-const { bonus, passive } = useMemberSkills(() => props.member);
+const { bonus, passive, saves } = useMemberSkills(() => props.member);
 const multiclassLabel = computed(() => classLabel(characterClassRows.value, { subclass: true }));
 const multiclassTotal = computed(() => levelsSpent(characterClassRows.value));
 // Pickers offer only what the campaign permits; `allSpecies` (ungated) still

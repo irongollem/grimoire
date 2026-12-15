@@ -1,4 +1,4 @@
-// The browser half of the one skill derivation (`skillCheckBonus`, `passiveScore`, #1439): what a character brings to it, read the same way
+// The browser half of the one derivation of skill, passive and saving throw numbers (`skillCheckBonus`, `passiveScore`, `savesShown`, #1439): what a character brings to it, read the same way
 // for one member and for a roster, so no screen can show a number that leaves out a feature, a worn item or a custom rule.
 
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
@@ -9,10 +9,11 @@ import { gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
 import type { D20Extras } from "@/rules/d20";
 import { characterScores } from "@/rules/armorClass";
+import { savesShown, type SaveEntry } from "@/rules/characterChecks";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import { passiveScore, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
-import type { PartyMember, SkillProficiencies } from "@/types/party.types";
+import type { PartyMember, SaveKey, SkillProficiencies } from "@/types/party.types";
 
 type Gear = ReturnType<typeof useWornGear>;
 
@@ -50,7 +51,7 @@ function useCampaignSkillsImpl() {
 
 export const useCampaignSkills = createSharedComposable(useCampaignSkillsImpl);
 
-/** Skill numbers for one character, which need not be in the active campaign; `member` may be null while it loads or is being created. */
+/** Skill and saving throw numbers for one character, which need not be in the active campaign; `member` may be null while it loads or is being created. */
 export function useMemberSkills(member: MaybeRefOrGetter<PartyMember | null | undefined>) {
   const grants = useMemberGrants(member);
   const gear = useWornGear();
@@ -63,7 +64,7 @@ export function useMemberSkills(member: MaybeRefOrGetter<PartyMember | null | un
    * What a number is worked out from. A form passes its own `source` (the scores and proficiencies being edited), which then
    * replace the saved ones while the saved character's features, gear and rules still join, and still set or raise those scores.
    */
-  function read(source: SkillCheckSource | undefined) {
+  function read<T extends SkillCheckSource>(source: T | undefined) {
     const m = toValue(member);
     const ruleset = m ? m.ruleset : "2014";
     if (source === undefined) return { source: m, ruleset, creature: creature.value };
@@ -73,7 +74,7 @@ export function useMemberSkills(member: MaybeRefOrGetter<PartyMember | null | un
       features: engineFeaturesOf(grants.granted.value ?? []),
       form: null,
     });
-    return { source, ruleset, creature: { ...creature.value, abilityScores: scores } };
+    return { source, ruleset, creature: { ...creature.value, proficiencyBonus: source.proficiency_bonus, abilityScores: scores } };
   }
 
   function bonus(skill: keyof SkillProficiencies, source?: SkillCheckSource): number {
@@ -88,5 +89,13 @@ export function useMemberSkills(member: MaybeRefOrGetter<PartyMember | null | un
     return r.source ? passiveScore(r.source, skill, r.ruleset, { ...r.creature, conditions: m ? m.conditions : [] }) : 10;
   }
 
-  return { bonus, passive };
+  /** The six saving throws, standing (no conditions, as the skill bonuses are). */
+  function saves(source?: SkillCheckSource & Pick<PartyMember, "saving_throw_proficiencies">): Record<SaveKey, SaveEntry> | undefined {
+    const r = read(source ?? undefined);
+    const own = source ?? toValue(member);
+    if (!own) return undefined;
+    return savesShown(own, r.creature.abilityScores ?? own, r.ruleset, { ...r.creature, conditions: [] });
+  }
+
+  return { bonus, passive, saves };
 }

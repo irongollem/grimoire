@@ -378,10 +378,8 @@ function signedBonus(n: number): string {
   return n >= 0 ? `+${n}` : `${n}`;
 }
 
-function saveBonus(key: keyof Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">): number {
-  const mod = abilityMod(scores.value[key]);
-  const prof = member.saving_throw_proficiencies.includes(key) ? member.proficiency_bonus : 0;
-  return mod + prof;
+function saveBonus(key: (typeof ABILITIES)[number]["key"]): number {
+  return numbers.saves[key].bonus;
 }
 
 function skillLevel(key: keyof SkillProficiencies): string {

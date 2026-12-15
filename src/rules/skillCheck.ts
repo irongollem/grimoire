@@ -6,10 +6,9 @@ import type { MonsterStatBlock } from "../types/monster.types.ts";
 import { abilityMod } from "./abilityScore.ts";
 import { d20Subject, type D20Creature, type D20Extras } from "./d20.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
-import { subjectOf } from "./features/classEngine.ts";
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
 import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
-import { askD20, resolveD20, type D20Answer } from "../systems/dnd5e/engine/resolve.ts";
+import { askD20, type D20Answer } from "../systems/dnd5e/engine/resolve.ts";
 import { pickedModes } from "../systems/dnd5e/engine/situation.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
@@ -47,27 +46,6 @@ export const NO_JACK: JackOfAllTrades = { features: [], ruleset: "2014" };
 /** A character's Jack of All Trades, from the features its classes grant and its own edition. */
 export function jackOfAllTrades(features: readonly EngineFeature[], ruleset: RulesetKey): JackOfAllTrades {
   return { features, ruleset };
-}
-
-/**
- * What Jack of All Trades adds to a check made without the proficiency bonus:
- * a check made with a skill (pass its key) or a plain `"ability"` check
- * (initiative is one). The caller decides the check does not already use the
- * proficiency bonus. Which of the two the feature covers is data on its effect
- * (`skill_only` in SRD 5.2), so this only asks the engine. `scores` are the character's, for an effect whose amount is an
- * ability modifier (the beast's, where a form is worn); required so a caller cannot forget them.
- */
-export function jackOfAllTradesBonus(
-  jack: JackOfAllTrades,
-  proficiencyBonus: number,
-  check: SkillKey | "ability",
-  scores: AbilityScores,
-): number {
-  if (jack.features.length === 0) return 0;
-  return resolveD20(subjectOf(jack.features, proficiencyBonus, 1, { abilityScores: scores }), {
-    ruleset: jack.ruleset,
-    test: check === "ability" ? { roll: "check", proficient: false } : { roll: "check", skill: check, proficient: false },
-  }).value.bonus;
 }
 
 /** Everything one ability check or skill check comes to, from the engine: the die's mode, the number added, why. */

@@ -12,14 +12,13 @@ import type { RollToastResult } from "@/components/common/feedback/RollToast.vue
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
 import { characterScores } from "@/rules/armorClass";
-import { savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
+import { ABILITY_KEYS, checkExtraOf, savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useFightEffectsStore } from "@/stores/fightEffects";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
-import { jackOfAllTradesBonus } from "@/rules/skillCheck";
 import type { SaveAbility } from "@/types/statBlock.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -95,7 +94,7 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
  */
 export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | undefined>) {
   const { promptRoll } = usePromptedRoll();
-  const { rolls, jack, effectiveScores, overrideScores, activeWildshape, beastMonster } = useCharacterD20(member);
+  const { rolls, effectiveScores, overrideScores, activeWildshape, beastMonster } = useCharacterD20(member);
 
   // The save as the sheet shows it is the number a roll adds the die to: the entry (ability modifier, proficiency) plus the
   // engine's flat bonus for a save (gear, features, Exhaustion), the one `rollSave` rolls with. `against` is unstated here, so
@@ -123,16 +122,13 @@ export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | 
     return result;
   }
 
-  /**
-   * What a plain ability check adds to the ability modifier by Jack of All Trades,
-   * for a 2014 Bard (no proficiency is in the roll). The ability table shows it
-   * on the check button, so the number shown is the number rolled.
-   */
-  const abilityCheckBonus = computed(() => {
-    const m = toValue(member);
-    if (!m) return null;
-    const amount = jackOfAllTradesBonus(jack.value, m.proficiency_bonus, "ability", effectiveScores.value);
-    return amount === 0 ? null : { amount, source: "Jack of All Trades" };
+  /** What each plain ability check adds beyond the modifier: the same answer `rollAbility` rolls with, so the label is the number rolled. */
+  const abilityCheckExtras = computed(() => {
+    if (!toValue(member)) return {};
+    return Object.fromEntries(ABILITY_KEYS.flatMap((key) => {
+      const extra = checkExtraOf(rolls.check(key));
+      return extra === null ? [] : [[key, extra]];
+    }));
   });
 
   /**
@@ -197,7 +193,7 @@ export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | 
     effectiveScores,
     overrideScores,
     saves,
-    abilityCheckBonus,
+    abilityCheckExtras,
     lastRoll,
     onChildRoll,
     rollAbility,

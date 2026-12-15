@@ -1,11 +1,12 @@
-// The numbers a printed sheet states that the rules work out: speed, hit point maximum, skill bonuses, passive Perception and the scores in effect. Paper does not change when a condition
+// The numbers a printed sheet states that the rules work out: speed, hit point maximum, saves, skill bonuses, passive Perception and the scores in effect. Paper does not change when a condition
 // lands, so conditions are never in them (`sheetSpeeds`, `rosterHpMax`); features and worn gear are. Pure and edge-importable.
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { D20Extras } from "./d20.ts";
 import { sheetSpeeds, speedLine, type OriginSpeeds, type SpeedLine } from "./fight/creatureSpeed.ts";
 import { rosterHpMax } from "./hpMax.ts";
 import { passiveScore, skillCheckBonus, type SkillCheckSource } from "./skillCheck.ts";
-import { SKILLS, type SkillKey } from "../types/party.types.ts";
+import { savesShown, type SaveEntry } from "./characterChecks.ts";
+import { SKILLS, type PartyMember, type SaveKey, type SkillKey } from "../types/party.types.ts";
 import type { AbilityScores } from "../types/multiclass.types.ts";
 
 export interface SheetNumbers {
@@ -14,6 +15,8 @@ export interface SheetNumbers {
   hpMax: number;
   /** The six scores in effect (what the worn gear and held features set or raise over the stored ones): the abilities, saves, skills and spell numbers the sheet prints read these. */
   scores: AbilityScores;
+  /** Each saving throw, with the features, gear and custom rules that add to it (`savesShown`). */
+  saves: Record<SaveKey, SaveEntry>;
   /** Each skill's bonus, with the features, gear and custom rules that add to it (`skillCheckBonus`). */
   skills: Record<SkillKey, number>;
   /** Passive Perception, with the features, gear and custom rules that add to it (`passiveScore`). */
@@ -22,7 +25,7 @@ export interface SheetNumbers {
 
 /** What a character's printed sheet states, from the character and what it holds and wears. */
 export function sheetNumbers(input: {
-  member: Pick<SkillCheckSource, "proficiency_bonus" | "skill_proficiencies"> & { speed: number; max_hp: number; origin_grants: { species: OriginSpeeds | null } };
+  member: Pick<SkillCheckSource, "proficiency_bonus" | "skill_proficiencies"> & Pick<PartyMember, "saving_throw_proficiencies"> & { speed: number; max_hp: number; origin_grants: { species: OriginSpeeds | null } };
   creature: D20Extras;
   scores: AbilityScores;
   ruleset: RulesetKey;
@@ -34,6 +37,7 @@ export function sheetNumbers(input: {
     speed: speedLine(sheetSpeeds({ member, creature, ruleset })),
     hpMax: rosterHpMax({ member, creature, ruleset }),
     scores,
+    saves: savesShown(member, scores, ruleset, { ...creature, conditions: [] }),
     skills,
     passivePerception: passiveScore(source, "perception", ruleset, { ...creature, conditions: [] }),
   };

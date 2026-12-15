@@ -3,9 +3,9 @@
     <AbilityScoreTable
       :scores="scores"
       :saves="playerSaves"
-      :check-bonus="abilityCheckBonus"
+      :check-extras="abilityExtras"
       @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
+      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBase(key as SaveKey)))"
     />
     <!-- Skills -->
     <p class="detail-section-label">Skills</p>
@@ -99,8 +99,7 @@ import { creatureDefenses } from "@/rules/fight/creatureDefenses";
 import { defenseBlockOf } from "@/rules/fight/targeting";
 import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { RollResult } from "@/lib/dice/dice";
-import { savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
-import { saveRollMode } from "@/rules/combat/savingThrow";
+import { abilityCheckExtras, savesShown, savingThrowEntries } from "@/rules/characterChecks";
 import RunnerPcAttacks from "@/components/encounters/RunnerPcAttacks.vue";
 import RunnerPcConditions from "@/components/encounters/RunnerPcConditions.vue";
 import RunnerPcWildshape from "@/components/encounters/RunnerPcWildshape.vue";
@@ -114,8 +113,6 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus } from "@/rules/skillCheck";
 import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
@@ -165,7 +162,6 @@ const memberId = computed(() => member.id);
 
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
-const { jack } = useJackOfAllTrades(() => member);
 // The character's own definitions by id, not an edition-filtered list.
 const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
@@ -188,18 +184,9 @@ const casterType = computed(() => primaryCasting.value ? primaryCasting.value.ca
 
 // ── Proficiency bonus ─────────────────────────────────────────────────────────
 
-const ABILITY_KEYS = [
-  { key: "str" as const, label: "STR" },
-  { key: "dex" as const, label: "DEX" },
-  { key: "con" as const, label: "CON" },
-  { key: "int" as const, label: "INT" },
-  { key: "wis" as const, label: "WIS" },
-  { key: "cha" as const, label: "CHA" },
-];
-
-function saveBonus(key: SaveKey): number {
-  const base = abilityMod(scores.value[key]);
-  return member.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
+// The sheet's own entry, which a roll is handed: the engine adds the rest once.
+function saveBase(key: SaveKey): number {
+  return savingThrowEntries(member, scores.value)?.[key]?.bonus ?? 0;
 }
 
 // What the rules know of the character besides its conditions, as the runner's rolls get it (`memberD20Extras`): the gear's
@@ -208,15 +195,9 @@ const grants = useMemberGrants(() => member);
 const { wornGearFor, isReady: gearReady } = useWornGear();
 const { burdenOfGranted } = useCarryBurden();
 const extras = computed(() => memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenOfGranted(member, grants.granted.value) }));
-const playerSaves = computed<Record<string, SaveEntry>>(() => {
-  const creature = { conditions: member.conditions, ...extras.value };
-  return Object.fromEntries(
-    ABILITY_KEYS.map((s) => {
-      const entry = { bonus: saveBonus(s.key as SaveKey), proficient: member.saving_throw_proficiencies.includes(s.key as SaveKey) };
-      return [s.key, { ...entry, bonus: savingThrowShown(entry, saveRollMode({ creature, ability: s.key, ruleset: ruleset.value })) }];
-    }),
-  );
-});
+const creature = computed(() => ({ conditions: member.conditions, ...extras.value }));
+const playerSaves = computed(() => savesShown(member, scores.value, ruleset.value, creature.value));
+const abilityExtras = computed(() => abilityCheckExtras(ruleset.value, creature.value));
 
 // What the character resists and is immune to, as a damage roll asks it (`creatureDefenses`): its features, gear and conditions, and the
 // Wild Shape form's own while shaped. The same creature the saves above are judged by.
@@ -242,12 +223,6 @@ const skillSource = computed(() => ({
 function skillBonus(key: keyof SkillProficiencies): number {
   return memberSkills.bonus(key, skillSource.value);
 }
-
-// Jack of All Trades on a plain check, shown on the ability table's buttons.
-const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", scores.value);
-  return amount === 0 ? null : { amount, source: "Jack of All Trades" };
-});
 
 // The roll waits for the character's grants (Jack of All Trades among them) in `useRunnerRolls`, and the engine adds them there:
 // the ask carries the sheet's own number, so Jack of All Trades is counted once.

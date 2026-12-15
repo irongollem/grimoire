@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   checkAnswer,
   jackOfAllTrades,
-  jackOfAllTradesBonus,
+  type JackOfAllTrades,
   skillCheckAnswer,
   passiveScore,
   skillCheckBonus,
@@ -11,6 +11,7 @@ import {
   type SkillCheckSource,
 } from "@/rules/skillCheck";
 import { ANY_CHECK, NO_JACK, SKILL_CHECK } from "@/test/jackOfAllTrades";
+import type { SkillKey } from "@/types/party.types";
 import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
 
 const TENS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
@@ -27,6 +28,11 @@ function source(over: Partial<SkillCheckSource> = {}): SkillCheckSource {
     skill_proficiencies: {},
     ...over,
   };
+}
+
+/** What the engine adds to an unproficient check at all tens with a +4 proficiency bonus: a plain one, or the skill named. */
+function gain(jack: JackOfAllTrades, skill?: SkillKey): number {
+  return checkAnswer({ source: source({ ...TENS, proficiency_bonus: 4, skill_proficiencies: {} }), jack, ability: "str", skill }).bonus;
 }
 
 describe("skillCheckBonus", () => {
@@ -128,14 +134,14 @@ describe("Jack of All Trades on a check", () => {
   // Bug: ignoring `skill_only` in matching gave a 2024 Bard half proficiency on a plain Strength check (and initiative).
   it("a 2024 Bard gets nothing on a plain ability check and the half on an unproficient skill; a 2014 Bard gets both", () => {
     // PHB 2014: "any ability check"; SRD 5.2: only a check that uses a skill.
-    expect(jackOfAllTradesBonus(SKILL_CHECK, 4, "ability", TENS)).toBe(0);
-    expect(jackOfAllTradesBonus(SKILL_CHECK, 4, "athletics", TENS)).toBe(2);
-    expect(jackOfAllTradesBonus(ANY_CHECK, 4, "ability", TENS)).toBe(2);
-    expect(jackOfAllTradesBonus(ANY_CHECK, 4, "athletics", TENS)).toBe(2);
+    expect(gain(SKILL_CHECK)).toBe(0);
+    expect(gain(SKILL_CHECK, "athletics")).toBe(2);
+    expect(gain(ANY_CHECK)).toBe(2);
+    expect(gain(ANY_CHECK, "athletics")).toBe(2);
   });
 
   it("adds nothing for a character without the feature", () => {
-    expect(jackOfAllTradesBonus(NO_JACK, 4, "athletics", TENS)).toBe(0);
+    expect(gain(NO_JACK, "athletics")).toBe(0);
   });
 });
 
@@ -229,8 +235,9 @@ describe("an ability amount on a check bonus reads the real score", () => {
     expect(skillCheckBonus(source(), "stealth", stalker.ruleset, stalker)).toBe(3 + 2);
     expect(skillCheckBonus(source(), "stealth", "2014", { features: stalker.features, abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 } })).toBe(0 + 4);
   });
-  it("jackOfAllTradesBonus takes the scores for an effect that scales with them", () => {
-    expect(jackOfAllTradesBonus(stalker, 3, "ability", { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 })).toBe(4);
-    expect(jackOfAllTradesBonus(stalker, 3, "ability", { str: 10, dex: 10, con: 10, int: 10, wis: 8, cha: 10 })).toBe(-1);
+  it("checkAnswer judges an effect that scales by the scores it is given", () => {
+    const plain = (wis: number) => checkAnswer({ source: source({ proficiency_bonus: 3 }), jack: stalker, ability: "str", overrideScores: { str: 10, dex: 10, con: 10, int: 10, wis, cha: 10 } }).bonus;
+    expect(plain(18)).toBe(4);
+    expect(plain(8)).toBe(-1);
   });
 });
