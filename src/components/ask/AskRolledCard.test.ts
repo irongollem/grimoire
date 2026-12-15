@@ -82,6 +82,16 @@ for (const width of ["desktop", "phone"] as const) {
       expect(w.get('[data-testid="ask-rolled-empty"]').text()).toBe("Name is empty. Type something or roll it again.");
     });
 
+    // Bug caught: an empty species row (a campaign with no peoples) reading "Empty" with a die and a pin that can do nothing.
+    it("reads Not set, with no die and no pin, on a row nothing can fill", () => {
+      const w = card(base({ parts: [row("name", "Mirela Voss"), row("species", "", { rollable: false, source: null })] }));
+      const species = w.get('[data-testid="ask-rolled-row-species"]');
+      expect(species.get('[data-testid="ask-rolled-value"]').text()).toBe("Not set");
+      expect(species.find('[data-testid="ask-rolled-die"]').exists()).toBe(false);
+      expect(species.find('[data-testid="ask-rolled-pin"]').exists()).toBe(false);
+      expect(w.get('[data-testid="ask-rolled-create"]').attributes("disabled")).toBeUndefined();
+    });
+
     // Bug caught: an empty species row (a campaign with none) blocking Create for every NPC.
     it("keeps Create live when another row is empty", () => {
       const w = card(base({ parts: [row("name", "Mirela Voss"), row("quirk", "  ")] }));

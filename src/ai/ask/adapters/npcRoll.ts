@@ -78,7 +78,7 @@ export function rollNpc(env: NpcRollEnv, said: NpcGiven, seed: number): NpcRolle
   function speciesPart(partSeedValue: number): RolledPart {
     if (race !== "") return given("species", "Species", race);
     const rolled = npcSpecies("", env.peoples, createRng(partSeedValue)).race;
-    return { key: "species", label: "Species", value: rolled, source: rolled === "" ? null : "This campaign's peoples", rollable: true };
+    return { key: "species", label: "Species", value: rolled, source: rolled === "" ? null : "This campaign's peoples", rollable: rolled !== "" };
   }
 
   /** The name part, from the culture the species and place lead to. Null when the culture has too few parts to build one. */

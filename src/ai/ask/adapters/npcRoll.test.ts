@@ -102,7 +102,8 @@ describe("rollNpc", () => {
     expect(parts.map((p) => p.key)).toEqual(["name", "species", "occupation", "quirk", "voice", "want", "hook"]);
     expect(parts.find((p) => p.key === "quirk")?.source).toBe("Grimoire Tables · quirks");
     expect(parts.find((p) => p.key === "name")?.source).toMatch(/^Grimoire Names · /);
-    expect(parts.every((p) => p.rollable)).toBe(true);
+    // Every row but the species (this campaign has no peoples to roll one from) has a die.
+    expect(parts.filter((p) => p.key !== "species").every((p) => p.rollable)).toBe(true);
   });
 
   // Bug caught: a species, role or name the DM put on the card being rolled over, or offered a die.
@@ -150,6 +151,12 @@ describe("rollNpc", () => {
     const peoples = [{ id: "p1", kind: "species", recordId: "r1", fromLibrary: false, ownName: null, recordName: "Gnome", body: null, percent: 100, name: "Gnome", readable: true }];
     const species = rolled(env({ peoples: peoples as unknown as NpcRollEnv["peoples"] })).parts.find((p) => p.key === "species");
     expect(species).toMatchObject({ value: "Gnome", rollable: true });
+  });
+
+  // Bug caught: a campaign with no peoples getting a die on a Species row that can only roll nothing.
+  it("gives a campaign with no peoples a Species row with no die", () => {
+    const species = rolled(env()).parts.find((p) => p.key === "species");
+    expect(species).toMatchObject({ value: "", rollable: false, source: null });
   });
 });
 

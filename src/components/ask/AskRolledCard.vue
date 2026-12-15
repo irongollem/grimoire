@@ -65,7 +65,7 @@
               :disabled="busy"
               data-testid="ask-rolled-value"
               @click="edit(part.key)"
-            >{{ part.value.trim() === "" ? "Empty" : part.value }}</button>
+            >{{ part.value.trim() === "" ? (part.rollable ? "Empty" : "Not set") : part.value }}</button>
             <p v-if="part.source" class="text-caption text-muted-foreground" data-testid="ask-rolled-source">{{ part.source }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-1">
@@ -81,6 +81,7 @@
               @click="emit('press', { type: 'reroll', key: part.key })"
             />
             <AppButton
+              v-if="part.rollable || part.value.trim() !== ''"
               variant="outline"
               size="icon-sm"
               :icon="IconPin"
