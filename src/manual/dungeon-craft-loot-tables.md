@@ -2,7 +2,7 @@
 title: "Vault: Loot Tables"
 section: Item Vault
 section_order: 7
-order: 1
+order: 4
 summary: Build drop tables for items and currency, generate a hoard with AI, roll for loot, and drop it directly to chat.
 keywords: loot table, loot tables, hoard, treasure, loot, drop, chest, currency, item, rarity, random, roll, chat, claim, AI, generate, hoard, monster
 ---
