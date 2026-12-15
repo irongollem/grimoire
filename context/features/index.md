@@ -178,7 +178,7 @@ a heading never appears over an empty grid.
 
 - **NPC Tracker** — card grid list with 5-filter system; full detail sheet (identity, lore, inventory, combat tabs); stat block with template/bestiary import; Scriptorium export; promote-to-monster
 - **World web** — every tie in the campaign as a graph at `/web` (and `/play/web` for players); focus rings, group by faction/place/deity, Connect… to tie two nodes; see npcs.md
-- **NPC Generator** — quick-create (faction + associate auto-wired); AI generation with optional alter-ego portrait (2× credits); setting population bulk-import
+- **NPC Generator** — free Roll from tables (faction + associate auto-wired); AI generation with optional alter-ego portrait (2× credits); setting population bulk-import
 - **Party Tracker** — initiative tracker; HP tracking (temp HP absorbs first); conditions, exhaustion, named curses; death saves; companions; inline party inventory with Vault combobox
 - **Character Sheet** — full D&D 5e stats; Wild Shape (CR filtering, stat block override, Circle of Moon); health visibility modes (strategic numeric vs. immersive prose); level-up wizard; 2024 background ASI (+2/+1 or +1/+1/+1) + Origin feat
 - **Character Codex** — Species (traits as feature rows carrying their rules (a trait that unlocks the disguise makes its bearer a shapeshifter), Open5e import); Backgrounds; custom Classes (full 20×9 spell slot grid); Archetypes (Open5e import); Abilities/Features

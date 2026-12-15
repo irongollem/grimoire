@@ -114,7 +114,7 @@ Give an NPC a **Disguise Name** and/or an Alter Ego portrait and it gains a para
 
 ## Creating an NPC
 
-Click **New NPC** for a blank record, or use the [NPC Generator](#npc-generator) for quick-create or AI generation.
+Click **New NPC** for a blank record, or use the [NPC Generator](#npc-generator) to roll one from tables or, at **Everything**, generate one with AI.
 
 ## Links to quests, encounters, and locations
 
@@ -130,7 +130,7 @@ Players never see an NPC by default. Once you share one (see [NPC Visibility Con
 
 ## Tips
 
-> The generator, quick create, and Populate Setting all create NPCs the same way you'd expect: nothing about a generated NPC is locked or different from a hand-built one.
+> The generator (Roll and AI generation) and Populate Setting all create NPCs the same way you'd expect: nothing about a generated NPC is locked or different from a hand-built one.
 
 - Deleting an NPC removes its portrait images from storage along with the record. This can't be undone.
 - An NPC's faction memberships, connections, and inventory travel with it when you move or copy it to another campaign (a general "make available everywhere" copy isn't offered for NPCs, because inventory rows require a campaign).
