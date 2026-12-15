@@ -53,6 +53,7 @@
         :selecting="selecting && !isLibraryTable(t)"
         @toggle="toggle(t.id)"
       >
+        <div class="relative h-full">
         <AppButton
           variant="subtle"
           size="body"
@@ -69,8 +70,20 @@
             </div>
           </div>
           <p v-if="t.description" class="text-caption text-muted-foreground italic line-clamp-2">{{ t.description }}</p>
-          <p class="text-caption-sm text-muted-foreground mt-2">{{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}</p>
+          <p class="text-caption-sm text-muted-foreground mt-2 pr-16">{{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}</p>
         </AppButton>
+        <!-- A sibling of the card button, never inside it: rolling is not opening (#1449). -->
+        <AppButton
+          v-if="!selecting || isLibraryTable(t)"
+          variant="subtle"
+          size="sm"
+          :icon="IconDiceRoll"
+          label="Roll"
+          :aria-label="`Roll ${t.name}`"
+          class="absolute bottom-2 right-2"
+          @click="ask.openTable(t.id)"
+        />
+        </div>
       </BulkSelectableCard>
     </template>
     <!--
@@ -83,12 +96,13 @@
         :selecting="selecting && !isLibraryTable(t)"
         @toggle="toggle(t.id)"
       >
+        <div class="relative">
         <AppButton
           variant="subtle"
           size="body"
           surface="card"
           block
-          class="justify-start gap-3 rounded-lg p-4 text-left"
+          class="justify-start gap-3 pr-24 rounded-lg p-4 text-left"
           @click="selectedRollTableId = t.id"
         >
           <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted">
@@ -101,6 +115,17 @@
             </span>
           </span>
         </AppButton>
+        <AppButton
+          v-if="!selecting || isLibraryTable(t)"
+          variant="subtle"
+          size="sm"
+          :icon="IconDiceRoll"
+          label="Roll"
+          :aria-label="`Roll ${t.name}`"
+          class="absolute right-3 top-1/2 -translate-y-1/2"
+          @click="ask.openTable(t.id)"
+        />
+        </div>
       </BulkSelectableCard>
     </template>
   </DungeonCraftEntityGrid>
@@ -114,7 +139,8 @@ import { ref, computed } from "vue";
 import { useLibraryRollTables, useRollTables } from "@/composables/dungeon-features/useRollTables";
 import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
 import { ROLL_TABLE_DICE } from "@/types/rollTable.types";
-import { IconDice } from "@/lib/icons";
+import { IconDice, IconDiceRoll } from "@/lib/icons";
+import { useAskUiStore } from "@/stores/ui/ask";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -123,6 +149,7 @@ import DungeonCraftEntityGrid from "./DungeonCraftEntityGrid.vue";
 import LibraryRollTableSheet from "./LibraryRollTableSheet.vue";
 import RollTableDetailView from "@/views/dungeon-features/RollTableDetailView.vue";
 
+const ask = useAskUiStore();
 const selectedRollTableId = ref<string | null>(null);
 const inlineNewRollTable  = ref(false);
 

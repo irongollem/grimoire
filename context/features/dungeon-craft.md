@@ -317,15 +317,20 @@ The shared campaign realtime registry listens for `puzzle_rooms` changes. Becaus
 
 ## Roll Tables
 
-*Epic #1449 (15 Dec 2026) redesigns tables as generators: weights, a table inside an entry, roll twice, a trace, and a card in the Familiar for every table. Not built yet; the decisions are in [ask-grimoire.md](ask-grimoire.md#design-record-grimoire-works-without-ai).*
+*Epic #1449 (15 Dec 2026) redesigned tables as generators; the decisions are in [ask-grimoire.md](ask-grimoire.md#design-record-grimoire-works-without-ai). Until then a table was one die with ranges and nothing else.*
 
 ### What they are
 
-Roll tables are random-result tables built around a single die. They are used for wandering monster tables, random event tables, and similar "what happens next?" mechanics. Each entry covers an inclusive numeric range; rolling the die lands on one entry.
+Roll tables are random-result tables: wandering monsters, random events, names, and similar "what happens next?" mechanics. A table is rolled in one of two ways, chosen per table:
+
+- **Die ranges**: a die (`roll_tables.dice`), each entry covering an inclusive range of it.
+- **Weights**: no die (`dice` is null), each entry holding a `weight` (its share). The most a table adds up to is 9999.
 
 ### How DMs use them
 
-Roll Tables are fully **inline** inside the Dungeon Craft hub — there is no separate route. Clicking a table card in the list opens an inline editor/viewer in the same tab. The "New Roll Table" button shows the editor in-place. A "← All Tables" button closes the detail back to the list.
+Roll Tables are fully **inline** inside the Dungeon Craft hub, with no separate route. Clicking a table card in the list opens an inline editor/viewer in the same tab. The "New Roll Table" button shows the editor in-place. A "← All Tables" button closes the detail back to the list. Each card and row also has **Roll**, which opens the table's card in the Familiar without opening the editor (not offered on a row that a click is currently selecting).
+
+The editor's **Rolled as** control (*Die ranges* / *Weights*) switches a table over and keeps every entry: a range's width becomes its weight, and weights become ranges on the smallest die that holds them (d100 at most, shared out in proportion). The die picker is shown only for ranges. A new table starts as ranges on a d8.
 
 ### Die types
 
@@ -335,21 +340,34 @@ Roll Tables are fully **inline** inside the Dungeon Craft hub — there is no se
 
 Each entry has:
 
-- **Range** — min and max (inclusive) within 1–die_max
-- **Label** — required display text shown when the result is rolled
-- **Linked encounter** — optional FK into Encounters; displayed as "Open encounter →" in results
-- **Notes** — optional free-text DM note shown alongside the rolled entry
+- **Range** (min and max, inclusive, within 1–die_max) on a die table, or **Weight** (a whole number of 1 or more) on a weighted one
+- **Label**: required display text shown when the result is rolled. It may name other tables (below)
+- **Roll twice more and keep both** (`roll_twice`, absent when off): this result throws the same table twice more, leaving such entries out, and joins the two
+- **Thing and blurb**: see "Table questions" below
+- **Linked encounter**: optional FK into Encounters; displayed as "Open encounter →" in results
+- **Notes**: optional free-text DM note shown alongside the rolled entry
 
-The editor validates ranges in real time — overlapping ranges and out-of-bounds values block saving. Sparse coverage (e.g. only rolls 1–3 on a 1d6) is intentional and allowed ("no encounter" on high rolls).
+The editor validates in real time: overlapping ranges, out-of-bounds values and bad weights block saving and rolling. Sparse coverage (e.g. only rolls 1–3 on a 1d6) is intentional and allowed ("no encounter" on high rolls).
 
-### Live roll panel
+### A table inside an entry
 
-A sticky panel on the right side of the detail shows:
+A label holds the token `{{table:<id>}}`, an own table's uuid or a library table's id; rolling the entry rolls that table in place. In the editor, `@` in the label offers the campaign's and the switched-on books' tables, and each token is drawn as an `@Name` chip (`TableTextField`, DOM helpers in `src/lib/rollTables/tableField.ts`); a table that is gone reads "@missing table". The read-only view and the library sheet (`RollTableEntryList`) show the same chips.
 
-- A **Roll** button that simulates the die and matches to an entry
+The engine follows tokens at most 5 tables below the one rolled, and refuses a table that is already being rolled, so neither a table naming itself nor a cycle through others can loop. The editor also refuses to save an entry that names its own table, and says so under the row.
+
+### Rolling
+
+The rules are in `src/lib/rollTables/` (`engine.ts`, `weights.ts`, `refs.ts`), pure and shared with the edge functions. A roll is seeded, so a seed reads the same everywhere, and it returns a **trace**: the outer roll with each nested roll under it (`RollTrace`).
+
+A panel on the right side of the detail shows:
+
+- A **Roll** button ("Roll 1d8", or "Roll" for a weighted table) and, once the table is saved, **Roll in the Familiar**
 - The raw rolled value in large text
-- The matched entry's label, any linked encounter link, and per-entry notes
+- The result, any linked encounter link, per-entry notes, and the trace
 - "No entry covers this result" if the roll falls in a gap
+- A footer: the entry count with the die range, or "Total weight N · M entries · no die"
+
+A library table rolls where it is, without being copied: its sheet has **Roll in the Familiar**, and the list's **Roll** works on it too.
 
 ### Campaign scoping
 
@@ -381,6 +399,8 @@ A roll table is a list of options, so it has a second use: the DM sends it to th
 - **Each picks their own** (`pick`): every player chooses for their own character. The DM sets whether a pick is exclusive ("only one of each at this table"), and whether it is a **gift** ("what they pick is theirs", below).
 - **The table votes** (`vote`): the DM watches the tally and closes it when they choose; the result is the DM's call (`outcome_option_id`, or none), never an engine's.
 - **Each rolls** (`roll`): a player rolls the table from their own screen. The server rolls.
+
+**A question is one roll on a plain list** (#1449, `questionEntries` in `src/lib/tableQuestions/options.ts`). A weighted table, or one with "roll twice" entries, is sent through `questionShape`: cumulative shares as ranges, the die being the total, and "roll twice" entries not among the options. Tables named inside entries are rolled once, as the question is sent, so players read plain words.
 
 **A vote is hidden while it is open** (decision 2), so nobody copies the first answer; the DM may switch one to open, also while it runs. **Session scheduling stays its own thing** (decision 3): a planned session (`campaign_sessions` with a `scheduled_on`, since #1437 `session_proposals` is gone) collects availability, which is a vote too, but it is not folded in.
 

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks, useVirtualGridViewport } from "@/components/common/list/virtualGridTestViewport";
 import { sourceLabel } from "@/lib/library/sourceLabel";
 import DungeonCraftRollTablesTab from "./DungeonCraftRollTablesTab.vue";
+import { useListLayout } from "@/composables/useListLayout";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
 
 function table(overrides: Partial<RollTable> = {}): RollTable {
@@ -27,7 +28,10 @@ const mocks = vi.hoisted(() => ({
   tables: [] as ReturnType<typeof table>[],
   library: [] as LibraryRollTable[] | undefined,
   libraryLoading: false,
+  openTable: vi.fn(),
 }));
+
+vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable: mocks.openTable }) }));
 
 // The empty-state copy asks whether the library has books on offer (#1060).
 vi.mock("@/composables/library/useSourceTitles", () => ({
@@ -155,6 +159,34 @@ describe("DungeonCraftRollTablesTab — library tables (#1060)", () => {
     const wrapper = mountTab();
     await flushMicrotasks();
     expect(wrapper.text()).not.toContain("Grimoire Dungeon Craft");
+  });
+});
+
+describe("DungeonCraftRollTablesTab — rolling from the list (#1449)", () => {
+  beforeEach(() => {
+    mocks.tables = [table()];
+    mocks.library = [];
+    mocks.openTable.mockClear();
+    localStorage.clear();
+  });
+  const roll = (wrapper: ReturnType<typeof mountTab>) => wrapper.find('button[aria-label="Roll Forest Encounters"]');
+
+  it.each(["grid", "rows"] as const)("rolls the table in the Familiar without opening the editor (%s)", async (layout) => {
+    useListLayout("roll-tables", "grid").value = layout;
+    const wrapper = mountTab();
+    await flushMicrotasks();
+    expect(roll(wrapper).element.parentElement?.closest("button")).toBeNull();
+    await roll(wrapper).trigger("click");
+    expect(mocks.openTable).toHaveBeenCalledWith(mocks.tables[0].id);
+    expect(wrapper.find('[data-testid="detail-view"]').exists()).toBe(false);
+  });
+
+  it.each(["grid", "rows"] as const)("puts no Roll on a table that a click is selecting (%s)", async (layout) => {
+    useListLayout("roll-tables", "grid").value = layout;
+    const wrapper = mountTab();
+    await flushMicrotasks();
+    await findExact(wrapper, "Select")!.trigger("click");
+    expect(roll(wrapper).exists()).toBe(false);
   });
 });
 

@@ -2,7 +2,11 @@
   <div>
     <div class="flex items-center justify-between gap-2 mb-4">
       <h2 class="text-heading font-bold text-foreground">{{ table?.name ?? "Roll Table" }}</h2>
-      <AppButton variant="subtle" size="sm" label="Back" @click="emit('done')" />
+      <div class="flex shrink-0 items-center gap-2">
+        <!-- A library table rolls where it is (#1449); copying is for editing. -->
+        <AppButton v-if="table" variant="outline" size="sm" label="Roll in the Familiar" @click="ask.openTable(table.id)" />
+        <AppButton variant="subtle" size="sm" label="Back" @click="emit('done')" />
+      </div>
     </div>
 
     <div v-if="isLoading" class="flex justify-center py-16"><LoadingSpinner /></div>
@@ -27,21 +31,7 @@
           <h3 class="text-heading-sm font-bold text-foreground">Entries ({{ table.entries.length }})</h3>
           <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
         </div>
-        <div class="flex flex-col gap-1.5">
-          <div
-            v-for="entry in table.entries"
-            :key="entry.min"
-            class="flex items-start gap-3 rounded-md border border-border bg-card px-3 py-2"
-          >
-            <span class="shrink-0 text-label-lg font-bold text-primary/80 bg-primary/10 rounded px-2 py-0.5 min-w-12 text-center">
-              {{ entry.min === entry.max ? entry.min : `${entry.min}–${entry.max}` }}
-            </span>
-            <div class="flex-1 min-w-0 flex flex-col gap-1">
-              <span class="text-body text-foreground">{{ entry.label }}</span>
-              <p v-if="entry.notes" class="text-caption text-muted-foreground italic">{{ entry.notes }}</p>
-            </div>
-          </div>
-        </div>
+        <RollTableEntryList :entries="table.entries" :weighted="table.dice === null" :name-of="nameOf" />
       </div>
 
       <div v-if="table.tags.length" class="flex flex-wrap gap-1">
@@ -73,6 +63,10 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import LibraryReadOnlyBanner from "@/components/common/entity/LibraryReadOnlyBanner.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
+import RollTableEntryList from "@/components/dungeon-features/RollTableEntryList.vue";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { useAskUiStore } from "@/stores/ui/ask";
 
 const { tableId } = defineProps<{ tableId: string }>();
 const emit = defineEmits<{ done: []; used: [id: string] }>();
@@ -81,6 +75,10 @@ const toast = useToast();
 const { activeCampaignId } = storeToRefs(useCampaignStore());
 const { data: table, isLoading } = useLibraryRollTable(() => tableId);
 const { mutateAsync: useIt, isPending: using } = useCopyLibraryRollTableToCampaign();
+
+const ask = useAskUiStore();
+const resolver = useTableResolver(() => referencesTables(table.value?.entries ?? []));
+const nameOf = (id: string) => resolver.nameOf(id) ?? (resolver.isLoading.value ? "…" : null);
 
 async function useInCampaign() {
   if (!table.value) return;

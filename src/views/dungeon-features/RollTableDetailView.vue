@@ -47,13 +47,13 @@
             variant="ghost"
             size="inline"
             label="Cancel"
-            @click="editMode = false"
+            @click="onCancel"
           />
           <AppButton
             variant="primary"
             size="md"
-            :disabled="saving || !form.name.trim() || rangeError !== null"
-            :tooltip="rangeError ?? undefined"
+            :disabled="saving || !form.name.trim() || saveBlock !== null"
+            :tooltip="saveBlock ?? undefined"
             :label="saving ? 'Saving…' : 'Save'"
             @click="onSave"
           />
@@ -63,8 +63,8 @@
           <AppButton
             variant="primary"
             size="md"
-            :disabled="saving || !form.name.trim() || rangeError !== null"
-            :tooltip="rangeError ?? undefined"
+            :disabled="saving || !form.name.trim() || saveBlock !== null"
+            :tooltip="saveBlock ?? undefined"
             :label="saving ? 'Saving…' : 'Create'"
             @click="onSave"
           />
@@ -92,45 +92,12 @@
               <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
             </div>
 
-            <div v-if="!table.entries.length" class="rounded-md border border-dashed border-border px-4 py-8 text-center text-body text-muted-foreground italic">
-              No entries yet.
-            </div>
-
-            <div v-else class="flex flex-col gap-1.5">
-              <div
-                v-for="entry in table.entries"
-                :key="entry.id"
-                class="flex items-start gap-3 rounded-md border border-border bg-card px-3 py-2"
-              >
-                <!-- Range badge -->
-                <span class="shrink-0 text-label-lg font-bold text-primary/80 bg-primary/10 rounded px-2 py-0.5 min-w-12 text-center">
-                  {{ entry.min === entry.max ? entry.min : `${entry.min}–${entry.max}` }}
-                </span>
-                <!-- FocalImage fills its parent, so the parent sets the size. -->
-                <div v-if="pictureFor(entry)?.image_url" class="size-10 shrink-0 overflow-hidden rounded-md">
-                  <FocalImage
-                    :src="pictureFor(entry)?.image_url"
-                    :alt="pictureFor(entry)?.name"
-                    format="square"
-                    :focal-point="pictureFor(entry)?.focal"
-                    record
-                  />
-                </div>
-                <div class="flex-1 min-w-0 flex flex-col gap-1">
-                  <span class="text-body text-foreground">{{ entry.label || '—' }}</span>
-                  <p v-if="entry.blurb" class="text-caption text-muted-foreground">{{ entry.blurb }}</p>
-                  <AppButton
-                    v-if="entry.encounter_id"
-                    variant="link"
-                    size="inline"
-                    label="Open encounter →"
-                    class="self-start"
-                    :to="`/encounters/${entry.encounter_id}`"
-                  />
-                  <p v-if="entry.notes" class="text-caption text-muted-foreground italic">{{ entry.notes }}</p>
-                </div>
-              </div>
-            </div>
+            <RollTableEntryList
+              :entries="table.entries"
+              :weighted="table.dice === null"
+              :name-of="nameOf"
+              :pictures="pictures"
+            />
           </div>
 
           <!-- Tags -->
@@ -154,7 +121,7 @@
 
         <!-- ── EDIT MODE ───────────────────────────────────────────────── -->
         <template v-else>
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_8.75rem] gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
             <div class="space-y-1.5">
               <label class="text-eyebrow font-semibold text-muted-foreground">Name</label>
               <AppInput
@@ -165,11 +132,17 @@
                 placeholder="Forest Road: Daytime"
               />
             </div>
-            <div class="space-y-1.5">
-              <label class="text-eyebrow font-semibold text-muted-foreground">Die</label>
-              <AppSelect v-model="form.dice" size="body" block @change="onDieChange">
-                <option v-for="d in ROLL_TABLE_DICE" :key="d" :value="d">{{ d }}</option>
-              </AppSelect>
+            <div class="flex items-start gap-3">
+              <div class="space-y-1.5">
+                <span class="block text-eyebrow font-semibold text-muted-foreground">Rolled as</span>
+                <SegmentedControl v-model="rolledAs" :options="ROLLED_AS" size="md" aria-label="Rolled as" />
+              </div>
+              <div v-if="form.dice !== null" class="w-24 space-y-1.5">
+                <label class="text-eyebrow font-semibold text-muted-foreground">Die</label>
+                <AppSelect v-model="form.dice" size="body" block @change="onDieChange">
+                  <option v-for="d in ROLL_TABLE_DICE" :key="d" :value="d">{{ d }}</option>
+                </AppSelect>
+              </div>
             </div>
           </div>
 
@@ -199,7 +172,7 @@
             <p v-if="rangeError" class="text-caption text-destructive italic">{{ rangeError }}</p>
 
             <div v-if="!form.entries.length" class="rounded-md border border-dashed border-border px-4 py-8 text-center text-body text-muted-foreground italic">
-              No entries yet. Add some rows then assign roll ranges.
+              No entries yet. Add some rows then {{ form.dice === null ? "give each a weight" : "assign roll ranges" }}.
             </div>
 
             <div v-else class="flex flex-col gap-2">
@@ -208,6 +181,8 @@
                 :key="entry.id"
                 v-model="form.entries[idx]"
                 :die-max="dieMax"
+                :weighted="form.dice === null"
+                :tables="tableContext"
                 :encounter-options="encounterOptions"
                 :picture="pictureFor(entry)"
                 @remove="removeEntry(idx)"
@@ -229,7 +204,7 @@
       <!-- ── Right: roll panel ────────────────────────────────────────────── -->
       <div class="self-start">
         <div class="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
-          <h3 class="text-heading-sm font-bold text-foreground">Roll {{ form.dice ?? "weighted" }}</h3>
+          <h3 class="text-heading-sm font-bold text-foreground">{{ form.dice === null ? "Roll" : `Roll ${form.dice}` }}</h3>
           <AppButton
             variant="primary"
             size="md"
@@ -239,12 +214,22 @@
             label="Roll"
             @click="onRoll"
           />
+          <!-- #1449: every saved table has a card in the Familiar. -->
+          <AppButton
+            v-if="!isNew"
+            variant="outline"
+            size="md"
+            block
+            label="Roll in the Familiar"
+            @click="ask.openTable(id)"
+          />
 
           <!-- Shared with the dashboard's roll-table widget (#764). -->
           <RollTableResult v-if="lastRoll" :result="lastRoll" />
 
           <p class="text-caption-sm text-muted-foreground italic">
-            {{ rollableEntries.length }} entries · die range 1–{{ dieMax }}
+            <template v-if="form.dice === null">Total weight {{ totalWeight(rollableEntries) }} · {{ rollableEntries.length }} {{ rollableEntries.length === 1 ? "entry" : "entries" }} · no die</template>
+            <template v-else>{{ rollableEntries.length }} entries · die range 1–{{ dieMax }}</template>
           </p>
         </div>
       </div>
@@ -289,15 +274,20 @@ import {
   type RollTableForm,
 } from "@/types/rollTable.types";
 import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
-import { referencesTables } from "@/lib/rollTables/refs";
+import { useSourceTitles } from "@/composables/library/useSourceTitles";
+import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
+import { plainLabel, referencesTables, tableRefsOf } from "@/lib/rollTables/refs";
+import type { TableRefContext } from "@/lib/rollTables/tableField";
 import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
-import { sidesOf } from "@/lib/rollTables/engine";
-import { validateWeights } from "@/lib/rollTables/weights";
+import { sidesOf, TABLE_SELF_REFUSAL } from "@/lib/rollTables/engine";
+import { rolledAsRanges, rolledAsWeights, totalWeight, validateWeights } from "@/lib/rollTables/weights";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
-import FocalImage from "@/components/common/media/FocalImage.vue";
+import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
+import RollTableEntryList from "@/components/dungeon-features/RollTableEntryList.vue";
 import RollTableEntryRow from "@/components/dungeon-features/RollTableEntryRow.vue";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
 import { entryRefKey } from "@/lib/tableQuestions/options";
@@ -320,6 +310,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ done: [] }>();
 
+const ask     = useAskUiStore();
 const route   = useRoute();
 const router  = useRouter();
 const { confirm } = useConfirm();
@@ -359,8 +350,9 @@ const form = ref<RollTableForm>({
   ai_provenance: null,
 });
 
-// Hydrate from server when the row loads (existing table view)
-watch(table, (t) => {
+// Hydrate from server when the row loads (existing table view), and on Cancel
+function hydrate() {
+  const t = table.value;
   if (!t) return;
   form.value = {
     campaign_id: t.campaign_id,
@@ -371,7 +363,12 @@ watch(table, (t) => {
     tags:        [...t.tags],
     ai_provenance: t.ai_provenance ?? null,
   };
-}, { immediate: true });
+}
+watch(table, hydrate, { immediate: true });
+function onCancel() {
+  hydrate();
+  editMode.value = false;
+}
 
 // ── Encounter picker options ───────────────────────────────────────────────
 const { data: encounters } = useEncounters();
@@ -381,15 +378,70 @@ const encounterOptions = computed(() =>
 
 // ── Die / entries ──────────────────────────────────────────────────────────
 // A weighted table's "die" is its total weight.
-const dieMax     = computed(() => sidesOf(form.value));
-const rangeError = computed(() =>
-  form.value.dice === null ? validateWeights(form.value.entries) : validateEntryRanges(form.value.entries, form.value.dice),
-);
+const dieMax = computed(() => sidesOf(form.value));
+
+const ROLLED_AS: { value: "ranges" | "weights"; label: string }[] = [
+  { value: "ranges", label: "Die ranges" },
+  { value: "weights", label: "Weights" },
+];
+/** Switching keeps every entry: a range's width becomes its weight, and back. */
+const rolledAs = computed({
+  get: () => (form.value.dice === null ? "weights" : "ranges"),
+  set: (as: "ranges" | "weights") => {
+    if (as === "weights") {
+      form.value.entries = rolledAsWeights(form.value.entries);
+      form.value.dice = null;
+    } else if (!form.value.entries.length) {
+      form.value.dice = "1d8";
+    } else {
+      const ranged = rolledAsRanges(form.value.entries);
+      form.value.dice = ranged.dice;
+      form.value.entries = ranged.entries.map((e) => {
+        const next = { ...e };
+        delete next.weight;
+        return next;
+      });
+    }
+  },
+});
 
 // Entries used for the roll panel: use saved table data in view mode (more reliable than form).
 const rollableEntries = computed(() =>
   (!isNew.value && !editMode.value && table.value) ? table.value.entries : form.value.entries,
 );
+
+// ── Tables named inside entries (#1449) ────────────────────────────────────
+// Read only once something on screen needs them: a label that names a table, or
+// an open editor whose "@" offers them.
+const resolver = useTableResolver(
+  () => editMode.value || referencesTables(rollableEntries.value),
+);
+const { resolve, isLoading: resolverLoading } = resolver;
+const { labelFor } = useSourceTitles();
+function nameOf(tableId: string): string | null {
+  // The open table goes by the name being typed.
+  if (tableId === id.value) return form.value.name;
+  return resolver.nameOf(tableId) ?? (resolverLoading.value ? "…" : null);
+}
+const tableContext = computed<TableRefContext>(() => {
+  const all = resolver.tables.value;
+  const offered = shadowByName(all.filter((t) => isLibraryId(t.id)), all.filter((t) => !isLibraryId(t.id)));
+  return {
+    options: offered.map((t) => ({ id: t.id, name: t.name, book: "source" in t ? labelFor(t.source) : null })),
+    nameOf,
+    selfId: id.value,
+  };
+});
+
+const rangeError = computed(() => {
+  // Messages quote the label, so tokens are read out as names.
+  const entries = form.value.entries.map((e) => ({ ...e, label: plainLabel(e.label, nameOf) }));
+  return form.value.dice === null ? validateWeights(entries) : validateEntryRanges(entries, form.value.dice);
+});
+const saveBlock = computed(() => {
+  if (rangeError.value) return rangeError.value;
+  return form.value.entries.some((e) => tableRefsOf(e.label).includes(id.value)) ? TABLE_SELF_REFUSAL : null;
+});
 
 // ── Entry pictures ─────────────────────────────────────────────────────────
 // One lookup for whatever the rows on screen name (saved entries in view mode,
@@ -404,6 +456,10 @@ function pictureFor(entry: RollTableEntry) {
 }
 
 function addEntry() {
+  if (form.value.dice === null) {
+    form.value.entries.push({ id: crypto.randomUUID(), min: 1, max: 1, weight: 1, label: "", encounter_id: null, notes: null });
+    return;
+  }
   const lastMax = form.value.entries.reduce((max, e) => Math.max(max, e.max), 0);
   const start   = Math.min(dieMax.value, lastMax + 1);
   const e: RollTableEntry = {
@@ -441,7 +497,6 @@ function onDieChange() {
 }
 
 // ── Roll panel ─────────────────────────────────────────────────────────────
-const { resolve, isLoading: resolverLoading } = useTableResolver(() => referencesTables(rollableEntries.value));
 const lastRoll = ref<RollTableRollResult | null>(null);
 function onRoll() {
   const entries = rollableEntries.value;
@@ -478,7 +533,7 @@ function navigateBack() {
 }
 
 async function onSave() {
-  if (!form.value.name.trim() || rangeError.value) return;
+  if (!form.value.name.trim() || saveBlock.value) return;
   saving.value = true;
   try {
     if (isNew.value) {
