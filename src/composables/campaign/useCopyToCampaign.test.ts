@@ -650,6 +650,17 @@ describe("resolveUnenabledSources — unenabled library sources", () => {
     expect(notice).toBeNull();
   });
 
+  // Bug caught (#1449): a table naming a switched-off book's table copied with no word, then reading "missing table".
+  it("names a book's roll table that an entry rolls on, by its book's title", async () => {
+    mocks.selectResponses.set("library_roll_tables", [{ data: [{ id: "lib_rumours", name: "Rumours", source: "toh" }], error: null }]);
+    mocks.selectResponses.set("content_sources", [{ data: [{ key: "toh", title: "Tome of Heroes" }], error: null }]);
+    mocks.eqResponses.set("campaign_enabled_sources", [{ data: [], error: null }]);
+
+    const notice = await resolveUnenabledSources([], "camp-target", [{ id: "r1", entries: [{ label: "Heard: {{table:lib_rumours}}" }] }]);
+
+    expect(notice).toEqual({ names: ["Rumours"], sources: ["Tome of Heroes"] });
+  });
+
   it("does not consult enabled sources at all when copying to all campaigns", async () => {
     queueSelect("species", [LIBRARY_SPECIES]);
     queueSelect("class_features", [TRAIT_ROW]);

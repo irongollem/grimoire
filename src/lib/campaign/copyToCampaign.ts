@@ -332,9 +332,22 @@ export function traitReferencedIds(traitRows: readonly Record<string, unknown>[]
  * silently broken* — and reporting is the right verb rather than dropping, because the fix is one toggle in the target
  * campaign's settings and silently losing the grant would be the worse outcome.
  */
-export function libraryReferencedIds(traitRows: readonly Record<string, unknown>[]): Record<string, string[]> {
-  const slugs = [...new Set(traitRows.flatMap(traitSpellIds).filter((id) => !isUserRowId(id)))];
-  return slugs.length ? { library_spells: slugs } : {};
+export function libraryReferencedIds(
+  traitRows: readonly Record<string, unknown>[],
+  sourceRows: readonly Record<string, unknown>[] = [],
+): Record<string, string[]> {
+  const spells = [...new Set(traitRows.flatMap(traitSpellIds).filter((id) => !isUserRowId(id)))];
+  // A book's roll table named inside an entry (#1449): the token stays, and reads as missing until the book is on.
+  const tables = sourceRows
+    .flatMap((row) => unknownArray(row.entries))
+    .flatMap((entry) => {
+      const label = entry && typeof entry === "object" ? (entry as Record<string, unknown>).label : null;
+      return isNonEmptyString(label) ? tableRefsOf(label).filter((id) => !isUserRowId(id)) : [];
+    });
+  return {
+    ...(spells.length ? { library_spells: spells } : {}),
+    ...(tables.length ? { library_roll_tables: [...new Set(tables)] } : {}),
+  };
 }
 
 /** The rich-text columns of each copyable table that the secret-id trigger stamps (migration 20261012233859). */
