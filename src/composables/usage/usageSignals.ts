@@ -27,19 +27,14 @@ export function startUsageSignals(router: Router): void {
     else load();
   };
   const allowed = computed(() => usageAllowed());
-  let started = false;
-  let stopLater: (() => void) | undefined;
-  // `immediate` runs the callback before `stop` is assigned, hence the flag.
-  const stop = watch(
-    allowed,
-    (on) => {
-      if (!on || started) return;
-      started = true;
-      start();
-      stopLater?.();
-    },
-    { immediate: true },
-  );
-  stopLater = stop;
-  if (started) stop();
+  if (allowed.value) {
+    start();
+    return;
+  }
+  // Not yet allowed (signed out, or the child link still loading): start once it is.
+  const stop = watch(allowed, (on) => {
+    if (!on) return;
+    stop();
+    start();
+  });
 }

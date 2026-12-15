@@ -3,7 +3,7 @@ import { nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerCampaignsSheet from "./PlayerCampaignsSheet.vue";
 
-const TOKEN = "3f2b6c1e-9a4d-4e8b-b1c2-0d5e7f8a9b10";
+const TOKEN = "00000000-0000-4000-8000-000000000042";
 
 const state = vi.hoisted(() => ({
   memberships: undefined as Array<{ campaign_id: string; role: string; party_member_id: string | null }> | undefined,

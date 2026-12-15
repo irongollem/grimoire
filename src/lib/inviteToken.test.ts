@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseInvite } from "./inviteToken";
 
-const TOKEN = "3f2b6c1e-9a4d-4e8b-b1c2-0d5e7f8a9b10";
+const TOKEN = "00000000-0000-4000-8000-000000000042";
 
 describe("parseInvite", () => {
   it.each([
