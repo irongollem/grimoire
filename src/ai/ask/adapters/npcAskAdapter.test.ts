@@ -514,6 +514,14 @@ describe("useNpcAskAdapter", () => {
       return outcome.draft;
     }
 
+    // Bug caught: a concept typed at Everything, then the slider lowered, saved as the NPC's notes though its box is hidden.
+    it("does not save the concept as notes below Everything", async () => {
+      state.canGenerate = false;
+      const draft = await drafted({ name: "Mira", race: "Dwarf", role: "baker" }, undefined, 3);
+      await draft.create?.(draft.parts);
+      expect(mocks.createNpc.mock.calls[0][0]).toMatchObject({ notes: null });
+    });
+
     // Bug caught: the no-AI route calling the generation workflow, so Roll spent credits and asked a model.
     it("makes the NPC from the rolled parts without the generation workflow, and reports nothing spent", async () => {
       const draft = await drafted({ name: "Mira", race: "Dwarf", attitude: "friendly", role: "baker" }, undefined, 3);

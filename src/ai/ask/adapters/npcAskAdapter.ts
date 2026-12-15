@@ -424,7 +424,8 @@ export function useNpcAskAdapter(): AskAdapter {
         alignment: form.alignment || null,
         age: read.age === null ? null : String(read.age),
         appearance: null,
-        notes: read.concept || null,
+        // The concept box is drawn only at Everything; below it a stale concept is a hidden field and must not reach the record.
+        notes: campaign.canGenerate ? read.concept || null : null,
         status: "alive",
         relationship: form.relationship,
         portrait_url: null,
