@@ -283,7 +283,9 @@ export function useAskRolls(deps: AskRollsDeps) {
     const owner = proposalOf(thread, held.card);
     if (!owner || owner.state !== "previewing") return;
     const handed = held.keep.draft.fleshOut(plain(held.card.parts));
-    owner.proposal = { ...owner.proposal, concept: handed.concept, inputs: { ...owner.proposal.inputs, ...handed.inputs } };
+    // The rolled rows follow what the DM already wrote in the concept box; they never replace it.
+    const written = owner.proposal.concept.trim();
+    owner.proposal = { ...owner.proposal, concept: written === "" ? handed.concept : `${written}\n\n${handed.concept}`, inputs: { ...owner.proposal.inputs, ...handed.inputs } };
     owner.state = "quote";
     held.card.phase = "discarded";
     held.card.handedOff = true;

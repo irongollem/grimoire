@@ -288,6 +288,15 @@ describe("useAskRolls: Flesh this out with AI", () => {
     expect(h.draft.create).not.toHaveBeenCalled();
   });
 
+  // Bug caught: Flesh this out replacing what the DM had written in the concept box with the rolled rows.
+  it("appends the rolled rows to the DM's concept", async () => {
+    const h = harness();
+    await h.start();
+    h.owner().proposal.concept = "A smuggler who fears water";
+    h.rolls.fleshOut(h.id());
+    expect(h.owner().proposal.concept).toBe("A smuggler who fears water\n\nMirela Voss, Net-mender, Counts bells, Human");
+  });
+
   // Bug caught: the hand-off working where no model may be asked (an AI control reachable at No AI).
   it("does nothing short of Everything", async () => {
     const h = harness({ canAsk: false });
