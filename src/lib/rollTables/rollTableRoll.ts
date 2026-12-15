@@ -6,12 +6,15 @@
 import { rollSeed } from "@/lib/dice/roller";
 import { rollTable, type RollableEntry, type TableResolver, type TableRoll } from "@/lib/rollTables/engine";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
+import type { EntryRef } from "@/types/tableQuestion.types";
 
 /** What a rolled entry may carry, an own table's or a library one's. */
 export type RolledEntry = RollableEntry & {
   id?: string;
   encounter_id?: string | null;
   notes?: string | null;
+  /** The creature, item or NPC a campaign entry names (`RollTableEntry.ref`). */
+  ref?: EntryRef | null;
 };
 
 export type RollTableRollResult = TableRoll<RolledEntry>;

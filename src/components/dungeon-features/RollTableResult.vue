@@ -13,6 +13,7 @@
         label="Open encounter →"
         :to="`/encounters/${result.entry.encounter_id}`"
       />
+      <RollEntryRefLink v-if="result.entry.ref" :entry-ref="result.entry.ref" class="self-start" />
       <p v-if="result.entry.notes" class="text-caption text-muted-foreground italic mt-1">
         {{ result.entry.notes }}
       </p>
@@ -40,6 +41,7 @@
  * owns its trigger; this owns the answer.
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
+import RollEntryRefLink from "@/components/dungeon-features/RollEntryRefLink.vue";
 import RollTrace from "@/components/dungeon-features/RollTrace.vue";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 

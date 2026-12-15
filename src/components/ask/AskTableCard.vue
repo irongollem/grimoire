@@ -13,9 +13,9 @@
         </div>
         <RollTrace :root="latest.root" />
         <p v-if="latest.entry.notes" class="text-caption italic text-muted-foreground">{{ latest.entry.notes }}</p>
-        <div v-if="latest.entry.encounter_id || refLink" class="flex flex-wrap gap-x-3 gap-y-1">
+        <div v-if="latest.entry.encounter_id || entryRef" class="flex flex-wrap gap-x-3 gap-y-1 empty:hidden">
           <AppButton v-if="latest.entry.encounter_id" variant="link" size="inline" label="Open encounter →" :to="`/encounters/${latest.entry.encounter_id}`" />
-          <AppButton v-if="refLink" variant="link" size="inline" :label="`Open ${refLink.name} →`" :to="refLink.to" data-testid="ask-table-ref" />
+          <RollEntryRefLink v-if="entryRef" :entry-ref="entryRef" data-testid="ask-table-ref" />
         </div>
       </template>
       <p v-else class="text-caption italic text-muted-foreground" data-testid="ask-table-uncovered">
@@ -46,8 +46,8 @@
 import { computed, defineAsyncComponent, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
+import RollEntryRefLink from "@/components/dungeon-features/RollEntryRefLink.vue";
 import RollTrace from "@/components/dungeon-features/RollTrace.vue";
-import { askRecordRoute } from "@/composables/ask/askRecordRoute";
 import type { AskItem } from "@/composables/ask/askItems";
 import { useFamiliarTables } from "@/composables/ask/useFamiliarTables";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
@@ -55,8 +55,7 @@ import { useLazyMount } from "@/composables/useLazyMount";
 import { useToast } from "@/composables/useToast";
 import { isLibraryId } from "@/lib/dungeon-features/library";
 import { IconDice } from "@/lib/icons";
-import { entryIdOf } from "@/lib/itemRef";
-import { rollOnTable, type RolledEntry, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import { entryRefKey } from "@/lib/tableQuestions/options";
 import type { RollTable } from "@/types/rollTable.types";
 import type { EntryRef } from "@/types/tableQuestion.types";
@@ -84,19 +83,9 @@ const earlier = computed(() =>
     .join(" · "),
 );
 
-/** A campaign entry may also name a creature, item or NPC (`RollTableEntry.ref`). */
-const entryRef = computed((): EntryRef | null => {
-  const entry: (RolledEntry & { ref?: EntryRef | null }) | null = latest.value.entry;
-  return entry?.ref ?? null;
-});
+const entryRef = computed((): EntryRef | null => latest.value.entry?.ref ?? null);
 const pictures = useEntryPictures(() => (entryRef.value ? [entryRef.value] : []), { npcs: true });
 const picture = computed(() => (entryRef.value ? (pictures.value.get(entryRefKey(entryRef.value)) ?? null) : null));
-const refLink = computed(() => {
-  const ref = entryRef.value;
-  if (!ref || !picture.value) return null;
-  const to = askRecordRoute({ type: ref.kind, id: ref.kind === "item" ? entryIdOf(ref.id) : ref.id });
-  return to === null ? null : { name: picture.value.name, to };
-});
 
 function rollAgain() {
   const found = table.value;

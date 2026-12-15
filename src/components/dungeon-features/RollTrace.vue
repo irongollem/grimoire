@@ -15,6 +15,7 @@
         class="self-start"
         :to="`/encounters/${node.entry.encounter_id}`"
       />
+      <RollEntryRefLink v-if="node.entry?.ref" :entry-ref="node.entry.ref" class="self-start" />
       <p v-if="node.entry?.notes" class="text-caption text-muted-foreground italic">{{ node.entry.notes }}</p>
       <RollTrace :root="node" />
     </li>
@@ -24,6 +25,7 @@
 <script setup lang="ts">
 /** The rolls made inside a roll (#1449), each indented under the one that asked for it. */
 import AppButton from "@/components/common/controls/AppButton.vue";
+import RollEntryRefLink from "@/components/dungeon-features/RollEntryRefLink.vue";
 import type { TraceRoll } from "@/lib/rollTables/engine";
 import type { RolledEntry } from "@/lib/rollTables/rollTableRoll";
 

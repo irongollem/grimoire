@@ -90,4 +90,11 @@ describe("AskTableCard", () => {
     expect(link.text()).toBe("Open Mara →");
     expect(link.attributes("href")).toBe("/npcs/n1");
   });
+
+  // Bug caught: what a table inside the table named (or a "roll twice" result) left with no way to it.
+  it("links what a roll inside the roll names", () => {
+    const nested = roll("a", 1);
+    nested.root.children.push({ ...nested.root, entry: { min: 1, max: 6, label: "a", ref: { kind: "npc", id: "n1" } } as never, children: [] });
+    expect(card([nested]).get('li a[href="/npcs/n1"]').text()).toBe("Open Mara →");
+  });
 });
