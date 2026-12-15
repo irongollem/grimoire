@@ -8,6 +8,9 @@ import type { WalkStopRef } from "@/lib/canon/canonWalk";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { AskPreview, AskPreviewShown, AskQuote, AskResultLink, AskRunPart, AskRunResult } from "@/lib/ask/askAdapter";
 
+/** What stands in for anything that would reach a model in a campaign short of Everything (`AiOffNotice` says it too). */
+export const AI_OFF_MESSAGE = "Generative AI is off for this campaign.";
+
 export type ResultPart = AskRunPart & { left?: boolean; retrying?: boolean };
 
 /** Where one row's own press stands: under way, done (with the links it left), or failed (the row may be pressed again). */

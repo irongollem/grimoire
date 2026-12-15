@@ -16,6 +16,8 @@ vi.mock("@/composables/canon/useCampaignSpecies", () => ({
     removeForm: mocks.removeForm,
   }),
 }));
+const campaign = vi.hoisted(() => ({ canGenerate: true }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: openGenerator }) }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({
   useMonsterIndex: () => ({ data: ref([{ id: "own-1", name: "Rime cub", is_shared: false }, { id: "lib_bear", name: "Rime bear", is_shared: true }]) }),
@@ -48,6 +50,15 @@ describe("SpeciesForms", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].get("[data-testid=form-stat-block]").text()).toBe("monster:own-1");
     expect(rows[1].text()).toContain("No stat block");
+  });
+
+  it("offers no Make its stat block where the campaign has AI off", () => {
+    // Bug: a DM at No AI pressing through to the monster generator.
+    campaign.canGenerate = false;
+    const w = mountIt();
+    expect(w.text()).toContain("No stat block");
+    expect(w.find("[data-testid=make-stat-block]").exists()).toBe(false);
+    campaign.canGenerate = true;
   });
 
   // Bug: the button offered on a form that already has a stat block (a second monster for one form), or opening the card

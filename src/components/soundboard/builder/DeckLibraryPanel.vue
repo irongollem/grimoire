@@ -56,14 +56,15 @@
         </ul>
       </section>
     </div>
-    <p v-else-if="filtersActive" class="py-6 text-center text-body italic text-muted-foreground">
+    <!-- A kind on its own is not a miss: an empty one says what to add. -->
+    <p v-else-if="soundboardUi.soundboardSearchQuery !== ''" class="py-6 text-center text-body italic text-muted-foreground">
       Nothing here matches your filters.
     </p>
     <p v-else class="py-6 text-center text-body italic text-muted-foreground">{{ emptyText }}</p>
 
     <div class="flex flex-wrap gap-2">
       <AppButton variant="primary" size="sm" :icon="IconAdd" label="Add sound" @click="openAddSound" />
-      <AppButton variant="outline" size="sm" :icon="IconMusicNote" label="Compose a track" @click="composeTrack" />
+      <AppButton v-if="campaign.canGenerate" variant="outline" size="sm" :icon="IconMusicNote" label="Compose a track" @click="composeTrack" />
       <AppButton
         v-if="soundboardUi.soundboardLibraryKind === 'scene' || soundboardUi.soundboardLibraryKind === 'playlist'"
         variant="tinted"
@@ -95,6 +96,7 @@ import { useSounds } from "@/composables/soundboard/useSounds";
 import { usePlaylists, usePlaylistsTracks, useFetchPlaylistTracks } from "@/composables/soundboard/useSoundboardPlaylists";
 import { useAudibleCheck, useSoundToggle } from "@/composables/soundboard/useSoundPlayback";
 import { useQuota } from "@/composables/billing/useQuota";
+import { useCampaignStore } from "@/stores/campaign";
 import { useSoundboardStore } from "@/stores/soundboard";
 import { useSoundboardUiStore, type LibraryKind } from "@/stores/ui/soundboard";
 import type { SoundboardPlaylist } from "@/types/sound.types";
@@ -136,6 +138,7 @@ const ROW_CAP = 300;
 
 const soundboardUi = useSoundboardUiStore();
 const store = useSoundboardStore();
+const campaign = useCampaignStore();
 const { open: openGenerator } = useOpenGenerator();
 
 const { data: sounds } = useSounds();
@@ -150,8 +153,6 @@ const trackCounts = computed(() => {
   for (const [id, tracks] of byPlaylist.value ?? []) counts.set(id, tracks.length);
   return counts;
 });
-
-const filtersActive = computed(() => soundboardUi.soundboardHasActiveFilters);
 
 const rows = computed(() =>
   libraryRows(sounds.value ?? [], playlists.value ?? [], trackCounts.value, {
@@ -227,7 +228,11 @@ const EMPTY_TEXT: Record<LibraryKind, string> = {
   scene: "No scenes yet. A scene layers ambient sounds into a room.",
   playlist: "No playlists yet. A playlist is a running order of music.",
 };
-const emptyText = computed(() => EMPTY_TEXT[soundboardUi.soundboardLibraryKind]);
+const emptyText = computed(() => {
+  const kind = soundboardUi.soundboardLibraryKind;
+  // Composing is generative AI, so the line only offers it where the button is.
+  return kind === "music" && !campaign.canGenerate ? "No tracks yet. Add one." : EMPTY_TEXT[kind];
+});
 
 function isOnPage(row: LibraryRow): boolean {
   return row.placement.kind === "sound" ? usedSoundIds.has(row.placement.id) : usedPlaylistIds.has(row.placement.id);

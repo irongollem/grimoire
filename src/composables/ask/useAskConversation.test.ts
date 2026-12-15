@@ -1219,6 +1219,23 @@ describe("useAskConversation and the AI-use notice without words (#1449)", () =>
   });
 });
 
+describe("useAskConversation: the door to a generator's card (#1449)", () => {
+  // Bug: a page button nobody gated puts an AI card in front of a DM whose campaign has AI off.
+  it.each(["spell", "npc"])("refuses the AI-only %s card short of Everything, and says why", async (generatorId) => {
+    const { convo } = setup({ words: () => false });
+    convo.openGenerator({ generatorId });
+    await flushPromises();
+    expect(convo.items.value).toMatchObject([{ kind: "error", message: "Generative AI is off for this campaign." }]);
+  });
+
+  it("still opens a card that has a route asking no model", async () => {
+    const { convo } = setup({ words: () => false, quick: async () => okResult });
+    convo.openGenerator({ generatorId: "npc" });
+    await flushPromises();
+    expect(convo.items.value).toMatchObject([{ kind: "proposal", origin: "button" }]);
+  });
+});
+
 describe("useAskConversation table rolls (#1449)", () => {
   const table = { id: "t1", name: "Rumours", dice: "1d6" };
   const roll = (text: string) => ({ seed: 1, rolled: 1, entry: null, text, root: { tableId: "t1", tableName: "Rumours", sides: 6, rolled: 1, entry: null, text, children: [] } });

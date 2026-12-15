@@ -31,6 +31,8 @@ function sound(id: string, name: string, over: Partial<Sound> = {}): Sound {
 }
 
 const openGenerator = vi.fn();
+const campaign = vi.hoisted(() => ({ canGenerate: true }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: openGenerator }) }));
 
 function mountPanel(extra: { focusSoundId?: string | null; canDrag?: boolean; locked?: boolean; targetLabel?: string | null } = {}) {
@@ -42,6 +44,7 @@ function mountPanel(extra: { focusSoundId?: string | null; canDrag?: boolean; lo
 
 beforeEach(() => {
   openGenerator.mockClear();
+  campaign.canGenerate = true;
   setActivePinia(createPinia());
   sounds.value = [sound("a", "Door slam"), sound("b", "Thunder", { category: "ambient" })];
 });
@@ -132,6 +135,17 @@ describe("DeckLibraryPanel", () => {
   it("opens the Familiar's track card from Compose a track", async () => {
     await mountPanel().findAll("button").find((b) => b.text() === "Compose a track")?.trigger("click");
     expect(openGenerator).toHaveBeenCalledWith("music_track");
+  });
+
+  it("offers no composing where the campaign has AI off, in the button or the empty line", () => {
+    // Bug: a DM at No AI pressing through to an AI card.
+    campaign.canGenerate = false;
+    sounds.value = [];
+    useSoundboardUiStore().soundboardLibraryKind = "music";
+    const w = mountPanel();
+    expect(w.text()).toContain("No tracks yet. Add one.");
+    expect(w.text()).not.toContain("compose");
+    expect(w.text()).not.toContain("Compose a track");
   });
 
   it("brings a focused sound into view: past a kind filter hiding it, marked", async () => {

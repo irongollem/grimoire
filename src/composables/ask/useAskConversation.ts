@@ -27,7 +27,7 @@ import { BIND_RECORD_TYPE, type AskBinder } from "@/lib/ask/askBind";
 import type { PendingGenerator } from "@/stores/ui/ask";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import { sendToAskTurn, type AskTransport } from "./askTransport";
-import { findItem, partsCredits, quickWaitsOnLoad, type AskItem, type AskThreadState, type NewItem, type ReplyItem } from "./askItems";
+import { AI_OFF_MESSAGE, findItem, partsCredits, quickWaitsOnLoad, type AskItem, type AskThreadState, type NewItem, type ReplyItem } from "./askItems";
 import { useAskInterview } from "./useAskInterview";
 import { useAskPreviews } from "./useAskPreviews";
 import { useAskWalk, type AskWalkPorts } from "./useAskWalk";
@@ -484,10 +484,23 @@ export function useAskConversation(deps: AskConversationDeps) {
    * A page's Generate button: the generator's card, opened with its starting inputs and no model call. Unlike a
    * proposal from the model, the DM writes the concept into the card themselves.
    */
-  function openGenerator({ generatorId, inputs, target, concept, bind }: PendingGenerator) {
+  function openGenerator(pending: PendingGenerator) {
+    if (!askGenerator(pending.generatorId)) return;
+    if (deps.canAskInWords()) return pushGeneratorCard(pending);
+    // Short of Everything only a card with a route that asks no model opens (the NPC's Quick create). The door is
+    // here so that a page button nobody gated cannot put an AI card in front of the DM.
+    const thread = current;
+    void deps.adapters.loadAdapter(pending.generatorId).then((adapter) => {
+      if (!alive(thread)) return;
+      if (adapter && !isPreviewAdapter(adapter) && adapter.quick) pushGeneratorCard(pending, thread);
+      else pushTo({ kind: "error", message: AI_OFF_MESSAGE }, thread);
+    });
+  }
+
+  function pushGeneratorCard({ generatorId, inputs, target, concept, bind }: PendingGenerator, thread: AskThreadState = current) {
     const generator = askGenerator(generatorId);
     if (!generator) return;
-    push({
+    pushTo({
       kind: "proposal",
       state: "quote",
       choices: {},
@@ -500,7 +513,7 @@ export function useAskConversation(deps: AskConversationDeps) {
         ...(target ? { target } : {}),
       },
       ...(bind ? { bind } : {}),
-    });
+    }, thread);
   }
 
   /** A quote is edited freely; a generation held for a yes may be opened again to change an option before "Again". */
