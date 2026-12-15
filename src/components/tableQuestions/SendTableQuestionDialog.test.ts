@@ -60,6 +60,14 @@ describe("SendTableQuestionDialog (#1449)", () => {
     expect(sent.options.map((o: { label: string }) => o.label)).toEqual(["You meet a wolf", "Quiet"]);
   });
 
+  // Bug caught: entries missing from the question with no word why, or a table of only those called nameless.
+  it("says that roll-twice entries are left out", () => {
+    expect(open(table([entry("a", "Quiet")])).text()).not.toContain("left out");
+    const w = open(table([entry("a", "Again", { roll_twice: true })]));
+    expect(w.text()).toContain('"Roll twice" entries are left out');
+    expect(w.text()).not.toContain("no entries with a name");
+  });
+
   // Bug caught: a question sent before the named tables arrived, so their results are silently missing.
   it("waits for the named tables before it can send", async () => {
     isLoading.value = true;

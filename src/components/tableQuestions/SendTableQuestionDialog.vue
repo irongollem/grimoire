@@ -43,13 +43,13 @@
         <p v-else-if="failed" class="text-caption text-destructive" role="alert">
           The tables these entries roll on could not be loaded. Close this and try again.
         </p>
-        <p v-else-if="options.length === 0" class="text-caption text-muted-foreground italic">
+        <p v-else-if="options.length === 0 && !rollsTwice" class="text-caption text-muted-foreground italic">
           This table has no entries with a name yet.
         </p>
         <!-- The options as the players will meet them, small: a grid of pictures
              across the dialog's width, or word cards when the table has no pictures. -->
         <ul
-          v-else
+          v-else-if="options.length > 0"
           class="grid max-h-88 gap-2 overflow-y-auto"
           :class="anyPicture ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'"
         >
@@ -68,6 +68,9 @@
             <span v-if="o.image_url" class="truncate text-caption text-foreground">{{ o.label }}</span>
           </li>
         </ul>
+        <p v-if="rollsTwice" class="text-caption text-muted-foreground">
+          "Roll twice" entries are left out: a question offers one result at a time.
+        </p>
       </div>
     </div>
 
@@ -167,6 +170,7 @@ const failed = computed(() => namesTables() && tables.isError.value);
 const shape = computed(() => questionEntries(table, { seed: seed.value, resolve: tables.resolve }));
 const options = computed(() => buildQuestionOptions(shape.value.entries, pictures.value, { gift: mode.value === "pick" && gift.value }));
 const anyThing = computed(() => table.entries.some((e) => Boolean(e.ref)));
+const rollsTwice = computed(() => table.entries.some((e) => e.roll_twice));
 const anyPicture = computed(() => options.value.some((o) => o.image_url !== null));
 const sendable = computed(() => !waiting.value && !failed.value && canSend(prompt.value, options.value) && campaign.activeCampaignId !== null);
 
