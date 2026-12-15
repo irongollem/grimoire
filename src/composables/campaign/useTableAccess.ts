@@ -45,14 +45,14 @@ export function useTableAccess() {
       if (id === null) throw new Error("useTableAccess fetched without a campaign");
       return fetchTableAccess(id);
     },
-    // Asked only where the answer can matter: with AI off the table is closed whatever the grant says, so a campaign
+    // Asked only where the answer can matter: short of Everything the table is closed whatever the grant says, so such a campaign
     // without AI (most of them, and every child's) pays no request for a feature it cannot have.
     enabled: () => ownerId.value !== null && campaign.canGenerate,
     staleTime: TABLE_ACCESS_STALE_MS,
   });
   /** The owner has been granted the table, whatever the campaign's AI choice says. */
   const granted = computed(() => query.data.value === true);
-  /** The table can be used here: granted, and AI is on for the campaign. */
+  /** The table can be used here: granted, and the campaign's AI is set to Everything. */
   const open = computed(() => granted.value && campaign.canGenerate);
   return { granted, open };
 }

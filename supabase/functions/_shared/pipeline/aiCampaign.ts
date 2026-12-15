@@ -2,7 +2,7 @@
 //
 // The generators read campaign content with the service-role client, so the function itself is the only thing deciding
 // who sees what reaches the prompt (see `campaignAccess.ts`). Each one used to hand-roll this read; most dropped the
-// read's `error`, so a database failure answered "Campaign not found", and they disagreed on whether the AI switch or
+// read's `error`, so a database failure answered "Campaign not found", and they disagreed on whether the AI setting or
 // the access check came first. One order now:
 //
 //   read (error -> 500) -> missing (404) -> access (403, or 404 when existence is hidden) -> AI choice (403)

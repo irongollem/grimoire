@@ -1,7 +1,7 @@
 /**
  * How an account in Admin → Users has set AI on the campaigns it owns.
  *
- * The switch is per campaign (`campaigns.ai_level`), so an account's answer
+ * The setting is per campaign (`campaigns.ai_level`), so an account's answer
  * is a count: `campaigns_ai_on` out of `campaigns_owned`, both counted over the
  * same campaigns by `get_admin_users` (the demo copy left out). A campaign
  * nobody has chosen for counts as off, as it behaves everywhere else.

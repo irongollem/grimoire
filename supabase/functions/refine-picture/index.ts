@@ -50,7 +50,7 @@ serve(serveUser(async ({ user, req, report }) => {
   if (!validation.ok) return jsonError(400, validation.error, "That picture request was not valid.");
   const { campaign_id: campaignId, size, image_b64, mask_b64, instruction } = validation.request;
 
-  // Cheap, early, before any credit reservation: DM first, then the AI switch.
+  // Cheap, early, before any credit reservation: DM first, then the AI setting.
   const load = await loadAiCampaign(admin, campaignId, user.id, { call: "refine-picture" });
   if (!load.ok) return load.response;
 

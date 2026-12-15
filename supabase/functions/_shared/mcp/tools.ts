@@ -907,7 +907,7 @@ async function getAudio(ctx: ToolContext, args: Record<string, unknown>): Promis
 /**
  * The app's at-the-table dialogue suggester (#336), run through the same
  * `generate-npc-voice` function under the caller's token, so its credit charge,
- * rate limit, campaign AI switch and disguise rule (a disguised NPC's true name
+ * rate limit, campaign AI setting and disguise rule (a disguised NPC's true name
  * never reaches the model) all apply unchanged. The campaign is read off the NPC
  * rather than taken as an argument, as the NPC page does.
  */

@@ -141,7 +141,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     },
 
     async judgeScope(request) {
-      // Only a platform key judges: the DM's words go to a third party. The campaign's AI switch is already on here.
+      // Only a platform key judges: the DM's words go to a third party. The campaign's AI setting is already checked here.
       const key = judgingKey(true, (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
       if (key === null) return null;
       const result = await judge(request, { apiKey: key, timeoutMs: ASK_SCOPE_TIMEOUT_MS });

@@ -895,9 +895,9 @@ describe("Ooru, the Familiar's voice (Ask)", () => {
     expect(h.held).toEqual([]);
   });
 
-  // Bug caught: Ask following the table's AI switch (Ask dead wherever the table is off), or the table following the
+  // Bug caught: Ask following the table's gate (Ask dead wherever the table is off), or the table following the
   // looser one (the AI table open to a campaign that never granted it).
-  it("applies the campaign's AI switch for Ooru and the table's switch for the table", async () => {
+  it("applies the campaign's AI setting for Ooru and the table's switch for the table", async () => {
     const h = harness();
     asked(h);
     await speak(h, { body: OOLU });

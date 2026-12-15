@@ -46,7 +46,7 @@
           placeholder="Guards the door and never leaves it"
         />
         <span class="caption mt-1">
-          One line in your own words. When AI is on for the campaign, the app will not pick a turn that goes against it.
+          One line in your own words. Unless the campaign's AI is set to No AI, the app will not pick a turn that goes against it.
         </span>
       </label>
     </div>

@@ -2,7 +2,7 @@
  * Ask Grimoire (#1253): why a quote's gilt button cannot run, said once for every generator.
  *
  * The same four gates the generator's own page applies before it spends anything, in the order the page meets them:
- * AI switched off for the campaign, a generator the campaign's game system does not offer, the plan's quota for what
+ * a campaign whose AI is short of Everything, a generator the campaign's game system does not offer, the plan's quota for what
  * it makes (`useGenerationGate`), and a balance that is short. The page opens a paywall or a dialog for the last two;
  * Ask states them on the quote instead, and `run` checks again in case the state moved while the DM read it.
  */

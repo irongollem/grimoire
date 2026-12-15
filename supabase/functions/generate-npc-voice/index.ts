@@ -214,7 +214,7 @@ serve(serveUser(async ({ user, req, report }) => {
 
       // The disguise check. The true name and the backstory go to TypeSafe here:
       // the same data this function already sends to the text model for generation,
-      // under the same AI switch, so it adds a processor but no new category of data.
+      // under the same AI setting, so it adds a processor but no new category of data.
       // An enhancement: a failure leaves every line unflagged.
       let reveals = lines.map(() => false);
       if (jevKey && !!npc.disguise_name && !npc.is_revealed) {

@@ -81,7 +81,7 @@ const campaignName = campaign.name as string;
 if (campaign.ai_level !== "everything") {
   const { error } = await admin.from("campaigns").update({ ai_level: "everything" }).eq("id", campaignId).eq("user_id", userId);
   if (error) throw error;
-  console.log(`Switched AI on for the local campaign "${campaignName}".`);
+  console.log(`Set AI to Everything for the local campaign "${campaignName}".`);
 }
 
 // The table is also gated per account (`feature_access`, `ai_table`), and a fresh local stack grants it to nobody: without

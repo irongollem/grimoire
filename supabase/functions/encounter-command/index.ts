@@ -277,7 +277,7 @@ serve(withCors(async (req: Request) => {
         if (error) throw new Error(`spend_next_roll_effects: ${error.message}`);
       },
       async judgeNote(noteQuestions, alreadyThisBatch) {
-        // The same rule as campaign search's rerank: AI on for the campaign and a platform key, else the rules pick alone.
+        // The same rule as campaign search's rerank: the campaign's AI setting allows it and there is a platform key, else the rules pick alone.
         // Nothing in here may fail the turn: any problem reads as "no answer".
         try {
           const { data: ai, error: aiError } = await admin.from("campaigns").select("ai_level").eq("id", campaignId).maybeSingle();
