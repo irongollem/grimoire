@@ -12,7 +12,7 @@ import type { SaveAbility } from "@/types/statBlock.types";
 import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
 import { grantedOf, sheetsOf } from "../../test/playerSheets";
 import { scoreGear } from "../../test/wornScoreGear";
-import { NO_CASTING, playerAbilityModifier, playerArmorClass, playerD20Extras, playerHpMax, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
+import { NO_CASTING, playerAbilityModifier, playerArmorClass, playerD20Extras, playerHpMax, playerSaveBonus, playerSkillCheck, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
 function item(over: Partial<Item>): Item {
   return { id: "i1", user_id: "u1", name: "Item", item_type: "armor", rarity: "mundane", armor: null, mechanics: {}, tags: [], description: "", ...over } as Item;
@@ -173,20 +173,22 @@ describe("playerSaveBonus", () => {
   });
 });
 
-describe("playerSkillBonus", () => {
+describe("playerSkillCheck", () => {
   // PHB 2014 ch. 7 "Proficiency Bonus": a proficient skill adds the bonus, expertise doubles it. Dex 14 is +2, proficiency +2: Stealth +4;
   // with expertise +6; unproficient +2. Bug: the server rolls a rogue's Stealth with Dex alone, so a trained hider is found as often as anyone.
-  it("adds proficiency or expertise to the ability modifier, and nothing for a skill the character lacks", () => {
-    const sheet = (level: "proficient" | "expertise" | "none") => sheets({ members: [row({ skill_proficiencies: { stealth: level } as PlayerSheetRow["skill_proficiencies"] })] });
-    expect(playerSkillBonus(sheet("proficient"), "pm-nessa", "stealth")).toBe(4);
-    expect(playerSkillBonus(sheet("expertise"), "pm-nessa", "stealth")).toBe(6);
-    expect(playerSkillBonus(sheet("none"), "pm-nessa", "stealth")).toBe(2);
-    expect(playerSkillBonus(sheets(), "pm-nessa", "stealth")).toBe(2);
+  // The roll must also say whether it is proficient: Jack of All Trades (PHB 2014 "Bard") waits on that, and a test that leaves it out never gets it.
+  it("adds proficiency or expertise to the ability modifier, and says whether the roll is proficient", () => {
+    const check = (level: "proficient" | "expertise" | "none") =>
+      playerSkillCheck(sheets({ members: [row({ skill_proficiencies: { stealth: level } as PlayerSheetRow["skill_proficiencies"] })] }), "pm-nessa", "stealth");
+    const roll = (proficient: boolean) => ({ roll: "check", ability: "dex", skill: "stealth", proficient });
+    expect(check("proficient")).toEqual({ base: 4, test: roll(true) });
+    expect(check("expertise")).toEqual({ base: 6, test: roll(true) });
+    expect(check("none")).toEqual({ base: 2, test: roll(false) });
   });
 
   // Wis 10 is +0 and Perception is untrained; a row the server did not read has no bonus to give.
   it("is null for a character whose row was not read", () => {
-    expect(playerSkillBonus(sheets(), "pm-nobody", "perception")).toBeNull();
+    expect(playerSkillCheck(sheets(), "pm-nobody", "perception")).toBeNull();
   });
 });
 

@@ -14,8 +14,8 @@ import { sheetNumbers } from "@/rules/sheetNumbers";
 
 // The numbers a sheet is handed (`useSheetNumbers`): the default fixture's 30 ft walk and 32 hit points.
 // The scores in effect default to the stored ones (nothing worn or held raises them), as `useSheetNumbers` hands them.
-const numbersFor = (m: Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">) =>
-  sheetNumbers({ member: { speed: 30, max_hp: 32, origin_grants: { species: null } }, creature: {}, scores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha }, ruleset: "2014" });
+const numbersFor = (m: PartyMember, creature: Parameters<typeof sheetNumbers>[0]["creature"] = {}) =>
+  sheetNumbers({ member: { speed: 30, max_hp: 32, origin_grants: { species: null }, proficiency_bonus: m.proficiency_bonus, skill_proficiencies: m.skill_proficiencies, saving_throw_proficiencies: m.saving_throw_proficiencies }, creature, scores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha }, ruleset: "2014" });
 
 function member(overrides: Partial<PartyMember> = {}): PartyMember {
   return {
@@ -203,7 +203,7 @@ describe("toFront — ability modifiers", () => {
 describe("toFront — scores in effect", () => {
   // Bug caught: the printed sheet read the stored columns, so a worn Belt of Giant Strength never showed (Str 8 stays "-1", Str 21 is "+5").
   it("prints the scores it is handed, and the initiative, saves and spell numbers from them", () => {
-    const handed = sheetNumbers({ member: { speed: 30, max_hp: 32, origin_grants: { species: null } }, creature: {}, scores: { str: 21, dex: 20, con: 12, int: 18, wis: 10, cha: 13 }, ruleset: "2014" });
+    const handed = sheetNumbers({ member: { speed: 30, max_hp: 32, origin_grants: { species: null }, proficiency_bonus: 3, saving_throw_proficiencies: ["dex"] }, creature: {}, scores: { str: 21, dex: 20, con: 12, int: 18, wis: 10, cha: 13 }, ruleset: "2014" });
     const front = toFront(member({ saving_throw_proficiencies: ["dex"] }), [], WIZARD_5, null, null, 12, handed, NO_JACK);
     expect(front.abilities.find((a) => a.key === "str")).toMatchObject({ score: 21, mod: "+5" });
     expect(front.abilities.find((a) => a.key === "dex")).toMatchObject({ mod: "+5", save: "+8" });
@@ -251,7 +251,7 @@ describe("toFront — skill proficiency/expertise math", () => {
     // PHB 2014 "Bard": half of PB 3, rounded down, is +1 on any check without proficiency.
     const m = member({ dex: 16, wis: 10, proficiency_bonus: 3, initiative_bonus: 0, skill_proficiencies: {}, ruleset: "2014" });
     const bard = input(classRow("cleric", 2, { is_primary: true }));
-    const front = toFront(m, [], bard, null, null, 12, numbersFor(m), jackOf("2014"));
+    const front = toFront(m, [], bard, null, null, 12, numbersFor(m, { features: jackOf("2014").features }), jackOf("2014"));
     expect(front.skills.find((s) => s.name === "Stealth")?.mod).toBe("+4"); // 3 (dex) + 1
     expect(front.passperc).toBe("11"); // 10 + 0 (wis) + 1
     expect(front.init).toBe("+4"); // 3 (dex) + 1: initiative is a Dexterity check

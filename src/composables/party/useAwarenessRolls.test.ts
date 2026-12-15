@@ -24,9 +24,9 @@ vi.mock("@/composables/rules/useOptionalRules", () => ({
   useIsRuleEnabled: () => ({ get value() { return gates.ruleOn; } }),
 }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: { get value() { return use.party; } } }) }));
-vi.mock("@/composables/party/useJackOfAllTrades", () => ({
-  useCampaignJackOfAllTrades: () => ({
-    jackFor: () => jackByMode(use.rowsLoaded ? "any_check" : "none"),
+vi.mock("@/composables/party/useSkillNumbers", () => ({
+  useCampaignSkills: () => ({
+    creatureOf: () => ({ features: jackByMode(use.rowsLoaded ? "any_check" : "none").features }),
     settled: () => { use.rowsLoaded = true; return Promise.resolve(); },
   }),
 }));

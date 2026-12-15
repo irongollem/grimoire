@@ -115,9 +115,9 @@ describe("rollAbility", () => {
 
   it("names the check's total for the ability table only when Jack of All Trades adds to it", () => {
     h.jack = "any_check";
-    expect(useCharacterRolls(() => bard).abilityCheckBonus.value).toEqual({ amount: 2, source: "Jack of All Trades" });
+    expect(useCharacterRolls(() => bard).abilityCheckExtras.value.dex).toEqual({ amount: 2, dice: [], sources: ["Jack of All Trades"] });
     h.jack = "skill_check";
-    expect(useCharacterRolls(() => bard).abilityCheckBonus.value).toBeNull();
+    expect(useCharacterRolls(() => bard).abilityCheckExtras.value).toEqual({});
   });
 });
 

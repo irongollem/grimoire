@@ -94,8 +94,9 @@ Tick the box on each row you want, or hold **Shift** and click tokens on the map
    - **2014**: the druid takes the beast's hit points. Damage lands on them first; once they hit 0, the extra overflows to the character's own HP.
    - **2024**: the druid keeps their own hit points and gains temporary HP equal to their druid level (three times that for Circle of the Moon). The form ends if they drop to 0.
 4. Click **Revert** to return to the character's own form, or **Change** to swap forms mid-fight. Each form costs a use; an air, earth, fire or water elemental (2014 Circle of the Moon, level 10) costs two.
-5. A druid who took a form on their own sheet before or during the fight arrives in it.
-6. Under 2024 rules a level 20 druid with no uses left regains one when they roll initiative (Evergreen Wild Shape).
+5. In a form, the druid's checks, saves and skills use the beast's Strength, Dexterity and Constitution and keep their own Intelligence, Wisdom and Charisma, with their proficiencies and the beast's. A higher bonus in the beast's stat block is used (2014: only for a proficiency both have).
+6. A druid who took a form on their own sheet before or during the fight arrives in it.
+7. Under 2024 rules a level 20 druid with no uses left regains one when they roll initiative (Evergreen Wild Shape).
 
 ## Attacking
 

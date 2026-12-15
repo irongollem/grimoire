@@ -4,8 +4,8 @@
 // client's value only says "it applies", never above what was found here.
 
 import { d20Subject } from "../../../../src/rules/d20.ts";
-import { playerD20Extras, type PlayerSheets } from "../../../../src/rules/fight/playerSheet.ts";
-import { SKILLS } from "../../../../src/types/party.types.ts";
+import { playerD20Extras, playerSkillCheck, type PlayerSheets } from "../../../../src/rules/fight/playerSheet.ts";
+import { SKILLS, type SkillProficiencies } from "../../../../src/types/party.types.ts";
 import type { D20Roll } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
 import { askD20 } from "../../../../src/systems/dnd5e/engine/resolve.ts";
 import type { PendingRoll } from "./playerRoll.ts";
@@ -14,8 +14,9 @@ import type { PendingRoll } from "./playerRoll.ts";
 export function ownFloor(sheets: PlayerSheets, memberId: string, pending: PendingRoll): number | null {
   const member = sheets.members.find((m) => m.id === memberId);
   if (member === undefined) return null;
-  const level = pending.skill === null ? "none" : member.skill_proficiencies?.[pending.skill as keyof typeof member.skill_proficiencies] ?? "none";
-  const proficient = level === "proficient" || level === "expertise";
+  // The sheet's own word on proficiency, which a Wild Shape form adds to (`playerSkillCheck`).
+  const skillRoll = pending.skill === null ? null : playerSkillCheck(sheets, memberId, pending.skill as keyof SkillProficiencies)?.test;
+  const proficient = skillRoll?.roll === "check" && skillRoll.proficient === true;
   const test: D20Roll =
     pending.kind === "save"
       ? { roll: "save", ability: pending.ability }

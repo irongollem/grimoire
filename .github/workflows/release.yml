@@ -660,3 +660,8 @@ jobs:
         # row died with "Too many requests (api-upload-free)" after a busy day
         # of deploys, the self-hosted @fontsource files adding ~1,100 more.
         run: vercel deploy --prebuilt --archive=tgz --prod --scope="$VERCEL_TEAM_SLUG" --token="$VERCEL_TOKEN"
+
+      # A red run alone does not say what state production is left in (#1446).
+      - name: Say that production is split
+        if: failure() && needs.production-release.result == 'success'
+        run: echo "::error::The frontend release failed AFTER this run's migrations and Edge Functions shipped, so production has the new backend under the previous app. Fix the cause and release the frontend."

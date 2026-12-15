@@ -108,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import type { CheckExtra } from "@/rules/characterChecks";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { SaveEntry } from "@/rules/characterChecks";
@@ -135,7 +136,7 @@ const {
   scores,
   saves,
   layout = "statblock",
-  checkBonus = null,
+  checkExtras = {},
 } = defineProps<{
   /** The six ability scores. */
   scores: Record<AbilityKey, number>;
@@ -158,12 +159,11 @@ const {
    */
   rollModePicker?: boolean;
   /**
-   * What a character adds to every plain ability check beyond the modifier
-   * (Jack of All Trades). The box keeps showing the modifier, which attacks and
-   * damage use too, and the check's total is named on the button. The parent
-   * adds it when it rolls; the emitted modifier stays the ability's own.
+   * What a character adds to a plain ability check beyond the modifier, by ability (Jack of All Trades, a worn item), as
+   * the roll's own engine answers it. The box keeps showing the modifier, which attacks and damage use too, and the check's
+   * total is named on the button. The parent adds it when it rolls; the emitted modifier stays the ability's own.
    */
-  checkBonus?: { amount: number; source: string } | null;
+  checkExtras?: Partial<Record<AbilityKey, CheckExtra>>;
 }>();
 
 const emit = defineEmits<{
@@ -184,8 +184,12 @@ function fmt(n: number): string {
 type Ability = (typeof ABILITIES)[number];
 /** The check's total and what adds to it, or null when it is the modifier alone. */
 function checkExtra(ab: Ability): string | null {
-  if (!checkBonus || checkBonus.amount === 0) return null;
-  return `${fmt(mod(ab.key) + checkBonus.amount)} with ${checkBonus.source} ${fmt(checkBonus.amount)}`;
+  const extra = checkExtras[ab.key];
+  if (!extra) return null;
+  const dice = extra.dice.map((d) => (d.startsWith("-") ? d : `+${d}`)).join(" ");
+  const total = [fmt(mod(ab.key) + extra.amount), dice].filter(Boolean).join(" ");
+  const gain = [extra.amount === 0 ? "" : fmt(extra.amount), dice].filter(Boolean).join(" ");
+  return `${total} with ${extra.sources.join(", ")} ${gain}`;
 }
 function checkTooltip(ab: Ability): string {
   const extra = checkExtra(ab);
