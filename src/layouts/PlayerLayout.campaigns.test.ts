@@ -23,9 +23,16 @@ const fight = vi.hoisted(() => ({
 }));
 
 const seat = vi.hoisted(() => ({ isPlayer: false, playingAs: false }));
-const screen = vi.hoisted(() => ({ nav: null as null | { value: "bar" | "rail" | "sidebar" } }));
+const screen = vi.hoisted(() => ({ nav: null as null | { value: "bar" | "rail" | "sidebar" }, phone: false }));
 const sidebarFold = vi.hoisted(() => ({ toggle: vi.fn() }));
 
+// These load on first use, and their own imports with them; left real, they are still loading when the file is torn down.
+vi.mock("@/components/lookup/PlayerLookupPanel.vue", () => ({ default: { name: "PlayerLookupPanel", template: "<div />" } }));
+vi.mock("@/components/player/PlayerEncounterPanel.vue", () => ({ default: { name: "PlayerEncounterPanel", template: "<div />" } }));
+vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useIsMobile: () => ref(screen.phone),
+}));
 vi.mock("@/composables/player/usePlayerNavMode", () => ({ usePlayerNavMode: () => screen.nav }));
 vi.mock("@/composables/layout/useSidebarFold", () => ({ useSidebarFold: () => sidebarFold }));
 vi.mock("@/composables/layout/useSideDockOpen", async () => {
@@ -70,6 +77,7 @@ beforeEach(() => {
   seat.isPlayer = true;
   seat.playingAs = false;
   screen.nav = ref("bar");
+  screen.phone = false;
   sidebarFold.toggle.mockClear();
   setActivePinia(createPinia());
   route.current = reactive({ path: "/play", meta: {}, matched: [], name: "play" });
@@ -170,6 +178,15 @@ describe("PlayerLayout's nav (#1437 y5)", () => {
     const w = shell();
     expect(drawn(w)).toEqual(only({}));
     expect(w.findComponent(PlayerAccountMenu).props("offerReload")).toBe(true);
+    expect(w.find('[data-testid="header-search"]').exists()).toBe(false);
+  });
+
+  // Bug caught: mod+k offering a new player results that all bounce back to Home.
+  it("has no mod+k for a player with no campaign", () => {
+    seat.isPlayer = false;
+    shell();
+    press("k");
+    expect(useLookupUiStore().open).toBe(false);
   });
 
   // Bug caught: a DM playing a character at the AI table losing the nav for having no player membership.
@@ -207,6 +224,23 @@ describe("PlayerLayout's nav (#1437 y5)", () => {
     press("k", field);
     field.remove();
     expect(useLookupUiStore().open).toBe(true);
+  });
+
+  // Bug caught: the More sheet left open over the search that was asked for.
+  it("shuts the More sheet when Search opens", async () => {
+    const w = mount(PlayerLayout, { shallow: true, global: { renderStubDefaultSlot: true, stubs: { teleport: true } } });
+    w.findComponent(PlayerBottomNav).vm.$emit("open-more");
+    await nextTick();
+    press("k");
+    await nextTick();
+    expect(w.findComponent(PlayerNavGrid).exists()).toBe(false);
+  });
+
+  // Bug caught: the bottom bar over a full-screen reader on a phone.
+  it("draws no bar on a full-screen phone route", () => {
+    screen.phone = true;
+    route.current = reactive({ path: "/play/handouts/h1", meta: { fullscreenMobile: true }, matched: [], name: "handout" });
+    expect(drawn(shell())).toEqual(only({}));
   });
 
   // Bug caught: mod+\\ flipping the saved fold on a screen that has no sidebar to fold.

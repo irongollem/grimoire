@@ -91,7 +91,7 @@
           </div>
         </main>
         <SideDock contained :lookup-docked="nav === 'sidebar'" />
-        <PlayerLookupPanel v-if="lookupWanted" :docked="nav === 'sidebar'" />
+        <PlayerLookupPanel v-if="lookupWanted && nav !== null" :docked="nav === 'sidebar'" />
         <CampaignChat :hide-tab="true" />
       </div>
 
@@ -356,7 +356,11 @@ watch(
   },
   { immediate: true },
 );
-useHotkeys([{ combo: "mod+k", description: "Search", allowInTextEntry: true, handler: openSearch }], { layer: "global" });
+// No Search with no campaign: everything it finds is on a page the guard sends such a player home from.
+useHotkeys([{ combo: "mod+k", description: "Search", allowInTextEntry: true, handler: openSearch }], {
+  layer: "global",
+  enabled: () => nav.value !== null,
+});
 const { toggle: toggleSidebar } = useSidebarFold();
 useHotkeys([{ combo: "mod+\\", description: "Collapse navigation", handler: toggleSidebar }], {
   layer: "global",
