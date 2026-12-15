@@ -37,7 +37,7 @@
 
     <template v-else-if="quote">
       <!-- A card a button opened reads concept, form, ledger, total, buttons; one the model proposed keeps ledger, total, Adjust's form, buttons. -->
-      <AskForm v-if="item.origin === 'button' && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :boxed="conceptField !== null" :without="aiOnlyInputs" @update="emit('adjust', $event)" />
+      <AskForm v-if="item.origin === 'button' && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :boxed="conceptField !== null" :ai-off="aiOff" @update="emit('adjust', $event)" />
       <!-- The ledger: what Ask understood, and what each part costs. -->
       <dl class="flex flex-col gap-1 text-body">
         <div v-for="line in ledgerLines" :key="line.choice?.key ?? line.label" class="flex items-baseline gap-2">
@@ -67,7 +67,7 @@
           <span>Total</span>
           <span class="tabular-nums">{{ totalText }}</span>
         </div>
-        <AskForm v-if="adjusting && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :without="aiOnlyInputs" @update="emit('adjust', $event)" />
+        <AskForm v-if="adjusting && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :ai-off="aiOff" @update="emit('adjust', $event)" />
       </template>
 
       <!-- The price and the button. On a phone, for a card a button opened, they stay at the foot of the sheet while the form scrolls. -->
@@ -135,7 +135,7 @@ import { askGenerator, type AskGenerator } from "@edge-shared/agent/askContract"
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { askGeneratorPage } from "@/composables/ask/askRecordRoute";
 import type { AskItem } from "@/composables/ask/useAskConversation";
-import { AI_ONLY_INPUTS, AI_ONLY_LINES, isWaitingForWords, rollWaitsOnLoad } from "@/composables/ask/askItems";
+import { isWaitingForWords, rollWaitsOnLoad } from "@/composables/ask/askItems";
 import { IconDice } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
@@ -175,8 +175,6 @@ const quote = computed(() => adapter.value?.quote(item.proposal, item.choices) ?
 const conceptField = computed(() => (item.origin === "button" && !aiOff ? generator.value?.concept ?? null : null));
 /** The card has the route that asks no model. */
 const canRoll = computed(() => adapter.value?.roll !== undefined);
-/** What only the AI route reads: not drawn short of Everything, where Roll is the whole of the card. */
-const aiOnlyInputs = computed(() => (aiOff ? AI_ONLY_INPUTS[item.proposal.generator] ?? [] : []));
 /** A gate says no to the AI route: its reason replaces the gilt button. Never short of Everything, where there is no such button. */
 const blocked = computed(() => !aiOff && quote.value?.block != null && !waitingForWords.value);
 /** A required concept still empty: the gilt button is disabled, and says nothing more than the empty box does. */
@@ -188,7 +186,7 @@ const ledgerLines = computed(() =>
   (quote.value?.lines ?? []).filter((l) => {
     if (item.origin === "button" && l.repeatsConcept) return false;
     // Short of Everything: no price, no line restating the concept or an AI-only input; the DM's yes or no on a tie stays.
-    return !aiOff || (l.credits === null && l.repeatsConcept !== true && !(AI_ONLY_LINES[item.proposal.generator] ?? []).includes(l.label));
+    return !aiOff || (l.credits === null && l.repeatsConcept !== true && l.aiOnly !== true);
   }),
 );
 /** On a phone the total and the button stay at the foot of the sheet while the form scrolls. */

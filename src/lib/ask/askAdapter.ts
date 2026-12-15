@@ -31,6 +31,8 @@ export interface AskQuoteLine {
   choice?: { key: string; on: boolean };
   /** A line that only restates the concept: the card drops it when its own concept box already shows it. */
   repeatsConcept?: true;
+  /** A line restating an AI-only input ("Portrait: None"): a card short of Everything drops it. */
+  aiOnly?: true;
 }
 
 /** Why the gilt button cannot run, said the way the generator's page says it. */

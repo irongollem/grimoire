@@ -279,7 +279,7 @@ describe("AskQuoteCard with AI off (#1449)", () => {
       { label: "Name", value: "Mara", credits: null },
       { label: "Who", value: "As the description says", credits: null, repeatsConcept: true as const },
       { label: "Parent of", value: "Tam", credits: null, choice: { key: "related", on: true } },
-      { label: "Portrait", value: "None", credits: null },
+      { label: "Portrait", value: "None", credits: null, aiOnly: true as const },
       { label: "NPC", value: "a baker", credits: 4 },
     ];
     const w = card({ ...ready, lines }, { button: true, roll: true, aiOff: true, concept: "a baker", inputs: { portrait: true, alter_ego: true } });

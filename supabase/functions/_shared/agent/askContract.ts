@@ -57,6 +57,8 @@ export interface AskInputMeta {
    * clears its value. The model never sees it.
    */
   available?: string;
+  /** Only the AI route reads it (a portrait, an alter ego): a card short of Everything does not draw it. The model never sees it. */
+  aiOnly?: true;
   /** A fold row's name: inputs sharing a group fold into one row that says what it holds. */
   group?: string;
   /** Shown only while another input is set (or set to one of `is`); with several keys, while any is. Cleared when the condition stops holding. */

@@ -12,15 +12,6 @@ import type { RollNeedsBook, RolledDraft, RolledPart, RollOnlyId, RollOutcome } 
 /** What stands in for anything that would reach a model in a campaign short of Everything (`AiOffNotice` says it too). */
 export const AI_OFF_MESSAGE = "Generative AI is off for this campaign.";
 
-/**
- * What only the AI route reads, which a card short of Everything must not draw (#1449 round 4a): Roll reads no portrait
- * and no alter ego, so a DM with generative AI off never meets either. The concept box, the price lines and the Total are
- * the same for every generator and are dropped by the card itself.
- */
-export const AI_ONLY_INPUTS: Readonly<Record<string, readonly string[]>> = { npc: ["portrait", "alter_ego"] };
-/** The quote lines (by label) that restate an AI-only input: "Portrait: None". Lines that carry a price are dropped whatever they say. */
-export const AI_ONLY_LINES: Readonly<Record<string, readonly string[]>> = { npc: ["Portrait"] };
-
 export type ResultPart = AskRunPart & { left?: boolean; retrying?: boolean };
 
 /** Where one row's own press stands: under way, done (with the links it left), or failed (the row may be pressed again). */

@@ -252,7 +252,7 @@ export function useNpcAskAdapter(): AskAdapter {
     if (read.template.name !== null) lines.push({ label: "Stat block", value: read.template.name, credits: null });
     lines.push({ label: "Campaign", value: campaign.activeCampaign?.name ?? "This campaign", credits: null });
     lines.push(...priced.lines);
-    if (!read.portrait) lines.push({ label: "Portrait", value: "None", credits: null });
+    if (!read.portrait) lines.push({ label: "Portrait", value: "None", credits: null, aiOnly: true });
 
     let block = blockFor({ total: priced.total });
     block = block ?? conceptBlock(read.concept, "NPC");
