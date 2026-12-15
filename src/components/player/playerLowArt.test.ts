@@ -44,6 +44,10 @@ vi.mock("@/composables/party/useHpMax", async (importOriginal) => ({
 }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({}) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
+vi.mock("@/composables/party/useParty", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSetActiveCharacter: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@/composables/party/useCharacterPool", () => ({
   useAttachCharacter: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDetachCharacter: () => ({ mutateAsync: vi.fn(), isPending: false }),
