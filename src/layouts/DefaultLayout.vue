@@ -9,7 +9,7 @@
        shell could be slid up by ~700px: the header left the screen and the docked sound deck rose into the middle of
        the page with bare paper under it (the Canon page, 24 Nov 2026). A clipped box cannot be scrolled by anything. -->
   <div class="flex h-dvh overflow-clip bg-background pr-(--dock-right)" data-testid="app-shell" :style="chromeStyle">
-    <AppSidebar v-if="!editorFocus" />
+    <AppSidebar v-if="showSidebar" />
 
     <div class="relative flex-1 flex flex-col min-w-0">
       <!-- Account-frozen notice (chargeback/fraud or admin freeze) -->
@@ -118,7 +118,8 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
-import { useIsMobile } from "@/composables/useBreakpoint";
+import { useIsBarNav, useIsMobile } from "@/composables/useBreakpoint";
+import { useDmSidebarFold } from "@/composables/layout/useSidebarFold";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopBar from "@/components/layout/AppTopBar.vue";
 import DmBottomNav from "@/components/layout/DmBottomNav.vue";
@@ -250,7 +251,24 @@ provideSecretDisclosures(() => isDm.value);
 const isMobile = useIsMobile();
 // An editor that owns the screen (the Cartographer while building) sets this; the
 // sidebar and both bars give way to its own slim bar so the map gets the room.
-const { editorFocus } = storeToRefs(useAppUiStore());
+// One the DM still navigates from (the runner, the Scriptorium) also sets
+// `focusSidebar`, which keeps the sidebar; the bars stay away (#1437).
+const { editorFocus, focusSidebar } = storeToRefs(useAppUiStore());
+const showSidebar = computed(() => !editorFocus.value || focusSidebar.value === "rail");
+const isBarNav = useIsBarNav();
+const { toggle: toggleSidebar } = useDmSidebarFold();
+useHotkeys(
+  [
+    {
+      combo: "mod+\\",
+      description: "Collapse navigation",
+      // The Scriptorium opens with the rail and the caret in the page; the combo types nothing.
+      allowInTextEntry: true,
+      handler: toggleSidebar,
+    },
+  ],
+  { layer: "global", enabled: () => showSidebar.value && !isBarNav.value },
+);
 const fullscreenMobile = computed(() => isMobile.value && !!route.meta.fullscreenMobile);
 // A page that is always dark (meta.darkChrome, the Hall of the Fallen) takes the bars with it:
 // the theme's dark twin is set on the shell, so the top bar and bottom nav match the page, and

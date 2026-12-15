@@ -181,12 +181,13 @@ beforeEach(() => {
 });
 
 describe("ScriptoriumBookEditor", () => {
-  it("steps the app's sidebar and top bar aside while open, and gives them back on unmount", () => {
+  // Bug caught: the top bar left over the book, the rail lost, or either still in force after leaving (#1437).
+  it("steps the top bar aside and keeps the sidebar's rail while open, and gives both back on unmount", () => {
     const wrapper = open();
     const ui = useAppUiStore();
-    expect(ui.editorFocus).toBe(true);
+    expect([ui.editorFocus, ui.focusSidebar]).toEqual([true, "rail"]);
     wrapper.unmount();
-    expect(ui.editorFocus).toBe(false);
+    expect([ui.editorFocus, ui.focusSidebar]).toEqual([false, "none"]);
   });
 
   it("saves the chapter being left before the next one opens", async () => {
