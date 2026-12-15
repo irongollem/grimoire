@@ -75,11 +75,17 @@ for (const width of ["desktop", "phone"] as const) {
       expect(last(w)).toEqual({ type: "edit", key: "occupation", value: "Ferryman" });
     });
 
-    // Bug caught: an emptied row leaving a live Create (an empty trait saved) with no word about why.
-    it("disables Create on an emptied row and names it", () => {
-      const w = card(base({ parts: [row("name", "Mirela Voss"), row("quirk", "  ")] }));
+    // Bug caught: an emptied title row leaving a live Create (a nameless record saved) with no word about why.
+    it("disables Create on an emptied title row and names it", () => {
+      const w = card(base({ parts: [row("name", "  "), row("quirk", "Taps coins")] }));
       expect(w.get('[data-testid="ask-rolled-create"]').attributes("disabled")).toBeDefined();
-      expect(w.get('[data-testid="ask-rolled-empty"]').text()).toBe("Quirk is empty. Type something or roll it again.");
+      expect(w.get('[data-testid="ask-rolled-empty"]').text()).toBe("Name is empty. Type something or roll it again.");
+    });
+
+    // Bug caught: an empty species row (a campaign with none) blocking Create for every NPC.
+    it("keeps Create live when another row is empty", () => {
+      const w = card(base({ parts: [row("name", "Mirela Voss"), row("quirk", "  ")] }));
+      expect(w.get('[data-testid="ask-rolled-create"]').attributes("disabled")).toBeUndefined();
     });
 
     // Bug caught: Create, Roll again or Discard emitting the wrong press; Roll again not saying how many rows it will touch.

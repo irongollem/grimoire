@@ -12,7 +12,7 @@ import { computed } from "vue";
 import type { AskRunResult } from "@/lib/ask/askAdapter";
 import type { RolledDraft, RolledPart, RollNeedsBook, RollOutcome } from "@/lib/ask/askRoll";
 import { askGeneratorList } from "./askRecordRoute";
-import { findItem, rolledEmptyLine, type AskItem, type AskThreadState, type HeldRoll, type NewItem, type RolledItem, type RolledPress, type RolledSource } from "./askItems";
+import { emptyRequiredPart, findItem, rolledEmptyLine, type AskItem, type AskThreadState, type HeldRoll, type NewItem, type RolledItem, type RolledPress, type RolledSource } from "./askItems";
 
 export interface AskRollsDeps {
   /** The thread on screen, reactive: what `saving` reads. */
@@ -189,7 +189,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     const save = held?.keep.draft?.create?.bind(held.keep.draft);
     if (!held || held.card.phase !== "ready" || save === undefined) return;
     const { card, keep } = held;
-    const empty = card.parts.find((p) => p.value.trim() === "");
+    const empty = emptyRequiredPart(card);
     if (empty) {
       card.error = rolledEmptyLine(empty.label);
       return;

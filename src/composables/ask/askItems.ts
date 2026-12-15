@@ -196,6 +196,14 @@ export interface RolledItem {
   actionErrors: Record<number, string>;
 }
 
+/**
+ * The row Create refuses on: the one that names the thing (an NPC's name), else any empty row. A card whose title is
+ * there may leave the others empty (a campaign with no species rolls an NPC without one, as Quick create did).
+ */
+export function emptyRequiredPart(item: Pick<RolledItem, "parts" | "titleKey">): RolledItem["parts"][number] | undefined {
+  return item.parts.find((p) => p.value.trim() === "" && (item.titleKey === null || p.key === item.titleKey));
+}
+
 /** The sentence under a row nothing may be created from: the card says it, and `create` refuses on it. */
 export const rolledEmptyLine = (label: string): string => `${label} is empty. Type something or roll it again.`;
 

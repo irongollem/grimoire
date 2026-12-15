@@ -167,14 +167,23 @@ describe("useAskRolls: Create", () => {
     expect(h.draft.create).toHaveBeenCalledTimes(2);
   });
 
-  // Bug caught: a row emptied by typing being saved as an empty trait.
-  it("refuses to create from an emptied row and says which", async () => {
+  // Bug caught: a nameless record saved because its name row was emptied by typing.
+  it("refuses to create from an emptied title row and says which", async () => {
+    const h = harness();
+    await h.start();
+    h.rolls.edit(h.id(), "name", "   ");
+    await h.rolls.create(h.id());
+    expect(h.draft.create).not.toHaveBeenCalled();
+    expect(h.card().error).toBe("name is empty. Type something or roll it again.");
+  });
+
+  // Bug caught: a campaign with no species (an empty species row) unable to create an NPC at all, which Quick create could.
+  it("creates with another row empty while the title row is there", async () => {
     const h = harness();
     await h.start();
     h.rolls.edit(h.id(), "quirk", "   ");
     await h.rolls.create(h.id());
-    expect(h.draft.create).not.toHaveBeenCalled();
-    expect(h.card().error).toBe("quirk is empty. Type something or roll it again.");
+    expect(h.draft.create).toHaveBeenCalledTimes(1);
   });
 
   // Bug caught: a rumour (no create) getting a save that does nothing, or crashing on Enter.

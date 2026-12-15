@@ -179,7 +179,7 @@ import { computed, nextTick, ref } from "vue";
 import { IconCheck, IconDice, IconPin } from "@/lib/icons";
 import { creditsText } from "@/lib/ask/askCredits";
 import { useIsMobile } from "@/composables/useBreakpoint";
-import { rolledEmptyLine, type RolledItem, type RolledPress } from "@/composables/ask/askItems";
+import { emptyRequiredPart, rolledEmptyLine, type RolledItem, type RolledPress } from "@/composables/ask/askItems";
 import { useAuthStore } from "@/stores/auth";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AskRumourPin from "@/components/ask/AskRumourPin.vue";
@@ -202,7 +202,7 @@ const title = computed(() => item.parts.find((p) => p.key === item.titleKey)?.va
 /** A press is under way: nothing else on the card may be pressed. */
 const busy = computed(() => item.phase === "saving" || Object.values(item.doneActions).includes("running"));
 /** The first row with nothing in it: Create waits for it. */
-const emptyPart = computed(() => item.parts.find((p) => p.value.trim() === ""));
+const emptyPart = computed(() => emptyRequiredPart(item));
 /** What Roll again would reroll: the rows not pinned that a die can reach. */
 const loose = computed(() => item.parts.filter((p) => !p.pinned && p.rollable).length);
 
