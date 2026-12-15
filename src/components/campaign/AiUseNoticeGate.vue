@@ -33,7 +33,7 @@
  *  - `ai_level === "search"` and the owner has since upgraded to Pro → the
  *    one-time free->Pro re-ask (kind "ai_pro_reoffer", owner decision 4 Aug
  *    2026: people pay for Pro expecting AI and may have forgotten an old
- *    choice). Any stop answers it for good: `ai_pro_reoffer` is recorded per
+ *    choice). It starts on smart search and closing keeps that. Any stop answers it for good: `ai_pro_reoffer` is recorded per
  *    account, not per campaign, so it never asks again on any device. "No AI"
  *    is never re-asked.
  *

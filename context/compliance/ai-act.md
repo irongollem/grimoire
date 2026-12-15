@@ -251,6 +251,8 @@ that, wherever the slider sits.
 expecting AI and may have forgotten an old choice, so a Pro owner of a
 `'search'` campaign (never `'none'`, never unchosen) is shown the chooser once,
 with Pro-aware lead copy, unless the `ai_pro_reoffer` kind is already recorded.
+It starts on the campaign's own stop, Smart search only, and closing it keeps
+that, wherever the slider sits: a close never raises the level.
 It is recorded per account, not per campaign, whichever stop is picked: the
 answer is read as a decision about AI in general. A Pro owner who has just
 chosen in a chooser, or saved Smart search only in Settings, is recorded as

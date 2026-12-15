@@ -96,7 +96,7 @@ const { kind, mode = "notice", proReoffer = false, reask = false } = defineProps
   mode?: "notice" | "first-use" | "choose";
   /** Swaps the chooser's lead line for the Pro re-offer copy. Copy only — behavior differences live in AiUseNoticeGate.vue. */
   proReoffer?: boolean;
-  /** The second ask of a campaign switched off before there was a middle stop: its own lead, starting on smart search. */
+  /** The second ask of a campaign switched off before there was a middle stop: its own lead. */
   reask?: boolean;
 }>();
 
@@ -109,10 +109,12 @@ const emit = defineEmits<{
 }>();
 
 /**
- * The chooser's stop. Everything is the default each time it opens, except on the second ask, which starts where that
- * owner stands: smart search, nothing generated.
+ * The stop this owner is already on, when the chooser asks them again: both second asks (the once-more one and the
+ * Pro re-offer) go to a campaign on smart search. Null on the first ask.
  */
-const startingLevel = (): AiLevel => (reask ? "search" : "everything");
+const standingLevel = (): AiLevel | null => (reask || proReoffer ? "search" : null);
+/** The chooser's stop each time it opens: where the owner stands, or Everything when they have never chosen. */
+const startingLevel = (): AiLevel => standingLevel() ?? "everything";
 const level = ref<AiLevel>(startingLevel());
 watch(open, (isOpen) => {
   if (isOpen) level.value = startingLevel();
@@ -207,15 +209,15 @@ const confirmLabel = computed(() => {
 const cancelLabel = computed(() => (mode === "first-use" ? "Not now" : "Cancel"));
 
 /**
- * Closing the dialog without a button: the cross, Escape or the backdrop. In the chooser that keeps the stop shown,
+ * Closing the dialog without a button: the cross, Escape or the backdrop. On the first ask that keeps the stop shown,
  * Everything unless the slider was moved (AI is the default, 23 Nov 2026): the choice only decides what is offered,
- * nothing is generated until the DM asks. On the second ask closing keeps smart search, wherever the slider is: a
- * close never turns generation on for someone who had said no. After a failed save a close really closes, so a broken connection cannot
- * hold the screen. Every other notice closes as a cancel.
+ * nothing is generated until the DM asks. On a second ask closing keeps the campaign's own stop, wherever the slider
+ * is: a close never turns generation on for someone who had not chosen it. After a failed save a close really closes,
+ * so a broken connection cannot hold the screen. Every other notice closes as a cancel.
  */
 function dismiss() {
   if (mode === "choose" && !saveError.value) {
-    if (reask) level.value = "search";
+    level.value = standingLevel() ?? level.value;
     void confirm();
   } else cancel();
 }

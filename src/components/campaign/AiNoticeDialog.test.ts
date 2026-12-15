@@ -78,6 +78,21 @@ describe("AiNoticeDialog chooser: the three stops (#1449)", () => {
     expect(acknowledge).toHaveBeenCalledWith("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
   });
 
+  // Bug (#1449): a free owner on smart search upgrades, closes the Pro re-offer unread, and generation is switched on.
+  it("on the Pro re-offer starts on the campaign's smart search, and a close keeps it even with the slider moved", async () => {
+    const wrapper = mount(AiNoticeDialog, {
+      props: { modelValue: true, kind: "ai_pro_reoffer", mode: "choose", proReoffer: true },
+      global: { stubs },
+    });
+    const range = wrapper.find<HTMLInputElement>('input[type="range"]');
+    expect(range.element.value).toBe("1");
+    await range.setValue(2);
+    await wrapper.find(".modal-close").trigger("click");
+    await flushPromises();
+    expect(wrapper.emitted("confirm")).toEqual([["search"]]);
+    expect(acknowledge).toHaveBeenCalledWith("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
+  });
+
   // Bugs (#1449): the second ask opening on Everything, or a close turning generation on for a DM who had said no.
   it("on the second ask starts on smart search, and a close keeps it even with the slider moved", async () => {
     const wrapper = mount(AiNoticeDialog, {
