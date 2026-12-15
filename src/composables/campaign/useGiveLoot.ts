@@ -25,6 +25,8 @@ export interface GiveItemDescriptor {
    */
   isIdentified?: boolean;
   quantity: number;
+  /** The most that can be given of something with no pack row, such as a fight's loot list. */
+  cap?: number;
   /** A pack row being handed out: the server consumes it in the same transaction. */
   source?: {
     kind: "party" | "npc";
@@ -68,8 +70,9 @@ export function useGiveLoot() {
       reportChatFailure(e, "give the item");
       return false;
     }
-    if (item.source) {
-      // The row left its pack inside the transaction; whatever shows that pack must re-read it.
+    // A give to the stash or one hero posts no line, and a pack row leaves its owner inside the
+    // transaction: whatever shows a pack must re-read it.
+    if (item.source || target.mode === "stash" || target.mode === "hero") {
       await Promise.all(
         (["party-inventory", "npc-inventory", "items"] as const).map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       );

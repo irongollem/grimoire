@@ -34,7 +34,7 @@ While a search or a chip is active:
 
 ## Give to
 
-As DM, use **Give to…** (the hand beside a row's menu). It offers free to grab, Need or Greed when your table uses it, the party stash and every character except the one carrying it, with **How many** for a stack. Each give leaves a line in the chat. Players choose **Give to** inside the row's menu.
+As DM, use **Give to…** (the hand beside a row's menu). It offers free to grab, Need or Greed when your table uses it, the party stash and every character except the one carrying it, with **How many** for a stack. A give to the stash or one character is quiet: it shows up in the pack, with no chat message. Free to grab and Need or Greed post a claim card in the chat. Charges, curses, notes and what is inside a container travel with the item. Players choose **Give to** inside the row's menu.
 
 The item lands in the receiver's backpack, not worn and not attuned. If it is a container, what is inside goes with it. On a desktop you can also drag a row onto another column to give it whole. Dragging is turned off on phones.
 

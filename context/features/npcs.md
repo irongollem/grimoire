@@ -178,7 +178,7 @@ All fields are nullable; empty fields are hidden in view mode.
 
 #### Inventory Tab
 
-`NpcInventorySection` — lets the DM add items from the vault to this NPC's carry list. Items show quantity, optional notes, and a "Vault" link. **Give to…** (`GiveToMenu`, #1437 t7) hands a row out: free to grab, Roll Need or Greed (when the table uses the rule), the party stash, or one hero straight into their pack, plus how many; the server takes it off the NPC's list in the same transaction (`give_item`) (for loot hand-outs during play).
+`NpcInventorySection` — lets the DM add items from the vault to this NPC's carry list. Items show quantity, optional notes, and a "Vault" link. **Give to…** (`GiveToMenu`, #1437 t7) hands a row out: free to grab, Roll Need or Greed (when the table uses the rule), the party stash, or one hero straight into their pack, plus how many; the server takes it off the NPC's list in the same transaction (`give_item`); the row's notes are the DM's own and stay behind, and a give to the stash or one hero posts no chat line (for loot hand-outs during play).
 
 #### Relations Tab (view mode only)
 

@@ -386,6 +386,42 @@ describe("sendItemDrop hands the DM's Need or Greed choice to the server", () =>
     const { sendItemDrop } = useCampaignMessages();
     await expect(sendItemDrop("Rope", null, 1, null, { mode: "free" })).rejects.toMatchObject({ message: "Not authorized" });
   });
+
+  // Fails if the empty row a quiet give answers with is pushed as a chat line.
+  it("a quiet give adds no line to the chat", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: { id: null, type: null, created_at: null }, error: null } as never);
+    const { sendItemDrop, messages } = useCampaignMessages();
+    const before = messages.value.length;
+    await sendItemDrop("Rope", null, 1, null, { mode: "stash" });
+    expect(messages.value).toHaveLength(before);
+  });
+
+  // Fails if a give with nowhere to go returns quietly: the menu would say "Given" and a loot list would drop the item.
+  it("a give with no campaign, or in a test run, throws", async () => {
+    const { sendItemDrop, splitCoins, giveCoinsTo, sendCurrencyDrop } = useCampaignMessages();
+    const gives = () => [
+      sendItemDrop("Rope", null, 1, null, { mode: "free" }),
+      splitCoins({ gp: 5 }),
+      giveCoinsTo("pm1", { gp: 5 }),
+      sendCurrencyDrop({ gp: 5 }),
+    ];
+    mocks.campaignStore.activeCampaignId = null as never;
+    for (const give of gives()) await expect(give).rejects.toThrow("Open a campaign first.");
+    mocks.campaignStore.activeCampaignId = "c1";
+    mocks.testRun = true;
+    for (const give of gives()) await expect(give).rejects.toThrow("test run");
+    mocks.testRun = false;
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  // Fails if a test fight's thrown weapon errors (the weapon could then not be thrown) or reaches the table's chat.
+  it("a thrown weapon in a test run posts nothing and does not fail", async () => {
+    mocks.testRun = true;
+    const { sendItemDrop } = useCampaignMessages();
+    await sendItemDrop("Dagger", null, 1, null, { thrown: true });
+    mocks.testRun = false;
+    expect(fake.rows("campaign_messages").filter((m) => m.type === "item_drop")).toEqual([]);
+  });
 });
 
 describe("coin gives", () => {
@@ -421,15 +457,4 @@ describe("coin gives", () => {
     await expect(giveCoinsTo("pm1", { gp: 5 })).rejects.toMatchObject({ message: "Not authorized" });
   });
 
-  // Fails if the runner's rehearsal can pay out: the loot panel there offers the same dialog.
-  it("a test run gives no coin by any of the three ways", async () => {
-    mocks.testRun = true;
-    const { splitCoins, giveCoinsTo, sendCurrencyDrop } = useCampaignMessages();
-    await splitCoins({ gp: 5 });
-    await giveCoinsTo("pm1", { gp: 5 });
-    await sendCurrencyDrop({ gp: 5 });
-    mocks.testRun = false;
-    expect(supabase.rpc).not.toHaveBeenCalled();
-    expect(fake.rows("campaign_messages").filter((m) => m.type === "currency_drop")).toEqual([]);
-  });
 });

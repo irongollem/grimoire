@@ -1,13 +1,16 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { effectScope, ref } from "vue";
 
 const mocks = vi.hoisted(() => ({
   giveItem: vi.fn(),
   needOrGreed: { value: false },
   openChat: vi.fn(),
   success: vi.fn(),
+  campaign: { activeCampaignId: "c1" as string | null },
 }));
+
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
 
 vi.mock("@/composables/campaign/useGiveLoot", () => ({ useGiveLoot: () => ({ giveItem: mocks.giveItem }) }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => mocks.needOrGreed }));
@@ -18,6 +21,7 @@ vi.mock("@/composables/party/useActiveParty", () => ({
 }));
 
 import GiveToMenu from "./GiveToMenu.vue";
+import { useHotkeys } from "@/composables/useHotkeys";
 import type { GiveItemDescriptor } from "@/composables/campaign/useGiveLoot";
 
 const rope: GiveItemDescriptor = { name: "Rope", itemRef: null, rarity: "mundane", imageUrl: null, description: null, isContainer: false, quantity: 3 };
@@ -38,6 +42,7 @@ beforeEach(() => {
   mocks.needOrGreed.value = false;
   mocks.openChat.mockReset();
   mocks.success.mockReset();
+  mocks.campaign.activeCampaignId = "c1";
 });
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -123,6 +128,37 @@ describe("GiveToMenu", () => {
     await openMenu({ blocked: true });
     expect(button("Free to grab")?.disabled).toBe(true);
     expect(button("Bram")?.disabled).toBe(true);
+  });
+
+  // Fails if a fight's loot can be given more often than the fight holds it.
+  it("a capped item cannot be raised above its cap", async () => {
+    await openMenu({ item: { ...rope, quantity: 2, cap: 2 } });
+    expect(document.body.querySelector<HTMLButtonElement>('[aria-label="One more"]')?.disabled).toBe(true);
+  });
+
+  // Fails if the menu opens with nowhere to give to: the give would only fail after the tap.
+  it("is disabled with the reason written out when no campaign is open", async () => {
+    mocks.campaign.activeCampaignId = null;
+    const wrapper = await openMenu();
+    expect(wrapper.get("button").attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("Open a campaign to give this.");
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  // Fails if Escape reaches the dialog the menu was opened from (both close), or focus is left behind.
+  it("Escape closes the menu alone and returns to its button", async () => {
+    const beneath = vi.fn();
+    const scope = effectScope();
+    scope.run(() => useHotkeys([{ combo: "escape", description: "Close the sheet", handler: beneath }], { layer: "overlay" }));
+    const wrapper = await openMenu();
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(document.activeElement).toBe(dialog);
+    dialog?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(beneath).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(wrapper.get("button").element);
+    scope.stop();
   });
 
   // Fails if two quick taps both go through: two copies would be handed out.

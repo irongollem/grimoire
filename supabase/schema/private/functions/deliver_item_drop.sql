@@ -21,9 +21,17 @@ declare
                          then p_meta->>'quality' else 'standard' end;
   -- Throwing a weapon does not end attunement, so the character who was attuned to it still is when they pick it up.
   v_attuned boolean := coalesce(p_party_member_id::text = p_meta->>'attuned_member_id', false);
+  v_charges integer := (p_meta->>'current_charges')::integer;
+  v_cursed boolean := coalesce((p_meta->>'curse_revealed')::boolean, false);
+  v_notes text := p_meta->>'notes';
+  v_contents uuid[] := array(select e::uuid from jsonb_array_elements_text(coalesce(p_meta->'contents', '[]'::jsonb)) e);
+  v_from uuid := nullif(p_meta->>'contents_from', '')::uuid;
+  v_inside uuid[];
   v_existing uuid;
+  v_new uuid;
 begin
-  if v_item_id is not null or v_library_item_id is not null then
+  if (v_item_id is not null or v_library_item_id is not null)
+     and v_charges is null and not v_cursed and v_notes is null and cardinality(v_contents) = 0 then
     select id into v_existing from public.party_inventory
     where campaign_id = p_campaign_id
       and item_id is not distinct from v_item_id
@@ -37,6 +45,8 @@ begin
       and is_identified = v_identified
       and is_attuned = v_attuned
       and is_container = v_container
+      and current_charges is null
+      and not curse_revealed
     limit 1;
   end if;
 
@@ -44,16 +54,43 @@ begin
     update public.party_inventory
     set quantity = quantity + p_qty
     where id = v_existing;
-  else
-    insert into public.party_inventory
-      (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location,
-       is_container, is_identified, is_attuned, quality)
-    values (
-      p_campaign_id, p_user_id, v_item_id, v_library_item_id, v_base,
-      p_meta->>'item_name', p_qty, p_party_member_id, 'backpack',
-      v_container, v_identified, v_attuned, v_quality
-    );
+    return;
   end if;
+
+  insert into public.party_inventory
+    (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location,
+     is_container, is_identified, is_attuned, quality, current_charges, curse_revealed, notes)
+  values (
+    p_campaign_id, p_user_id, v_item_id, v_library_item_id, v_base,
+    p_meta->>'item_name', p_qty, p_party_member_id, 'backpack',
+    v_container, v_identified, v_attuned, v_quality, v_charges, v_cursed, v_notes
+  )
+  returning id into v_new;
+
+  -- Only what is still where it was left, loose in the backpack: a thing moved, equipped or
+  -- attuned since is not pulled back. The first taker of a stack of containers gets what was inside.
+  select array_agg(pi.id) into v_inside from public.party_inventory pi
+   where pi.id = any (v_contents) and pi.campaign_id = p_campaign_id
+     and pi.container_id is null and pi.carried_by is not distinct from v_from
+     and pi.location = 'backpack' and not pi.is_equipped and not pi.is_attuned;
+  if v_inside is null then
+    return;
+  end if;
+  update public.party_inventory
+     set container_id = v_new, location = 'container', carried_by = p_party_member_id,
+         slot = null, is_equipped = false, is_attuned = false
+   where id = any (v_inside);
+  -- A bag inside the bag keeps what it holds.
+  with recursive deeper as (
+    select pi.id from public.party_inventory pi
+     where pi.container_id = any (v_inside) and pi.carried_by is not distinct from v_from
+    union
+    select pi.id from public.party_inventory pi join deeper d on pi.container_id = d.id
+     where pi.carried_by is not distinct from v_from
+  )
+  update public.party_inventory
+     set carried_by = p_party_member_id, slot = null, is_equipped = false, is_attuned = false
+   where id in (select id from deeper);
 end;
 $$;
 

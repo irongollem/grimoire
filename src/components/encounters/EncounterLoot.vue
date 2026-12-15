@@ -184,6 +184,7 @@ function giveDescriptor(item: Item, qty: number): GiveItemDescriptor {
     mundaneDescription: item.mundane_description,
     isContainer: item.tags?.includes("container") ?? false,
     quantity: qty,
+    cap: qty,
   };
 }
 

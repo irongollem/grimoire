@@ -20,6 +20,7 @@ vi.mock("@/composables/items/useItemsByIds", async () => {
   return { useItemsByIds: () => ({ data: ref(new Map([["flame@sword", { id: "flame@sword", name: "Flame Tongue (Sword)", rarity: "rare", tags: [], mundane_image_url: null, mundane_description: null }]])) }) };
 });
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({ openChat: vi.fn() }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 
 const item = { id: "item-1", name: "Longsword", rarity: "mundane", tags: [] } as unknown as Item;
 

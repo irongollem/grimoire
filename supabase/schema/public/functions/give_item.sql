@@ -15,10 +15,8 @@ declare
   v_pi public.party_inventory;
   v_ni public.npc_inventory;
   v_meta jsonb;
-  v_claimer text;
-  v_at text := to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+  v_contents jsonb;
   v_given boolean;
-  v_moved boolean := false;
   v_row public.campaign_messages;
 begin
   -- Giving is the DM's move. coalesce: a NULL here must refuse, never fall through.
@@ -41,11 +39,8 @@ begin
                 where cm.party_member_id = v_member.id and cm.restored_at is null) then
       raise exception 'That character is no longer in the party' using errcode = '22023';
     end if;
-    v_claimer := v_member.name;
   elsif p_party_member_id is not null then
     raise exception 'Only a hero can be named for this' using errcode = '22023';
-  else
-    v_claimer := 'Party stash';
   end if;
 
   if p_mode = 'roll' and not exists (
@@ -64,7 +59,8 @@ begin
 
   -- Fresh and unclaimed whatever the client sent; never a roll (this is a definer, so the
   -- trigger does not strip one for us). The roll mode is ours to set.
-  v_meta := (p_metadata - 'roll' - 'thrown' - 'npc_id' - 'roll_mode' - 'split') || jsonb_build_object(
+  v_meta := (p_metadata - 'roll' - 'thrown' - 'npc_id' - 'roll_mode' - 'split' - 'attuned_member_id'
+                        - 'current_charges' - 'curse_revealed' - 'notes' - 'contents' - 'contents_from') || jsonb_build_object(
     'quantity', p_quantity,
     'quantity_remaining', p_quantity,
     'claims', '[]'::jsonb,
@@ -94,7 +90,7 @@ begin
     end if;
     -- Identity comes from the row, never from the client.
     v_meta := (v_meta - 'item_id' - 'library_item_id' - 'base_library_item_id' - 'quality'
-                      - 'is_identified' - 'is_container' - 'attuned_member_id') || jsonb_build_object(
+                      - 'is_identified' - 'is_container') || jsonb_build_object(
       'item_name', v_pi.name,
       'item_id', v_pi.item_id,
       'library_item_id', v_pi.library_item_id,
@@ -103,6 +99,13 @@ begin
       'is_identified', v_pi.is_identified,
       'is_container', v_pi.is_container
     );
+    -- What the delivery needs to rebuild the row. The notes are the pack's, which the
+    -- players already read; attunement is kept only if the same character gets it back.
+    v_meta := v_meta || jsonb_strip_nulls(jsonb_build_object(
+      'current_charges', v_pi.current_charges,
+      'curse_revealed', nullif(v_pi.curse_revealed, false),
+      'notes', v_pi.notes,
+      'attuned_member_id', case when v_pi.is_attuned then v_pi.carried_by end));
   elsif p_source_kind = 'npc' then
     select * into v_ni from public.npc_inventory ni
      where ni.id = p_source_id and ni.campaign_id = p_campaign_id
@@ -113,8 +116,9 @@ begin
     if p_quantity > v_ni.quantity then
       raise exception 'Give between 1 and % of these', v_ni.quantity using errcode = '22023';
     end if;
+    -- npc_inventory.notes are the DM's private notes: they stay behind, never in a drop.
     v_meta := (v_meta - 'item_id' - 'library_item_id' - 'base_library_item_id' - 'quality'
-                      - 'is_identified' - 'is_container' - 'attuned_member_id') || jsonb_build_object(
+                      - 'is_identified' - 'is_container') || jsonb_build_object(
       'item_name', v_ni.name,
       'item_id', v_ni.item_id,
       'library_item_id', v_ni.library_item_id,
@@ -126,30 +130,43 @@ begin
   end if;
 
   -- A definer skips the "shown to this campaign" triggers on messages and packs, so the
-  -- check is made here: an item id the DM could not have put in a pack by hand would
-  -- otherwise make another member's private item readable by the whole table. A party row
-  -- is in a pack already. A campaign's own item counts, so a co-DM can give it.
-  if p_source_kind is distinct from 'party'
-     and nullif(v_meta ->> 'item_id', '') is not null
-     and not private.item_shown_to_campaign((v_meta ->> 'item_id')::uuid, p_campaign_id)
-     and not exists (select 1 from public.items i
-                      where i.id = (v_meta ->> 'item_id')::uuid and i.campaign_id = p_campaign_id)
-  then
+  -- check is made here, over every id the message would count as shown (item_id and
+  -- rolled_atoms): an id the DM could not have put in a pack by hand would otherwise make
+  -- another member's private item readable by the whole table. A party row's own item is
+  -- in a pack already. A campaign's own item counts, so a co-DM can give it.
+  if exists (
+    select 1 from private.message_item_ids(v_meta) x(id)
+     where not private.item_shown_to_campaign(x.id, p_campaign_id)
+       and not exists (select 1 from public.items i where i.id = x.id and i.campaign_id = p_campaign_id)
+  ) then
     raise exception 'That item has not been shown to this campaign' using errcode = '42501';
   end if;
 
-  -- The row is on the table now: consume it in this transaction, so a failure below
-  -- leaves the pack as it was. A party row handed to a hero or the stash is MOVED instead
-  -- (give_inventory_item keeps its charges, notes and curse state) and the claimed line is
-  -- written by hand, because delivering it as a drop as well would duplicate it.
+  -- The pack row leaves in this transaction, so a failure below leaves the pack as it was.
+  -- Handed to a hero or the stash it goes quietly, as it always has: nothing is posted, the
+  -- pack shows it arriving. A party row is then MOVED (give_inventory_item keeps its
+  -- charges, notes, curse state and contents).
   if p_source_kind = 'party' then
     if v_given then
       if v_pi.carried_by is not distinct from v_member.id then
         raise exception 'They already carry that' using errcode = '22023';
       end if;
       perform public.give_inventory_item(v_pi.id, v_member.id, p_quantity);
-      v_moved := true;
-    elsif p_quantity = v_pi.quantity then
+      return null;
+    end if;
+    if v_pi.is_container then
+      -- Remember what travels with it, then set everything inside loose in the carrier's
+      -- pack: if nobody takes the drop, the contents are still there.
+      select jsonb_agg(pi.id) into v_contents from public.party_inventory pi
+       where pi.container_id = v_pi.id and pi.carried_by is not distinct from v_pi.carried_by;
+      update public.party_inventory
+         set container_id = null, location = 'backpack', slot = null, is_equipped = false, is_attuned = false
+       where container_id = v_pi.id;
+      if v_contents is not null then
+        v_meta := v_meta || jsonb_build_object('contents', v_contents, 'contents_from', v_pi.carried_by);
+      end if;
+    end if;
+    if p_quantity = v_pi.quantity then
       delete from public.party_inventory where id = v_pi.id;
     else
       update public.party_inventory set quantity = quantity - p_quantity where id = v_pi.id;
@@ -162,21 +179,9 @@ begin
     end if;
   end if;
 
-  if v_moved then
-    insert into public.campaign_messages (campaign_id, user_id, recipient_user_id, sender_name, message, type, metadata)
-    values (p_campaign_id, v_uid, null, v_sender,
-            'gave ' || (v_meta->>'item_name') || ' to ' || v_claimer, 'item_drop',
-            v_meta || jsonb_build_object(
-              'roll_mode', 'give',
-              'quantity_remaining', 0,
-              'claimed_by_user_id', v_uid::text,
-              'claimed_by_name', v_claimer,
-              'claimed_party_member_id', v_member.id,
-              'claims', jsonb_build_array(jsonb_build_object(
-                'user_id', v_uid::text, 'name', v_claimer, 'party_member_id', v_member.id,
-                'qty', p_quantity, 'at', v_at))))
-    returning * into v_row;
-    return v_row;
+  if v_given then
+    perform private.deliver_item_drop(p_campaign_id, v_uid, v_meta, v_member.id, p_quantity);
+    return null;
   end if;
 
   -- 'roll' carries no roll_mode: stamp_need_or_greed adds the roll to a fresh DM drop when
@@ -184,21 +189,11 @@ begin
   -- stripped any the client sent).
   if p_mode = 'free' then
     v_meta := v_meta || jsonb_build_object('roll_mode', 'free');
-  elsif v_given then
-    v_meta := v_meta || jsonb_build_object('roll_mode', 'give');
   end if;
 
   insert into public.campaign_messages (campaign_id, user_id, recipient_user_id, sender_name, message, type, metadata)
-  values (p_campaign_id, v_uid, null, v_sender,
-          case when v_given then 'gave ' || (v_meta->>'item_name') || ' to ' || v_claimer
-               else 'dropped ' || (v_meta->>'item_name') end,
-          'item_drop', v_meta)
+  values (p_campaign_id, v_uid, null, v_sender, 'dropped ' || (v_meta->>'item_name'), 'item_drop', v_meta)
   returning * into v_row;
-
-  if v_given then
-    perform public.claim_item_drop(v_row.id, v_claimer, v_member.id, null);
-    select * into v_row from public.campaign_messages where id = v_row.id;
-  end if;
   return v_row;
 end;
 $$;
@@ -206,7 +201,7 @@ $$;
 --
 -- Name: FUNCTION give_item(p_campaign_id uuid, p_mode text, p_party_member_id uuid, p_quantity integer, p_sender_name text, p_metadata jsonb, p_source_kind text, p_source_id uuid); Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON FUNCTION public.give_item(p_campaign_id uuid, p_mode text, p_party_member_id uuid, p_quantity integer, p_sender_name text, p_metadata jsonb, p_source_kind text, p_source_id uuid) IS 'The DM gives an item: free (grab it), roll (Need or Greed), stash or hero (already claimed). From nothing (conjured) or from a party / NPC pack row, which is consumed or moved in the same transaction (#1437).';
+COMMENT ON FUNCTION public.give_item(p_campaign_id uuid, p_mode text, p_party_member_id uuid, p_quantity integer, p_sender_name text, p_metadata jsonb, p_source_kind text, p_source_id uuid) IS 'The DM gives an item: free (grab it) or roll (Need or Greed) post a drop and return it; stash or hero deliver it quietly and return nothing. From nothing (conjured) or from a party / NPC pack row, which is consumed or moved in the same transaction (#1437).';
 
 --
 -- Name: FUNCTION give_item(p_campaign_id uuid, p_mode text, p_party_member_id uuid, p_quantity integer, p_sender_name text, p_metadata jsonb, p_source_kind text, p_source_id uuid); Type: ACL; Schema: public; Owner: -

@@ -87,7 +87,7 @@ On an item's **view page**, **Give to…** puts it in front of the table:
 - **Party stash**: adds it to the shared party inventory.
 - **One hero**: straight into that character's backpack.
 
-**How many** sets the count, and **Quality** the state it arrives in. Every give leaves a line in the chat. A magic item shows only its mundane appearance and description there until it is identified. The same menu is on encounter loot, an NPC's pack and the party's packs.
+**How many** sets the count, and **Quality** the state it arrives in. Free to grab and Need or Greed post a claim card in the chat, where a magic item shows only its mundane appearance and description until it is identified; a give to the stash or one hero is quiet and simply appears in the pack. The same menu is on encounter loot, an NPC's pack and the party's packs.
 
 A shared/library item is cloned into your own Vault automatically the first time you give it this way, so the inventory entry always points at something you own.
 

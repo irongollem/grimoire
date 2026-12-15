@@ -567,6 +567,18 @@ export function useCampaignMessages() {
     if (data) _optimisticPush(data as CampaignMessage);
   }
 
+  /**
+   * Who is handing something out, and where. Throws rather than returning when there is nowhere to post to:
+   * a silent return reads as a success, and the callers then say "Given" or take the item away (#1437 t7).
+   */
+  function dropTarget(): { cid: string; uid: string } {
+    if (testRun.active()) throw new Error("Nothing can be handed out during a test run.");
+    const cid = campaign.activeCampaignId;
+    const uid = auth.user?.id;
+    if (!cid || !uid) throw new Error("Open a campaign first.");
+    return { cid, uid };
+  }
+
   interface ItemDropOptions {
     senderName?: string;
     imageUrl?: string | null;
@@ -599,8 +611,9 @@ export function useCampaignMessages() {
    */
   async function sendItemDrop(itemName: string, itemId: string | null, quantity: number, rarity: string | null, opts: ItemDropOptions = {}) {
     const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, attunedMemberId, giveTo, source, mode } = opts;
-    const cid = campaign.activeCampaignId;
-    if (testRun.active() || !cid || !auth.user?.id) return;
+    // A test fight throws weapons like a real one and leaves nothing on the table's chat.
+    if (thrown && testRun.active()) return;
+    const { cid, uid } = dropTarget();
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
     const metadata: ItemDropMetadata = {
       ...itemRefColumns(itemId), item_name: itemName, item_rarity: rarity, quantity,
@@ -631,12 +644,13 @@ export function useCampaignMessages() {
         ...(source ? { p_source_kind: source.kind, p_source_id: source.id } : {}),
       });
       if (error) throw error;
-      if (data) _optimisticPush(data as CampaignMessage);
+      // A give to the stash or one hero is quiet: the function posts no line and answers with an empty row.
+      if (data?.id) _optimisticPush(data as CampaignMessage);
       return;
     }
     const insert: CampaignMessageInsert = {
       campaign_id: cid,
-      user_id: auth.user.id,
+      user_id: uid,
       recipient_user_id: null,
       sender_name: speaker.name,
       message,
@@ -649,8 +663,7 @@ export function useCampaignMessages() {
   }
 
   async function sendCurrencyDrop(coins: Coins, label?: string) {
-    const cid = campaign.activeCampaignId;
-    if (testRun.active() || !cid || !auth.user?.id) return;
+    const { cid, uid } = dropTarget();
     // Clamp every coin to a non-negative integer at the source — a negative drop
     // would subtract from the claimer's purse, and fractional coins corrupt wallets.
     const clean = wholeCoins(coins);
@@ -665,7 +678,7 @@ export function useCampaignMessages() {
     };
     const insert: CampaignMessageInsert = {
       campaign_id: cid,
-      user_id: auth.user.id,
+      user_id: uid,
       recipient_user_id: null,
       sender_name: speaker.name,
       message: label ? `dropped ${label}: ${text}` : `dropped currency: ${text}`,
@@ -679,8 +692,7 @@ export function useCampaignMessages() {
 
   /** An even split into every living purse; what does not divide stays with the DM (`split_coins`). */
   async function splitCoins(coins: Coins, label?: string) {
-    const cid = campaign.activeCampaignId;
-    if (testRun.active() || !cid || !auth.user?.id) return;
+    const { cid } = dropTarget();
     const clean = wholeCoins(coins);
     if (!formatCoins(clean)) return;
     const { data, error } = await supabase.rpc("split_coins", {
@@ -696,8 +708,7 @@ export function useCampaignMessages() {
 
   /** Coin straight into one hero's purse, posted already claimed (`give_coins_drop`). */
   async function giveCoinsTo(memberId: string, coins: Coins, label?: string) {
-    const cid = campaign.activeCampaignId;
-    if (testRun.active() || !cid || !auth.user?.id) return;
+    const { cid } = dropTarget();
     const clean = wholeCoins(coins);
     if (!formatCoins(clean)) return;
     const { data, error } = await supabase.rpc("give_coins_drop", {
