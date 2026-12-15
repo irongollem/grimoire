@@ -111,30 +111,48 @@
           :class="['z-10', $slots['image-footer'] && 'bottom-9!']"
         />
         <!--
-          The stance/CR pill shares the action chips' treatment — same 1.5rem
-          height, same 50% tint, same backdrop blur — because all three sit in the
-          same corner strip over the same artwork. It was 0.25rem shorter at 93%
-          opacity, which read as three things that had been placed by three
-          different people.
+          One row over the artwork: Edit and Reveal on the left, the stance/CR
+          pill and any end actions on the right. One flex row rather than two
+          corners, so a narrow card (four across beside the docked Familiar)
+          drops the pill to a second line instead of drawing it under the buttons.
+
+          The pill shares the action chips' treatment, same 1.5rem height, same
+          50% tint, same backdrop blur, because all sit in the same strip over
+          the same artwork. It was 0.25rem shorter at 93% opacity, which read as
+          three things that had been placed by three different people.
         -->
-        <span
-          v-if="badgeText"
-          class="absolute top-2 right-2 flex h-6 items-center rounded px-1.5 text-eyebrow font-bold text-white backdrop-blur-sm"
+        <div
+          v-if="badgeText || $slots['actions-start'] || $slots['actions-end']"
+          class="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap items-start gap-1.5"
+          data-testid="card-top-strip"
         >
-          <!--
-            The tint is a layer at `opacity-50` rather than a `/50` on the colour
-            class, so the ramp needs exactly one map: `bg-relationship-hostile`
-            and `bg-relationship-hostile/50` are different literals, and Tailwind
-            only generates the ones written in source. Opacity on the layer also
-            leaves the label at full strength, which `/50` on the element would
-            not.
-          -->
-          <span
-            class="absolute inset-0 rounded opacity-50"
-            :class="badgeClass ?? 'bg-muted-foreground'"
-          />
-          <span class="relative">{{ badgeText }}</span>
-        </span>
+          <div v-if="$slots['actions-start']" class="pointer-events-auto flex items-center gap-1.5">
+            <slot name="actions-start" :art-free="artFree" />
+          </div>
+          <div class="ml-auto flex items-center gap-1.5">
+            <span
+              v-if="badgeText"
+              class="relative flex h-6 items-center rounded px-1.5 text-eyebrow font-bold text-white backdrop-blur-sm"
+            >
+              <!--
+                The tint is a layer at `opacity-50` rather than a `/50` on the colour
+                class, so the ramp needs exactly one map: `bg-relationship-hostile`
+                and `bg-relationship-hostile/50` are different literals, and Tailwind
+                only generates the ones written in source. Opacity on the layer also
+                leaves the label at full strength, which `/50` on the element would
+                not.
+              -->
+              <span
+                class="absolute inset-0 rounded opacity-50"
+                :class="badgeClass ?? 'bg-muted-foreground'"
+              />
+              <span class="relative">{{ badgeText }}</span>
+            </span>
+            <div v-if="$slots['actions-end']" class="pointer-events-auto flex items-center gap-1.5">
+              <slot name="actions-end" :art-free="artFree" />
+            </div>
+          </div>
+        </div>
 
         <!--
           A strip along the bottom of the artwork, over a gradient. The item vault
@@ -160,14 +178,6 @@
         <slot name="body" :art-free="artFree" />
       </div>
     </template>
-
-    <!-- Corner chips (Edit, Reveal). `z-10` puts them above the card link. -->
-    <div v-if="!artFree && $slots['actions-start']" class="absolute top-2 left-2 z-10 flex items-center gap-1.5">
-      <slot name="actions-start" :art-free="artFree" />
-    </div>
-    <div v-if="!artFree && $slots['actions-end']" class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
-      <slot name="actions-end" :art-free="artFree" />
-    </div>
   </div>
 </template>
 
