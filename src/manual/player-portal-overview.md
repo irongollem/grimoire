@@ -21,7 +21,7 @@ The Player Portal is a completely separate interface from the app you use as DM:
 
 You generate an invite link in **Campaign Settings → Invites**: links carry a role (currently always player), an optional label, an expiry date, and a maximum use count. A player who opens the link signs up or signs in, and Grimoire validates the token, adds them as a member of the campaign, and drops them straight into the portal. See [Inviting Players](#inviting-players) for the full walkthrough of generating and managing those links.
 
-A player with no campaign membership at all (they haven't joined anything yet) sees **Home**: the cross-campaign character pool, their campaign list, and a box for an invite link or code, with a link to the **Hall of the Fallen** once a character has fallen. There are no tabs until they are in a campaign; every other page has a back button to Home, and **Settings** and **Reload to update** are in the hamburger menu.
+A player with no campaign membership at all (they haven't joined anything yet) sees **Home**: the cross-campaign character pool, their campaign list, and a box for an invite link or code, with a link to the **Hall of the Fallen** once a character has fallen. There are no tabs and no Search until they are in a campaign; every other page has a back button to Home, and **Settings** and **Reload to update** are in the hamburger menu.
 
 ## Navigation
 
