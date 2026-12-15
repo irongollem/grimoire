@@ -33,9 +33,8 @@ import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
 import { useCreationOriginFeat } from "@/composables/party/useCreationOriginFeat";
-import { skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
-import { useMemberPassives } from "@/composables/party/usePassiveScores";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import type { SkillCheckSource } from "@/rules/skillCheck";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import {
   ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL, WIZARD_STEPS,
   type CharacterFormState, type AbilityKey, type AsiMode, type ScoreMode,
@@ -574,7 +573,7 @@ export function useCharacterCreationForm() {
     f.skill_proficiencies[key] = val;
   }
   function skillBonus(key: keyof typeof f.skill_proficiencies): string {
-    const bonus = skillCheckBonus(skillSource.value, key, jack.value);
+    const bonus = memberSkills.bonus(key, skillSource.value);
     return (bonus >= 0 ? "+" : "") + bonus;
   }
   function toggleSave(key: SaveKey) {
@@ -587,8 +586,8 @@ export function useCharacterCreationForm() {
     return (bonus >= 0 ? "+" : "") + bonus;
   }
 
-  // Editing scores Jack of All Trades from the member's granted features; a new character has no class yet, so none.
-  const { jack } = useJackOfAllTrades(() => existingMember.value);
+  // Editing scores the features, gear and rules of the saved character; a new character has none yet.
+  const memberSkills = useMemberSkills(() => existingMember.value);
 
   // The form scores like a member: same rules module as the sheet and the DM's tracker.
   const skillSource = computed<SkillCheckSource>(() => ({
@@ -596,7 +595,7 @@ export function useCharacterCreationForm() {
     proficiency_bonus: profBonus.value,
     skill_proficiencies: f.skill_proficiencies,
   }));
-  const { passive } = useMemberPassives(() => existingMember.value);
+  const { passive } = memberSkills;
   const passivePerception    = computed(() => passive("perception", skillSource.value));
   const passiveInsight       = computed(() => passive("insight", skillSource.value));
   const passiveInvestigation = computed(() => passive("investigation", skillSource.value));

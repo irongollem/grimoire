@@ -29,7 +29,7 @@
         <AwarenessRollButton
           v-if="awarenessOn"
           :member="member"
-          :jack="jack"
+          :creature="creature"
           :roll="awarenessRolls?.get(member.id)"
           :pending="spend.isPending.value"
           @use="spend.mutate([member.id])"
@@ -52,8 +52,7 @@ import { computed } from "vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { useHeroAc } from "@/composables/party/useHeroAc";
-import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { useCampaignPassives } from "@/composables/party/usePassiveScores";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import type { PartyMember } from "@/types/party.types";
 import AwarenessRollButton from "./AwarenessRollButton.vue";
@@ -74,9 +73,8 @@ const emit = defineEmits<{ "toggle-select": [] }>();
 provideCharacterRuleset(() => member);
 
 const { ac, acTitle } = useHeroAc(() => member);
-const { jackFor } = useCampaignJackOfAllTrades();
-const jack = computed(() => jackFor(member));
-const { passiveOf } = useCampaignPassives();
+const { passiveOf, creatureOf } = useCampaignSkills();
+const creature = computed(() => creatureOf(member));
 const passivePerception = computed(() => passiveOf(member, "perception"));
 
 const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();

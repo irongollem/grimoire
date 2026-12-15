@@ -62,7 +62,7 @@
           v-if="activeTab === 'profs'"
           :form="proficienciesSlice"
           :prof-bonus="profBonus"
-          :jack="jack"
+          :bonus="bonus"
           @update:form="applyProficienciesPatch"
         />
 
@@ -114,7 +114,6 @@ import { IconClose } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import TabBar from "@/components/common/controls/TabBar.vue";
 import PartyMemberIdentityTab from "./PartyMemberIdentityTab.vue";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import PartyMemberAbilitiesTab from "./PartyMemberAbilitiesTab.vue";
 import PartyMemberProficienciesTab from "./PartyMemberProficienciesTab.vue";
 import PartyMemberPersonaTab from "./PartyMemberPersonaTab.vue";
@@ -125,7 +124,7 @@ import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { holdsUnlock } from "@/rules/features/unlocks";
 import { activeEffectsOf } from "@/rules/activeEffects";
 import { useWornGear } from "@/composables/party/useWornGear";
-import { useMemberPassives } from "@/composables/party/usePassiveScores";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
@@ -173,8 +172,7 @@ provideCharacterRuleset(() => props.member);
 const memberId = computed(() => props.member.id);
 const { data: characterClassRows } = useCharacterClasses(memberId);
 // Jack of All Trades from the saved class rows; "none" until they load.
-const { jack } = useJackOfAllTrades(() => props.member);
-const { passive } = useMemberPassives(() => props.member);
+const { bonus, passive } = useMemberSkills(() => props.member);
 const multiclassLabel = computed(() => classLabel(characterClassRows.value, { subclass: true }));
 const multiclassTotal = computed(() => levelsSpent(characterClassRows.value));
 // Pickers offer only what the campaign permits; `allSpecies` (ungated) still

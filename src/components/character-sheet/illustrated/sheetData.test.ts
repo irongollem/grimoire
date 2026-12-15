@@ -14,8 +14,8 @@ import { sheetNumbers } from "@/rules/sheetNumbers";
 
 // The numbers a sheet is handed (`useSheetNumbers`): the default fixture's 30 ft walk and 32 hit points.
 // The scores in effect default to the stored ones (nothing worn or held raises them), as `useSheetNumbers` hands them.
-const numbersFor = (m: Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">) =>
-  sheetNumbers({ member: { speed: 30, max_hp: 32, origin_grants: { species: null }, proficiency_bonus: 4 }, creature: {}, scores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha }, ruleset: "2014" });
+const numbersFor = (m: PartyMember, creature: Parameters<typeof sheetNumbers>[0]["creature"] = {}) =>
+  sheetNumbers({ member: { speed: 30, max_hp: 32, origin_grants: { species: null }, proficiency_bonus: m.proficiency_bonus, skill_proficiencies: m.skill_proficiencies }, creature, scores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha }, ruleset: "2014" });
 
 function member(overrides: Partial<PartyMember> = {}): PartyMember {
   return {
@@ -251,7 +251,7 @@ describe("toFront — skill proficiency/expertise math", () => {
     // PHB 2014 "Bard": half of PB 3, rounded down, is +1 on any check without proficiency.
     const m = member({ dex: 16, wis: 10, proficiency_bonus: 3, initiative_bonus: 0, skill_proficiencies: {}, ruleset: "2014" });
     const bard = input(classRow("cleric", 2, { is_primary: true }));
-    const front = toFront(m, [], bard, null, null, 12, numbersFor(m), jackOf("2014"));
+    const front = toFront(m, [], bard, null, null, 12, numbersFor(m, { features: jackOf("2014").features }), jackOf("2014"));
     expect(front.skills.find((s) => s.name === "Stealth")?.mod).toBe("+4"); // 3 (dex) + 1
     expect(front.passperc).toBe("11"); // 10 + 0 (wis) + 1
     expect(front.init).toBe("+4"); // 3 (dex) + 1: initiative is a Dexterity check

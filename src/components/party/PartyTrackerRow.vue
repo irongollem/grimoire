@@ -132,7 +132,7 @@
             <AwarenessRollButton
               v-if="awarenessOn"
               :member="member"
-              :jack="jack"
+              :creature="creature"
               :roll="awarenessRolls?.get(member.id)"
               :pending="spend.isPending.value"
               @use="spend.mutate([member.id])"
@@ -240,8 +240,7 @@ import KeyStatGrid from "./KeyStatGrid.vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
 import type { PartyMember } from "@/types/party.types";
-import { useCampaignPassives } from "@/composables/party/usePassiveScores";
-import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
 import type { Companion } from "@/types/companion.types";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
@@ -350,9 +349,8 @@ const { ac, acTitle } = useHeroAc(() => member);
 
 const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();
-const { jackFor } = useCampaignJackOfAllTrades();
-const jack = computed(() => jackFor(member));
-const { passiveOf } = useCampaignPassives();
+const { passiveOf, creatureOf } = useCampaignSkills();
+const creature = computed(() => creatureOf(member));
 const passivePerception = computed(() => passiveOf(member, "perception"));
 const passiveInsight = computed(() => passiveOf(member, "insight"));
 const passiveInvestigation = computed(() => passiveOf(member, "investigation"));

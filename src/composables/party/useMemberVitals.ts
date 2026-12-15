@@ -3,7 +3,7 @@ import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
-import { useMemberPassives } from "@/composables/party/usePassiveScores";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import { useHpDisplay } from "@/composables/player/useHpDisplay";
 import { useCharacterD20 } from "@/composables/party/useCharacterRolls";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
@@ -42,7 +42,7 @@ export function useMemberVitals(member: MaybeRefOrGetter<PartyMember>) {
       }),
     );
   });
-  const { passive } = useMemberPassives(member);
+  const { passive } = useMemberSkills(member);
   const passivePerception = computed(() => passive("perception"));
 
   const { hp: memberHp } = useMemberHpMax(member);

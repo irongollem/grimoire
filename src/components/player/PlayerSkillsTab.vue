@@ -30,7 +30,7 @@ import PlayerRollModeControl from "@/components/player/PlayerRollModeControl.vue
 import SkillRollList from "@/components/player/SkillRollList.vue";
 import type { DisadvantageTarget } from "@/rules/rollModeNotes";
 import type { CharacterRolls } from "@/composables/party/characterRolls";
-import { useMemberPassives } from "@/composables/party/usePassiveScores";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import type { PartyMember } from "@/types/party.types";
 
 const props = defineProps<{
@@ -46,7 +46,7 @@ const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifie
 /** What this tab rolls, so the roll mode control names only the conditions that matter here. */
 const CHECK_TARGETS = ["ability checks"] as const satisfies readonly DisadvantageTarget[];
 
-const { passive } = useMemberPassives(() => props.member);
+const { passive } = useMemberSkills(() => props.member);
 const passivePerception   = computed(() => passive("perception"));
 const passiveInsight      = computed(() => passive("insight"));
 const passiveInvestigation = computed(() => passive("investigation"));

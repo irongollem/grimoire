@@ -163,7 +163,7 @@ const { form, skillProficiencies, profBonus, passive, acBreakdown, speciesDarkvi
   speciesDarkvisionFeet?: number;
   skillProficiencies: SkillProficiencies;
   profBonus: number;
-  /** The saved character's passive derivation (`useMemberPassives`), scoring the scores and proficiencies being edited. */
+  /** The saved character's passive derivation (`useMemberSkills`), scoring the scores and proficiencies being edited. */
   passive: (skill: keyof SkillProficiencies, source: SkillCheckSource) => number;
 }>();
 

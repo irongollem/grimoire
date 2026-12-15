@@ -6037,6 +6037,11 @@ describe("passivePerceptionOf", () => {
     expect(passivePerceptionOf(pc("nessa"), { players, sources: SOURCES })).toBe(15);
     expect(passivePerceptionOf(pc("nessa", { fight_effects: watched }), { players, sources: SOURCES })).toBe(17);
   });
+
+  // PHB 2014 "Passive Checks" and "Poisoned": disadvantage on ability checks takes 5 off the watcher's score.
+  it("takes 5 off a poisoned watcher's", () => {
+    expect(passivePerceptionOf(pc("nessa", { conditions: [{ name: "Poisoned" }] }), { players, sources: SOURCES })).toBe(10);
+  });
 });
 
 describe("take_turn: hide, search, and what a hidden creature cannot be aimed at", () => {

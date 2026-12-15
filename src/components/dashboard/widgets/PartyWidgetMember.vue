@@ -35,7 +35,7 @@
       <AwarenessRollButton
         v-if="awarenessOn"
         :member="member"
-        :jack="jack"
+        :creature="creature"
         :roll="awarenessRolls?.get(member.id)"
         :pending="spend.isPending.value"
         @use="spend.mutate([member.id])"
@@ -75,8 +75,7 @@ import PartyConditionsPanel from "@/components/party/PartyConditionsPanel.vue";
 import DmTrackerButtons from "@/components/rules/DmTrackerButtons.vue";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { useHeroAc } from "@/composables/party/useHeroAc";
-import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { useCampaignPassives } from "@/composables/party/usePassiveScores";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useLowArt } from "@/composables/useLowArt";
 import { IconMind, IconReveal } from "@/lib/icons";
@@ -102,9 +101,8 @@ const auth = useAuthStore();
 const campaign = useCampaignStore();
 const { lowArt } = useLowArt();
 const { ac, acTitle } = useHeroAc(() => member);
-const { jackFor } = useCampaignJackOfAllTrades();
-const jack = computed(() => jackFor(member));
-const { passiveOf } = useCampaignPassives();
+const { passiveOf, creatureOf } = useCampaignSkills();
+const creature = computed(() => creatureOf(member));
 const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();
 const subject = computed<LookupSubject>(() => ({ kind: "party_member", id: member.id, name: member.name }));

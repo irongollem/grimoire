@@ -10,7 +10,7 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
   useUseAwarenessRolls: () => ({ isPending: { value: false }, mutate: () => undefined }),
 }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none") }) }));
-vi.mock("@/composables/party/usePassiveScores", () => ({ useCampaignPassives: () => ({ passiveOf: () => 13 }) }));
+vi.mock("@/composables/party/useSkillNumbers", () => ({ useCampaignSkills: () => ({ passiveOf: () => 13 }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 15, acBreakdownFor: () => ({ total: 15, parts: [{ label: "Base", value: 15 }], notes: [] }) }) }));
 
 const hero = (over: Partial<PartyMember> = {}) =>
@@ -24,7 +24,7 @@ const mountRow = (member: PartyMember) =>
 describe("PartyCompactRow", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  // Bug: the row works the number out for itself, so it disagrees with the card and the sheet (`usePassiveScores` owns it).
+  // Bug: the row works the number out for itself, so it disagrees with the card and the sheet (`useSkillNumbers` owns it).
   it("prints the passive Perception the one derivation gives", () => {
     expect(mountRow(hero()).find("[data-passive-perception]").text()).toBe("13");
   });

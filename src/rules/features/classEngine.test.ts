@@ -3,7 +3,7 @@ import type { ClassFeature } from "@/types/feature.types";
 import { featureIdsNeeded, grantedFeatures } from "./characterFeatures";
 import { backgroundInputOf, classInputsFor, classInputsFromRows, engineFeaturesOf, speciesInputOf, wildShapeRowsOf, type SpeciesFeatureSource } from "./classEngine";
 import { JACK_OF_ALL_TRADES_EFFECT } from "./catalogue/passives";
-import { jackOfAllTrades, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
+import { skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
 import { druidProfile } from "@/rules/wildshape";
 
 const feature = (id: string, name: string, passive: unknown[]): ClassFeature =>
@@ -36,7 +36,7 @@ describe("Jack of All Trades is an effect on a feature row", () => {
   it("starts at the level the class lists the feature, not at a constant", () => {
     const bonusAt = (levels: number) => {
       const { granted } = grants("Skald", levels, JOAT, 5);
-      return skillCheckBonus(source, "stealth", jackOfAllTrades(engineFeaturesOf(granted), "2014"));
+      return skillCheckBonus(source, "stealth", "2014", { features: engineFeaturesOf(granted) });
     };
     expect(bonusAt(4)).toBe(3); // DEX +3, nothing yet (the old code gave +2 here)
     expect(bonusAt(5)).toBe(5); // DEX +3, half of PB 4
@@ -45,7 +45,7 @@ describe("Jack of All Trades is an effect on a feature row", () => {
   // Bug: a class merely named "Bard" (no feature row) got it from its name or flag.
   it("a class named Bard without the feature row has none", () => {
     const { granted } = grants("Bard", 5, feature("song", "Song of Rest", []), 2);
-    expect(skillCheckBonus(source, "stealth", jackOfAllTrades(engineFeaturesOf(granted), "2014"))).toBe(3);
+    expect(skillCheckBonus(source, "stealth", "2014", { features: engineFeaturesOf(granted) })).toBe(3);
   });
 });
 

@@ -10,7 +10,7 @@
 import { SKILLS, type PartyMember } from "@/types/party.types";
 import type { SheetNumbers } from "@/rules/sheetNumbers";
 import type { PartyInventoryItem } from "@/types/inventory.types";
-import { skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
+import type { JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import type { CharacterClass } from "@/types/multiclass.types";
@@ -101,7 +101,7 @@ export function toFront(
     (m.skill_proficiencies?.[k as keyof typeof m.skill_proficiencies] ?? "none") as FrontData["skills"][number]["level"];
   // The scores in effect (`numbers.scores`): every number derived below reads these, never the stored columns.
   const scores = numbers.scores;
-  const skillBonus = (sk: (typeof SKILLS)[number]) => skillCheckBonus(m, sk.key, jack, scores);
+  const skillBonus = (sk: (typeof SKILLS)[number]) => numbers.skills[sk.key];
 
   // Casting stats — same derivation as the clean renderer.
   const castAbil = sheetCastingAbility(m, classInput, m.ruleset);
@@ -179,7 +179,7 @@ export function toFront(
     })),
     equipment: carried.map((i) => ({ item: i.name, qty: i.quantity })),
     features: [], // no per-member feature source yet → blank box
-    passperc: String(10 + skillBonus(SKILLS.find((s) => s.key === "perception")!)),
+    passperc: String(numbers.passivePerception),
     profbonus: signed(pb),
     notes: m.notes ?? backgroundName ?? "",
   };

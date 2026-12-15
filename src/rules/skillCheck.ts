@@ -149,47 +149,59 @@ export function skillCheckAnswer(
 }
 
 /**
- * Total bonus for a skill check as a printed sheet shows it: ability modifier, doubled proficiency for expertise, single
- * for proficient, and what the character's FEATURES add to that check (Jack of All Trades on one without proficiency, a
- * feature's own bonus on one with it); no passing condition, no die, no mode. `overrideScores` swaps in beast
- * STR/DEX/CON etc. while keeping the member's proficiency bonus and proficiencies: the wildshape case. Returns 0 for an
- * unknown skill key.
- *
- * The one place a static skill number is scored: the sheet, Hearth, the Hide action and the DM's forms and
- * runner read it. A check that is rolled now asks `skillCheckAnswer`, which adds the conditions as well.
+ * A skill check as the character stands, before any die: the one path every number that leaves a feature, a worn item or a
+ * custom rule in goes through (#1439). `creature` is what the character brings to a d20 (`memberD20Extras` in the browser,
+ * `playerD20Extras` on the server) and the conditions to read it under; it is required so that no reader can leave a bonus
+ * out, and a DM's ruling for the next roll must not be in it (both builders leave it off by default).
+ * `creature.abilityScores` (a Wild Shape form's, gear's) replace the source's when given. Null for an unknown skill key.
  */
-export function skillCheckBonus(
-  source: SkillCheckSource,
-  skillKey: keyof SkillProficiencies,
-  jack: JackOfAllTrades,
-  overrideScores?: AbilityScores,
-): number {
-  const answer = skillCheckAnswer(source, skillKey, jack, { overrideScores });
-  return answer === null ? 0 : answer.modifier;
-}
-
-/**
- * A character's passive score for a skill (PHB 2014 ch. 7 "Passive Checks": 10 plus everything added to the check), and
- * the one place it is worked out (#1439): the sheet, the party pages, Hearth and the fight server all ask this. `creature`
- * is what the character brings to a d20 (`memberD20Extras` in the browser, `playerD20Extras` on the server): features,
- * worn gear, custom rules and rulings. It is required so that no reader can leave a bonus out. No die and no
- * conditions are in it, and a DM's ruling for the next roll must not be (both builders leave it off by default).
- * `creature.abilityScores` (a Wild Shape form's, gear's) replace the source's when given.
- */
-export function passiveScore(
+export function standingCheck(
   source: SkillCheckSource,
   skillKey: keyof SkillProficiencies,
   ruleset: RulesetKey,
-  creature: D20Extras,
-): number {
-  const { features, level, toggles, abilityScores, items, wearing, rules, trackers, burden } = creature;
-  const answer = skillCheckAnswer(source, skillKey, jackOfAllTrades(features ?? [], ruleset), {
+  creature: D20Creature,
+): CheckAnswer | null {
+  const { conditions, features, level, toggles, abilityScores, items, wearing, rules, trackers, burden } = creature;
+  return skillCheckAnswer(source, skillKey, jackOfAllTrades(features ?? [], ruleset), {
+    conditions,
     ...(level === undefined ? {} : { level }),
     ...(toggles === undefined ? {} : { toggles }),
     ...(abilityScores === undefined ? {} : { overrideScores: abilityScores }),
     gear: { items, wearing, rules, trackers, burden },
   });
-  return 10 + (answer === null ? 0 : answer.modifier);
+}
+
+/**
+ * The bonus of a skill as a sheet or a list shows it: ability modifier, proficiency (doubled for expertise), and what
+ * features, worn gear and custom rules add (`standingCheck`). No die, no mode and no conditions: it is the standing number.
+ * 0 for an unknown skill key. A check that is rolled now asks `skillCheckAnswer` with the conditions.
+ */
+export function skillCheckBonus(
+  source: SkillCheckSource,
+  skillKey: keyof SkillProficiencies,
+  ruleset: RulesetKey,
+  creature: D20Extras,
+): number {
+  const answer = standingCheck(source, skillKey, ruleset, { ...creature, conditions: [] });
+  return answer === null ? 0 : answer.modifier;
+}
+
+/** What advantage and disadvantage are worth to a passive score (PHB 2014 ch. 7 "Passive Checks"). */
+const PASSIVE_MODE = { advantage: 5, disadvantage: -5, normal: 0 } as const;
+
+/**
+ * A character's passive score for a skill (PHB 2014 ch. 7 "Passive Checks": 10 plus everything added to the check, plus 5
+ * with advantage on it or minus 5 with disadvantage), by the same derivation as the bonus. `creature.conditions` are those
+ * the score is read under: the character's own where it is shown live or watched in a fight, none on paper.
+ */
+export function passiveScore(
+  source: SkillCheckSource,
+  skillKey: keyof SkillProficiencies,
+  ruleset: RulesetKey,
+  creature: D20Creature,
+): number {
+  const answer = standingCheck(source, skillKey, ruleset, creature);
+  return answer === null ? 10 : 10 + answer.modifier + PASSIVE_MODE[answer.mode];
 }
 
 /** The bonus a stat block lists for a skill ("skills": { "athletics": "+5" }), or null when it lists none. Keys are matched loosely. */

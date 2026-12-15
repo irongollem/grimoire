@@ -29,7 +29,7 @@ vi.mock("@/composables/party/useCharacterRolls", async () => {
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useMemberArmorClass: () => ({ ac: { value: 15 } }) }));
 
-vi.mock("@/composables/party/usePassiveScores", () => ({ useMemberPassives: () => ({ passive: () => 10 }) }));
+vi.mock("@/composables/party/useSkillNumbers", () => ({ useMemberSkills: () => ({ passive: () => 10 }) }));
 
 import { useMemberVitals } from "./useMemberVitals";
 import { jackByMode } from "@/test/jackOfAllTrades";

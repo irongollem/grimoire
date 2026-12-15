@@ -13,7 +13,7 @@ import type { CharacterClass } from "../../types/multiclass.types.ts";
 import type { SpellcastingClassDefinitions } from "../spellcastingByClass.ts";
 import type { SaveAbility } from "../../types/statBlock.types.ts";
 import type { EngineFeature } from "../../systems/dnd5e/engine/subject.types.ts";
-import type { Sourced } from "../../systems/dnd5e/engine/effects.types.ts";
+import type { D20Roll } from "../../systems/dnd5e/engine/effects.types.ts";
 import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
@@ -21,8 +21,8 @@ import { monsterArmorClass } from "./targeting.ts";
 import { calculateAc, characterScores, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
 import { savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
-import { NO_JACK, passiveScore, skillCheckBonus } from "../skillCheck.ts";
-import type { D20Extras } from "../d20.ts";
+import { NO_JACK, passiveScore, skillCheckAnswer } from "../skillCheck.ts";
+import type { D20Creature, D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
 import { ruleExtrasOf } from "../ruleEffects.ts";
 import type { BurdenLevel } from "../../lib/inventory/pack.ts";
@@ -52,7 +52,7 @@ export type PlayerSheetRow = Pick<
    * fights with (#1021). No entry is none spent; the maxima are the pools the held features give, never stored.
    */
   resources_used: PartyMember["resources_used"];
-  /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillBonus`). Absent reads as none. */
+  /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillCheck`). Absent reads as none. */
   skill_proficiencies?: PartyMember["skill_proficiencies"];
   /** The DM's override of the carrying capacity, which the Encumbrance variant's bands follow (`playerBurdens`). */
   carry_capacity_override?: PartyMember["carry_capacity_override"];
@@ -211,29 +211,30 @@ export function playerAbilityModifier(sheets: PlayerSheets, memberId: string, ab
 }
 
 /**
- * The bonus on this player's skill check (Stealth to hide, Perception to search or notice): the ability modifier from the scores in
- * effect (a Wild Shape form's STR, DEX and CON replace theirs) plus their proficiency or expertise. Jack of All Trades is not
- * added (the sheet this reads does not say whether the character has it). Null when the character's row was not read.
+ * This player's skill check as the server rolls it (Stealth to hide, Perception to search): the number on the sheet before
+ * any effect, and what the roll is (its ability, and whether it uses proficiency). Features, worn gear and custom rules reach
+ * the die through the engine (`playerD20Extras`), once, so none is counted here; what the roll is comes from the same
+ * derivation the sheet uses, so an effect that asks about it (Jack of All Trades) is judged alike. Null when the row was not read.
  */
-export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies): number | null {
+export function playerSkillCheck(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies): { base: number; test: D20Roll } | null {
   const member = memberRow(sheets, memberId);
-  const scores = playerScores(sheets, memberId);
-  if (!member || !scores) return null;
-  const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
-  return skillCheckBonus(source, skill, NO_JACK, scores);
+  if (!member) return null;
+  const source = { ...scoresOfRow(sheets, member), proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
+  const answer = skillCheckAnswer(source, skill, NO_JACK);
+  return answer === null ? null : { base: answer.base, test: { roll: "check", ability: answer.ability, skill, proficient: answer.proficient } };
 }
 
 /**
  * This player's passive score for a skill, by the same derivation the sheet uses (`passiveScore`, #1439): their features,
- * worn gear and custom rules in it, a DM's ruling for their next roll not. `rules` are what a fight adds on top (an applied
- * event's effects). Null when the character's row was not read.
+ * worn gear and custom rules in it, a DM's ruling for their next roll not. `fight` is what a fight adds: the combatant's
+ * conditions and the effects of applied events. Null when the character's row was not read.
  */
-export function playerPassiveScore(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies, rules: readonly Sourced[] = []): number | null {
+export function playerPassiveScore(sheets: PlayerSheets, memberId: string, skill: keyof SkillProficiencies, fight: Partial<Pick<D20Creature, "conditions" | "rules">> = {}): number | null {
   const member = memberRow(sheets, memberId);
   if (!member) return null;
   const creature = playerD20Extras(sheets, memberId);
   const source = { ...scoresOfRow(sheets, member), proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
-  return passiveScore(source, skill, member.ruleset, { ...creature, rules: [...(creature.rules ?? []), ...rules] });
+  return passiveScore(source, skill, member.ruleset, { ...creature, conditions: fight.conditions ?? [], rules: [...(creature.rules ?? []), ...(fight.rules ?? [])] });
 }
 
 /**

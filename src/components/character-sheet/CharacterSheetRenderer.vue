@@ -307,7 +307,7 @@ import { sheetClassLine } from "@/components/character-sheet/illustrated/sheetDa
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { SKILLS, type PartyMember, type SkillProficiencies } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
-import { skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
+import type { JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDiceLeft, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -391,7 +391,7 @@ function skillLevel(key: keyof SkillProficiencies): string {
 const classLine = computed(() => sheetClassLine(classInput.rows));
 
 function computedSkillBonus(sk: typeof SKILLS[number]): number {
-  return skillCheckBonus(member, sk.key, jack, scores.value);
+  return numbers.skills[sk.key];
 }
 
 

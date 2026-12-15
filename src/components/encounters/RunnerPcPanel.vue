@@ -115,7 +115,8 @@ import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
+import { jackOfAllTradesBonus } from "@/rules/skillCheck";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import { useWornGear } from "@/composables/party/useWornGear";
@@ -171,6 +172,7 @@ const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClas
 // The scores in effect (worn gear and held features over the stored ones): saves, skills, the spell DC and the attack all read these.
 const { scoresOf } = useMemberScores();
 const scores = computed(() => scoresOf(member));
+const memberSkills = useMemberSkills(() => member);
 
 const spellcastingByClass = computed(() => computeSpellcastingByClass(
   { ...scores.value, proficiency_bonus: member.proficiency_bonus },
@@ -238,7 +240,7 @@ const skillSource = computed(() => ({
 }));
 
 function skillBonus(key: keyof SkillProficiencies): number {
-  return skillCheckBonus(skillSource.value, key, jack.value);
+  return memberSkills.bonus(key, skillSource.value);
 }
 
 // Jack of All Trades on a plain check, shown on the ability table's buttons.

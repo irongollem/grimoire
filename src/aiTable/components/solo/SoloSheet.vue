@@ -84,8 +84,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import PlayerHpControls from "@/components/player/PlayerHpControls.vue";
 import PlayerSpellSlotStrip from "@/components/spells/PlayerSpellSlotStrip.vue";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { useMemberScores } from "@/composables/party/useMemberScores";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
 import { useGrantLevels } from "@/composables/party/useLevelGrants";
 import { useLevelUp } from "@/composables/party/useLevelUp";
 import { useToast } from "@/composables/useToast";
@@ -95,7 +94,6 @@ import { useSpellSlotWrite } from "@/composables/spells/useSpellSlotWrite";
 import { useLowArt } from "@/composables/useLowArt";
 import { formPortrait } from "@/lib/wildshapePortrait";
 import { getExhaustionLevel, isExhaustion } from "@/rules/conditions";
-import { skillCheckBonus } from "@/rules/skillCheck";
 import { SKILLS } from "@/types/party.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -110,9 +108,7 @@ const emit = defineEmits<{ "hit-points": [now: { current: number; max: number }]
 
 const { lowArt } = useLowArt();
 const { wildshape, beastMonster, armorClass, initiative, speed, hp } = useMemberVitals(() => member);
-const { jack } = useJackOfAllTrades(() => member);
-// The scores in effect (gear and features over the stored ones), as the skill bonuses below read them.
-const { scoresOf } = useMemberScores();
+const { bonus: skillBonus } = useMemberSkills(() => member);
 const { action: levelUp, ready, earned } = useLevelUp(() => member);
 const grantLevels = useGrantLevels();
 const router = useRouter();
@@ -152,7 +148,7 @@ const skills = computed(() =>
   SKILLS.filter((s) => (member.skill_proficiencies?.[s.key] ?? "none") !== "none").map((s) => ({
     key: s.key,
     label: s.label,
-    bonus: skillCheckBonus(member, s.key, jack.value, scoresOf(member)),
+    bonus: skillBonus(s.key),
   })),
 );
 </script>
