@@ -11,7 +11,7 @@ vi.mock("@/composables/currency/useCurrency", () => ({ useCurrency: () => ({ cur
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(false) }) }));
 vi.mock("@/composables/ai/useHideAiArt", () => ({ useHideAiArt: () => ({ shownArt: (url?: string | null) => url ?? null }) }));
 vi.mock("@/components/chat/ChatItemDropDetails.vue", () => ({
-  default: { props: ["itemId", "hideRarity"], template: '<div data-testid="details" :data-hide-rarity="String(hideRarity)">{{ itemId }}</div>' },
+  default: { props: ["itemId", "unidentified"], template: '<div data-testid="details" :data-unidentified="String(unidentified)">{{ itemId }}</div>' },
 }));
 
 const potion: ItemDropMetadata = {
@@ -127,6 +127,6 @@ describe("HearthWaitingCard rarity", () => {
     const wrapper = render({ row: row("item", { ...potion, item_rarity: "very_rare" }) });
     expect(wrapper.text()).not.toContain("Very Rare");
     await press(wrapper, "Show details");
-    expect(wrapper.find('[data-testid="details"]').attributes("data-hide-rarity")).toBe("true");
+    expect(wrapper.find('[data-testid="details"]').attributes("data-unidentified")).toBe("true");
   });
 });

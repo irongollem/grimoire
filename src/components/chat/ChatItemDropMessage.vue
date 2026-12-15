@@ -45,7 +45,7 @@
         </component>
         <QualityBadge v-if="meta.quality" :quality="meta.quality" size="sm" />
         <span
-          v-if="meta.item_rarity && !rarityHidden"
+          v-if="meta.item_rarity && !unidentified"
           class="text-caption-sm text-muted-foreground"
         >
           {{ itemRarityLabel(meta.item_rarity) }}
@@ -72,7 +72,7 @@
           />
         </template>
       </AppButton>
-      <ChatItemDropDetails v-if="expanded && detailsRef" :item-id="detailsRef" :hide-rarity="rarityHidden" />
+      <ChatItemDropDetails v-if="expanded && detailsRef" :item-id="detailsRef" :unidentified="unidentified" />
 
       <ChatLootRollPanel
         v-if="meta.roll"
@@ -237,8 +237,8 @@ const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library
 /** The entry whose details the card opens: none for a player while the drop is unidentified, since the entry says what it is. */
 const detailsRef = computed(() => (isDM || meta.is_identified !== false ? itemRef.value : null));
 
-/** Rarity spoils an item nobody has identified; the DM, who handed it out, still reads it. */
-const rarityHidden = computed(() => !isDM && !dropIsIdentified(meta));
+/** A player is not yet told what an unidentified item is; the DM, who handed it out, still reads it. */
+const unidentified = computed(() => !isDM && !dropIsIdentified(meta));
 
 /** A Need or Greed window is open: grabbing and claiming wait for it. */
 const rollOpen = computed(() => meta.roll !== undefined && meta.roll.resolved_at === null);

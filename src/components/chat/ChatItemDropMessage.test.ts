@@ -159,9 +159,9 @@ describe("ChatItemDropMessage rarity", () => {
   const card = (over: Partial<ItemDropMetadata>, extra: Record<string, unknown> = {}) =>
     mount(ChatItemDropMessage, {
       props: { meta: meta(over), messageId: "m1", senderName: "DM", timeLabel: "10:00", expanded: true, ...extra } as never,
-      global: { stubs: { ChatItemDropDetails: { name: "DetailsStub", props: ["itemId", "hideRarity"], template: "<div />" } } },
+      global: { stubs: { ChatItemDropDetails: { name: "DetailsStub", props: ["itemId", "unidentified"], template: "<div />" } } },
     });
-  const hidden = (w: ReturnType<typeof card>) => w.findComponent({ name: "DetailsStub" }).props("hideRarity");
+  const hidden = (w: ReturnType<typeof card>) => w.findComponent({ name: "DetailsStub" }).props("unidentified");
 
   // Bug caught: a free or Need or Greed card naming the rarity of an item nobody has identified.
   it("leaves it off for a player while the item will arrive unidentified, in its details too", () => {

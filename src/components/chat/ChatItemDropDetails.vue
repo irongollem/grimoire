@@ -3,6 +3,14 @@
     <div v-if="isPending" class="flex justify-center py-2">
       <BannerLoader class="h-5" />
     </div>
+    <!-- Unidentified: what a pack shows of it, through the pack's own pieces (ItemDetailPanel). -->
+    <div v-else-if="item && unidentified" class="flex flex-col gap-2 mb-2">
+      <p class="text-caption font-semibold text-foreground">{{ itemSummaryLine(item, false) }}</p>
+      <ItemStatBlock :item="item" :is-identified="false" omit-summary-rows />
+      <div v-if="item.mundane_description" class="text-xs leading-snug">
+        <RichTextViewer :content="item.mundane_description" />
+      </div>
+    </div>
     <template v-else-if="item">
       <!-- Stat block -->
       <div
@@ -15,7 +23,7 @@
             {{ ITEM_TYPE_LABELS[item.item_type] }}{{ item.subtype ? `, ${item.subtype}` : '' }}
           </span>
         </div>
-        <div v-if="!hideRarity" class="flex justify-between gap-2">
+        <div class="flex justify-between gap-2">
           <span class="text-muted-foreground shrink-0">Rarity</span>
           <span class="font-semibold" :class="RARITY_TEXT[item.rarity]">
             {{ ITEM_RARITY_LABELS[item.rarity] }}
@@ -86,6 +94,8 @@
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import { computed } from "vue";
 import { armorText } from "@/lib/items/armorText";
+import ItemStatBlock from "@/components/inventory/ItemStatBlock.vue";
+import { itemSummaryLine } from "@/components/inventory/itemDetailSummary";
 import { useItem, useResolvedItem, usePlayerItemProjection } from "@/composables/items/useItems";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { entryIdOf, splitItemRef } from "@/lib/itemRef";
@@ -101,8 +111,8 @@ import {
 
 const props = defineProps<{
   itemId: string;
-  /** The drop will arrive unidentified, so its rarity is not yet the reader's to know. */
-  hideRarity?: boolean;
+  /** The drop will arrive unidentified: say only what the reader would see of it in their own pack. */
+  unidentified?: boolean;
 }>();
 
 // Base-table lookup (owner RLS — resolves for the DM, always null for a
@@ -138,7 +148,7 @@ const isPending = computed(() =>
 /** Border tint from the ramp token. `color-mix` rather than an appended hex
  *  alpha, which only worked while these were hex literals (#744). */
 const rarityTint = computed(() =>
-  item.value && !props.hideRarity
+  item.value
     ? `color-mix(in oklab, ${RARITY_VAR[item.value.rarity]} 33%, transparent)`
     : "transparent",
 );

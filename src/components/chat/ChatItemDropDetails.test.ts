@@ -42,15 +42,32 @@ describe("ChatItemDropDetails on a base (#1359)", () => {
   });
 });
 
-describe("ChatItemDropDetails rarity", () => {
-  // Bug caught: "Show Details" naming the rarity the card itself keeps off.
-  it("leaves the rarity row and its tint off when asked", () => {
-    const shown = show({ rarity: "very_rare" });
-    expect(shown.text()).toContain("Very Rare");
-    const hidden = mount(ChatItemDropDetails, { props: { itemId: "0b1f3c52-6a0e-4f5b-9a55-1c2d3e4f5a6b", hideRarity: true }, global: { stubs: { RichTextViewer: true } } });
-    expect(hidden.text()).toContain("Armor");
-    expect(hidden.text()).not.toContain("Rarity");
-    expect(hidden.text()).not.toContain("Very Rare");
-    expect(hidden.find(".rounded.border").attributes("style") ?? "").not.toContain("--");
+describe("ChatItemDropDetails while unidentified", () => {
+  const magic: Partial<Item> = {
+    item_type: "wondrous_item", subtype: "Amulet of the Deep", rarity: "very_rare", requires_attunement: true,
+    description: "It lets you breathe underwater.", mundane_description: "A green stone on a cord.",
+  };
+  const open = (unidentified: boolean) => {
+    show(magic);
+    return mount(ChatItemDropDetails, {
+      props: { itemId: "0b1f3c52-6a0e-4f5b-9a55-1c2d3e4f5a6b", unidentified },
+      global: { stubs: { WeaponMasteryBadge: true, RichTextViewer: { props: ["content"], template: "<div>{{ content }}</div>" } } },
+    });
+  };
+
+  // Bug caught: "Show Details" telling a player what an item is before anyone has identified it.
+  it("shows only what an unidentified item shows in a pack", () => {
+    const text = open(true).text();
+    expect(text).toContain("Art object");
+    expect(text).toContain("A green stone on a cord.");
+    for (const secret of ["breathe underwater", "Very Rare", "Rarity", "Attunement", "Wondrous", "Amulet of the Deep"]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  // Bug caught: the masking applied to the DM or to an identified drop.
+  it("shows the whole entry otherwise", () => {
+    const text = open(false).text();
+    for (const fact of ["breathe underwater", "Very Rare", "Attunement"]) expect(text).toContain(fact);
   });
 });
