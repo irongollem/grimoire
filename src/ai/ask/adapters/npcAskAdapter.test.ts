@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   npcs: undefined as { id: string; name: string; born_year?: number | null }[] | undefined,
   party: undefined as { id: string; name: string; born_year?: number | null }[] | undefined,
   items: undefined as { id: string; name: string }[] | undefined,
+  /** The roll tables the Familiar can read: the book's, plus one name culture. */
+  tables: [] as { id: string; name: string; dice: string | null; entries: unknown[]; name_patterns?: string[] | null }[],
   /** `kind:id` to name for the records the ties name; undefined while "reading". */
   linkNames: new Map<string, string>() as Map<string, string> | undefined,
   /** The campaign's kin links; undefined while "reading". */
@@ -46,6 +48,14 @@ vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate:
 vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => state.offersStatBlocks }) }));
 // The world lists no peoples here: the species the DM asked for, or none, goes through as said.
 vi.mock("@/composables/canon/useCampaignPeoples", () => ({ useCampaignPeoples: () => ({ peoples: { value: [] } }) }));
+vi.mock("@/composables/ask/useFamiliarTables", () => ({
+  useFamiliarTables: () => {
+    const find = (id: string) => state.tables.find((t) => t.id === id) ?? null;
+    return { own: computed(() => state.tables), library: computed(() => []), resolve: find, ready: computed(() => true), failed: computed(() => false) };
+  },
+}));
+vi.mock("@/composables/rules/useSpecies", () => ({ useCampaignSpecies: () => ({ data: computed(() => []) }) }));
+vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ nameEra: "late medieval" }) }));
 vi.mock("@/composables/locations/useLocations", () => ({
   useAllLocations: () => ({ data: { get value() { return state.locations; } } }),
 }));
@@ -109,6 +119,15 @@ describe("useNpcAskAdapter", () => {
     state.kinLinks = [];
     state.items = [{ id: "i1", name: "Healing Potion" }, { id: "i2", name: "Rope" }];
     state.linkNames = new Map();
+    state.tables = [
+      ...["occupations", "quirks", "voices", "wants", "backstory_hooks"].map((stem) => ({
+        id: `grimoire_tables_${stem}`, name: stem, dice: "1d4", entries: [1, 2, 3, 4].map((n) => ({ id: `${stem}${n}`, min: n, max: n, label: `${stem} ${n}` })),
+      })),
+      {
+        id: "culture-1", name: "Plain", dice: null, name_patterns: ["given_family"],
+        entries: [...["al", "be", "co", "da"].map((label) => ({ id: label, label, weight: 1, min: 1, max: 1, slot: "start" })), ...["rin", "mon", "vel"].map((label) => ({ id: label, label, weight: 1, min: 1, max: 1, slot: "end" }))],
+      },
+    ];
     mocks.generateAndCreateNpc.mockResolvedValue(saved());
   });
 
@@ -486,37 +505,98 @@ describe("useNpcAskAdapter", () => {
     });
   });
 
-  describe("quick create", () => {
-    // Bug caught: the no-AI route calling the generation workflow, so "Quick create" spent credits and asked a model.
-    it("makes the NPC from the inputs without the generation workflow, and reports nothing spent", async () => {
-      const result = await useNpcAskAdapter().quick?.(proposal({ name: "Mira", race: "Dwarf", attitude: "friendly", role: "baker" }, "Bakes at dawn"));
+  describe("roll", () => {
+    const place = "00000000-0000-4000-8000-0000000000d1";
+    const adapter = () => useNpcAskAdapter();
+    async function drafted(inputs: Record<string, unknown> = {}, choices?: Record<string, boolean>, seed = 5) {
+      const outcome = await adapter().roll?.(proposal(inputs), choices, seed);
+      if (!outcome?.ok) throw new Error("expected a draft");
+      return outcome.draft;
+    }
+
+    // Bug caught: the no-AI route calling the generation workflow, so Roll spent credits and asked a model.
+    it("makes the NPC from the rolled parts without the generation workflow, and reports nothing spent", async () => {
+      const draft = await drafted({ name: "Mira", race: "Dwarf", attitude: "friendly", role: "baker" }, undefined, 3);
+      const result = await draft.create?.(draft.parts);
       expect(mocks.generateAndCreateNpc).not.toHaveBeenCalled();
-      expect(mocks.createNpc.mock.calls[0][0]).toMatchObject({ name: "Mira", race: "Dwarf", relationship: "friendly", occupation: "baker", notes: "Bakes at dawn", campaign_id: "c1" });
+      expect(mocks.createNpc.mock.calls[0][0]).toMatchObject({ name: "Mira", race: "Dwarf", relationship: "friendly", occupation: "baker", notes: "A gruff baker", campaign_id: "c1" });
       expect(result).toMatchObject({ record: { type: "npc", id: "npc-9", name: "Mira" }, route: "/npcs/npc-9" });
       expect(result?.parts.reduce((sum, p) => sum + p.credits, 0)).toBe(0);
     });
 
-    // Bug caught: a blank name making an unnamed NPC (the panel drew one from its short list).
-    it("draws a name when none was given", async () => {
-      await useNpcAskAdapter().quick?.(proposal({}));
-      expect(String(mocks.createNpc.mock.calls[0][0].name).trim()).not.toBe("");
+    // Bug caught: a rolled NPC saved as if a model wrote it (ruling Q3: provenance is for AI output only).
+    it("saves with no AI provenance, and the rolled quirk, voice and want in their own fields", async () => {
+      const draft = await drafted();
+      await draft.create?.(draft.parts);
+      const saved = mocks.createNpc.mock.calls[0][0];
+      expect(saved.ai_provenance).toBeNull();
+      expect(saved.personality).toBe(draft.parts.find((p) => p.key === "quirk")?.value);
+      expect(saved.voice).toBe(draft.parts.find((p) => p.key === "voice")?.value);
+      expect(saved.backstory).toMatch(/^Wants: /);
     });
 
-    // Bug caught: the chosen starter stat block, location and "no" answers on the card being ignored by the quick route.
+    // Bug caught: the DM's edit on a rolled row lost on Create (the draft saved what was first rolled).
+    it("saves the parts as they stand, a typed-over name included", async () => {
+      const draft = await drafted();
+      await draft.create?.(draft.parts.map((p) => (p.key === "name" ? { ...p, value: "Thessaly" } : p)));
+      expect(mocks.createNpc.mock.calls[0][0].name).toBe("Thessaly");
+    });
+
+    // Bug caught: a name cleared to nothing saved as an unnamed NPC.
+    it("refuses a blank name and makes nothing", async () => {
+      const draft = await drafted();
+      const result = await draft.create?.(draft.parts.map((p) => (p.key === "name" ? { ...p, value: "  " } : p)));
+      expect(result).toMatchObject({ record: null, parts: [{ ok: false }] });
+      expect(mocks.createNpc).not.toHaveBeenCalled();
+    });
+
+    // Bug caught: the chosen starter stat block, location and "no" answers on the card being ignored by the roll route.
     it("writes the stat block template and the tie the card still has ticked, and leaves out one set to no", async () => {
-      const place = "00000000-0000-4000-8000-0000000000d1";
-      const adapter = useNpcAskAdapter();
-      await adapter.quick?.(proposal({ name: "A", stat_block_template: "none", location_id: place }));
+      const none = await drafted({ stat_block_template: "none", location_id: place });
+      await none.create?.(none.parts);
       expect(mocks.createNpc.mock.calls[0][0]).toMatchObject({ stat_block: null, location_id: place });
-      await adapter.quick?.(proposal({ name: "B", location_id: place }), { location: false });
+      const off = await drafted({ location_id: place }, { location: false });
+      await off.create?.(off.parts);
       expect(mocks.createNpc.mock.calls[1][0].location_id).toBeNull();
+    });
+
+    // Bug caught: a tie the DM unticked (here the faction) still written by the roll route's links step.
+    it("hands only the ticked ties to the link writers", async () => {
+      const faction = "00000000-0000-4000-8000-0000000000e1";
+      const draft = await drafted({ faction_id: faction, location_id: place }, { faction: false });
+      await draft.create?.(draft.parts);
+      const form = mocks.applyNpcLinks.mock.calls[0][1];
+      expect(form).toMatchObject({ faction_id: null, location_id: place });
+      expect(mocks.applyGeneratorLinks).toHaveBeenCalledWith({ kind: "npc", id: "npc-9" }, [], "c1");
+    });
+
+    // Bug caught: a quota refusal shown as the raw database error.
+    it("says the plan's limit in the page's words when the save is refused for quota", async () => {
+      mocks.createNpc.mockRejectedValue(new Error("quota_exceeded"));
+      const draft = await drafted();
+      const result = await draft.create?.(draft.parts);
+      expect(result?.parts[0].error).toBe("You have reached your limit of NPCs on this plan.");
+      expect(result?.record).toBeNull();
     });
 
     // Bug caught: a failed save reported as a record made, so "Open NPC" pointed at nothing.
     it("reports a failed save as a failed part with no record", async () => {
       mocks.createNpc.mockRejectedValue(new Error("boom"));
-      const result = await useNpcAskAdapter().quick?.(proposal({ name: "Mira" }));
-      expect(result).toMatchObject({ record: null, parts: [{ ok: false, error: "boom" }] });
+      const draft = await drafted();
+      expect(await draft.create?.(draft.parts)).toMatchObject({ record: null, parts: [{ ok: false, error: "boom" }] });
+    });
+
+    // Bug caught: a campaign without the book rolling empty rows.
+    it("asks for the Tables book while its tables are not switched on", async () => {
+      state.tables = [];
+      expect(await adapter().roll?.(proposal(), undefined, 1)).toEqual({ ok: false, needsBook: { slug: "grimoire-tables", title: "Grimoire Tables" } });
+    });
+
+    it("hands the rows to the AI card with only the inputs the contract lists", async () => {
+      const draft = await drafted({ name: "Mira", race: "Dwarf", role: "baker" });
+      const flesh = draft.fleshOut?.(draft.parts);
+      expect(flesh?.inputs).toEqual({ name: "Mira", race: "Dwarf", role: "baker" });
+      expect(flesh?.concept).toMatch(/^Mira, a Dwarf baker\./);
     });
   });
 });

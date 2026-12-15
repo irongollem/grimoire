@@ -23,6 +23,9 @@
  * campaign (`useAskLinkRecords`), a record that is not there is ignored, and the ties are written by the same
  * `applyGeneratorLinks` the page's "Tie it to…" field uses.
  *
+ * Roll (#1449) is the same card's route with no model: the NPC drawn from the Grimoire Tables book as parts (`npcRoll.ts`),
+ * saved by Create exactly as the old quick create saved (no provenance, the chosen stat block, the ticked ties).
+ *
  * A failed picture never costs the NPC: the row and its text are saved first, the portrait is its own part, and it
  * carries `retry`, which paints the saved NPC once with the page's own paint flow.
  */
@@ -55,6 +58,16 @@ import { STAT_TEMPLATE_AUTO, STAT_TEMPLATE_NONE } from "@/ai/ask/askOptions";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { mentionToken, mentionTokenPattern } from "@/lib/mentionToken";
 import type { ItemIndexEntry } from "@/types/item.types";
+import type { RollOutcome, RolledPart } from "@/lib/ask/askRoll";
+import { npcFleshOut, npcRowFromParts, rollNpc } from "@/ai/ask/adapters/npcRoll";
+import { untilReady } from "@/ai/ask/rollers/untilReady";
+import { useFamiliarTables } from "@/composables/ask/useFamiliarTables";
+import { speciesOptionsFrom } from "@/composables/names/useNameContext";
+import { cultureFromTable } from "@/composables/names/useNameCultures";
+import { useCampaignSpecies } from "@/composables/rules/useSpecies";
+import { biomeOfPlace } from "@/lib/names/biome";
+import { pinsFromPlaceChain } from "@/lib/names/resolve";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { DEFAULT_ASSOCIATE } from "@/lib/npcGenerator/associate";
 
@@ -66,21 +79,6 @@ function templateChoice(word: string | null): { id: string; name: string | null 
   if (word === STAT_TEMPLATE_NONE) return { id: "", name: "None" };
   const template = word === null || word === STAT_TEMPLATE_AUTO ? undefined : getNpcTemplate(word);
   return template ? { id: template.id, name: template.name } : { id: STAT_TEMPLATE_AUTO, name: null };
-}
-
-const FIRST_NAMES = [
-  "Aldric", "Mira", "Theron", "Selja", "Corvus", "Lysa",
-  "Dain", "Vex", "Orin", "Nessa", "Balthus", "Kira", "Fenris", "Yara", "Cael",
-];
-const LAST_NAMES = [
-  "Stone", "Ashvale", "Brightwater", "Darkwood", "Ironside",
-  "Swiftarrow", "Flamecrest", "Coldbrook", "Thornwall", "Duskmantle",
-];
-
-function randomName(): string {
-  const first = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
-  const last = LAST_NAMES[Math.floor(Math.random() * LAST_NAMES.length)];
-  return `${first} ${last}`;
 }
 
 /** The form's way to say "not given" is an empty string. */
@@ -96,6 +94,14 @@ export function useNpcAskAdapter(): AskAdapter {
   const { mutateAsync: createNpc } = useCreateNpcInCampaign();
   const { peoples } = useCampaignPeoples();
   const missing = useMissingPortrait("npc");
+
+  // The roll's reads: the tables only once a roll asks (this adapter lives as long as the panel, which is mounted on
+  // every page), the species the Name card pins cultures on, and the Ask card's era.
+  const tablesWanted = ref(false);
+  const tables = useFamiliarTables(() => tablesWanted.value);
+  const species = useCampaignSpecies();
+  const askUi = useAskUiStore();
+  const cultures = computed(() => [...tables.own.value, ...tables.library.value].flatMap((table) => cultureFromTable(table) ?? []));
 
   // The places and factions are read only once a proposal names one: this adapter lives as long as the panel, which
   // is mounted on every page, and a closed panel must cost no egress.
@@ -346,7 +352,7 @@ export function useNpcAskAdapter(): AskAdapter {
     return { record: { type: "npc", id, name }, route: `/npcs/${id}`, ...picture, parts };
   }
 
-  /** The page's form as the card's inputs fill it: what the run and the quick create both write from. */
+  /** The page's form as the card's inputs fill it: what the run and the roll both write from. */
   function formFor(read: ReturnType<typeof understand>, chosen: ReturnType<typeof decided>, race: string): NpcGenerateForm {
     return {
       name: blankIfUnsaid(read.name),
@@ -367,64 +373,102 @@ export function useNpcAskAdapter(): AskAdapter {
   }
 
   /**
-   * "Quick create" (the old generator panel's button): the NPC from the card's inputs with no model, a name drawn from
-   * a short list when none was given and the chosen starter stat block. It reads the same inputs, ties and yes or no
-   * lines as the run, spends nothing, and ends in the same result card.
+   * Roll (#1449, design frames 02 and 03): the NPC drawn from the Grimoire Tables book with no model. It reads the same
+   * inputs, ties and yes or no lines as the run, spends nothing, and lands a rolled preview the DM picks at; Create saves
+   * the parts as they stand, `fleshOut` hands them to the AI card.
    */
-  async function quick(proposal: AskProposal, choices?: AskChoices): Promise<AskRunResult> {
+  async function roll(proposal: AskProposal, choices: AskChoices | undefined, seed: number): Promise<RollOutcome> {
     const campaignId = campaign.activeCampaignId;
-    if (!campaignId) return failedRun("NPC", "No active campaign selected.");
+    if (!campaignId) return { ok: false, result: failedRun("NPC", "No active campaign selected.") };
+    tablesWanted.value = true;
+    // Sets what the proposal's ties wait on; the roll waits for them (and the tables) to be read, then reads again.
+    understand(proposal);
+    const settled = await untilReady(
+      () => tables.ready.value && !lookupsLoading.value && !peopleLoading.value && !linkRecords.loading.value,
+      () => tables.failed.value,
+    );
+    if (!settled) return { ok: false, result: failedRun("NPC", "The tables could not be read. Try again.") };
     const read = understand(proposal);
     const chosen = decided(read, choices);
-    const form = formFor(read, chosen, npcSpecies(blankIfUnsaid(read.race), peoples.value).race);
+    const form = formFor(read, chosen, read.race ?? "");
+    const place = chosen.location;
+    const placesById = new Map((locations.value ?? []).map((l) => [l.id, { ...l, name_culture_id: l.name_culture_id ?? null }]));
+    const rolled = rollNpc({
+      find: tables.resolve,
+      peoples: peoples.value,
+      names: {
+        cultures: cultures.value,
+        cultureById: (id) => cultures.value.find((c) => c.id === id) ?? null,
+        pins: place ? pinsFromPlaceChain({ ...place, name_culture_id: place.name_culture_id ?? null }, placesById) : [],
+        biome: place ? biomeOfPlace({ terrain: place.terrain, climate: place.climate, locationType: place.location_type }) : null,
+        era: askUi.nameEra,
+        speciesCultures: speciesOptionsFrom(species.data.value).map((s) => ({ label: s.label, cultureId: s.cultureId })),
+      },
+    }, { name: form.name, race: read.race ?? "", role: read.role ?? "" }, seed);
+    if (!rolled.ok) return "needsBook" in rolled ? { ok: false, needsBook: rolled.needsBook } : { ok: false, result: failedRun("NPC", rolled.error) };
+
     const template = form.templateId !== "" && form.templateId !== STAT_TEMPLATE_AUTO ? getNpcTemplate(form.templateId) : null;
-    const name = form.name.trim() || randomName();
-    const payload: NpcInsert = {
-      name,
-      campaign_id: campaignId,
-      race: form.race || null,
-      alignment: form.alignment || null,
-      age: read.age === null ? null : String(read.age),
-      occupation: read.role,
-      appearance: null,
-      personality: null,
-      voice: null,
-      backstory: null,
-      notes: read.concept || null,
-      status: "alive",
-      relationship: form.relationship,
-      portrait_url: null,
-      cutout_url: null,
-      portrait_focal_point: null,
-      tags: [],
-      stat_block: template?.stat_block ?? null,
-      location_id: form.location_id,
-      scriptorium_doc_id: null,
-      disguise_name: null,
-      disguise_portrait_url: null,
-      disguise_portrait_focal_point: null,
-      is_revealed: false,
-      audience: "nobody",
-      audience_members: [],
-      player_visible_fields: [],
-    };
-    let created;
-    try {
-      created = await createNpc(payload);
-    } catch (e) {
-      const message = isQuotaExceeded(e)
-        ? "You have reached your limit of NPCs on this plan."
-        : e instanceof Error ? e.message : "The NPC could not be saved.";
-      return failedRun("NPC", message);
-    }
     const associate = chosen.related && read.relation?.kind === "tie" ? { id: chosen.related.row.id, name: chosen.related.row.name } : null;
-    const linkErrors = [
-      ...await applyNpcLinks(created.id, form, campaignId, associate),
-      ...await applyGeneratorLinks({ kind: "npc", id: created.id }, chosen.links, campaignId),
-    ];
-    const parts: AskRunPart[] = [{ label: "NPC", ok: true, credits: 0 }];
-    if (linkErrors.length) parts.push({ label: "Connections", ok: false, credits: 0, error: `Some connections could not be added: ${linkErrors.join("; ")}` });
-    return { record: { type: "npc", id: created.id, name }, route: `/npcs/${created.id}`, parts };
+
+    async function create(parts: readonly RolledPart[]): Promise<AskRunResult> {
+      const row = npcRowFromParts(parts);
+      if (row.name === "") return failedRun("NPC", "Give them a name first.");
+      const payload: NpcInsert = {
+        ...row,
+        campaign_id: campaignId!,
+        alignment: form.alignment || null,
+        age: read.age === null ? null : String(read.age),
+        appearance: null,
+        notes: read.concept || null,
+        status: "alive",
+        relationship: form.relationship,
+        portrait_url: null,
+        cutout_url: null,
+        portrait_focal_point: null,
+        tags: [],
+        stat_block: template?.stat_block ?? null,
+        location_id: form.location_id,
+        scriptorium_doc_id: null,
+        disguise_name: null,
+        disguise_portrait_url: null,
+        disguise_portrait_focal_point: null,
+        is_revealed: false,
+        audience: "nobody",
+        audience_members: [],
+        player_visible_fields: [],
+        // A rolled NPC is the DM's own table's work, not a model's: no provenance (ruling Q3).
+        ai_provenance: null,
+      };
+      let created;
+      try {
+        created = await createNpc(payload);
+      } catch (e) {
+        const message = isQuotaExceeded(e)
+          ? "You have reached your limit of NPCs on this plan."
+          : e instanceof Error ? e.message : "The NPC could not be saved.";
+        return failedRun("NPC", message);
+      }
+      const linkErrors = [
+        ...await applyNpcLinks(created.id, form, campaignId!, associate),
+        ...await applyGeneratorLinks({ kind: "npc", id: created.id }, chosen.links, campaignId!),
+      ];
+      const saved: AskRunPart[] = [{ label: "NPC", ok: true, credits: 0 }];
+      if (linkErrors.length) saved.push({ label: "Connections", ok: false, credits: 0, error: `Some connections could not be added: ${linkErrors.join("; ")}` });
+      return { record: { type: "npc", id: created.id, name: row.name }, route: `/npcs/${created.id}`, parts: saved };
+    }
+
+    return {
+      ok: true,
+      draft: {
+        action: "Create NPC",
+        noun: "NPC",
+        titleKey: "name",
+        parts: rolled.parts,
+        reroll: rolled.reroll,
+        create,
+        fleshOut: npcFleshOut,
+      },
+    };
   }
 
   /** A ticked relative's row, for the prompt's ages and people. */
@@ -458,7 +502,7 @@ export function useNpcAskAdapter(): AskAdapter {
     });
   }
 
-  return { id: "npc", quote, run, quick };
+  return { id: "npc", quote, run, roll };
 }
 
 export default useNpcAskAdapter;
