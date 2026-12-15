@@ -104,8 +104,8 @@ export const routes: RouteRecordRaw[] = [
 
   // ── Player portal ─────────────────────────────────────────────────────
   // `playerStandalone` marks the routes a player can use with no campaign
-  // membership at all (#729/#730): the character pool and the creation flow
-  // plus its picker sub-pages. Everything else in /play is campaign-scoped
+  // membership at all (#729/#730): the character pool, the creation flow and
+  // its picker sub-pages, the Hall of the Fallen and Settings. Everything else in /play is campaign-scoped
   // and bounces a role-less player back to play-home.
   {
     path: "/play",
@@ -335,7 +335,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/play/settings",
     name: "play-settings",
     component: () => import("@/views/player/PlayerSettingsView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Settings" },
+    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Settings" },
   },
 
   // ── App ───────────────────────────────────────────────────────────────
