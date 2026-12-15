@@ -25,7 +25,7 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-heading-sm font-bold text-foreground">Entries ({{ table.entries.length }})</h3>
-          <span class="text-label text-muted-foreground">{{ table.dice }}</span>
+          <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
         </div>
         <div class="flex flex-col gap-1.5">
           <div

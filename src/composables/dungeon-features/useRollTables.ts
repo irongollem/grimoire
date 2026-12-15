@@ -143,8 +143,8 @@ async function fetchLibraryRollTable(id: string): Promise<LibraryRollTable | nul
 
 /** The library roll tables of the sources this scope has enabled. Tables are copied
  *  on use, so there is no resolving reader: a detail route reads `useLibraryRollTable`. */
-export function useLibraryRollTables() {
-  const { slugs } = useLibrarySourceSlugs();
+export function useLibraryRollTables(wanted: () => boolean = () => true) {
+  const { slugs } = useLibrarySourceSlugs(wanted);
   const query = useQuery({
     queryKey: computed(() => [LIBRARY_KEY, "enabled", slugs.value] as const),
     queryFn: async (): Promise<LibraryRollTable[]> => {
@@ -157,11 +157,11 @@ export function useLibraryRollTables() {
       if (error) throw error;
       return data;
     },
-    enabled: () => slugs.value !== null,
+    enabled: () => wanted() && slugs.value !== null,
     staleTime: LIBRARY_STALE_MS,
   });
   // While the enabled sources are unknown the list is loading, not empty.
-  return { ...query, isLoading: computed(() => query.isLoading.value || (slugs.value === null)) };
+  return { ...query, isLoading: computed(() => query.isLoading.value || (wanted() && slugs.value === null)) };
 }
 
 export function useLibraryRollTable(id: MaybeRefOrGetter<string | null | undefined>) {

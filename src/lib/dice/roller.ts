@@ -64,3 +64,12 @@ export function rollParsed(parsed: ParsedExpression): { total: number; breakdown
   playDiceRollSound(false, false);
   return { total, breakdown };
 }
+
+/**
+ * A fresh seed for a seeded roll (a roll table, #1449), with the one dice sound.
+ * The throws themselves follow from the seed, nested tables included.
+ */
+export function rollSeed(): number {
+  playDiceRollSound(false, false);
+  return Math.floor(Math.random() * 2 ** 32);
+}

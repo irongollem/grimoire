@@ -89,7 +89,7 @@
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <h3 class="text-heading-sm font-bold text-foreground">Entries ({{ table.entries.length }})</h3>
-              <span class="text-label text-muted-foreground">{{ table.dice }}</span>
+              <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
             </div>
 
             <div v-if="!table.entries.length" class="rounded-md border border-dashed border-border px-4 py-8 text-center text-body text-muted-foreground italic">
@@ -229,11 +229,11 @@
       <!-- ── Right: roll panel ────────────────────────────────────────────── -->
       <div class="self-start">
         <div class="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
-          <h3 class="text-heading-sm font-bold text-foreground">Roll {{ form.dice }}</h3>
+          <h3 class="text-heading-sm font-bold text-foreground">Roll {{ form.dice ?? "weighted" }}</h3>
           <AppButton
             variant="primary"
             size="md"
-            :disabled="!rollableEntries.length || rangeError !== null"
+            :disabled="!rollableEntries.length || rangeError !== null || resolverLoading"
             :tooltip="rangeError ?? undefined"
             :icon="IconDiceRoll"
             label="Roll"
@@ -283,14 +283,17 @@ import {
 import { useEncounters } from "@/composables/encounters/useEncounters";
 import {
   ROLL_TABLE_DICE,
-  ROLL_TABLE_DIE_MAX,
   validateEntryRanges,
   type RollTableDie,
   type RollTableEntry,
   type RollTableForm,
 } from "@/types/rollTable.types";
-import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
+import { sidesOf } from "@/lib/rollTables/engine";
+import { validateWeights } from "@/lib/rollTables/weights";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
@@ -377,8 +380,11 @@ const encounterOptions = computed(() =>
 );
 
 // ── Die / entries ──────────────────────────────────────────────────────────
-const dieMax     = computed(() => ROLL_TABLE_DIE_MAX[form.value.dice]);
-const rangeError = computed(() => validateEntryRanges(form.value.entries, form.value.dice));
+// A weighted table's "die" is its total weight.
+const dieMax     = computed(() => sidesOf(form.value));
+const rangeError = computed(() =>
+  form.value.dice === null ? validateWeights(form.value.entries) : validateEntryRanges(form.value.entries, form.value.dice),
+);
 
 // Entries used for the roll panel: use saved table data in view mode (more reliable than form).
 const rollableEntries = computed(() =>
@@ -435,6 +441,7 @@ function onDieChange() {
 }
 
 // ── Roll panel ─────────────────────────────────────────────────────────────
+const { resolve, isLoading: resolverLoading } = useTableResolver(() => referencesTables(rollableEntries.value));
 const lastRoll = ref<RollTableRollResult | null>(null);
 function onRoll() {
   const entries = rollableEntries.value;
@@ -450,7 +457,7 @@ function onRoll() {
     notes: table.value?.notes ?? null,
     created_at: "",
     updated_at: "",
-  });
+  }, resolve);
 }
 
 // ── Save / Delete ──────────────────────────────────────────────────────────

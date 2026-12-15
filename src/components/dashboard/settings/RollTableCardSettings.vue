@@ -49,7 +49,7 @@ const options = computed(() => {
   return loaded.map((table) => ({
     id: table.id,
     name: table.name,
-    detail: `${table.dice} · ${table.entries.length} ${table.entries.length === 1 ? "entry" : "entries"}`,
+    detail: `${table.dice ?? "weighted"} · ${table.entries.length} ${table.entries.length === 1 ? "entry" : "entries"}`,
   }));
 });
 

@@ -20,8 +20,8 @@
         variant="primary"
         size="md"
         :icon="IconDiceRoll"
-        :label="`Roll ${resolution.table.dice}`"
-        :disabled="resolution.table.entries.length === 0"
+        :label="resolution.table.dice === null ? 'Roll' : `Roll ${resolution.table.dice}`"
+        :disabled="resolution.table.entries.length === 0 || resolverLoading"
         tooltip="Roll this table without leaving the dashboard"
         @click="onRoll"
       />
@@ -77,7 +77,9 @@ import { useRollTables } from "@/composables/dungeon-features/useRollTables";
 import { useTableQuestions } from "@/composables/tableQuestions/useTableQuestions";
 import { IconDiceRoll, IconSend } from "@/lib/icons";
 import { resolveRollTable, type RollTableResolution } from "@/lib/dashboard/rollTableCard";
-import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 
 const { settings } = defineProps<{
   settings?: Record<string, unknown>;
@@ -101,6 +103,9 @@ const title = computed(() =>
   resolution.value?.state === "ready" ? resolution.value.table.name : "Roll a table",
 );
 
+const { resolve, isLoading: resolverLoading } = useTableResolver(
+  () => resolution.value?.state === "ready" && referencesTables(resolution.value.table.entries),
+);
 const lastRoll = ref<RollTableRollResult | null>(null);
 const askOpen = ref(false);
 
@@ -131,6 +136,6 @@ watch(
 function onRoll() {
   const current = resolution.value;
   if (current === null || current.state !== "ready") return;
-  lastRoll.value = rollOnTable(current.table);
+  lastRoll.value = rollOnTable(current.table, resolve);
 }
 </script>

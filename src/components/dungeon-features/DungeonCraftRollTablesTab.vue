@@ -44,6 +44,7 @@
       >
         <option value="">All Dice</option>
         <option v-for="d in ROLL_TABLE_DICE" :key="d" :value="d">{{ d }}</option>
+        <option value="weighted">Weighted</option>
       </AppSelect>
     </template>
     <template #card="{ item: t, selecting, isSelected, toggle }">
@@ -64,7 +65,7 @@
             <h3 class="flex-1 text-heading-sm font-bold text-foreground leading-tight">{{ t.name }}</h3>
             <div class="flex shrink-0 items-center gap-1">
               <SourceBadge :source="isLibraryTable(t) ? t.source : undefined" class="max-w-22 truncate" />
-              <span class="text-label px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{{ t.dice }}</span>
+              <span class="text-label px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{{ dieLabel(t) }}</span>
             </div>
           </div>
           <p v-if="t.description" class="text-caption text-muted-foreground italic line-clamp-2">{{ t.description }}</p>
@@ -96,7 +97,7 @@
           <span class="min-w-0 flex-1">
             <span class="block truncate text-heading-xs font-bold text-foreground">{{ t.name }}</span>
             <span class="block text-label text-muted-foreground">
-              <template v-if="tableBook(t)">{{ tableBook(t) }} · </template>{{ t.dice }} · {{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}
+              <template v-if="tableBook(t)">{{ tableBook(t) }} · </template>{{ dieLabel(t) }} · {{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}
             </span>
           </span>
         </AppButton>
@@ -155,11 +156,13 @@ const tableBook = (t: RollTableEntryRow) => (isLibraryTable(t) ? labelFor(t.sour
 const rollTablesSearch    = ref("");
 const rollTablesDieFilter = ref("");
 
+const dieLabel = (t: RollTableEntryRow) => t.dice ?? "weighted";
+
 const rollTableKey = (table: RollTableEntryRow) => table.id;
 
 const filteredRollTables = computed(() => {
   let list = rollTables.value ?? [];
-  if (rollTablesDieFilter.value) list = list.filter((t) => t.dice === rollTablesDieFilter.value);
+  if (rollTablesDieFilter.value) list = list.filter((t) => dieLabel(t) === rollTablesDieFilter.value);
   const q = rollTablesSearch.value.toLowerCase().trim();
   if (q) list = list.filter((t) =>
     t.name.toLowerCase().includes(q) ||
