@@ -259,7 +259,7 @@ The "Generate" button opens the `puzzle` card in the Familiar (#1270; no panel) 
 
 - **What to make** — free-text prompt for the AI
 - **Type** and **Difficulty** — chips, both optional
-- **Room illustration** toggle, on when the button opens the card (when the campaign's AI Assistant is on)
+- **Room illustration** toggle, on when the button opens the card (when the campaign is at Everything)
 
 The generator produces a complete puzzle pre-filled into the editor. The text call goes through the `generate-entity-text` edge function (generator `puzzle`, charged as `puzzle_generation`), like every other entity generator.
 
@@ -451,7 +451,7 @@ Tables carry an optional CR tier for filtering: `Any`, `CR 0–4`, `CR 5–10`, 
 
 ### AI loot generator (#602)
 
-**Card:** the `loot_table` card in the Familiar (#1270; no panel), opened from the Loot Tables tab's **Generate** action and run by `lootTableAskAdapter.ts`. Inputs: concept (500 chars), tier (chips, CR 5–10 chosen when the card opens), and a "Skip items that need attunement" toggle. The pane previews every entry with its chance and names what the Vault lacks in a note, and **Create** writes what resolved. `ai_enabled`- and credit-gated like every other generator — not plan-gated (24 Sep 2026 policy).
+**Card:** the `loot_table` card in the Familiar (#1270; no panel), opened from the Loot Tables tab's **Generate** action and run by `lootTableAskAdapter.ts`. Inputs: concept (500 chars), tier (chips, CR 5–10 chosen when the card opens), and a "Skip items that need attunement" toggle. The pane previews every entry with its chance and names what the Vault lacks in a note, and **Create** writes what resolved. Gated on the campaign being at Everything (`ai_level`) and on credits, like every other generator — not plan-gated (24 Sep 2026 policy).
 
 **Server-path only.** `supabase/functions/generate-loot/index.ts`. Its whole value is a candidate block built from vectors only the service-role client can read.
 

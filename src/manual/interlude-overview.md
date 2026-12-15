@@ -42,7 +42,7 @@ In the player portal's **Interlude** tab, the player sees their draw balance and
 
 Every pending draw across the whole party appears under **Awaiting you** on your Interlude board. Narrow the list with the **Status** and character filters (**Clear** resets them). Each draw shows what the deck dealt, a title and vignette you can rewrite freely, and a checklist under **Proposed consequences**. Resolved draws are kept under **Resolved**.
 
-- **Draft**: optional AI assist (shown when AI is on for the campaign) that writes the vignette and proposed consequences for you (1 credit), grounded against your campaign's real NPCs, locations, and shops when it can find a match. It replaces what the deck dealt but travels the same resolve path: you can still edit everything before confirming.
+- **Draft**: optional AI assist (shown when the campaign is set to **Everything**) that writes the vignette and proposed consequences for you (1 credit), grounded against your campaign's real NPCs, locations, and shops when it can find a match. It replaces what the deck dealt but travels the same resolve path: you can still edit everything before confirming.
 - **Resolve**: creates the outcome and the linked entity. A draw can be in one of three states: **Awaiting the DM**, **Resolved** or **Cancelled**.
 - **Cancel draw (refunds the credit)**: voids the draw and returns the credit to the character.
 

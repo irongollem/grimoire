@@ -230,7 +230,7 @@ The Campaign Settings view (`/campaign/settings`, `src/views/campaign/CampaignSe
 | **Currency** | The campaign's coins: names, abbreviations, values, colours, which coins make change, and the default coin a bare price is read in. Removing a coin converts what it held (see [items-spells-crafting.md → Currency](items-spells-crafting.md)) |
 | **Classes**           | Campaign-specific custom class/archetype settings                                                                                                                                                                                                                               |
 | **Species** | Which species the party-member race picker offers; campaign-only species are always on |
-| **AI Assistant**      | AI-related campaign configuration                                                                                                                                                                                                                                               |
+| **AI** | The campaign's AI choice as a three-stop slider (No AI, Smart search only, Everything; owner only, #1449), Hide AI art; image choice and usage at Everything; Chronicler Promotion (Pro)                                                                                                                                                                                                                                               |
 | **AI Connections** | Connect the DM's own AI assistant to Grimoire over MCP (`AiConnectionTab`) |
 | **Spotify**           | Spotify integration for ambient music                                                                                                                                                                                                                                           |
 | **Backup** | Two exports (`BackupTab`). **Export Campaign** writes the restorable `.grimoire-backup` JSON (`useCampaignBackup.ts`; restore lives in the campaign switcher). **Export as Markdown** (#932, story 2) writes an Obsidian vault zip: one `.md` per party member, NPC, location, faction, quest and note, with YAML frontmatter, and @mentions and parents as path-qualified `[[Folder/Name\|Name]]` wikilinks. Names are unique only within a folder, so a bare `[[Name]]` would be ambiguous. Rows → files is pure in `src/lib/campaignExport/markdownVault.ts`; fetch and zip (fflate) are in `useCampaignMarkdownExport.ts`. It is read-only by design and nothing imports it back. Restoring a `.grimoire-backup` also rewrites @mention ids inside every rich-text column to the restored rows, and drops the stored names older backups carry (`remapMentionIds`, `src/lib/campaign/mentionRemap.ts`) |
@@ -593,8 +593,8 @@ How it is enforced:
   `consume_campaign_invite` already admitted with the invite's role.
 - **The campaign row.** `campaigns_update` admits any DM;
   `private.guard_campaign_owner_columns` refuses a non-owner changing
-  ownership, the AI keys and providers, `ai_enabled`, `ical_token` or
-  `is_archived`. The Settings view hides the AI Assistant and Danger Zone tabs
+  ownership, the AI keys and providers, `ai_level`, `ai_level_reask`, `ical_token` or
+  `is_archived`. The Settings view hides the AI and Danger Zone tabs
   from a co-DM, and the Rhythm page (Sessions, #1437; it was the Scheduling tab) hides "Regenerate URL".
 - **Nothing a co-DM wrote is lost when they leave.** Handing the chair back,
   being removed, or deleting the account runs

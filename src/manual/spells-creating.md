@@ -11,7 +11,7 @@ Use the Spell Editor to write a homebrew spell. Open the **Spellbook** (**Compen
 
 ## Left column: presentation
 
-- **Portrait**: upload art representing the spell, with focal-point control. AI art generation is available inline if your campaign has AI enabled.
+- **Portrait**: upload art representing the spell, with focal-point control. AI art generation is available inline if your campaign is set to **Everything**.
 - **Source**: freeform attribution for homebrew spells ("e.g. Homebrew, PHB, XGtE…"); read-only (with a link, if one exists) for spells from a published sourcebook.
 - **Scope**: **General · all campaigns** or **Campaign · its name**.
 
@@ -61,7 +61,7 @@ The **Spell Level Advisor** (shown automatically as a wizard for new spells, or 
 
 ## Generating a spell with AI
 
-There are two entry points, both needing your campaign's AI generation switched on (Campaign Settings → AI Assistant) and enough credits to cover the cost: if AI is off, the same buttons point you at the toggle instead of generating:
+There are two entry points, both shown when your campaign is set to **Everything** in **Campaign Settings → AI**, and both needing enough credits to cover the cost:
 
 - From the Spellbook list, click **Generate** to open the Familiar on the right with a spell card. It builds a brand-new spell from what you describe, with optional Level and School and a spell-effect art switch.
 - While editing a spell (new or existing), click **Generate** in the editor's own header to open a **Fill the sheet** card in the Familiar. It fills in the *current* form instead of creating a separate record.

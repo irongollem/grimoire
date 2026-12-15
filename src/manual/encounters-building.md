@@ -116,7 +116,7 @@ Labels: **Trivial / Easy / Medium / Hard / Deadly / Legendary**, with a threshol
 
 ## Generating an encounter with AI
 
-Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. This needs your campaign's AI generation switched on (Campaign Settings → AI Assistant) and enough credits to cover the cost. If AI is off, the card points you at the toggle instead of generating.
+Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost.
 
 1. Describe the fight in **What to make**: e.g. "Goblin ambush on the forest road, levels 3–5, a betrayal mid-fight".
 2. Pick a **Difficulty**: **Auto**, **Easy**, **Medium**, **Hard**, or **Deadly**.

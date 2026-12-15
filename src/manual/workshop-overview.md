@@ -55,7 +55,7 @@ A roll that beats the DC by 10 or more makes a **Fine** result: every item the r
 
 ## Generating a recipe with AI
 
-When AI is enabled for your campaign, the **Generate** button beside **New Recipe** builds a whole recipe from a short concept: the name, discipline, DC, crafting time, flavour text, two to five tag-based ingredients, up to two conditional modifiers, and the item it produces. Describe what you want ("a smoky draught that lets the drinker breathe fire once") and, if you like, pick a discipline or an output item you already have. Leave the output empty and the AI invents one.
+When your campaign is set to **Everything**, the **Generate** button beside **New Recipe** builds a whole recipe from a short concept: the name, discipline, DC, crafting time, flavour text, two to five tag-based ingredients, up to two conditional modifiers, and the item it produces. Describe what you want ("a smoky draught that lets the drinker breathe fire once") and, if you like, pick a discipline or an output item you already have. Leave the output empty and the AI invents one.
 
 Nothing is saved straight away. After generating, the Familiar's card lists what it is about to create: the recipe, and either **Uses** an item you already own or from the shared library (matched by exact name), or **Creates a new item** if there is no match. Choose **Create** to save it, or **Again** to try once more. Then open the recipe from the card.
 
@@ -96,7 +96,7 @@ A player can also find a recipe they were never shown. On a discipline's tab in 
 
 ## Inventing something new
 
-A player who wants something no recipe covers can **Invent** it. The button sits beside Experiment on each craft's tab in the Workshop, and opens the inventor's notebook for that craft. It is available when the **AI invention** rule is on and AI is enabled for the campaign. There are two ways in:
+A player who wants something no recipe covers can **Invent** it. The button sits beside Experiment on each craft's tab in the Workshop, and opens the inventor's notebook for that craft. It is available when the **AI invention** rule is on and the campaign is set to **Everything**. There are two ways in:
 
 - **Describe it.** In the notebook the player writes what they want to make. The AI drafts a recipe and the item it makes.
 - **Ask the bench.** After an experiment that finds nothing, or comes close, the player can press **Ask what these could make**. The AI looks at the materials laid out and suggests what they could become, or says that nothing comes to mind.

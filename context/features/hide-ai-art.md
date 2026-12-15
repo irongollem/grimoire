@@ -8,7 +8,7 @@ Pairs with [low-art.md](low-art.md) (#1179): low art removes every record pictur
 
 - `useHideAiArt()` (`src/composables/ai/useHideAiArt.ts`) returns `hideAiArt`, `setHideAiArt`, `artState(url)` and `shownArt(url)`. Kept per device in `localStorage` (`grimoire_hide_ai_art`), off by default, like the other picture switches (#1178 decision 5: following the account would need a column; not asked for).
 - It is set in the **Pictures** section (`src/components/account/PicturesSetting.vue`) on the account page and the player settings page: "Hide AI art: Hide AI-made pictures. They are hidden on your screen only."
-- It is also offered in the AI chooser (`AiNoticeDialog`, mode `choose`: "Bring AI to this campaign?" and the Pro re-offer), where AI is first raised. The row is bound to the same switch, so it starts off and shows what the viewer already chose; it takes effect at once, whichever way they answer for the campaign.
+- It is also offered beside the campaign's AI choice (`HideAiArtRow.vue`, #1449): under the slider in Settings → AI, and in the AI chooser (`AiNoticeDialog`, mode `choose`: "Bring AI to this campaign?", the second ask and the Pro re-offer), where AI is first raised. It is never a stop on the slider. The row is bound to the same switch, so it starts off and shows what the viewer already chose; it takes effect at once, whichever way they answer for the campaign.
 
 ## What counts as AI-made
 

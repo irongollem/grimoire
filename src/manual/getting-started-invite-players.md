@@ -66,7 +66,7 @@ A player who was removed (or whose link was cleared) can leave characters with n
 
 If you can't run a session, someone else can take your chair on their own account; nobody shares a password. On the **Members & Invites** tab, click **Make co-DM** on a player's row, or create an invite link and set **Joins as** to **Co-DM** for someone who isn't in the game yet. Only you, the campaign's owner, can do either.
 
-A co-DM runs the campaign exactly as you would: sessions, encounters, quests, chat, NPCs and places, your DM notes included. They can edit everything, and they can read (not change) the monsters, items and other things in your personal library that your campaign uses. They can't delete what you wrote, change who else is a DM, touch the campaign's AI keys or calendar link, or delete or hand over the campaign.
+A co-DM runs the campaign exactly as you would: sessions, encounters, quests, chat, NPCs and places, your DM notes included. They can edit everything, and they can read (not change) the monsters, items and other things in your personal library that your campaign uses. They can't delete what you wrote, change who else is a DM, change the campaign's AI setting or calendar link, or delete or hand over the campaign.
 
 A player who becomes co-DM keeps their character; it sits out while they run the game. When you're back, click **Back to player** on their row, or they can click **Hand back the chair** themselves. Anything they wrote stays in the campaign and becomes yours, even if they later delete their account.
 

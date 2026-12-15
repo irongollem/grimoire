@@ -7,7 +7,7 @@ summary: Turn a PDF, page photos, pasted text, a Scriptorium book, or a LegendKe
 keywords: import, bring in a book, document, pdf, photo, scan, ocr, extraction, adventure, module, book, wizard, review, wiki, legendkeeper, world anvil, obsidian, markdown, zip, paste text, scriptorium book, upload, cost, credits, page limit
 ---
 
-Use this when you already have an adventure, setting book or wiki and want it in your campaign without retyping it. Instead of typing up a chapter by hand, hand Grimoire the source material and review what it found. An AI pass reads a PDF, a batch of page photos, text you paste in, or chapters of a Scriptorium book, pulls out factions, monsters, NPCs, locations, items, spells, quests, deities, canon and encounters, and lets you decide, entity by entity, what happens to each one before anything is saved. It's DM-only; there's no player-facing side to this at all. Open it from the **Canon** page with **Bring in a book**. With the campaign's AI Assistant off, only the wiki export (below) is offered, because that route needs no AI.
+Use this when you already have an adventure, setting book or wiki and want it in your campaign without retyping it. Instead of typing up a chapter by hand, hand Grimoire the source material and review what it found. An AI pass reads a PDF, a batch of page photos, text you paste in, or chapters of a Scriptorium book, pulls out factions, monsters, NPCs, locations, items, spells, quests, deities, canon and encounters, and lets you decide, entity by entity, what happens to each one before anything is saved. It's DM-only; there's no player-facing side to this at all. Open it from the **Canon** page with **Bring in a book**. Reading a source this way needs the campaign set to **Smart search only** or **Everything**. At **No AI**, only the wiki export (below) is offered, because that route needs no AI.
 
 ## Key ideas
 
@@ -38,7 +38,7 @@ Once extraction finishes, the review step walks through each kind of entity the 
 
 - **Link** to an existing row (your own, or from the shared library) that the matcher found. Choosing a shared-library row for a monster or item **adds it to your own collection** rather than merely pointing at it, so it can be attached properly to the beats, encounters, and loot lists your import created.
 - **Create** a brand-new row.
-- **Generate**: monsters only, offered when a page named a creature but gave it no real stat block; this runs the same AI monster generator as **Bestiary**'s own generate button, without a portrait.
+- **Generate**: monsters only, offered at **Everything** when a page named a creature but gave it no real stat block; this runs the same AI monster generator as **Bestiary**'s own generate button, without a portrait.
 - **Ignore**: skip it entirely; nothing is created or linked.
 
 A row with more than one plausible match, or only a partial-name match, starts open so you can look at it; an exact single match starts collapsed with its status already shown. Group actions (**Ignore all**, **Reset to suggested**) are available per kind.
@@ -67,7 +67,7 @@ Moving over from LegendKeeper, World Anvil or Obsidian? Choose **Wiki export** a
 
 A quest page becomes a quest with a one-line summary, and the rest of its text goes into the quest's own DM notes. No beat is made for it.
 
-Afterwards you can optionally tick imported pages to be **read by AI** for stat blocks and other details. That is a normal AI import of just those pages, with its usual page limit, credit cost and review; it is not offered when AI is turned off for the campaign.
+Afterwards you can optionally tick imported pages to be **read by AI** for stat blocks and other details. That is a normal AI import of just those pages, with its usual page limit, credit cost and review; it is not offered at **No AI**.
 
 If the page is reloaded halfway through a review, the import tab says it was interrupted: drop the same export again to carry on (your choices of kind are remembered), or abandon it.
 

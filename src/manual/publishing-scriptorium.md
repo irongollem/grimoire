@@ -29,7 +29,7 @@ You write directly on the finished, paginated page. The page you see is the page
 
 ## Starting a document
 
-The top of the Scriptorium list has **New handout** and **New book**, plus **Draft with AI** when AI is on for the campaign. Creating one opens it straight away, ready to write.
+The top of the Scriptorium list has **New handout** and **New book**, plus **Draft with AI** when the campaign is set to **Everything**. Creating one opens it straight away, ready to write.
 
 **A handout:**
 
@@ -45,7 +45,7 @@ The top of the Scriptorium list has **New handout** and **New book**, plus **Dra
 
 ### Drafting from your campaign with AI
 
-If AI is turned on for your campaign, the template gallery and the Scriptorium list both offer **Draft with AI**. It opens a card in the Familiar on the right, and writes a first draft of one of three documents from your own campaign data:
+If your campaign is set to **Everything**, the template gallery and the Scriptorium list both offer **Draft with AI**. It opens a card in the Familiar on the right, and writes a first draft of one of three documents from your own campaign data:
 
 - **Player handout**: an in-world letter, notice, journal page or proclamation about an NPC, a location or a faction.
 - **Faction dossier**: a sectioned briefing on one faction, with its leadership, members, holdings, goals and relations.
@@ -124,7 +124,7 @@ A picture pinned to a corner sits flush against both paper edges. Drag it near a
 
 A picture behind the text is picked up by clicking empty space over it, or by the small **Picture** handle that appears when you point at it. A click on a word over it still puts your cursor in the text.
 
-**Replace…**, **Upload a file**, **Edit picture…** and **Crop** are below the layer choices, with **Describe it…** when AI is on. Under **Paper**, choose **Printed into the paper** or **On top**.
+**Replace…**, **Upload a file**, **Edit picture…** and **Crop** are below the layer choices, with **Describe it…** when the campaign is set to **Everything**. Under **Paper**, choose **Printed into the paper** or **On top**.
 
 When a wrapped picture does not fit at the foot of a column, **Keep with its text** (on by default) moves the picture and its paragraph on together. Untick it to let the picture move on alone.
 
@@ -141,7 +141,7 @@ For more, press **More tools: open the Illuminator…**. It opens over the book 
 
 Your edits are kept as settings over the original picture, so **Reset to the original picture** always works. A copy of the original stays in the book and is what prints.
 
-If AI is turned on for your campaign, the Illuminator also offers AI picture actions, marked with the sparkle. They cost credits and are labelled AI-made.
+If your campaign is set to **Everything**, the Illuminator also offers AI picture actions, marked with the sparkle. They cost credits and are labelled AI-made.
 
 ### Linked entities
 

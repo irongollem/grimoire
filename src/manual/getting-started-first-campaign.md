@@ -40,7 +40,7 @@ Open **Campaign Settings** (the gear in the sidebar's Campaign group, or the set
 | **Travel** | How fast the party moves over each kind of terrain and by each way of travelling. |
 | **Classes** | Which classes your players can pick. |
 | **Species** | Which species your players can pick. |
-| **AI Assistant** | AI generation on/off, available on every plan, paid in credits. See [AI Generation & Credits](#ai-generation-credits). Owner only. |
+| **AI** | How much AI the campaign uses: **No AI**, **Smart search only** or **Everything**. Generation is on every plan, paid in credits. See [AI Generation & Credits](#ai-generation-credits). Owner only. |
 | **AI Connections** | Connects an external AI assistant to your campaign over MCP. |
 | **Spotify** | Spotify integration for ambient music. |
 | **Backup** | Campaign backup/export. |

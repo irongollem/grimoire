@@ -36,7 +36,7 @@ Workshop and Interlude only appear once you've switched their optional rule on f
 1. **Create a campaign**: name it, pick a world setting and a ruleset (2014 or 2024 rules), and choose a calendar. See [Creating Your First Campaign](#creating-your-first-campaign).
 2. **Seed your world**: **Canon**, under *How the world works*, has a **Populate** panel that drops in iconic locations, NPCs, and organisations for your chosen setting in one click.
 3. **Invite your players**: generate a link from **Campaign Settings → Members & Invites**. See [Inviting Players](#inviting-players).
-4. **Turn on AI generation if you want it**: credits work out of the box on every plan. See [AI Generation & Credits](#ai-generation-credits).
+4. **Choose how much AI you want**: **No AI**, **Smart search only** or **Everything**. Credits work out of the box on every plan. See [AI Generation & Credits](#ai-generation-credits).
 5. **Already have an adventure written up?** Import it (a PDF, page photos, or pasted text) instead of typing everything by hand. See [Importing an Adventure](#importing-an-adventure).
 6. **Learn the controls**: the sidebar, search, and shortcuts are covered in [Finding Your Way Around](#finding-your-way-around).
 
@@ -73,7 +73,7 @@ Nothing on this page: it's the DM's front door. Once they join via your invite l
 
 > If you've never run a session here before, do steps 1–3 above before anything else: an empty campaign with no players invited is the single biggest reason a first session stalls.
 
-- Free gets the full DM and player experience by hand, with modest limits on how much you can create: see [Billing & Subscription](#billing-subscription). **AI generation works on Free too**, billed to credits, once the campaign's AI Assistant toggle is on; Pro adds a monthly credit allowance. See [AI Generation & Credits](#ai-generation-credits).
+- Free gets the full DM and player experience by hand, with modest limits on how much you can create: see [Billing & Subscription](#billing-subscription). **AI generation works on Free too**, billed to credits, in a campaign set to **Everything**; Pro adds a monthly credit allowance. See [AI Generation & Credits](#ai-generation-credits).
 - The Compendium group (Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft, Hall of Heroes) is visible even with no campaign selected: browse it while you're still deciding what to build.
 
 ## Related

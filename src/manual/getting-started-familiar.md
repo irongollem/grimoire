@@ -9,7 +9,7 @@ keywords: familiar, ask, assistant, ai, chat, question, how do I, help, generato
 
 The Familiar is Grimoire's assistant. You type what you want in plain words, and it reads your campaign, answers, lays out ideas, or offers to make something for you. It is in **Beta**, so it will sometimes get things wrong. Check anything that matters before the table sees it.
 
-It is there for the DM, in campaigns with AI switched on.
+It is there for the DM, in campaigns set to **Everything** in **Campaign Settings → AI**.
 
 ## Where to find it
 

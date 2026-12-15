@@ -13,7 +13,7 @@ Find it under **Publish → Book Nook** in the sidebar (desktop only), at `/book
 
 ## Making one from a location's picture
 
-Open a location in the Atlas. If it has a picture, **Bring it to life** sits beside it. One click makes the nook and opens its studio, with the picture as the room. You can also press **New nook** in Book Nook and start **From the Atlas**, **Upload** a picture of your own, or, when the campaign has AI on, **Paint with AI**. Painting makes one picture, the empty room, for the credits its button shows. Everything after that is free unless its button shows a price: only painting or lifting a cut-out costs credits.
+Open a location in the Atlas. If it has a picture, **Bring it to life** sits beside it. One click makes the nook and opens its studio, with the picture as the room. You can also press **New nook** in Book Nook and start **From the Atlas**, **Upload** a picture of your own, or, when the campaign is set to **Everything**, **Paint with AI**. Painting makes one picture, the empty room, for the credits its button shows. Everything after that is free unless its button shows a price: only painting or lifting a cut-out costs credits.
 
 A location shows one nook, and a nook belongs to one location. Your nook saves itself as you go, so there is no Save button. **Done** takes you back to where you came from.
 

@@ -7,7 +7,7 @@ summary: Publish a map into an Atlas site, download it as PNG, and re-render it 
 keywords: cartographer, export, download, PNG, picture, publish to atlas, review changes to the site, AI style, style it with AI, map style, isometric, parchment, woodcut, tactical, AI map, vtt, dd2vtt, foundry, roll20, structure
 ---
 
-Use the editor's **Map** menu to get a finished map out of the Cartographer: **Review changes to the site** (publish it into an Atlas site), **Download a picture**, **Export for another VTT (.dd2vtt)** and **Style it with AI…** (shown only when AI is on for the campaign).
+Use the editor's **Map** menu to get a finished map out of the Cartographer: **Review changes to the site** (publish it into an Atlas site), **Download a picture**, **Export for another VTT (.dd2vtt)** and **Style it with AI…** (shown only when the campaign is set to **Everything**).
 
 ## Publish to Atlas
 

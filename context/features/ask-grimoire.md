@@ -8,7 +8,7 @@ The design is the canvas *Ask Grimoire* (claude.ai artifact `FK4DhWkHuZjcHW6VNdB
 
 - **The Ask button** beside the Look up trigger: `AppSidebar` on a desktop, `AppTopBar` on a tablet and a phone (`src/components/ask/AskButton.vue`, icon `IconAsk`). `mod+J` opens it (`DefaultLayout`); `mod+K` opens Look up. The button carries a dot while a result the DM has not seen is waiting.
 - **The last row of Look up.** From two typed characters, Look up (`LookupSurface`, the dock tab and the phone sheet; see world-building.md → Search) ends in "Ask the Familiar about …" (`AskSearchRow`). Pressing it, or `mod+Enter`, switches to the Familiar, carries the words over and sends them. Plain Enter never takes it unless the arrow keys are on it, since asking can cost credits.
-- **Who sees it:** `useCanAsk()` (`src/composables/ask/useCanAsk.ts`), the one rule every entry point asks: the DM lens, in a campaign with AI switched on. That is where a DM could run a generator from its own page.
+- **Who sees it:** `useCanAsk()` (`src/composables/ask/useCanAsk.ts`), the one rule every entry point asks: the DM lens, in a campaign at Everything (`campaigns.ai_level`, #1449). That is where a DM could run a generator from its own page.
 
 ## The panel (`src/components/ask/`)
 
@@ -42,7 +42,7 @@ The contract both halves import is `supabase/functions/_shared/agent/askContract
 
 An **adapter** per generator (`src/ai/ask/adapters/<id>AskAdapter.ts`, the interface in `src/lib/ask/askAdapter.ts`) is a seam over the generator's own workflow:
 
-- `quote(proposal)`: what Ask understood (credits empty), the priced lines from the generator's **quote composable** (`src/composables/ai/quotes/<id>Quote.ts`, built from the quote kit on the cost key the server charges), and a `block` from `useAskGate` (AI off, a 5e generator where the game system has no stat blocks, the plan's quota, a short balance) or a missing input.
+- `quote(proposal)`: what Ask understood (credits empty), the priced lines from the generator's **quote composable** (`src/composables/ai/quotes/<id>Quote.ts`, built from the quote kit on the cost key the server charges), and a `block` from `useAskGate` (the campaign is not at Everything, a 5e generator where the game system has no stat blocks, the plan's quota, a short balance) or a missing input.
 - `run(proposal)`: the gates again, then the generator's generate-and-create workflow (`src/composables/<domain>/useGenerate<Thing>.ts`), the same function its page calls. It never navigates and never throws for a failed generation: a picture, a leader NPC, a note are parts of their own, so a failed part leaves the record saved and can be retried alone where the page can.
 
 The page and Ask read the same quote composable, so they cannot quote different prices. Building them corrected several pages that priced only the text of a generator whose picture is on by default (item, spell, faction, place, puzzle, monster), and the monster's server key (it was charged under `monster_generation`, a key with no price row, until #1253).

@@ -77,7 +77,7 @@ The **How it fights** section tells the app how this creature plays its turn whe
 - **Goes for**: who it attacks first (the nearest, the most wounded, spellcasters, or the lowest armor).
 - **Cover**: whether it ignores cover, takes it when it is cheap, or fights from it.
 - **When it is losing**: when it breaks and what it does then (fights to the death, flees, or surrenders at a quarter or half of its hit points). On Automatic, undead, constructs, oozes and plants never break, and neither does a mindless creature (Intelligence 2 or less) unless it is a beast or a monstrosity: an animal runs when it is badly hurt.
-- **Its note**: one line in your own words, such as "Guards the door and never leaves it". When AI is on for the campaign, the app will not pick a turn that goes against it.
+- **Its note**: one line in your own words, such as "Guards the door and never leaves it". Unless the campaign is set to **No AI**, the app will not pick a turn that goes against it.
 
 How clever a creature is comes from its Intelligence: 3 or less acts on instinct, 4 to 7 is simple, 8 to 11 is trained (it can also Dodge and Disengage), and 12 or more is tactical (it can also Hide). The section names the tier under the fields and follows the stat block as you edit it. NPCs with a stat block have the same section.
 
@@ -91,7 +91,7 @@ Enable the Spellcasting section to set a spellcasting ability (INT, WIS, or CHA)
 2. The Familiar opens on the right with a monster card. Describe the creature in **What to make**. Optionally set a **Challenge Rating**, **Monster Type** and **Size**. Leave the portrait art switch on if you want a picture too.
 3. Grimoire returns a full stat block you can save as-is or keep editing.
 
-This needs the active campaign's AI switched on (Campaign Settings) and enough credits to cover the cost. With AI off, only **New Blank Monster** is offered.
+This needs the active campaign set to **Everything** in **Campaign Settings → AI** and enough credits to cover the cost. Otherwise only **New Blank Monster** is offered.
 
 When it's available, the card shows its cost in credits before you confirm.
 

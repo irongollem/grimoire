@@ -27,7 +27,7 @@ Custom uploads require **Pro**. Choose **Choose zip** or **Choose folder** (a fo
 
 ## Generate a pack
 
-Generating a pack works on every plan: you need an active campaign selected, its AI Assistant switched on, and enough credits. With AI off, the panel shows "AI is off for this campaign" with a **Turn it on** link instead of the form.
+Generating a pack works on every plan: you need an active campaign selected, set to **Everything** in **Campaign Settings → AI**, and enough credits. Otherwise the generate panel is not shown.
 
 1. Enter a **Concept name** (up to 100 characters) and a **Description** (up to 1,000 characters): materials, motifs, palette, and mood.
 2. Click **Create generation run**.

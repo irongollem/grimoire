@@ -7,12 +7,12 @@ summary: Create NPCs by hand or with AI: quick fields, faction and associate lin
 keywords: npc, npcs, generator, generate, ai, familiar, quick create, alter ego, portrait, concept, credits, associate, family, relative, parent, child, sibling, stat block template, background, tie it to
 ---
 
-The NPC Generator makes NPCs faster than the full editor. You fill in a handful of fields yourself, or describe a concept and let AI write the rest. Click the NPC Tracker's **Generate** button, or **Add relative** on a Family block. The Familiar opens on the right with an NPC card. When AI is on, the Family dialog also offers **Draft a child with AI** (or parent, spouse, sibling), which opens the same card with the family tie already filled in. **Quick create** is there with AI off. The AI half appears only when the campaign has AI switched on.
+The NPC Generator makes NPCs faster than the full editor. You fill in a handful of fields yourself, or describe a concept and let AI write the rest. Click the NPC Tracker's **Generate** button, or **Add relative** on a Family block. The Familiar opens on the right with an NPC card. The **Generate** button and this card appear when the campaign is set to **Everything**. The Family dialog then also offers **Draft a child with AI** (or parent, spouse, sibling), which opens the same card with the family tie already filled in.
 
 ## Key ideas
 
-- **Quick create** works with or without AI turned on. It is always available.
-- **Generate** needs your campaign's AI generation switched on (in Campaign Settings) and enough credits to cover the cost. It works the same on every plan.
+- **Quick create** uses no AI and no credits.
+- **Generate** needs the campaign set to **Everything** and enough credits to cover the cost. It works the same on every plan.
 - Everything you fill in on the card is a constraint the AI is told to respect, not just a starting point it might ignore.
 
 ## The card
@@ -29,7 +29,7 @@ Click the quiet **Quick create** button on the card. It makes the NPC from your 
 
 ## Generate with AI
 
-The card shows the price before you commit. Click the gilt button to generate. If AI is off for the campaign, the card points you at the toggle instead.
+The card shows the price before you commit. Click the gilt button to generate.
 
 Turn on **Alter ego** (only once **Portrait** is on) to also make a disguised identity: a separate name and a second portrait, seeded from the true-form portrait. This uses twice the picture credits, and the price on the card shows it.
 
@@ -45,7 +45,7 @@ Players never see the generator: it's a DM-only creation tool. Once you save or 
 
 ## Tips
 
-> **What to make** is useful even without AI. Quick create saves it straight into the NPC's DM notes, so a reminder you jot there is not wasted.
+> **What to make** is useful even when you don't generate. Quick create saves it straight into the NPC's DM notes, so a reminder you jot there is not wasted.
 
 - A generated NPC's disguise starts unrevealed even when you asked for an alter ego. Reveal it from the sheet when you're ready for players to meet the true form.
 

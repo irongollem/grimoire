@@ -24,7 +24,7 @@ Pick from four sources:
 
 Click one in the list to see its token in the preview.
 
-An entity with no picture shows "No art" in the list. When AI is enabled for the campaign, select it and choose **Paint portrait** to generate one from what the entity already says about itself. The portrait is saved onto the NPC, monster or character, so its token, its card and its detail page all gain it at once. It costs credits, shown beside the button, and one portrait is painted at a time. Library monsters are read-only and cannot be painted here; customize a copy first.
+An entity with no picture shows "No art" in the list. When the campaign is set to **Everything**, select it and choose **Paint portrait** to generate one from what the entity already says about itself. The portrait is saved onto the NPC, monster or character, so its token, its card and its detail page all gain it at once. It costs credits, shown beside the button, and one portrait is painted at a time. Library monsters are read-only and cannot be painted here; customize a copy first.
 
 If an NPC or monster has a cutout (the figure on a transparent background), a **Picture** / **Cutout** switch appears under the preview so you can choose the portrait or the whole figure on the token. An entity with only a cutout shows it in the list instead of "No art".
 

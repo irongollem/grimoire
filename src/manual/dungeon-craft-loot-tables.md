@@ -58,7 +58,7 @@ A rarity-filtered random pick:
 
 ## AI loot generator
 
-Click **Generate** on the Loot Tables tab. This needs your campaign's AI generation switched on (Campaign Settings → AI Assistant) and enough credits to cover the cost. If AI is off, the card points you at the toggle. Click **Generate** to open the Familiar on the right with a loot card. Describe the hoard ("the smugglers' vault beneath the Rusty Anchor"), pick a tier, and optionally tick **Skip items that require attunement**.
+Click **Generate** on the Loot Tables tab. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Click **Generate** to open the Familiar on the right with a loot card. Describe the hoard ("the smugglers' vault beneath the Rusty Anchor"), pick a tier, and optionally tick **Skip items that require attunement**.
 
 What makes this different from a generic AI table: Grimoire searches **your own Item Vault** (your homebrew items plus the library items your campaign's enabled sources make visible) and offers the AI only items that actually exist and fit the tier you picked. The hoard comes back built from real items, not invented names, so every entry drops something the party can actually pick up.
 

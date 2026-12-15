@@ -30,7 +30,7 @@ If your campaign has any of Grimoire's built-in optional rules switched on (Camp
 
 ## Drafting a house rule with AI
 
-When AI is enabled for your campaign, the Custom Rules tab also has a **Generate** button beside **New Rule**. It opens the **House Rule Generator**. Describe the idea in a sentence or two, such as "characters who see horrors lose Lucidity and act worse as it drops", and optionally pick a **Category**. Grimoire drafts the rule for you and opens it in the editor.
+When your campaign is set to **Everything**, the Custom Rules tab also has a **Generate** button beside **New Rule**. It opens the **House Rule Generator**. Describe the idea in a sentence or two, such as "characters who see horrors lose Lucidity and act worse as it drops", and optionally pick a **Category**. Grimoire drafts the rule for you and opens it in the editor.
 
 The draft is written as a house rule for your campaign's ruleset (2014 or 2024) and your campaign setting. It has a short summary, then three headings: **When it applies**, **Effect** (with the numbers) and **Exceptions** (what it does not change). Generating costs credits, shown on the button, and the rule is created hidden from players, so you can read and change it before sharing.
 

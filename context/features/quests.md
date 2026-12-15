@@ -1205,10 +1205,12 @@ per-entity decision the settings wizard offers, not a per-group toggle. The
 full step-per-kind wizard in Campaign Settings → Document Import is otherwise
 unchanged and still the way to bulk-import a whole chapter.
 
-**Paste a page and Design it appear only while the campaign's AI is on** —
-both run the campaign's AI (an extraction, a model conversation), so a DM who
-switched it off sees "Type it" alone rather than a mode that only leads to a
-refusal, the way the NPC and monster sheets hide their AI buttons.
+**Paste a page and Design it appear only where the campaign's AI choice allows
+them** (#1449): Paste a page is an extraction, part of smart search, so it shows
+at Smart search only and Everything; Design it is a model conversation, so it
+shows at Everything only. At No AI a DM sees "Type it" alone rather than a mode
+that only leads to a refusal, the way the NPC and monster sheets hide their AI
+buttons.
 
 **The fourth — since #873 — is designing one in conversation** ("Design it",
 the third `SegmentedControl` mode: `QuestDesignerPanel.vue`). The DM writes
@@ -1598,7 +1600,7 @@ part).
 
 ### Fill with AI on the beat (#910)
 
-`QuestBeatFillBar.vue`, mounted at the top of `QuestBeatFields.vue`, proposes the beat's **title, read-aloud and DM lead** from the quest around it. It shows only when AI is enabled; steer box, cost badge and button. State: `src/ai/useQuestBeatFill.ts` (label "Beat"). `generate-entity-text` with `generator: "quest_beat"`, ledger reason `quest_beat_generation`.
+`QuestBeatFillBar.vue`, mounted at the top of `QuestBeatFields.vue`, proposes the beat's **title, read-aloud and DM lead** from the quest around it. It shows only when the campaign is at Everything; steer box, cost badge and button. State: `src/ai/useQuestBeatFill.ts` (label "Beat"). `generate-entity-text` with `generator: "quest_beat"`, ledger reason `quest_beat_generation`.
 
 _Grounding_ (`buildBeatFillConstraints`, `src/lib/quests/beatFill.ts`): the quest's title and summary; this beat's kind, current title and an excerpt of its notes; the place it is staged at; the story thread when the quest runs more than one; up to three beats that come before and three it leads to (title plus a 160 character excerpt of each lead, so the fill continues the flow rather than restating it); and the open (dormant or pending) objectives. Every line is clipped to 400 characters and there are at most 12, because either overrun is a 400 from the server. `normalizeBeatFill` accepts a result with read-aloud or DM lead; a title alone is not a fill.
 
@@ -2204,7 +2206,7 @@ written for. The five hooks come back in the pane as the preview, each with its
 player log, objectives, story beats and route, and each has its own **Create
 quest** (built once, then "Created" with a "View quest" link; the old panel's
 "Build flow" is the same page since the quest became one screen, #1183). **Done**
-ends the card with a result naming the quests built. `ai_enabled`- and credit-gated, not plan-gated — it runs on
+ends the card with a result naming the quests built. Gated on the campaign's AI choice and on credits, not plan-gated — it runs on
 any plan (24 Sep 2026 policy). Produces **exactly 5** hooks — the system prompt says
 so, and the prompt row is the server's.
 

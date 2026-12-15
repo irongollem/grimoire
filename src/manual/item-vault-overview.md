@@ -52,7 +52,7 @@ Click **Generate** in the toolbar to open the Familiar on the right with an item
 3. The item art switch: also produce a portrait.
 4. The **Make it cursed** switch: let the AI choose and write a curse for the item.
 
-The card shows the credit cost before you confirm: it works the same on every plan, as long as the campaign's AI Assistant is on and you can afford the cost.
+The card shows the credit cost before you confirm: it works the same on every plan, as long as the campaign is set to **Everything** and you can afford the cost.
 
 ## Editing an item
 

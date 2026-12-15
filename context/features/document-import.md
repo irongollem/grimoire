@@ -252,7 +252,7 @@ the **browser** reads it: `src/lib/archiveImport/` turns each exported page
 into one `ArchivePage` (kind guessed from folder, frontmatter or template; body
 kept whole as Tiptap JSON; `[[wikilinks]]` and relative links as placeholder
 nodes). Nothing is sent to a model and nothing is charged, which is why the
-flow works with a campaign's AI switched off.
+flow works in a campaign at No AI.
 
 The flow is pick, **sort** (client-only: detected app and evidence, skipped
 files with reasons, pages grouped by folder with a kind per page, bulk "set
@@ -281,9 +281,9 @@ page `ref` matches), or the DM abandons the row. The row is inserted directly
 with `status = 'review'`: `import-extract` refuses `archive` rows (422) and
 nothing server-side reads one.
 
-**The page stays with AI off.** The importer used to hide while the campaign's AI was off,
+**The page stays at No AI.** The importer used to hide while the campaign's AI was off,
 because every source was extraction. A wiki export is not, so the page (`/canon/import`)
-always shows, and with AI off it offers only the wiki export and says in one line why the
+always shows, and at No AI it offers only the wiki export and says in one line why the
 other sources are missing (`CanonImportView`, `DocumentImportTab`).
 
 **Why no `ai_provenance`.** Nothing in an archive import was generated, so the
@@ -330,8 +330,8 @@ pages (none by default), sees the page budget against their plan and the cost,
 and Start writes them as one markdown document (`archiveAiText.ts`: `# Title` +
 body, links flattened to labels) into an ordinary `text` import and starts it.
 From there the AI flow and its review take over, and its dedupe offers the
-just-imported rows as links. Hidden with a one-line reason when the campaign has
-AI off.
+just-imported rows as links. Not offered, with a one-line reason, when the campaign is
+at No AI (extraction is part of smart search, #1449).
 
 ### The page cap is enforced where it cannot be forged (#829)
 
@@ -396,7 +396,7 @@ carrying a cosine `distance`).
 the embedding tier propose; a small model (TypeSafe's Jev) then judges each
 (imported entity, candidate) pair and scores it from 0 to 2: 0 a different
 entity, 1 closely related but distinct, 2 one and the same. It runs when the
-campaign has AI on and a `typesafe` platform key is present (no key in production
+campaign is at Smart search only or Everything and a `typesafe` platform key is present (no key in production
 means the tier is off there, which is the switch for the legal questions on #1061);
 otherwise nothing is judged,
 every `verdict` is `null`, `judged` is false and the importer behaves as it did
@@ -495,7 +495,7 @@ A monster may only default to `create` when its `stat_block` actually carries a
 meaningful field — otherwise `create` would land a `BLANK_MONSTER_STAT_BLOCK`
 stub (CR 0, every ability score 10, no actions), strictly worse than letting the
 AI generator build a real one from the same name and description. So a
-stat-less monster defaults to `generate` instead; every other kind, and any
+stat-less monster defaults to `generate` instead, but only in a campaign at Everything (at Smart search only the import itself runs, generating would be refused, so it falls to `create`, #1449); every other kind, and any
 monster the page *did* give real stats for, defaults to `create` when it has no
 candidate, or `link`-to-`candidates[0]` when it does. **Quests always default to
 `create`**, even with a same-titled candidate — the headline quest a DM is
