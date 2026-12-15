@@ -75,7 +75,7 @@ export function bookRowSql(book) {
  */
 export function buildBookSql(spec, files) {
   if (files.length === 0) throw new Error("no draft files found");
-  const sorted = [...files].sort((a, b) => a.file.localeCompare(b.file));
+  const sorted = [...files].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   const owner = new Map();
   for (const { file } of sorted) {
     const id = stableId(spec.idPrefix, file);

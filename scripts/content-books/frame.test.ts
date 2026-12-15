@@ -38,6 +38,17 @@ describe("buildBookSql", () => {
     expect(buildBookSql(spec, [file("a.md"), file("b.md")])).toBe(a);
   });
 
+  // Bug caught: localeCompare, whose order depends on the machine's locale ("a_b" before "ab" in one, after in another), so
+  // two machines write different migrations from the same drafts. Code-unit order is the same everywhere.
+  it("orders the files by code unit, not by locale", () => {
+    const names = ["ab.md", "a_b.md", "B.md", "a.md"];
+    const sql = buildBookSql(spec, names.map((n) => file(n)));
+    const order = [...sql.matchAll(/upsert (grimoire_test_\w+)/g)].map((m) => m[1]);
+    // "B" (66) < "a" (97) < "a." (46 before 95?) is decided by char codes: ".md" '.' (46) sorts before '_' (95) and 'b' (98).
+    expect(order).toEqual(["grimoire_test_B", "grimoire_test_a", "grimoire_test_a_b", "grimoire_test_ab"]);
+    expect([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(["B.md", "a.md", "a_b.md", "ab.md"]);
+  });
+
   // Bug caught: the book row never updated, so a changed notice never reaches a database that has the book.
   it("upserts the book row, with an apostrophe doubled", () => {
     const sql = buildBookSql(spec, [file("a.md")]);
