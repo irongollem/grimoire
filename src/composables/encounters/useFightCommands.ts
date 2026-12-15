@@ -16,6 +16,15 @@ import {
   type FightAnswer,
   type FightLifecycleCommand,
 } from "@/lib/encounters/fightWire";
+import { count } from "@/lib/usage/usageBuffer";
+import type { UsageAction } from "@/lib/usage/usageEvents";
+
+/** The lifecycle commands anonymous usage counting names; every other one is not counted. */
+const LIFECYCLE_USAGE: Partial<Record<FightLifecycleCommand["type"], UsageAction>> = {
+  start: "fight_start",
+  end_combat: "fight_end",
+  abandon: "fight_abandon",
+};
 
 /** What the server did when asked to play a creature's turn: the turn, and what each of its rolls came to. */
 export interface TurnRun {
@@ -117,6 +126,8 @@ export function useFightCommands(encounterId: Ref<string>, options: { onLost: ()
   async function lifecycle(command: FightLifecycleCommand): Promise<FightAnswer> {
     if (!(await drain())) throw new FightRequestError("Your last changes have not reached the server yet. Check your connection and try again.", null);
     const { answer } = await sendAlone(fightId, command);
+    const counted = LIFECYCLE_USAGE[command.type];
+    if (counted) count("action", counted);
     // Ending a fight writes the characters' rows, which ring this runner. It must not answer those rings with a
     // sync of a fight that is over: that came back refused, told the DM their changes were lost, and sent them to
     // the encounter page instead of back to the site.

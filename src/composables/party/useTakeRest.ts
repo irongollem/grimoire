@@ -10,6 +10,7 @@ import { restSheetUpdate } from "@/rules/rest/restSheetUpdate";
 import { wildShapeRulesFor } from "@/rules/wildshape";
 import { useCampaignStore } from "@/stores/campaign";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
+import { count } from "@/lib/usage/usageBuffer";
 
 export type RestOutcome =
   | { status: "rested"; recharged: ItemRecharged[] }
@@ -110,6 +111,7 @@ export function useTakeRest(sheet?: () => PartyMember) {
     } catch (error) {
       return { status: "sheet-not-saved", recharged, error };
     }
+    count("action", rest === "short" ? "rest_short" : "rest_long");
     return { status: "rested", recharged };
   }
 

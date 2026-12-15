@@ -142,6 +142,7 @@ import type { LookupSourceFactory } from "@/lib/search/lookupSource";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+import { count } from "@/lib/usage/usageBuffer";
 
 const { docked = false, source: makeSource, title = "Look up" } = defineProps<{
   /** In the side dock; otherwise in a sheet. */
@@ -238,10 +239,12 @@ function activate(index: number) {
 }
 
 function showHit(hit: { kind: string; id: string; name: string }) {
+  count("action", "search_pick");
   source.pick(hit, groups.value.flatMap((g) => g.items).find((i) => i.id === hit.id));
 }
 
 function follow(command: LookupCommand) {
+  count("action", "search_command");
   if (command.to !== undefined) {
     query.value = "";
     void router.push(command.to);

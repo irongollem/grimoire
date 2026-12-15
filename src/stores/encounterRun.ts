@@ -27,6 +27,7 @@ import { toast } from "@/lib/toast";
 import { NO_TABLE_RULES, type TableRules } from "@/systems/dnd5e/optionalRules/tableRules";
 import { createFightLink } from "./encounterRunLink";
 import { createBatchPump } from "./encounterRunPump";
+import { count } from "@/lib/usage/usageBuffer";
 
 /** Rolls one combatant's initiative. Registered by the encounter runner so the
  *  DM's dice-mode preference is honoured — in "physical" mode this resolves via
@@ -387,6 +388,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
 
   function nextTurn() {
     dispatch({ type: "next_turn" });
+    count("action", "turn_taken");
   }
 
   /** False on the first turn of the fight, where Previous turn would do nothing (the reducer's own test). */
@@ -416,6 +418,8 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
   function adjustHp(instanceId: string, delta: number, options?: { critical?: boolean }): DyingOutcome {
     const raised = dispatch({ type: "adjust_hp", instanceId, delta, critical: options?.critical });
     const dying = raised.find((e) => e.type === "dying_outcome");
+    if (delta < 0) count("action", "damage");
+    else if (delta > 0) count("action", "heal");
     return dying ? dying.outcome : null;
   }
 

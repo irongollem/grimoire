@@ -2,6 +2,7 @@ import { ref } from "vue";
 import { blankEncounter } from "@/lib/encounters/blankEncounter";
 import { useCreateEncounter } from "@/composables/encounters/useEncounters";
 import { useToast } from "@/composables/useToast";
+import { count } from "@/lib/usage/usageBuffer";
 
 /**
  * A fight where the party stands (#1125 decision 9): a new, empty encounter anchored at a place (the site, or the
@@ -18,6 +19,7 @@ export function useStartFight() {
     starting.value = true;
     try {
       const created = await create.mutateAsync(blankEncounter(name, placeId));
+      count("action", "fight_setup");
       return created.id;
     } catch (e) {
       toast.error(toast.fromError(e));

@@ -14,6 +14,7 @@ import { createQueryPersistence } from "./lib/queryPersistence/persistence";
 import { isStaticContent, persistClass } from "./lib/queryPersistence/policy";
 import { track } from "./lib/analytics";
 import { touchAccountActivity } from "./lib/account/accountActivity";
+import { startUsageCounting, startUsageSignalsAfterPaint } from "./composables/usage/startUsageCounting";
 import { getAiGeneratorRegistry } from "./ai/aiGeneratorRegistry";
 import { useAuthStore } from "./stores/auth";
 import { installStaleChunkRecovery, chunksArrived } from "./lib/staleChunkRecovery";
@@ -126,6 +127,7 @@ const pinia = createPinia();
 app.use(pinia);
 app.use(VueQueryPlugin, { queryClient });
 app.use(router);
+startUsageCounting(router);
 
 // A backgrounded tab's timers freeze, so the access token can expire without
 // auto-refresh ever firing; the requests sent on wake-up are then anonymous and
@@ -346,6 +348,7 @@ void mountWhenReady(
     app.mount("#app");
     // The SDK stays off the critical path: it loads once the page has painted.
     loadErrorTrackingAfterPaint();
+    startUsageSignalsAfterPaint(router);
     // No idle prefetch of the other destinations' chunks here: it was tried
     // (#999) and measured as a regression, because `import()` evaluates a chunk
     // as well as downloading it, and on a warm load that work landed on top of

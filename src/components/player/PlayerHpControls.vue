@@ -43,6 +43,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { useBelow } from "@/composables/useBreakpoint";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
+import { count } from "@/lib/usage/usageBuffer";
 
 const { member, wildshape, compact = false, intent } = defineProps<{
   member: PartyMember;
@@ -132,6 +133,7 @@ async function applyDamage() {
   if (out.saves.failures !== member.death_save_failures) update.death_save_failures = out.saves.failures;
   if (!sameConditions(out.conditions, member.conditions)) update.conditions = out.conditions;
   await updateMember({ id: member.id, update });
+  count("action", "sheet_damage");
   const message = describeDamageOutcome(member.name, dmg, out.outcome);
   if (message) toast.info(message);
 
@@ -149,6 +151,7 @@ async function applyHeal() {
     await updateMember({ id: member.id, update: {
       wildshape_state: { ...wildshape, beast_hp: out.beast_hp },
     }});
+    count("action", "sheet_heal");
     return;
   }
   const update: PartyMemberUpdate = { current_hp: out.current_hp };
@@ -160,6 +163,7 @@ async function applyHeal() {
     update.conditions = out.conditions;
   }
   await updateMember({ id: member.id, update });
+  count("action", "sheet_heal");
 }
 async function applyTempHp() {
   const amount = takeHpAmount();

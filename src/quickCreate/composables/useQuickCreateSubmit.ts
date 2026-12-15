@@ -12,6 +12,7 @@ import type { QuotaResource } from "@/types/subscription.types";
 import { QUICK_CREATE_KINDS } from "../lib/quickCreateKinds";
 import { encounterPayload, locationPayload, notePayload, npcPayload, questPayload } from "../lib/quickCreatePayloads";
 import type { QuickCreateType } from "../public/useQuickCreate";
+import { count } from "@/lib/usage/usageBuffer";
 
 export interface QuickCreateDraft {
   type: QuickCreateType;
@@ -62,6 +63,7 @@ export function useQuickCreateSubmit() {
     pending.value = true;
     try {
       const { id } = await inserts[type](trimmed, line.trim(), placeId || null);
+      count("action", "quick_create");
       toast.success(`${trimmed} filed under ${QUICK_CREATE_KINDS[type].section}`);
       return id;
     } catch (e) {

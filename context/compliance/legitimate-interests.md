@@ -18,7 +18,7 @@ pursued), the **necessity** (why nothing less intrusive achieves it), and the
 because they can be revisited.
 
 **The register is complete as of 14 Aug 2026**: the privacy policy's §3 table
-claims legitimate interest seven times, and there are seven entries below. That
+claims legitimate interest seven times, and there are seven entries below (an eighth, §8, waits on the matching policy row, which lives in the marketing repo). That
 is the invariant to preserve — a new legitimate-interest row in the policy
 without an entry here puts us back where #732 found us, asserting a basis with
 no test behind it. Add the entry in the same change as the policy row, not
@@ -258,3 +258,36 @@ rather than protective, which is worth saying rather than glossing.*
   retention and erasure promise silently broken by a storage layout, not by a
   policy. Worth remembering when weighing any future "we only keep it briefly"
   claim: the claim is only as true as the mechanism that enforces it.
+
+## 8. Anonymous usage counters
+
+*Decided 15 Dec 2026, #1437 d1. The policy row lives in the marketing repo and is the maintainer's to add; the proposed sentence is in `context/features/usage-counters.md`.*
+
+- **Purpose.** Knowing which screens and which named actions (start a fight,
+  take a rest, pick a search result) people use, and on which screens a click
+  seems to do nothing or is repeated in frustration, so the product is fixed
+  from evidence rather than counted by hand.
+- **Necessity.** §3 already answers "how many reach the app" at the processor,
+  but it cannot be queried by action and has no click signal. Session replay
+  would answer the click question in more detail and is the thing §3 and §5 say
+  must not be introduced, because it records the DOM and the DM's secrets are
+  on it. A counter keyed on `(week, kind, name, lens)` is the weakest tool that
+  answers the question, and was chosen because it is the weakest.
+- **Balance.** `public.usage_counters` has no user, campaign, entity, IP,
+  device or timestamp column: only a Monday date, one of four kinds, a route
+  name or one of fourteen fixed action names, `dm` or `player`, and a count.
+  Nothing is stored on the device; counts live in memory and are flushed in one
+  batch every few minutes or when the tab is hidden. A route is its router name
+  (`npc-detail`), never its path or query. The click detectors are our own and
+  report only a kind: they never read an element's text, id, class or position.
+  A child account sends nothing (checked in the client and again in the RPC),
+  and so does the admin's own account. Cells under 5 are not shown to the
+  admin, the table is deny-all, and rows are deleted after 26 weeks.
+  **The one adjacency:** the write goes through `record_usage()`, which is
+  rate limited per account through `check_rate_limit`, so `rate_limit_events`
+  holds "this account flushed" for 25 hours (§4). That row says that a flush
+  happened and never what it held; no counter row ever receives an account id.
+  **Not overridden.** The condition this depends on is the same as §3: adding a
+  user id, a campaign id, an element's text or selector, a finer timestamp, or
+  session replay would make this a different operation needing its own
+  analysis, and almost certainly consent.

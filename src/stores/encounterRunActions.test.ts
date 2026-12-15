@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+const usage = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count: usage.count }));
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
@@ -208,5 +210,30 @@ describe("runner remove combatant and death saves", () => {
     store.combatants = [monster("a", 10)];
     store.setDeathSaves("a", 2, 1);
     expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
+  });
+});
+
+describe("runner usage counting (#1437 d1)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    usage.count.mockClear();
+  });
+
+  it("counts damage for a negative delta, heal for a positive one, and nothing for zero", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 10)];
+    store.adjustHp("a", -2);
+    store.adjustHp("a", 1);
+    store.adjustHp("a", 0);
+    expect(usage.count.mock.calls).toEqual([["action", "damage"], ["action", "heal"]]);
+  });
+
+  it("counts a turn taken when the DM moves to the next turn", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 10), monster("b", 5)];
+    store.started = true;
+    store.round = 1;
+    store.nextTurn();
+    expect(usage.count).toHaveBeenCalledWith("action", "turn_taken");
   });
 });
