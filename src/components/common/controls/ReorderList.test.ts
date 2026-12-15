@@ -3,7 +3,7 @@ import { mount, enableAutoUnmount } from "@vue/test-utils";
 import { h, nextTick } from "vue";
 import ReorderList from "./ReorderList.vue";
 
-const Icon = { render: () => h("svg") };
+const Icon = { render: () => h("svg", { "data-icon": "" }) };
 const items = ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase(), icon: Icon }));
 const ROW = 40;
 
@@ -82,6 +82,19 @@ describe("ReorderList", () => {
     await wrapper.get('[data-handle="a"]').trigger("keydown", { key: "ArrowUp" });
     await wrapper.get('[data-handle="c"]').trigger("keydown", { key: "ArrowDown" });
     expect(wrapper.emitted("reorder")).toBeUndefined();
+  });
+
+  // Bug caught: the second line not drawn, or a hidden row looking like a shown one (or taking the whole list's fade).
+  it("draws a row's second line and fades only the dimmed row's name", async () => {
+    const wrapper = mountList();
+    await wrapper.setProps({ items: [{ ...items[0], sub: "rules" }, { ...items[1], dimmed: true }] });
+    const [plain, hidden] = wrapper.findAll("li");
+    expect(plain.get('[data-testid="reorder-sub"]').text()).toBe("rules");
+    expect(hidden.find('[data-testid="reorder-sub"]').exists()).toBe(false);
+    expect(plain.findAll(".opacity-50")).toHaveLength(0);
+    const faded = (row: typeof hidden, selector: string) => row.get(selector).element.closest(".opacity-50") !== null;
+    expect([faded(hidden, "[data-icon]"), faded(hidden, ".text-label-lg")]).toEqual([true, true]);
+    expect(hidden.get("i").element.closest(".opacity-50")).toBeNull();
   });
 
   // Bug caught: the badge off by one, or the slot told a different row is badged.

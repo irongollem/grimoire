@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { sessionTabs, type DmMode, type NavItem } from "@/lib/nav";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import { applySavedOrder } from "@/lib/savedOrder";
+import { applySavedOrder, keepUnseenKeys } from "@/lib/savedOrder";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { useTableAccess } from "@/composables/campaign/useTableAccess";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
@@ -75,15 +75,7 @@ export function useDmBarPrefs() {
   }
 
   function save(mode: DmMode, routes: readonly string[]): void {
-    const next = [...routes];
-    // A saved page that is out of sight right now (rule off, narrow screen) keeps its place.
-    const previous = orders.value[mode] ?? [];
-    previous.forEach((route, i) => {
-      if (next.includes(route)) return;
-      const at = i > 0 ? next.indexOf(previous[i - 1]) : -1;
-      next.splice(at + 1, 0, route);
-    });
-    store({ ...orders.value, [mode]: next });
+    store({ ...orders.value, [mode]: keepUnseenKeys(routes, orders.value[mode] ?? []) });
   }
 
   function reset(mode: DmMode): void {

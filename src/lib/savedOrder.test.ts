@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applySavedOrder } from "./savedOrder";
+import { applySavedOrder, keepUnseenKeys } from "./savedOrder";
 
 const items = ["a", "b", "c", "d"].map((key) => ({ key }));
 const keys = (order: readonly string[]) => applySavedOrder(items, order, (i) => i.key).map((i) => i.key);
@@ -29,5 +29,17 @@ describe("applySavedOrder", () => {
   it("keeps unmentioned neighbours in their default order, the first item at the front", () => {
     expect(keys(["d", "b"])).toEqual(["a", "d", "b", "c"]);
     expect(keys(["d", "a"])).toEqual(["d", "a", "b", "c"]);
+  });
+});
+
+describe("keepUnseenKeys", () => {
+  // Bug caught: saving over an order drops the key of an item out of sight, or parks it at the end.
+  it("puts an unmentioned key back after the key that preceded it", () => {
+    expect(keepUnseenKeys(["c", "a"], ["a", "b", "c"])).toEqual(["c", "a", "b"]);
+  });
+
+  // Bug caught: several unseen keys in a row landing reversed, or an unseen first key losing the front.
+  it("keeps unseen neighbours in their saved order, the first key at the front", () => {
+    expect(keepUnseenKeys(["d"], ["a", "b", "c", "d"])).toEqual(["a", "b", "c", "d"]);
   });
 });

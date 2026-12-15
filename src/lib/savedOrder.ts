@@ -17,3 +17,18 @@ export function applySavedOrder<T>(items: readonly T[], order: readonly string[]
   });
   return result;
 }
+
+/**
+ * A new order saved over an older one: a key of `previous` that `next` does not
+ * mention belongs to an item out of sight right now (rule off, narrow screen),
+ * so it goes back right after the key that preceded it.
+ */
+export function keepUnseenKeys(next: readonly string[], previous: readonly string[]): string[] {
+  const result = [...next];
+  previous.forEach((key, i) => {
+    if (result.includes(key)) return;
+    const at = i > 0 ? result.indexOf(previous[i - 1]) : -1;
+    result.splice(at + 1, 0, key);
+  });
+  return result;
+}

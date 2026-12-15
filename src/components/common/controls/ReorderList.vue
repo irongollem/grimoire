@@ -4,8 +4,8 @@
       <li
         v-for="(item, i) in items"
         :key="item.id"
-        class="relative flex items-center gap-3 rounded-md border border-border px-3 py-2 bg-card select-none transition-colors"
-        :class="{ 'opacity-40': draggingIdx === i }"
+        class="relative flex items-center rounded-md border border-border bg-card select-none transition-colors"
+        :class="[compact ? 'gap-2 px-2 py-1' : 'gap-3 px-3 py-2', { 'opacity-40': draggingIdx === i }]"
       >
         <!-- Drop insertion line — shown above the target row -->
         <div
@@ -19,15 +19,25 @@
           data-testid="reorder-handle"
           :data-handle="item.id"
           :aria-label="`Reorder ${item.label}: up and down arrow keys move it`"
-          class="cursor-grab active:cursor-grabbing text-muted-foreground touch-none pointer-coarse:-my-2 pointer-coarse:-ml-3 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
+          class="cursor-grab active:cursor-grabbing text-muted-foreground touch-none pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
+          :class="compact ? 'pointer-coarse:-my-1 pointer-coarse:-ml-2' : 'pointer-coarse:-my-2 pointer-coarse:-ml-3'"
           @pointerdown.prevent="onHandlePointerDown(i, $event)"
           @keydown.up.prevent="step(i, -1)"
           @keydown.down.prevent="step(i, 1)"
         >
           <IconDrag class="h-4 w-4 shrink-0" />
         </button>
-        <component :is="item.icon" class="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span class="text-label-lg flex-1">{{ item.label }}</span>
+        <!-- Only the name fades for a hidden row: its handle and trailing control still work. -->
+        <component :is="item.icon" class="h-4 w-4 shrink-0 text-muted-foreground" :class="{ 'opacity-50': item.dimmed }" />
+        <span class="min-w-0 flex-1" :class="{ 'opacity-50': item.dimmed }">
+          <span class="block text-label-lg" :class="{ truncate: compact }">{{ item.label }}</span>
+          <span
+            v-if="item.sub"
+            data-testid="reorder-sub"
+            class="block text-caption text-muted-foreground"
+            :class="{ truncate: compact }"
+          >{{ item.sub }}</span>
+        </span>
         <span
           v-if="i < badgeCount"
           data-testid="reorder-badge"
@@ -58,16 +68,18 @@
   </div>
 </template>
 
-<script setup lang="ts" generic="T extends { id: string; label: string; icon: Component }">
+<script setup lang="ts" generic="T extends { id: string; label: string; icon: Component; sub?: string; dimmed?: boolean }">
 /** A list reordered by dragging each row's handle; it holds no order of its own. */
 import { ref, computed, nextTick, onBeforeUnmount, type Component } from "vue";
 import { IconDrag } from "@/lib/icons";
 
-const { items, badgeCount = 0, badgeLabel } = defineProps<{
+const { items, badgeCount = 0, badgeLabel, compact = false } = defineProps<{
   items: readonly T[];
   /** The first this-many rows carry the badge. */
   badgeCount?: number;
   badgeLabel?: string;
+  /** Tighter rows, one line each, for a narrow column such as the sidebar. */
+  compact?: boolean;
 }>();
 
 const emit = defineEmits<{ reorder: [ids: string[]] }>();
