@@ -16,7 +16,9 @@ import { useLibraryRuleSearch, usePlayerVisibleRules } from "@/composables/rules
 import { useAllSpecies } from "@/composables/rules/useSpecies";
 import { usePlayerRecapNoteIds } from "@/composables/sessions/useRecapNote";
 import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
+import { allowedCampaignScoped } from "@/lib/campaignContentGating";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
+import { useCampaignStore } from "@/stores/campaign";
 import type { PlayerRow } from "@/lib/search/playerSearch";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import { usePlayerHandouts } from "@/scriptorium/public/composables/usePlayerHandouts";
@@ -57,6 +59,7 @@ export function usePlayerLookupReads(query: Ref<string>) {
   const compendium = useLibraryRuleSearch(() => (offers("reliquary") ? term.value : ""));
   const houseRules = usePlayerVisibleRules();
   const species = useAllSpecies();
+  const campaign = useCampaignStore();
   const backgrounds = useBackgrounds();
   const systemClasses = useAllSystemClasses(() => offers("reliquary"));
   const customClasses = useCampaignCustomClasses(() => offers("reliquary"));
@@ -117,7 +120,8 @@ export function usePlayerLookupReads(query: Ref<string>) {
     if (offers("reliquary")) {
       for (const r of compendium.data.value ?? []) out.push({ kind: "compendium", id: r.id, name: r.name, note: "Compendium", body: r.content });
       for (const r of houseRules.data.value ?? []) out.push({ kind: "house_rule", id: r.id, name: r.title, note: "House rule", body: r.content });
-      for (const s of species.data.value ?? []) out.push({ kind: "species", id: s.id, name: s.name, note: "Codex, species", body: s.description });
+      // As the Codex: homebrew marked for another campaign stays there.
+      for (const s of allowedCampaignScoped(species.data.value, campaign.activeCampaignId)) out.push({ kind: "species", id: s.id, name: s.name, note: "Codex, species", body: s.description });
       for (const b of backgrounds.data.value ?? []) out.push({ kind: "background", id: b.id, name: b.name, note: "Codex, background", body: b.description });
       // As the Codex lists them: one row per class name, the system's before a homebrew one of the same name.
       const classes = new Map<string, string>();

@@ -59,6 +59,7 @@ vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(true
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push: vi.fn() }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
 import PlayerLookupPanel from "./PlayerLookupPanel.vue";
+import { useCampaignStore } from "@/stores/campaign";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import { usePlayerUiStore } from "@/stores/ui/player";
 
@@ -135,6 +136,19 @@ describe("PlayerLookupPanel", () => {
     await search("owl");
     expect(sheetText()).not.toContain("Owlbear");
     expect(sheetText()).not.toContain("Owl feather");
+  });
+
+  // Bug caught: homebrew a DM kept for another campaign named in this table's search.
+  it("leaves out a species kept for another campaign", async () => {
+    useCampaignStore().activeCampaignId = "kind-country";
+    data.species = [
+      { id: "s1", name: "Glassfolk of the coast", campaign_id: "lantern-coast" },
+      { id: "s2", name: "Glassfolk of the hills", campaign_id: "kind-country" },
+      { id: "s3", name: "Glassfolk", campaign_id: null },
+    ];
+    await search("glass");
+    expect(sheetText()).toContain("Glassfolk of the hills");
+    expect(sheetText()).not.toContain("Glassfolk of the coast");
   });
 
   // Bug caught: a creature opened in the DM's monster reader, stat block and all, instead of leading to the Bestiary.
