@@ -287,6 +287,16 @@ select check_name, cnt from (
          case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
        where e->'ref'->>'kind' = 'monster'
          and not exists (select 1 from library_monsters s where s.id = e->'ref'->>'id'))
+  -- A shop kind's entry stocks real items by `stock` (#1449 round 4b): the `library_items.conceptual_key`s its draft marked. The
+  -- key is a concept every edition and book shares, so it resolves in any enabled book; a key that stops existing leaves a
+  -- rolled shop with fewer wares and no sound.
+  union all select 'library_roll_tables.entries[].stock -> library_items.conceptual_key',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       cross join lateral jsonb_array_elements_text(
+         case when jsonb_typeof(e->'stock') = 'array' then e->'stock' else '[]'::jsonb end) as k(key)
+       where not exists (select 1 from library_items i where i.conceptual_key = k.key))
   -- ---- name cultures (#1449) ----------------------------------------------
   -- A place, faction or species pins a culture by `name_culture_id`: a uuid is a campaign roll table, anything else a
   -- library table's text id. No FK can hold the mixed kinds, so a pin that stops resolving falls to the default

@@ -334,6 +334,8 @@ export interface ItemIndexEntry {
   source: string | null;
   source_document_key: string | null;
   source_record_key: string | null;
+  /** The concept every edition and book of this item shares; a shop kind's stock names its wares by it (#1449). Absent on an entry an older build persisted. */
+  conceptual_key?: string | null;
   image_url: string | null;
   /** Where the paper doll wears it; null when it is not worn on one of the seven slots. */
   worn_slot?: InventorySlot | null;

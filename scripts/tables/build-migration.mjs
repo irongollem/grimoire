@@ -6,12 +6,14 @@
 // A table file: `# Name`, a `Use it for: ...` line, then a numbered list (`1. text`, counting up from 1). An entry may carry one
 // creature mark, `[[Giant Crocodile]]` or `[[Giant Crocodile|a giant crocodile]]`: the mark is a library creature's name
 // (scripts/tables/creatureLinks.mjs), the text after `|` (else the name) is what the entry reads, and the entry's `ref` is that
-// creature. Anything it cannot read is an error with the file and line, never a guess: this output goes into the library
+// creature. In shop-kinds.md the same marks name the items a shop stocks (several per entry, scripts/tables/itemLinks.mjs) and
+// the entry's `stock` lists their conceptual keys. Anything it cannot read is an error with the file and line, never a guess: this output goes into the library
 // every campaign can open.
 
 import { fileURLToPath } from "node:url";
 import { buildBookSql, DraftError, readDrafts as readFrameDrafts, runCli, sqlLiteral, sqlTextArray, stableId } from "../content-books/frame.mjs";
 import { creatureId } from "./creatureLinks.mjs";
+import { ITEM_LINKS, ITEMS_WITH_BASES } from "./itemLinks.mjs";
 
 export { DraftError, escapeSql } from "../content-books/frame.mjs";
 
@@ -58,8 +60,14 @@ export function tableGroup(file) {
   return GROUP_BY_STEM.get(stem) ?? stem.split("-")[0];
 }
 
-/** One entry's text: the creature mark read, the brackets gone. */
-function parseEntry(body, file, line) {
+/** The files whose marks name items the shop stocks, not one creature: the shop kinds. */
+const STOCK_STEMS = new Set(["shop-kinds"]);
+
+/** What a mark may name, per file: `{ items, based }` is the item link table and the keys that come with a base. */
+const REAL_LINKS = { items: ITEM_LINKS, based: ITEMS_WITH_BASES };
+
+/** One creature-table entry's text: the creature mark read, the brackets gone. */
+function parseCreatureEntry(body, file, line) {
   const marks = [...body.matchAll(MARK)];
   if (body.replaceAll(MARK, "").match(/\[\[|\]\]/)) throw new DraftError(file, line, "a creature mark is not closed or is not [[Name]] / [[Name|text]]");
   if (marks.length > 1) throw new DraftError(file, line, `an entry may name one creature, this one marks ${marks.length}`);
@@ -72,12 +80,30 @@ function parseEntry(body, file, line) {
   return { label: body.replace(mark, text), ref: { kind: "monster", id } };
 }
 
+/** One shop-kind entry: every item mark read (several are fine), the brackets gone, `stock` the items' keys in draft order. */
+function parseStockEntry(body, file, line, links) {
+  if (body.replaceAll(MARK, "").match(/\[\[|\]\]/)) throw new DraftError(file, line, "an item mark is not closed or is not [[Name]] / [[Name|text]]");
+  const stock = [];
+  const label = body.replaceAll(MARK, (_mark, name, shown) => {
+    const key = links.items.get(name.trim().toLowerCase());
+    if (key === undefined) throw new DraftError(file, line, `"${name.trim()}" is not an item in scripts/tables/itemLinks.mjs (add it there once the library has it, or drop the mark)`);
+    if (links.based.has(key)) throw new DraftError(file, line, `"${name.trim()}" is an item chosen with a base, which a shop cannot stock without the DM picking one`);
+    const text = (shown ?? name).trim();
+    if (text === "") throw new DraftError(file, line, "an item mark shows no text");
+    if (!stock.includes(key)) stock.push(key);
+    return text;
+  });
+  return stock.length === 0 ? { label } : { label, stock };
+}
+
 /**
- * One table file.
+ * One table file. The marks of a shop kind's entries name items (`stock`); everywhere else one creature (`ref`).
+ * `links` is for tests: the item link table and the keys that come with a base.
  * @returns {{ id: string, name: string, description: string, group: string, dice: string | null,
- *   entries: { label: string, min: number, max: number, weight?: number, ref?: { kind: "monster", id: string } }[] }}
+ *   entries: { label: string, min: number, max: number, weight?: number, ref?: { kind: "monster", id: string }, stock?: string[] }[] }}
  */
-export function parseTable(markdown, file) {
+export function parseTable(markdown, file, links = REAL_LINKS) {
+  const stocks = STOCK_STEMS.has(file.replace(/\.md$/, ""));
   const lines = markdown.split(/\r?\n/);
   let name = null;
   let description = null;
@@ -105,7 +131,7 @@ export function parseTable(markdown, file) {
       if (Number(numbered[1]) !== expected) throw new DraftError(file, n, `the entry is numbered ${numbered[1]}, expected ${expected}`);
       const body = numbered[2].trim();
       if (body === "") throw new DraftError(file, n, `entry ${expected} is empty`);
-      items.push({ ...parseEntry(body, file, n), line: n });
+      items.push({ ...(stocks ? parseStockEntry(body, file, n, links) : parseCreatureEntry(body, file, n)), line: n });
       return;
     }
     throw new DraftError(file, n, `cannot read this line: "${line}"`);
@@ -121,9 +147,9 @@ export function parseTable(markdown, file) {
     seen.set(item.label, item.line);
   }
   const dieSides = DICE.includes(items.length) ? items.length : null;
-  const entries = items.map(({ label, ref }, i) => {
+  const entries = items.map(({ label, ref, stock }, i) => {
     const base = dieSides === null ? { label, weight: 1, min: 1, max: 1 } : { label, min: i + 1, max: i + 1 };
-    return ref ? { ...base, ref } : base;
+    return { ...base, ...(ref ? { ref } : {}), ...(stock ? { stock } : {}) };
   });
   return { id: tableId(file), name, description, group: tableGroup(file), dice: dieSides === null ? null : `1d${dieSides}`, entries };
 }
@@ -165,7 +191,7 @@ export function pruneSql(removed) {
   ].join("\n");
 }
 
-const SPEC = { book: BOOK, idPrefix: ID_PREFIX, table: "library_roll_tables", parse: parseTable, upsertSql: tableSql, beforePruneSql: pruneSql };
+const SPEC = { book: BOOK, idPrefix: ID_PREFIX, table: "library_roll_tables", parse: (text, file) => parseTable(text, file), upsertSql: tableSql, beforePruneSql: pruneSql };
 
 /**
  * The SQL of every table, in file-name order.

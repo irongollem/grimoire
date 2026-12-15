@@ -29,6 +29,16 @@ when the prose needs another form. The brackets go, the entry reads the text aft
 2014 SRD, then another book). A mark for a creature not in that table, a second mark in one entry, or one that is not closed
 is an error. `supabase/checks/content_integrity.sql` fails a deploy whose entry names a monster the library does not hold.
 
+**Item marks (shop kinds).** In `shop-kinds.md` the same marks name the real library items a shop of that kind stocks, several per
+entry: `Chandler: [[Candle|candles]], [[Rope, Hempen (50 feet)|rope]], tallow`. The prose is the maintainer's and only gains marks;
+the brackets go. Each mark resolves through `itemLinks.mjs` (item name to `library_items.conceptual_key`, a plain table like
+`creatureLinks.mjs`; the Grimoire Equipment book's mundane gear, else the SRD) and the entry gets `stock`, the keys in draft order.
+An item the table lacks, or one chosen with a base (`ITEMS_WITH_BASES`), fails the build with `file:line`. Words with no honest library
+item stay unmarked (a Glover makes a shop with no stock that says "Add stock from the shop's page"). At runtime the card picks, for
+each key, the visible row of the campaign's own books (bundled gear, then an SRD, then any other book), the first five that resolve;
+the draft's mark is the data and nothing matches an item by name (`placeRoll.ts`). `content_integrity.sql` fails a deploy whose `stock`
+key no `library_items.conceptual_key` holds.
+
 It stops with `file:line: message` on an unreadable line, a numbering gap, an empty or repeated entry, a missing title or use
-line, or a bad creature mark. `{braces}` in a rumour are loaded as written (a DM replaces them).
+line, or a bad creature or item mark. `{braces}` in a rumour are loaded as written (a DM replaces them).
 `npx vitest run scripts/tables scripts/names scripts/content-books` covers it, including the real drafts when present.

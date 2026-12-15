@@ -80,6 +80,12 @@ describe("useItemIndex (#972)", () => {
     }
   });
 
+  // Bug caught: a rolled shop's stock keys (`conceptual_key`) finding nothing in the index, so every shop reads "Add stock from the shop's page".
+  it("reads the conceptual key of the library and the own rows", async () => {
+    await ids();
+    for (const table of ["library_items", "items"]) expect(fake.calls.find((c) => c.target === table)?.columns).toContain("conceptual_key");
+  });
+
   it("library rows: bundled gear and enabled books at this edition come back, a disabled book and the other edition do not", async () => {
     fake.seed("library_items", [
       entry({ id: "bundled", name: "A", source_document_key: "grimoire-bundled", ruleset: null }),

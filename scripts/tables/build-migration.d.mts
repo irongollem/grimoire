@@ -6,6 +6,8 @@ export interface DraftTableEntry {
   max: number;
   weight?: number;
   ref?: { kind: "monster"; id: string };
+  /** The `library_items.conceptual_key`s a shop kind stocks, in draft order. */
+  stock?: string[];
 }
 export interface DraftTable {
   id: string;
@@ -21,7 +23,7 @@ export const ID_PREFIX: string;
 export const BOOK: { key: string; title: string; publisher: string; copyright: string; sortOrder: number };
 export function tableId(file: string): string;
 export function tableGroup(file: string): string;
-export function parseTable(markdown: string, file: string): DraftTable;
+export function parseTable(markdown: string, file: string, links?: { items: Map<string, string>; based: Set<string> }): DraftTable;
 export function tableSql(table: DraftTable): string;
 export function pruneSql(removed: string): string;
 export function buildSql(files: { file: string; text: string }[]): string;

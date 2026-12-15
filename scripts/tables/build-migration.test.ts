@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSql, escapeSql, parseTable, pruneSql, tableGroup, tableId } from "./build-migration.mjs";
+import { ITEM_LINKS, ITEMS_WITH_BASES } from "./itemLinks.mjs";
 
 /** A tiny table draft; `items` are the numbered entries' text, in order. */
 function draft(items: string[] = ["Net-mender", "Lamplighter"], opts: { title?: string; use?: string | null } = {}): string {
@@ -110,6 +111,52 @@ describe("a creature mark", () => {
     expect(parseTable(draft(items), "t.md").entries[3]).toEqual({
       label: "Giant crabs come ashore.", min: 4, max: 4, ref: { kind: "monster", id: "srd_srd_2024_giant_crab" },
     });
+  });
+});
+
+describe("an item mark in the shop kinds", () => {
+  const kinds = (...items: string[]) => parseTable(draft(["Filler: nothing", ...items], { title: "Shop kinds" }), "shop-kinds.md");
+
+  // Bug caught: the brackets reaching the entry's text, or the stock keys coming out in another order than the draft's.
+  it("strips every mark to its shown text and lists the items' keys in draft order", () => {
+    const entry = kinds("Chandler: [[Candle|candles]], [[Rope, Hempen (50 feet)|rope]], [[Oil (flask)|lamp oil]], tallow, wicks").entries[1];
+    expect(entry.label).toBe("Chandler: candles, rope, lamp oil, tallow, wicks");
+    expect(entry.stock).toEqual(["candle", "rope_hempen_50_feet", "oil_flask"]);
+    expect(entry.ref).toBeUndefined();
+  });
+
+  // Bug caught: the same item marked twice stocking one shop with two rows of it.
+  it("lists an item once however often it is marked", () => {
+    expect(kinds("X: [[Candle]], [[candle|more candles]]").entries[1].stock).toEqual(["candle"]);
+  });
+
+  it("leaves an entry with no mark with no stock", () => {
+    expect(kinds("Glover: gloves, buckles").entries[1]).not.toHaveProperty("stock");
+  });
+
+  // Bug caught: a typo in a mark quietly loading a kind with fewer wares than the maintainer wrote.
+  it("refuses an item the link table does not hold, naming the file and line", () => {
+    expect(() => kinds("X: [[Candel|candles]]")).toThrow(/shop-kinds\.md:6: "Candel" is not an item in scripts\/tables\/itemLinks\.mjs/);
+  });
+
+  // Bug caught: a "+1 weapon" stocked with no base chosen, which the inventory could not show.
+  it("refuses an item that is chosen with a base", () => {
+    const links = { items: new Map([["sword of sharpness", "sword_of_sharpness"]]), based: ITEMS_WITH_BASES };
+    expect(() => parseTable(draft(["X: [[Sword of Sharpness]]"], { title: "Shop kinds" }), "shop-kinds.md", links)).toThrow(/shop-kinds\.md:5: "Sword of Sharpness" is an item chosen with a base/);
+  });
+
+  it("refuses an unclosed mark", () => {
+    expect(() => kinds("X: [[Candle candles")).toThrow(/shop-kinds\.md:6: an item mark is not closed/);
+  });
+
+  // Bug caught: the item link table being read for every table, so a creature mark in a wilderness draft resolves to nothing (or an item mark passes there).
+  it("reads marks as creatures in every other table", () => {
+    expect(() => parseTable(draft(["a", "[[Candle]]"]), "wilderness-swamp.md")).toThrow(/"Candle" is not a creature/);
+  });
+
+  // Bug caught: a link table entry that a shop could never stock (an item with a base) slipping in.
+  it("keeps no item that comes with a base in the link table", () => {
+    for (const [name, key] of ITEM_LINKS) expect(ITEMS_WITH_BASES.has(key), name).toBe(false);
   });
 });
 
