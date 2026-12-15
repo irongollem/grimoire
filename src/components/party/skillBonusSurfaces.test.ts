@@ -62,7 +62,6 @@ vi.mock("@/composables/party/useAwarenessRolls", async () => {
 import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetRenderer.vue";
 import { toFront } from "@/components/character-sheet/illustrated/sheetData";
 import RunnerPcPanel from "@/components/encounters/RunnerPcPanel.vue";
-import SoloSheet from "@/aiTable/components/solo/SoloSheet.vue";
 import PartyMemberForm from "@/components/party/PartyMemberForm.vue";
 import PartyMemberProficienciesTab from "@/components/party/PartyMemberProficienciesTab.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -75,7 +74,7 @@ import AwarenessRollButton from "@/components/party/AwarenessRollButton.vue";
 import { useCharacterCreationForm, type CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
 import { useSheetNumbers } from "@/composables/party/useSheetNumbers";
 import { playerD20Extras, playerPassiveScore, playerSaveBonus, playerSkillCheck, type PlayerSheets } from "@/rules/fight/playerSheet";
-import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
+import { useCampaignSkills, useMemberSkills } from "@/composables/party/useSkillNumbers";
 import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import { d20Subject } from "@/rules/d20";
 import { NO_JACK } from "@/rules/skillCheck";
@@ -171,9 +170,9 @@ describe("an item's skill bonus shows on every surface", () => {
     expect(w.text()).toMatch(/Stealth\s*\+9/);
   });
 
-  it("on the AI table's character sheet", () => {
-    const w = shallowMount(SoloSheet, { props: { member: HERO }, global: { plugins: plugins() } });
-    expect(w.text()).toMatch(/Stealth\s*\+9/);
+  // The AI table's sheet renders this composable's number (held by SoloSheet.skills.test.ts inside its slice).
+  it("in the per-character skill numbers the AI table's sheet shows", () => {
+    expect(withApp(() => useMemberSkills(() => HERO)).bonus("stealth")).toBe(9);
   });
 
   it("on the party row's awareness roll", () => {
@@ -337,8 +336,7 @@ describe("a Wild Shaped druid's numbers are the same on every surface", () => {
   });
 
   it("on the AI table's sheet and the party's passive Perception", () => {
-    const solo = shallowMount(SoloSheet, { props: { member: DRUID }, global: { plugins: plugins() } });
-    expect(solo.text()).toMatch(/Stealth\s*\+4/);
+    expect(withApp(() => useMemberSkills(() => DRUID)).bonus("stealth")).toBe(4);
     expect(withApp(() => useCampaignSkills()).passiveOf(DRUID, "perception")).toBe(19);
   });
 
