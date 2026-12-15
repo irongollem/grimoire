@@ -18,7 +18,7 @@ The tabs, each with a count badge or a dot when something is new:
 - **My story**: the character's backstory, written together with you. It starts with the player's own **Before play** text, then the passages you have told, marked **Told by the DM**. The player can **Add to my story** with their own passages, shared with the party by default (**Share with the party**). A passage you haven't told never appears.
 - **Party Journal**: entries any player has marked Shared.
 - **The World**: the canon as this player may read it. **Only you know** holds truths marked for their character or faction, **What we know** holds truths known to all, and **Found out** holds the lore you have shared, with its passages in the order told.
-- **Quest Log**: every quest with a beat the party has heard of or seen, grouped by status (Active, Completed, Failed). This *is* the player's quest list: there's no separate Quests tab in the nav bar.
+- **Quest Log**: every quest with a beat the party has heard of or seen, grouped by status (Active, Completed, Failed). This *is* the player's quest list: there's no separate Quests tab in the nav.
 - **Puzzles**: every puzzle you've shared, with hint counts. Also not a separate nav tab.
 - **DM Notes**: a read-only view of the other notes you've shared with this player, everything but the session recaps. A note written during a session says which.
 - **Handouts**: the Scriptorium handouts you have shared with them.
@@ -30,7 +30,7 @@ A journal entry has a category (Adventure Log, Clue, Discovery, Session Log, Cha
 
 ## People (Party + shared NPCs)
 
-Labelled **People** in the nav bar. Two parts: the party, and the ledger of everyone the party has met.
+Labelled **People** in the nav. Two parts: the party, and the ledger of everyone the party has met.
 
 **Your company**: a slim strip of every character (the player's own first, marked "You") and their companions, each a small portrait with a name. Tapping one opens its card: portrait, name, class/species/level, AC, conditions, and HP: a number with a bar if HP visibility is set to "strategic" for that character or it's the viewer's own, otherwise an immersive label (Healthy/Hurt/Wounded/Bloodied/Dead). Companions (familiars, mounts, animal companions…) sit beside their owner, with an "Elsewhere" badge if the owner has benched them.
 
@@ -60,7 +60,7 @@ Reached from the hamburger menu. Sections, top to bottom:
 - **My Character**: claim or switch their linked character, or create a new one.
 - **Upcoming Sessions** and **Session Availability**: the player's answer to your proposed session dates.
 - **Calendar Subscription**: an iCal feed URL that includes both confirmed and tentatively-proposed sessions.
-- **Navigation**: drag-to-reorder the bottom bar (the first 4 on a phone, 7 on a tablet, sit in the quick bar); **Reset to default** puts back the order that follows the character; with a keyboard, the up and down arrow keys move the tab whose handle has focus.
+- **Navigation**: drag-to-reorder the tabs, one order for every screen (a phone's bar takes the first 4, a tablet's bar or side rail the first 7, a laptop's sidebar keeps the order within each group); **Reset to default** puts back the order that follows the character; with a keyboard, the up and down arrow keys move the tab whose handle has focus.
 - **Email Notifications**: **Session date proposals** (not shown for a child account). Things you share during play show up in the app, not by email.
 - **Combat Notifications**: **Turn audio cue**, **Dice roll sounds** and **Workshop sounds** toggles.
 - **Dice**: **Dice source**, where rolls come from (the built-in digital roller, or a physical-dice entry mode).
@@ -72,7 +72,7 @@ Reached from the hamburger menu. Sections, top to bottom:
 
 ## Tips
 
-> Quest Log and Puzzles are **tabs inside Journal**, not their own nav items: if a player says they "can't find their quests", point them at Journal, not the nav bar.
+> Quest Log and Puzzles are **tabs inside Journal**, not their own nav items: if a player says they "can't find their quests", point them at Journal, not the nav.
 
 - **A dormant objective never appears in a player's Quest Log**, and a failed one stays visible marked failed rather than disappearing, both by design, not a bug if a player asks why a quest "lost" something.
 - **Document tomes are entirely derived** from what's currently in the party's inventory: you never add or remove a tome directly.

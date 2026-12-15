@@ -7,6 +7,7 @@ import PlayerAccountMenu from "./PlayerAccountMenu.vue";
 
 const spies = vi.hoisted(() => ({ signOut: vi.fn(), push: vi.fn() }));
 const discord = vi.hoisted(() => ({ visible: false }));
+const build = vi.hoisted(() => ({ waiting: false, reload: vi.fn() }));
 
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push: spies.push }),
@@ -17,13 +18,21 @@ vi.mock("@/composables/account/useDiscordInvite", () => ({
   useDiscordInvite: () => ({ url: ref("https://discord.example"), visible: ref(discord.visible) }),
 }));
 
+vi.mock("@/composables/useAppUpdate", () => ({
+  get updateAvailable() {
+    return ref(build.waiting);
+  },
+  reloadApp: build.reload,
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   discord.visible = false;
+  build.waiting = false;
 });
 
-const menu = () =>
-  mount(PlayerAccountMenu, { props: { open: true }, global: { stubs: { teleport: true, ModeToggle: true } } });
+const menu = (offerReload = false) =>
+  mount(PlayerAccountMenu, { props: { open: true, offerReload }, global: { stubs: { teleport: true, ModeToggle: true } } });
 const row = (w: ReturnType<typeof menu>, label: string) =>
   w.findAllComponents(AppButton).find((b) => b.props("label") === label);
 
@@ -47,5 +56,19 @@ describe("PlayerAccountMenu", () => {
     expect(row(menu(), "Join our Discord")).toBeUndefined();
     discord.visible = true;
     expect(row(menu(), "Join our Discord")).toBeDefined();
+  });
+
+  // Bug caught: a player with no nav, so no More sheet, never able to take a waiting build (#1437 y6).
+  it("takes the new build when the menu has to offer it", async () => {
+    build.waiting = true;
+    await row(menu(true), "Reload to update")!.trigger("click");
+    expect(build.reload).toHaveBeenCalledTimes(1);
+  });
+
+  // Bug caught: the reload offered with nothing waiting, or a second time beside the nav's own.
+  it("offers no reload otherwise", () => {
+    expect(row(menu(true), "Reload to update")).toBeUndefined();
+    build.waiting = true;
+    expect(row(menu(false), "Reload to update")).toBeUndefined();
   });
 });

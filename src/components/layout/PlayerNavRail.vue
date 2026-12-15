@@ -62,7 +62,7 @@ import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { IconGridView, IconSearch } from "@/lib/icons";
-import { TABLET_NAV_SLOTS } from "@/lib/playerNav";
+import { TABLET_NAV_SLOTS, unreadBehindMore } from "@/lib/playerNav";
 
 const { showMore, unreadPaths, campaignName } = defineProps<{
   showMore: boolean;
@@ -81,9 +81,5 @@ const { count } = useHearthWaiting();
 
 const pinned = computed(() => sortedNav.value.slice(0, TABLET_NAV_SLOTS));
 
-// The bar's rule: More carries the dot for whatever is unread but not pinned, and a Hearth behind it its waiting cards too.
-const moreUnread = computed(() => {
-  const newPaths = count.value > 0 ? [...unreadPaths, "/play"] : unreadPaths;
-  return newPaths.some((path) => !pinned.value.some((item) => item.to === path));
-});
+const moreUnread = computed(() => unreadBehindMore(unreadPaths, count.value, pinned.value));
 </script>

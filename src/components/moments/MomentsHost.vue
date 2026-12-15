@@ -32,21 +32,22 @@
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useArrivals } from "@/composables/player/useArrivals";
-import { useIsBarNav, useIsMobile } from "@/composables/useBreakpoint";
+import { useIsMobile } from "@/composables/useBreakpoint";
 import { useCampaignStore } from "@/stores/campaign";
 
 const PresentedMoment = defineAsyncComponent(() => import("@/components/moments/presented/PresentedMoment.vue"));
 const ArrivalStack = defineAsyncComponent(() => import("@/components/moments/cards/ArrivalStack.vue"));
 const LevelMoment = defineAsyncComponent(() => import("@/components/moments/level/LevelMoment.vue"));
 
-const { levelHeld = false } = defineProps<{
+const { levelHeld = false, barShown = false } = defineProps<{
   /** A fight is running: a level waits for it to end. */
   levelHeld?: boolean;
+  /** The layout's bottom bar is up: the cards stand above it. */
+  barShown?: boolean;
 }>();
 
 const route = useRoute();
 const isMobile = useIsMobile();
-const isBarNav = useIsBarNav();
 const { queue, levelMoment: level, dismissCards, dismissLevelMoment } = useArrivals();
 
 const presenting = ref(false);
@@ -62,7 +63,7 @@ const showCards = computed(() => queue.value.length > 0 && !presenting.value && 
 const lift = computed(() => {
   const fullscreenPhone = isMobile.value && route.meta.fullscreenMobile === true;
   if (fullscreenPhone) return route.name === "player-encounter-map" ? "calc(3.25rem + env(safe-area-inset-bottom) + 0.75rem)" : "calc(env(safe-area-inset-bottom) + 0.75rem)";
-  if (isBarNav.value) return "calc(4rem + env(safe-area-inset-bottom) + 0.75rem)";
+  if (barShown) return "calc(4rem + env(safe-area-inset-bottom) + 0.75rem)";
   return "1rem";
 });
 </script>

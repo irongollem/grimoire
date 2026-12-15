@@ -7,7 +7,9 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import PlayerTopBar from "./PlayerTopBar.vue";
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ meta: {}, name: "play-journal" }) }));
+const route = vi.hoisted(() => ({ name: "play-journal", meta: {} as { title?: string; back?: string } }));
+
+vi.mock("vue-router", () => ({ useRoute: () => route }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/stores/calendar", () => ({ useCalendarStore: () => ({ adapter: null }) }));
 vi.mock("@/lib/calendar/gameDate", () => ({ campaignDateLabel: () => null }));
@@ -16,11 +18,15 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({
   formatSessionElapsed: () => "",
 }));
 
-beforeEach(() => setActivePinia(createPinia()));
+beforeEach(() => {
+  setActivePinia(createPinia());
+  route.name = "play-journal";
+  route.meta = {};
+});
 
 const bar = (anyRunning: boolean) =>
   shallowMount(PlayerTopBar, {
-    props: { campaignName: "The Kind Country", characterName: null, anyRunning, needsRoll: false },
+    props: { campaignName: "The Kind Country", characterName: null, anyRunning, needsRoll: false, nav: "bar" },
     global: { renderStubDefaultSlot: true },
   });
 
@@ -39,5 +45,67 @@ describe("PlayerTopBar", () => {
     expect(usePlayerUiStore().encounterPanelOpen).toBe(true);
     await toggle!.trigger("click");
     expect(usePlayerUiStore().encounterPanelOpen).toBe(false);
+  });
+});
+
+type Nav = "bar" | "rail" | "sidebar" | null;
+const render = (nav: Nav) =>
+  shallowMount(PlayerTopBar, {
+    props: { campaignName: "The Kind Country", characterName: null, anyRunning: false, needsRoll: false, nav },
+    global: { renderStubDefaultSlot: true },
+  });
+const button = (wrapper: ReturnType<typeof render>, label: string) =>
+  wrapper.findAllComponents(AppButton).find((b) => b.attributes("tooltip") === label);
+
+describe("PlayerTopBar's way back (#1437 y6)", () => {
+  beforeEach(() => {
+    route.name = "play-settings";
+    route.meta = { title: "Settings" };
+  });
+
+  // Bug caught: a player with no campaign, and so no nav, stranded on a page with no way to Home.
+  it("leads to Home when there is no nav", () => {
+    expect(button(render(null), "Back")?.attributes("to")).toBe("/play/home");
+  });
+
+  // Bug caught: a back button on every page of a player who has a nav, or one on Home leading to itself.
+  it("draws none with a nav, or on Home itself", () => {
+    expect(button(render("bar"), "Back")).toBeUndefined();
+    route.name = "play-home";
+    expect(button(render(null), "Back")).toBeUndefined();
+  });
+
+  // Bug caught: the fallback overriding a sub-page's own parent.
+  it("keeps the page's own way back", () => {
+    route.meta = { title: "Choose Species", back: "/play/character" };
+    expect(button(render(null), "Back")?.attributes("to")).toBe("/play/character");
+  });
+});
+
+describe("PlayerTopBar by nav (#1437 y5)", () => {
+  // Desktop frame: the sidebar holds the wordmark and the switcher. Bug caught: both drawn twice, or lost without a sidebar.
+  it.each([
+    ["sidebar", false],
+    ["rail", true],
+    ["bar", true],
+    [null, true],
+  ] as const)("on %s shows the campaigns button: %s", (nav, shown) => {
+    expect(render(nav).find('[data-testid="header-campaigns"]').exists()).toBe(shown);
+  });
+
+  // Bug caught: a phone with no way into Search, or a second one beside the rail's or the sidebar's.
+  it.each([
+    ["bar", true],
+    [null, true],
+    ["rail", false],
+    ["sidebar", false],
+  ] as const)("on %s offers Search: %s", (nav, shown) => {
+    expect(button(render(nav), "Search") !== undefined).toBe(shown);
+  });
+
+  it("asks the layout to open Search", async () => {
+    const wrapper = render("bar");
+    await button(wrapper, "Search")?.trigger("click");
+    expect(wrapper.emitted("open-search")).toHaveLength(1);
   });
 });

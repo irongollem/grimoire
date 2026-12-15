@@ -7,6 +7,16 @@
       >
         <ModeToggle class="px-4 py-3" />
         <AppButton
+          v-if="offerReload && updateAvailable"
+          variant="menu"
+          size="sm"
+          block
+          label="Reload to update"
+          :icon="IconRefresh"
+          icon-size="md"
+          @click="reloadApp"
+        />
+        <AppButton
           :to="{ name: 'play-settings' }"
           variant="menu"
           size="sm"
@@ -60,9 +70,14 @@ import BrandIcon from "@/components/brand/BrandIcon.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ModeToggle from "@/components/layout/ModeToggle.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
-import { IconBug, IconLogOut, IconSettingsAlt } from "@/lib/icons";
+import { reloadApp, updateAvailable } from "@/composables/useAppUpdate";
+import { IconBug, IconLogOut, IconRefresh, IconSettingsAlt } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
 
+const { offerReload = false } = defineProps<{
+  /** The layout has no nav to offer a waiting build from, so this menu does. */
+  offerReload?: boolean;
+}>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ "report-bug": [] }>();
 

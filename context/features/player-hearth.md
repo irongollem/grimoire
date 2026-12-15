@@ -45,7 +45,10 @@ changing a section's composition.
   Attacks, Features, Spellcasting, Checks, Right now, note; three columns show
   [Waiting, Right now, note] [While you're away, Vitals] [Attacks, Features,
   Spellcasting, Checks]; two show what you can do, with waiting, vitals and
-  now beside it. DOM order stays the phone's, so in columns the keyboard does
+  now beside it. With the fight panel open beside the page (md and up, #1437
+  y5) there are two however wide it is: [Attacks, Features, Spellcasting]
+  [Vitals, Waiting, Checks, note], and "Right now" is hidden until the panel
+  closes (`.hearth-fight`). DOM order stays the phone's, so in columns the keyboard does
   not follow the screen. That is the one place the two differ, and it is
   deliberate (#1437 y2). Under a finger every control the Hearth and the
   character page draw is at least 44px (`pointer-coarse:`).

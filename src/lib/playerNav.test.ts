@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ALL_PLAYER_NAV, defaultPlayerNav, groupPlayerNav, isCaster, isNavItemActive } from "./playerNav";
+import { ALL_PLAYER_NAV, defaultPlayerNav, groupPlayerNav, isCaster, isNavItemActive, unreadBehindMore } from "./playerNav";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 describe("isNavItemActive", () => {
@@ -79,5 +79,21 @@ describe("groupPlayerNav", () => {
       between: ["crafting", "downtime"],
       foot: ["fallen", "home"],
     });
+  });
+});
+
+describe("unreadBehindMore", () => {
+  const pinned = ALL_PLAYER_NAV.filter((item) => item.id === "hearth" || item.id === "journal");
+  const behind = ALL_PLAYER_NAV.filter((item) => item.id === "journal");
+
+  // Bug caught: More dotted for a tab already on the nav, silent for one behind it, or deaf to a moved Hearth's cards.
+  it.each([
+    ["an unread pinned tab", ["/play/journal"], 0, pinned, false],
+    ["an unread tab behind More", ["/play/atlas"], 0, pinned, true],
+    ["cards on a pinned Hearth", [], 2, pinned, false],
+    ["cards on a Hearth behind More", [], 2, behind, true],
+    ["a Hearth behind More with nothing waiting", [], 0, behind, false],
+  ])("reads %s", (_name, unread, waiting, tabs, expected) => {
+    expect(unreadBehindMore(unread, waiting, tabs)).toBe(expected);
   });
 });

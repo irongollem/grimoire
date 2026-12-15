@@ -139,5 +139,14 @@ export function groupPlayerNav(items: readonly PlayerNavItem[]): (PlayerNavGroup
   );
 }
 
+/**
+ * Whether something new sits behind More, past the `pinned` tabs. What waits on the Hearth counts as new there, since a
+ * saved order can put the Hearth behind More, which then has to say what its badge would.
+ */
+export function unreadBehindMore(unreadPaths: readonly string[], waiting: number, pinned: readonly PlayerNavItem[]): boolean {
+  const newPaths = waiting > 0 ? [...unreadPaths, "/play"] : unreadPaths;
+  return newPaths.some((path) => !pinned.some((item) => item.to === path));
+}
+
 export const MOBILE_NAV_SLOTS = 4;
 export const TABLET_NAV_SLOTS = 7;

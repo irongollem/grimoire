@@ -92,7 +92,7 @@ Most screens carry a small **ⓘ** icon next to their title or near a specific c
 
 ## What your players see
 
-Players get their own bottom navigation and their own account menu (with the DM/Player mode toggle, so a player can switch to DM mode without a second account): the sidebar's Campaign/Compendium/Publish groups are DM-only. See [Player Portal: Overview](#player-portal-overview) for the player-side layout.
+Players get their own navigation (a bottom bar, a rail or a sidebar by screen), their own **Search** of what their character may see (the magnifying glass, the foot of the rail, the sidebar box, or **⌘K** / **Ctrl+K**) and their own account menu (with the DM/Player mode toggle, so a player can switch to DM mode without a second account): the sidebar's Campaign/Compendium/Publish groups are DM-only. See [Player Portal: Overview](#player-portal-overview) for the player-side layout.
 
 ## Tips
 

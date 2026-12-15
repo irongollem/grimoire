@@ -21,11 +21,11 @@
         :aria-expanded="!folded"
         :ariaLabel="foldLabel"
         :tooltip="`${foldLabel} (${foldKeys})`"
+        :icon="folded ? IconChevronsRight : IconChevronsLeft"
+        icon-size="md"
         data-testid="sidebar-fold"
         @click="toggle"
-      >
-        <span aria-hidden="true">{{ folded ? "»" : "«" }}</span>
-      </AppButton>
+      />
     </div>
 
     <div class="flex flex-col items-center gap-2 border-b border-border py-3" :class="{ 'px-3': !folded }">
@@ -151,7 +151,7 @@ import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { reloadApp, updateAvailable } from "@/composables/useAppUpdate";
 import { formatCombo, isMacPlatform } from "@/lib/hotkeys";
-import { IconChevronDown, IconRefresh, IconSearch, IconSettingsAlt } from "@/lib/icons";
+import { IconChevronDown, IconChevronsLeft, IconChevronsRight, IconRefresh, IconSearch, IconSettingsAlt } from "@/lib/icons";
 import { groupPlayerNav, isNavItemActive, type PlayerNavItem } from "@/lib/playerNav";
 import { useAppUiStore } from "@/stores/ui/app";
 

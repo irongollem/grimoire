@@ -28,7 +28,8 @@
     </div>
     <!-- The wordmark: Adventurer's Rest keeps it on a phone (it is the front
          door, not a page in a campaign); every page keeps it from md up. -->
-    <div class="flex min-w-0 items-center gap-2 shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
+    <!-- A sidebar carries both the wordmark and the campaigns button itself. -->
+    <div v-if="nav !== 'sidebar'" class="flex min-w-0 items-center gap-2 shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
       <BrandLogo class="h-7 w-auto shrink-0" />
       <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
       <AppButton
@@ -122,6 +123,20 @@
 
     <DiceRoller />
 
+    <!-- The rail and the sidebar have their own way into Search. -->
+    <AppButton
+      v-if="nav !== 'rail' && nav !== 'sidebar'"
+      variant="ghost"
+      size="icon-xs"
+      class="pointer-coarse:min-w-11"
+      tooltip="Search"
+      ariaLabel="Search"
+      :icon="IconSearch"
+      icon-size="md"
+      data-testid="header-search"
+      @click="emit('open-search')"
+    />
+
     <AppButton
       variant="ghost"
       size="icon-xs"
@@ -153,7 +168,7 @@
 <script setup lang="ts">
 /**
  * The player portal's top bar: the page's name and way back, the wordmark and
- * campaigns button, the table's state, and the chat and account triggers.
+ * campaigns button, the table's state, and the search, chat and account triggers.
  *
  * A full-screen phone route (meta.fullscreenMobile, e.g. a handout in the
  * reader) brings its own header and back button, as it does under
@@ -171,22 +186,25 @@ import CharacterSwitcher from "@/components/player/caretaking/CharacterSwitcher.
 import RollWithChip from "@/components/player/RollWithChip.vue";
 import { formatSessionElapsed, usePlayerSessionState } from "@/composables/campaign/useCampaignSession";
 import { campaignDateLabel } from "@/lib/calendar/gameDate";
-import { IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconMessage } from "@/lib/icons";
+import { IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconMessage, IconSearch } from "@/lib/icons";
 import { prefersReducedMotion } from "@/lib/motion";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
+import type { PlayerNavMode } from "@/composables/player/usePlayerNavMode";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { usePlayerUiStore } from "@/stores/ui/player";
 
-const { campaignName, characterName, anyRunning, needsRoll } = defineProps<{
+const { campaignName, characterName, anyRunning, needsRoll, nav } = defineProps<{
   campaignName: string;
   characterName: string | null;
   anyRunning: boolean;
   needsRoll: boolean;
+  /** The nav the layout wears; null for a player with no campaign, who gets none. */
+  nav: PlayerNavMode | null;
 }>();
 
-const emit = defineEmits<{ "toggle-menu": [] }>();
+const emit = defineEmits<{ "toggle-menu": []; "open-search": [] }>();
 
 const route = useRoute();
 const appUi = useAppUiStore();
@@ -195,8 +213,12 @@ const campaign = useCampaignStore();
 
 const pageTitle = computed(() => (typeof route.meta.title === "string" ? route.meta.title : null));
 const onHome = computed(() => route.name === "play-home");
-// A sub-page names the page it belongs to (`meta.back`), and the bar draws the way back.
-const backTo = computed(() => (typeof route.meta.back === "string" ? route.meta.back : null));
+// A sub-page names the page it belongs to (`meta.back`), and the bar draws the way back. With no nav, every other
+// page still needs one, to Home.
+const backTo = computed(() => {
+  if (typeof route.meta.back === "string") return route.meta.back;
+  return nav === null && !onHome.value ? "/play/home" : null;
+});
 
 const { data: playerSession } = usePlayerSessionState(() => campaign.activeCampaignId);
 const reducedMotion = prefersReducedMotion();

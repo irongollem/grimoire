@@ -40,7 +40,7 @@ import { IconGridView } from '@/lib/icons';
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
-import { MOBILE_NAV_SLOTS, TABLET_NAV_SLOTS } from "@/lib/playerNav";
+import { MOBILE_NAV_SLOTS, TABLET_NAV_SLOTS, unreadBehindMore } from "@/lib/playerNav";
 
 const { showMore, unreadPaths } = defineProps<{
   showMore: boolean;
@@ -61,8 +61,6 @@ const mobileNav = computed(() => sortedNav.value.slice(0, MOBILE_NAV_SLOTS));
 const tabletNav = computed(() => sortedNav.value.slice(0, TABLET_NAV_SLOTS));
 
 // The More button carries the dot for whatever is unread but not pinned at this width.
-// A saved order can put the Hearth behind More, which then has to carry what its badge would.
-const newPaths = computed(() => (count.value > 0 ? [...unreadPaths, "/play"] : unreadPaths));
-const moreUnreadMobile = computed(() => newPaths.value.some((p) => !mobileNav.value.some((i) => i.to === p)));
-const moreUnreadTablet = computed(() => newPaths.value.some((p) => !tabletNav.value.some((i) => i.to === p)));
+const moreUnreadMobile = computed(() => unreadBehindMore(unreadPaths, count.value, mobileNav.value));
+const moreUnreadTablet = computed(() => unreadBehindMore(unreadPaths, count.value, tabletNav.value));
 </script>

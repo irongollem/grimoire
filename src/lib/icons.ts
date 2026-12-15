@@ -9,7 +9,7 @@ import {
   BookMarked, BookOpen, BookPlus, BookText, BookUser, Bookmark, Box, Brain, BrickWall, Brush, Bug,
   Calendar, CalendarCheck, CalendarDays, CalendarPlus, CalendarX,
   Check, CheckCheck, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
-  ChevronsUpDown, Circle, CircleCheck, CircleUser, Clipboard, Clock, Coins,
+  ChevronsLeft, ChevronsRight, ChevronsUpDown, Circle, CircleCheck, CircleUser, Clipboard, Clock, Coins,
   Columns2, Component, Copy, CreditCard, Crop, Crosshair, Crown,
   Dna, DoorClosed, DoorOpen, Download, Drama, Droplets,
   Eraser, ExternalLink, Eye, EyeOff,
@@ -157,6 +157,9 @@ export { ChevronDown as IconChevronDown }
 export { ChevronUp as IconChevronUp }
 export { ChevronLeft as IconChevronLeft }
 export { ChevronRight as IconChevronRight }
+/** Folding a sidebar away and bringing it back. */
+export { ChevronsLeft as IconChevronsLeft }
+export { ChevronsRight as IconChevronsRight }
 /** A menu that opens above or below its button (the sidebar's account menu).
  *  Not a sort glyph: a sort shows its direction with `IconSortAsc` / `IconSortDesc`. */
 export { ChevronsUpDown as IconChevronsUpDown }

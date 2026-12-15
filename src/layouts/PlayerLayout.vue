@@ -1,79 +1,102 @@
 <template>
   <!-- `overflow-clip`, never `overflow-hidden`: see DefaultLayout. A hidden shell is still scrollable by a focus or a jump. -->
-  <div class="h-dvh bg-background flex flex-col overflow-clip" data-testid="app-shell" :style="chromeStyle">
-    <PlayerTopBar
-      v-if="!fullscreenMobile"
+  <div class="h-dvh bg-background flex overflow-clip" data-testid="app-shell" :style="chromeStyle">
+    <!-- The player's nav, by screen (#1437 y5): a sidebar, a touch rail, or the bottom bar below. None before a campaign. -->
+    <PlayerNavRail
+      v-if="nav === 'rail'"
+      :show-more="showMore"
+      :unread-paths="unreadPaths"
+      :campaign-name="campaignName"
+      @open-more="showMore = true"
+      @open-search="openSearch"
+    />
+    <PlayerSidebar
+      v-else-if="nav === 'sidebar'"
+      :unread-paths="unreadPaths"
       :campaign-name="campaignName"
       :character-name="characterName"
-      :any-running="anyRunning"
-      :needs-roll="needsRoll"
-      @toggle-menu="showMenu = !showMenu"
+      @open-search="openSearch"
     />
 
-    <!-- At the AI table (#1021): the account is a DM's, the seat is a player's. Not on the sitting itself, which
-         has its own bar; on every other player page it is the way back to the story and to the DM's side. -->
-    <div
-      v-if="tableUi.tablePlay && route.name !== 'table-session'"
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-2"
-      data-testid="table-play-banner"
-    >
-      <span class="text-label-lg font-semibold text-foreground">Playing {{ tablePlayName }}</span>
-      <span class="flex-1" />
-      <AppButton :to="`/play/table/${tableUi.tablePlay.sessionId ?? 'new'}`" variant="outline" size="md" label="Back to the story" />
-      <AppButton variant="ghost" size="md" label="The Dungeon Master's side" @click="exitTablePlay" />
-    </div>
-
-    <PlayerEncounterToast v-model:show="encounterLiveToast" :needs-roll="needsRoll" />
-
-    <!-- Content + sidebars — reserve space above the fixed bottom nav,
-         extending into the home-indicator safe area so the nav and gesture bar
-         don't both land on top of the last row of content on notched phones. -->
-    <div
-      class="flex-1 min-h-0 flex overflow-hidden"
-      :class="fullscreenMobile ? '' : 'pb-[calc(4rem+env(safe-area-inset-bottom))]'"
-    >
-      <!-- Encounter sidebar (md+, left) -->
-      <Transition name="encounter-panel">
-        <aside
-          v-if="playerUi.encounterPanelOpen && !isMobile"
-          class="flex flex-col shrink-0 bg-card h-full min-h-0"
-          :style="{ width: encounterPanelWidth + 'px', containerType: 'inline-size' }"
-        >
-          <PlayerEncounterPanel @close="playerUi.encounterPanelOpen = false" />
-        </aside>
-      </Transition>
-
-      <!-- Drag handle — visible whenever the encounter panel is open -->
-      <div
-        v-if="playerUi.encounterPanelOpen && !isMobile"
-        class="encounter-resize-handle"
-        title="Drag to resize"
-        @mousedown.prevent="startEncounterResize($event)"
-        @touchstart.prevent="startEncounterResizeTouch($event)"
+    <div class="flex min-w-0 flex-1 flex-col">
+      <PlayerTopBar
+        v-if="!fullscreenMobile"
+        :campaign-name="campaignName"
+        :character-name="characterName"
+        :any-running="anyRunning"
+        :needs-roll="needsRoll"
+        :nav="nav"
+        @toggle-menu="showMenu = !showMenu"
+        @open-search="openSearch"
       />
 
-      <main ref="mainEl" class="flex-1 overflow-y-auto">
-        <!-- Same as App.vue: the outgoing page stays mounted, only hidden,
-             while a slow route chunk downloads, so a cancelled navigation
-             finds its scroll and form state intact. Outside the padded
-             wrapper because RouteSkeleton brings its own page padding. -->
-        <AnnouncementBanner audience="player" />
-        <RouteSkeleton v-if="navigationPending" />
-        <div
-          v-show="!navigationPending"
-          :class="fullscreenMobile || route.meta.fillsMain ? 'h-full' : 'px-4 py-6'"
-        >
-          <!-- Renders nothing unless the DM is actually sharing audio, so a
-               table that plays in one room never sees it. -->
-          <PlayerAudioStream class="mb-4" />
-          <RouterView />
-        </div>
-      </main>
-      <SideDock contained />
-      <CampaignChat :hide-tab="true" />
-    </div>
+      <!-- At the AI table (#1021): the account is a DM's, the seat is a player's. Not on the sitting itself, which
+           has its own bar; on every other player page it is the way back to the story and to the DM's side. -->
+      <div
+        v-if="tableUi.tablePlay && route.name !== 'table-session'"
+        class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-2"
+        data-testid="table-play-banner"
+      >
+        <span class="text-label-lg font-semibold text-foreground">Playing {{ tablePlayName }}</span>
+        <span class="flex-1" />
+        <AppButton :to="`/play/table/${tableUi.tablePlay.sessionId ?? 'new'}`" variant="outline" size="md" label="Back to the story" />
+        <AppButton variant="ghost" size="md" label="The Dungeon Master's side" @click="exitTablePlay" />
+      </div>
 
-    <PlayerBottomNav v-if="!fullscreenMobile" :show-more="showMore" :unread-paths="unreadPaths" @open-more="showMore = true" />
+      <PlayerEncounterToast v-model:show="encounterLiveToast" :needs-roll="needsRoll" />
+
+      <!-- Content + sidebars — reserve space above the fixed bottom nav,
+           extending into the home-indicator safe area so the nav and gesture bar
+           don't both land on top of the last row of content on notched phones. -->
+      <div
+        class="flex-1 min-h-0 flex overflow-hidden"
+        :class="barShown ? 'pb-[calc(4rem+env(safe-area-inset-bottom))]' : ''"
+        :data-bar-space="barShown || undefined"
+      >
+        <!-- Encounter sidebar (md+, left) -->
+        <Transition name="encounter-panel">
+          <aside
+            v-if="playerUi.encounterPanelOpen && !isMobile"
+            class="flex flex-col shrink-0 bg-card h-full min-h-0"
+            :style="{ width: encounterPanelWidth + 'px', containerType: 'inline-size' }"
+          >
+            <PlayerEncounterPanel @close="playerUi.encounterPanelOpen = false" />
+          </aside>
+        </Transition>
+
+        <!-- Drag handle — visible whenever the encounter panel is open -->
+        <div
+          v-if="playerUi.encounterPanelOpen && !isMobile"
+          class="encounter-resize-handle"
+          title="Drag to resize"
+          @mousedown.prevent="startEncounterResize($event)"
+          @touchstart.prevent="startEncounterResizeTouch($event)"
+        />
+
+        <main ref="mainEl" class="flex-1 overflow-y-auto">
+          <!-- Same as App.vue: the outgoing page stays mounted, only hidden,
+               while a slow route chunk downloads, so a cancelled navigation
+               finds its scroll and form state intact. Outside the padded
+               wrapper because RouteSkeleton brings its own page padding. -->
+          <AnnouncementBanner audience="player" />
+          <RouteSkeleton v-if="navigationPending" />
+          <div
+            v-show="!navigationPending"
+            :class="fullscreenMobile || route.meta.fillsMain ? 'h-full' : 'px-4 py-6'"
+          >
+            <!-- Renders nothing unless the DM is actually sharing audio, so a
+                 table that plays in one room never sees it. -->
+            <PlayerAudioStream class="mb-4" />
+            <RouterView />
+          </div>
+        </main>
+        <SideDock contained :lookup-docked="nav === 'sidebar'" />
+        <PlayerLookupPanel v-if="lookupWanted" :docked="nav === 'sidebar'" />
+        <CampaignChat :hide-tab="true" />
+      </div>
+
+      <PlayerBottomNav v-if="barShown" :show-more="showMore" :unread-paths="unreadPaths" @open-more="showMore = true" />
+    </div>
   </div>
 
   <BugReportModal v-if="bugReportMounted" v-model="bugReportOpen" />
@@ -97,12 +120,13 @@
 
   <!-- What happens to a player while they look (#1299): what the DM presents, a level gained, a reveal's quiet card.
        Silent while a DM plays a character. A level waits for a running fight to end. -->
-  <MomentsHost :level-held="anyRunning" />
+  <MomentsHost :level-held="anyRunning" :bar-shown="barShown" />
 
   <!-- The death notice (#982): once per person, never over a live encounter. -->
   <MemorialTolling :suppressed="anyRunning" />
 
-  <PlayerAccountMenu v-model:open="showMenu" @report-bug="bugReportOpen = true" />
+  <!-- Without a nav there is no More sheet or sidebar to offer a new build, so the menu does. -->
+  <PlayerAccountMenu v-model:open="showMenu" :offer-reload="nav === null" @report-bug="bugReportOpen = true" />
 
   <PlayerCampaignsSheet v-if="campaignSheetMounted" v-model:open="appUi.playerCampaignsOpen" />
 
@@ -156,6 +180,13 @@ import SideDock from "@/components/layout/SideDock.vue";
 import CampaignChat from "@/components/chat/CampaignChat.vue";
 import PlayerBottomNav from "@/components/layout/PlayerBottomNav.vue";
 import PlayerNavGrid from "@/components/layout/PlayerNavGrid.vue";
+import PlayerNavRail from "@/components/layout/PlayerNavRail.vue";
+import PlayerSidebar from "@/components/layout/PlayerSidebar.vue";
+import { useSidebarFold } from "@/composables/layout/useSidebarFold";
+import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
+import { useHotkeys } from "@/composables/useHotkeys";
+import { usePlayerNavMode } from "@/composables/player/usePlayerNavMode";
+import { useLookupUiStore } from "@/stores/ui/lookup";
 import { usePlayerUnread } from "@/composables/player/usePlayerUnread";
 import { useLazyMount } from "@/composables/useLazyMount";
 import LikenessNoticeGate from "@/components/campaign/LikenessNoticeGate.vue";
@@ -191,6 +222,11 @@ const PlayerCampaignsSheet = defineAsyncComponent(
 // family block stay off the cold /play load until a fight is shown.
 const PlayerEncounterPanel = defineAsyncComponent(
   () => import("@/components/player/PlayerEncounterPanel.vue"),
+);
+
+// A player's Search loads when first asked for: its reads are no part of opening the portal.
+const PlayerLookupPanel = defineAsyncComponent(
+  () => import("@/components/lookup/PlayerLookupPanel.vue"),
 );
 
 const bugReportOpen = ref(false);
@@ -295,6 +331,38 @@ const characterName = computed(() => {
 });
 
 const showMore = ref(false);
+
+const screenNav = usePlayerNavMode();
+// The test `usePlayerNavPrefs` makes: with no campaign there is nothing to switch between, so no nav at all.
+const nav = computed(() => (auth.isPlayer || tableUi.playingAs ? screenNav.value : null));
+const barShown = computed(() => nav.value === "bar" && !fullscreenMobile.value);
+// The sidebar has no More button, so a sheet opened before the screen changed would have nothing to belong to.
+watch(nav, (now) => {
+  if (now !== "bar" && now !== "rail") showMore.value = false;
+});
+
+const lookup = useLookupUiStore();
+const dockOpen = useSideDockOpen();
+function openSearch() {
+  showMore.value = false;
+  lookup.openPanel();
+}
+// Kept once mounted, so what was typed survives a close. With a sidebar the search box sits above every dock tab.
+const lookupWanted = ref(false);
+watch(
+  () => lookup.open || (nav.value === "sidebar" && dockOpen.value),
+  (wanted) => {
+    if (wanted) lookupWanted.value = true;
+  },
+  { immediate: true },
+);
+useHotkeys([{ combo: "mod+k", description: "Search", allowInTextEntry: true, handler: openSearch }], { layer: "global" });
+const { toggle: toggleSidebar } = useSidebarFold();
+useHotkeys([{ combo: "mod+\\", description: "Collapse navigation", handler: toggleSidebar }], {
+  layer: "global",
+  enabled: () => nav.value === "sidebar",
+});
+
 const showMenu = ref(false);
 const campaignSheetMounted = useLazyMount(toRef(appUi, "playerCampaignsOpen"));
 const locationDialogOpen = computed(() => playerUi.playerLocationDialogId !== null);

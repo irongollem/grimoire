@@ -1,5 +1,5 @@
 <template>
-  <SettingsSection title="Navigation" description="Drag to reorder. The first 4 (or 7 on tablet) appear in the quick bar.">
+  <SettingsSection title="Navigation" description="Drag to reorder. One order for every screen: a phone's bar takes the first 4, a wider bar or a tablet's side rail the first 7, and a computer's sidebar keeps it within each group.">
     <ReorderList :items="sortedNav" :badge-count="MOBILE_NAV_SLOTS" badge-label="bar" @reorder="setNavOrder" />
     <!-- Only with an order of their own saved: without one the list already is the default. -->
     <AppButton
