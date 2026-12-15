@@ -300,6 +300,7 @@ export const LOCATION_SUMMARY_COLUMNS = [
   "player_summary",
   "tags",
   "source_map_id",
+  "name_culture_id",
 ] as const satisfies ReadonlyArray<keyof Location>;
 
 export type LocationSummaryColumn = (typeof LOCATION_SUMMARY_COLUMNS)[number];

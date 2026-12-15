@@ -204,6 +204,14 @@
           </AppSelect>
         </div>
 
+        <!-- Names: the culture NPCs and names made for this place start from; blank inherits (#1449). -->
+        <LocationNamesField
+          v-model="nameCultureId"
+          :parent-id="selectedParentId"
+          :places="allLocations ?? []"
+          :name="name"
+        />
+
         <!-- Scope -->
         <CampaignScopeField v-model="campaignId" />
 
@@ -299,6 +307,7 @@ import ThemeInput from "@/components/common/controls/ThemeInput.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import LocationHierarchyPanel from "@/components/locations/atlas/LocationHierarchyPanel.vue";
 import SiteLevelAssignment from "@/components/locations/site/SiteLevelAssignment.vue";
+import LocationNamesField from "@/components/locations/place/LocationNamesField.vue";
 import LocationResidents from "@/components/locations/place/LocationResidents.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -405,6 +414,7 @@ interface PlaceDraft {
   audioTheme: string | null;
   climate: Climate | null;
   terrain: Terrain | null;
+  nameCultureId: string | null;
   selectedParentId: string | null;
   imageUrl: string | null;
   npcOwnerId: string;
@@ -439,6 +449,7 @@ function placeToDraft(loc: Location | null): PlaceDraft {
     audioTheme: loc?.audio_theme ?? null,
     climate: loc?.climate ?? null,
     terrain: loc?.terrain ?? null,
+    nameCultureId: loc?.name_culture_id ?? null,
     selectedParentId: loc?.parent_id ?? props.parentId ?? null,
     imageUrl: loc?.image_url ?? null,
     npcOwnerId: loc?.npc_owner_id ?? "",
@@ -466,6 +477,7 @@ const CONFLICT_LABELS: Record<keyof PlaceDraft, string> = {
   audioTheme: "Ambient",
   climate: "Climate",
   terrain: "Terrain",
+  nameCultureId: "Names",
   selectedParentId: "Parent",
   imageUrl: "Image",
   npcOwnerId: "Proprietor",
@@ -484,6 +496,7 @@ const {
   audioTheme,
   climate,
   terrain,
+  nameCultureId,
   selectedParentId,
   imageUrl,
   npcOwnerId,
@@ -630,6 +643,7 @@ function recordFields(d: PlaceDraft) {
       d.audioTheme === null || d.audioTheme.trim() === "" ? null : d.audioTheme.trim(),
     climate: d.climate,
     terrain: d.terrain,
+    name_culture_id: d.nameCultureId,
     parent_id: d.selectedParentId,
     image_url: d.imageUrl,
     player_summary: d.playerSummary || null,

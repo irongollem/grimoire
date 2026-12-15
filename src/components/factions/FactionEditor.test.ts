@@ -74,6 +74,17 @@ vi.mock("@/composables/locations/useLocations", () => ({
   useLocationTree: () => ({ locationOptions: { value: [{ id: "loc-1", name: "Thornkeep", depth: 0 }] } }),
 }));
 
+vi.mock("@/composables/names/useNameCultures", async () => {
+  const { ref } = await import("vue");
+  return {
+    useNameCultures: () => ({
+      groups: ref([{ label: "Grimoire Names", cultures: [{ id: "grimoire_names_coastal", name: "Coastal" }] }]),
+      cultureById: (id: string) => (id === "grimoire_names_coastal" ? { id, name: "Coastal" } : null),
+      loaded: ref(true),
+    }),
+  };
+});
+
 const toastSuccess = vi.fn();
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({
@@ -232,6 +243,40 @@ describe("FactionEditor — seat", () => {
     expect(updateFaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ update: expect.objectContaining({ seat_location_id: null }) }),
     );
+  });
+});
+
+describe("FactionEditor — names (#1449)", () => {
+  const picker = (w: ReturnType<typeof mountEditor>) => w.get("#faction-names");
+
+  // Bug caught: the pick never reaching the column, or Automatic written as "" so the faction keeps pinning nothing-but-blank.
+  it("saves the picked culture, and Automatic as null", async () => {
+    updateFaction.mockReset().mockResolvedValue(undefined);
+    const w = mountEditor(faction({ name_culture_id: null }));
+    expect((picker(w).element as HTMLSelectElement).value).toBe("");
+    await picker(w).setValue("grimoire_names_coastal");
+    await findButton(w, "Save")!.trigger("click");
+    expect(updateFaction).toHaveBeenLastCalledWith(expect.objectContaining({ update: expect.objectContaining({ name_culture_id: "grimoire_names_coastal" }) }));
+    await picker(w).setValue("");
+    await findButton(w, "Save")!.trigger("click");
+    expect(updateFaction).toHaveBeenLastCalledWith(expect.objectContaining({ update: expect.objectContaining({ name_culture_id: null }) }));
+  });
+
+  // Bug caught: the saved pin not loaded into the form, so an unrelated Save blanks it.
+  it("opens on the pin the faction has, and a save keeps it", async () => {
+    updateFaction.mockReset().mockResolvedValue(undefined);
+    const w = mountEditor(faction({ name_culture_id: "grimoire_names_coastal" }));
+    expect((picker(w).element as HTMLSelectElement).value).toBe("grimoire_names_coastal");
+    await findButton(w, "Save")!.trigger("click");
+    expect(updateFaction).toHaveBeenLastCalledWith(expect.objectContaining({ update: expect.objectContaining({ name_culture_id: "grimoire_names_coastal" }) }));
+  });
+
+  // Bug caught: a pin to a culture that is gone hidden, so it cannot be seen or reset; a faction has no parent to inherit, so the empty choice is "Automatic".
+  it("shows a missing culture, and calls the empty choice Automatic", () => {
+    const w = mountEditor(faction({ name_culture_id: "gone" }));
+    const options = picker(w).findAll("option").map((o) => o.text());
+    expect(options[0]).toBe("Automatic");
+    expect(options).toContain("(missing culture)");
   });
 });
 

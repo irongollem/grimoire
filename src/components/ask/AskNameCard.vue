@@ -125,11 +125,10 @@ import { useIsMobile } from "@/composables/useBreakpoint";
 import { useToast } from "@/composables/useToast";
 import { IconCheck, IconCopy } from "@/lib/icons";
 import { BIOMES, ERAS, type Biome } from "@/lib/names/biome";
-import { humanCulture } from "@/lib/names/defaults";
+import { automaticCulture } from "@/lib/names/automatic";
 import { buildInvented } from "@/lib/names/invented";
 import { learnFrom, trainingFromCulture } from "@/lib/names/learned";
 import { buildNames, swapPart } from "@/lib/names/meaningful";
-import { resolveCulture } from "@/lib/names/resolve";
 import type { BuiltName, NameCulture, NameKind } from "@/lib/names/types";
 import { useAuthStore } from "@/stores/auth";
 import { useAskUiStore, type NameEngine } from "@/stores/ui/ask";
@@ -196,21 +195,23 @@ const cultureOption = computed<string>({
 
 // ── the culture ──────────────────────────────────────────────────────────────
 
-const resolved = computed(() => resolveCulture({ pins: context.pins.value, speciesCultureId: speciesRow.value.cultureId, biome: biome.value, era: ui.nameEra }));
-const gridCultureId = computed(() => humanCulture(biome.value ?? "grassland", ui.nameEra));
-/** The culture the picks lead to; a pin to a culture that is not switched on falls back to the grid, then to any culture there is. */
-const automatic = computed<{ culture: NameCulture | null; from: "pin" | "species" | "biome" }>(() => {
-  const direct = cultures.cultureById(resolved.value.cultureId);
-  if (direct) return { culture: direct, from: resolved.value.from };
-  return { culture: cultures.cultureById(gridCultureId.value) ?? cultures.cultures.value[0] ?? null, from: "biome" };
-});
+const automatic = computed(() =>
+  automaticCulture({
+    pins: context.pins.value,
+    speciesCultureId: speciesRow.value.cultureId,
+    biome: biome.value,
+    era: ui.nameEra,
+    cultureById: cultures.cultureById,
+    all: cultures.cultures.value,
+  }),
+);
 const manual = computed(() => (cultureChoice.value === AUTO || cultureChoice.value === WHOLE ? null : cultures.cultureById(cultureChoice.value)));
 const culture = computed<NameCulture | null>(() => manual.value ?? automatic.value.culture);
 
 const biomeEra = computed(() => `${capitalise(biome.value ?? "grassland")} · ${capitalise(ui.nameEra)}`);
 /** Where the culture came from, for the line's parenthesis and the foot's caption. */
 const automaticOrigin = computed(() => {
-  if (automatic.value.from === "pin") return resolved.value.pinLabel ?? "";
+  if (automatic.value.from === "pin") return automatic.value.pinLabel ?? "";
   if (automatic.value.from === "species") return speciesRow.value.label;
   return biomeEra.value;
 });

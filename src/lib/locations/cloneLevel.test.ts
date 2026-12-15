@@ -121,6 +121,18 @@ describe("planCloneLevel", () => {
     expect(plan.siteInsert.map_published_rev).toBeUndefined();
   });
 
+  // Bug caught: a cloned floor or room dropping its Names pin (#1449), so its people are named from the automatic pick instead of the culture the DM chose.
+  it("keeps the name culture a floor and its rooms pin, and null when they pin none", () => {
+    const pinned = planCloneLevel({
+      site: loc({ ...site, name_culture_id: "grimoire_names_coastal" }),
+      rooms: [loc({ ...room1, name_culture_id: "grimoire_names_highcairn" }), room2],
+      regions: [],
+      doors: [],
+    });
+    expect(pinned.siteInsert.name_culture_id).toBe("grimoire_names_coastal");
+    expect(pinned.rooms.map((r) => r.insert.name_culture_id)).toEqual(["grimoire_names_highcairn", null]);
+  });
+
   it("a clone of a floor is a floor: is_level carries over to the new sibling", () => {
     const level = loc({ ...site, is_level: true });
     const plan = planCloneLevel({ site: level, rooms: [room1, room2], regions: [], doors: [] });

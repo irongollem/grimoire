@@ -135,6 +135,8 @@ export function planCloneLevel(source: CloneLevelSource): CloneLevelPlan {
     // A clone of a floor is a floor: the flag is a fact about the
     // relationship to the parent, which the clone keeps (same parent_id).
     is_level: site.is_level,
+    // The name culture the floor pins (#1449) is a fact about the place's people, not play: the copy keeps it.
+    name_culture_id: site.name_culture_id ?? null,
   };
 
   const roomPlans: RoomPlan[] = rooms.map((room) => ({
@@ -153,6 +155,8 @@ export function planCloneLevel(source: CloneLevelSource): CloneLevelPlan {
       map_layer_stand_live_url: null,
       map_layer_calibration: null,
       plan_size: null,
+      // A room keeps its pin (#1449): the copy is the same room, and its people are named the same way.
+      name_culture_id: room.name_culture_id ?? null,
     },
   }));
 

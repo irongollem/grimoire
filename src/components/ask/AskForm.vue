@@ -13,7 +13,11 @@
         :noun="`this ${generator.noun}`"
         @update:model-value="set(row.key, $event)"
         @update:ties="setTies"
-      />
+      >
+        <template v-if="NAME_DIE[generator.id] === row.key" #beside>
+          <AskNameDie :inputs="inputs" @roll="set(row.key, $event)" />
+        </template>
+      </AskFormField>
       <div v-else class="flex flex-col gap-2" :data-testid="`ask-group-${row.name}`">
         <AppButton
           variant="subtle"
@@ -67,6 +71,10 @@ import type { GeneratorLink } from "@/lib/worldLinks/generatorLinks";
 import { IconChevronDown, IconChevronUp } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AskFormField from "@/components/ask/AskFormField.vue";
+import AskNameDie from "@/components/ask/AskNameDie.vue";
+
+/** The generators whose name field carries a die (#1449): the NPC card rolls a name from its Species and place. */
+const NAME_DIE: Readonly<Record<string, string>> = { npc: "name" };
 
 /** An enum this short is chips; a longer one is a searchable pick. */
 const CHIP_LIMIT = 6;

@@ -6,17 +6,13 @@
  */
 import { computed } from "vue";
 import { useRoute } from "vue-router";
-import { useQuery } from "@tanstack/vue-query";
 import { askContextFor } from "@/composables/ask/askContext";
-import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campaignLibraryScope";
 import { useAllFactions, useFactionNpcs } from "@/composables/factions/useFactions";
-import { LOCATIONS_QUERY_KEY } from "@/composables/locations/useLocations";
+import { useAllLocations } from "@/composables/locations/useLocations";
 import { useNpcs } from "@/composables/npcs/useNpcs";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
-import { getCurrentUser, supabase } from "@/lib/supabase";
 import { biomeOfPlace, type Biome } from "@/lib/names/biome";
 import { pinsFromPlaceChain, type CulturePin } from "@/lib/names/resolve";
-import { useCampaignStore } from "@/stores/campaign";
 
 /** The free species a DM may pick even when no row says so: people of no named species are named by the biome and era. */
 export const HUMAN = "human";
@@ -31,7 +27,6 @@ export interface NamePlace {
   climate: string | null;
   name_culture_id: string | null;
 }
-const PLACE_COLUMNS = "id, name, parent_id, location_type, terrain, climate, name_culture_id";
 
 export interface NameSpecies {
   /** `HUMAN`, or a species row's id. */
@@ -67,30 +62,15 @@ export function subtreeOf(rootId: string, places: readonly NamePlace[]): NamePla
 
 export function useNameContext() {
   const route = useRoute();
-  const campaign = useCampaignStore();
   const record = computed(() => askContextFor({ path: route.path, query: route.query }).record ?? null);
 
-  const placesQuery = useQuery({
-    queryKey: computed(() => [LOCATIONS_QUERY_KEY, campaign.activeCampaignId, "name-context", campaign.activeCampaign?.user_id ?? null] as const),
-    queryFn: async ({ queryKey: [, cid, , ownerId] }): Promise<NamePlace[]> => {
-      const user = getCurrentUser();
-      if (!user) throw new Error("Places read without a signed-in user");
-      const { data, error } = await supabase
-        .from("locations")
-        .select(PLACE_COLUMNS)
-        .or(campaignScopeFilter(cid, user.id, ownerId))
-        .overrideTypes<NamePlace[], { merge: false }>();
-      if (error) throw error;
-      return data;
-    },
-    enabled: () => ownerKnownFor(campaign.activeCampaign, campaign.activeCampaignId),
-    staleTime: 30_000,
-  });
+  // The Atlas's own list: it carries the pin (`name_culture_id`), the biome fields and the tree, so no read of its own.
+  const placesQuery = useAllLocations();
   const npcsQuery = useNpcs();
   const factionsQuery = useAllFactions();
   const species = useCampaignSpecies();
 
-  const places = computed(() => placesQuery.data.value ?? []);
+  const places = computed<NamePlace[]>(() => (placesQuery.data.value ?? []).map((p) => ({ ...p, name_culture_id: p.name_culture_id ?? null })));
   const placesById = computed(() => new Map(places.value.map((p) => [p.id, p])));
   const npcs = computed(() => npcsQuery.data.value ?? []);
   const factions = computed(() => factionsQuery.data.value ?? []);
@@ -153,6 +133,7 @@ export function useNameContext() {
 
   return {
     place,
+    placesById,
     faction,
     pins,
     biome,

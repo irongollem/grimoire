@@ -9,6 +9,7 @@ import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import AskQuoteCard from "./AskQuoteCard.vue";
 
 const push = vi.fn();
+vi.mock("@/composables/names/useNameDie", () => ({ useNameDie: () => ({ off: { value: null }, roll: () => null }) }));
 vi.mock("@/ai/ask/askSceneMentions", () => ({ useAskSceneMentions: () => ({ mentionItems: { value: [] } }) }));
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
