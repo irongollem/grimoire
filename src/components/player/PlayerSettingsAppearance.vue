@@ -62,7 +62,7 @@
 
   <!-- Reload app -->
   <SettingsSection title="App" description="If something looks stuck or out of date, a full reload fixes it.">
-    <AppButton variant="outline" size="sm" label="Reload app" :icon="IconReset" @click="reloadApp" />
+    <AppButton variant="outline" size="md" label="Reload app" :icon="IconReset" @click="reloadApp" />
   </SettingsSection>
 </template>
 

@@ -131,8 +131,14 @@ export const buttonVariants = cva(
         "inline-caption": "gap-1 text-caption",
         xs: "gap-1 rounded px-2 py-0.5 text-label",
         sm: "gap-1.5 rounded-md px-3 py-1.5 text-label-lg",
-        /** min-h-11 is a ≥44px tap target on touch; ≥md reverts to py-2 so desktop is unchanged. */
-        md: "gap-1.5 rounded-md px-3 py-2 min-h-11 md:min-h-0 text-label-lg",
+        /** min-h-11 is a ≥44px tap target; a mouse at ≥md reverts to py-2, a finger keeps it at any width. */
+        md: "gap-1.5 rounded-md px-3 py-2 min-h-11 md:pointer-fine:min-h-0 text-label-lg",
+        /**
+         * Boxless like `inline`, but 44px tall under a finger: a link standing on
+         * its own line ("Privacy Policy", "Manage account") on a page a player
+         * reads on a tablet.
+         */
+        "inline-touch": "gap-1 text-label-lg pointer-coarse:min-h-11",
         lg: "gap-1.5 rounded-md px-4 py-2 font-cinzel text-sm tracking-wider",
         /**
          * The one size that is NOT Cinzel. Every other size names a #552 label role,
@@ -669,7 +675,7 @@ export const BUTTON_VARIANTS = [
 ] as const satisfies readonly ButtonVariant[];
 
 export const BUTTON_SIZES = [
-  "inline-xs", "inline", "inline-body", "inline-caption", "xs", "sm", "md", "lg", "body", "caption", "toolbar", "strip", "well", "tile", "tile-icon", "icon-2xs", "icon-xs", "icon-sm", "picture",
+  "inline-xs", "inline", "inline-body", "inline-caption", "inline-touch", "xs", "sm", "md", "lg", "body", "caption", "toolbar", "strip", "well", "tile", "tile-icon", "icon-2xs", "icon-xs", "icon-sm", "picture",
 ] as const satisfies readonly ButtonSize[];
 
 // `[X] extends [never]` rather than `X extends never`: a naked conditional

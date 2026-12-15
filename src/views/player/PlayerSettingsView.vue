@@ -15,23 +15,25 @@
 
     <!-- Legal -->
     <div class="flex items-center gap-5 pt-2 pb-6">
-      <a
+      <AppButton
+        variant="ghost"
+        size="inline-touch"
         :href="legalUrl('privacy')"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-label text-muted-foreground hover:text-foreground transition-colors"
-      >
-        Privacy Policy
-      </a>
+        class="text-label"
+        label="Privacy Policy"
+      />
       <span class="text-border text-xs">·</span>
-      <a
+      <AppButton
+        variant="ghost"
+        size="inline-touch"
         :href="legalUrl('terms')"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-label text-muted-foreground hover:text-foreground transition-colors"
-      >
-        Terms of Service
-      </a>
+        class="text-label"
+        label="Terms of Service"
+      />
     </div>
   </div>
 </template>
@@ -40,6 +42,7 @@
 import { computed } from "vue";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useAuthStore } from "@/stores/auth";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import { legalUrl } from "@/lib/marketing";
 import AccountSummarySection from "@/components/account/AccountSummarySection.vue";
 import PicturesSetting from "@/components/account/PicturesSetting.vue";

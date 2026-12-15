@@ -19,7 +19,7 @@
           data-testid="reorder-handle"
           :data-handle="item.id"
           :aria-label="`Reorder ${item.label}: up and down arrow keys move it`"
-          class="cursor-grab active:cursor-grabbing text-muted-foreground touch-none"
+          class="cursor-grab active:cursor-grabbing text-muted-foreground touch-none pointer-coarse:-my-2 pointer-coarse:-ml-3 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
           @pointerdown.prevent="onHandlePointerDown(i, $event)"
           @keydown.up.prevent="step(i, -1)"
           @keydown.down.prevent="step(i, 1)"

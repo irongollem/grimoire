@@ -12,7 +12,7 @@
         <span class="text-caption text-muted-foreground w-16">Email</span>
         <span class="text-body text-foreground">{{ auth.userEmail ?? '—' }}</span>
       </div>
-      <AppButton variant="link" size="inline" :to="linkTo" :label="linkLabel" />
+      <AppButton variant="link" size="inline-touch" :to="linkTo" :label="linkLabel" />
     </div>
   </SettingsSection>
 </template>
