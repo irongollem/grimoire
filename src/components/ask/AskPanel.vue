@@ -130,6 +130,17 @@ useAskPendingTable({
   failed: (message) => convo.fail(message),
 });
 
+// The shelf's Names row asks for a Name card: it joins the thread, free, with nothing to type.
+watch(
+  () => ui.pendingNames,
+  (pending) => {
+    if (!pending || !ui.takePendingNames()) return;
+    shelfAsked.value = false;
+    convo.addNames();
+  },
+  { immediate: true },
+);
+
 /** On a phone a card a button opened, still to be filled in, takes the whole sheet: its form is long and its price stays in view. */
 const fullSheet = computed(() => convo.items.value.some((i) => i.kind === "proposal" && i.origin === "button" && i.state === "quote"));
 
@@ -221,6 +232,7 @@ const surfaceHandlers = {
   },
   shelf: (shown: boolean) => { shelfAsked.value = shown; },
   rolled: convo.rollAgain,
+  "names-again": convo.rerollNames,
   voice: (on: boolean) => voice.setOn(on),
   // Read a reply again: the server answers from the clip it kept, so one already read costs nothing.
   replay: (text: string) => {

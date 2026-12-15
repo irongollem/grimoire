@@ -84,6 +84,7 @@
       @credits="emit('credits', $event)"
       @upgrade="emit('upgrade')"
       @rolled="(id, table, roll) => emit('rolled', id, table, roll)"
+      @names-again="emit('names-again', $event)"
       @review="emit('review', $event)"
       @walk-way="(id, way) => emit('walk-way', id, way)"
       @walk-decide="emit('walk-decide')"
@@ -174,6 +175,7 @@ const emit = defineEmits<{
   voice: [on: boolean];
   /** Read this reply of Ooru's again. */
   replay: [text: string];
+  "names-again": [itemId: number];
   "walk-way": [itemId: number, way: "sections" | "story"];
   "interview-turn": [];
   "interview-leave": [];

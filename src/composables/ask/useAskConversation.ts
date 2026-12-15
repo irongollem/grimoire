@@ -461,6 +461,17 @@ export function useAskConversation(deps: AskConversationDeps) {
     item.rolls.unshift(roll);
   }
 
+  /** A Name card: its six names come from a seed made now, so they stay as they are until "Roll 6 more". */
+  function addNames() {
+    push({ kind: "names", seed: freshNameSeed() });
+  }
+
+  /** "Roll 6 more" on a Name card: a fresh seed, so the six names are replaced. */
+  function rerollNames(itemId: number) {
+    const item = find(itemId, "names");
+    if (item) item.seed = freshNameSeed();
+  }
+
   /** A line in the thread saying something could not be done. */
   function fail(message: string) {
     push({ kind: "error", message });
@@ -697,5 +708,10 @@ export function useAskConversation(deps: AskConversationDeps) {
   /** The conversation's id on the server once its first turn has begun (what Ooru's clips are kept under), read when asked. */
   const sessionId = (): string | null => current.sessionId ?? null;
 
-  return { items, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, quick, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
+  return { items, addNames, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, quick, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
+}
+
+/** A whole number to seed one batch of names; the only place a Name card asks for chance. */
+function freshNameSeed(): number {
+  return Math.floor(Math.random() * 0x7fffffff);
 }

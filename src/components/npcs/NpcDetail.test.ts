@@ -81,8 +81,10 @@ vi.mock("@/composables/rules/useGameSystem", () => ({
 
 const routerPush = vi.fn();
 const routerReplace = vi.fn();
+let routeQuery: Record<string, string> = {};
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push: routerPush, replace: routerReplace }),
+  useRoute: () => ({ get query() { return routeQuery; } }),
 }));
 
 vi.mock("@/stores/campaign", () => ({
@@ -211,6 +213,17 @@ describe("NpcDetail — copy to campaign (#885)", () => {
     await (wrapper.vm as unknown as NpcDetailExposed).openCopy();
 
     expect(wrapper.findComponent({ name: "CopyToCampaignDialog" }).props("open")).toBe(true);
+  });
+
+  // Bug caught: the Name card's "Use for a new NPC" opening an empty form (#1449), or ?name= overwriting a saved NPC's name.
+  it("starts a new NPC with the name asked for, and leaves a saved NPC's own", () => {
+    routeQuery = { name: "Gullwick" };
+    try {
+      expect((mountDetail(null).vm as unknown as { form: { name: string } }).form.name).toBe("Gullwick");
+      expect((mountDetail(npc({ name: "Elowen Vance" })).vm as unknown as { form: { name: string } }).form.name).toBe("Elowen Vance");
+    } finally {
+      routeQuery = {};
+    }
   });
 
   it("does not mount the dialog at all for a brand-new (unsaved) NPC", () => {

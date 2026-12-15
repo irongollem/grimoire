@@ -6,6 +6,7 @@
 import type { Component } from "vue";
 import type { GameFeature } from "@/systems/registry";
 import { generatorRows } from "@/lib/familiarShelf/generatorRows";
+import { nameRow } from "@/lib/familiarShelf/nameRow";
 
 export type ShelfGroup = "make" | "advise" | "roll";
 
@@ -26,11 +27,14 @@ export interface ShelfContext {
   offers: (feature: GameFeature) => boolean;
   /** What a page's Generate button calls. */
   openGenerator: (generatorId: string) => void;
+  /** Opens a Name card in the thread. */
+  openNames: () => void;
 }
 
 export type ShelfSource = (context: ShelfContext) => ShelfRow[];
 
-const SOURCES: readonly ShelfSource[] = [generatorRows];
+/** Order is the shelf's order within a group: Names leads Make (design frame 01), then the generators. */
+const SOURCES: readonly ShelfSource[] = [nameRow, generatorRows];
 
 export const SHELF_GROUP_LABEL: Record<ShelfGroup, string> = { make: "Make", advise: "Advise", roll: "Roll a table" };
 

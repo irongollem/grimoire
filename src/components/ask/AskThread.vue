@@ -83,6 +83,7 @@
         @pick="(key, value) => emit('pick', item.id, key, value)"
       />
       <AskTableCard v-else-if="item.kind === 'table'" :item="item" @rolled="(table, roll) => emit('rolled', item.id, table, roll)" />
+      <AskNameCard v-else-if="item.kind === 'names'" :item="item" @again="emit('names-again', item.id)" />
       <AskReportCard v-else-if="item.kind === 'report'" :report="item.report" @review="emit('review', item.report)" />
       <p v-else-if="item.kind === 'confirmed'" class="text-caption text-muted-foreground">{{ item.text }}</p>
       <AskResultCard
@@ -153,6 +154,8 @@ import type { WalkStopRef } from "@/lib/canon/canonWalk";
 
 // A rolled table brings the reads of what its entries name, so its card loads when there is one.
 const AskTableCard = defineAsyncComponent(() => import("@/components/ask/AskTableCard.vue"));
+// The Name card brings the name engine and the reads of cultures, places and people, so it loads when there is one.
+const AskNameCard = defineAsyncComponent(() => import("@/components/ask/AskNameCard.vue"));
 
 const { items, adapters, running = false, replayable = false, playingText = null, walk = undefined, aiOff = false } = defineProps<{
   items: AskItem[];
@@ -188,6 +191,7 @@ const emit = defineEmits<{
   upgrade: [];
   review: [report: AskReportDraft];
   rolled: [itemId: number, table: { name: string; dice: string | null }, roll: RollTableRollResult];
+  "names-again": [itemId: number];
   "walk-way": [itemId: number, way: "sections" | "story"];
   "walk-decide": [];
   "walk-ideas": [];

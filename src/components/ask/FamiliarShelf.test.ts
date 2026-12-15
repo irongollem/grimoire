@@ -33,18 +33,17 @@ describe("FamiliarShelf", () => {
   });
 
   // Bug caught: an AI generator offered to a campaign that may not ask a model.
-  it("offers no AI rows without words, only the tables", () => {
+  it("offers no AI rows without words, only Names and the tables", () => {
     const w = shelf(false);
-    expect(makeIds(w)).toEqual([]);
+    expect(makeIds(w)).toEqual(["names"]);
     expect(w.find('[data-testid="shelf-ai"]').exists()).toBe(false);
-    expect(w.text()).not.toContain("Make");
     expect(tableNames(w)).toHaveLength(2);
   });
 
   // Bug caught: the first set out of the design's order, unmarked, or the rest unreachable.
   it("shows a short marked set first, and the rest on request", async () => {
     const w = shelf(true);
-    expect(makeIds(w)).toEqual(["npc", "monster", "spell", "quest_hooks", "music_track"]);
+    expect(makeIds(w)).toEqual(["names", "npc", "monster", "spell", "quest_hooks", "music_track"]);
     expect(w.findAll('[data-testid="shelf-ai"]')).toHaveLength(5);
     await w.get('[data-testid="shelf-more-make"]').trigger("click");
     expect(makeIds(w)).toContain("puzzle");
@@ -60,6 +59,14 @@ describe("FamiliarShelf", () => {
     await w.findAll('[data-testid="shelf-table"]')[1].trigger("click");
     const ui = useAskUiStore();
     expect(ui.pendingTable).toBe("lib_rumours");
+    expect(ui.focusRequest).toBe(0);
+  });
+
+  // Bug caught: the Names row hidden at No AI, or opening a card that asks a model.
+  it("opens a Name card from the Names row without a text box", async () => {
+    await shelf(false).get('[data-testid="shelf-row-names"]').trigger("click");
+    const ui = useAskUiStore();
+    expect(ui.pendingNames).toBe(true);
     expect(ui.focusRequest).toBe(0);
   });
 

@@ -227,7 +227,7 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useIsMobile } from '@/composables/useBreakpoint'
 import { useOpenGenerator } from '@/composables/ask/useOpenGenerator'
 import { useAskFormFill } from '@/ai/ask/useAskFormFill'
@@ -308,6 +308,7 @@ const isMobile = useIsMobile()
 // ── Store + mutations ─────────────────────────────────────────────────────────
 
 const router = useRouter()
+const route = useRoute()
 const { locationOptions } = useLocationTree()
 const { data: allMonsters } = useMonsterIndex()
 // A pick needs the full stat block, which the picker's slim index lacks: the
@@ -529,9 +530,11 @@ function toStatBlockDraft(sb: StatBlock | null | undefined): StatBlock {
   }
 }
 
+/** A new NPC opened with `?name=` (the Familiar's Name card, #1449) starts with that name; a saved NPC keeps its own. */
 function toNpcDraft(npc: Npc | null): NpcDraft {
+  const asked = route.query.name
   return {
-    name: npc?.name ?? '',
+    name: npc?.name ?? (typeof asked === 'string' ? asked : ''),
     race: npc?.race ?? null,
     alignment: npc?.alignment ?? null,
     size: npc?.size ?? 'medium',

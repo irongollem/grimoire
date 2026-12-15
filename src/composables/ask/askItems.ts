@@ -125,6 +125,11 @@ export type AskItem =
    * The name and die are kept so the card still reads when the table has been deleted.
    */
   | { kind: "table"; id: number; tableId: string; tableName: string; dice: string | null; rolls: RollTableRollResult[] }
+  /**
+   * A Name card in the thread (#1449): free, no model. The `seed` makes its six names, so a re-render never rerolls them;
+   * "Roll 6 more" replaces it. What else the card needs (species, biome, era, kind, engine) is the DM's to pick on the card.
+   */
+  | { kind: "names"; id: number; seed: number }
   | { kind: "upsell"; id: number }
   | { kind: "error"; id: number; message: string };
 

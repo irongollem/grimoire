@@ -2,9 +2,17 @@
 // panel is mounted and then stays mounted, which is what keeps a running turn alive while it is hidden), a result
 // the DM has not seen, and a question waiting for the panel to send it (from the search box).
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useStorage } from "@vueuse/core";
 import type { AskRecordRef } from "@edge-shared/agent/askContract";
 import type { AskBind } from "@/lib/ask/askBind";
+import { DEFAULT_ERA, ERAS, type Era } from "@/lib/names/biome";
+import type { NameKind } from "@/lib/names/types";
+import { safeLocalStorage } from "@/lib/safeLocalStorage";
+
+/** How a Name card builds its names: from a culture's meaningful parts, or invented by a chain that only sounds right. */
+export type NameEngine = "meaningful" | "invented";
+const NAME_KINDS: readonly NameKind[] = ["given", "family", "both"];
 
 /** A generator its button asked the Familiar to open: its card waits here until the conversation takes it. */
 export interface PendingGenerator {
@@ -31,6 +39,28 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   const pendingGenerator = ref<PendingGenerator | null>(null);
   /** A roll table to roll in the thread (the shelf, a table's page, the list; #1449): the panel takes it once. */
   const pendingTable = ref<string | null>(null);
+  /** The Name card was asked for (the shelf's Names row; #1449): the panel takes it once and opens the card in its thread. */
+  const pendingNames = ref(false);
+  /**
+   * What the Name card remembers across cards and sessions (#1449). The era is the table's own setting of time, picked
+   * here and never stored on the campaign; the kind and the engine are the DM's last choice. A stored value that is no
+   * longer one of the choices reads as the default.
+   */
+  const storedEra = useStorage<string>("ask.nameEra", DEFAULT_ERA, safeLocalStorage());
+  const nameEra = computed<Era>({
+    get: () => ERAS.find((e) => e === storedEra.value) ?? DEFAULT_ERA,
+    set: (era) => { storedEra.value = era; },
+  });
+  const storedKind = useStorage<string>("ask.nameKind", "both", safeLocalStorage());
+  const nameKind = computed<NameKind>({
+    get: () => NAME_KINDS.find((k) => k === storedKind.value) ?? "both",
+    set: (kind) => { storedKind.value = kind; },
+  });
+  const storedEngine = useStorage<string>("ask.nameEngine", "meaningful", safeLocalStorage());
+  const nameEngine = computed<NameEngine>({
+    get: () => (storedEngine.value === "invented" ? "invented" : "meaningful"),
+    set: (engine) => { storedEngine.value = engine; },
+  });
   /** "Design it with me" asked for from a page (#1282): the panel takes it once and starts the walk in its thread. */
   const pendingWalk = ref(false);
   /** Rises each time the input should take focus (the hotkey, the button). */
@@ -67,6 +97,21 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     const id = pendingTable.value;
     pendingTable.value = null;
     return id;
+  }
+
+  /** Opens the Familiar on a Name card. Free; like a table roll it asks for no text box. */
+  function openNames() {
+    open.value = true;
+    everOpened.value = true;
+    hasUnread.value = false;
+    pendingNames.value = true;
+  }
+
+  /** Takes the waiting request once: a second call, or a remount, gets false, so the card is never opened twice. */
+  function takePendingNames(): boolean {
+    const pending = pendingNames.value;
+    pendingNames.value = false;
+    return pending;
   }
 
   /** Opens the Familiar on the walk through the canon: the first question is asked, nothing is charged. */
@@ -116,5 +161,5 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
-  return { pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
+  return { pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
 });

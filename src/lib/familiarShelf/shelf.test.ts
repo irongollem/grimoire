@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ASK_GENERATORS, askGenerator } from "@edge-shared/agent/askContract";
 import { shelfRows } from "./shelf";
 
-const rows = (stats: boolean) => shelfRows({ canAskInWords: true, offers: () => stats, openGenerator: vi.fn() }).map((r) => r.id);
+const rows = (stats: boolean) => shelfRows({ canAskInWords: true, offers: () => stats, openGenerator: vi.fn(), openNames: vi.fn() }).filter((r) => r.ai).map((r) => r.id);
 
 describe("shelfRows", () => {
   // Bug caught: a generator that fills an existing record, needs a target or works in its own screen offered from

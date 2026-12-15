@@ -1,4 +1,6 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { useAskUiStore } from "./ask";
 
@@ -51,5 +53,38 @@ describe("useAskUiStore", () => {
     expect(ask.pendingQuery).toBeNull();
     expect(ask.takePendingGenerator()).toEqual({ generatorId: "npc", inputs: { relation: "sibling" } });
     expect(ask.takePendingGenerator()).toBeNull();
+  });
+});
+
+describe("the Name card's remembered picks (#1449)", () => {
+  beforeEach(() => localStorage.clear());
+
+  // Bug caught: the era kept only in the store's memory, so every new session started on the default again.
+  it("remembers the era across sessions, never on the campaign", async () => {
+    setActivePinia(createPinia());
+    useAskUiStore().nameEra = "ancient";
+    await nextTick();
+    setActivePinia(createPinia());
+    expect(useAskUiStore().nameEra).toBe("ancient");
+  });
+
+  // Bug caught: a stale stored value (an era that no longer exists) reaching the engine's grid lookup.
+  it("reads a stored value that is no longer a choice as the default", () => {
+    localStorage.setItem("ask.nameEra", "stone age");
+    localStorage.setItem("ask.nameEngine", "wat");
+    setActivePinia(createPinia());
+    const ask = useAskUiStore();
+    expect(ask.nameEra).toBe("late medieval");
+    expect(ask.nameEngine).toBe("meaningful");
+  });
+
+  // Bug caught: a Name card opened twice by one request (the panel's mount and its watcher).
+  it("hands the waiting Name card over exactly once", () => {
+    setActivePinia(createPinia());
+    const ask = useAskUiStore();
+    ask.openNames();
+    expect(ask.open).toBe(true);
+    expect(ask.takePendingNames()).toBe(true);
+    expect(ask.takePendingNames()).toBe(false);
   });
 });
