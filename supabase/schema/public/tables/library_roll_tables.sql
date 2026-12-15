@@ -8,7 +8,7 @@ CREATE TABLE public.library_roll_tables (
     id text NOT NULL,
     name text NOT NULL,
     description text,
-    dice text NOT NULL,
+    dice text,
     entries jsonb DEFAULT '[]'::jsonb NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
     notes text,
@@ -69,6 +69,11 @@ CREATE POLICY library_roll_tables_select ON public.library_roll_tables FOR SELEC
 -- Name: library_roll_tables library_roll_tables_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY library_roll_tables_update ON public.library_roll_tables FOR UPDATE USING (private.is_app_admin());
+
+--
+-- Name: COLUMN library_roll_tables.dice; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_roll_tables.dice IS 'The die a ranged table is rolled on. Null: rolled by the entries'' weights (entries[].weight), with no die.';
 
 --
 -- Name: TABLE library_roll_tables; Type: ACL; Schema: public; Owner: -

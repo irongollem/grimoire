@@ -10,7 +10,7 @@ CREATE TABLE public.roll_tables (
     campaign_id uuid,
     name text NOT NULL,
     description text,
-    dice text NOT NULL,
+    dice text,
     entries jsonb DEFAULT '[]'::jsonb NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
     notes text,
@@ -107,6 +107,11 @@ CREATE POLICY roll_tables_update ON public.roll_tables FOR UPDATE USING (((( SEL
 -- Name: COLUMN roll_tables.ai_provenance; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.roll_tables.ai_provenance IS '{ generatorType, provider, model, generatedAt, edited } when this row (or its image) came from an AI generator. Null = no known AI involvement -- not backfilled for pre-existing rows (unknowable; see #606).';
+
+--
+-- Name: COLUMN roll_tables.dice; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.roll_tables.dice IS 'The die a ranged table is rolled on. Null: rolled by the entries'' weights (entries[].weight), with no die.';
 
 --
 -- Name: TABLE roll_tables; Type: ACL; Schema: public; Owner: -

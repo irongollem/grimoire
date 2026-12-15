@@ -7703,7 +7703,7 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
-          dice: string
+          dice: string | null
           entries: Json
           id: string
           name: string
@@ -7715,7 +7715,7 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
-          dice: string
+          dice?: string | null
           entries?: Json
           id: string
           name: string
@@ -7727,7 +7727,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
-          dice?: string
+          dice?: string | null
           entries?: Json
           id?: string
           name?: string
@@ -13196,7 +13196,7 @@ export type Database = {
           campaign_id: string | null
           created_at: string
           description: string | null
-          dice: string
+          dice: string | null
           entries: Json
           id: string
           name: string
@@ -13210,7 +13210,7 @@ export type Database = {
           campaign_id?: string | null
           created_at?: string
           description?: string | null
-          dice: string
+          dice?: string | null
           entries?: Json
           id?: string
           name: string
@@ -13224,7 +13224,7 @@ export type Database = {
           campaign_id?: string | null
           created_at?: string
           description?: string | null
-          dice?: string
+          dice?: string | null
           entries?: Json
           id?: string
           name?: string

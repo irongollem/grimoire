@@ -263,6 +263,20 @@ select check_name, cnt from (
   -- An entry may name the creature or item it is ({kind, id}), so a question
   -- sent from the table shows its picture and a picked creature can become a pet.
   -- A library id that strands here loses the picture and the pet's source.
+  -- A table inside an entry's text (#1449) is `{{table:<id>}}`: a campaign table's uuid or a library table's text id.
+  union all select 'roll_tables.entries[].label {{table:…}} -> library_roll_tables',
+    (select count(*) from roll_tables rt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(rt.entries) = 'array' then rt.entries else '[]'::jsonb end) as e
+       cross join lateral regexp_matches(e->>'label', '\{\{table:([A-Za-z0-9_-]+)\}\}', 'g') as m
+       where m[1] !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = m[1]))
+  union all select 'library_roll_tables.entries[].label {{table:…}} -> library_roll_tables',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       cross join lateral regexp_matches(e->>'label', '\{\{table:([A-Za-z0-9_-]+)\}\}', 'g') as m
+       where not exists (select 1 from library_roll_tables s where s.id = m[1]))
   union all select 'roll_tables.entries[].ref (monster) -> library_monsters',
     (select count(*) from roll_tables rt
        cross join lateral jsonb_array_elements(
