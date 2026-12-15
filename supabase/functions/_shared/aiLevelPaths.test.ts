@@ -67,14 +67,12 @@ const handlers: Record<string, Handler> = {};
 
 beforeAll(async () => {
   vi.stubGlobal("Deno", { env: { get: () => "x" } });
-  const load = async (name: string, module: () => Promise<unknown>) => {
-    await module();
+  // Each index serves as it is imported. Loaded by path string: a static import would pull these Deno entry points
+  // into `tsc`, which cannot read their import map (`deno check` types them in CI).
+  for (const name of ["embed-content", "embed-monsters", "import-match", "agent-leave"]) {
+    await vi.importActual(`../${name}/index.ts`);
     handlers[name] = h.served[h.served.length - 1];
-  };
-  await load("embed-content", () => import("../embed-content/index.ts"));
-  await load("embed-monsters", () => import("../embed-monsters/index.ts"));
-  await load("import-match", () => import("../import-match/index.ts"));
-  await load("agent-leave", () => import("../agent-leave/index.ts"));
+  }
 });
 
 /** One campaign at `level`, with an NPC and a monster of its own that have never been indexed. */
