@@ -6,6 +6,8 @@ import LibraryRollTableSheet from "./LibraryRollTableSheet.vue";
 const openTable = vi.fn();
 const copy = vi.fn();
 
+const familiar = vi.hoisted(() => ({ open: true }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(familiar.open) }));
 vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable }) }));
 vi.mock("@/composables/dungeon-features/useRollTables", () => ({
   useLibraryRollTable: () => ({
@@ -38,5 +40,17 @@ describe("LibraryRollTableSheet (#1449)", () => {
     expect(copy).not.toHaveBeenCalled();
     expect(w.text()).toContain("A @Names is missing");
     expect(w.text()).toContain("weight 2");
+  });
+
+  // Bug caught: "Roll in the Familiar" offered with no campaign, where the roll never arrives.
+  it("offers no roll where the Familiar cannot open", async () => {
+    const { createPinia } = await import("pinia");
+    familiar.open = false;
+    const w = mount(LibraryRollTableSheet, {
+      props: { tableId: "grimoire_rumours" },
+      global: { plugins: [createPinia()], stubs: { LibraryReadOnlyBanner: true } },
+    });
+    familiar.open = true;
+    expect(w.text()).not.toContain("Roll in the Familiar");
   });
 });

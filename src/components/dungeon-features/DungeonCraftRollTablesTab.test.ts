@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   openTable: vi.fn(),
 }));
 
+const familiar = vi.hoisted(() => ({ open: true }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(familiar.open) }));
 vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable: mocks.openTable }) }));
 
 // The empty-state copy asks whether the library has books on offer (#1060).

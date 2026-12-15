@@ -75,7 +75,7 @@
         </AppButton>
         <!-- A sibling of the card button, never inside it: rolling is not opening (#1449). -->
         <AppButton
-          v-if="!selecting || isLibraryTable(t)"
+          v-if="canRoll && (!selecting || isLibraryTable(t))"
           variant="subtle"
           size="sm"
           :icon="IconDiceRoll"
@@ -117,7 +117,7 @@
           </span>
         </AppButton>
         <AppButton
-          v-if="!selecting || isLibraryTable(t)"
+          v-if="canRoll && (!selecting || isLibraryTable(t))"
           variant="subtle"
           size="sm"
           :icon="IconDiceRoll"
@@ -141,6 +141,7 @@ import { useLibraryRollTables, useRollTables } from "@/composables/dungeon-featu
 import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
 import { ROLL_TABLE_DICE } from "@/types/rollTable.types";
 import { IconDice, IconDiceRoll } from "@/lib/icons";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useAskUiStore } from "@/stores/ui/ask";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
@@ -151,6 +152,8 @@ import LibraryRollTableSheet from "./LibraryRollTableSheet.vue";
 import RollTableDetailView from "@/views/dungeon-features/RollTableDetailView.vue";
 
 const ask = useAskUiStore();
+/** The Familiar needs an active campaign: without one a roll there would never land. */
+const canRoll = useCanOpenFamiliar();
 const selectedRollTableId = ref<string | null>(null);
 const inlineNewRollTable  = ref(false);
 

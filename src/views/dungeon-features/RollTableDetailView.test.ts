@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   openTable: vi.fn(),
 }));
 
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ({ value: true, __v_isRef: true }) }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ params: {}, name: "roll-table" }),
   useRouter: () => ({ push: vi.fn() }),

@@ -4,7 +4,7 @@
       <h2 class="text-heading font-bold text-foreground">{{ table?.name ?? "Roll Table" }}</h2>
       <div class="flex shrink-0 items-center gap-2">
         <!-- A library table rolls where it is (#1449); copying is for editing. -->
-        <AppButton v-if="table" variant="outline" size="sm" label="Roll in the Familiar" @click="ask.openTable(table.id)" />
+        <AppButton v-if="table && canRoll" variant="outline" size="sm" label="Roll in the Familiar" @click="ask.openTable(table.id)" />
         <AppButton variant="subtle" size="sm" label="Back" @click="emit('done')" />
       </div>
     </div>
@@ -66,12 +66,15 @@ import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import RollTableEntryList from "@/components/dungeon-features/RollTableEntryList.vue";
 import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
 import { referencesTables } from "@/lib/rollTables/refs";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useAskUiStore } from "@/stores/ui/ask";
 
 const { tableId } = defineProps<{ tableId: string }>();
 const emit = defineEmits<{ done: []; used: [id: string] }>();
 
 const toast = useToast();
+/** The Familiar needs an active campaign: without one a roll there would never land. */
+const canRoll = useCanOpenFamiliar();
 const { activeCampaignId } = storeToRefs(useCampaignStore());
 const { data: table, isLoading } = useLibraryRollTable(() => tableId);
 const { mutateAsync: useIt, isPending: using } = useCopyLibraryRollTableToCampaign();

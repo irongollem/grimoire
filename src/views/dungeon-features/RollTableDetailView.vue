@@ -216,7 +216,7 @@
           />
           <!-- #1449: every saved table has a card in the Familiar. -->
           <AppButton
-            v-if="!isNew"
+            v-if="!isNew && canRoll"
             variant="outline"
             size="md"
             block
@@ -282,6 +282,7 @@ import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTabl
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
 import { sidesOf, TABLE_SELF_REFUSAL } from "@/lib/rollTables/engine";
 import { rolledAsRanges, rolledAsWeights, totalWeight, validateWeights } from "@/lib/rollTables/weights";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
@@ -311,6 +312,7 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>();
 
 const ask     = useAskUiStore();
+const canRoll = useCanOpenFamiliar();
 const route   = useRoute();
 const router  = useRouter();
 const { confirm } = useConfirm();
