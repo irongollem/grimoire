@@ -1033,6 +1033,47 @@ describe("the last conversation after a reload", () => {
     await flushPromises();
     expect(convo.items.value.some((i) => i.kind === "user" && i.text === "Who runs the inn?")).toBe(false);
   });
+
+  const lines = (items: AskItem[]) => items.map((i) => (i.kind === "user" || i.kind === "reply" ? i.text : i.kind));
+
+  // Bug caught: a table rolled as the first thing after a reload costing the DM the whole saved conversation.
+  it("lands above a table rolled before it arrived", async () => {
+    let answer!: (v: typeof stored) => void;
+    const { convo } = setup({ restore: () => new Promise((r) => (answer = r)) });
+    convo.addTableRoll({ id: "t1", name: "Rumours", dice: "1d6" }, { seed: 1, rolled: 1, entry: null, text: "" } as never);
+    answer(stored);
+    await flushPromises();
+    expect(lines(convo.items.value)).toEqual(["Who runs the inn?", "Harl runs it.", "table"]);
+    expect(convo.sessionId()).toBe("s-old");
+  });
+
+  // Bug caught: the conversation arriving while the campaign's row was still loading, thrown away for good.
+  it("comes back when words are allowed only after it arrived", async () => {
+    const words = ref(false);
+    const { convo } = setup({ restore: async () => stored, words: () => words.value });
+    await flushPromises();
+    words.value = true;
+    await flushPromises();
+    expect(lines(convo.items.value)).toEqual(["Who runs the inn?", "Harl runs it."]);
+  });
+
+  // Bug caught: AI turned off and on again bringing back what "New conversation" had cleared, or doubling it.
+  it("is not brought back again after New conversation or once already there", async () => {
+    const words = ref(true);
+    const { convo } = setup({ restore: async () => stored, words: () => words.value });
+    await flushPromises();
+    const toggle = async () => {
+      words.value = false;
+      await nextTick();
+      words.value = true;
+      await flushPromises();
+    };
+    await toggle();
+    expect(convo.items.value).toHaveLength(2);
+    convo.newConversation();
+    await toggle();
+    expect(convo.items.value).toEqual([]);
+  });
 });
 
 

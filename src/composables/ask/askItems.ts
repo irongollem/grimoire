@@ -174,6 +174,8 @@ export interface AskThreadState {
   items: AskItem[];
   held: Map<number, HeldPreview>;
   sessionId: string | undefined;
+  /** The campaign's last conversation has been looked for and dealt with, or this thread was started over. */
+  restored: boolean;
 }
 
 export function findItem<K extends AskItem["kind"]>(items: AskItem[], id: number, kind: K): Extract<AskItem, { kind: K }> | undefined {

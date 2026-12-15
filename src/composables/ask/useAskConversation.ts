@@ -139,7 +139,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   const threads = new Map<string, AskThreadState>();
   const keyOf = (): string => deps.campaignId() ?? "";
   function freshThread(): AskThreadState {
-    const thread: AskThreadState = { campaignId: keyOf(), items: reactive<AskItem[]>([]) as AskItem[], held: new Map(), sessionId: undefined };
+    const thread: AskThreadState = { campaignId: keyOf(), items: reactive<AskItem[]>([]) as AskItem[], held: new Map(), sessionId: undefined, restored: false };
     threads.set(thread.campaignId, thread);
     return thread;
   }
@@ -147,12 +147,12 @@ export function useAskConversation(deps: AskConversationDeps) {
   const items = ref<AskItem[]>(current.items);
 
   /**
-   * Fills a fresh thread with its campaign's last conversation, so a reload does not lose it. Only into a thread that
-   * is still its campaign's, still empty and has not begun a turn of its own: a DM who typed before it arrived keeps
-   * what they typed. New conversation does not call this: starting fresh is what it is for.
+   * Fills a thread with its campaign's last conversation, so a reload does not lose it. Once per thread, and not over
+   * one the DM has typed into: a rolled table or an opened card is not typing, so the conversation goes above those.
+   * New conversation does not call this: starting fresh is what it is for.
    */
   async function restoreInto(thread: AskThreadState): Promise<void> {
-    if (!deps.restore || thread.campaignId === "") return;
+    if (!deps.restore || thread.campaignId === "" || thread.restored) return;
     let found: { sessionId: string; turns: StoredTurn[] } | null = null;
     try {
       found = await deps.restore(thread.campaignId);
@@ -160,10 +160,12 @@ export function useAskConversation(deps: AskConversationDeps) {
       return;
     }
     // Without words the Familiar opens on its shelf: an old conversation is the model's, and stays on the server.
-    if (!deps.canAskInWords()) return;
-    if (found === null || !alive(thread) || thread.items.length > 0 || thread.sessionId !== undefined) return;
+    // The campaign may only still be loading, so the thread stays unrestored and is filled when words arrive.
+    if (!deps.canAskInWords() || !alive(thread) || thread.restored) return;
+    thread.restored = true;
+    if (found === null || thread.sessionId !== undefined || thread.items.some((i) => i.kind === "user")) return;
     thread.sessionId = found.sessionId;
-    for (const item of restoredItems(found.turns)) pushTo(item.kind === "reply" ? { ...item, who: null } : item, thread);
+    thread.items.unshift(...restoredItems(found.turns).map((item) => ({ ...(item.kind === "reply" ? { ...item, who: null } : item), id: nextId++ }) as AskItem));
   }
   void restoreInto(current);
   /** A thread is live while it is still its campaign's: starting over replaces it, and a late result then writes nothing into it. */
@@ -416,6 +418,7 @@ export function useAskConversation(deps: AskConversationDeps) {
     walk.leave();
     interview.leave();
     current = freshThread();
+    current.restored = true;
     items.value = current.items;
   }
 
@@ -434,7 +437,7 @@ export function useAskConversation(deps: AskConversationDeps) {
 
   // Words lost under a running turn (the campaign's AI turned down): it stops, and nothing waits on an answer.
   watch(() => deps.canAskInWords(), (words) => {
-    if (words) return;
+    if (words) return void restoreInto(current);
     stopTurn();
     walk.leave();
     interview.leave();
