@@ -1,6 +1,7 @@
 import { computed, type ComputedRef } from "vue";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
 import { useEntityPlacementsFor } from "@/composables/locations/useLocationPlacements";
+import { withoutCultures } from "@/lib/dungeon-features/cultureEditor";
 import type { PlacedTable } from "@/lib/canon/habitats";
 
 /**
@@ -18,11 +19,11 @@ export function usePlacedTables(wanted: () => boolean = () => true): ComputedRef
 export function usePlacedTablesState(wanted: () => boolean = () => true): { tables: ComputedRef<PlacedTable[]>; ready: ComputedRef<boolean> } {
   const tablesQuery = useRollTables(wanted);
   const tableRows = tablesQuery.data;
-  const ids = computed(() => (tableRows.value ?? []).map((t) => t.id));
+  const ids = computed(() => withoutCultures(tableRows.value ?? []).map((t) => t.id));
   const placementsQuery = useEntityPlacementsFor("roll_table", ids);
   const placements = placementsQuery.data;
   const tables = computed<PlacedTable[]>(() => {
-    const names = new Map((tableRows.value ?? []).map((t) => [t.id, t.name]));
+    const names = new Map(withoutCultures(tableRows.value ?? []).map((t) => [t.id, t.name]));
     return (placements.value ?? []).flatMap((p) => {
       const name = p.roll_table_id ? names.get(p.roll_table_id) : undefined;
       return p.roll_table_id && name !== undefined ? [{ id: p.roll_table_id, name, placeId: p.location_id }] : [];

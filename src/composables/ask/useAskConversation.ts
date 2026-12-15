@@ -462,8 +462,8 @@ export function useAskConversation(deps: AskConversationDeps) {
   }
 
   /** A Name card: its six names come from a seed made now, so they stay as they are until "Roll 6 more". */
-  function addNames() {
-    push({ kind: "names", seed: freshNameSeed() });
+  function addNames(cultureId?: string) {
+    push({ kind: "names", seed: freshNameSeed(), ...(cultureId === undefined ? {} : { cultureId }) });
   }
 
   /** "Roll 6 more" on a Name card: a fresh seed, so the six names are replaced. */

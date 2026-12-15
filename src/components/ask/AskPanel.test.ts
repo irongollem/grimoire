@@ -72,6 +72,8 @@ const words = ref(true);
 vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => words }));
 // The shelf reads tables, books and the game system, and has its own tests.
 vi.mock("@/components/ask/FamiliarShelf.vue", () => ({ __esModule: true, default: { template: '<div data-testid="shelf-stub" />' } }));
+// The Name card has its own tests (it reads cultures, places and people).
+vi.mock("@/components/ask/AskNameCard.vue", () => ({ __esModule: true, default: { template: '<div data-testid="name-card-stub" />' } }));
 // One campaign table behind the Familiar; `tables.ready` is the reads arriving.
 const tables = vi.hoisted(() => ({ arrive: () => undefined as void, hold: () => undefined as void }));
 vi.mock("@/composables/ask/useFamiliarTables", async () => {
@@ -80,7 +82,8 @@ vi.mock("@/composables/ask/useFamiliarTables", async () => {
   tables.arrive = () => { ready.value = true; };
   tables.hold = () => { ready.value = false; };
   const table = { id: "t1", name: "Rumours", dice: "1d6", entries: [{ min: 1, max: 6, label: "Fog rolls in" }] };
-  return { useFamiliarTables: () => ({ ready, failed: r(false), loaded: computed(() => ready.value), resolve: (id: string) => (id === "t1" ? table : null) }) };
+  const culture = { id: "c1", name: "Coastal", dice: null, entries: [], name_patterns: ["family"] };
+  return { useFamiliarTables: () => ({ ready, failed: r(false), loaded: computed(() => ready.value), resolve: (id: string) => (id === "t1" ? table : id === "c1" ? culture : null) }) };
 });
 vi.mock("@/composables/tableQuestions/useEntryPictures", async () => {
   const { ref: r } = await import("vue");
@@ -551,6 +554,28 @@ describe("AskPanel without words (#1449)", () => {
     expect(w.findAll('[data-testid="ask-table-result"]').map((r) => r.text())).toEqual(["Fog rolls in"]);
     expect(w.find('[data-testid="ask-table-earlier"]').exists()).toBe(false);
     expect(ui.pendingTable).toBeNull();
+    w.unmount();
+  });
+
+  // Bug caught: a culture sent to the Familiar as a table (the shelf's old row, a link) rolled like a list instead of opening
+  // the Name card with that culture picked.
+  it("opens a Name card, not a roll, for a culture", async () => {
+    const ui = useAskUiStore();
+    ui.openTable("c1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "names", cultureId: "c1" }]);
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Bug caught: the editor's Build names (a culture id carried by `openNames`) opening a Name card on Automatic.
+  it("opens the Name card on the culture it was asked for", async () => {
+    const ui = useAskUiStore();
+    ui.openNames("c1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "names", cultureId: "c1" }]);
     w.unmount();
   });
 

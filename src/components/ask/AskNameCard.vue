@@ -29,7 +29,7 @@
           </label>
           <label class="flex min-w-0 flex-col gap-1">
             <span class="text-eyebrow uppercase text-muted-foreground">Era</span>
-            <AppSelect v-model="ui.nameEra" block aria-label="Era" data-testid="ask-name-era">
+            <AppSelect v-model="ui.nameEra" block aria-label="Era" data-testid="ask-name-era" @update:model-value="cultureChoice = AUTO">
               <option v-for="e in ERAS" :key="e" :value="e">{{ capitalise(e) }}</option>
             </AppSelect>
           </label>
@@ -113,7 +113,7 @@
  * from. Free: nothing here asks a model. The six names are a pure function of the item's seed and the picks, so a
  * re-render never rerolls them; only "Roll 6 more" (a new seed) and a press on one part (that part alone) change them.
  */
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
@@ -171,21 +171,22 @@ const ready = computed(() => !failed.value && cultures.loaded.value && !context.
 
 const speciesPick = ref<string | null>(null);
 const biomePick = ref<string | null>(null);
-/** `AUTO`, `WHOLE`, or a culture's id: what the DM chose with "change". Picking a species, biome or era starts over. */
-const cultureChoice = ref<string>(AUTO);
+/** `AUTO`, `WHOLE`, or a culture's id: what the card was opened on (`item.cultureId`) or the DM chose with "change". Picking a species, biome or era starts over. */
+const cultureChoice = ref<string>(item.cultureId ?? AUTO);
 const changing = ref(false);
 
 const speciesValue = computed<string>({
   get: () => speciesPick.value ?? context.defaultSpecies.value,
-  set: (v) => { speciesPick.value = v; },
+  set: (v) => { speciesPick.value = v; cultureChoice.value = AUTO; },
 });
 const biomeValue = computed<string>({
   get: () => biomePick.value ?? context.biome.value ?? "",
-  set: (v) => { biomePick.value = v; },
+  set: (v) => { biomePick.value = v; cultureChoice.value = AUTO; },
 });
 const speciesRow = computed(() => context.speciesOptions.value.find((s) => s.value === speciesValue.value) ?? { value: HUMAN, label: "Human", cultureId: null });
 const biome = computed<Biome | null>(() => BIOMES.find((b) => b === biomeValue.value) ?? null);
-watch([speciesValue, biomeValue, () => ui.nameEra], () => { cultureChoice.value = AUTO; });
+// A pick of species, biome or era starts over on Automatic. Only a pick does: the species' default arriving when the page's
+// reads land is not one, and must not undo a culture the card was opened on.
 
 /** What the Culture pick shows: a Learned choice reads as AUTO under Invented, and any learned choice is nothing under Meaningful. */
 const cultureOption = computed<string>({
@@ -283,8 +284,12 @@ async function copy(index: number) {
     return;
   }
   copiedAt.value = index;
-  setTimeout(() => { if (copiedAt.value === index) copiedAt.value = null; }, 2000);
+  if (copiedTimer !== null) clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => { if (copiedAt.value === index) copiedAt.value = null; }, 2000);
 }
+// A timer left running would write to a card that is gone.
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+onBeforeUnmount(() => { if (copiedTimer !== null) clearTimeout(copiedTimer); });
 
 /** The picked name, else the first: the new NPC's form opens with it in the name field. */
 async function useForNpc() {

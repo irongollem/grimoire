@@ -126,6 +126,7 @@ const convo = useAskConversation({
 useAskPendingTable({
   campaignId: () => campaign.activeCampaignId,
   taken: () => { shelfAsked.value = false; },
+  names: (cultureId) => convo.addNames(cultureId),
   rolled: (table, roll) => convo.addTableRoll(table, roll),
   failed: (message) => convo.fail(message),
 });
@@ -134,9 +135,10 @@ useAskPendingTable({
 watch(
   () => ui.pendingNames,
   (pending) => {
-    if (!pending || !ui.takePendingNames()) return;
+    const taken = pending ? ui.takePendingNames() : null;
+    if (taken === null) return;
     shelfAsked.value = false;
-    convo.addNames();
+    convo.addNames(taken.cultureId ?? undefined);
   },
   { immediate: true },
 );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cultureProblem, defaultRows, partProblem, tidyParts, togglePattern, unbuildablePatterns, newPart } from "./cultureEditor";
+import { isCultureTable, withoutCultures, cultureProblem, defaultRows, partProblem, tidyParts, togglePattern, unbuildablePatterns, newPart } from "./cultureEditor";
 import type { RollTableEntry } from "@/types/rollTable.types";
 
 const part = (over: Partial<RollTableEntry>): RollTableEntry => ({ ...newPart("start"), label: "gull", concept: "bird", ...over });
@@ -55,5 +55,14 @@ describe("defaultRows", () => {
   // Bug caught: the card shown for a DM's own copy, whose uuid no grid cell names.
   it("is empty for a culture the grid does not name", () => {
     expect(defaultRows("11111111-1111-4111-8111-111111111111")).toEqual([]);
+  });
+});
+
+describe("withoutCultures", () => {
+  // Bug caught: a culture offered to place, link or roll as if its parts were an entry list; or an ordinary table (null or absent patterns) dropped.
+  it("drops tables with name patterns and keeps the rest", () => {
+    const list = [{ id: "a", name_patterns: ["family"] }, { id: "b", name_patterns: null }, { id: "c" }];
+    expect(withoutCultures(list).map((t) => t.id)).toEqual(["b", "c"]);
+    expect(isCultureTable({ name_patterns: [] })).toBe(true);
   });
 });

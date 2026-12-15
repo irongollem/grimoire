@@ -27,12 +27,12 @@
       <h3 class="text-eyebrow font-semibold text-gold-500">{{ SHELF_GROUP_LABEL.roll }}</h3>
       <p v-if="tables.failed.value" role="alert" class="text-caption text-destructive">Your roll tables could not be read.</p>
       <ListSkeleton v-else-if="!tables.loaded.value" variant="rows" :count="4" :columns="1" />
-      <p v-else-if="listed.length === 0" class="text-caption text-muted-foreground" data-testid="shelf-no-tables">
-        No roll tables yet.
-        <AppButton variant="link" size="inline-caption" label="Make one in Dungeon Craft" to="/dungeon-craft?tab=roll-tables" />
-      </p>
       <template v-else>
-        <div class="relative">
+        <p v-if="listed.length === 0 && search.trim() === ''" class="text-caption text-muted-foreground" data-testid="shelf-no-tables">
+          No roll tables yet.
+          <AppButton variant="link" size="inline-caption" label="Make one in Dungeon Craft" to="/dungeon-craft?tab=roll-tables" />
+        </p>
+        <div v-if="everything.length > 0" class="relative">
           <IconSearch class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <AppInput ref="searchBox" v-model="search" tone="default" size="body" class="pl-7" placeholder="Search tables…" aria-label="Search roll tables" data-testid="shelf-table-search" />
         </div>
@@ -53,7 +53,26 @@
             <span v-if="row.from" class="ml-2 text-caption text-muted-foreground">· {{ row.from }}</span>
           </span>
         </AppButton>
-        <p v-if="matching.length === 0" class="text-caption text-muted-foreground">No table matches "{{ search.trim() }}".</p>
+        <!-- A culture is built from, not rolled: found here by name, it opens the Name card with it picked. -->
+        <AppButton
+          v-for="row in cultureRows"
+          :key="row.id"
+          variant="subtle"
+          size="body"
+          block
+          class="justify-start gap-2.5 text-left"
+          :class="isMobile ? 'min-h-11' : ''"
+          data-testid="shelf-culture"
+          @click="ui.openNames(row.id)"
+        >
+          <IconPen class="size-4 shrink-0 text-primary" />
+          <span class="min-w-0 flex-1 truncate">
+            <span class="font-semibold text-foreground">{{ row.name }}</span>
+            <span v-if="row.from" class="ml-2 text-caption text-muted-foreground">· {{ row.from }}</span>
+          </span>
+          <AppButton as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Names" data-testid="shelf-culture-hint" />
+        </AppButton>
+        <p v-if="search.trim() !== '' && matching.length === 0 && cultureRows.length === 0" class="text-caption text-muted-foreground">No table matches "{{ search.trim() }}".</p>
         <AppButton v-if="hiddenTables > 0" variant="link" size="inline" class="self-start" :label="`Show all (${hiddenTables} more)`" data-testid="shelf-more-tables" @click="allTables = true" />
       </template>
     </section>
@@ -76,9 +95,10 @@ import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useIsMobile } from "@/composables/useBreakpoint";
+import { isCultureTable } from "@/lib/dungeon-features/cultureEditor";
 import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
 import { SHELF_GROUP_LABEL, shelfRows, type ShelfGroup } from "@/lib/familiarShelf/shelf";
-import { IconDice, IconSearch } from "@/lib/icons";
+import { IconDice, IconPen, IconSearch } from "@/lib/icons";
 import { useAskUiStore } from "@/stores/ui/ask";
 
 /** How many AI rows and how many tables show before "Show all". */
@@ -114,13 +134,21 @@ const groups = computed(() =>
 );
 
 /** The DM's own first, then the books'; an own table of the same name hides the book's. */
-const listed = computed(() => {
+const everything = computed(() => {
   const all = shadowByName(tables.library.value, tables.own.value);
   return [...all.filter((t) => !isLibraryId(t.id)), ...all.filter((t) => isLibraryId(t.id))].map((t) => ({
     id: t.id,
     name: t.name,
     from: "source" in t ? labelFor(t.source) : "yours",
+    culture: isCultureTable(t),
   }));
+});
+/** What can be rolled: a culture is built from in the Name card, never rolled as a table. */
+const listed = computed(() => everything.value.filter((t) => !t.culture));
+/** The cultures whose name matches the search: not listed unasked, so eleven of them do not bury the tables. */
+const cultureRows = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return q === "" ? [] : everything.value.filter((t) => t.culture && t.name.toLowerCase().includes(q));
 });
 const matching = computed(() => {
   const q = search.value.trim().toLowerCase();

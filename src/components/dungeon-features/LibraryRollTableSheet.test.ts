@@ -4,12 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import LibraryRollTableSheet from "./LibraryRollTableSheet.vue";
 
 const openTable = vi.fn();
+const openNames = vi.fn();
 const copy = vi.fn();
 
 const familiar = vi.hoisted(() => ({ open: true }));
 const culture = vi.hoisted(() => ({ on: false }));
 vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(familiar.open) }));
-vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable }) }));
+vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable, openNames }) }));
 vi.mock("@/composables/dungeon-features/useRollTables", () => ({
   useLibraryRollTable: () => ({
     data: ref(culture.on
@@ -83,7 +84,25 @@ describe("LibraryRollTableSheet (#1449)", () => {
     expect(end.text()).toContain("village");
     expect(w.find("input").exists()).toBe(false);
     expect(w.text()).not.toContain("Add a start");
+    // The patterns are chips of the button primitive that take no press, not a hand-made span.
+    const chips = w.findAll('[data-testid="culture-pattern-chip"]');
+    expect(chips.map((c) => c.text())).toEqual(["Start + End · family", "Start · given, short"]);
+    expect(chips.every((c) => c.element.tagName === "SPAN" && c.attributes("aria-pressed") === undefined)).toBe(true);
     // Frame 12's Defaults card: this library culture is the default for a coast human.
     expect(w.text()).toContain("Coast · every era");
+  });
+
+  // Bug caught: a library culture offering to roll its parts as a table instead of building names from it.
+  it("builds names from a library culture, never rolls it", async () => {
+    const { createPinia } = await import("pinia");
+    culture.on = true;
+    const w = mount(LibraryRollTableSheet, {
+      props: { tableId: "grimoire_names_coastal" },
+      global: { plugins: [createPinia()], stubs: { LibraryReadOnlyBanner: true } },
+    });
+    culture.on = false;
+    expect(w.text()).not.toContain("Roll in the Familiar");
+    await w.get('[data-testid="build-names"]').trigger("click");
+    expect(openNames).toHaveBeenCalledWith("grimoire_names_coastal");
   });
 });

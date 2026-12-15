@@ -101,6 +101,7 @@ import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useMapPictureSize } from "@/composables/locations/useMapPictureSize";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
+import { withoutCultures } from "@/lib/dungeon-features/cultureEditor";
 import { useAddLocationRoad, useDeleteLocationRoad, useLocationRoads } from "@/composables/locations/useLocationRoads";
 import { useTravel } from "@/composables/locations/useTravel";
 import { useConfirm } from "@/composables/useConfirm";
@@ -141,7 +142,7 @@ const { terrains, companionSpeed } = useTravel();
 const terrainName = (key: string): string | null => terrains.value.find((t) => t.key === key)?.name ?? null;
 
 const { data: rollTables } = useRollTables();
-const tables = computed(() => (rollTables.value ?? []).map((t) => ({ id: t.id, name: t.name })));
+const tables = computed(() => withoutCultures(rollTables.value ?? []).map((t) => ({ id: t.id, name: t.name })));
 const tableName = (id: string | null): string | null => (id === null ? null : (tables.value.find((t) => t.id === id)?.name ?? null));
 
 const GOINGS: { value: Going; label: string }[] = [

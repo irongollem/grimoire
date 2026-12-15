@@ -6,9 +6,11 @@ import type { RollTable, RollTableEntry } from "@/types/rollTable.types";
 
 const mocks = vi.hoisted(() => ({
   table: null as RollTable | null,
+  others: [] as RollTable[],
   create: vi.fn(async (_row: unknown) => ({})),
   update: vi.fn(async (_row: unknown) => ({})),
   openTable: vi.fn(),
+  openNames: vi.fn(),
 }));
 
 vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ({ value: true, __v_isRef: true }) }));
@@ -24,7 +26,7 @@ vi.mock("@/composables/dungeon-features/useRollTables", () => ({
 }));
 vi.mock("@/composables/dungeon-features/useTableResolver", () => ({
   useTableResolver: () => ({
-    tables: ref(mocks.table ? [mocks.table] : []),
+    tables: ref(mocks.table ? [mocks.table, ...mocks.others] : []),
     resolve: () => null,
     nameOf: (id: string) => (id === mocks.table?.id ? mocks.table.name : null),
     isLoading: ref(false),
@@ -41,7 +43,7 @@ vi.mock("@/stores/campaign", async () => {
   const { defineStore } = await import("pinia");
   return { useCampaignStore: defineStore("campaign-test", () => ({ activeCampaignId: ref("c1") })) };
 });
-vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable: mocks.openTable }) }));
+vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable: mocks.openTable, openNames: mocks.openNames }) }));
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -260,12 +262,35 @@ describe("RollTableDetailView: a name culture (#1449)", () => {
   });
 
   // Bug caught: a culture offered to the players as a question, or rolled as a single syllable.
-  it("disables sending it to the table and rolling it, rather than hiding them", async () => {
+  it("hides sending it to the table and rolling it; one Build names opens the Name card on it", async () => {
     mocks.table = culture();
     const w = await mountView();
-    expect(isOff(w, "Send to the table")).toBe(true);
-    expect(isOff(w, "Roll")).toBe(true);
-    expect(isOff(w, "Roll in the Familiar")).toBe(true);
+    expect(button(w, "Send to the table")).toBeUndefined();
+    expect(button(w, "Roll")).toBeUndefined();
+    expect(button(w, "Roll in the Familiar")).toBeUndefined();
+    await press(w, "Build names");
+    expect(mocks.openNames).toHaveBeenCalledWith(ID);
+    expect(mocks.openTable).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a culture offered by the "@" picker of another table's entry, so a table could roll "a syllable" inside its text.
+  it("is not offered by the table picker of another table's entries", async () => {
+    mocks.table = table();
+    mocks.others = [culture({ id: "22222222-2222-4222-8222-222222222222" }), table({ id: "33333333-3333-4333-8333-333333333333", name: "Weather" })];
+    const w = await mountView();
+    await press(w, "Edit");
+    const offered = (w.findComponent({ name: "RollTableEntryRow" }).props("tables") as { options: { id: string }[] }).options.map((o) => o.id);
+    mocks.others = [];
+    expect(offered).toContain("33333333-3333-4333-8333-333333333333");
+    expect(offered).not.toContain("22222222-2222-4222-8222-222222222222");
+  });
+
+  // Bug caught: Build names opening a card for a culture that does not exist yet (nothing to pick).
+  it("offers Build names disabled until the culture is saved", async () => {
+    mocks.table = null;
+    const w = await mountView({ inlineNew: true });
+    await press(w, "Name culture");
+    expect(isOff(w, "Build names")).toBe(true);
   });
 
   // Bug caught: the Kind choice leaving a new culture with a die, or no patterns.

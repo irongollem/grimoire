@@ -25,13 +25,12 @@
           />
           <!-- #1212: the same list, sent to the players as a question. -->
           <AppButton
-            v-if="table && activeCampaignId"
+            v-if="table && activeCampaignId && !isCulture"
             variant="subtle"
             size="sm"
             :icon="IconSend"
             label="Send to the table"
-            :disabled="table.entries.length === 0 || isCulture"
-            :tooltip="isCulture ? CULTURE_ASK_REASON : undefined"
+            :disabled="table.entries.length === 0"
             @click="askOpen = true"
           />
           <AppButton
@@ -227,27 +226,43 @@
       <!-- ── Right: roll panel ────────────────────────────────────────────── -->
       <div class="self-start">
         <div class="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
-          <h3 class="text-heading-sm font-bold text-foreground">{{ form.dice === null ? "Roll" : `Roll ${form.dice}` }}</h3>
-          <AppButton
-            variant="primary"
-            size="md"
-            :disabled="!rollableEntries.length || rangeError !== null || resolverLoading || isCulture"
-            :tooltip="isCulture ? CULTURE_ROLL_REASON : (rangeError ?? undefined)"
-            :icon="IconDiceRoll"
-            label="Roll"
-            @click="onRoll"
-          />
-          <!-- #1449: every saved table has a card in the Familiar. -->
-          <AppButton
-            v-if="!isNew && canRoll"
-            variant="outline"
-            size="md"
-            block
-            :disabled="isCulture"
-            :tooltip="isCulture ? CULTURE_ROLL_REASON : undefined"
-            label="Roll in the Familiar"
-            @click="ask.openTable(id)"
-          />
+          <!-- A culture is built from, never rolled: one button opens the Familiar's Name card with it picked. -->
+          <template v-if="isCulture">
+            <h3 class="text-heading-sm font-bold text-foreground">Build names</h3>
+            <AppButton
+              v-if="canRoll"
+              variant="primary"
+              size="md"
+              block
+              :icon="IconDiceRoll"
+              label="Build names"
+              :disabled="isNew"
+              :tooltip="isNew ? 'Save the culture first.' : undefined"
+              data-testid="build-names"
+              @click="ask.openNames(id)"
+            />
+          </template>
+          <template v-else>
+            <h3 class="text-heading-sm font-bold text-foreground">{{ form.dice === null ? "Roll" : `Roll ${form.dice}` }}</h3>
+            <AppButton
+              variant="primary"
+              size="md"
+              :disabled="!rollableEntries.length || rangeError !== null || resolverLoading"
+              :tooltip="rangeError ?? undefined"
+              :icon="IconDiceRoll"
+              label="Roll"
+              @click="onRoll"
+            />
+            <!-- #1449: every saved table has a card in the Familiar. -->
+            <AppButton
+              v-if="!isNew && canRoll"
+              variant="outline"
+              size="md"
+              block
+              label="Roll in the Familiar"
+              @click="ask.openTable(id)"
+            />
+          </template>
 
           <!-- Shared with the dashboard's roll-table widget (#764). -->
           <RollTableResult v-if="lastRoll" :result="lastRoll" />
@@ -321,6 +336,7 @@ import RollTableEntryRow from "@/components/dungeon-features/RollTableEntryRow.v
 import CultureEditor from "@/components/dungeon-features/CultureEditor.vue";
 import {
   DEFAULT_CULTURE_PATTERNS,
+  withoutCultures,
   cultureProblem,
   tidyParts,
 } from "@/lib/dungeon-features/cultureEditor";
@@ -422,7 +438,6 @@ const heading = computed(() => {
   return name ? (isCulture.value ? `${name} · name parts` : name) : "Loading…";
 });
 const CULTURE_ROLL_REASON = "A culture's parts are not rolled one by one: names are built from it in the Familiar's Name card.";
-const CULTURE_ASK_REASON = "A culture is name parts, not a list the players can be asked to pick from.";
 
 const KINDS: { value: "table" | "culture"; label: string }[] = [
   { value: "table", label: "Rolled table" },
@@ -500,7 +515,7 @@ function nameOf(tableId: string): string | null {
   return resolver.nameOf(tableId) ?? (resolverLoading.value ? "…" : null);
 }
 const tableContext = computed<TableRefContext>(() => {
-  const all = resolver.tables.value;
+  const all = withoutCultures(resolver.tables.value);
   const offered = shadowByName(all.filter((t) => isLibraryId(t.id)), all.filter((t) => !isLibraryId(t.id)));
   return {
     options: offered.map((t) => ({ id: t.id, name: t.name, book: "source" in t ? labelFor(t.source) : null })),

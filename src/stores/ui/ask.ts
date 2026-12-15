@@ -14,6 +14,11 @@ import { safeLocalStorage } from "@/lib/safeLocalStorage";
 export type NameEngine = "meaningful" | "invented";
 const NAME_KINDS: readonly NameKind[] = ["given", "family", "both"];
 
+/** A Name card that was asked for, and the culture it was asked to start on (the editor's Build names, a culture found on the shelf), if any. */
+export interface PendingNames {
+  cultureId: string | null;
+}
+
 /** A generator its button asked the Familiar to open: its card waits here until the conversation takes it. */
 export interface PendingGenerator {
   generatorId: string;
@@ -40,7 +45,7 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   /** A roll table to roll in the thread (the shelf, a table's page, the list; #1449): the panel takes it once. */
   const pendingTable = ref<string | null>(null);
   /** The Name card was asked for (the shelf's Names row; #1449): the panel takes it once and opens the card in its thread. */
-  const pendingNames = ref(false);
+  const pendingNames = ref<PendingNames | null>(null);
   /**
    * What the Name card remembers across cards and sessions (#1449). The era is the table's own setting of time, picked
    * here and never stored on the campaign; the kind and the engine are the DM's last choice. A stored value that is no
@@ -99,18 +104,18 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return id;
   }
 
-  /** Opens the Familiar on a Name card. Free; like a table roll it asks for no text box. */
-  function openNames() {
+  /** Opens the Familiar on a Name card, with this culture picked when given. Free; like a table roll it asks for no text box. */
+  function openNames(cultureId: string | null = null) {
     open.value = true;
     everOpened.value = true;
     hasUnread.value = false;
-    pendingNames.value = true;
+    pendingNames.value = { cultureId };
   }
 
-  /** Takes the waiting request once: a second call, or a remount, gets false, so the card is never opened twice. */
-  function takePendingNames(): boolean {
+  /** Takes the waiting request once: a second call, or a remount, gets null, so the card is never opened twice. */
+  function takePendingNames(): PendingNames | null {
     const pending = pendingNames.value;
-    pendingNames.value = false;
+    pendingNames.value = null;
     return pending;
   }
 

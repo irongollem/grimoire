@@ -32,13 +32,14 @@ vi.mock("@/composables/names/useNameCultures", () => ({
 }));
 
 const scopeNames = shallowRef<string[]>([]);
+const defaultSpecies = ref("human");
 vi.mock("@/composables/names/useNameContext", async () => {
   const { computed } = await import("vue");
   return {
     HUMAN: "human",
     useNameContext: () => ({
-      speciesOptions: ref([{ value: "human", label: "Human", cultureId: null }]),
-      defaultSpecies: ref("human"),
+      speciesOptions: ref([{ value: "human", label: "Human", cultureId: null }, { value: "elf", label: "Elf", cultureId: null }]),
+      defaultSpecies,
       biome: ref("coast"),
       pins: ref([{ cultureId: null, label: "Saltmere" }]),
       avoid: ref(new Set<string>()),
@@ -57,7 +58,7 @@ vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return isD
 
 import AskNameCard from "./AskNameCard.vue";
 
-const card = (seed = 7) => mount(AskNameCard, { props: { item: { kind: "names", id: 1, seed } } });
+const card = (seed = 7, cultureId?: string) => mount(AskNameCard, { props: { item: { kind: "names", id: 1, seed, ...(cultureId === undefined ? {} : { cultureId }) } } });
 const rowTexts = (w: ReturnType<typeof card>) => w.findAll('[data-testid="ask-name-pick"]').map((r) => r.text());
 
 describe("AskNameCard", () => {
@@ -66,6 +67,7 @@ describe("AskNameCard", () => {
     setActivePinia(createPinia());
     available.value = [coastal];
     scopeNames.value = [];
+    defaultSpecies.value = "human";
     push.mockClear();
     switchOn.mockClear();
   });
@@ -206,5 +208,41 @@ describe("AskNameCard", () => {
     available.value = [{ ...available.value[0], patterns: ["family"] }];
     const w = card();
     expect(w.get('[data-testid="ask-name-empty"]').text()).toBe("This culture has too few parts to build names.");
+  });
+
+  // Bug caught: a culture the card was opened on (the editor's Build names, a shelf row) ignored, so it opened on Automatic.
+  it("opens on the culture it was asked for, shown as the DM's pick", () => {
+    available.value = [coastal, { ...coastal, id: "grimoire_names_rimeholt", name: "Rimeholt" }];
+    const w = card(7, "grimoire_names_rimeholt");
+    expect(w.get('[data-testid="ask-name-culture"]').text()).toContain("Culture: Rimeholt");
+    expect(w.get('[data-testid="ask-name-caption"]').text()).toContain("From your pick");
+  });
+
+  // Bug caught: the species' default arriving when the page's reads land counted as a pick, undoing the culture the card was
+  // opened on (seen in the running app: Build names opened on Old Weald).
+  it("keeps the culture it was opened on when the species default arrives, and starts over when the DM picks a species", async () => {
+    available.value = [coastal, { ...coastal, id: "grimoire_names_rimeholt", name: "Rimeholt" }];
+    const w = card(7, "grimoire_names_rimeholt");
+    defaultSpecies.value = "elf";
+    await flushPromises();
+    expect(w.get('[data-testid="ask-name-culture"]').text()).toContain("Culture: Rimeholt");
+    await w.get('[data-testid="ask-name-species"]').setValue("human");
+    expect(w.get('[data-testid="ask-name-culture"]').text()).not.toContain("Rimeholt");
+  });
+
+  // Bug caught: the "Copied" timer outliving the card, writing to one that is gone.
+  it("clears the copied timer when the card goes", async () => {
+    vi.useFakeTimers();
+    try {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true });
+      const w = card();
+      await w.findAll('[data-testid="ask-name-copy"]')[0].trigger("click");
+      await flushPromises();
+      expect(vi.getTimerCount()).toBe(1);
+      w.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

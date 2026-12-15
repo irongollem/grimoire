@@ -13,6 +13,11 @@ vi.mock("@/composables/ask/useFamiliarTables", () => ({
 }));
 vi.mock("@/composables/tableQuestions/useEntryPictures", () => ({ useEntryPictures: () => ref(new Map([["npc:n1", { name: "Mara", image_url: null, focal: null }]])) }));
 
+vi.mock("@/components/ask/AskNameCard.vue", () => ({
+  __esModule: true,
+  default: { props: ["item"], template: '<p data-testid="name-card">{{ item.kind }} {{ item.cultureId }}</p>' },
+}));
+
 import AskTableCard from "./AskTableCard.vue";
 
 const roll = (text: string, rolled: number, entry: object | null = { min: 1, max: 6, label: text }) =>
@@ -96,5 +101,14 @@ describe("AskTableCard", () => {
     const nested = roll("a", 1);
     nested.root.children.push({ ...nested.root, entry: { min: 1, max: 6, label: "a", ref: { kind: "npc", id: "n1" } } as never, children: [] });
     expect(card([nested]).get('li a[href="/npcs/n1"]').text()).toBe("Open Mara →");
+  });
+
+  // Bug caught: a card for a culture (a conversation kept from before) rolling a part as "gull", or showing a roll card at all.
+  it("is the Name card with that culture picked when the table is a culture", async () => {
+    known.value = { culture_1: { id: "culture_1", name: "Coastal", dice: null, entries: [{ label: "gull", slot: "start", concept: "bird" }], name_patterns: ["family"] } };
+    const w = card([], "culture_1");
+    await flushPromises();
+    expect(w.get('[data-testid="name-card"]').text()).toBe("names culture_1");
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(false);
   });
 });

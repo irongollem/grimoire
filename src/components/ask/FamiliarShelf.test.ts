@@ -5,8 +5,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { useAskUiStore } from "@/stores/ui/ask";
 
-const own = shallowRef<{ id: string; name: string }[]>([]);
-const library = shallowRef<{ id: string; name: string; source: string }[]>([]);
+const own = shallowRef<{ id: string; name: string; name_patterns?: string[] | null }[]>([]);
+const library = shallowRef<{ id: string; name: string; source: string; name_patterns?: string[] | null }[]>([]);
 const stats = ref(true);
 vi.mock("@/composables/ask/useFamiliarTables", () => ({
   useFamiliarTables: () => ({ own: computed(() => own.value), library: computed(() => library.value), loaded: ref(true), failed: ref(false) }),
@@ -66,7 +66,7 @@ describe("FamiliarShelf", () => {
   it("opens a Name card from the Names row without a text box", async () => {
     await shelf(false).get('[data-testid="shelf-row-names"]').trigger("click");
     const ui = useAskUiStore();
-    expect(ui.pendingNames).toBe(true);
+    expect(ui.pendingNames).toEqual({ cultureId: null });
     expect(ui.focusRequest).toBe(0);
   });
 
@@ -91,5 +91,43 @@ describe("FamiliarShelf", () => {
     const w = shelf(false);
     expect(w.get('[data-testid="shelf-no-tables"]').text()).toContain("No roll tables yet.");
     expect(w.find('[data-testid="shelf-table-search"]').exists()).toBe(false);
+  });
+
+  // Bug caught: a culture listed as an ordinary table, its row rolling "gull" as if a part were an entry.
+  it("keeps a culture out of the roll list and finds it by search as a Names row", async () => {
+    library.value = [...library.value, { id: "grimoire_names_coastal", name: "Coastal", source: "gn", name_patterns: ["family"] }];
+    const w = shelf(false);
+    expect(tableNames(w).join()).not.toContain("Coastal");
+    expect(w.find('[data-testid="shelf-culture"]').exists()).toBe(false);
+    await w.get('[data-testid="shelf-table-search"]').setValue("coast");
+    const row = w.get('[data-testid="shelf-culture"]');
+    expect(row.text()).toContain("Coastal");
+    expect(row.get('[data-testid="shelf-culture-hint"]').text()).toBe("Names");
+    expect(tableNames(w)).toEqual([]);
+    expect(w.text()).not.toContain("No table matches");
+  });
+
+  // Bug caught: the culture row rolling or opening an empty Name card instead of the card with this culture picked.
+  it("opens the Name card with the culture pressed picked", async () => {
+    library.value = [{ id: "grimoire_names_coastal", name: "Coastal", source: "gn", name_patterns: ["family"] }];
+    own.value = [{ id: "0b8f2c1e-6a53-4c0e-9a1d-7c1d2f3a4b5c", name: "Street names" }];
+    const w = shelf(false);
+    await w.get('[data-testid="shelf-table-search"]').setValue("Coastal");
+    await w.get('[data-testid="shelf-culture"]').trigger("click");
+    const ui = useAskUiStore();
+    expect(ui.pendingNames).toEqual({ cultureId: "grimoire_names_coastal" });
+    expect(ui.pendingTable).toBeNull();
+  });
+
+  // Bug caught: a campaign whose only tables are cultures (Grimoire Names on, none of its own) having no search, so a culture
+  // could not be found by name.
+  it("still searches when every table is a culture, saying there is nothing to roll", async () => {
+    own.value = [];
+    library.value = [{ id: "grimoire_names_coastal", name: "Coastal", source: "gn", name_patterns: ["family"] }];
+    const w = shelf(false);
+    expect(w.get('[data-testid="shelf-no-tables"]').text()).toContain("No roll tables yet.");
+    await w.get('[data-testid="shelf-table-search"]').setValue("coast");
+    expect(w.find('[data-testid="shelf-culture"]').exists()).toBe(true);
+    expect(w.find('[data-testid="shelf-no-tables"]').exists()).toBe(false);
   });
 });

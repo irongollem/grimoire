@@ -1,5 +1,7 @@
 <template>
-  <div class="flex flex-col gap-1.5">
+  <!-- A culture is never rolled: a card that names one (a conversation kept from before, a link) is the Name card with it picked. -->
+  <AskNameCard v-if="culture" :item="{ kind: 'names', id: item.id, seed: nameSeed, cultureId: culture.id }" @again="nameSeed = freshSeed()" />
+  <div v-else class="flex flex-col gap-1.5">
     <section class="flex flex-col gap-2.5 border border-border bg-card px-3 py-2.5" :aria-label="heading" data-testid="ask-table-card">
       <div class="flex items-baseline justify-between gap-2">
         <h3 class="min-w-0 text-label-lg font-semibold text-gold-500">{{ heading }}</h3>
@@ -53,6 +55,7 @@ import { useFamiliarTables } from "@/composables/ask/useFamiliarTables";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useToast } from "@/composables/useToast";
+import { isCultureTable } from "@/lib/dungeon-features/cultureEditor";
 import { isLibraryId } from "@/lib/dungeon-features/library";
 import { IconDice } from "@/lib/icons";
 import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
@@ -60,6 +63,7 @@ import { entryRefKey } from "@/lib/tableQuestions/options";
 import type { RollTable } from "@/types/rollTable.types";
 import type { EntryRef } from "@/types/tableQuestion.types";
 
+const AskNameCard = defineAsyncComponent(() => import("@/components/ask/AskNameCard.vue"));
 const SendTableQuestionDialog = defineAsyncComponent(() => import("@/components/tableQuestions/SendTableQuestionDialog.vue"));
 
 const { item } = defineProps<{ item: Extract<AskItem, { kind: "table" }> }>();
@@ -67,6 +71,13 @@ const emit = defineEmits<{ rolled: [table: { name: string; dice: string | null }
 
 const toast = useToast();
 const tables = useFamiliarTables();
+
+const culture = computed(() => {
+  const found = table.value;
+  return found !== null && isCultureTable(found) ? found : null;
+});
+const freshSeed = () => Math.floor(Math.random() * 0x7fffffff);
+const nameSeed = ref(freshSeed());
 
 const latest = computed(() => item.rolls[0]);
 const table = computed(() => tables.resolve(item.tableId));

@@ -84,7 +84,15 @@ describe("the Name card's remembered picks (#1449)", () => {
     const ask = useAskUiStore();
     ask.openNames();
     expect(ask.open).toBe(true);
-    expect(ask.takePendingNames()).toBe(true);
-    expect(ask.takePendingNames()).toBe(false);
+    expect(ask.takePendingNames()).toEqual({ cultureId: null });
+    expect(ask.takePendingNames()).toBeNull();
+  });
+
+  // Bug caught: a culture asked for (the editor's Build names, a shelf row) dropped on the way to the card, so it opened on Automatic.
+  it("carries the culture a Name card was asked to start on", () => {
+    setActivePinia(createPinia());
+    const ask = useAskUiStore();
+    ask.openNames("grimoire_names_coastal");
+    expect(ask.takePendingNames()).toEqual({ cultureId: "grimoire_names_coastal" });
   });
 });

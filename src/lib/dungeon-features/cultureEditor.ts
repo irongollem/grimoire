@@ -13,6 +13,14 @@ import { HUMAN_GRID } from "@/lib/names/defaults";
 import { canBuild } from "@/lib/names/patterns";
 import type { NamePartSlot, RollTableEntry } from "@/types/rollTable.types";
 
+/** A table is a culture when it has name patterns; a culture is built from, never rolled, placed, linked or asked about. */
+export const isCultureTable = (table: { name_patterns?: readonly string[] | null }): boolean => table.name_patterns != null;
+
+/** The tables a list may offer to roll, place or link: cultures left out (#1449). */
+export function withoutCultures<T extends { name_patterns?: readonly string[] | null }>(tables: readonly T[]): T[] {
+  return tables.filter((t) => !isCultureTable(t));
+}
+
 /** Every pattern a culture may switch on, in the order the chips show, with its readable label. */
 export const CULTURE_PATTERNS: ReadonlyArray<{ id: NamePatternId; label: string }> = [
   { id: "family", label: "Start + End · family" },

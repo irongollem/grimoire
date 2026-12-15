@@ -4,7 +4,8 @@
       <h2 class="text-heading font-bold text-foreground">{{ table ? (table.name_patterns ? `${table.name} · name parts` : table.name) : "Roll Table" }}</h2>
       <div class="flex shrink-0 items-center gap-2">
         <!-- A library table rolls where it is (#1449); copying is for editing. -->
-        <AppButton v-if="table && canRoll" variant="outline" size="sm" label="Roll in the Familiar" @click="ask.openTable(table.id)" />
+        <AppButton v-if="table && canRoll && table.name_patterns" variant="primary" size="sm" label="Build names" data-testid="build-names" @click="ask.openNames(table.id)" />
+        <AppButton v-else-if="table && canRoll" variant="outline" size="sm" label="Roll in the Familiar" @click="ask.openTable(table.id)" />
         <AppButton variant="subtle" size="sm" label="Back" @click="emit('done')" />
       </div>
     </div>
