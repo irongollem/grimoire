@@ -17,18 +17,21 @@
       />
 
       <!-- More button (always) -->
-      <button
-        type="button"
-        class="relative flex flex-col items-center justify-center gap-0.5 flex-1 py-2.5 sm:py-3 transition-colors"
-        :class="showMore ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
+      <AppButton
+        variant="ghost"
+        size="inline"
+        :active="showMore"
+        active-fill="none"
+        class="relative flex-1 flex-col gap-0.5 py-2.5 sm:py-3"
+        data-testid="bar-more"
         @click="emit('open-more')"
       >
         <IconGridView class="h-5 w-5 shrink-0" />
         <!-- Something new in a section that lives behind More at this width. -->
         <span v-if="moreUnreadMobile" class="sm:hidden absolute top-1.5 left-1/2 ml-1.5 h-2 w-2 rounded-full bg-destructive" aria-label="New" />
         <span v-if="moreUnreadTablet" class="hidden sm:block absolute top-1.5 left-1/2 ml-1.5 h-2 w-2 rounded-full bg-destructive" aria-label="New" />
-        <span class="text-label md:text-xs">More</span>
-      </button>
+        <span class="text-label font-normal md:text-xs">More</span>
+      </AppButton>
 
     </div>
   </nav>
@@ -37,6 +40,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { IconGridView } from '@/lib/icons';
+import AppButton from "@/components/common/controls/AppButton.vue";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
