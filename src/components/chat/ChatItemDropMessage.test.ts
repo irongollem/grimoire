@@ -153,3 +153,31 @@ describe("ChatItemDropMessage hide AI art (#1178)", () => {
     expect(mountCard(meta({ image_url: AI })).find("img").attributes("src")).toBe(AI);
   });
 });
+
+describe("ChatItemDropMessage rarity", () => {
+  const rare = { item_rarity: "very_rare", library_item_id: "srd_flame-tongue" };
+  const card = (over: Partial<ItemDropMetadata>, extra: Record<string, unknown> = {}) =>
+    mount(ChatItemDropMessage, {
+      props: { meta: meta(over), messageId: "m1", senderName: "DM", timeLabel: "10:00", expanded: true, ...extra } as never,
+      global: { stubs: { ChatItemDropDetails: { name: "DetailsStub", props: ["itemId", "hideRarity"], template: "<div />" } } },
+    });
+  const hidden = (w: ReturnType<typeof card>) => w.findComponent({ name: "DetailsStub" }).props("hideRarity");
+
+  // Bug caught: a free or Need or Greed card naming the rarity of an item nobody has identified.
+  it("leaves it off for a player while the item will arrive unidentified, in its details too", () => {
+    const w = card(rare);
+    expect(w.text()).not.toContain("Very Rare");
+    expect(hidden(w)).toBe(true);
+  });
+
+  // Bug caught: the rarity gone from an identified drop, or from the DM's own view.
+  it("says it for an identified item, a mundane one, and to the DM", () => {
+    const known = card({ ...rare, is_identified: true });
+    expect(known.text()).toContain("Very Rare");
+    expect(hidden(known)).toBe(false);
+    expect(card({ item_rarity: "mundane" }).text()).toContain("Mundane");
+    const dm = card(rare, { isDM: true });
+    expect(dm.text()).toContain("Very Rare");
+    expect(hidden(dm)).toBe(false);
+  });
+});

@@ -182,3 +182,15 @@ describe("openTableItems", () => {
     expect(openTableItems([m], "me", SINCE, DND5E_CURRENCY, "m1")).toEqual([]);
   });
 });
+
+describe("openTableItems rarity", () => {
+  // Bug caught: the waiting row naming the rarity of an item nobody has identified.
+  it("gives the rarity only for a drop that will arrive identified", () => {
+    const drop = { item_id: null, item_name: "Ring", item_rarity: "rare", quantity: 1, claimed_by_user_id: null, claimed_by_name: null, claimed_party_member_id: null };
+    const detail = (extra: Record<string, unknown>) =>
+      openTableItems([msg({ id: "d", type: "item_drop", created_at: "2026-10-05T11:00:00Z", metadata: { ...drop, ...extra } })], "me", SINCE, DND5E_CURRENCY, "m1")[0].detail;
+    expect(detail({})).toBeNull();
+    expect(detail({ is_identified: false })).toBeNull();
+    expect(detail({ is_identified: true })).toBe("Rare");
+  });
+});

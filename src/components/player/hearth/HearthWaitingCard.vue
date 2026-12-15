@@ -18,7 +18,7 @@
           {{ item.quantity_remaining ?? item.quantity }} of {{ item.quantity }} left
         </span>
         <QualityBadge v-if="item.quality" :quality="item.quality" size="sm" />
-        <span v-if="item.item_rarity" class="text-caption text-muted-foreground">{{ itemRarityLabel(item.item_rarity) }}</span>
+        <span v-if="item.item_rarity && !rarityHidden" class="text-caption text-muted-foreground">{{ itemRarityLabel(item.item_rarity) }}</span>
       </template>
       <template v-else>
         <span class="font-semibold">{{ row.title }}</span>
@@ -29,7 +29,7 @@
     <div v-if="item && expanded" class="flex flex-col gap-1.5">
       <img v-if="art" :src="art" alt="" class="max-h-40 w-full rounded object-cover" />
       <p v-if="item.description" class="text-caption text-muted-foreground italic">{{ item.description }}</p>
-      <ChatItemDropDetails v-if="detailsRef" :item-id="detailsRef" />
+      <ChatItemDropDetails v-if="detailsRef" :item-id="detailsRef" :hide-rarity="rarityHidden" />
     </div>
 
     <!-- The chat's own roll panel, its small buttons grown to a finger's size. -->
@@ -119,6 +119,7 @@ import type { WaitingRow } from "@/composables/player/useHearthWaiting";
 import { useLowArt } from "@/composables/useLowArt";
 import { formatCoins, type Coins } from "@/lib/currency/currency";
 import { inventoryItemRef } from "@/lib/itemRef";
+import { dropIsIdentified } from "@/lib/items/dropIdentified";
 import { itemRarityLabel } from "@/types/item.types";
 import type { CurrencyDropMetadata, ItemDropMetadata, LootRollChoice } from "@/types/chat.types";
 
@@ -158,6 +159,7 @@ const tone = computed(() => {
 const { currency } = useCurrency();
 const money = (amount: Coins) => formatCoins(amount, currency.value);
 
+const rarityHidden = computed(() => !!item.value && !dropIsIdentified(item.value));
 const rollOpen = computed(() => item.value?.roll !== undefined && item.value.roll.resolved_at === null);
 /** A drop with no list of takers is claimed whole, as the chat's "Claim" does. */
 const takesAll = computed(() => item.value?.claims === undefined && (item.value?.quantity ?? 1) > 1);

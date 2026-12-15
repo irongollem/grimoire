@@ -45,7 +45,7 @@
         </component>
         <QualityBadge v-if="meta.quality" :quality="meta.quality" size="sm" />
         <span
-          v-if="meta.item_rarity"
+          v-if="meta.item_rarity && !rarityHidden"
           class="text-caption-sm text-muted-foreground"
         >
           {{ itemRarityLabel(meta.item_rarity) }}
@@ -72,7 +72,7 @@
           />
         </template>
       </AppButton>
-      <ChatItemDropDetails v-if="expanded && detailsRef" :item-id="detailsRef" />
+      <ChatItemDropDetails v-if="expanded && detailsRef" :item-id="detailsRef" :hide-rarity="rarityHidden" />
 
       <ChatLootRollPanel
         v-if="meta.roll"
@@ -202,6 +202,7 @@ import QualityBadge from '@/components/inventory/QualityBadge.vue';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue';
 import { inventoryItemRef } from '@/lib/itemRef';
+import { dropIsIdentified } from '@/lib/items/dropIdentified';
 import { itemRarityLabel } from '@/types/item.types';
 import type { ItemDropMetadata, LootRollChoice } from '@/types/chat.types';
 
@@ -235,6 +236,9 @@ const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library
 
 /** The entry whose details the card opens: none for a player while the drop is unidentified, since the entry says what it is. */
 const detailsRef = computed(() => (isDM || meta.is_identified !== false ? itemRef.value : null));
+
+/** Rarity spoils an item nobody has identified; the DM, who handed it out, still reads it. */
+const rarityHidden = computed(() => !isDM && !dropIsIdentified(meta));
 
 /** A Need or Greed window is open: grabbing and claiming wait for it. */
 const rollOpen = computed(() => meta.roll !== undefined && meta.roll.resolved_at === null);

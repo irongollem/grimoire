@@ -15,7 +15,7 @@
             {{ ITEM_TYPE_LABELS[item.item_type] }}{{ item.subtype ? `, ${item.subtype}` : '' }}
           </span>
         </div>
-        <div class="flex justify-between gap-2">
+        <div v-if="!hideRarity" class="flex justify-between gap-2">
           <span class="text-muted-foreground shrink-0">Rarity</span>
           <span class="font-semibold" :class="RARITY_TEXT[item.rarity]">
             {{ ITEM_RARITY_LABELS[item.rarity] }}
@@ -99,7 +99,11 @@ import {
   RARITY_VAR,
 } from "@/types/item.types";
 
-const props = defineProps<{ itemId: string }>();
+const props = defineProps<{
+  itemId: string;
+  /** The drop will arrive unidentified, so its rarity is not yet the reader's to know. */
+  hideRarity?: boolean;
+}>();
 
 // Base-table lookup (owner RLS — resolves for the DM, always null for a
 // player) combined with the player-visible projection (resolves once the
@@ -134,7 +138,7 @@ const isPending = computed(() =>
 /** Border tint from the ramp token. `color-mix` rather than an appended hex
  *  alpha, which only worked while these were hex literals (#744). */
 const rarityTint = computed(() =>
-  item.value
+  item.value && !props.hideRarity
     ? `color-mix(in oklab, ${RARITY_VAR[item.value.rarity]} 33%, transparent)`
     : "transparent",
 );

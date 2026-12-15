@@ -1,4 +1,5 @@
 import { formatCoins, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
+import { dropIsIdentified } from "@/lib/items/dropIdentified";
 import { itemRarityLabel } from "@/types/item.types";
 import type {
   CampaignMessage,
@@ -43,7 +44,7 @@ function describe(
       if (d.roll && d.roll.resolved_at === null && myMemberId && d.roll.entries.some((e) => e.party_member_id === myMemberId)) {
         return null;
       }
-      return { kind: "item", title: withQuantity(d.item_name, left), detail: d.item_rarity && itemRarityLabel(d.item_rarity) };
+      return { kind: "item", title: withQuantity(d.item_name, left), detail: d.item_rarity && dropIsIdentified(d) ? itemRarityLabel(d.item_rarity) : null };
     }
     case "currency_drop": {
       const d = m.metadata as CurrencyDropMetadata | null;

@@ -41,3 +41,16 @@ describe("ChatItemDropDetails on a base (#1359)", () => {
     h.library = {};
   });
 });
+
+describe("ChatItemDropDetails rarity", () => {
+  // Bug caught: "Show Details" naming the rarity the card itself keeps off.
+  it("leaves the rarity row and its tint off when asked", () => {
+    const shown = show({ rarity: "very_rare" });
+    expect(shown.text()).toContain("Very Rare");
+    const hidden = mount(ChatItemDropDetails, { props: { itemId: "0b1f3c52-6a0e-4f5b-9a55-1c2d3e4f5a6b", hideRarity: true }, global: { stubs: { RichTextViewer: true } } });
+    expect(hidden.text()).toContain("Armor");
+    expect(hidden.text()).not.toContain("Rarity");
+    expect(hidden.text()).not.toContain("Very Rare");
+    expect(hidden.find(".rounded.border").attributes("style") ?? "").not.toContain("--");
+  });
+});

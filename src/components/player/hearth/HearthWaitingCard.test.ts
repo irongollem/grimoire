@@ -11,7 +11,7 @@ vi.mock("@/composables/currency/useCurrency", () => ({ useCurrency: () => ({ cur
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(false) }) }));
 vi.mock("@/composables/ai/useHideAiArt", () => ({ useHideAiArt: () => ({ shownArt: (url?: string | null) => url ?? null }) }));
 vi.mock("@/components/chat/ChatItemDropDetails.vue", () => ({
-  default: { props: ["itemId"], template: '<div data-testid="details">{{ itemId }}</div>' },
+  default: { props: ["itemId", "hideRarity"], template: '<div data-testid="details" :data-hide-rarity="String(hideRarity)">{{ itemId }}</div>' },
 }));
 
 const potion: ItemDropMetadata = {
@@ -61,7 +61,7 @@ describe("HearthWaitingCard", () => {
 
   // Bug caught: the stored rarity key shown to the player ("very_rare").
   it("says a rarity in words", () => {
-    const text = render({ row: row("item", { ...potion, item_rarity: "very_rare" }) }).text();
+    const text = render({ row: row("item", { ...potion, item_rarity: "very_rare", is_identified: true }) }).text();
     expect(text).toContain("Very Rare");
     expect(text).not.toContain("very_rare");
   });
@@ -118,5 +118,15 @@ describe("HearthWaitingCard", () => {
     const button = render({ row: waiting, busy: true }).findAll("button")[0];
     expect(button.text()).toContain(label);
     expect(button.attributes("disabled")).toBeDefined();
+  });
+});
+
+describe("HearthWaitingCard rarity", () => {
+  // Bug caught: a free or Need or Greed card naming the rarity of an item nobody has identified.
+  it("leaves the rarity off an item that will arrive unidentified, in its details too", async () => {
+    const wrapper = render({ row: row("item", { ...potion, item_rarity: "very_rare" }) });
+    expect(wrapper.text()).not.toContain("Very Rare");
+    await press(wrapper, "Show details");
+    expect(wrapper.find('[data-testid="details"]').attributes("data-hide-rarity")).toBe("true");
   });
 });
