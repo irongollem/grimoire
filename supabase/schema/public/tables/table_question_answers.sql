@@ -16,7 +16,7 @@ CREATE TABLE public.table_question_answers (
     inventory_item_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT table_question_answers_rolled_check CHECK (((rolled >= 1) AND (rolled <= 100)))
+    CONSTRAINT table_question_answers_rolled_check CHECK (((rolled >= 1) AND (rolled <= 9999)))
 );
 
 --

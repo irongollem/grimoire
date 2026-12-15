@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(11);
 
 -- Weighted roll tables (20261215032702, #1449): a table with no die is rolled by its entries' weights, and a
 -- question made from one rolls 1..total weight. Each test names the bug it fails on.
@@ -57,6 +57,21 @@ select throws_ok($$
   insert into public.table_questions (campaign_id, user_id, prompt, mode, dice, options) values
     ('14490000-0000-4000-8000-000000000010', '14490000-0000-4000-8000-000000000001', 'Words?', 'roll', '1d8; drop', '[{"id":"a","label":"A"}]')
 $$, '23514', null, 'the pattern is anchored at both ends');
+
+-- The guard draws the face itself, so the seed is fixed to draw one above 100 every run.
+insert into public.table_questions (id, campaign_id, user_id, prompt, mode, dice, options) values
+  ('14490000-0000-4000-8000-000000000020', '14490000-0000-4000-8000-000000000010', '14490000-0000-4000-8000-000000000001', 'Far?', 'roll', '1d9999',
+   '[{"id":"a","label":"A","min":1,"max":9999}]');
+select setseed(0.5);
+insert into public.table_question_answers (question_id, user_id)
+values ('14490000-0000-4000-8000-000000000020', '14490000-0000-4000-8000-000000000001');
+select ok((select rolled > 100 and option_id = 'a' from public.table_question_answers
+  where question_id = '14490000-0000-4000-8000-000000000020'), 'a face above 100 is stored and finds its entry');
+
+alter table public.table_question_answers disable trigger table_question_answers_guard;
+select throws_ok($$
+  update public.table_question_answers set rolled = 10000 where question_id = '14490000-0000-4000-8000-000000000020'
+$$, '23514', null, 'no die has more than 9999 faces');
 
 select * from finish();
 rollback;
