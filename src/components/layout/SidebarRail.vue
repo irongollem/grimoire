@@ -83,9 +83,8 @@ const isDm = computed(() => auth.currentRole === "dm");
 const foldKeys = formatCombo("mod+\\", isMacPlatform());
 const lookUpKeys = formatCombo("mod+k", isMacPlatform());
 
-/** The rail has nothing to drag, so editing opens the sidebar first. */
+/** The rail has nothing to drag, so editing shows the full sidebar: it saves no unfold, so Done returns to the rail. */
 function editSidebar() {
-  toggle();
   editing.value = true;
 }
 </script>

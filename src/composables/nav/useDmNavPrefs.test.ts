@@ -131,16 +131,43 @@ describe("useDmNavPrefs", () => {
     expect(routes(prefs.groups.value, "run").slice(0, 4)).toEqual(["/notes", "/dashboard", "/crafting", "/party"]);
   });
 
-  // Bug caught: reset leaving pages hidden or reordered, or also snapping the groups open and shut.
-  it("resets order and hidden pages, not folds", async () => {
+  // Bug caught: reset leaving pages hidden or reordered, or leaving the groups as the DM opened and shut them.
+  it("resets order, hidden pages and folds to the first-run look", async () => {
     const prefs = await load();
     const run = routes(prefs.groups.value, "run");
     lead(prefs, "run", "/notes");
     prefs.toggleHidden("/party");
     prefs.toggleFold("library");
+    prefs.toggleFold("run");
     prefs.reset();
     expect(routes(prefs.groups.value, "run")).toEqual(run);
+    expect((["run", "library", "make"] as const).map((id) => prefs.isFolded(id))).toEqual([false, true, true]);
+  });
+
+  // Bug caught: editing shows groups open by saving an unfold, so the DM's folds are gone once editing ends.
+  it("shows every group open while editing and leaves the saved folds alone", async () => {
+    const prefs = await load();
+    prefs.toggleFold("run");
+    const saved = localStorage.getItem("grimoire:dm-nav:a");
+    prefs.editing.value = true;
+    expect((["run", "library", "make"] as const).map((id) => prefs.isFolded(id))).toEqual([false, false, false]);
+    expect(localStorage.getItem("grimoire:dm-nav:a")).toBe(saved);
+    prefs.editing.value = false;
+    expect((["run", "library", "make"] as const).map((id) => prefs.isFolded(id))).toEqual([true, true, true]);
+  });
+
+  // Bug caught: two open tabs overwrite each other, the later write throwing away the earlier tab's choices.
+  it("takes another tab's saved choices instead of overwriting them", async () => {
+    const prefs = await load();
+    prefs.toggleHidden("/party");
+    const key = "grimoire:dm-nav:a";
+    localStorage.setItem(key, JSON.stringify({ order: [], hidden: ["/npcs"], folds: { library: false } }));
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: localStorage.getItem(key) }));
+    expect(routes(prefs.groups.value, "run")).toContain("/party");
+    expect(routes(prefs.groups.value, "world")).not.toContain("/npcs");
     expect(prefs.isFolded("library")).toBe(false);
+    prefs.toggleFold("run");
+    expect(JSON.parse(localStorage.getItem(key) ?? "{}").hidden).toEqual(["/npcs"]);
   });
 
   // Bug caught: the sidebar and the rail hold separate state, so a change needs a reload to show.

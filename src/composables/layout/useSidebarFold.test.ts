@@ -60,6 +60,39 @@ describe("useSidebarFold (#1437 y5)", () => {
 });
 
 describe("useDmSidebarFold (#1437)", () => {
+  // Bug caught: Edit sidebar on a folded runner saves an unfold, so the rail never comes back.
+  it("shows full while the sidebar is edited and folds again after, saving nothing", async () => {
+    goTo("/encounters/e1/run", "encounter-run");
+    const fold = (await loadDm())();
+    const { dmNavEditing: editing } = await import("@/composables/nav/dmNavEditing");
+    editing.value = true;
+    expect(fold.folded.value).toBe(false);
+    editing.value = false;
+    expect(fold.folded.value).toBe(true);
+    expect(safeLocalStorage().getItem("grimoire:dm-sidebar-fold:u1")).toBeNull();
+  });
+
+  // Bug caught: a second tab's fold overwritten by this tab's next toggle.
+  it("takes another tab's folds instead of overwriting them", async () => {
+    const fold = (await loadDm())();
+    fold.toggle();
+    const key = "grimoire:dm-sidebar-fold:u1";
+    safeLocalStorage().setItem(key, JSON.stringify({ "/quests": true }));
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: safeLocalStorage().getItem(key) }));
+    expect(fold.folded.value).toBe(false);
+    goTo("/quests", "quests");
+    expect(fold.folded.value).toBe(true);
+  });
+
+  // Bug caught: a damaged saved fold throws on boot or is read as a choice, taking the sidebar with it.
+  it.each(["{not json", "null", "7", '{"/npcs":"yes"}', "[true]"])("reads %s as nothing saved", async (raw) => {
+    safeLocalStorage().setItem("grimoire:dm-sidebar-fold:u1", raw);
+    const fold = (await loadDm())();
+    expect(fold.folded.value).toBe(false);
+    fold.toggle();
+    expect(fold.folded.value).toBe(true);
+  });
+
   // Bug caught: the runner opening with the full sidebar, or the rail leaking onto the page left for.
   it("opens the runner as a rail and the NPC list full", async () => {
     const fold = (await loadDm())();

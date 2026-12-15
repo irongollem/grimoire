@@ -75,7 +75,9 @@ vi.mock("@/components/campaign/NewCampaignModal.vue", async () => {
     default: defineComponent({
       props: { modelValue: Boolean },
       setup: (props) => () =>
-        props.modelValue ? h("div", { class: "fixed inset-0", "data-testid": "new-campaign-modal" }) : null,
+        props.modelValue
+          ? h("div", { class: "fixed inset-0", "data-testid": "new-campaign-modal" }, [h("div", { "aria-modal": "true" })])
+          : null,
     }),
   };
 });
@@ -86,6 +88,7 @@ const router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: "/encounters/:id/run", name: "encounter-run", component: { render: () => null } },
+    { path: "/login", name: "login", component: { render: () => null } },
     { path: "/campaign/settings", name: "campaign-settings", component: { render: () => null } },
     { path: "/:rest(.*)*", name: "page", component: { render: () => null } },
   ],
@@ -197,7 +200,7 @@ describe("the full sidebar", () => {
   });
 
   // Bug caught: Admin lost for app admins, or shown to everyone else.
-  it("lists Admin for an app admin only", async () => {
+  it("lists Admin in the full sidebar for an app admin only", async () => {
     await mountAt(FULL);
     expect(links()).not.toContain("/admin");
     auth.isAppAdmin = true;
@@ -223,17 +226,6 @@ describe("the full sidebar", () => {
     expect(links()).toContain("/party");
   });
 
-  // Bug caught: edit mode surviving onto the rail, where there is nothing to drag, and greeting the DM next visit.
-  it("ends edit mode when the sidebar becomes the rail", async () => {
-    await mountAt(FULL);
-    await click(q('[data-testid="sidebar-edit"]'));
-    await router.push(RAIL);
-    await flushPromises();
-    await router.push(FULL);
-    await flushPromises();
-    expect(q('[data-testid="sidebar-edit-banner"]')).toBeNull();
-  });
-
   // Bug caught: the fold button missing its key, so the shortcut is undiscoverable.
   it("names the fold key on the fold button", async () => {
     await mountAt(FULL);
@@ -253,7 +245,7 @@ describe("the rail", () => {
   });
 
   // Bug caught: Admin missing from the rail, or shown to every account.
-  it("lists Admin for an app admin only", async () => {
+  it("lists Admin as a rail glyph for an app admin only", async () => {
     await mountAt(RAIL);
     expect(byLabel("Admin")).toBeNull();
     auth.isAppAdmin = true;
@@ -353,13 +345,87 @@ describe("the rail", () => {
     expect(q('[data-testid="new-campaign-modal"]')).not.toBeNull();
   });
 
-  // Bug caught: the open button doing nothing, or the account menu's Edit sidebar landing in a rail with nothing to edit.
-  it("opens the full sidebar from the account menu's Edit sidebar, in edit mode", async () => {
+  // Bug caught: Edit sidebar from the rail saving an unfold for the page, so the rail never came back after Done.
+  it("shows the full sidebar for Edit sidebar without saving an unfold, and Done returns to the rail", async () => {
     await mountAt(RAIL);
     await click(q('[data-tour="account-menu"]'));
     await click([...document.querySelectorAll("button, a")].find((el) => el.textContent?.trim() === "Edit sidebar")!);
     expect(q('[data-testid="sidebar-unfold"]')).toBeNull();
     expect(q('[data-testid="sidebar-edit-banner"]')).not.toBeNull();
+    expect(localStorage.getItem(`grimoire:dm-sidebar-fold:u${account}`)).toBeNull();
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Done")!);
+    expect(q('[data-testid="sidebar-unfold"]')).not.toBeNull();
+    expect(localStorage.getItem(`grimoire:dm-sidebar-fold:u${account}`)).toBeNull();
+  });
+
+  // Bug caught: the fold button while editing toggling against the shown (full) state and leaving the rail stuck on.
+  it("folds with its button while editing, and ends the editing", async () => {
+    await mountAt(RAIL);
+    await click(q('[data-tour="account-menu"]'));
+    await click([...document.querySelectorAll("button, a")].find((el) => el.textContent?.trim() === "Edit sidebar")!);
+    await click(byLabel("Fold the sidebar"));
+    expect(q('[data-testid="sidebar-unfold"]')).not.toBeNull();
+    expect(q('[data-testid="sidebar-edit-banner"]')).toBeNull();
+  });
+
+  // Bug caught: a keyboard user unable to open a flyout, or left on the page behind it.
+  it("opens a flyout from the keyboard, moves focus in, and Escape returns it to the button", async () => {
+    await mountAt(RAIL);
+    const trigger = byLabel("Library")!;
+    trigger.focus();
+    trigger.click();
+    await settle();
+    const panel = flyout("Library")!;
+    expect(panel.contains(document.activeElement)).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    expect(shown(panel)).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  // Bug caught: the one click that should close a flyout swallowed by its own full-screen backdrop (the campaign switcher's).
+  it("closes on one click on a full-screen backdrop inside the flyout", async () => {
+    await mountAt(RAIL);
+    await click(byLabel("Library"));
+    const backdrop = document.createElement("div");
+    backdrop.className = "fixed inset-0";
+    flyout("Library")!.appendChild(backdrop);
+    backdrop.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await flushPromises();
+    expect(shown(flyout("Library"))).toBe(false);
+  });
+
+  // Bug caught: a flyout left hanging in the air when the rail's pages scroll away under its button.
+  it("closes when the rail's pages scroll, but not when its own list does", async () => {
+    await mountAt(RAIL);
+    await click(byLabel("Library"));
+    flyout("Library")!.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(shown(flyout("Library"))).toBe(true);
+    q('nav[aria-label="Main"]')!.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(shown(flyout("Library"))).toBe(false);
+  });
+
+  // Bug caught: Escape in the name box closing the whole account menu, so a cancelled rename also lost the menu.
+  it("cancels only the name edit on Escape, and closes the menu on the next", async () => {
+    await mountAt(RAIL);
+    await click(q('[data-tour="account-menu"]'));
+    await click([...document.querySelectorAll("button, a")].find((el) => el.textContent?.trim() === "Edit display name")!);
+    const input = q('input[placeholder="Your name"]')!;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(q('input[placeholder="Your name"]')).toBeNull();
+    expect(shown(flyout("Account menu"))).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(shown(flyout("Account menu"))).toBe(false);
+  });
+
+  // Bug caught: the rail claiming the dashboard widget's tour anchor, so the tour step lands on the rail button.
+  it("leaves the dm-session tour anchor to the dashboard widget", async () => {
+    await mountAt(RAIL);
+    expect(document.querySelectorAll('[data-tour="dm-session"]')).toHaveLength(0);
   });
 
   // Bug caught: the open-the-sidebar button not unfolding.

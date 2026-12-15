@@ -6,6 +6,9 @@
   <div ref="anchor" class="flex justify-center">
     <slot name="trigger" :open="open" :toggle="toggle" />
   </div>
+  <!-- z-150: above the sidebar (z-40), the page's sticky chrome (z-30) and the campaign switcher's dropdown, below the
+       modal layer (z-200 up, `modalStack`) so a dialog opened from here covers it. There is no tier table: z-200, z-300
+       and z-9999 are each written where they are used. -->
   <Teleport to="body">
     <div
       v-if="mounted"
@@ -28,6 +31,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch, type CSSProperties } from "vue";
 import { useRoute } from "vue-router";
+import { isInsideModal } from "@/components/layout/insideModal";
 import { useHotkeys } from "@/composables/useHotkeys";
 
 const { label, panelClass = "w-60", eager = false, scroll = true } = defineProps<{
@@ -81,15 +85,29 @@ function close() {
 function onOutsidePointer(event: PointerEvent) {
   const target = event.target;
   if (!(target instanceof Element)) return;
-  if (panel.value?.contains(target) || anchor.value?.contains(target)) return;
-  // A modal (`fixed inset-0`) or a picker opened from in here is teleported away, so it is outside only in the DOM.
-  if (target.closest(".fixed.inset-0, [data-nested-popover]")) return;
+  if (panel.value?.contains(target)) {
+    // The contents' own click-away backdrop (the campaign switcher's) takes the click that should also close the flyout.
+    const backdrop = target.closest(".fixed.inset-0");
+    if (backdrop && backdrop !== panel.value && panel.value.contains(backdrop)) close();
+    return;
+  }
+  if (anchor.value?.contains(target)) return;
+  // A modal or a picker opened from in here is teleported away, so it is outside only in the DOM.
+  if (isInsideModal(target)) return;
   close();
+}
+
+/** The flyout hangs beside its button, so a scroll of whatever holds the button would leave it behind: close it. */
+function onScroll(event: Event) {
+  const target = event.target;
+  if (!(target instanceof Element) || !anchor.value || panel.value?.contains(target)) return;
+  if (target.contains(anchor.value)) close();
 }
 
 function listen(on: boolean) {
   const method = on ? "addEventListener" : "removeEventListener";
   document[method]("pointerdown", onOutsidePointer as EventListener, true);
+  document[method]("scroll", onScroll, true);
   window[method]("resize", place);
 }
 

@@ -1,6 +1,7 @@
 // Module-level state is intentional: the sidebar draws it and the layout's hotkey toggles it, so both must see one value.
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
+import { dmNavEditing } from "@/composables/nav/dmNavEditing";
 import { useBelow } from "@/composables/useBreakpoint";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { sidebarPage } from "@/lib/sidebarPage";
@@ -49,6 +50,14 @@ function readDmFolds(key: string): DmFolds {
 
 const writtenDm = ref<Record<string, DmFolds>>({});
 
+// Another tab folded a page: take its copy rather than overwrite it with ours on the next toggle.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === null) writtenDm.value = {};
+    else if (event.key.startsWith(`${DM_FOLD_KEY}:`)) writtenDm.value = { ...writtenDm.value, [event.key]: readDmFolds(event.key) };
+  });
+}
+
 /** Whether the DM sidebar is the 64px rail on the current page (#1437). Kept per account. */
 export function useDmSidebarFold() {
   const route = useRoute();
@@ -59,12 +68,14 @@ export function useDmSidebarFold() {
     return key ? (writtenDm.value[key] ?? readDmFolds(key)) : {};
   });
   const page = computed(() => sidebarPage(route.path, String(route.name ?? route.path)));
-  const folded = computed(() => folds.value[page.value.key] ?? page.value.startsFolded);
+  const savedFolded = computed(() => folds.value[page.value.key] ?? page.value.startsFolded);
+  // Editing the sidebar shows it full without saving an unfold: the fold returns when editing ends.
+  const folded = computed(() => !dmNavEditing.value && savedFolded.value);
 
   function toggle() {
     const key = storageKey.value;
     if (!key) return;
-    const next = { ...folds.value, [page.value.key]: !folded.value };
+    const next = { ...folds.value, [page.value.key]: !savedFolded.value };
     writtenDm.value = { ...writtenDm.value, [key]: next };
     try {
       safeLocalStorage().setItem(key, JSON.stringify(next));

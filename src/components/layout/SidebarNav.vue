@@ -7,6 +7,7 @@
       :key="group.id"
       :label="group.label"
       :folded="isFolded(group.id)"
+      :editing="editing"
       :count="group.items.length"
       :holds-page="group.items.some((item) => route.path.startsWith(item.to))"
       @toggle="toggleFold(group.id)"

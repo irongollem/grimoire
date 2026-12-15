@@ -6,7 +6,7 @@
     class="hidden sidenav:flex flex-col shrink-0 border-r border-border bg-card h-dvh sticky top-0 z-40"
     :class="folded ? 'w-16' : 'w-60'"
   >
-    <SidebarRail v-if="folded" />
+    <SidebarRailLazy v-if="folded" />
 
     <template v-else>
       <div class="space-y-2 border-b border-border px-3 py-3">
@@ -23,7 +23,7 @@
             aria-expanded="true"
             :tooltip="`Fold the sidebar (${foldKeys})`"
             data-testid="sidebar-fold"
-            @click="toggle"
+            @click="fold"
           >
             <KeyCap>{{ foldKeys }}</KeyCap>
           </AppButton>
@@ -66,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount } from "vue";
 import AskButton from "@/components/ask/AskButton.vue";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -74,6 +74,7 @@ import KeyCap from "@/components/common/controls/KeyCap.vue";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
 import AccountMenu from "@/components/layout/AccountMenu.vue";
 import CampaignSwitcher from "@/components/layout/CampaignSwitcher.vue";
+import { loadSidebarRail, SidebarRailLazy } from "@/components/layout/lazyRail";
 import SessionRail from "@/components/layout/SessionRail.vue";
 import SidebarNav from "@/components/layout/SidebarNav.vue";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
@@ -86,7 +87,6 @@ import { IconChevronsLeft } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
 
 // Most pages open with the full sidebar, and most visits never edit it: neither is boot weight.
-const SidebarRail = defineAsyncComponent(() => import("@/components/layout/SidebarRail.vue"));
 const SidebarEditBanner = defineAsyncComponent(() => import("@/components/layout/SidebarEditBanner.vue"));
 
 const auth = useAuthStore();
@@ -97,10 +97,17 @@ const { editing } = useDmNavPrefs();
 const isDm = computed(() => auth.currentRole === "dm");
 const foldKeys = formatCombo("mod+\\", isMacPlatform());
 
-// Edit mode ends with the list it edits: the rail has none, and it must not be waiting on the next visit.
-watch(folded, (isRail) => {
-  if (isRail) editing.value = false;
-});
+// A page that opens folded asks for the rail's chunk now, so it overlaps the rest of boot rather than starting at render.
+if (folded.value) void loadSidebarRail().catch(() => undefined);
+
+/**
+ * Folding ends editing first. Editing shows the full sidebar whatever the page has saved, so on a page saved as the
+ * rail, ending it is the fold already; toggling as well would save an unfold.
+ */
+function fold() {
+  editing.value = false;
+  if (!folded.value) toggle();
+}
 onBeforeUnmount(() => {
   editing.value = false;
 });

@@ -1,5 +1,6 @@
 // Which pages the DM's sidebar and rail show, in what order, and which groups are folded (#1437 n1).
 import { computed, ref, type ComputedRef } from "vue";
+import { dmNavEditing as editing } from "@/composables/nav/dmNavEditing";
 import { useRoute } from "vue-router";
 import { NAV_GROUPS, type NavGroup, type NavGroupId, type NavItem } from "@/lib/nav";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
@@ -43,7 +44,14 @@ function readPrefs(key: string): DmNavPrefs {
 
 // Shared by the sidebar and the rail, and still right for the session if storage refuses the write.
 const written = ref<Record<string, DmNavPrefs>>({});
-const editing = ref(false);
+
+// Another tab wrote this account's prefs: take its copy instead of overwriting it with ours on the next write.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === null) written.value = {};
+    else if (event.key.startsWith(`${KEY}:`)) written.value = { ...written.value, [event.key]: readPrefs(event.key) };
+  });
+}
 
 export function useDmNavPrefs() {
   const auth = useAuthStore();
@@ -89,12 +97,14 @@ export function useDmNavPrefs() {
     }
   }
 
-  function isFolded(id: NavGroupId): boolean {
-    return prefs.value.folds[id] ?? NAV_GROUPS.find((group) => group.id === id)?.startsFolded ?? false;
-  }
+  const savedFold = (id: NavGroupId): boolean =>
+    prefs.value.folds[id] ?? NAV_GROUPS.find((group) => group.id === id)?.startsFolded ?? false;
+
+  /** While the sidebar is edited every group shows open, whatever is saved; the saved fold is untouched. */
+  const isFolded = (id: NavGroupId): boolean => !editing.value && savedFold(id);
 
   function toggleFold(id: NavGroupId): void {
-    store({ folds: { ...prefs.value.folds, [id]: !isFolded(id) } });
+    store({ folds: { ...prefs.value.folds, [id]: !savedFold(id) } });
   }
 
   function setOrder(id: NavGroupId, routes: string[]): void {
@@ -109,9 +119,9 @@ export function useDmNavPrefs() {
     store({ hidden: hidden.includes(to) ? hidden.filter((r) => r !== to) : [...hidden, to] });
   }
 
-  /** Order and hidden pages back to default; the folds stay. */
+  /** Everything back to the first-run look: order, hidden pages and folds. */
   function reset(): void {
-    store({ order: [], hidden: [] });
+    store({ order: [], hidden: [], folds: {} });
   }
 
   return { groups, editGroups, isFolded, toggleFold, setOrder, toggleHidden, reset, editing };

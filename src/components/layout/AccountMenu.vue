@@ -15,6 +15,8 @@
           data-tour="account-menu"
           :aria-label="`Account menu for ${shownName}`"
           :aria-expanded="open"
+          @pointerenter="loadAccountMenuPanel"
+          @focus="loadAccountMenuPanel"
           @click="toggle"
         >
           <span class="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-label-lg font-semibold text-foreground">
@@ -24,7 +26,7 @@
       </RailTip>
     </template>
     <template #default="{ close }">
-      <AccountMenuPanel
+      <AccountMenuPanelLazy
         edit-sidebar
         @close="close"
         @report-bug="bugReportOpen = true"
@@ -46,7 +48,7 @@
         data-slip
         class="absolute bottom-full left-3 right-3 mb-1 overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
       >
-        <AccountMenuPanel @close="menuOpen = false" @report-bug="bugReportOpen = true" />
+        <AccountMenuPanelLazy @close="menuOpen = false" @report-bug="bugReportOpen = true" />
       </div>
     </Transition>
 
@@ -59,6 +61,8 @@
       :class="cn('justify-start gap-2 px-1 py-1 rounded-md hover:bg-secondary/60', menuOpen && 'bg-secondary/60')"
       :aria-label="`Account menu for ${shownName}`"
       :aria-expanded="menuOpen"
+      @pointerenter="loadAccountMenuPanel"
+      @focus="loadAccountMenuPanel"
       @click="menuOpen = !menuOpen"
     >
       <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-label-lg font-semibold text-foreground">
@@ -76,6 +80,8 @@
 import { computed, defineAsyncComponent, ref, useTemplateRef } from "vue";
 import { onClickOutside } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { AccountMenuPanelLazy, loadAccountMenuPanel } from "@/components/layout/lazyChunks";
+import { isInsideModal } from "@/components/layout/insideModal";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { IconChevronsUpDown } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -84,9 +90,8 @@ import { useAuthStore } from "@/stores/auth";
 const { rail = false } = defineProps<{ rail?: boolean }>();
 const emit = defineEmits<{ "edit-sidebar": [] }>();
 
-// The menu's body and the rail's flyout parts load when first wanted: most visits never open the menu, and the full
-// sidebar never draws the flyout (#1437 n1, DM boot budget).
-const AccountMenuPanel = defineAsyncComponent(() => import("@/components/layout/AccountMenuPanel.vue"));
+// The menu's body (lazyChunks, fetched when the pointer reaches the button) and the rail's flyout parts load when first
+// wanted: most visits never open the menu, and the full sidebar never draws the flyout (#1437 n1, DM boot budget).
 const RailFlyout = defineAsyncComponent(() => import("@/components/layout/RailFlyout.vue"));
 const RailTip = defineAsyncComponent(() => import("@/components/layout/RailTip.vue"));
 
@@ -104,8 +109,8 @@ const userInitial = computed(() => shownName.value.charAt(0).toUpperCase() || "?
 const menuOpen = ref(false);
 const root = useTemplateRef("root");
 onClickOutside(root, (e) => {
-  // Ignore clicks inside a teleported modal (fixed inset-0 backdrop)
-  if ((e.target as Element).closest(".fixed.inset-0")) return;
+  // A click inside a modal opened from here is outside the menu in the DOM only.
+  if (e.target instanceof Element && isInsideModal(e.target)) return;
   menuOpen.value = false;
 });
 </script>

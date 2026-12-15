@@ -14,6 +14,7 @@
   >
     <slot />
   </div>
+  <!-- z-150: the flyouts' tier (see RailFlyout), under the modal layer. -->
   <Teleport to="body">
     <div
       v-if="visible && !disabled"

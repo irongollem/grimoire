@@ -32,7 +32,7 @@ The account menu holds: **Edit display name**, the DM/Player mode toggle, **Acco
 
 ### Making the sidebar yours
 
-**Edit sidebar** lets you drag pages into another order within their group and **Hide** the ones you never use (**Show** brings one back). **Done** ends editing and **Reset to default** restores the original order and shows everything. A hidden page is still found by **Look up**. The order, the hidden pages and the folded groups are kept for your account on this device; the bottom bar has its own choice.
+**Edit sidebar** opens every group so you can see all of it, and lets you drag pages into another order within their group and **Hide** the ones you never use (**Show** brings one back). **Done** ends editing and **Reset to default** restores the original order, shows everything and puts the groups back as they first were. A hidden page is still found by **Look up**. The order, the hidden pages and the folded groups are kept for your account on this device; the bottom bar has its own choice.
 
 ### The rail
 

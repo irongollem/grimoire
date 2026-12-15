@@ -10,7 +10,6 @@
         class="flex-1 min-w-0 text-caption"
         placeholder="Your name"
         @keydown.enter="saveName"
-        @keydown.esc="editingName = false"
       />
       <AppButton
         variant="ghost"
@@ -91,6 +90,7 @@ import ModeToggle from "@/components/layout/ModeToggle.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import { useUpdateCampaignMember } from "@/composables/campaign/useCampaignMembers";
+import { useHotkeys } from "@/composables/useHotkeys";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { IconBilling, IconBug, IconCheck, IconClose, IconDownload, IconDrag, IconEdit, IconLogOut, IconUserCircle } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
@@ -109,6 +109,13 @@ const displayName = computed(() => auth.membership?.display_name ?? "");
 const editingName = ref(false);
 const nameInput = ref("");
 const nameSaving = ref(false);
+
+// Escape in the name box cancels the edit and nothing more: `dismiss` makes it the newest Escape, so the flyout's own
+// Escape (which closes the whole menu) waits for the next press.
+useHotkeys(
+  () => [{ combo: "escape", description: "Cancel the name edit", hidden: true, dismiss: true, allowInTextEntry: true, handler: () => (editingName.value = false) }],
+  { enabled: () => editingName.value },
+);
 
 function startEdit() {
   nameInput.value = displayName.value;
