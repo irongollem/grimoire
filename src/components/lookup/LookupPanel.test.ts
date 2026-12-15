@@ -7,6 +7,8 @@ import type { LookupCommand } from "@/lib/search/lookupCommands";
 import type { SearchGroup } from "@/lib/search/mergeSearchHits";
 
 const push = vi.fn();
+const { count } = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count }));
 const canAsk = ref(true);
 const canLookUp = ref(true);
 const phone = ref(false);
@@ -94,6 +96,7 @@ describe("LookupPanel", () => {
     pages.value = [];
     actions.value = [];
     push.mockClear();
+    count.mockClear();
     confirm.mockClear().mockResolvedValue(true);
     reshuffleInitiative.mockClear();
     endSession.mockClear();
@@ -125,6 +128,32 @@ describe("LookupPanel", () => {
     expect(useLookupUiStore().subject).toEqual({ kind: "location", id: "l1", name: "Holdfast Mill", detail: "A mill" });
     expect(body().get('[data-testid="detail"]').text()).toBe("Holdfast Mill|A mill");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a picked result, a page and an action all counted as one thing (or not at all), so the audit cannot tell search use apart.
+  it("counts a picked result as search_pick and nothing else", async () => {
+    await opened("hold");
+    await rowNamed("Holdfast Mill").trigger("click");
+    await flushPromises();
+    expect(count).toHaveBeenCalledExactlyOnceWith("action", "search_pick");
+  });
+
+  it.each([
+    ["a page", { id: "page:/x", kind: "page", label: "Holds page", detail: null, to: "/x" }, "Holds page"],
+    ["an action", { id: "run:end-session", kind: "action", label: "End session", detail: null, run: "end-session" }, "End session"],
+  ] as const)("counts %s as search_command and not search_pick", async (_n, command, label) => {
+    if (command.kind === "page") pages.value = [command];
+    else actions.value = [command];
+    groups.value = [];
+    await opened("e");
+    await rowNamed(label).trigger("click");
+    await flushPromises();
+    expect(count).toHaveBeenCalledExactlyOnceWith("action", "search_command");
+  });
+
+  it("counts nothing for typing and looking", async () => {
+    await opened("hold");
+    expect(count).not.toHaveBeenCalled();
   });
 
   // Bug caught: rules and the campaign's own records mixed under one heading.
