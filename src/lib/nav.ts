@@ -1,5 +1,7 @@
 import {
   IconBrush,
+  IconDrawLine,
+  IconLibrary,
   IconNetwork,
   IconNavAtlas,
   IconNavBestiary,
@@ -42,6 +44,8 @@ export interface NavItem {
   to: string;
   icon: Component;
   description: string;
+  /** Plain words shown as a second line under a name of ours that does not say what it is. Look up finds it too. */
+  plain?: string;
   /** Plain words for a page whose name is a brand of ours ("tokens" for The Mint), so Look up finds it (#1437). */
   aliases?: readonly string[];
   /**
@@ -85,44 +89,80 @@ export interface NavItem {
    * Hide below `md`. For tools that target letter/A4 output (Scriptorium, Card
    * Forge, The Mint, …) where the editing surface is impractical on a phone.
    *
-   * Per item rather than per group, which is where it used to live. The Publish
-   * group happened to be uniformly A4-bound until Gallery joined it — and
-   * Gallery is a list of images, perfectly usable on a phone, so inheriting a
-   * group-level flag would have hidden it from the devices most likely to want
-   * it.
+   * Per item rather than per group: Make holds both A4-bound tools and Gallery,
+   * a list of images that is perfectly usable on a phone.
    */
   desktopOnly?: boolean;
 }
 
+export type NavGroupId = "run" | "world" | "library" | "make";
+
 export interface NavGroup {
+  id: NavGroupId;
   label: string;
   items: NavItem[];
+  /** Folded until the DM first opens it. */
+  startsFolded?: boolean;
+  /** One glyph on the folded rail that opens the group as a flyout, instead of one glyph per item. */
+  railFlyout?: { icon: Component };
 }
 
+/**
+ * The gear beside the campaign name, not a row in any group: it configures the campaign, so it sits where the
+ * campaign is named (#1437). Still in `NAV_ITEMS`, so Look up and the bar's pins can reach it.
+ */
+export const CAMPAIGN_SETTINGS: NavItem = {
+  label: "Settings",
+  to: "/campaign/settings",
+  icon: IconNavSettings,
+  description: "Campaign configuration",
+  requiresCampaign: true,
+};
+
+/** Four groups, by the job (#1437). */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    /**
-     * The campaign itself — the story you author and the things you reach for at
-     * the table. Ordered by how often a DM actually opens them rather than by
-     * when each was built, which is what the order used to be.
-     *
-     * Dashboard, Notes, Quests and Calendar lead because they are the session
-     * loop: what happened, what is next, when. NPCs and Atlas follow as the two
-     * things looked up mid-scene. Encounters and Soundboard sit with them
-     * because they are live-play surfaces, not prep ones. Party is lower than
-     * its importance suggests only because the Dashboard already shows it.
-     * Factions, Pantheon, Workshop and Interlude are world-building you set up
-     * once and revisit rarely. Sessions, the log of evenings played and what was
-     * written about each, sits at the foot beside Settings: it is looked at
-     * between sessions rather than during one. Settings is last everywhere, always.
-     */
-    label: "Campaign",
+    /** What the DM touches at the table. */
+    id: "run",
+    label: "Run",
     items: [
       {
         label: "Dashboard",
         to: "/dashboard",
         icon: IconNavDashboard,
         description: "Campaign overview",
+      },
+      {
+        label: "Party",
+        to: "/party",
+        singular: "hero",
+        feature: "party",
+        icon: IconNavParty,
+        description: "Track heroes & initiative",
+        requiresCampaign: true,
+      },
+      {
+        label: "Encounters",
+        to: "/encounters",
+        singular: "encounter",
+        feature: "encounters",
+        icon: IconNavEncounters,
+        description: "Build & run combat",
+        requiresCampaign: true,
+      },
+      {
+        label: "Sessions",
+        to: "/sessions",
+        icon: IconNavSessions,
+        description: "Every evening at the table, and its notes",
+        requiresCampaign: true,
+      },
+      {
+        label: "Soundboard",
+        to: "/soundboard",
+        icon: IconNavSoundboard,
+        description: "Ambient sounds & music",
+        requiresCampaign: true,
       },
       {
         label: "Notes",
@@ -133,28 +173,43 @@ export const NAV_GROUPS: NavGroup[] = [
         requiresCampaign: true,
       },
       {
-        label: "Canon",
+        label: "Workshop",
+        plain: "crafting",
+        to: "/crafting",
+        aliases: ["crafting", "recipes"],
+        singular: "recipe",
+        icon: IconNavWorkshop,
+        description: "Recipes & player crafting",
+        requiresCampaign: true,
+        ruleKey: "crafting",
+      },
+      {
+        label: "Interlude",
+        plain: "downtime",
+        to: "/downtime",
+        aliases: ["downtime"],
+        icon: IconNavInterlude,
+        description: "Downtime draws & outcomes",
+        requiresCampaign: true,
+        ruleKey: "downtime",
+      },
+      {
+        label: "Table",
         beta: true,
-        to: "/canon",
-        icon: IconNavCanon,
-        description: "Truths, lore and secrets",
+        to: "/table",
+        feature: "party",
+        requiresTable: true,
+        icon: IconNavTable,
+        description: "Play with an AI Narrator",
         requiresCampaign: true,
       },
-      {
-        label: "Quests",
-        to: "/quests",
-        singular: "quest",
-        icon: IconNavQuests,
-        description: "Quest log & objectives",
-        requiresCampaign: true,
-      },
-      {
-        label: "Calendar",
-        to: "/calendar",
-        icon: IconNavCalendar,
-        description: "Faerûn timeline",
-        requiresCampaign: true,
-      },
+    ],
+  },
+  {
+    /** The campaign's own records. */
+    id: "world",
+    label: "World",
+    items: [
       {
         label: "NPCs",
         to: "/npcs",
@@ -173,38 +228,11 @@ export const NAV_GROUPS: NavGroup[] = [
         requiresCampaign: true,
       },
       {
-        label: "Encounters",
-        to: "/encounters",
-        singular: "encounter",
-        feature: "encounters",
-        icon: IconNavEncounters,
-        description: "Build & run combat",
-        requiresCampaign: true,
-      },
-      {
-        label: "Soundboard",
-        to: "/soundboard",
-        icon: IconNavSoundboard,
-        description: "Ambient sounds & music",
-        requiresCampaign: true,
-      },
-      {
-        label: "Table",
-        beta: true,
-        to: "/table",
-        feature: "party",
-        requiresTable: true,
-        icon: IconNavTable,
-        description: "Play with an AI Narrator",
-        requiresCampaign: true,
-      },
-      {
-        label: "Party",
-        to: "/party",
-        singular: "hero",
-        feature: "party",
-        icon: IconNavParty,
-        description: "Track heroes & initiative",
+        label: "Quests",
+        to: "/quests",
+        singular: "quest",
+        icon: IconNavQuests,
+        description: "Quest log & objectives",
         requiresCampaign: true,
       },
       {
@@ -217,6 +245,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Pantheon",
+        plain: "gods",
         to: "/deities",
         aliases: ["deities", "gods"],
         singular: "deity",
@@ -225,7 +254,17 @@ export const NAV_GROUPS: NavGroup[] = [
         requiresCampaign: true,
       },
       {
+        label: "Canon",
+        plain: "lore and secrets",
+        beta: true,
+        to: "/canon",
+        icon: IconNavCanon,
+        description: "Truths, lore and secrets",
+        requiresCampaign: true,
+      },
+      {
         label: "Web",
+        plain: "who is tied to what",
         to: "/web",
         aliases: ["relationships"],
         icon: IconNetwork,
@@ -233,68 +272,33 @@ export const NAV_GROUPS: NavGroup[] = [
         requiresCampaign: true,
       },
       {
-        label: "Workshop",
-        to: "/crafting",
-        aliases: ["crafting", "recipes"],
-        singular: "recipe",
-        icon: IconNavWorkshop,
-        description: "Recipes & player crafting",
-        requiresCampaign: true,
-        ruleKey: "crafting",
-      },
-      {
-        label: "Interlude",
-        to: "/downtime",
-        aliases: ["downtime"],
-        icon: IconNavInterlude,
-        description: "Downtime draws & outcomes",
-        requiresCampaign: true,
-        ruleKey: "downtime",
-      },
-      {
-        label: "Sessions",
-        to: "/sessions",
-        icon: IconNavSessions,
-        description: "Every evening at the table, and its notes",
-        requiresCampaign: true,
-      },
-      {
-        label: "Settings",
-        to: "/campaign/settings",
-        icon: IconNavSettings,
-        description: "Campaign configuration",
+        label: "Calendar",
+        plain: "in-world dates",
+        to: "/calendar",
+        icon: IconNavCalendar,
+        description: "Faerûn timeline",
         requiresCampaign: true,
       },
     ],
   },
   {
     /**
-     * The 5e content a campaign draws on — statblocks, spells, items, species,
-     * rules. Was called "Assets", next to a one-item "Reference" group holding
-     * Reliquary alone.
+     * Reference shared across campaigns: statblocks, spells, items, species, rules. Switching campaign still
+     * changes what is in some of them (per-campaign source gating, `campaign_id` scoping).
      *
-     * Both names had stopped describing the split. "Assets" implied a global
-     * library standing apart from the campaign, and that stopped being true when
-     * Bestiary, Spellbook and Item Vault gained per-campaign source gating
-     * (`campaign_enabled_sources`) and `campaign_id` scoping: switching campaign
-     * changes what is in them, exactly as it does for Notes. And a group label
-     * over a single row is chrome that says nothing, so Reliquary — rules
-     * content by any reading — joins the rest of the rules content.
-     *
-     * What actually separates this group from Campaign is not scope but kind:
-     * above is the story you write, here is the material you write it from.
-     *
-     * These stay ungated (`requiresCampaign` unset) while every Campaign entry
-     * is gated, and that is a preference rather than an oversight: the group is
-     * a mix — Bestiary, Spellbook and Item Vault narrow to the active campaign,
-     * while Hall of Heroes and most of the Codex do not — so there is no single
-     * honest answer, and letting a DM browse content without first picking a
-     * campaign is the friendlier one.
+     * These stay ungated (`requiresCampaign` unset), and that is a preference rather than an oversight: the group
+     * is a mix (Bestiary, Spellbook and Item Vault narrow to the active campaign, while Hall of Heroes and most of
+     * the Codex do not), so there is no single honest answer, and letting a DM browse content without first
+     * picking a campaign is the friendlier one.
      */
-    label: "Compendium",
+    id: "library",
+    label: "Library",
+    startsFolded: true,
+    railFlyout: { icon: IconLibrary },
     items: [
       {
         label: "Reliquary",
+        plain: "rules",
         to: "/rules",
         aliases: ["rules", "DM screen"],
         singular: "rule",
@@ -332,6 +336,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Character Codex",
+        plain: "species and classes",
         to: "/codex",
         aliases: ["species", "classes", "backgrounds", "feats"],
         feature: "character-codex",
@@ -341,6 +346,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Dungeon Craft",
+        plain: "traps and puzzles",
         to: "/dungeon-craft",
         aliases: ["traps", "puzzles", "roll tables"],
         icon: IconNavDungeonCraft,
@@ -348,6 +354,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Hall of Heroes",
+        plain: "ready-made heroes",
         to: "/hall-of-heroes",
         icon: IconNavHeroes,
         description: "Iconic characters importable into any campaign",
@@ -355,14 +362,11 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    /**
-     * Tools that turn a campaign into something outside the app — a PDF, a
-     * printed card, a token, a mini, an image.
-     *
-     * Gallery moved here from "Assets": every image you have generated is the
-     * output of these tools, not 5e content you build a campaign from.
-     */
-    label: "Publish",
+    /** Tools that produce something to print, hand out or show. Gallery is here as the output of them. */
+    id: "make",
+    label: "Make",
+    startsFolded: true,
+    railFlyout: { icon: IconDrawLine },
     items: [
       {
         label: "Gallery",
@@ -374,6 +378,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Scriptorium",
+        plain: "documents",
         to: "/scriptorium",
         aliases: ["documents", "handouts", "PDF"],
         singular: "document",
@@ -383,6 +388,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         // No Illuminator glyph is drawn yet, so the lucide brush stands in until one is.
         label: "Illuminator",
+        plain: "picture editor",
         to: "/illuminator",
         aliases: ["image editor", "photo editor"],
         icon: IconBrush,
@@ -399,6 +405,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Card Forge",
+        plain: "printable cards",
         desktopOnly: true,
         to: "/forge",
         icon: IconNavCardForge,
@@ -406,6 +413,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "The Mint",
+        plain: "tokens",
         desktopOnly: true,
         to: "/tokens",
         aliases: ["tokens"],
@@ -414,6 +422,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Simulacrum",
+        plain: "3D minis",
         beta: true,
         desktopOnly: true,
         to: "/minis",
@@ -425,6 +434,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Book Nook",
+        plain: "moving pictures",
         beta: true,
         desktopOnly: true,
         to: "/book-nook",
@@ -435,6 +445,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         label: "Cartographer",
+        plain: "maps",
         desktopOnly: true,
         to: "/cartographer",
         aliases: ["map editor"],
@@ -445,8 +456,9 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
-// Flat list kept for any consumers that still need it
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+
+/** Every page: the groups in order, then the campaign's settings. */
+export const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), CAMPAIGN_SETTINGS];
 
 /** Which half of a session the DM is in. Mirrors `useAppUiStore().dmMode`. */
 export type DmMode = "prep" | "play";
@@ -464,7 +476,7 @@ export type DmMode = "prep" | "play";
  * description of each destination.
  *
  * This deliberately mixes the sidebar's groups: at the table nobody is thinking
- * "is a monster campaign content or compendium content", they are thinking "I
+ * "is a monster world content or library content", they are thinking "I
  * need the statblock". Grouping is a browsing aid and belongs to the sidebar;
  * this is a reaching aid and is ranked purely by frequency.
  *

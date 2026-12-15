@@ -1,13 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { GameFeature } from "@/systems/registry";
-import { NAV_ITEMS, SESSION_TAB_ROUTES, navItemHiddenByFlag, sessionTabs, type DmMode } from "@/lib/nav";
+import { CAMPAIGN_SETTINGS, NAV_GROUPS, NAV_ITEMS, SESSION_TAB_ROUTES, navItemHiddenByFlag, sessionTabs, type DmMode } from "@/lib/nav";
 import { routes } from "@/router/routes";
 
 const offersAll = () => true;
 /** A system that offers nothing beyond the neutral tools, like Generic. */
 const offersNone = () => false;
 
+// Every page the sidebar held before the #1437 regroup. A page leaves only when it is removed from the app.
+const PAGES = [
+  "/dashboard", "/notes", "/canon", "/quests", "/calendar", "/npcs", "/locations", "/encounters", "/soundboard",
+  "/table", "/party", "/factions", "/deities", "/web", "/crafting", "/downtime", "/sessions", "/campaign/settings",
+  "/rules", "/monsters", "/spells", "/vault", "/codex", "/dungeon-craft", "/hall-of-heroes", "/gallery",
+  "/scriptorium", "/illuminator", "/character-sheet", "/forge", "/tokens", "/minis", "/book-nook", "/cartographer",
+];
+
 describe("the nav", () => {
+  // Bug caught: a page dropped while moving items between groups, unreachable from the sidebar.
+  it("keeps every page, in a group or as Campaign settings", () => {
+    const linked = [...NAV_GROUPS.flatMap((group) => group.items), CAMPAIGN_SETTINGS].map((item) => item.to);
+    expect(PAGES.filter((to) => !linked.includes(to))).toEqual([]);
+    expect(PAGES.filter((to) => !NAV_ITEMS.some((item) => item.to === to))).toEqual([]);
+  });
+
   it("links each page once", () => {
     const routes = NAV_ITEMS.map((item) => item.to);
     expect(new Set(routes).size).toBe(routes.length);

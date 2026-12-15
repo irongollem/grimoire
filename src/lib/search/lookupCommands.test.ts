@@ -14,6 +14,20 @@ describe("matchPages", () => {
     expect(labels(matchPages(NAV_ITEMS, query))).toContain(label);
   });
 
+  // Bug caught: the second line a DM reads under a name is not searched, so typing it finds nothing or only
+  // a description match. Neither word pair is an alias or in the description.
+  it.each([
+    ["in-world dates", "Calendar"],
+    ["species and classes", "Character Codex"],
+  ])("finds %s by the plain line of %s", (query, label) => {
+    expect(labels(matchPages(NAV_ITEMS, query))).toEqual([label]);
+  });
+
+  // Bug caught: Campaign settings left the groups (#1437) and fell out of what Look up searches.
+  it("still finds Campaign settings", () => {
+    expect(matchPages(NAV_ITEMS, "settings").map((command) => command.to)).toContain("/campaign/settings");
+  });
+
   // Bug caught: nav order deciding, so a page that only mentions the word sits above the page named by it.
   it("ranks a name that starts with the word, then one that holds it, then a description", () => {
     const items = [page("Forge", { description: "map cards" }), page("Bitmap"), page("Atlas", { aliases: ["maps"] })];

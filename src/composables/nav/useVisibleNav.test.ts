@@ -24,6 +24,13 @@ describe("useVisibleNav", () => {
     offered.value = () => true;
   });
 
+  // Bug caught: Campaign settings listed as a sidebar row again, or gone from Look up and the bar's pins (#1437).
+  it("keeps Campaign settings among the pages but in no group", () => {
+    const { groups, items } = useVisibleNav();
+    expect(routesOf(items.value)).toContain("/campaign/settings");
+    expect(routesOf(groups.value.flatMap((group) => group.items))).not.toContain("/campaign/settings");
+  });
+
   // Bug caught: a page of a rule the campaign switched off still listed (and found by Look up).
   it("hides a page while its optional rule is off", () => {
     const { items } = useVisibleNav();
