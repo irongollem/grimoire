@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(22);
 
 -- #1437 d1: anonymous weekly usage counters. Every assertion is scoped to the
 -- fixture's own route name so a seeded or shared local table cannot change it.
@@ -11,7 +11,9 @@ values
   ('64370000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-plain@example.invalid', '', '{"provider":"email"}'::jsonb, '{}'::jsonb),
   ('64370000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-admin@example.invalid', '', '{"provider":"email","role":"admin"}'::jsonb, '{}'::jsonb),
   ('64370000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-parent@example.invalid', '', '{"provider":"email"}'::jsonb, '{}'::jsonb),
-  ('64370000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-child@example.invalid', '', '{"provider":"email"}'::jsonb, '{}'::jsonb);
+  ('64370000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-child@example.invalid', '', '{"provider":"email"}'::jsonb, '{}'::jsonb),
+  ('64370000-0000-4000-8000-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-minter@example.invalid', '', '{"provider":"email"}'::jsonb, '{}'::jsonb),
+  ('64370000-0000-4000-8000-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'usage-late@example.invalid', '', '{"provider":"email"}'::jsonb, '{}'::jsonb);
 
 insert into public.child_accounts (child_user_id, parent_user_id, login_name, adult_on, consent_version)
 values ('64370000-0000-4000-8000-000000000004', '64370000-0000-4000-8000-000000000003', 'pgtap-usage-k', current_date + 400, '2026-09-28');
@@ -160,6 +162,63 @@ select is(
     where name like 'pgtap-%'),
   array['pgtap-clamp', 'pgtap-flood', 'pgtap-usage'],
   'the admin reads the counters, and a cell under 5 (pgtap-floor, 4) is not shown'
+);
+
+-- ── New cells are capped per account and per week; existing cells keep counting
+-- The minter has used its 60 new cells for the day (check_rate_limit keeps the
+-- events 25 hours, the window here is 24).
+reset role;
+insert into public.rate_limit_events (user_id, action)
+select '64370000-0000-4000-8000-000000000005', 'usage_new_cell' from generate_series(1, 60);
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"64370000-0000-4000-8000-000000000005","role":"authenticated","app_metadata":{"provider":"email"}}', true);
+select public.record_usage('[{"kind":"route","name":"pgtap-nomint","lens":"dm","n":1},{"kind":"route","name":"pgtap-usage","lens":"dm","n":1}]'::jsonb);
+reset role;
+select is_empty(
+  $$ select 1 from public.usage_counters where name = 'pgtap-nomint' $$,
+  'an account past 60 new cells a day mints no more cells'
+);
+select is(
+  (select n from public.usage_counters where kind = 'route' and name = 'pgtap-usage' and lens = 'dm'),
+  8::bigint,
+  'the same call still counts an existing cell'
+);
+
+delete from public.rate_limit_events
+ where user_id = '64370000-0000-4000-8000-000000000005' and action = 'usage_new_cell';
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"64370000-0000-4000-8000-000000000005","role":"authenticated","app_metadata":{"provider":"email"}}', true);
+select public.record_usage('[{"kind":"route","name":"pgtap-nomint","lens":"dm","n":1}]'::jsonb);
+reset role;
+select is(
+  (select n from public.usage_counters where name = 'pgtap-nomint'),
+  1::bigint,
+  'positive control: with its allowance back the same account mints the cell'
+);
+
+-- A week already holding 4,000 cells takes no new ones, for anybody.
+insert into public.usage_counters (week, kind, name, lens, n)
+select date_trunc('week', now() at time zone 'utc')::date, 'route', 'pgtap-fill-' || g, 'dm', 1
+  from generate_series(1, 4000) g
+on conflict do nothing;
+insert into public.usage_counters (week, kind, name, lens, n)
+select date_trunc('week', now() at time zone 'utc')::date, 'route', 'pgtap-fill2-' || g, 'dm', 1
+  from generate_series(1, greatest(0, 4000 - (select count(*)::int from public.usage_counters where week = date_trunc('week', now() at time zone 'utc')::date)) + 0) g;
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"64370000-0000-4000-8000-000000000006","role":"authenticated","app_metadata":{"provider":"email"}}', true);
+select public.record_usage('[{"kind":"route","name":"pgtap-overflow","lens":"dm","n":1},{"kind":"route","name":"pgtap-usage","lens":"dm","n":1}]'::jsonb);
+reset role;
+select is_empty(
+  $$ select 1 from public.usage_counters where name = 'pgtap-overflow' $$,
+  'a week at 4,000 cells takes no new cell'
+);
+select is(
+  (select n from public.usage_counters where kind = 'route' and name = 'pgtap-usage' and lens = 'dm'),
+  9::bigint,
+  'a full week still counts its existing cells'
 );
 
 select * from finish();

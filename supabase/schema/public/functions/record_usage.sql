@@ -12,6 +12,8 @@ declare
   v_uid uuid := auth.uid();
   v_week date := date_trunc('week', now() at time zone 'utc')::date;
   v_item jsonb;
+  v_new int;
+  v_mint boolean := false;
 begin
   if v_uid is null then
     raise exception 'Not signed in';
@@ -54,22 +56,41 @@ begin
     return;
   end if;
 
-  -- Route-name cells are not checked against a list (174 names would drift), so
-  -- one caller could mint cells without end. A real week holds about 1,200
-  -- cells; past 4,000 this call is a silent no-op rather than a growing table.
-  if (select count(*) from public.usage_counters where week = v_week) >= 4000 then
-    return;
+  -- Counting an existing cell is always allowed. Minting a NEW cell is what a
+  -- hostile account would use to fill the table and blind the week, because
+  -- route and click names are free-form lowercase strings (174 route names would
+  -- drift in a list). Two ceilings, both on new cells only:
+  --   * the week: past 4,000 cells nobody mints more (a real week holds ~1,200);
+  --   * the account: at most 60 new cells per rolling 24 hours. A real account
+  --     mints only the cells nobody has visited yet this week, so even the first
+  --     visitor on a Monday (every route, 14 actions, 2 lenses, click kinds)
+  --     stays under it, while 4,000 cells would take 67 account-days. The window
+  --     (86,400 s) is inside the 25 hours rate_limit_events are kept.
+  -- Over either, the new cells are dropped and the existing ones still count.
+  select count(*) into v_new
+    from (select distinct i.kind, i.name, i.lens
+            from jsonb_to_recordset(p_items) as i(kind text, name text, lens text, n int)) c
+   where not exists (
+     select 1 from public.usage_counters u
+      where u.week = v_week and u.kind = c.kind and u.name = c.name and u.lens = c.lens);
+
+  if v_new > 0 then
+    v_mint := (select count(*) from public.usage_counters where week = v_week) + v_new <= 4000
+              and public.check_rate_limit(v_uid, 'usage_new_cell', 60, 86400, v_new);
   end if;
 
-  -- Grouped first: one upsert statement may not touch the same row twice. The
-  -- clamp is per cell per call (not per item), so repeating one cell sixty
-  -- times adds no more than 200. Ordered, so two concurrent flushes lock rows
-  -- in the same order and cannot deadlock.
+  -- Grouped first: one upsert may not touch a row twice. The clamp is per cell
+  -- per call, so repeating one cell sixty times adds no more than 200. Ordered,
+  -- so two concurrent flushes lock rows in one order and cannot deadlock.
   insert into public.usage_counters (week, kind, name, lens, n)
-  select v_week, i.kind, i.name, i.lens, least(sum(i.n), 200)
-    from jsonb_to_recordset(p_items) as i(kind text, name text, lens text, n int)
-   group by i.kind, i.name, i.lens
-   order by i.kind, i.name, i.lens
+  select v_week, c.kind, c.name, c.lens, c.n
+    from (select i.kind, i.name, i.lens, least(sum(i.n), 200)::bigint as n
+            from jsonb_to_recordset(p_items) as i(kind text, name text, lens text, n int)
+           group by i.kind, i.name, i.lens) c
+   where v_mint or exists (
+     select 1 from public.usage_counters u
+      where u.week = v_week and u.kind = c.kind and u.name = c.name and u.lens = c.lens)
+   order by c.kind, c.name, c.lens
   on conflict (week, kind, name, lens)
   do update set n = public.usage_counters.n + excluded.n;
 end;
