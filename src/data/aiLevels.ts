@@ -27,6 +27,10 @@ export const AI_LEVEL_STOPS: readonly { value: AiLevel; label: string; descripti
 /** Said under the No AI stop: the choice stops the campaign's own requests, not pictures that already exist. */
 export const AI_NONE_PICTURES = "Library pictures may still be AI-made; hide them below.";
 
+/** What the two lower stops do to the screens (#1449), said under the slider in Campaign Settings. */
+export const AI_BELOW_EVERYTHING =
+  "Below Everything, you and your players are offered nothing to generate: those buttons are hidden, and a few places say generative AI is off instead.";
+
 /** Said under the control whatever is chosen. */
 export const AI_ALWAYS_THERE = "Always there, whatever you choose: tables, names and advisors run on dice and arithmetic.";
 

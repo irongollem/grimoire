@@ -21,6 +21,7 @@
         />
         <p class="text-body text-foreground">{{ aiLevelDescription(form.ai_level) }}</p>
         <p v-if="form.ai_level === 'none'" class="text-caption text-muted-foreground">{{ AI_NONE_PICTURES }}</p>
+        <p class="text-caption text-muted-foreground">{{ AI_BELOW_EVERYTHING }}</p>
         <HideAiArtRow class="border-t border-border pt-3" />
       </div>
       <p class="text-caption text-muted-foreground">{{ AI_ALWAYS_THERE }}</p>
@@ -28,7 +29,7 @@
 
     <!-- EU AI Act Art 50(1) consent gate — shown before this account allows
          everything for the first time. Cancel puts the slider back. -->
-    <AiNoticeDialog v-model="showAiNoticeDialog" kind="ai_use" @cancel="form.ai_level = levelBeforeNotice" />
+    <AiNoticeDialog v-model="showAiNoticeDialog" kind="ai_use" @cancel="putSliderBack" />
 
     <template v-if="form.ai_level === 'everything'">
 
@@ -135,7 +136,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import StopSlider from "@/components/common/controls/StopSlider.vue";
 import HideAiArtRow from "@/components/campaign/HideAiArtRow.vue";
-import { AI_ALWAYS_THERE, AI_LEVEL_STOPS, AI_NONE_PICTURES, aiLevelDescription } from "@/data/aiLevels";
+import { AI_ALWAYS_THERE, AI_BELOW_EVERYTHING, AI_LEVEL_STOPS, AI_NONE_PICTURES, aiLevelDescription } from "@/data/aiLevels";
 import { effectiveAiLevel, type AiLevel } from "@edge-shared/aiCalls.ts";
 
 const { isPro } = useSubscription();
@@ -155,7 +156,11 @@ const form = ref({
 
 const showAiNoticeDialog = ref(false);
 
+/** Whether the owner has moved the slider: saving the rest of the tab does not choose for a campaign that never has. */
+const picked = ref(false);
+
 const levelBeforeNotice = ref<AiLevel>(form.value.ai_level);
+let pickedBeforeNotice = false;
 
 /**
  * Allowing everything is the opt-in moment (EU AI Act Art 50(1)) — see
@@ -165,9 +170,16 @@ const levelBeforeNotice = ref<AiLevel>(form.value.ai_level);
 function chooseLevel(level: AiLevel) {
   if (level === "everything" && form.value.ai_level !== "everything" && !hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) {
     levelBeforeNotice.value = form.value.ai_level;
+    pickedBeforeNotice = picked.value;
     showAiNoticeDialog.value = true;
   }
   form.value.ai_level = level;
+  picked.value = true;
+}
+
+function putSliderBack() {
+  form.value.ai_level = levelBeforeNotice.value;
+  picked.value = pickedBeforeNotice;
 }
 
 const isSaving     = ref(false);
@@ -213,6 +225,7 @@ watch(
   () => campaign.activeCampaign,
   (c) => {
     if (c) {
+      picked.value = false;
       form.value.ai_level         = effectiveAiLevel(c.ai_level);
       form.value.image_provider   = c.image_provider ?? "openai";
       form.value.allow_chronicle_promotion = c.allow_chronicle_promotion ?? false;
@@ -223,16 +236,17 @@ watch(
 async function save() {
   if (!campaign.activeCampaignId || !campaign.activeCampaign) return;
   isSaving.value = true;
+  // Null stays null until the owner picks a stop: an unchosen campaign is still to be asked.
+  const choosing = picked.value || campaign.activeCampaign.ai_level !== null;
   try {
     // A Pro owner who has just chosen smart search is not then asked whether Pro changes their mind (#1449).
-    if (isPro.value && form.value.ai_level === "search" && !hasAcknowledged("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION)) {
+    if (choosing && isPro.value && form.value.ai_level === "search" && !hasAcknowledged("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION)) {
       await acknowledge("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
     }
     const updated = await updateCampaign({
       id: campaign.activeCampaignId,
       update: {
-        ai_level:          form.value.ai_level,
-        ai_level_reask:    false,
+        ...(choosing && { ai_level: form.value.ai_level, ai_level_reask: false }),
         image_provider:    form.value.image_provider || null,
         allow_chronicle_promotion: form.value.allow_chronicle_promotion,
       },

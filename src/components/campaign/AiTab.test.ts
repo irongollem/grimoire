@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   acknowledged: false,
   isPro: true,
+  acknowledge: vi.fn(),
 }));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
@@ -19,7 +20,7 @@ vi.mock("@/composables/ai/useProviderConfig", () => ({
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));
 vi.mock("@/composables/ai/useAiAcknowledgements", () => ({
-  useAiAcknowledgements: () => ({ hasAcknowledged: () => mocks.acknowledged, acknowledge: vi.fn() }),
+  useAiAcknowledgements: () => ({ hasAcknowledged: () => mocks.acknowledged, acknowledge: mocks.acknowledge }),
 }));
 
 import AiTab from "./AiTab.vue";
@@ -47,6 +48,7 @@ beforeEach(() => {
   mocks.update.mockReset().mockResolvedValue(mocks.campaign.activeCampaign);
   mocks.acknowledged = false;
   mocks.isPro = true;
+  mocks.acknowledge.mockReset();
 });
 
 describe("AI settings: the three stops (#1449)", () => {
@@ -54,6 +56,29 @@ describe("AI settings: the three stops (#1449)", () => {
   it("shows an unchosen campaign as smart search, which is what it behaves as", () => {
     mocks.campaign.activeCampaign = { id: "c1", ai_level: null };
     expect(render().text()).toContain("Finds things by meaning and checks your imports.");
+  });
+
+  // Bug: saving the image setting answers the AI question for an owner who was never asked, so the chooser never comes.
+  it.each([
+    ["the slider was not touched", false],
+    ["the notice for Everything was cancelled", true],
+  ])("leaves an unchosen campaign unchosen when %s", async (_why, tried) => {
+    mocks.campaign.activeCampaign = { id: "c1", ai_level: null };
+    const wrapper = render();
+    if (tried) {
+      await slide(wrapper, 2);
+      await wrapper.get(".notice-cancel").trigger("click");
+    }
+    const update = await save(wrapper);
+    expect(update).not.toHaveProperty("ai_level");
+    expect(mocks.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("records the stop an unchosen campaign's owner moves to", async () => {
+    mocks.campaign.activeCampaign = { id: "c1", ai_level: null };
+    const wrapper = render();
+    await slide(wrapper, 0);
+    expect((await save(wrapper)).ai_level).toBe("none");
   });
 
   it("saves the stop chosen", async () => {
