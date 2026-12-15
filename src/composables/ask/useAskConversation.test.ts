@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 import { ASK_OFF_TOPIC_MESSAGE, type AskEvent, type AskProposal } from "@edge-shared/agent/askContract";
-import type { AskAdapter, AskPreview, AskPreviewAdapter, AskQuote, AskRunResult } from "@/lib/ask/askAdapter";
+import type { AnyAskAdapter, AskAdapter, AskPreview, AskPreviewAdapter, AskQuote, AskRunResult } from "@/lib/ask/askAdapter";
 import type { RolledDraft, RolledPart, RollOutcome } from "@/lib/ask/askRoll";
 import { fakeWalkPorts } from "@/test/askWalkPorts";
 import { refusalMessage, SPEAKING_MAX_MS, SPEAKING_MS_PER_CHAR, SPEAKING_TAIL_MS, speakingUntil, useAskConversation, type AskConversationDeps, type AskItem } from "./useAskConversation";
@@ -29,12 +29,15 @@ const okResult: AskRunResult = {
   parts: [{ label: "NPC", ok: true, credits: 4 }],
 };
 
-function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; roll?: AskAdapter["roll"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean; words?: () => boolean } = {}) {
+function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; roll?: AskAdapter["roll"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean; words?: () => boolean; rollOnly?: boolean } = {}) {
   const responses = [...(over.responses ?? [])];
   const transport = vi.fn(async () => responses.shift() ?? sse([done]));
   const run = vi.fn(over.run ?? (async () => okResult));
   const roll = over.roll ? vi.fn(over.roll) : undefined;
-  const adapter: AskAdapter = { id: "npc", quote: () => over.quote ?? readyQuote, run, ...(roll ? { roll } : {}) };
+  // A roll-only adapter (Tavern, Hoard...) has no `run` at all: the conversation must never reach for one.
+  const adapter: AnyAskAdapter = over.rollOnly && roll
+    ? { id: "npc", quote: () => over.quote ?? readyQuote, roll }
+    : { id: "npc", quote: () => over.quote ?? readyQuote, run, ...(roll ? { roll } : {}) };
   const onFinished = vi.fn();
   const deps: AskConversationDeps = {
     campaignId: over.campaignId ?? (() => "c1"),
@@ -718,6 +721,17 @@ describe("useAskConversation: a card a button opened", () => {
       const card = buttonCard(s);
       await Promise.all([s.convo.roll(card.id), s.convo.confirm(card.id), s.convo.roll(card.id)]);
       expect(s.convo.items.value.filter((i) => i.kind === "rolled")).toHaveLength(1);
+      expect(s.run).not.toHaveBeenCalled();
+    });
+
+    // Bug caught: a press on the (hidden) confirm of a roll-only card pushing "You confirmed", marking the card running and
+    // then failing on a `run` that is not there, which leaves a dead card instead of the quote.
+    it("refuses a confirm for a roll-only adapter, leaving the quote as it was", async () => {
+      const s = setup({ roll: rolls(), rollOnly: true, quote: { lines: [], total: 0, block: null } });
+      const card = buttonCard(s);
+      await s.convo.confirm(card.id);
+      expect(card.state).toBe("quote");
+      expect(s.convo.items.value.some((i) => i.kind === "confirmed" || i.kind === "error")).toBe(false);
       expect(s.run).not.toHaveBeenCalled();
     });
 

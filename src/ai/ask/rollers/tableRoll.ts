@@ -9,6 +9,7 @@ import type { RolledEntry } from "@/lib/rollTables/rollTableRoll";
 import { sourceLine } from "@/lib/rollTables/tablesBook";
 import type { RolledPart } from "@/lib/ask/askRoll";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
+import type { EntryRef } from "@/types/tableQuestion.types";
 
 /** Finds a table by id among the campaign's own and the switched-on books': `useFamiliarTables().resolve`. */
 export type FindTable = (id: string) => RollTable | LibraryRollTable | null;
@@ -23,6 +24,16 @@ export function partSeed(seed: number, key: string): number {
 export interface TableRollText {
   text: string;
   tableName: string;
+  /** The creature, item or NPC the landed entry names (a campaign table's `ref`); null when it names none. */
+  ref: EntryRef | null;
+  /** What the landed entry stocks (a shop kind's wares), when it carries a list of strings; absent otherwise. */
+  stock?: readonly string[];
+}
+
+/** A list of strings an entry carries in `stock`; anything else is no list. */
+function stockOf(entry: object | null): readonly string[] | undefined {
+  const stock: unknown = entry && "stock" in entry ? entry.stock : undefined;
+  return Array.isArray(stock) && stock.every((item): item is string => typeof item === "string") ? stock : undefined;
 }
 
 /**
@@ -34,7 +45,8 @@ export function rollTableText(find: FindTable, id: string, seed: number): TableR
   if (!table) return null;
   const resolve: TableResolver<RolledEntry> = (nested) => find(nested);
   const rolled = rollTable<RolledEntry & RollableEntry>(table, { seed, resolve });
-  return { text: rolled.text.trim(), tableName: table.name };
+  const stock = stockOf(rolled.entry);
+  return { text: rolled.text.trim(), tableName: table.name, ref: rolled.entry?.ref ?? null, ...(stock ? { stock } : {}) };
 }
 
 /** A part rolled from a table: null when the table is not there. */

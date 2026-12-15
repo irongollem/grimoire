@@ -21,7 +21,7 @@ import {
 import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { readEventStream } from "@/lib/agentStream/readEventStream";
 import { parseAskEvent } from "@/lib/agentStream/parseAskEvent";
-import { isPreviewAdapter, type AskRunResult } from "@/lib/ask/askAdapter";
+import { isPreviewAdapter, isRollOnlyAdapter, type AskRunResult } from "@/lib/ask/askAdapter";
 import type { RollNeedsBook, RollOnlyGenerator } from "@/lib/ask/askRoll";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { BIND_RECORD_TYPE, type AskBinder } from "@/lib/ask/askBind";
@@ -641,6 +641,8 @@ export function useAskConversation(deps: AskConversationDeps) {
     const { proposal } = item;
     const generator = askGenerator(proposal.generator);
     if (!generator || !adapter) return;
+    // A roll-only adapter has nothing to run: its card draws no gilt button, and a press that reaches here does nothing.
+    if (isRollOnlyAdapter(adapter)) return;
     const quote = adapter.quote(proposal, choices);
     // The button is disabled in these states; the guard is for a press that races a re-quote.
     if (quote.block !== null) return;

@@ -33,3 +33,17 @@ export const NPC_RELATIONS = [
   "chosen_family", "former_ally", "former_enemy", "employer", "employee", "patron", "protege", "creditor", "debtor",
   "blackmailer", "blackmailed_by", "betrayed", "betrayed_by", "sworn_to", "holds_oath_of",
 ] as const;
+
+/**
+ * The four tiers of play a hoard and a loot table are written for: `tier` is the hoard's own id, `cr` the loot table's
+ * `cr_tier` (the challenge ratings it suits), `levels` the party levels a DM reads it by. One list, so the two never drift.
+ */
+export const LOOT_TIERS = [
+  { tier: "1", cr: "0-4", levels: "Level 1 to 4" },
+  { tier: "2", cr: "5-10", levels: "Level 5 to 10" },
+  { tier: "3", cr: "11-16", levels: "Level 11 to 16" },
+  { tier: "4", cr: "17+", levels: "Level 17 and up" },
+] as const;
+
+/** The six habitats the wilderness tables are written for (`habitatFor` in `src/lib/names/biome.ts` reads a place into one of them). */
+export const WILDERNESS_HABITATS = ["arctic", "coast", "desert", "forest", "hills", "swamp"] as const;

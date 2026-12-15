@@ -1,6 +1,6 @@
 /**
  * The shelf's AI rows (#1449): every generator a DM can start from nothing and that has no analog twin, opening the card
- * its page's Generate button opens. NPC is not here: it is an analog row (`analogRows`), shown at every stop. A generator
+ * its page's Generate button opens. NPC, Tavern, Shop, Hoard and the Wilderness encounter are not here: they are analog rows (`analogRows`), shown at every stop. A generator
  * that works on an existing record (`fill`, or a `target`) or in its own screen is not here either.
  */
 import type { Component } from "vue";
@@ -22,10 +22,11 @@ import {
   IconNavSpellbook,
   IconNavWorkshop,
 } from "@/lib/icons";
+import { ANALOG_GENERATORS } from "@/lib/familiarShelf/analogRows";
 import type { ShelfSource } from "@/lib/familiarShelf/shelf";
 
-/** NPC has its own analog row (`analogRows`), so it is not listed a second time here. */
-const ANALOG = ["npc"];
+/** NPC, Tavern, Shop, Hoard and the Wilderness encounter have their own analog rows (`analogRows`), so they are not listed a second time here. */
+const ANALOG = ANALOG_GENERATORS;
 
 /** The first rows shown, in this order; the rest follow in the catalogue's own. */
 const FIRST = ["monster", "spell", "quest_hooks", "music_track"];

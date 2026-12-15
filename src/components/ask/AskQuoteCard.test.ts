@@ -24,8 +24,10 @@ function adapters(quote: AskQuote | null, screen = false): AskAdapters {
   };
 }
 
-function card(quote: AskQuote | null, over: { state?: "quote" | "running" | "cancelled"; screen?: boolean; button?: boolean; concept?: string; roll?: boolean; aiOff?: boolean; inputs?: Record<string, unknown> } = {}) {
+function card(quote: AskQuote | null, over: { rollOnly?: boolean; state?: "quote" | "running" | "cancelled"; screen?: boolean; button?: boolean; concept?: string; roll?: boolean; aiOff?: boolean; inputs?: Record<string, unknown> } = {}) {
   const wrapped = adapters(quote, over.screen);
+  // A roll-only adapter: no run, no preview, nothing to price (Tavern, Shop, Hoard, Wilderness encounter).
+  if (over.rollOnly && quote) wrapped.adapterFor = () => ({ id: "npc", quote: () => quote, roll: vi.fn() });
   if (over.roll) {
     const base = wrapped.adapterFor("npc");
     if (base) wrapped.adapterFor = () => ({ ...base, roll: vi.fn() });
@@ -261,6 +263,25 @@ describe("AskQuoteCard", () => {
       expect(w.find('[data-testid="ask-confirm"]').exists()).toBe(false);
       expect(w.get('[data-testid="ask-roll"]').attributes("disabled")).toBeUndefined();
     });
+  });
+});
+
+describe("AskQuoteCard for a roll-only adapter (#1449 round 4b)", () => {
+  const free: AskQuote = { lines: [], total: 0, block: null };
+
+  // Bug caught: the gilt AI button, "Total 0 credits" and a price line drawn on a card that can never ask a model.
+  it.each([false, true])("shows Roll and Cancel, with no AI button and no total, when aiOff is %s", (aiOff) => {
+    const w = card(free, { button: true, rollOnly: true, aiOff });
+    expect(w.find('[data-testid="ask-roll"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ask-cancel"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ask-confirm"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-total"]').exists()).toBe(false);
+    expect(w.text()).not.toContain("credit");
+  });
+
+  // Bug caught: a roll-only card read as "nothing here can be rolled" (the AI-off notice) below Everything.
+  it("does not show the AI-off notice, since it can be rolled", () => {
+    expect(card(free, { button: true, rollOnly: true, aiOff: true }).text()).not.toContain("Generative AI is off");
   });
 });
 

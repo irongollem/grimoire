@@ -39,4 +39,23 @@ describe("rolling a table for a part", () => {
     expect(partSeed(5, "quirk")).not.toBe(partSeed(5, "voice"));
     expect(partSeed(5, "quirk")).not.toBe(partSeed(6, "quirk"));
   });
+
+  // Bug caught: the ref an entry names (a creature, an item) dropped on the roll, so a wilderness encounter cannot link its monster.
+  it("returns the ref of the entry that landed, null when it names none", () => {
+    const withRef = (): RollTable =>
+      ({ id: "r", name: "r", dice: "1d1", entries: [{ id: "r0", min: 1, max: 1, label: "wolves", ref: { kind: "monster", id: "srd_wolf" } }] }) as unknown as RollTable;
+    const findRef: FindTable = (id) => (id === "r" ? withRef() : find(id));
+    expect(rollTableText(findRef, "r", 1)?.ref).toEqual({ kind: "monster", id: "srd_wolf" });
+    expect(rollTableText(find, "t", 1)?.ref).toBeNull();
+  });
+
+  // Bug caught: a shop kind's `stock` lost on the roll, or a malformed one passed on as a list.
+  it("passes an entry's stock through only when it is a list of strings", () => {
+    const stocked = (stock: unknown): FindTable => () =>
+      ({ id: "s", name: "s", dice: "1d1", entries: [{ id: "s0", min: 1, max: 1, label: "a smithy", stock }] }) as unknown as RollTable;
+    expect(rollTableText(stocked(["nails", "horseshoes"]), "s", 1)?.stock).toEqual(["nails", "horseshoes"]);
+    expect(rollTableText(stocked("nails"), "s", 1)?.stock).toBeUndefined();
+    expect(rollTableText(stocked([1]), "s", 1)?.stock).toBeUndefined();
+    expect(rollTableText(find, "t", 1)).not.toHaveProperty("stock");
+  });
 });

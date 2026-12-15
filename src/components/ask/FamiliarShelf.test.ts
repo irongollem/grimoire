@@ -35,7 +35,7 @@ describe("FamiliarShelf", () => {
   // Bug caught: an AI generator offered to a campaign that may not ask a model, or the analog rows hidden at No AI.
   it("offers no AI rows without words, only the analog rows and the tables", () => {
     const w = shelf(false);
-    expect(makeIds(w)).toEqual(["names", "npc", "rumour", "trinket", "weather"]);
+    expect(makeIds(w)).toEqual(["names", "npc", "tavern", "shop", "hoard", "rumour", "trinket", "weather", "wilderness"]);
     expect(w.find('[data-testid="shelf-ai"]').exists()).toBe(false);
     expect(tableNames(w)).toHaveLength(2);
   });
@@ -43,7 +43,7 @@ describe("FamiliarShelf", () => {
   // Bug caught: the first set out of the design's order, unmarked, or the rest unreachable.
   it("shows a short marked set first, and the rest on request", async () => {
     const w = shelf(true);
-    expect(makeIds(w)).toEqual(["names", "npc", "rumour", "trinket", "weather", "monster", "spell", "quest_hooks", "music_track", "item"]);
+    expect(makeIds(w)).toEqual(["names", "npc", "tavern", "shop", "hoard", "rumour", "trinket", "weather", "wilderness", "monster", "spell", "quest_hooks", "music_track", "item"]);
     expect(w.findAll('[data-testid="shelf-ai"]')).toHaveLength(5);
     expect(makeIds(w).filter((id) => id === "npc")).toHaveLength(1);
     await w.get('[data-testid="shelf-more-make"]').trigger("click");
@@ -72,6 +72,14 @@ describe("FamiliarShelf", () => {
   });
 
   // Bug caught: Rumour or Trinket opening nothing, or a card that needs a text box; Weather asking for one.
+  // Bug caught: a new analog row (Tavern, Shop, Hoard, Wilderness encounter) opening nothing, or needing a text box, at No AI.
+  it.each(["tavern", "shop", "hoard", "wilderness"])("opens the %s card from its unmarked row at No AI", async (id) => {
+    const w = shelf(false);
+    await w.get(`[data-testid="shelf-row-${id}"]`).trigger("click");
+    expect(useAskUiStore().pendingGenerator).toEqual({ generatorId: id });
+    expect(w.get(`[data-testid="shelf-row-${id}"]`).find('[data-testid="shelf-ai"]').exists()).toBe(false);
+  });
+
   it.each([["rumour", "rumour"], ["trinket", "trinket"]] as const)("opens %s straight on its rolled card", async (row, id) => {
     await shelf(false).get(`[data-testid="shelf-row-${row}"]`).trigger("click");
     const ui = useAskUiStore();

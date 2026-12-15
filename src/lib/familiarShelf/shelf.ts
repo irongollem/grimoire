@@ -40,7 +40,7 @@ export interface ShelfContext {
 export type ShelfSource = (context: ShelfContext) => ShelfRow[];
 
 /**
- * Order is the shelf's order within a group (design frame 01): Name, then the analog rows (NPC, Rumour, Trinket, Weather),
+ * Order is the shelf's order within a group (design frame 01): Name, then the analog rows (NPC, Tavern, Shop, Hoard, Rumour, Trinket, Weather, Wilderness encounter),
  * which every stop of the AI slider shows, then the AI-marked generators that have no analog twin, which only Everything shows.
  */
 const SOURCES: readonly ShelfSource[] = [nameRow, analogRows, generatorRows];

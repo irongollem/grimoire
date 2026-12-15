@@ -63,7 +63,7 @@
         </div>
       </dl>
       <template v-if="item.origin !== 'button'">
-        <div v-if="!aiOff" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
+        <div v-if="!aiOff && canAsk" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
           <span>Total</span>
           <span class="tabular-nums">{{ totalText }}</span>
         </div>
@@ -72,7 +72,7 @@
 
       <!-- The price and the button. On a phone, for a card a button opened, they stay at the foot of the sheet while the form scrolls. -->
       <div :class="pinned ? 'sticky bottom-0 -mx-3 -mb-2.5 flex flex-col gap-2 border-t border-border bg-card px-3 pb-2.5 pt-2' : 'flex flex-col gap-2.5'" data-testid="ask-foot">
-        <div v-if="item.origin === 'button' && !aiOff" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
+        <div v-if="item.origin === 'button' && !aiOff && canAsk" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
           <span>Total</span>
           <span class="tabular-nums">{{ totalText }}</span>
         </div>
@@ -101,7 +101,7 @@
             @click="emit('roll')"
           />
           <AppButton
-            v-if="!aiOff && !blocked"
+            v-if="canAsk && !aiOff && !blocked"
             :variant="canRoll ? 'outline' : 'primary'"
             size="sm"
             :loading="working || waitingForPrice"
@@ -131,6 +131,7 @@ import { computed, ref } from "vue";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useRouter } from "vue-router";
 import { creditsText } from "@/lib/ask/askCredits";
+import { isRollOnlyAdapter } from "@/lib/ask/askAdapter";
 import { askGenerator, type AskGenerator } from "@edge-shared/agent/askContract";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { askGeneratorPage } from "@/composables/ask/askRecordRoute";
@@ -175,6 +176,8 @@ const quote = computed(() => adapter.value?.quote(item.proposal, item.choices) ?
 const conceptField = computed(() => (item.origin === "button" && !aiOff ? generator.value?.concept ?? null : null));
 /** The card has the route that asks no model. */
 const canRoll = computed(() => adapter.value?.roll !== undefined);
+/** The card has a route that asks a model (a gilt button): a roll-only card (Tavern, Hoard...) has none, so it shows no price either. */
+const canAsk = computed(() => adapter.value !== undefined && !isRollOnlyAdapter(adapter.value));
 /** A gate says no to the AI route: its reason replaces the gilt button. Never short of Everything, where there is no such button. */
 const blocked = computed(() => !aiOff && quote.value?.block != null && !waitingForWords.value);
 /** A required concept still empty: the gilt button is disabled, and says nothing more than the empty box does. */

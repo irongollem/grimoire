@@ -1,7 +1,7 @@
 // Ask Grimoire: Dungeon Craft and quests: encounters, tables, features, traps, puzzles, quest hooks.
 // One module per group so the generators of one group can change without touching another's (#1270).
 import type { AskGenerator } from "../askContract.ts";
-import { image } from "./shared.ts";
+import { image, LOOT_TIERS } from "./shared.ts";
 
 export const CRAFT_GENERATORS: readonly AskGenerator[] = [
   {
@@ -29,7 +29,7 @@ export const CRAFT_GENERATORS: readonly AskGenerator[] = [
     id: "loot_table", action: "Create loot table", noun: "loot table", ending: "record", fiveE: true,
     describe: "A treasure table for a challenge tier.",
     inputs: {
-      cr_tier: { type: "string", description: "Challenge tier the loot suits.", enum: ["any", "0-4", "5-10", "11-16", "17+"], label: "Tier", hint: "Filters which items the AI is offered", optionLabels: { any: "Any tier", "0-4": "CR 0–4", "5-10": "CR 5–10", "11-16": "CR 11–16", "17+": "CR 17+" } },
+      cr_tier: { type: "string", description: "Challenge tier the loot suits.", enum: ["any", ...LOOT_TIERS.map((t) => t.cr)], label: "Tier", hint: "Filters which items the AI is offered", optionLabels: { any: "Any tier", "0-4": "CR 0–4", "5-10": "CR 5–10", "11-16": "CR 11–16", "17+": "CR 17+" } },
       skip_attunement: { type: "boolean", description: "Leave out items that need attunement.", label: "Skip items that need attunement" },
     },
     opened: { cr_tier: "5-10" },

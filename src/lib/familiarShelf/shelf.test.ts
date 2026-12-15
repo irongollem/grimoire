@@ -10,8 +10,9 @@ describe("shelfRows", () => {
   it("offers only what can be made from nothing", () => {
     const offered = rows(true).map((id) => askGenerator(id)!);
     expect(offered.filter((g) => g.ending === "fill" || g.ending === "screen" || g.target)).toEqual([]);
-    // NPC is the analog row's, not a second AI one.
-    expect(offered.length).toBe(ASK_GENERATORS.filter((g) => (g.ending === "record" || g.ending === "review") && !g.target && g.id !== "npc").length);
+    // NPC, Tavern, Shop, Hoard and Wilderness are the analog rows', not a second AI one.
+    const analog = ["npc", "tavern", "shop", "hoard", "wilderness"];
+    expect(offered.length).toBe(ASK_GENERATORS.filter((g) => (g.ending === "record" || g.ending === "review") && !g.target && !analog.includes(g.id)).length);
   });
 
   // Bug caught: 5e generators offered in a campaign whose system has no stat blocks.

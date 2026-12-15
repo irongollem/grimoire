@@ -209,12 +209,25 @@ export interface AskPreviewAdapter extends Omit<AskAdapter, "run"> {
   preview(proposal: AskProposal, choices?: AskChoices): Promise<AskPreviewOutcome>;
 }
 
-/** Either shape: what the registry holds and the card and the conversation read. */
-export type AnyAskAdapter = AskAdapter | AskPreviewAdapter;
+/**
+ * The roll-only adapter (#1449 round 4b), for a generator that never asks a model (Tavern, Shop, Hoard, Wilderness
+ * encounter): a quote with no price and a `roll`, and neither `run` nor `preview`. Its card shows Roll and Cancel and no gilt button.
+ */
+export interface AskRollAdapter extends Pick<AskAdapter, "id" | "quote"> {
+  roll: AskRoller["roll"];
+}
+
+/** Any shape: what the registry holds and the card and the conversation read. */
+export type AnyAskAdapter = AskAdapter | AskPreviewAdapter | AskRollAdapter;
 
 /** True for a two-phase adapter. */
 export function isPreviewAdapter(adapter: AnyAskAdapter): adapter is AskPreviewAdapter {
   return "preview" in adapter;
+}
+
+/** True for an adapter that can only be rolled: no `run`, no `preview`, so no press may spend credits on it. */
+export function isRollOnlyAdapter(adapter: AnyAskAdapter): adapter is AskRollAdapter {
+  return !("run" in adapter) && !("preview" in adapter);
 }
 
 /** A `screen` generator has no quote and no run: Ask opens its screen with the request filled in. */
