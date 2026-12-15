@@ -139,8 +139,8 @@ at all; everything else under `/play` redirects a role-less player to Home.
 
 **The chat dot means unread, and unread is a read position.** `chatUnread.ts` keeps, per viewer and per campaign, the newest message the chat actually displayed, in `localStorage` (the marker is a convenience, so it is per browser, never server state). Only a message the chat shows, from someone else, newer than that marker lights the dot; a refetch after the phone wakes, a reconnect or a campaign switch cannot, and a first visit counts the backlog as read. A skill-check flavour line is drawn inside the roll card that follows it, so it is never a message you could be missing. The earlier model compared the newest message with the previous one in memory and lit up on every re-delivery. `PlayerChatView` no longer exists (it had no route); a quest's claimable loot opens the chat sheet, where the claim lives.
 
-Both player-shell campaign lists — Home's "Your Campaigns" and the hamburger's
-Campaigns sheet — read `usePlayerCampaigns()`, so they show only campaigns this
+Both player-shell campaign lists — Home's "Campaigns waiting for a character" and the
+campaigns sheet — read `usePlayerCampaigns()`, so they show only campaigns this
 account plays in. The sheet used to list every campaign RLS returned and badge
 each one DM or Player, which handed the player shell a sideways route into a
 campaign the other lens owns; see the lens section of `collaboration.md`.
@@ -162,7 +162,7 @@ All nav items defined in `src/lib/playerNav.ts` (`ALL_PLAYER_NAV`), 14 tabs in d
 | `/play/bestiary`  | Bestiary  | Monsters the player has encountered; Wild Forms tab for Druids/Rangers          |
 | `/play/rules`     | Reliquary | Rules reference: Reference, Compendium, Codex, House Rules, Licenses            |
 | `/play/factions`  | Factions  | Factions shared by DM; member factions show known members                       |
-| `/play/home`      | Home      | Cross-campaign character pool, campaign list, join-by-code ("Adventurer's Rest"); `standalone`, last by default (see "No-membership state" above) |
+| `/play/home`      | Home      | Cross-campaign character pool, campaigns waiting for a character, join-by-code ("Adventurer's Rest"); `standalone`, last by default (see "No-membership state" above) |
 
 Quests and Puzzles are not separate nav tabs — they are tabs inside Journal (`/play/journal?tab=quest-log`, `?tab=puzzles`; see "Quest Log" and "Puzzles" below). Two more player-portal destinations exist outside this bottom-nav list entirely: **Champions** (`/play/champions`) is reached via the "My Characters" button on the Character sheet, and **Settings** (`/play/settings`) is reached via the hamburger menu — neither is in `ALL_PLAYER_NAV`.
 
@@ -625,7 +625,7 @@ Lists all of the current player's owned characters attached to this campaign. Su
 - Direct links to Edit and Level Up; these main actions are full-size
 - "Play this character" on a DM-offered character, behind a confirm; it makes one copy per player (`assume_character`, see party-characters.md) and an original you already play leaves the list
 - "Copy to my pool" (#730; see party-characters.md's "Durable Characters & the Pool") and "Leave campaign" (detach, returns the character to the pool) sit apart in an `OverflowMenu`, Leave last. A copy toasts where it went and stays on the page
-- The pool cards at Adventurer's Rest follow the same shape: one clear primary (Continue or Attach), the rest in the menu, Delete last
+- The pool cards at Adventurer's Rest follow the same shape: one clear primary (Continue or Join a campaign), the rest in the menu, Delete last
 - "New Character" button to create another character
 
 ### Settings

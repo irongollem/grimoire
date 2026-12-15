@@ -458,8 +458,8 @@ account-deletion cascade.
 
 **Pool UI:** `/play/home` (`PlayerHomeView.vue` + `CharacterPoolCard.vue`,
 route `play-home`, "Adventurer's Rest") lists every owned character with
-Continue/Detach/Clone (attached) or Attach/Edit/Clone/Delete (unattached),
-the player-role campaign list, and a join-by-code box. It is a
+Continue/Detach/Clone (attached) or Join a campaign/Edit/Clone/Delete (unattached),
+the player's campaigns that have no character of theirs yet (one row each, "Make a character"; a seat whose character the DM keeps is a row under the characters instead), a join-by-code box, a one-line books summary and, once a character has fallen, a link to the Hall of the Fallen. A player with no campaign sees the invite box first (#1437 y6). It is a
 `playerStandalone` route — reachable with no membership at all, which is the
 point (#729). Champions gained **Leave campaign** (detach) and **Clone** per
 card. Standalone character creation inserts with `campaign_id: null`, skips
@@ -539,7 +539,7 @@ per-character component (the token forge's party list, the group portrait).
   settings holds the edition, "Allow both editions", and a list of seated
   characters built with the other edition (`RulesEditionMismatchList`).
   `RulesetPicker` is the one control all three use.
-- *The bounce*: `RulesetBounceDialog` opens from the pool's Attach menu (for a
+- *The bounce*: `RulesetBounceDialog` opens from the pool's Join a campaign menu (for a
   table marked as not taking the character, or on an `RS001` that arrives
   anyway) and from the join page. It converts a copy and brings the copy.
 - *A seated mismatch*: `CharacterEditionNotice` on the champions list and the

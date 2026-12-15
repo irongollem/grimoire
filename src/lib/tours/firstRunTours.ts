@@ -96,9 +96,10 @@ const PLAYER_TOUR_STEPS: readonly TourStepDef[] = [
     description: "Start here to build your next character from scratch.",
   },
   {
-    selector: '[data-tour="player-campaigns"]',
-    title: "Your Campaigns",
-    description: "Jump back into any game you're already part of.",
+    // Only there for a player seated at a table without a character; dropped otherwise.
+    selector: '[data-tour="waiting-campaigns"]',
+    title: "A Table Is Waiting",
+    description: "You have joined a campaign with no character there yet. Make one for it here.",
   },
   {
     selector: '[data-tour="join-campaign"]',

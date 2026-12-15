@@ -1,5 +1,5 @@
 <template>
-  <!-- No overflow-hidden here: the Attach menu opens below the action row, past
+  <!-- No overflow-hidden here: the join menu opens below the action row, past
        the card's bottom edge, and clipping the card clipped the menu to a
        sliver, so a pool character could not be attached at all. Nothing in the
        card needs the clip; the portrait rounds itself. -->
@@ -48,7 +48,7 @@
         <!-- Actions -->
         <div class="flex flex-wrap items-center gap-1.5 mt-2">
           <template v-if="attachedCampaign">
-            <AppButton variant="primary" size="md" label="Continue" @click="continueCharacter" />
+            <AppButton variant="primary" size="md" class="pointer-coarse:min-h-11" label="Continue" @click="continueCharacter" />
             <OverflowMenu :label="`More actions for ${character.name}`" :items="menuItems" @select="onMenu" />
           </template>
           <template v-else>
@@ -56,7 +56,8 @@
               <AppButton
                 variant="primary"
                 size="md"
-                label="Attach"
+                class="pointer-coarse:min-h-11"
+                label="Join a campaign"
                 @click="showAttachPicker = !showAttachPicker"
               />
               <div
@@ -74,7 +75,7 @@
                   block
                   :label="tableLabel(c)"
                   :disabled="attaching"
-                  class="justify-start text-left whitespace-normal"
+                  class="justify-start text-left whitespace-normal pointer-coarse:min-h-11"
                   @click="attachTo(c)"
                 />
               </div>

@@ -47,7 +47,7 @@ function mountCard(label = "Wizard") {
 }
 
 async function openPicker(wrapper: ReturnType<typeof mountCard>) {
-  await wrapper.findAll("button").find((b) => b.text() === "Attach")?.trigger("click");
+  await wrapper.findAll("button").find((b) => b.text() === "Join a campaign")?.trigger("click");
 }
 
 function tableButton(wrapper: ReturnType<typeof mountCard>, name: string) {
