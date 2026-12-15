@@ -18,6 +18,7 @@ const map: TravelMap = {
   roads: [road(1, NEVERWINTER, LEILON, 24), road(2, LEILON, PHANDALIN, 36)],
   tables: [],
   roadTables: [],
+  nestedTables: [],
   food: null,
   terrains: campaignTerrains([]),
   ways: campaignWays([]),

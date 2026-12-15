@@ -171,3 +171,27 @@ describe("libraryRollTableToInsert", () => {
     for (const key of ["id", "source", "created_at", "updated_at"]) expect(insert).not.toHaveProperty(key);
   });
 });
+
+describe("libraryRollTableToInsert, weighted and roll-twice entries (#1449)", () => {
+  // Bug caught: the copy mapping entries field by field, so a weighted library table arrived with every share equal
+  // and "roll twice" as an ordinary line of words.
+  it("keeps weight and roll_twice, and writes neither where the library entry has none", () => {
+    const insert = libraryRollTableToInsert(
+      {
+        ...rollTable,
+        dice: null,
+        entries: [
+          { min: 1, max: 1, label: "Common", notes: null, weight: 9 },
+          { min: 2, max: 2, label: "Roll twice", notes: null, roll_twice: true },
+        ],
+      },
+      "camp-3",
+    );
+    const [common, twice] = insert.entries ?? [];
+    expect(insert.dice).toBeNull();
+    expect(common.weight).toBe(9);
+    expect(common).not.toHaveProperty("roll_twice");
+    expect(twice.roll_twice).toBe(true);
+    expect(twice).not.toHaveProperty("weight");
+  });
+});

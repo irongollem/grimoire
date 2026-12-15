@@ -20,6 +20,7 @@ import {
   type IdMap,
 } from "@/lib/campaign/campaignSerialization";
 import { legacyTiesToLinks, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
+import { restoredRollEntries } from "@/lib/campaign/rollEntryTransfer";
 import { restoreSessions } from "@/lib/campaign/backupSessions";
 import { localDateString } from "@/composables/calendar/useLocalToday";
 import { remapMentionIds as rMention } from "@/lib/campaign/mentionRemap";
@@ -931,6 +932,7 @@ export async function executeImport(
         id: r(rt.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
+        entries: restoredRollEntries(rt.entries, idMap),
       })),
     );
     await batchInsert(

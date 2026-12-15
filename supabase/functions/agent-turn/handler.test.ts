@@ -658,7 +658,7 @@ function harness(script: Script = [step(600)]): Harness {
       h.fightSets.push({ sessionId, campaignId, encounterId });
     },
     loadHandouts: async () => h.state.handouts,
-    loadTravelMap: async () => ({ places: [], roads: [], tables: [], roadTables: [], food: null, terrains: [], ways: [], companionSpeed: () => null, openLand: { terrain: "difficult", winding: 1 }, mapOf: async () => null }),
+    loadTravelMap: async () => ({ places: [], roads: [], tables: [], roadTables: [], nestedTables: [], food: null, terrains: [], ways: [], companionSpeed: () => null, openLand: { terrain: "difficult", winding: 1 }, mapOf: async () => null }),
     rollDie: () => 1,
     downtimeEnabled: async () => {
       if (h.state.downtimeRuleThrows) throw new Error("db down");

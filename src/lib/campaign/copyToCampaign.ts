@@ -4,6 +4,8 @@ import { reMintSecretIds } from "@/lib/tiptap/secretIds";
 import { nobodyAudience } from "@/lib/reveal";
 import { entryIdOf } from "@/lib/itemRef";
 import { itemSpellIds, parseItemMechanics } from "@/rules/items/itemRules";
+import { mapTableTokens } from "@/lib/campaign/rollEntryTransfer";
+import { tableRefsOf, tableToken } from "@/lib/rollTables/refs";
 import type { BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope";
 
 /**
@@ -227,6 +229,15 @@ function clearScalarRef(
  *  The copy is a fork of the import, not the import itself. */
 const SOURCE_IDENTITY_TABLES = new Set<BulkScopeTable>(["items", "spells", "monsters", "species"]);
 
+/** The account's own creature, item or NPC a roll table entry is (`RollTableEntry.ref`); null for a library one. */
+function entryThing(rec: Record<string, unknown>): { table: "monsters" | "items" | "npcs"; id: string } | null {
+  const ref = rec.ref as { kind?: unknown; id?: unknown } | null | undefined;
+  if (!ref || !isNonEmptyString(ref.id)) return null;
+  const table = ref.kind === "monster" ? "monsters" : ref.kind === "item" ? "items" : ref.kind === "npc" ? "npcs" : null;
+  const id = entryIdOf(ref.id);
+  return table && isUserRowId(id) ? { table, id } : null;
+}
+
 // ── referencedIds ────────────────────────────────────────────────────────────
 
 /**
@@ -271,10 +282,18 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
       return out;
     }
     case "roll_tables": {
-      const ids = unknownArray(row.entries)
-        .map((e) => (e && typeof e === "object" ? (e as Record<string, unknown>).encounter_id : undefined))
-        .filter(isNonEmptyString);
-      return ids.length ? { encounters: ids } : {};
+      const out: Record<string, string[]> = {};
+      const add = (key: string, id: string) => void (out[key] = [...(out[key] ?? []), id]);
+      for (const entry of unknownArray(row.entries)) {
+        if (!entry || typeof entry !== "object") continue;
+        const rec = entry as Record<string, unknown>;
+        if (isNonEmptyString(rec.encounter_id)) add("encounters", rec.encounter_id);
+        // A library table is shared and never looked up.
+        if (isNonEmptyString(rec.label)) for (const id of tableRefsOf(rec.label).filter(isUserRowId)) add("roll_tables", id);
+        const ref = entryThing(rec);
+        if (ref) add(ref.table, ref.id);
+      }
+      return out;
     }
     // A species points at spells only through its trait rows (`traitReferencedIds`).
     case "species":
@@ -414,6 +433,22 @@ function withVisibleSpells(
   return { ...mechanics, grants: kept.length ? { ...rest, spells: kept } : rest };
 }
 
+/**
+ * Ids for the copies of the roll tables that another table of the same batch rolls on, so the copy's token
+ * names the copy and not the original (rule 1 of "Copying a batch").
+ */
+export function rollTableCopyIds(rows: readonly Record<string, unknown>[]): Map<string, string> {
+  const named = new Set(
+    rows.flatMap((row) =>
+      unknownArray(row.entries).flatMap((entry) => {
+        const label = entry && typeof entry === "object" ? (entry as Record<string, unknown>).label : undefined;
+        return isNonEmptyString(label) ? tableRefsOf(label) : [];
+      }),
+    ),
+  );
+  return new Map(rows.flatMap((row) => (isNonEmptyString(row.id) && named.has(row.id) ? [[row.id, crypto.randomUUID()]] : [])));
+}
+
 // ── buildCopyPlan ────────────────────────────────────────────────────────────
 
 export function buildCopyPlan(
@@ -547,27 +582,45 @@ export function buildCopyPlan(
       break;
     }
     case "roll_tables": {
-      const droppedNames: string[] = [];
+      const encounterNames: string[] = [];
+      const tableNames: string[] = [];
+      const thingNames: string[] = [];
       const nextEntries = unknownArray(row.entries).map((entry) => {
         if (!entry || typeof entry !== "object") return entry;
-        const rec = entry as Record<string, unknown>;
+        let rec = entry as Record<string, unknown>;
+        // A RollTableEntry's `label` reads on its own without its links
+        // (rollTable.types.ts) — only a link is cleared, the entry stays.
         const encId = rec.encounter_id;
-        if (!isNonEmptyString(encId)) return entry;
-        if (isVisible(encId, targetCampaignId, referenced)) return entry;
-        droppedNames.push(referenceName(encId, referenced));
-        // A RollTableEntry's `label` reads on its own without its encounter
-        // (rollTable.types.ts) — only the link is cleared, the entry stays.
-        return { ...rec, encounter_id: null };
+        if (isNonEmptyString(encId) && !isVisible(encId, targetCampaignId, referenced)) {
+          encounterNames.push(referenceName(encId, referenced));
+          rec = { ...rec, encounter_id: null };
+        }
+        if (isNonEmptyString(rec.label) && tableRefsOf(rec.label).length) {
+          const label = mapTableTokens(rec.label, (id) => {
+            // A table copied in the same batch is rolled on as its copy.
+            const copied = idMap?.get(id);
+            if (copied) return tableToken(copied);
+            if (!isUserRowId(id) || isVisible(id, targetCampaignId, referenced)) return tableToken(id);
+            tableNames.push(referenceName(id, referenced));
+            // The token becomes the table's name in plain words, so the line still says what was meant.
+            return referenced.get(id)?.name ?? "(missing table)";
+          });
+          rec = { ...rec, label };
+        }
+        const thing = entryThing(rec);
+        if (thing && !isVisible(thing.id, targetCampaignId, referenced)) {
+          thingNames.push(referenceName(thing.id, referenced));
+          rec = { ...rec, ref: null };
+        }
+        return rec;
       });
       payload.entries = nextEntries;
-      if (droppedNames.length) {
-        dropped.push({
-          label: "Linked encounters",
-          names: droppedNames,
-          removedEntries: false,
-          entryNoun: { singular: "linked encounter", plural: "linked encounters" },
-        });
-      }
+      const report = (label: string, singular: string, names: string[]) => {
+        if (names.length) dropped.push({ label, names, removedEntries: false, entryNoun: { singular, plural: `${singular}s` } });
+      };
+      report("Linked encounters", "linked encounter", encounterNames);
+      report("Linked tables", "linked table", tableNames);
+      report("Linked creatures and things", "linked creature or thing", thingNames);
       break;
     }
     case "spells":

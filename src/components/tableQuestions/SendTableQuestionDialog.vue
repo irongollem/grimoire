@@ -39,7 +39,11 @@
         <span class="text-eyebrow text-muted-foreground">
           {{ options.length }} {{ options.length === 1 ? "option" : "options" }}
         </span>
-        <p v-if="options.length === 0" class="text-caption text-muted-foreground italic">
+        <ListSkeleton v-if="waiting" variant="text" />
+        <p v-else-if="failed" class="text-caption text-destructive" role="alert">
+          The tables these entries roll on could not be loaded. Close this and try again.
+        </p>
+        <p v-else-if="options.length === 0" class="text-caption text-muted-foreground italic">
           This table has no entries with a name yet.
         </p>
         <!-- The options as the players will meet them, small: a grid of pictures
@@ -92,17 +96,21 @@
 import { computed, ref, watch } from "vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
+import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
 import { useSendTableQuestion } from "@/composables/tableQuestions/useTableQuestions";
 import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
 import { IconSend } from "@/lib/icons";
-import { buildQuestionOptions } from "@/lib/tableQuestions/options";
+import { rollSeed } from "@/lib/dice/roller";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { buildQuestionOptions, questionEntries } from "@/lib/tableQuestions/options";
 import { buildSendPayload, canSend } from "@/lib/tableQuestions/send";
 import type { RollTable } from "@/types/rollTable.types";
 import type { TableQuestion, TableQuestionMode } from "@/types/tableQuestion.types";
@@ -133,6 +141,8 @@ const mode = ref<TableQuestionMode>("pick");
 const exclusive = ref(false);
 const hidden = ref(true);
 const gift = ref(false);
+/** One seed for each opening, so the tables inside entries read the same in the preview and in what is sent. */
+const seed = ref(rollSeed());
 
 // A reopened dialog starts from the table again, never from the last send.
 watch(
@@ -144,14 +154,21 @@ watch(
     exclusive.value = false;
     hidden.value = true;
     gift.value = false;
+    seed.value = rollSeed();
   },
 );
 
 const pictures = useEntryPictures(() => table.entries.flatMap((e) => (e.ref ? [e.ref] : [])), { npcs: true });
-const options = computed(() => buildQuestionOptions(table.entries, pictures.value, { gift: mode.value === "pick" && gift.value }));
+const namesTables = () => open && referencesTables(table.entries);
+const tables = useTableResolver(namesTables);
+/** A send made while the named tables are still loading would leave their results out. */
+const waiting = computed(() => namesTables() && tables.isLoading.value);
+const failed = computed(() => namesTables() && tables.isError.value);
+const shape = computed(() => questionEntries(table, { seed: seed.value, resolve: tables.resolve }));
+const options = computed(() => buildQuestionOptions(shape.value.entries, pictures.value, { gift: mode.value === "pick" && gift.value }));
 const anyThing = computed(() => table.entries.some((e) => Boolean(e.ref)));
 const anyPicture = computed(() => options.value.some((o) => o.image_url !== null));
-const sendable = computed(() => canSend(prompt.value, options.value) && campaign.activeCampaignId !== null);
+const sendable = computed(() => !waiting.value && !failed.value && canSend(prompt.value, options.value) && campaign.activeCampaignId !== null);
 
 async function onSend() {
   const campaignId = campaign.activeCampaignId;
@@ -160,7 +177,7 @@ async function onSend() {
     const question = await send.mutateAsync(
       buildSendPayload({
         campaignId,
-        table,
+        table: { id: table.id, dice: shape.value.dice },
         prompt: prompt.value,
         mode: mode.value,
         exclusive: exclusive.value,

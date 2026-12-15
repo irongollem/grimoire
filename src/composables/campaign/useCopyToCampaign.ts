@@ -15,6 +15,7 @@ import {
   joinRowReferencedIds,
   libraryReferencedIds,
   referencedIds,
+  rollTableCopyIds,
   traitReferencedIds,
   type CopyJoinTable,
   type CopySetJoinRow,
@@ -323,8 +324,9 @@ export function planCopyFor(sources: CopySources, targetCampaignId: string | nul
   const payloads: Record<string, unknown>[] = [];
   const featurePayloads: Record<string, unknown>[] = [];
   const dropped: DroppedReference[] = [];
+  const idMap = table === "roll_tables" ? rollTableCopyIds(sources.sourceRows) : undefined;
   for (const row of sources.sourceRows) {
-    const plan = buildCopyPlan(sources.table, row, targetCampaignId, sources.userId, sources.referenced);
+    const plan = buildCopyPlan(sources.table, row, targetCampaignId, sources.userId, sources.referenced, idMap);
     if (sources.table === "species") {
       const own = copySpeciesTraits(plan.payload, sources.traitRows, targetCampaignId, sources.userId, sources.referenced);
       payloads.push(own.payload);

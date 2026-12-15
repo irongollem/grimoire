@@ -118,7 +118,8 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
     correcting,
     downtime: deck === null ? null : { backs: async () => deck, roll: () => 1, onDrawn: ({ back }) => { if (back !== null) dealt.push(back); } },
     travel: {
-      roll: () => 3,
+      // The die only seeds the engine; seed 1 is a 3 on a d4.
+      roll: () => 1,
       map: async () => {
         mapReads.count += 1;
         return {
@@ -128,7 +129,8 @@ function build(quests: TurnToolsInput["quests"] = null, played = false, hands: H
           terrains: campaignTerrains([]),
           ways: campaignWays([]),
           companionSpeed: () => null, openLand: { terrain: "difficult", winding: 1 }, mapOf: async () => null,
-          roadTables: [{ roadId: "r1", table: { id: "t2", name: "The long road", dice: "1d4", entries: [{ min: 1, max: 4, label: "Pilgrims", notes: null, encounterId: null }] } }],
+          roadTables: [{ roadId: "r1", table: { id: "t2", name: "The long road", dice: "1d4", entries: [{ min: 1, max: 4, label: "Pilgrims, {{table:11111111-1111-4111-8111-111111111111}}", notes: null, encounterId: null }] } }],
+          nestedTables: [{ id: "11111111-1111-4111-8111-111111111111", name: "Carrying", dice: null, entries: [{ min: 0, max: 0, label: "salt", notes: null, encounterId: null }] }],
           tables: [{ id: "t1", name: "Farholt road", dice: "1d4", placeId: FAR, entries: [{ min: 1, max: 2, label: "A lame horse", notes: null, encounterId: null }, { min: 3, max: 4, label: "Wolves", notes: null, encounterId: null }] }],
         };
       },
@@ -221,7 +223,8 @@ describe("makeTurnTools", () => {
   it("rolls on a table the campaign placed, with the die it is handed, and on no other", async () => {
     const { turn } = build();
     expect((await turn.callTool("roll_table", { table_id: "t1" })).content).toContain("Rolled 3 on \"Farholt road\" (1d4): Wolves");
-    expect((await turn.callTool("roll_table", { table_id: "t2" })).content).toContain("Pilgrims");
+    // Bug caught: a table named inside an entry left as its token, because the turn rolled without the loaded tables.
+    expect((await turn.callTool("roll_table", { table_id: "t2" })).content).toContain("Pilgrims, salt");
     expect((await turn.callTool("roll_table", { table_id: "t9" })).isError).toBe(true);
   });
 

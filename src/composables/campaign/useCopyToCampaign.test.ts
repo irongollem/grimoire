@@ -700,3 +700,26 @@ describe("copying a species copies its trait rows", () => {
     expect(t1Copy).not.toBe("t1");
   });
 });
+
+describe("planCopyFor, roll tables that name each other (#1449)", () => {
+  // Bug caught: a batch planned without the minted ids, so the copy of one table still rolls on the original.
+  it("points a copied table's token at the copy made in the same batch", () => {
+    const first = "aaaaaaaa-0000-4000-8000-000000000001";
+    const second = "aaaaaaaa-0000-4000-8000-000000000002";
+    const { payloads } = planCopyFor(
+      {
+        table: "roll_tables",
+        sourceRows: [
+          { id: first, entries: [] },
+          { id: second, entries: [{ label: `{{table:${first}}}` }] },
+        ],
+        joinRows: [],
+        traitRows: [],
+        referenced: new Map(),
+        userId: "me",
+      },
+      "camp-target",
+    );
+    expect((payloads[1].entries as { label: string }[])[0].label).toBe(`{{table:${payloads[0].id}}}`);
+  });
+});

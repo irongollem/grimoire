@@ -6,7 +6,6 @@
 // (DM-only, and its entries carry DM notes). Schema and the reasons behind it:
 // migration 20261116200111_table_questions.sql.
 
-import type { RollTableDie } from "@/types/rollTable.types";
 import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export const TABLE_QUESTION_MODES = ["pick", "vote", "roll"] as const;
@@ -48,6 +47,9 @@ export type TableQuestionOption = {
   max: number;
 };
 
+/** Any die from 1d1 to 1d9999: a weighted table's question rolls on its total weight (#1449). */
+export type QuestionDie = `1d${number}`;
+
 /**
  * A `table_questions` row.
  *
@@ -60,7 +62,7 @@ export type TableQuestionOption = {
 export type TableQuestion = Omit<Tables<"table_questions">, "mode" | "dice" | "options"> & {
   mode: TableQuestionMode;
   /** Set for a roll question only. */
-  dice: RollTableDie | null;
+  dice: QuestionDie | null;
   options: TableQuestionOption[];
 };
 
@@ -69,7 +71,7 @@ export type TableQuestionInsert = Omit<
   "id" | "user_id" | "created_at" | "updated_at" | "closed_at" | "outcome_option_id" | "mode" | "dice" | "options"
 > & {
   mode: TableQuestionMode;
-  dice: RollTableDie | null;
+  dice: QuestionDie | null;
   options: TableQuestionOption[];
 };
 

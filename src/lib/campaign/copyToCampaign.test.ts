@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  rollTableCopyIds,
   buildCopyPlan,
   buildCopySetPlan,
   JOIN_TABLES_FOR_ENTITY,
@@ -1058,5 +1059,67 @@ describe("referencedIds and buildCopyPlan switches stay exhaustive over BulkScop
 
   it.each(tables)("buildCopyPlan has an explicit case for %s, not the fallthrough path", (table) => {
     expect(buildCopyPlanBody).toContain(`case "${table}"`);
+  });
+});
+
+describe("buildCopyPlan — roll_tables, tables inside entries and entry refs (#1449)", () => {
+  const AWAY = "aaaaaaaa-0000-4000-8000-000000000001";
+  const HERE = "aaaaaaaa-0000-4000-8000-000000000002";
+  const GONE = "aaaaaaaa-0000-4000-8000-000000000003";
+  const NPC = "aaaaaaaa-0000-4000-8000-000000000004";
+  const lookups = refMap([
+    { id: AWAY, name: "Gnoll Moods", campaignId: OTHER_CAMPAIGN },
+    { id: HERE, name: "Weather", campaignId: null },
+    { id: NPC, name: "Mara", campaignId: OTHER_CAMPAIGN },
+  ]);
+  const copy = (label: string, over: object = {}) => {
+    const plan = buildCopyPlan("roll_tables", { id: "rt1", entries: [{ id: "e1", label, ...over }] }, TARGET_CAMPAIGN, USER_ID, lookups);
+    return { entry: (plan.payload.entries as Record<string, unknown>[])[0], dropped: plan.dropped };
+  };
+
+  // Bug caught: the copy keeping a token for a table the target cannot see, which rolls as "(missing table)".
+  it("writes an unreachable table's name in place of its token and reports it", () => {
+    const { entry, dropped } = copy(`A {{table:${AWAY}}} day, {{table:${HERE}}}, {{table:grimoire_forest}}`);
+    expect(entry.label).toBe(`A Gnoll Moods day, {{table:${HERE}}}, {{table:grimoire_forest}}`);
+    expect(dropped).toEqual([
+      { label: "Linked tables", names: ["Gnoll Moods"], removedEntries: false, entryNoun: { singular: "linked table", plural: "linked tables" } },
+    ]);
+  });
+
+  // Bug caught: a table that no longer reads leaving its token, or the notice's placeholder written into the label.
+  it("says (missing table) for one that cannot be read", () => {
+    const { entry, dropped } = copy(`Then {{table:${GONE}}}`);
+    expect(entry.label).toBe("Then (missing table)");
+    expect(dropped[0].names).toEqual(["a row you no longer have access to"]);
+  });
+
+  // Bug caught: the copy's entry still pointing at another campaign's NPC, whose picture and gift it would carry.
+  it("clears a ref the target cannot see, and keeps a library one", () => {
+    expect(copy("Mara", { ref: { kind: "npc", id: NPC } }).entry.ref).toBeNull();
+    expect(copy("Rope", { ref: { kind: "item", id: "srd_rope" } }).entry.ref).toEqual({ kind: "item", id: "srd_rope" });
+  });
+
+  // Bug caught: the named tables never looked up (so every one reads as unreachable), or a library id sent into an
+  // `id in (…)` read of a uuid column, which fails the whole copy.
+  it("looks up the account's own tables and refs, never a library id", () => {
+    const entries = [
+      { label: `{{table:${AWAY}}} {{table:grimoire_forest}}`, ref: { kind: "item", id: `${NPC}@srd_longsword` } },
+      { label: "x", ref: { kind: "monster", id: "srd_owlbear" } },
+    ];
+    expect(referencedIds("roll_tables", { entries })).toEqual({ roll_tables: [AWAY], items: [NPC] });
+  });
+
+  // Bug caught: two tables copied together, the first still rolling on the original, or on its name in plain words.
+  it("rolls on the copy of a table that travels in the same batch", () => {
+    const rows = [
+      { id: AWAY, entries: [] },
+      { id: HERE, entries: [{ label: `{{table:${AWAY}}}` }] },
+    ];
+    const ids = rollTableCopyIds(rows);
+    const [first, second] = rows.map((row) => buildCopyPlan("roll_tables", row, TARGET_CAMPAIGN, USER_ID, lookups, ids));
+    expect(first.payload.id).toBeDefined();
+    expect(first.payload.id).not.toBe(AWAY);
+    expect((second.payload.entries as { label: string }[])[0].label).toBe(`{{table:${first.payload.id}}}`);
+    expect(second.payload.id).toBeUndefined();
   });
 });

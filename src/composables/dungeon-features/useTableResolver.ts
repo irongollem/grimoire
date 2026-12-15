@@ -25,5 +25,8 @@ export function useTableResolver(wanted: () => boolean = () => true) {
   /** A roll made while this is true would report tables still on their way as missing. */
   const isLoading = computed(() => own.isLoading.value || library.isLoading.value);
 
-  return { tables, resolve, nameOf, isLoading };
+  /** A named table may be absent only because its list could not be read. */
+  const isError = computed(() => own.isError.value || library.isError.value);
+
+  return { tables, resolve, nameOf, isLoading, isError };
 }

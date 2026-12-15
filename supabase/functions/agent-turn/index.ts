@@ -65,6 +65,8 @@ import { hitPointsWrite } from "../_shared/agent/hitPoints.ts";
 import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMakeIo.ts";
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
+import { rollableTables } from "../_shared/agent/travel.ts";
+import { loadNestedTables } from "./nestedTablesIo.ts";
 import { loadTravelMapLine } from "./travelMapIo.ts";
 import { eatOnTheRoad } from "./rationsIo.ts";
 import { consumeBack, downtimeEnabled, loadPreppedBacks, mintSeedItem } from "./downtimeIo.ts";
@@ -819,7 +821,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       if (ways.error) throw ways.error;
       if (companions.error) throw companions.error;
       const line = await loadTravelMapLine(supabase, campaignId);
-      return travelMapFrom({ places: places.data ?? [], roads: roads.data ?? [], placed: placed.data ?? [], rations: rations.data, gameSystem, terrains: terrains.data ?? [], ways: ways.data ?? [], companions: companions.data ?? [], line });
+      const map = travelMapFrom({ places: places.data ?? [], roads: roads.data ?? [], placed: placed.data ?? [], rations: rations.data, gameSystem, terrains: terrains.data ?? [], ways: ways.data ?? [], companions: companions.data ?? [], line });
+      return { ...map, nestedTables: await loadNestedTables(supabase, campaignId, rollableTables(map)) };
     },
     layFightLoot: (campaignId, encounterId, placeId, held) => layFightLoot(admin, campaignId, encounterId, placeId, held),
     startFight: (ctx, plan) => startFight(supabase, admin, ctx, plan),
