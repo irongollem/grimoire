@@ -40,9 +40,19 @@ export function startUsageCounting(router: Router): void {
 }
 
 /**
- * Start flushing and click-signal detection once the page has painted. The
- * chunk holding both is a separate dynamic import, so none of it is in the boot
- * bundle and the first flush is five minutes away (or the tab hiding).
+ * A visit shorter than this is counted in memory and never sent. The flusher
+ * and the click detectors are two lazy chunks plus, on a tab hiding, an API
+ * request, and none of that belongs in the first seconds of a visit: the
+ * performance budgets (`player-cold` code requests, `resume` API requests) are
+ * measured there, and a bounce is not the audience of this measurement.
+ */
+export const USAGE_SIGNALS_DELAY_MS = 60_000;
+
+/**
+ * Start flushing and click-signal detection a minute after first paint, once
+ * the browser is idle. The chunk holding both is a separate dynamic import, so
+ * none of it is in the boot bundle, and the first flush is then five minutes
+ * away (or the tab hiding).
  */
 export function startUsageSignalsAfterPaint(router: Router): void {
   const load = () => {
@@ -58,6 +68,8 @@ export function startUsageSignalsAfterPaint(router: Router): void {
         // Counting is optional: a chunk that will not load costs nothing else.
       });
   };
-  if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 5000 });
-  else setTimeout(load, 0);
+  setTimeout(() => {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 5000 });
+    else load();
+  }, USAGE_SIGNALS_DELAY_MS);
 }

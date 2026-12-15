@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Router } from "vue-router";
 import { drain, resetUsageBuffer } from "@/lib/usage/usageBuffer";
-import { startUsageCounting } from "./startUsageCounting";
+import { startUsageCounting, startUsageSignalsAfterPaint, USAGE_SIGNALS_DELAY_MS } from "./startUsageCounting";
 
 const auth = {
   isAuthenticated: true,
@@ -13,6 +13,11 @@ const app = { userMode: "dm" as "dm" | "player" | "" };
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => app }));
+
+const startUsageFlushing = vi.fn();
+const installClickSignals = vi.fn();
+vi.mock("@/lib/usage/usageFlush", () => ({ startUsageFlushing: () => startUsageFlushing() }));
+vi.mock("@/lib/usage/clickSignals", () => ({ installClickSignals: () => installClickSignals() }));
 
 type Hook = (to: { name?: unknown }, from: unknown, failure?: unknown) => void;
 let hook: Hook;
@@ -61,5 +66,22 @@ describe("startUsageCounting", () => {
     navigate("npc-detail", new Error("cancelled"));
     navigate(undefined);
     expect(drain()).toEqual([]);
+  });
+});
+
+describe("startUsageSignalsAfterPaint", () => {
+  it("loads the flusher and the click detectors only after the first minute", async () => {
+    vi.useFakeTimers();
+    try {
+      startUsageSignalsAfterPaint({ currentRoute: { value: { name: "npcs" } } } as unknown as Router);
+      await vi.advanceTimersByTimeAsync(USAGE_SIGNALS_DELAY_MS - 1);
+      expect(startUsageFlushing).not.toHaveBeenCalled();
+      expect(installClickSignals).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(startUsageFlushing).toHaveBeenCalledTimes(1);
+      expect(installClickSignals).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
