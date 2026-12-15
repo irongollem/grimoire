@@ -80,16 +80,41 @@ describe("Roll Tables and the old Dungeon Craft tabs", () => {
     expect(router.resolve("/roll-tables").name).toBe("roll-tables");
   });
 
-  // Bug caught: beforeEnter not wired, so ?tab=cartographer renders a Features page.
-  it("sends an old Dungeon Craft tab link to its new home", async () => {
+  // Bug caught: beforeEnter not wired (or one tab missing from its table), so an old link renders Features.
+  it.each([
+    ["roll-tables", "/roll-tables"],
+    ["loot-tables", "/loot-tables"],
+    ["notice-boards", "/locations"],
+    ["cartographer", "/cartographer"],
+  ])("sends /dungeon-craft?tab=%s to %s and keeps other query keys", (tab, path) => {
     const r = createRouter({ history: createMemoryHistory(), routes });
-    const guard = r.resolve("/dungeon-craft?tab=cartographer").matched.at(-1)?.beforeEnter;
+    const to = r.resolve(`/dungeon-craft?tab=${tab}&credit_purchase=ok`);
+    const guard = to.matched.at(-1)?.beforeEnter as (to: unknown) => { path: string; query: Record<string, string> } | undefined;
     expect(guard).toBeTypeOf("function");
-    expect((guard as (to: unknown) => unknown)(r.resolve("/dungeon-craft?tab=cartographer"))).toEqual({ path: "/cartographer" });
+    const out = guard(to)!;
+    expect(out.path).toBe(path);
+    expect(out.query.credit_purchase).toBe("ok");
   });
 
-  it("redirects the loot-table and notice-board lists to their new pages", () => {
-    expect(router.resolve("/loot-tables").matched.at(-1)?.redirect).toEqual({ path: "/vault", query: { tab: "loot-tables" } });
-    expect(router.resolve("/notice-boards").matched.at(-1)?.redirect).toEqual({ path: "/locations", query: { tab: "notice-boards" } });
+  it.each(["features", "traps", "puzzles"])("leaves /dungeon-craft?tab=%s where it is", (tab) => {
+    const r = createRouter({ history: createMemoryHistory(), routes });
+    const to = r.resolve(`/dungeon-craft?tab=${tab}`);
+    const guard = to.matched.at(-1)?.beforeEnter as (to: unknown) => unknown;
+    expect(guard(to)).toBeUndefined();
+  });
+
+  // Bug caught: /loot-tables still a redirect record, or swallowed by /loot-tables/:id.
+  it("resolves the loot table list to its own page, not the detail route", () => {
+    expect(router.resolve("/loot-tables").name).toBe("loot-tables");
+    expect(router.resolve("/loot-tables/abc").name).toBe("loot-table-detail");
+  });
+
+  // Bug caught: the notice-board redirect dropping the query it arrived with.
+  it("keeps query keys through the notice-board list redirect", () => {
+    const redirect = router.resolve("/notice-boards?x=1").matched.at(-1)?.redirect as (to: unknown) => unknown;
+    expect(redirect(router.resolve("/notice-boards?x=1"))).toEqual({
+      path: "/locations",
+      query: { x: "1", tab: "notice-boards" },
+    });
   });
 });

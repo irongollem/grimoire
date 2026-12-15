@@ -27,8 +27,8 @@ The sidebar (or, on a phone/tablet, the bottom bar's **More** sheet) is organize
 | --- | --- |
 | **Run** | What you touch at the table: Dashboard, Party, Encounters, Sessions, Soundboard, Notes, Workshop, Interlude, and Table (when the AI table is open to you). |
 | **World** | The campaign's own records: NPCs, Atlas, Quests, Factions, Pantheon, Canon, Web and Calendar. |
-| **Library** | The 5e material a campaign draws on: Reliquary (DM screen, rules, this manual), Bestiary, Spellbook, Item Vault, Roll Tables, Character Codex, Dungeon Craft and Hall of Heroes. Not gated to a campaign: you can browse it before picking one. |
-| **Make** | Tools that produce something to print, hand out or show: Gallery, Scriptorium, Illuminator, Character Sheet, Card Forge, The Mint, Simulacrum, Book Nook and Cartographer. Everything except Gallery and Scriptorium is desktop-only (A4/letter output isn't practical on a phone). |
+| **Library** | The 5e material a campaign draws on: Reliquary (DM screen, rules, this manual), Bestiary, Spellbook, Item Vault (with its Loot tables tab), Roll Tables, Character Codex, Dungeon Craft and Hall of Heroes. Not gated to a campaign: you can browse it before picking one. |
+| **Make** | Tools that produce something to print, hand out or show: Gallery, Scriptorium, Illuminator, Character Sheet, Card Forge, The Mint, Simulacrum, Book Nook and Cartographer. Everything except Gallery, Scriptorium and Cartographer is desktop-only (A4/letter output isn't practical on a phone). |
 
 **Campaign settings** is the gear beside the campaign name. You can reorder and hide pages: see [Finding Your Way Around](#finding-your-way-around).
 

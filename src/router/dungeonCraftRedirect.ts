@@ -8,7 +8,7 @@ import type { LocationQuery, RouteLocationRaw } from "vue-router";
 type Home = { path: string; tab?: string };
 const HOMES: Record<string, Home> = {
   "roll-tables": { path: "/roll-tables" },
-  "loot-tables": { path: "/vault", tab: "loot-tables" },
+  "loot-tables": { path: "/loot-tables" },
   "notice-boards": { path: "/locations", tab: "notice-boards" },
   cartographer: { path: "/cartographer" },
 };

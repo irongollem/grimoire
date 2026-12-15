@@ -95,8 +95,8 @@ describe("useDmBarPrefs", () => {
   // Bug caught: a print-sized tool offered for a phone's bar.
   it("offers desktop-only pages from md up only", async () => {
     const prefs = await load();
-    expect(routes(prefs.barItems("play"))).not.toContain("/cartographer");
+    expect(routes(prefs.barItems("play"))).not.toContain("/tokens");
     h.wide.value = true;
-    expect(routes(prefs.barItems("play"))).toContain("/cartographer");
+    expect(routes(prefs.barItems("play"))).toContain("/tokens");
   });
 });

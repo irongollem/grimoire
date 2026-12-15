@@ -439,19 +439,7 @@ function onDieChange() {
 const lastRoll = ref<RollTableRollResult | null>(null);
 function onRoll() {
   const entries = rollableEntries.value;
-  lastRoll.value = rollOnTable({
-    id: id.value,
-    user_id: "",
-    campaign_id: form.value.campaign_id,
-    name: form.value.name,
-    description: form.value.description,
-    dice: form.value.dice,
-    entries,
-    tags: form.value.tags,
-    notes: table.value?.notes ?? null,
-    created_at: "",
-    updated_at: "",
-  });
+  lastRoll.value = rollOnTable({ dice: form.value.dice, entries });
 }
 
 // ── Save / Delete ──────────────────────────────────────────────────────────

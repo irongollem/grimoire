@@ -1,27 +1,10 @@
 <template>
   <ListPageLayout title="Vault" description="Your mundane equipment and magic items">
     <template #title-suffix>
-      <ManualHelpLink :page="isLootTab ? 'vault-loot-tables' : 'vault-overview'" />
+      <ManualHelpLink page="vault-overview" />
     </template>
 
     <template #actions>
-      <!-- Loot tables tab: its own Generate / create / layout. The Item Sources
-           picker and Select act on items, so they live on the Items tab only. -->
-      <template v-if="isLootTab">
-        <ListActionButton
-          v-if="rulesAiAvailable"
-          :icon="IconGenerate"
-          label="Generate"
-          @click="openGenerator('loot_table')"
-        />
-        <ListCreateButton
-          label="New Loot Table"
-          mobile-label="Loot Table"
-          to="/loot-tables/new"
-        />
-        <ListLayoutToggle v-model="lootLayout" />
-      </template>
-      <template v-else>
       <!-- Sources panel — per-campaign library selection, DB-backed so it persists -->
       <SourcesPickerPanel
         title="Item Sources"
@@ -63,11 +46,10 @@
         to="/vault/new"
       />
       <ListLayoutToggle v-model="layout" />
-      </template>
     </template>
 
     <template #filters>
-      <ListFilterBar v-if="!isLootTab"
+      <ListFilterBar
         :has-active-filters="hasActiveFilters"
         @clear="clearFilters"
       >
@@ -94,16 +76,8 @@
       </ListFilterBar>
     </template>
 
-    <SegmentedControl
-      :model-value="activeTab"
-      :options="TAB_OPTIONS"
-      size="sm"
-      class="mb-4"
-      @update:model-value="setActiveTab"
-    />
+    <VaultTabs />
 
-    <LootTablesList v-if="isLootTab" />
-    <template v-else>
     <BulkScopeBar
       v-if="selecting"
       :count="selectedCount"
@@ -135,13 +109,11 @@
       :selected-ids="selectedIds"
       @toggle-select="toggleRowSelection"
     />
-    </template>
   </ListPageLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
 import { IconGenerate, IconLibrary, IconListTodo } from '@/lib/icons';
 import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
@@ -154,9 +126,7 @@ import ListFilterSelect from "@/components/common/list/ListFilterSelect.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
 import { useListLayout } from "@/composables/useListLayout";
-import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
-import LootTablesList from "@/components/items/LootTablesList.vue";
-import { useGameSystem } from "@/composables/rules/useGameSystem";
+import VaultTabs from "@/components/items/VaultTabs.vue";
 import ItemList from "@/components/items/ItemList.vue";
 import BulkScopeBar from "@/components/common/list/BulkScopeBar.vue";
 import CopyToCampaignDialog from "@/components/common/overlays/CopyToCampaignDialog.vue";
@@ -173,26 +143,7 @@ import { useCampaignStore } from "@/stores/campaign";
 const itemsUi = useItemsUiStore();
 const { open: openGenerator } = useOpenGenerator();
 const layout = useListLayout("items", "grid");
-const lootLayout = useListLayout("loot-tables", "grid");
 
-// The Vault holds two lists: /vault is the items, /vault?tab=loot-tables the
-// loot tables. The tab is the URL, so it survives a reload and a remount.
-type VaultTab = "items" | "loot-tables";
-const TAB_OPTIONS: SegmentedOption<VaultTab>[] = [
-  { value: "items", label: "Items" },
-  { value: "loot-tables", label: "Loot tables" },
-];
-const route = useRoute();
-const router = useRouter();
-const activeTab = computed<VaultTab>(() => (route.query.tab === "loot-tables" ? "loot-tables" : "items"));
-const isLootTab = computed(() => activeTab.value === "loot-tables");
-function setActiveTab(tab: VaultTab) {
-  const query = { ...route.query };
-  if (tab === "items") delete query.tab;
-  else query.tab = tab;
-  void router.replace({ query });
-}
-const { offers } = useGameSystem();
 const search = computed({
   get: () => itemsUi.vaultSearch,
   set: (v) => { itemsUi.vaultSearch = v; },
@@ -234,7 +185,6 @@ const {
 } = useBulkSelection();
 const campaignStore = useCampaignStore();
 const isAiEnabled = computed(() => campaignStore.isAiEnabled);
-const rulesAiAvailable = computed(() => isAiEnabled.value && offers("rules-ai"));
 const itemListRef = ref<InstanceType<typeof ItemList> | null>(null);
 // The Source filter's options come from the same server page the grid shows.
 const { labelFor } = useSourceTitles();

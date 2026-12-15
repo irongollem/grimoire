@@ -425,7 +425,7 @@ async function onSave() {
   try {
     if (isNew.value) {
       await createTable({ ...form.value, notes: null });
-      router.push("/vault?tab=loot-tables");
+      router.push("/loot-tables");
     } else {
       await updateTable({ id: id.value, update: { ...form.value } });
       isEditing.value = false;
@@ -439,7 +439,7 @@ async function onDelete() {
   if (!await confirm(`Delete "${form.value.name}"? This cannot be undone.`)) return;
   isDeleting.value = true;
   try {
-    router.push("/vault?tab=loot-tables");
+    router.push("/loot-tables");
     await removeTable(id.value);
   } finally {
     isDeleting.value = false;

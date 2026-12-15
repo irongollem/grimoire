@@ -84,6 +84,8 @@ sidebar and its rail, the bottom bar (`DmBottomNav` and its editor `DmBarEditor`
 destination — the bar used to, and carried a second set of labels and icons that
 could disagree with the registry about either.
 
+A nav item may carry `tabOf` (the `to` of the page that shows it as a tab; documented on `NavItem` in `nav.ts`): Look up lists it as a row of its own, while the sidebar, rail, More sheet and bar pins hide it unless its host page is not offered (`withoutHostedTabs`). Loot tables is `tabOf: "/vault"` (shown in Generic, which has no Item Vault) and Notice boards `tabOf: "/locations"`; the host stays lit on it (`navItemClaims`). The Cartographer is no longer `desktopOnly`.
+
 ### The four groups (#1437 n1)
 
 | Group | What belongs there |

@@ -10,7 +10,7 @@ It is a **publishing tool**: it produces artifacts that are consumed elsewhere (
 
 ### Two entry points
 
-Cartographer is reachable from the Make group in the nav (desktop), and a place's site map opens it. Until #1437 n3 it was also a tab of Dungeon Craft; that tab is gone and `/dungeon-craft?tab=cartographer` redirects to `/cartographer`:
+Cartographer is reachable from the Make group in the nav (and, since the #1437 fix round, from the phone's More sheet and Look up: it is no longer `desktopOnly`, and opens the maps list, which with the editor already works on a phone), and a place's site map opens it. Until #1437 n3 it was also a tab of Dungeon Craft; that tab is gone and `/dungeon-craft?tab=cartographer` redirects to `/cartographer`:
 
 | Entry point       | Where in nav                | Mental framing                                                      |
 | ----------------- | --------------------------- | ------------------------------------------------------------------- |

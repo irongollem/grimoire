@@ -47,4 +47,31 @@ describe("useVisibleNav", () => {
     expect(routesOf(items.value)).not.toContain("/monsters");
     expect(routesOf(items.value)).toContain("/spells");
   });
+
+  // Bug caught: a tab row (Loot tables) listed beside its host in the sidebar, rail and More sheet, or gone from Look up.
+  it("keeps a hosted tab out of the lists but in the pages", () => {
+    const { groups, items, pages } = useVisibleNav();
+    const inGroups = () => routesOf(groups.value.flatMap((group) => group.items));
+    expect(inGroups()).toContain("/vault");
+    expect(inGroups()).not.toContain("/loot-tables");
+    expect(routesOf(items.value)).not.toContain("/loot-tables");
+    expect(routesOf(pages.value)).toContain("/loot-tables");
+  });
+
+  // Bug caught: Generic (no Item Vault) with no way to Loot tables at all.
+  it("promotes a tab to a row when its host is not offered", () => {
+    offered.value = (feature) => feature !== "item-vault";
+    const { groups, items, pages } = useVisibleNav();
+    expect(routesOf(groups.value.flatMap((group) => group.items))).toContain("/loot-tables");
+    expect(routesOf(groups.value.flatMap((group) => group.items))).not.toContain("/vault");
+    expect(routesOf(items.value)).toContain("/loot-tables");
+    expect(routesOf(pages.value)).toContain("/loot-tables");
+  });
+
+  // Bug caught: Notice boards becoming a sidebar row beside the Atlas that shows it as a tab.
+  it("never lists Notice boards as a row while the Atlas is offered", () => {
+    const { groups, pages } = useVisibleNav();
+    expect(routesOf(groups.value.flatMap((group) => group.items))).not.toContain("/notice-boards");
+    expect(routesOf(pages.value)).toContain("/notice-boards");
+  });
 });

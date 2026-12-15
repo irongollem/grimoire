@@ -48,6 +48,14 @@ vi.mock("@/composables/rules/useSpecies", () => ({ useSpecies: () => ({ data: re
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/party/useFormPortraits", () => ({ useFormPortraits: () => () => ({ src: null }) }));
 vi.mock("@/stores/ui/lookup", () => ({ useLookupUiStore: () => ({ show: vi.fn() }) }));
+const rollTables = vi.hoisted(() => ({ own: null as unknown, lib: null as unknown, ownId: "", libId: null as string | null }));
+vi.mock("@/composables/dungeon-features/useRollTables", () => ({
+  useRollTable: (id: { value: string }) => ({ data: ref(id.value ? rollTables.own : null), isPending: ref(false), error: ref(null) }),
+  useLibraryRollTable: (id: { value: string | null }) => ({ data: ref(id.value ? rollTables.lib : null), isPending: ref(false), error: ref(null) }),
+}));
+vi.mock("@/lib/dungeon-features/rollTableRoll", () => ({
+  rollOnTable: vi.fn((t: { entries: { label: string }[] }) => ({ rolled: 3, entry: t.entries[0] ?? null })),
+}));
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(true) }) }));
 vi.mock("@/components/common/media/PortraitOnRequest.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/npcs/NpcLoreSections.vue", () => ({ default: { template: "<i />" } }));
@@ -121,5 +129,34 @@ describe("LookupDetail", () => {
     const wrapper = await read({ kind: "npc", id: "n1" });
     expect(wrapper.text()).toContain("Johnny Reed");
     expect(wrapper.text()).toContain("Disguised as Old Tam");
+  });
+
+  // Bug: picking a roll table in Look up only showed its name; the DM had to open the page to roll.
+  it("rolls an own roll table once when it opens, and again on the button", async () => {
+    rollTables.own = { id: "t1", name: "Road Events", dice: "1d20", entries: [{ id: "e", min: 1, max: 20, label: "Bandits", notes: null, encounter_id: null }] };
+    const { rollOnTable } = await import("@/lib/dungeon-features/rollTableRoll");
+    vi.mocked(rollOnTable).mockClear();
+    const wrapper = await read({ kind: "roll_table", id: "11111111-1111-4111-8111-111111111111", name: "Road Events" });
+    expect(wrapper.text()).toContain("Bandits");
+    expect(wrapper.text()).toContain("Roll table · 1d20");
+    expect(rollOnTable).toHaveBeenCalledTimes(1);
+    await wrapper.findAll("button").find((b) => b.text() === "Roll 1d20")?.trigger("click");
+    expect(rollOnTable).toHaveBeenCalledTimes(2);
+    expect(openPage(wrapper)?.props("to")).toBe("/roll-tables/11111111-1111-4111-8111-111111111111");
+  });
+
+  // Bug: a library slug id read through the own-table query, which finds nothing.
+  it("reads a library roll table by its slug id", async () => {
+    rollTables.lib = { id: "grimoire_wild_magic", name: "Wild Magic", dice: "1d100", entries: [{ min: 1, max: 100, label: "A sheep appears", notes: null }] };
+    const wrapper = await read({ kind: "roll_table", id: "grimoire_wild_magic", name: "Wild Magic" });
+    expect(wrapper.text()).toContain("A sheep appears");
+  });
+
+  // Bug: an empty table showed a blank card with a Roll button that rolls nothing.
+  it("says so when a table has no entries", async () => {
+    rollTables.own = { id: "t2", name: "Empty", dice: "1d6", entries: [] };
+    const wrapper = await read({ kind: "roll_table", id: "22222222-2222-4222-8222-222222222222" });
+    expect(wrapper.text()).toContain("no entries");
+    expect(wrapper.findAll("button").some((b) => b.text().startsWith("Roll"))).toBe(false);
   });
 });

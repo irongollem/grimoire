@@ -44,7 +44,7 @@ import { useRoute } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconLock } from '@/lib/icons';
 import { useCampaignStore } from "@/stores/campaign";
-import type { NavItem } from "@/lib/nav";
+import { navItemClaims, type NavItem } from "@/lib/nav";
 
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 
@@ -55,7 +55,7 @@ const vPrefetch = usePrefetchOnIntent();
 const route = useRoute();
 const campaignStore = useCampaignStore();
 
-const isActive = computed(() => route.path.startsWith(props.item.to));
+const isActive = computed(() => navItemClaims(props.item, route.path));
 // About 30px for one line and 34px for two, so Run, World and two folded headers fit a laptop (#1437).
 const padding = computed(() => (props.item.plain ? "py-0.5" : "py-1.25"));
 const disabled = computed(

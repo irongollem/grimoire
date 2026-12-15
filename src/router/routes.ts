@@ -728,8 +728,16 @@ export const routes: RouteRecordRaw[] = [
   { path: "/dungeon-features", redirect: "/dungeon-craft" },
   { path: "/traps",            redirect: { path: "/dungeon-craft", query: { tab: "traps" } } },
   { path: "/puzzles",          redirect: { path: "/dungeon-craft", query: { tab: "puzzles" } } },
-  { path: "/loot-tables",      redirect: { path: "/vault", query: { tab: "loot-tables" } } },
-  { path: "/notice-boards",    redirect: { path: "/locations", query: { tab: "notice-boards" } } },
+  // A redirect keeps the query it arrived with (a function form), so a link with extra keys is not stripped.
+  { path: "/notice-boards",    redirect: (to) => ({ path: "/locations", query: { ...to.query, tab: "notice-boards" } }) },
+
+  // Loot tables: a page of its own in every system; the Vault shows it as its second tab where it is offered.
+  {
+    path: "/loot-tables",
+    name: "loot-tables",
+    component: () => import("@/views/items/LootTablesView.vue"),
+    meta: { requiresAuth: true, title: "Loot Tables" },
+  },
 
   // Roll Tables: a page of its own (#1437); the detail views live beside the other dungeon craft details.
   {

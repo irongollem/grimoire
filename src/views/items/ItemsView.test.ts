@@ -32,7 +32,7 @@ const mocks = await vi.hoisted(async () => {
 
 const routeState = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
-  return reactive({ query: {} as Record<string, string>, replace: undefined as unknown });
+  return reactive({ path: "/vault", query: {} as Record<string, string> });
 });
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
@@ -46,9 +46,6 @@ vi.mock("vue-router", async (importOriginal) => {
   };
 });
 vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => true }) }));
-vi.mock("@/components/items/LootTablesList.vue", () => ({
-  default: defineComponent({ name: "LootTablesList", setup: () => () => h("div", { class: "loot-list-stub" }) }),
-}));
 
 vi.mock("@/composables/library/useSourceTitles", () => ({
   useSourceTitles: () => ({
@@ -304,42 +301,17 @@ describe("ItemsView — filters live in the store and clear together", () => {
   });
 });
 
-describe("ItemsView — Items | Loot tables tabs", () => {
+describe("ItemsView — Vault tabs", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    routeState.query = {};
     mocks.sources = [];
   });
 
-  it("opens on Items with the item controls and no loot list", () => {
+  // Bug caught: the Items page loses the strip that leads to /loot-tables, making loot tables unreachable.
+  it("mounts the Vault tab strip and no loot controls", () => {
     const wrapper = mountView();
-    expect(wrapper.find(".loot-list-stub").exists()).toBe(false);
-    expect(wrapper.findComponent({ name: "ItemList" }).exists()).toBe(true);
-    expect(findButton(wrapper, "New Item")).toBeTruthy();
+    expect(wrapper.findComponent({ name: "VaultTabs" }).exists()).toBe(true);
     expect(findButton(wrapper, "New Loot Table")).toBeUndefined();
-  });
-
-  it("?tab=loot-tables shows the loot list and New Loot Table, and hides the item-only controls", () => {
-    routeState.query = { tab: "loot-tables" };
-    const wrapper = mountView();
-    expect(wrapper.find(".loot-list-stub").exists()).toBe(true);
-    expect(wrapper.findComponent({ name: "ItemList" }).exists()).toBe(false);
-    expect(findButton(wrapper, "New Loot Table")).toBeTruthy();
-    expect(findButton(wrapper, "New Item")).toBeUndefined();
-    expect(findButton(wrapper, "Select")).toBeUndefined();
-    expect(wrapper.findComponent({ name: "SourcesPickerPanel" }).exists()).toBe(false);
-  });
-
-  it("choosing Loot tables writes the tab into the URL, keeps other query keys, and a remount lands on it", async () => {
-    routeState.query = { q: "keep" };
-    const wrapper = mountView();
-    await findButton(wrapper, "Loot tables")!.trigger("click");
-    expect(routeState.query).toEqual({ q: "keep", tab: "loot-tables" });
-
-    const remounted = mountView();
-    expect(remounted.find(".loot-list-stub").exists()).toBe(true);
-
-    await findButton(remounted, "Items")!.trigger("click");
-    expect(routeState.query).toEqual({ q: "keep" });
+    expect(findButton(wrapper, "New Item")).toBeTruthy();
   });
 });

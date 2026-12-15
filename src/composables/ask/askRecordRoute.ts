@@ -53,7 +53,7 @@ export function askGeneratorPage(generatorId: string): string | null {
  */
 const GENERATOR_LIST: Record<string, string> = {
   encounter: "/encounters",
-  loot_table: "/vault?tab=loot-tables",
+  loot_table: "/loot-tables",
   roll_table: "/roll-tables",
   quest_hooks: "/quests",
   chronicle: "/notes",

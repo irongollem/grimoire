@@ -7,7 +7,7 @@ summary: Build drop tables for items and currency, generate a hoard with AI, rol
 keywords: loot table, loot tables, hoard, treasure, loot, drop, chest, currency, item, rarity, random, roll, chat, claim, AI, generate, hoard, monster
 ---
 
-Use loot tables to decide what a hoard or a monster drops, roll it, and hand the result to players through campaign chat. Find them in the **Item Vault**: the page has two tabs, **Items | Loot tables** (`/vault?tab=loot-tables`). Loot tables used to be a tab of Dungeon Craft; old `/dungeon-craft?tab=loot-tables` links come here. Loot tables still drop from chat and from places exactly as before.
+Use loot tables to decide what a hoard or a monster drops, roll it, and hand the result to players through campaign chat. Find them in the **Item Vault**: the page has two tabs, **Items | Loot tables** (Items is `/vault`, Loot tables is `/loot-tables`). A Generic campaign has no Item Vault, so there **Loot tables** is a page of its own, titled "Loot tables" with no tab strip, and a row in the sidebar's Library group. You can also reach it from **Look up** ("Loot tables"). Loot tables used to be a tab of Dungeon Craft; old `/dungeon-craft?tab=loot-tables` links come here. Loot tables still drop from chat and from places exactly as before.
 
 ## Key ideas
 

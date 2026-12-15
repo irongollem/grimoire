@@ -21,7 +21,7 @@ Use the **Vault** to build and hand out items. It is your library of item templa
 
 ## Items and Loot tables
 
-The Vault page has two tabs: **Items | Loot tables** (`/vault?tab=loot-tables`). Items is the template list described below. The **Loot tables** tab holds your drop tables (a hoard, a monster's drop), with **Generate** and **New Loot Table**. See [Vault: Loot Tables](#vault-loot-tables).
+The Vault page has two tabs: **Items | Loot tables** (Items is `/vault`, Loot tables is `/loot-tables`). In a Generic campaign, which has no Item Vault, **Loot tables** is its own page with no tab strip, and its own row in the Library group. Items is the template list described below. The **Loot tables** tab holds your drop tables (a hoard, a monster's drop), with **Generate** and **New Loot Table**. See [Vault: Loot Tables](#vault-loot-tables).
 
 ## Browsing and filtering
 

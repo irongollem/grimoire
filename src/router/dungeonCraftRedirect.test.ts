@@ -5,7 +5,7 @@ describe("dungeonCraftTabRedirect", () => {
   // Bug caught: an old tab link stays on Dungeon Craft, which no longer has the tab.
   it.each([
     ["roll-tables", { path: "/roll-tables" }],
-    ["loot-tables", { path: "/vault", query: { tab: "loot-tables" } }],
+    ["loot-tables", { path: "/loot-tables" }],
     ["notice-boards", { path: "/locations", query: { tab: "notice-boards" } }],
     ["cartographer", { path: "/cartographer" }],
   ])("sends tab=%s to its new home", (tab, expected) => {
@@ -19,8 +19,8 @@ describe("dungeonCraftTabRedirect", () => {
       query: { credit_purchase: "ok" },
     });
     expect(dungeonCraftTabRedirect({ query: { tab: "loot-tables", credit_purchase: "ok" } })).toEqual({
-      path: "/vault",
-      query: { credit_purchase: "ok", tab: "loot-tables" },
+      path: "/loot-tables",
+      query: { credit_purchase: "ok" },
     });
   });
 

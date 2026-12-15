@@ -2,7 +2,7 @@
 import { computed, ref, type ComputedRef } from "vue";
 import { dmNavEditing as editing } from "@/composables/nav/dmNavEditing";
 import { useRoute } from "vue-router";
-import { NAV_GROUPS, type NavGroup, type NavGroupId, type NavItem } from "@/lib/nav";
+import { NAV_GROUPS, navItemClaims, type NavGroup, type NavGroupId, type NavItem } from "@/lib/nav";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { applySavedOrder, keepUnseenKeys } from "@/lib/savedOrder";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
@@ -76,12 +76,11 @@ export function useDmNavPrefs() {
     }));
   });
 
-  const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`);
 
   /** The sidebar as browsed. The page being looked at stays listed even when hidden. */
   const groups: ComputedRef<NavGroup[]> = computed(() =>
     editGroups.value
-      .map((group) => ({ ...group, items: group.items.filter((item) => !item.hidden || isActive(item.to)) }))
+      .map((group) => ({ ...group, items: group.items.filter((item) => !item.hidden || navItemClaims(item, route.path)) }))
       .filter((group) => group.items.length > 0),
   );
 

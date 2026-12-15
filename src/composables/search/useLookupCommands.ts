@@ -17,13 +17,13 @@ export function useLookupCommands(query: Ref<string>): {
   const auth = useAuthStore();
   const campaign = useCampaignStore();
   const run = useEncounterRunStore();
-  const { items } = useVisibleNav();
+  const { pages } = useVisibleNav();
   const { isRunning } = useSessionActions();
 
   // Width is the nav's own call: what the phone's menu leaves out (`desktopOnly`), Look up leaves out too.
   const wideEnough = useAbove("md");
   const reachable = computed(() =>
-    items.value.filter((item) => (!item.requiresCampaign || !!campaign.activeCampaignId) && (!item.desktopOnly || wideEnough.value)),
+    pages.value.filter((item) => (!item.requiresCampaign || !!campaign.activeCampaignId) && (!item.desktopOnly || wideEnough.value)),
   );
 
   /** A route of its own: `/x/new` also matches `/x/:id`, which would open a record called "new". */

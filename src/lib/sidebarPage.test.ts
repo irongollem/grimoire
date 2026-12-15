@@ -16,7 +16,7 @@ describe("sidebarPage (#1437)", () => {
     ["/scriptorium/new", "scriptorium-new", "/scriptorium", false],
     ["/scriptorium/abc", "scriptorium-editor", "scriptorium-editor", true],
     ["/websites", "websites", "websites", false],
-    ["/loot-tables/abc", "loot-table-detail", "loot-table-detail", false],
+    ["/loot-tables/abc", "loot-table-detail", "/loot-tables", false],
   ])("%s (%s) is page %s, rail %s", (path, name, key, startsFolded) => {
     expect(sidebarPage(path, name)).toEqual({ key, startsFolded });
   });

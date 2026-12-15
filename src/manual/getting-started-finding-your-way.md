@@ -58,7 +58,8 @@ Type at least two characters. You get:
 
 - **Rules**: spells, monsters, items and conditions.
 - **In this campaign**: your NPCs, notes, locations, quests, factions and the rest.
-- **Pages** and **Actions** (DM only for actions): "tokens" finds The Mint, and "new npc", "start session" or "roll initiative" do the thing.
+- **Roll tables** (DM only): type a roll table's name and pick it to roll it once right in Look up, with **Roll again** and **Open page**.
+- **Pages** and **Actions** (DM only for actions): "tokens" finds The Mint, "loot tables" opens the Loot tables page and "notice boards" opens the Atlas's Notice boards tab, and "new npc", "start session" or "roll initiative" do the thing.
 - **Ask the Familiar**, always the last row (on a phone or tablet it shows even before you type, and it is the way in to the Familiar, since the top bar has no Ask button), which switches to the Familiar and takes your words with it (only where AI is available).
 
 Move with the arrow keys and pick with Enter; **⌘Enter** / **Ctrl+Enter** asks the Familiar. A spell, monster, NPC, item or condition is read right there, with **Open page** if you want the full page. **Back** returns to your results.
@@ -87,7 +88,7 @@ On a touch device, the sidebar is replaced by a bottom bar:
 
 - The centre button is a gold **+** (Prep mode) or the dice roller (Play mode). On the NPCs, Quests, Notes, Encounters and Atlas lists, and on pages with nothing of their own to create, **+** opens **Quick create**: a name, one line and a place, saved without leaving the page. Its **Full form** link opens the whole editor; if you have typed a name, what you typed is saved first and that record opens. On other lists **+** creates something in that section.
 - A handful of tabs sit either side of it. Out of the box they are the busiest sections for whichever mode you're in, ranked by how often you'd reach for them, not by the sidebar's grouping: at the table a phone shows Dashboard, Party and Encounters. More tabs appear as the window gets wider.
-- **More** opens the "All sections" sheet: the campaign switcher, a **Sound deck** row that opens the phone deck (when you have a deck), a **Quick create** button and, in sections with their own create, that button, the session rail, and every nav item as a grid of tiles, grouped the same way the sidebar is. A small gold dot marks which tiles are on the bar.
+- **More** opens the "All sections" sheet: the campaign switcher, a **Sound deck** row that raises the phone deck to a bigger size (when you have a deck; it leaves a full deck alone, and only closes the sheet on the Soundboard page), a **Quick create** button and, in sections with their own create, that button, the session rail, and every nav item as a grid of tiles, grouped the same way the sidebar is. A small gold dot marks which tiles are on the bar.
 
 **The top bar.** It titles the view you are on: on the dashboard it reads **At the table** or **Prep**, not "Campaign Dashboard". **Chat** is a button in the top bar with the unread dot (icon-only on the narrowest phones); the floating Chat tab on the screen edge does not show here, though it stays on desktop and on full-screen phone pages such as readers and map editors. The search button shows a dot when a Familiar answer is ready.
 

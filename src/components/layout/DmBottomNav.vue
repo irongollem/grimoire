@@ -57,14 +57,14 @@
           type="button"
           class="flex flex-col items-center gap-0.5 py-1.5 transition-colors md:w-22 md:shrink-0"
           :class="
-            isActive(slot.tab.to) ? 'text-primary' : 'text-muted-foreground'
+            navItemClaims(slot.tab, route.path) ? 'text-primary' : 'text-muted-foreground'
           "
           v-prefetch="slot.tab.to"
           @click="go(slot.tab.to)"
         >
           <span class="relative flex h-6 w-6 items-center justify-center">
             <span
-              v-if="isActive(slot.tab.to)"
+              v-if="navItemClaims(slot.tab, route.path)"
               class="absolute -inset-x-3 -inset-y-0.75 rounded-full bg-primary/15"
             />
             <component
@@ -102,7 +102,7 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
-import { type NavItem } from "@/lib/nav";
+import { navItemClaims, pathUnder, type NavItem } from "@/lib/nav";
 import { useDmBarPrefs } from "@/composables/nav/useDmBarPrefs";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { barCreateAction, barNavMounted } from "@/composables/useBarCreate";
@@ -209,20 +209,16 @@ const barStyle = {
   paddingBottom: "calc(0.375rem + env(safe-area-inset-bottom))",
 } as const;
 
-function isActive(to: string): boolean {
-  return route.path === to || route.path.startsWith(to + "/");
-}
-
 // Whether any tab actually shown in the bar is active. When false, the
 // current route only lives in the More sheet, so More itself must read
 // active — otherwise sheet-only sections (e.g. /soundboard) light up nothing.
 const shownTabActive = computed(() =>
-  barSlots.value.some((s) => s.kind === "tab" && isActive(s.tab.to)),
+  barSlots.value.some((s) => s.kind === "tab" && navItemClaims(s.tab, route.path)),
 );
 const moreActive = computed(() => moreOpen.value || !shownTabActive.value);
 
 function go(to: string) {
-  if (!isActive(to)) router.push(to);
+  if (!pathUnder(route.path, to)) router.push(to);
 }
 
 // The center "+" creates without leaving the page where the quick-create sheet

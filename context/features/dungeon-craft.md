@@ -103,7 +103,7 @@ A door on a site plan may cite a `Door` or `Lock` feature as well as the three c
 | Was | Now |
 | --- | --- |
 | Roll Tables tab | Its own Library item at `/roll-tables` (sidebar Library group, between Item Vault and Character Codex), detail at `/roll-tables/:id`. Library books picker, Generate, New Roll Table, layout toggle. The Dungeon Craft library books still carry library roll tables. UI state in `stores/ui/rollTables.ts`. |
-| Loot Tables tab | A tab of the Item Vault, **Items \| Loot tables**, `/vault?tab=loot-tables` (Generate, New Loot Table). Detail routes `/loot-tables/new` and `/loot-tables/:id` are unchanged; chat and place drops are unchanged. |
+| Loot Tables tab | A tab of the Item Vault, **Items \| Loot tables**, by route: Items is `/vault`, Loot tables is `/loot-tables` (`LootTablesView`, a neutral page in every game system; `/vault?tab=loot-tables` does not exist). Where the system has no Item Vault (Generic) the page is titled "Loot tables" with no tab strip and is its own Library row (`tabOf`, see index.md Navigation). Generate, New Loot Table. Detail routes `/loot-tables/new` and `/loot-tables/:id` are unchanged; chat and place drops are unchanged. |
 | Notice Boards tab | A tab of the Atlas, **Places \| Notice boards**, `/locations?tab=notice-boards`. A place's page has a "Notice boards here" line with "+ New notice board here" (`/notice-boards/new?at=<id>` creates a board already placed there). |
 | Cartographer tab | Gone. Cartographer stays under Make only; a place's site map still opens it. |
 
@@ -418,7 +418,7 @@ Loot tables define probabilistic hoards — each entry has its own independent d
 
 ### Route
 
-`/loot-tables/new` and `/loot-tables/:id`; the list is the Item Vault's Loot tables tab (`/vault?tab=loot-tables`). A loot table opens as its own page, as a roll table now does.
+`/loot-tables/new` and `/loot-tables/:id`; the list is `/loot-tables` (the Item Vault's Loot tables tab where the Vault is offered). A loot table opens as its own page, as a roll table now does.
 
 ### Campaign scoping
 

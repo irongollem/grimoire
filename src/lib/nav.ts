@@ -1,8 +1,10 @@
 import {
   IconBrush,
+  IconCoins,
   IconDrawLine,
   IconLibrary,
   IconNetwork,
+  IconNoticeBoard,
   IconNavAtlas,
   IconNavBestiary,
   IconNavCalendar,
@@ -54,6 +56,13 @@ export interface NavItem {
    * is a route and that page holds the plan limit itself: the action skips the list page's `useCreateGate`.
    */
   singular?: string;
+  /**
+   * The `to` of the page that shows this one as a tab (Loot tables is a tab of the Vault, Notice boards of the
+   * Atlas). Look up lists it as a row of its own; the sidebar, rail, More sheet and bar pins list it only while
+   * its host page is not offered (`withoutHostedTabs`: Generic has no Item Vault, so Loot tables takes its slot).
+   * The host stays lit on it (`navItemClaims`).
+   */
+  tabOf?: string;
   /** Marks a section still in beta in the DM navigation. */
   beta?: boolean;
   /**
@@ -222,10 +231,19 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Atlas",
         to: "/locations",
-        aliases: ["locations", "places", "notice boards"],
+        aliases: ["locations", "places"],
         singular: "location",
         icon: IconNavAtlas,
         description: "Realms, cities & dungeons",
+        requiresCampaign: true,
+      },
+      {
+        label: "Notice boards",
+        to: "/notice-boards",
+        tabOf: "/locations",
+        aliases: ["job board", "postings"],
+        icon: IconNoticeBoard,
+        description: "Quests, wanted posters and letters your players take down",
         requiresCampaign: true,
       },
       {
@@ -329,11 +347,19 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Item Vault",
         shortLabel: "Items",
         to: "/vault",
-        aliases: ["items", "magic items", "equipment", "loot tables", "treasure"],
+        aliases: ["items", "magic items", "equipment", "treasure"],
         singular: "item",
         feature: "item-vault",
         icon: IconNavItemVault,
         description: "Equipment & magic items",
+      },
+      {
+        label: "Loot tables",
+        to: "/loot-tables",
+        tabOf: "/vault",
+        aliases: ["treasure tables", "hoards"],
+        icon: IconCoins,
+        description: "Drop tables of Vault items",
       },
       {
         label: "Roll Tables",
@@ -455,7 +481,6 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Cartographer",
         plain: "maps",
-        desktopOnly: true,
         to: "/cartographer",
         aliases: ["map editor"],
         singular: "map",
@@ -560,4 +585,24 @@ export function navItemHiddenByFlag(
 /** The DM Manual open on one page: `ManualHelpLink` and every "How … works" menu entry go through here. */
 export function manualPageRoute(page: string) {
   return { path: "/rules", query: { tab: "manual", page } };
+}
+
+/**
+ * Drops the tab rows (`tabOf`) whose host page is among `shown`: the host already offers them as a tab, so a row
+ * of their own would be a second way to the same place. A tab whose host is not offered stays, so no page
+ * becomes unreachable in a game system that lacks the host (Generic has no Item Vault).
+ */
+export function withoutHostedTabs(shown: readonly NavItem[]): NavItem[] {
+  const hosts = new Set(shown.map((item) => item.to));
+  return shown.filter((item) => item.tabOf === undefined || !hosts.has(item.tabOf));
+}
+
+/** Whether `path` is under `base` (the page itself or anything below it, never a sibling that shares a prefix). */
+export function pathUnder(path: string, base: string): boolean {
+  return path === base || path.startsWith(`${base}/`);
+}
+
+/** Whether a nav row lights for the current path: its own page, or the page of a tab it hosts. */
+export function navItemClaims(item: NavItem, path: string): boolean {
+  return pathUnder(path, item.to) || NAV_ITEMS.some((other) => other.tabOf === item.to && pathUnder(path, other.to));
 }
