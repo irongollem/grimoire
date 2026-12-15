@@ -1,0 +1,86 @@
+/**
+ * The roll route of a card (#1449 round 4a, design frames 02 and 03): how a generator that can be rolled and written has
+ * one card with two routes. Roll asks no model and costs nothing; it lands a *rolled preview* the DM picks at before
+ * anything is saved ("Rolled · not saved yet"), and Create saves it exactly as the AI route's result is saved.
+ *
+ * Beside `askAdapter.ts`, not inside it: the AI contract is quote → run/preview, priced and gated; this one has no price,
+ * no gate and no quote. A rolled preview is a list of parts, each from one named table:
+ *  - a die rerolls that part alone (a new seed for it); a pin keeps it; Roll again rerolls every unpinned part;
+ *  - a part's value can be typed over, and a typed-over part is kept (it counts as pinned);
+ *  - Create saves the parts as they stand (`create`), and the rolled record has `ai_provenance` null (ruling Q3);
+ *  - the preview may offer `fleshOut` (NPC only): the rows become the AI card's inputs, drawn only at Everything.
+ *
+ * Seeds are the conversation's: it hands `roll` one seed, and `reroll` a fresh one per part, so a part's value is a pure
+ * function of (its table, its seed) and a re-render never rerolls it.
+ */
+import type { AskProposal } from "@edge-shared/agent/askContract";
+import type { AskChoices, AskRunPart, AskRunResult } from "@/lib/ask/askAdapter";
+
+/** One row of a rolled preview. */
+export interface RolledPart {
+  /** Stable within the draft ("name", "occupation", "quirk"): what pin, reroll and typing over name. */
+  key: string;
+  /** The row's label ("Occupation"). */
+  label: string;
+  /** What was rolled, or what the DM typed over it. */
+  value: string;
+  /** The table it came from, as small print under the row ("Grimoire Tables · Quirks"); null for a row with no table (typed by the DM). */
+  source: string | null;
+  /** Whether a die is drawn on the row: false for a part nothing can reroll (a species the DM picked on the card). */
+  rollable: boolean;
+}
+
+/** A button on a rolled preview beyond Create / Roll again / Discard: Copy, "Pin to a notice board". Press once or many times as `repeatable` says. */
+export interface RolledAction {
+  label: string;
+  /** What the button says once it has run ("Copied"). */
+  doneLabel: string;
+  /** Runs with the parts as they stand. A failed part leaves the button pressable again. */
+  run(parts: readonly RolledPart[]): Promise<AskRunPart>;
+}
+
+/** A rolled preview held for the DM's yes. */
+export interface RolledDraft {
+  /** What Create says ("Create NPC", "Add as item"). */
+  action: string;
+  /** What it makes, for the discard line and the folded notes ("NPC", "trinket"). */
+  noun: string;
+  /** The headline: the part whose value names the thing ("name"), or null for a card whose rows are the whole of it. */
+  titleKey: string | null;
+  parts: readonly RolledPart[];
+  /** A fresh value for one part from a seed, given the other parts as they stand (a name that follows the species). Pure. */
+  reroll(key: string, seed: number, parts: readonly RolledPart[]): RolledPart;
+  /** Saves the parts as they stand. Resolves with `record: null` and a failed part when nothing was saved; never throws for that. */
+  create(parts: readonly RolledPart[]): Promise<AskRunResult>;
+  /** Extra buttons (Copy, Pin to a notice board). */
+  actions?: readonly RolledAction[];
+  /** The hand-off to the AI route: the proposal's concept and inputs the rows become. Absent where the generator has no AI route. */
+  fleshOut?(parts: readonly RolledPart[]): { concept: string; inputs: Record<string, unknown> };
+}
+
+/** A book whose tables the roll needs and the campaign has not switched on. */
+export interface RollNeedsBook {
+  slug: string;
+  title: string;
+}
+
+export type RollOutcome =
+  | { ok: true; draft: RolledDraft }
+  /** The tables are not here yet: the card says so with "Switch it on", and Roll works once they are. */
+  | { ok: false; needsBook: RollNeedsBook }
+  | { ok: false; result: AskRunResult };
+
+/** The roll route of an `AskAdapter` for a generator that has one. */
+export interface AskRoller {
+  /** Rolls every part from `seed`, from the same inputs and yes or no lines the AI route reads. Spends nothing. */
+  roll(proposal: AskProposal, choices: AskChoices | undefined, seed: number): Promise<RollOutcome>;
+}
+
+/** The generators that are only rolled (no AI route, no inputs): Trinket and Rumour open straight on a rolled preview. */
+export type RollOnlyId = "trinket" | "rumour";
+
+export interface RollOnlyGenerator {
+  id: RollOnlyId;
+  /** Rolls from `seed`. Spends nothing. */
+  roll(seed: number): Promise<RollOutcome>;
+}

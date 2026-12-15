@@ -9,6 +9,7 @@
  * The model never runs anything: a proposal becomes a quote, and only the DM's press on the quote calls `run`.
  */
 import type { AskProposal, AskRecordType } from "@edge-shared/agent/askContract";
+import type { AskRoller } from "@/lib/ask/askRoll";
 
 /**
  * The DM's yes or no to each quote line that would change a record that already exists (a tie to a person, a place,
@@ -189,10 +190,10 @@ export interface AskAdapter {
    */
   run(proposal: AskProposal, choices?: AskChoices): Promise<AskRunResult>;
   /**
-   * The generator's route that asks no model (the NPC's "Quick create"): makes the record from the same inputs, spends
-   * no credits, and ends in the same result card. Offered on the card only when present.
+   * The generator's route that asks no model (Roll, #1449): same inputs, no price, ends in a rolled preview the DM picks at
+   * (`askRoll.ts`). Offered on the card only when present. Replaced the NPC's "Quick create".
    */
-  quick?(proposal: AskProposal, choices?: AskChoices): Promise<AskRunResult>;
+  roll?: AskRoller["roll"];
 }
 
 /**
