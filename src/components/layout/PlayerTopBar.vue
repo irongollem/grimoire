@@ -33,13 +33,14 @@
     </div>
     <!-- The wordmark: Adventurer's Rest keeps it on a phone (it is the front
          door, not a page in a campaign); every page keeps it from md up. -->
-    <!-- A sidebar carries both the wordmark and the campaigns button itself. -->
-    <div v-if="nav !== 'sidebar'" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="[pageTitle && !onHome ? 'hidden md:flex' : '', anyRunning ? 'max-sm:order-last max-sm:basis-full' : '']">
+    <!-- A sidebar carries both the wordmark and the campaigns button itself. Folded, it has no room for the wordmark,
+         so the bar takes that back. -->
+    <div v-if="nav !== 'sidebar' || folded" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="[pageTitle && !onHome ? 'hidden md:flex' : '', anyRunning ? 'max-sm:order-last max-sm:basis-full' : '']">
       <!-- Gives way on a narrow phone, so the triggers at the far end stay on screen. -->
       <BrandLogo class="h-7 w-auto min-w-0 object-contain object-left sm:shrink-0" />
       <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
       <AppButton
-        v-if="nav !== null"
+        v-if="nav !== null && nav !== 'sidebar'"
         variant="ghost"
         size="inline-caption"
         class="hidden min-w-0 max-w-48 italic lg:inline-flex pointer-coarse:min-h-11"
@@ -131,9 +132,10 @@
 
     <DiceRoller />
 
-    <!-- The rail and the sidebar have their own way into Search. -->
+    <!-- The rail and the sidebar have their own way into Search. With no campaign there is nothing to search: what it
+         finds is on pages the guard sends such a player home from. -->
     <AppButton
-      v-if="nav !== 'rail' && nav !== 'sidebar'"
+      v-if="nav === 'bar'"
       variant="ghost"
       size="icon-xs"
       class="pointer-coarse:min-w-11"
@@ -186,7 +188,7 @@
  * arrives as props.
  */
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
@@ -197,6 +199,7 @@ import { campaignDateLabel } from "@/lib/calendar/gameDate";
 import { IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconMessage, IconSearch } from "@/lib/icons";
 import { prefersReducedMotion } from "@/lib/motion";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
+import { useSidebarFold } from "@/composables/layout/useSidebarFold";
 import type { PlayerNavMode } from "@/composables/player/usePlayerNavMode";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
@@ -215,6 +218,8 @@ const { campaignName, characterName, anyRunning, needsRoll, nav } = defineProps<
 const emit = defineEmits<{ "toggle-menu": []; "open-search": [] }>();
 
 const route = useRoute();
+const router = useRouter();
+const { folded } = useSidebarFold();
 const appUi = useAppUiStore();
 const playerUi = usePlayerUiStore();
 const campaign = useCampaignStore();
@@ -225,6 +230,13 @@ const titleOnOwnLine = computed(() => anyRunning && !!pageTitle.value && !onHome
 // A sub-page names the page it belongs to (`meta.back`), and the bar draws the way back. With no nav, every other
 // page still needs one, to Home.
 const backTo = computed(() => {
+  // A picker is opened from more than one page (the editor, a notice, Features), and a player with no campaign has no
+  // Character page to be sent to: it goes back where it was opened from (`meta.backToOrigin`).
+  if (route.meta.backToOrigin) {
+    const from: unknown = router.options.history.state.back;
+    if (typeof from === "string" && from.startsWith("/play")) return from;
+    if (nav === null) return "/play/home";
+  }
   if (typeof route.meta.back === "string") return route.meta.back;
   return nav === null && !onHome.value ? "/play/home" : null;
 });

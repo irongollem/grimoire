@@ -215,13 +215,13 @@ export const routes: RouteRecordRaw[] = [
     path: "/play/background",
     name: "play-background",
     component: () => import("@/views/player/PlayerBackgroundPickerView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Background", back: "/play/character" },
+    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Background", back: "/play/character", backToOrigin: true },
   },
   {
     path: "/play/species",
     name: "play-species",
     component: () => import("@/views/player/PlayerSpeciesPickerView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Species", back: "/play/character" },
+    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Species", back: "/play/character", backToOrigin: true },
   },
   {
     path: "/play/crafting",

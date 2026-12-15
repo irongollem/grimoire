@@ -7,9 +7,15 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import PlayerTopBar from "./PlayerTopBar.vue";
 
-const route = vi.hoisted(() => ({ name: "play-journal", meta: {} as { title?: string; back?: string } }));
+const route = vi.hoisted(() => ({ name: "play-journal", meta: {} as { title?: string; back?: string; backToOrigin?: boolean } }));
+const history = vi.hoisted(() => ({ back: null as string | null }));
+const fold = vi.hoisted(() => ({ folded: false }));
 
-vi.mock("vue-router", () => ({ useRoute: () => route }));
+vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ options: { history: { state: history } } }) }));
+vi.mock("@/composables/layout/useSidebarFold", async () => {
+  const { computed } = await import("vue");
+  return { useSidebarFold: () => ({ folded: computed(() => fold.folded), toggle: vi.fn() }) };
+});
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/stores/calendar", () => ({ useCalendarStore: () => ({ adapter: null }) }));
 vi.mock("@/lib/calendar/gameDate", () => ({ campaignDateLabel: () => null }));
@@ -22,6 +28,8 @@ beforeEach(() => {
   setActivePinia(createPinia());
   route.name = "play-journal";
   route.meta = {};
+  history.back = null;
+  fold.folded = false;
 });
 
 const bar = (anyRunning: boolean) =>
@@ -75,6 +83,20 @@ describe("PlayerTopBar's way back (#1437 y6)", () => {
     expect(button(render(null), "Back")).toBeUndefined();
   });
 
+  // Bug caught: a picker opened from the editor sending a player with no campaign to Character, which bounces them Home.
+  it("takes a picker back where it was opened from", () => {
+    route.meta = { title: "Choose Species", back: "/play/character", backToOrigin: true };
+    history.back = "/play/character/edit?memberId=pool";
+    expect(button(render(null), "Back")?.attributes("to")).toBe("/play/character/edit?memberId=pool");
+  });
+
+  // Bug caught: a picker opened by a link from outside the app with a way back that leads nowhere it may go.
+  it("falls back to a page the player may open when it was opened from nowhere", () => {
+    route.meta = { title: "Choose Species", back: "/play/character", backToOrigin: true };
+    expect(button(render("bar"), "Back")?.attributes("to")).toBe("/play/character");
+    expect(button(render(null), "Back")?.attributes("to")).toBe("/play/home");
+  });
+
   // Bug caught: the fallback overriding a sub-page's own parent.
   it("keeps the page's own way back", () => {
     route.meta = { title: "Choose Species", back: "/play/character" };
@@ -94,10 +116,20 @@ describe("PlayerTopBar by nav (#1437 y5)", () => {
     expect(render(nav).find('[data-testid="header-campaigns"]').exists()).toBe(shown);
   });
 
+  // Bug caught: folding the sidebar leaving the portal with no wordmark anywhere.
+  it("takes the wordmark back while the sidebar is folded", () => {
+    const logo = () => render("sidebar").find("brand-logo-stub").exists();
+    expect(logo()).toBe(false);
+    fold.folded = true;
+    expect(logo()).toBe(true);
+    expect(render("sidebar").find('[data-testid="header-campaigns"]').exists()).toBe(false);
+  });
+
   // Bug caught: a phone with no way into Search, or a second one beside the rail's or the sidebar's.
   it.each([
     ["bar", true],
-    [null, true],
+    // No campaign: nothing it finds is a page the player may open.
+    [null, false],
     ["rail", false],
     ["sidebar", false],
   ] as const)("on %s offers Search: %s", (nav, shown) => {
