@@ -11,7 +11,7 @@ const { fake } = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => null }));
 
-import { searchLibraryRules, usePlayerVisibleRules } from "./useRules";
+import { searchLibraryRules, useLibraryRuleSearch, usePlayerVisibleRules } from "./useRules";
 
 function run<T>(setup: () => T): T {
   let out!: T;
@@ -75,5 +75,23 @@ describe("searchLibraryRules", () => {
   it("throws the read's error", async () => {
     fake.failNext("library_rules", { message: "denied", code: "42501" });
     await expect(searchLibraryRules("2014", "cover")).rejects.toThrow("denied");
+  });
+});
+
+describe("useLibraryRuleSearch", () => {
+  beforeEach(() => {
+    fake.reset();
+    setActivePinia(createPinia());
+  });
+
+  // Bug caught: the first letter typed, or an empty box, asking for every rule whose name holds it.
+  it.each([
+    ["", 0],
+    ["c", 0],
+    ["co", 1],
+  ])("reads for %j %d times", async (term, reads) => {
+    run(() => useLibraryRuleSearch(term));
+    await flushPromises();
+    expect(fake.calls.filter((c) => c.target === "library_rules")).toHaveLength(reads);
   });
 });

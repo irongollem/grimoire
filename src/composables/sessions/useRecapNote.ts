@@ -71,5 +71,5 @@ export function usePlayerRecapNoteIds(enabled: MaybeRefOrGetter<boolean> = true)
   });
   // The persisted and structurally shared value is the array; the set is what readers ask.
   const recapIds = computed<ReadonlySet<string> | undefined>(() => (query.data.value ? new Set(query.data.value) : undefined));
-  return { recapIds, isLoading: query.isLoading };
+  return { recapIds, isLoading: query.isLoading, isError: query.isError };
 }

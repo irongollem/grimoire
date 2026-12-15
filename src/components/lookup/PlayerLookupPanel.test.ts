@@ -5,18 +5,20 @@ import { createPinia, setActivePinia } from "pinia";
 import { computed, ref } from "vue";
 
 /** Every read a player's search makes. Each call is counted: none may happen before there is something to look for. */
-const { reads, data, lacks } = vi.hoisted(() => {
+const { reads, data, lacks, failing } = vi.hoisted(() => {
   const data: Record<string, unknown> = {};
   const reads: string[] = [];
   /** Features the campaign's system does not offer. */
   const lacks = new Set<string>();
-  return { reads, data, lacks };
+  /** Reads that fail. */
+  const failing = new Set<string>();
+  return { reads, data, lacks, failing };
 });
 
 /** A vue-query result over `data[name]`, noting that it was asked for. */
 function read(name: string) {
   reads.push(name);
-  return { data: computed(() => data[name]), isLoading: ref(false), isError: ref(false) };
+  return { data: computed(() => data[name]), isLoading: ref(false), isError: ref(failing.has(name)) };
 }
 
 vi.mock("@/composables/features/useCharacterFeatures", () => ({
@@ -39,7 +41,7 @@ vi.mock("@/composables/rules/useFeatures", () => ({ useAllFeats: () => read("fea
 vi.mock("@/composables/notes/useNotes", () => ({ usePlayerVisibleNotes: () => read("notes") }));
 vi.mock("@/composables/sessions/usePlayerSessions", () => ({ usePlayerSessions: () => read("sessions") }));
 vi.mock("@/composables/sessions/useRecapNote", () => ({
-  usePlayerRecapNoteIds: () => (reads.push("recaps"), { recapIds: computed(() => new Set(["recap"])) }),
+  usePlayerRecapNoteIds: () => (reads.push("recaps"), { recapIds: computed(() => new Set(["recap"])), isError: ref(failing.has("recaps")) }),
 }));
 vi.mock("@/composables/quests/useQuests", () => ({ usePlayerVisibleQuests: () => read("quests") }));
 vi.mock("@/scriptorium/public/composables/usePlayerHandouts", () => ({ usePlayerHandouts: () => read("handouts") }));
@@ -55,7 +57,9 @@ vi.mock("@/composables/rules/useCustomClasses", () => ({
 }));
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ usePlayerDiscoveries: () => read("discoveries") }));
 vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({
-  usePlayerMonstersByIds: () => (reads.push("monsters"), { data: computed(() => data.monsters), isLoading: ref(false) }),
+  usePlayerMonstersByIds: () => (
+    reads.push("monsters"), { data: computed(() => data.monsters), isLoading: ref(false), isError: ref(failing.has("monsters")) }
+  ),
 }));
 
 vi.mock("@/composables/player/usePlayerNavPrefs", () => ({
@@ -64,7 +68,7 @@ vi.mock("@/composables/player/usePlayerNavPrefs", () => ({
 }));
 vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: (feature: string) => !lacks.has(feature) }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2014") }) }));
-vi.mock("@/composables/useGlobalSearch", () => ({ failedGroupsMessage: () => "" }));
+vi.mock("@/composables/useGlobalSearch", () => ({ failedGroupsMessage: (parts: string[]) => `Could not read: ${parts.join(", ")}` }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(true) }));
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(true) }) }));
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push: vi.fn() }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
@@ -90,6 +94,7 @@ describe("PlayerLookupPanel", () => {
     setActivePinia(createPinia());
     reads.length = 0;
     lacks.clear();
+    failing.clear();
     for (const key of Object.keys(data)) delete data[key];
     data.monsters = new Map();
     useLookupUiStore().openPanel();
@@ -222,5 +227,36 @@ describe("PlayerLookupPanel", () => {
     await link.trigger("click");
     expect(usePlayerUiStore().playerBestiarySearch).toBe("Owlbear");
     expect(useLookupUiStore().open).toBe(false);
+  });
+
+  // Bug caught: a read that failed shown as "no matches", as though the table had nothing by that name.
+  it.each([
+    ["species", "Codex"],
+    ["backgrounds", "Codex"],
+    ["customClasses", "Codex"],
+    ["recaps", "DM notes"],
+    ["monsters", "Bestiary"],
+    ["inventory", "Inventory"],
+  ])("says so when %s cannot be read", async (name, part) => {
+    failing.add(name);
+    await search("zz");
+    expect(sheetText()).toContain(`Could not read: ${part}`);
+  });
+
+  // Bug caught: rules, house rules or conditions listed for a system with no Reliquary to read them in.
+  it("lists no rules or conditions where the system has no Reliquary", async () => {
+    lacks.add("reliquary");
+    data.compendium = [{ id: "r1", name: "Prone shooting", content: "" }];
+    data.houseRules = [{ id: "h1", title: "Prone at the table", content: "" }];
+    await search("prone");
+    expect(sheetText()).not.toContain("Prone");
+  });
+
+  // Bug caught: spells still listed where the campaign's system has no spellbook.
+  it("lists no spells where the system has no spellbook", async () => {
+    lacks.add("spellbook");
+    data.spells = [{ spell_id: "s1", spell: { name: "Mage Hand" } }];
+    await search("mage");
+    expect(sheetText()).not.toContain("Mage Hand");
   });
 });

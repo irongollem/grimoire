@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   charactersError: null as Error | null,
   campaigns: [] as { id: string; name: string }[],
   seats: [] as { campaign_id: string; role: string; party_member_id: string | null }[],
+  seatsError: null as Error | null,
   push: vi.fn(),
   switchTo: vi.fn(),
 }));
@@ -23,7 +24,7 @@ vi.mock("@/composables/campaign/useCampaigns", () => ({
   usePlayerCampaigns: () => ({ data: ref(mocks.campaigns), isPending: ref(false), error: ref(null) }),
 }));
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({
-  useMyMemberships: () => ({ data: ref(mocks.seats), isPending: ref(false), error: ref(null) }),
+  useMyMemberships: () => ({ data: ref(mocks.seats), isPending: ref(false), error: ref(mocks.seatsError) }),
 }));
 vi.mock("@/composables/party/useMemberClassLabels", () => ({ useMemberClassLabels: () => ({ labelOf: () => "" }) }));
 vi.mock("@/composables/party/useCharacterContentReviews", () => ({
@@ -59,6 +60,7 @@ describe("PlayerHomeView", () => {
   beforeEach(() => {
     mocks.characters = [{ id: "pm1", campaign_id: "c1" }];
     mocks.charactersError = null;
+    mocks.seatsError = null;
     mocks.campaigns = [kind, late];
     mocks.seats = [
       { campaign_id: "c1", role: "player", party_member_id: "pm1" },
@@ -118,5 +120,22 @@ describe("PlayerHomeView", () => {
     mocks.campaigns = [];
     mocks.characters = [{ id: "pm9", campaign_id: null }];
     expect(mountHome().findAll("character-pool-card-stub")).toHaveLength(1);
+  });
+
+  // Bug caught: the seat the account holds as DM elsewhere read as a character kept for it to continue.
+  it("reads a kept seat from a player seat only", () => {
+    mocks.seats = [
+      { campaign_id: "c1", role: "player", party_member_id: "pm1" },
+      { campaign_id: "c2", role: "dm", party_member_id: "dm-kept" },
+    ];
+    const w = mountHome();
+    expect(w.findAll("[data-testid='kept-seat']")).toHaveLength(0);
+    expect(waiting(w)).toEqual(["Late in the Kind Country"]);
+  });
+
+  // Bug caught: a failed read of the seats showing a Home with campaigns silently missing.
+  it("says so when the campaigns cannot be read", () => {
+    mocks.seatsError = new Error("offline");
+    expect(mountHome().get("[role='alert']").text()).toBe("Couldn't load your campaigns.");
   });
 });

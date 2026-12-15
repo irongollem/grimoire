@@ -180,12 +180,15 @@ export function usePlayerLookupReads(query: Ref<string>) {
     { label: "Spells", failed: () => spells.isError.value },
     { label: "Inventory", failed: () => inventory.isError.value },
     { label: "Journal", failed: () => journal.isError.value || partyJournal.isError.value || memorials.isError.value },
-    { label: "DM notes", failed: () => notes.isError.value || sessions.isError.value },
+    { label: "DM notes", failed: () => notes.isError.value || sessions.isError.value || recaps.isError.value },
     { label: "Quests", failed: () => quests.isError.value },
     { label: "Handouts", failed: () => handouts.isError.value },
     { label: "Rules", failed: () => compendium.isError.value || houseRules.isError.value },
-    { label: "Codex", failed: () => systemClasses.isError.value || deities.isError.value || feats.isError.value },
-    { label: "Bestiary", failed: () => discoveries.isError.value },
+    {
+      label: "Codex",
+      failed: () => [species, backgrounds, systemClasses, customClasses, deities, feats].some((q) => q.isError.value),
+    },
+    { label: "Bestiary", failed: () => discoveries.isError.value || monsters.isError.value },
   ];
 
   const loading = computed(

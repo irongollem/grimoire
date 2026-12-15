@@ -78,7 +78,7 @@ export async function loadMonstersByIds(ids: readonly string[]): Promise<Map<str
 export function useMonstersByIds(
   ids: MaybeRefOrGetter<readonly (string | null | undefined)[]>,
   opts?: { withArt?: boolean },
-): { data: ComputedRef<Map<string, Monster>>; isLoading: ComputedRef<boolean> } {
+): { data: ComputedRef<Map<string, Monster>>; isLoading: ComputedRef<boolean>; isError: ComputedRef<boolean> } {
   const split = computed(() => {
     const unique = normaliseIds(toValue(ids));
     return { libraryIds: unique.filter((id) => !isUuid(id)), customIds: unique.filter(isUuid) };
@@ -113,5 +113,5 @@ export function useMonstersByIds(
   });
 
   const isLoading = computed(() => monstersQuery.isLoading.value || artQuery.isLoading.value);
-  return { data, isLoading };
+  return { data, isLoading, isError: computed(() => monstersQuery.isError.value) };
 }

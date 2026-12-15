@@ -176,7 +176,7 @@ export function useBackgrounds() {
     queryFn: ({ queryKey: [, rs] }) => fetchCustomBackgrounds(rs),
     staleTime: Infinity,
   });
-  const { slugs: enabledSlugs, isLoading: sourcesLoading } = useLibrarySourceSlugs();
+  const { slugs: enabledSlugs, isLoading: sourcesLoading, isError: sourcesFailed } = useLibrarySourceSlugs();
   const libraryQuery = useQuery({
     queryKey: computed(() => [LIBRARY_QUERY_KEY, enabledSlugs.value, ruleset.value] as const),
     queryFn: ({ queryKey: [, slugs, rs] }) => {
@@ -193,7 +193,9 @@ export function useBackgrounds() {
   const isLoading = computed(
     () => customQuery.isLoading.value || sourcesLoading.value || libraryQuery.isLoading.value,
   );
-  return { data, isLoading };
+  const isError = computed(() => customQuery.isError.value || sourcesFailed.value || libraryQuery.isError.value);
+
+  return { data, isLoading, isError };
 }
 
 /** Background rows by id from both stores, whatever edition they belong to. */
