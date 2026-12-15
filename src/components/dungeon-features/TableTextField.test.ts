@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import TableTextField from "./TableTextField.vue";
 import type { TableRefContext } from "@/lib/rollTables/tableField";
 
@@ -143,6 +143,43 @@ describe("TableTextField", () => {
     expect(value(w)).toBe("A cold wind");
     // The box itself too: a kept newline would draw a second line.
     expect(box(w).textContent).toBe("A cold wind");
+  });
+
+  // Bug: a chip moved with cut and paste comes back as dead "@Name" text that never rolls and that players read.
+  it("carries a chip through cut and paste as a chip", async () => {
+    const w = mountField("A {{table:streets}} hawker");
+    const el = box(w);
+    const range = document.createRange();
+    range.selectNode(el.querySelector("[data-table-id]") as Element);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    let held = "";
+    const clipboardData = { setData: (_: string, data: string) => (held = data), getData: () => held };
+
+    await w.get('[role="textbox"]').trigger("cut", { clipboardData });
+    expect(held).toBe("{{table:streets}}");
+    expect(value(w)).toBe("A  hawker");
+
+    const end = el.lastChild as Text;
+    caret(end, end.data.length);
+    await w.get('[role="textbox"]').trigger("paste", { clipboardData });
+    expect(value(w)).toBe("A  hawker{{table:streets}}");
+    expect(el.querySelector("[data-table-id]")?.textContent).toBe("@Street names");
+    // The caret stays after what was pasted, where the next words belong.
+    const at = window.getSelection()?.anchorNode as Node;
+    expect(el.querySelector("[data-table-id]")?.nextSibling).toBe(at);
+  });
+
+  it("copies a selection with its chips and leaves the field as it was", async () => {
+    const w = mountField("A {{table:streets}} hawker");
+    const range = document.createRange();
+    range.selectNodeContents(box(w));
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    const setData = vi.fn();
+    await w.get('[role="textbox"]').trigger("copy", { clipboardData: { setData } });
+    expect(setData).toHaveBeenCalledWith("text/plain", "A {{table:streets}} hawker");
+    expect(value(w)).toBe("A {{table:streets}} hawker");
   });
 
   it("renames its chips when the table is renamed", async () => {

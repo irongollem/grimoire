@@ -13,6 +13,8 @@
       @beforeinput="onBeforeInput"
       @keydown="onKeydown"
       @paste.prevent="onPaste"
+      @copy="onCopy"
+      @cut="onCut"
       @drop.prevent
       @blur="onBlur"
     />
@@ -251,6 +253,25 @@ function onBeforeInput(event: Event) {
   if (type === "insertParagraph" || type === "insertLineBreak" || type?.startsWith("format")) event.preventDefault();
 }
 
+// A chip leaves the field as its token: copied as drawn it would come back as the
+// words "@Name", which roll nothing and which the players would read.
+function onCopy(event: ClipboardEvent): Range | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed || !event.clipboardData) return null;
+  const range = selection.getRangeAt(0);
+  if (!field.value?.contains(range.commonAncestorContainer)) return null;
+  event.preventDefault();
+  event.clipboardData.setData("text/plain", serialiseField(range.cloneContents()));
+  return range;
+}
+
+function onCut(event: ClipboardEvent) {
+  const range = onCopy(event);
+  if (!range) return;
+  range.deleteContents();
+  emitTyped();
+}
+
 function onPaste(event: ClipboardEvent) {
   const text = event.clipboardData?.getData("text/plain").replace(/[\r\n]+/g, " ");
   const selection = window.getSelection();
@@ -258,11 +279,14 @@ function onPaste(event: ClipboardEvent) {
   const range = selection.getRangeAt(0);
   if (!field.value.contains(range.startContainer)) return;
   range.deleteContents();
-  const node = document.createTextNode(text);
-  range.insertNode(node);
-  caretAt(node, text.length);
+  const nodes: Node[] = labelSegments(text).map((s) => (s.kind === "text" ? document.createTextNode(s.text) : chip(s.id)));
+  if (!(nodes.at(-1) instanceof Text)) nodes.push(document.createTextNode(CARET_HOLD));
+  const last = nodes.at(-1) as Text;
+  const fragment = document.createDocumentFragment();
+  fragment.append(...nodes);
+  range.insertNode(fragment);
+  caretAt(last, last.length);
   emitTyped();
-  if (tableRefsOf(text).length) render(shown);
 }
 
 function onBlur() {
