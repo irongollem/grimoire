@@ -38,6 +38,7 @@ decided answer, not that every number is small.
 | Rate-limit counters | `rate_limit_events` | **25 hours** | `purge-rate-limit-events` (`20260621000008`) |
 | Invite tokens | `app_invites`, `campaign_invites` | **90 days** after the token stops working | `private.purge_expired_retention()` |
 | Product signal | `feature_interest` | **365 days** | `private.purge_expired_retention()` |
+| Usage counters | `usage_counters`: anonymous weekly counts of screens, named actions and click signals (#1437 d1); no account, campaign or entity column | **26 weeks** | `private.purge_expired_retention()` |
 | Documentation gaps | `manual_gaps`: questions about the app that Ask's manual could not answer (#1253 follow-up) | **Indefinite** | — not personal data by construction: no account, campaign or session column, and the question is the model's rewording with names and campaign details left out (`20261123194159`) |
 | Objection to being contacted | A request to stop receiving fault notices or experience questions — see `legitimate-interests.md` | **Indefinite**, deliberately | Kept precisely so the address is never used again; deleting it would re-enable the contact the person objected to. Not yet a table — hand-kept while the volume is three people, and the first thing to formalise if it stops being three |
 | Deleted canon entries | `canon_trash` (#1255): a canon entry deleted from the Canon page, kept with a snapshot of what hung off it so the DM can restore it | **30 days** from `deleted_at` | `purge-canon-trash` (`20261123235700`) |

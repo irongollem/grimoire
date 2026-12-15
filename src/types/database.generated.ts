@@ -15632,6 +15632,30 @@ export type Database = {
           },
         ]
       }
+      usage_counters: {
+        Row: {
+          kind: string
+          lens: string
+          n: number
+          name: string
+          week: string
+        }
+        Insert: {
+          kind: string
+          lens: string
+          n: number
+          name: string
+          week: string
+        }
+        Update: {
+          kind?: string
+          lens?: string
+          n?: number
+          name?: string
+          week?: string
+        }
+        Relationships: []
+      }
       user_enabled_sources: {
         Row: {
           enabled_at: string
@@ -17711,6 +17735,16 @@ export type Database = {
         Returns: Json
       }
       get_session_rsvp_invite: { Args: { p_token: string }; Returns: Json }
+      get_usage_counters: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          kind: string
+          lens: string
+          n: number
+          name: string
+          week: string
+        }[]
+      }
       get_user_ledger: {
         Args: { p_user_id: string }
         Returns: {
@@ -18247,6 +18281,7 @@ export type Database = {
         Args: { p_available: boolean; p_token: string }
         Returns: Json
       }
+      record_usage: { Args: { p_items: Json }; Returns: undefined }
       release_credits: { Args: { p_ids: string[] }; Returns: undefined }
       release_open_book: {
         Args: { p_campaign_id: string; p_note?: string }

@@ -11,7 +11,9 @@ select plan(26);
 
 create temporary table storage_release_exempt (name text primary key) on commit drop;
 insert into storage_release_exempt (name) values
-  ('stored_objects'), ('image_provenance'), ('rate_limit_events');
+  ('stored_objects'), ('image_provenance'), ('rate_limit_events'),
+  -- #1437 d1: `name` is checked to a route name or one of fourteen fixed actions, so it cannot hold a file URL.
+  ('usage_counters');
 
 -- 1. A new table that can hold text and never joins the registry leaks every file it lets go of.
 select is_empty(

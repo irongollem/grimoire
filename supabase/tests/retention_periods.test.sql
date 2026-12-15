@@ -18,7 +18,7 @@ create extension if not exists pgtap with schema extensions;
 -- local `seed.sql` that CI does not have, so an unscoped count passes in CI and
 -- fails on a developer's machine — which is the wrong way round for a suite
 -- whose job is to catch a purge that deletes more than it should.
-select plan(27);
+select plan(28);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -117,6 +117,12 @@ insert into public.feature_interest (id, user_id, feature, created_at)
 values
   ('63900000-0000-4000-8000-00000000008a', '63900000-0000-4000-8000-000000000001', 'simulacrum', now() - interval '364 days'),
   ('63900000-0000-4000-8000-00000000008b', '63900000-0000-4000-8000-000000000002', 'simulacrum', now() - interval '366 days');
+
+-- usage_counters (#1437 d1): 26 weeks. Two Mondays either side of the line.
+insert into public.usage_counters (week, kind, name, lens, n)
+values
+  (date_trunc('week', now() at time zone 'utc')::date - 175, 'route', 'pgtap-ret-kept', 'dm', 1),
+  (date_trunc('week', now() at time zone 'utc')::date - 196, 'route', 'pgtap-ret-gone', 'dm', 1);
 
 -- ── The guards refuse an expired row when this is not the purge ─────────────
 -- Age alone must not be a licence to delete: without the flag, a settled ledger
@@ -256,6 +262,12 @@ select is(
   'a notify-me click expires at 365 days, and one inside the year does not'
 );
 
+select is(
+  (select array_agg(name order by name) from public.usage_counters where name like 'pgtap-ret-%'),
+  array['pgtap-ret-kept'],
+  'a usage counter expires after 26 weeks, and one inside the window does not'
+);
+
 -- ── Nothing can shorten the period from the client side ────────────────────
 -- The register asserts a seven-year floor on the evidence tables, which is a
 -- claim about what a user cannot do to their own rows in the meantime. RLS
@@ -339,7 +351,11 @@ select is(
         -- Ask's documentation gaps (20261123194159): no account, campaign or
         -- session column, and the question is reworded without names, so it
         -- describes a hole in the manual, not a person.
-        'manual_gaps'
+        'manual_gaps',
+        -- Anonymous weekly counters (20261215145538, #1437 d1): no account,
+        -- campaign or entity column, so erasure has nothing to find; it is
+        -- bounded to 26 weeks by the purge asserted above.
+        'usage_counters'
       ])
   ),
   '{}'::text[],
