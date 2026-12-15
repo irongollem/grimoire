@@ -20,8 +20,17 @@ describe("patternsFor", () => {
   it("drops patterns whose compound has no end part", () => {
     expect(patternsFor(culture(all, [s("a")]), "given")).toEqual(["given_short"]);
   });
-  it("falls back to every buildable pattern when none fits the kind", () => {
-    expect(patternsFor(culture(["family", "given_short"], [s("a"), e("b")]), "both")).toEqual(["family", "given_short"]);
+  // Bug caught: Both meaning only the two-word patterns, so the Name card never showed one-word names beside full ones.
+  it("Both is every buildable pattern, mixed", () => {
+    expect(patternsFor(culture(all, [s("a"), e("b")]), "both")).toEqual([...all]);
+  });
+  it("falls back to every buildable pattern when the culture has none of the asked kind", () => {
+    expect(patternsFor(culture(["family", "given_short"], [s("a"), e("b")]), "full")).toEqual(["family", "given_short"]);
+    expect(patternsFor(culture(["family"], [s("a"), e("b")]), "given")).toEqual(["family"]);
+  });
+  // Bug caught: the NPC die's full name being one word because "full" was treated as "both".
+  it("Full keeps only two-word patterns", () => {
+    expect(patternsFor(culture(all, [s("a"), e("b")]), "full")).toEqual(["given_family"]);
   });
   it("yields nothing when nothing is buildable", () => {
     expect(patternsFor(culture(all, [e("b")]), "given")).toEqual([]);

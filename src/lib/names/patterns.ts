@@ -40,10 +40,19 @@ export function canBuild(culture: NameCulture, pattern: NamePatternId): boolean 
   return PATTERN_SHAPES[pattern].every((shape) => (shape === "S" ? hasStart : hasStart && hasEnd));
 }
 
-/** The patterns a culture offers for a kind and can build; falls back to every buildable pattern when none fits the kind. */
-export function patternsFor(culture: NameCulture, kind: NameKind): NamePatternId[] {
+/** What a build asks for: a Kind chip's value, or "full" (the NPC die's ask: a two-word name wherever the culture has one). */
+export type NameAsk = NameKind | "full";
+
+/**
+ * The patterns a culture offers for what is asked and can build. "both" is every buildable pattern, mixed (one-word and
+ * two-word names together, as the Name card's Both shows); "given" and "family" keep their own kinds; "full" keeps only
+ * the two-word patterns. A kind the culture has no pattern for falls back to every buildable pattern.
+ */
+export function patternsFor(culture: NameCulture, ask: NameAsk): NamePatternId[] {
   const buildable = culture.patterns.filter((p) => canBuild(culture, p));
-  const ofKind = buildable.filter((p) => PATTERN_KIND[p] === kind);
+  if (ask === "both") return buildable;
+  const wanted: NameKind = ask === "full" ? "both" : ask;
+  const ofKind = buildable.filter((p) => PATTERN_KIND[p] === wanted);
   return ofKind.length > 0 ? ofKind : buildable;
 }
 

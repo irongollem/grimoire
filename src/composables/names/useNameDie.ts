@@ -16,7 +16,7 @@ import { useAskUiStore } from "@/stores/ui/ask";
 
 export const NAME_DIE_OFF = "Switch on Grimoire Names to roll a name";
 
-/** One full name (Both kinds) built from the culture the picks lead to, avoiding names in the campaign; null when no culture can build one. */
+/** One full name (a two-word pattern wherever the culture has one) built from the culture the picks lead to, avoiding names in the campaign; null when no culture can build one. */
 export function drawName(input: {
   pins: readonly CulturePin[];
   speciesCultureId: string | null;
@@ -29,7 +29,7 @@ export function drawName(input: {
 }): { name: string; cultureId: string } | null {
   const { culture } = automaticCulture(input);
   if (culture === null) return null;
-  const built = buildNames(culture, { kind: "both", count: 1, seed: input.seed, avoid: input.avoid })[0];
+  const built = buildNames(culture, { kind: "full", count: 1, seed: input.seed, avoid: input.avoid })[0];
   return built === undefined ? null : { name: built.text, cultureId: culture.id };
 }
 
@@ -46,6 +46,8 @@ export function useNameDie(inputs: () => Readonly<Record<string, unknown>>) {
     const race = inputs().race;
     if (typeof race !== "string") return null;
     const word = race.trim().toLowerCase();
+    // `race` is free text on the NPC (no species id), so a label match is unavoidable; `speciesOptions` is one row per
+    // name with the campaign's own row first, so a tie between a homebrew and a library species picks the campaign's.
     return context.speciesOptions.value.find((s) => s.label.toLowerCase() === word)?.cultureId ?? null;
   });
 

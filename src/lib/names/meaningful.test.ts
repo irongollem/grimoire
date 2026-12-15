@@ -17,6 +17,12 @@ describe("buildNames", () => {
     expect(buildNames(rich, { kind: "given", count: 5, seed: 7 }).map((n) => n.text)).toEqual(a);
     expect(buildNames(rich, { kind: "given", count: 5, seed: 8 }).map((n) => n.text)).not.toEqual(a);
   });
+  // Bug caught: Both yielding only two-word names (or only one-word), so a mixed list never appeared.
+  it("Both mixes one-word and two-word names; full is always two words", () => {
+    const wordCount = (kind: "both" | "full") => buildNames(rich, { kind, count: 60, seed: 4 }).map((n) => n.words.length);
+    expect(new Set(wordCount("both"))).toEqual(new Set([1, 2]));
+    expect(wordCount("full").every((n) => n === 2)).toBe(true);
+  });
   it("keeps names unique within a batch", () => {
     const names = buildNames(rich, { kind: "both", count: 30, seed: 1 }).map((n) => n.text.toLowerCase());
     expect(new Set(names).size).toBe(names.length);

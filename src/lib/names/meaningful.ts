@@ -1,6 +1,6 @@
 import { createRng } from "../rng";
-import { partsOfSlot, patternsFor, PATTERN_SHAPES, renderName } from "./patterns";
-import type { BuiltName, BuiltWord, NameCulture, NameKind, NamePart, PartsName } from "./types";
+import { partsOfSlot, patternsFor, type NameAsk, PATTERN_SHAPES, renderName } from "./patterns";
+import type { BuiltName, BuiltWord, NameCulture, NamePart, PartsName } from "./types";
 
 const ATTEMPTS_PER_NAME = 40;
 
@@ -11,7 +11,7 @@ function pick<T>(items: readonly T[], rng: () => number): T {
 /** Builds names from a culture's parts: unique in the batch, none in `avoid` (lowercase full names), fewer than asked when the culture runs dry. */
 export function buildNames(
   culture: NameCulture,
-  opts: { kind: NameKind; count: number; seed: number; avoid?: ReadonlySet<string> },
+  opts: { kind: NameAsk; count: number; seed: number; avoid?: ReadonlySet<string> },
 ): PartsName[] {
   const patterns = patternsFor(culture, opts.kind);
   if (patterns.length === 0 || opts.count <= 0) return [];
