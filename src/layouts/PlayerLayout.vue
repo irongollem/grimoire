@@ -126,7 +126,7 @@
   <MemorialTolling :suppressed="anyRunning" />
 
   <!-- Without a nav there is no More sheet or sidebar to offer a new build, so the menu does. -->
-  <PlayerAccountMenu v-model:open="showMenu" :offer-reload="nav === null" @report-bug="bugReportOpen = true" />
+  <PlayerAccountMenu v-model:open="showMenu" :no-campaign="nav === null" @report-bug="bugReportOpen = true" />
 
   <PlayerCampaignsSheet v-if="campaignSheetMounted" v-model:open="appUi.playerCampaignsOpen" />
 

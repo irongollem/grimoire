@@ -2,24 +2,35 @@
   <Teleport to="body">
     <div v-if="open" class="fixed inset-0 z-50" @click="open = false">
       <div
-        data-slip class="absolute right-2 top-14 bg-card border border-border rounded-lg shadow-xl overflow-hidden w-44"
+        data-slip class="absolute right-2 top-14 bg-card border border-border rounded-lg shadow-xl overflow-hidden w-52"
         @click.stop
       >
-        <ModeToggle class="px-4 py-3" />
+        <ModeToggle size="md" class="px-4 py-2" />
         <AppButton
-          v-if="offerReload && updateAvailable"
+          v-if="noCampaign && updateAvailable"
           variant="menu"
-          size="sm"
+          size="md"
           block
           label="Reload to update"
           :icon="IconRefresh"
           icon-size="md"
           @click="reloadApp"
         />
+        <!-- The sheet the header's campaign switcher opens: a player with no campaign has no switcher to open it. -->
+        <AppButton
+          v-if="noCampaign"
+          variant="menu"
+          size="md"
+          block
+          label="New campaign"
+          :icon="IconAdd"
+          icon-size="md"
+          @click="open = false; appUi.playerCampaignsOpen = true"
+        />
         <AppButton
           :to="{ name: 'play-settings' }"
           variant="menu"
-          size="sm"
+          size="md"
           block
           label="Settings"
           :icon="IconSettingsAlt"
@@ -32,7 +43,7 @@
           target="_blank"
           rel="noopener"
           variant="menu"
-          size="sm"
+          size="md"
           block
           label="Join our Discord"
           @click="open = false"
@@ -41,7 +52,7 @@
         </AppButton>
         <AppButton
           variant="menu"
-          size="sm"
+          size="md"
           block
           label="Report a bug"
           :icon="IconBug"
@@ -51,7 +62,7 @@
         <AppButton
           variant="menu"
           tone="danger"
-          size="sm"
+          size="md"
           block
           label="Sign Out"
           :icon="IconLogOut"
@@ -71,17 +82,19 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import ModeToggle from "@/components/layout/ModeToggle.vue";
 import { useDiscordInvite } from "@/composables/account/useDiscordInvite";
 import { reloadApp, updateAvailable } from "@/composables/useAppUpdate";
-import { IconBug, IconLogOut, IconRefresh, IconSettingsAlt } from "@/lib/icons";
+import { IconAdd, IconBug, IconLogOut, IconRefresh, IconSettingsAlt } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
+import { useAppUiStore } from "@/stores/ui/app";
 
-const { offerReload = false } = defineProps<{
-  /** The layout has no nav to offer a waiting build from, so this menu does. */
-  offerReload?: boolean;
+const { noCampaign = false } = defineProps<{
+  /** There is no nav and no campaign switcher, so this menu offers a waiting build and a new campaign. */
+  noCampaign?: boolean;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ "report-bug": [] }>();
 
 const auth = useAuthStore();
+const appUi = useAppUiStore();
 const router = useRouter();
 // Players are where child accounts live, so this menu is the one the
 // child-account gate in useDiscordInvite matters most for.

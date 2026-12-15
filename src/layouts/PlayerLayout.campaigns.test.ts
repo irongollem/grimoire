@@ -177,7 +177,7 @@ describe("PlayerLayout's nav (#1437 y5)", () => {
     screen.nav = ref(nav);
     const w = shell();
     expect(drawn(w)).toEqual(only({}));
-    expect(w.findComponent(PlayerAccountMenu).props("offerReload")).toBe(true);
+    expect(w.findComponent(PlayerAccountMenu).props("noCampaign")).toBe(true);
     expect(w.find('[data-testid="header-search"]').exists()).toBe(false);
   });
 

@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { useAppUiStore } from "@/stores/ui/app";
 import PlayerAccountMenu from "./PlayerAccountMenu.vue";
 
 const spies = vi.hoisted(() => ({ signOut: vi.fn(), push: vi.fn() }));
@@ -27,12 +29,13 @@ vi.mock("@/composables/useAppUpdate", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  setActivePinia(createPinia());
   discord.visible = false;
   build.waiting = false;
 });
 
-const menu = (offerReload = false) =>
-  mount(PlayerAccountMenu, { props: { open: true, offerReload }, global: { stubs: { teleport: true, ModeToggle: true } } });
+const menu = (noCampaign = false) =>
+  mount(PlayerAccountMenu, { props: { open: true, noCampaign }, global: { stubs: { teleport: true, ModeToggle: true } } });
 const row = (w: ReturnType<typeof menu>, label: string) =>
   w.findAllComponents(AppButton).find((b) => b.props("label") === label);
 
@@ -70,5 +73,18 @@ describe("PlayerAccountMenu", () => {
     expect(row(menu(true), "Reload to update")).toBeUndefined();
     build.waiting = true;
     expect(row(menu(false), "Reload to update")).toBeUndefined();
+  });
+
+  // Bug caught: a player with no campaign, whose header has no campaign switcher, left with no way to start one.
+  it("opens the campaigns sheet, where a new campaign is made, for a player with no campaign", async () => {
+    const w = menu(true);
+    await row(w, "New campaign")!.trigger("click");
+    expect(useAppUiStore().playerCampaignsOpen).toBe(true);
+    expect(w.emitted("update:open")).toEqual([[false]]);
+  });
+
+  // Bug caught: the row repeating, beside the header's switcher, what the switcher already offers.
+  it("offers no new campaign where the header has its switcher", () => {
+    expect(row(menu(false), "New campaign")).toBeUndefined();
   });
 });

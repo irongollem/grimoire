@@ -6,7 +6,7 @@
     <span class="text-caption text-muted-foreground">Mode</span>
     <SegmentedControl
       v-model="modeValue"
-      size="xs"
+      :size="size"
       :disabled="switching"
       :options="MODE_OPTIONS"
     />
@@ -28,7 +28,11 @@ import { useAppUiStore } from "@/stores/ui/app";
 import { useModeSwitch } from "@/composables/useModeSwitch";
 import { cn } from "@/lib/utils";
 
-const { class: className } = defineProps<{ class?: HTMLAttributes["class"] }>();
+const { class: className, size = "xs" } = defineProps<{
+  class?: HTMLAttributes["class"];
+  /** `md` where it is tapped: the player's menu, on a tablet or a phone. */
+  size?: "xs" | "md";
+}>();
 
 const appUi = useAppUiStore();
 const { switchMode } = useModeSwitch();
