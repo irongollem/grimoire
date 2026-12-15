@@ -2,7 +2,7 @@
 import { NAV_ITEMS } from "@/lib/nav";
 
 /** The surfaces that want the width, so they open with the rail. */
-const RAIL_ROUTES: ReadonlySet<string> = new Set(["encounter-run", "site-explore", "scriptorium-new", "scriptorium-editor"]);
+const RAIL_ROUTES: ReadonlySet<string> = new Set(["encounter-run", "site-explore", "scriptorium-editor"]);
 
 export interface SidebarPage {
   key: string;
@@ -14,10 +14,7 @@ export interface SidebarPage {
  * folding it says nothing about the list it was opened from.
  */
 export function sidebarPage(path: string, routeName: string): SidebarPage {
-  // A new book becomes the book editor at its first save; the choice must not reset there.
-  if (RAIL_ROUTES.has(routeName)) {
-    return { key: routeName === "scriptorium-new" ? "scriptorium-editor" : routeName, startsFolded: true };
-  }
+  if (RAIL_ROUTES.has(routeName)) return { key: routeName, startsFolded: true };
   let section = "";
   for (const { to } of NAV_ITEMS) {
     if (to.length > section.length && (path === to || path.startsWith(`${to}/`))) section = to;

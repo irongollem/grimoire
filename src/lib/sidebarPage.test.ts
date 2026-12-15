@@ -13,7 +13,7 @@ describe("sidebarPage (#1437)", () => {
     ["/encounters/abc/run", "encounter-run", "encounter-run", true],
     ["/locations/abc/explore", "site-explore", "site-explore", true],
     ["/scriptorium", "scriptorium", "/scriptorium", false],
-    ["/scriptorium/new", "scriptorium-new", "scriptorium-editor", true],
+    ["/scriptorium/new", "scriptorium-new", "/scriptorium", false],
     ["/scriptorium/abc", "scriptorium-editor", "scriptorium-editor", true],
     ["/websites", "websites", "websites", false],
     ["/loot-tables/abc", "loot-table-detail", "loot-table-detail", false],

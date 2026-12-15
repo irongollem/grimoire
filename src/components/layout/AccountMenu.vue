@@ -76,9 +76,6 @@
 import { computed, defineAsyncComponent, ref, useTemplateRef } from "vue";
 import { onClickOutside } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AccountMenuPanel from "@/components/layout/AccountMenuPanel.vue";
-import RailFlyout from "@/components/layout/RailFlyout.vue";
-import RailTip from "@/components/layout/RailTip.vue";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { IconChevronsUpDown } from "@/lib/icons";
 import { cn } from "@/lib/utils";
@@ -86,6 +83,12 @@ import { useAuthStore } from "@/stores/auth";
 
 const { rail = false } = defineProps<{ rail?: boolean }>();
 const emit = defineEmits<{ "edit-sidebar": [] }>();
+
+// The menu's body and the rail's flyout parts load when first wanted: most visits never open the menu, and the full
+// sidebar never draws the flyout (#1437 n1, DM boot budget).
+const AccountMenuPanel = defineAsyncComponent(() => import("@/components/layout/AccountMenuPanel.vue"));
+const RailFlyout = defineAsyncComponent(() => import("@/components/layout/RailFlyout.vue"));
+const RailTip = defineAsyncComponent(() => import("@/components/layout/RailTip.vue"));
 
 // Deferred — a dialog most sessions never open should not be entry-chunk weight. Latched rather than mirrored so a
 // half-typed report survives a close/reopen.

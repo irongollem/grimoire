@@ -25,7 +25,7 @@
       <RailCampaign />
       <RailSession v-if="isDm" />
       <!-- Two to a row, so the zones above the pages stay short on a 720px screen. -->
-      <div class="flex w-full flex-wrap items-center justify-center gap-0.5">
+      <div class="flex w-full flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 px-0.5 not-pointer-coarse:*:size-7 not-pointer-coarse:[&_button]:size-7">
         <AppButton
           v-if="canLookUp"
           variant="subtle"

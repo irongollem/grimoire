@@ -37,8 +37,8 @@
       <SidebarEditBanner v-if="editing" />
 
       <!-- Look up (#1437), with the other tools the DM reaches for. -->
-      <div class="flex items-center gap-1 border-b border-border px-3 py-2">
-        <LookUpButton label-always testid="sidebar-lookup" class="min-w-0 flex-1 justify-start" />
+      <div class="flex items-center gap-1 border-b border-border px-2.5 py-2">
+        <LookUpButton label-always testid="sidebar-lookup" class="min-w-0 flex-1 justify-start gap-1.5 px-2 whitespace-nowrap" />
         <!-- Ask Grimoire (DM only): mod+j opens it the way mod+k opens Look up. -->
         <AskButton v-if="canAsk" />
         <DiceRoller />
