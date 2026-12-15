@@ -23,5 +23,6 @@ export function cultureEntries(culture: DraftCulture): {
   label: string; slot: "start" | "end"; concept: string; weight: number; min: number; max: number;
 }[];
 export function cultureSql(culture: DraftCulture): string;
+export function pruneSql(removed: string): string;
 export function buildSql(files: { file: string; text: string }[]): string;
 export function readDrafts(dir: string): { file: string; text: string }[];

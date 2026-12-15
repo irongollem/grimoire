@@ -117,8 +117,24 @@ update public.library_species s
   ) as m(id, culture)
  where s.id = m.id;
 
--- A species never points at a culture that is going.
+-- Nothing points at a culture that is going: its pins are cleared, and a {{table:<id>}} token becomes the engine's own "(missing table)".
 update public.library_species set name_culture_id = null where name_culture_id in (select id from public.library_roll_tables where source = 'grimoire-names' and id <> all (array['grimoire_names_coastal', 'grimoire_names_draconic_born', 'grimoire_names_elvish', 'grimoire_names_gnomish', 'grimoire_names_halfling', 'grimoire_names_highcairn', 'grimoire_names_infernal_touched', 'grimoire_names_old_weald', 'grimoire_names_orcish', 'grimoire_names_rimeholt', 'grimoire_names_sandreach']::text[]));
+update public.species set name_culture_id = null where name_culture_id in (select id from public.library_roll_tables where source = 'grimoire-names' and id <> all (array['grimoire_names_coastal', 'grimoire_names_draconic_born', 'grimoire_names_elvish', 'grimoire_names_gnomish', 'grimoire_names_halfling', 'grimoire_names_highcairn', 'grimoire_names_infernal_touched', 'grimoire_names_old_weald', 'grimoire_names_orcish', 'grimoire_names_rimeholt', 'grimoire_names_sandreach']::text[]));
+update public.locations set name_culture_id = null where name_culture_id in (select id from public.library_roll_tables where source = 'grimoire-names' and id <> all (array['grimoire_names_coastal', 'grimoire_names_draconic_born', 'grimoire_names_elvish', 'grimoire_names_gnomish', 'grimoire_names_halfling', 'grimoire_names_highcairn', 'grimoire_names_infernal_touched', 'grimoire_names_old_weald', 'grimoire_names_orcish', 'grimoire_names_rimeholt', 'grimoire_names_sandreach']::text[]));
+update public.factions set name_culture_id = null where name_culture_id in (select id from public.library_roll_tables where source = 'grimoire-names' and id <> all (array['grimoire_names_coastal', 'grimoire_names_draconic_born', 'grimoire_names_elvish', 'grimoire_names_gnomish', 'grimoire_names_halfling', 'grimoire_names_highcairn', 'grimoire_names_infernal_touched', 'grimoire_names_old_weald', 'grimoire_names_orcish', 'grimoire_names_rimeholt', 'grimoire_names_sandreach']::text[]));
+do $prune$
+declare r record;
+begin
+  for r in select t.id from (select id from public.library_roll_tables where source = 'grimoire-names' and id <> all (array['grimoire_names_coastal', 'grimoire_names_draconic_born', 'grimoire_names_elvish', 'grimoire_names_gnomish', 'grimoire_names_halfling', 'grimoire_names_highcairn', 'grimoire_names_infernal_touched', 'grimoire_names_old_weald', 'grimoire_names_orcish', 'grimoire_names_rimeholt', 'grimoire_names_sandreach']::text[])) as t(id) loop
+    update public.roll_tables rt set entries = (
+      select jsonb_agg(
+        case when jsonb_typeof(x.e -> 'label') = 'string'
+             then jsonb_set(x.e, '{label}', to_jsonb(replace(x.e ->> 'label', '{{table:' || r.id || '}}', '(missing table)')))
+             else x.e end order by x.ord)
+        from jsonb_array_elements(rt.entries) with ordinality as x(e, ord))
+     where jsonb_typeof(rt.entries) = 'array' and rt.entries::text like '%{{table:' || r.id || '}}%';
+  end loop;
+end $prune$;
 
 -- A draft that is gone takes its row with it.
 delete from public.library_roll_tables

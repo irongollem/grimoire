@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildSql, cultureEntries, cultureId, escapeSql, parseCulture } from "./build-migration.mjs";
+import { buildSql, cultureEntries, cultureId, escapeSql, parseCulture, pruneSql } from "./build-migration.mjs";
 
 /** A tiny culture draft; `patterns` and the lists are the parts a test changes. */
 function draft(opts: { patterns?: string; starts?: string[]; ends?: string[]; title?: string } = {}): string {
@@ -37,6 +38,16 @@ describe("the Patterns line", () => {
 
   it("refuses a pattern it does not know, naming the file and line", () => {
     expect(() => parseCulture(draft({ patterns: "Start + Start (given)" }), "coastal.md")).toThrow(/coastal\.md:3: unknown pattern/);
+  });
+});
+
+describe("the Examples line", () => {
+  // Bug caught: the sample names being read as parts (or as an unknown line), so a gloss like "gull + wick" ends up in the library.
+  it("is for readers only: it is skipped, whatever it holds, and changes nothing", () => {
+    const plain = draft();
+    const quiet = plain.replace("Examples: Gullwick (gull + wick)", "Examples: Wrenfall (wren + fall) · - tern · bird · Oakmere (oak + mere)");
+    expect(parseCulture(quiet, "coastal.md")).toEqual(parseCulture(plain, "coastal.md"));
+    expect(parseCulture(quiet, "coastal.md").starts.map((p) => p.text)).toEqual(["gull", "marrow"]);
   });
 });
 
@@ -118,6 +129,41 @@ describe("the whole book", () => {
     const clear = sql.indexOf("update public.library_species set name_culture_id = null");
     expect(clear).toBeGreaterThan(0);
     expect(clear).toBeLessThan(del);
+  });
+
+  // Bug caught: the prune deleting a culture that a place, faction or species (or a campaign table's token) still points
+  // at, leaving a pin no foreign key catches and content_integrity failing the deploy.
+  it("clears every kind of pin, and every token, before the delete", () => {
+    const sql = buildSql(two);
+    const del = sql.indexOf("delete from public.library_roll_tables");
+    for (const table of ["library_species", "species", "locations", "factions"]) {
+      const at = sql.indexOf(`update public.${table} set name_culture_id = null where name_culture_id in (select id from public.library_roll_tables where source = 'grimoire-names'`);
+      expect(at, table).toBeGreaterThan(0);
+      expect(at, table).toBeLessThan(del);
+    }
+    const tokens = sql.indexOf("(missing table)");
+    expect(tokens).toBeGreaterThan(0);
+    expect(tokens).toBeLessThan(del);
+    expect(sql).toContain("update public.roll_tables rt set entries");
+    expect(sql).toContain("replace(x.e ->> 'label', '{{table:' || r.id || '}}', '(missing table)')");
+  });
+
+  // Bug caught: the pgTAP test running a stale copy of the statements, so it proves nothing about what the migration runs.
+  it("is the very text supabase/tests/name_cultures.test.sql runs", () => {
+    const test = readFileSync(new URL("../../supabase/tests/name_cultures.test.sql", import.meta.url), "utf8");
+    expect(test).toContain(pruneSql("select 'nc_prune_gone'::text"));
+  });
+
+  // Bug caught: the check file and the pgTAP copy of its name-culture branches drifting, so the test passes against a
+  // check that no longer runs in production.
+  it("holds the pgTAP copy of the name-culture checks equal to supabase/checks/content_integrity.sql", () => {
+    const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+    const checks = squash(readFileSync(new URL("../../supabase/checks/content_integrity.sql", import.meta.url), "utf8"));
+    const test = readFileSync(new URL("../../supabase/tests/name_cultures.test.sql", import.meta.url), "utf8");
+    const copy = test.slice(test.indexOf("select null::text, null::bigint where false") + "select null::text, null::bigint where false".length, test.indexOf("$chk$;", test.indexOf("select null::text")));
+    const branches = squash(copy.replace(/^ *--.*$/gm, "")).split(" union all ").filter(Boolean).map((b) => `union all ${b.replace(/^union all /, "")}`);
+    expect(branches).toHaveLength(8);
+    for (const branch of branches) expect(checks, branch.slice(0, 80)).toContain(branch);
   });
 
   // Bug caught: the id following the content (an edit to a part minting a new row beside the old one).

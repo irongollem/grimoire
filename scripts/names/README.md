@@ -16,6 +16,6 @@ Then apply it locally: `docker exec -i supabase_db_grimoire psql -U postgres -v 
 Migrations auto-apply from CI on push; never `supabase db push`.
 
 A row's id comes from the file name (`coastal.md` is `grimoire_names_coastal`), so editing parts never changes it. A deleted
-file deletes its culture (and clears the library species that used it). Same drafts give byte-identical SQL. It stops with
+file deletes its culture (first clearing every pin on it: library species, species, places and factions, and turning a `{{table:<id>}}` token to it in a campaign table into "(missing table)"). Same drafts give byte-identical SQL. It stops with
 `file:line: message` on a part with no concept, a part twice in one list, an unknown pattern, a missing section, or a pattern
-whose list is empty. `npx vitest run scripts/names scripts/content-books` covers it, including the real drafts when present.
+whose list is empty. An `Examples:` line is for readers and is skipped. Half-elf and half-orc use the human grid; a DM pins a culture for a mixed heritage. `npx vitest run scripts/names scripts/content-books` covers it, including the real drafts when present.

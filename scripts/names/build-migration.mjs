@@ -4,8 +4,8 @@
 // escaping) are scripts/content-books/frame.mjs; this file is only the names format and the row it becomes.
 //
 // A culture file: `# Name`, then `Species:` / `Patterns:` / `Examples:` lines, then `## Starts` and `## Ends`
-// lists of `- text · concept`. Anything it cannot read is an error with the file and line, never a guess: this
-// output goes into the library every campaign can open.
+// lists of `- text · concept`. `Examples:` lines are for readers and are not loaded. Anything it cannot read is an
+// error with the file and line, never a guess: this output goes into the library every campaign can open.
 
 import { fileURLToPath } from "node:url";
 import {
@@ -66,6 +66,7 @@ const PATTERN_NEEDS = {
 /**
  * The library species that use a culture (defaults.md, "Other species"), by the SRD books' row ids and the culture's
  * file stem. Human, Half-Elf, Half-Orc and every other species are absent: the engine falls to the human grid for them.
+ * Half-elf and half-orc use the human grid; a DM pins a culture on the place, faction or species for a mixed heritage.
  * The 2014 SRD has no orc.
  */
 export const SPECIES_CULTURES = [
@@ -152,6 +153,8 @@ export function parseCulture(markdown, file) {
       patternsLine = n;
       return;
     }
+    // `Examples:` is for readers only and is deliberately not loaded: the Invented engine trains on the culture's parts
+    // plus names built from them (and on the campaign's own names when it learns from the world), never on this line.
     if (line.startsWith("Examples:")) return;
     if (line.startsWith("- ")) {
       if (slot === null) throw new DraftError(file, n, "a part outside Starts and Ends");
@@ -227,6 +230,36 @@ function speciesSql(ids) {
   ].join("\n");
 }
 
+
+/**
+ * What must happen before the prune deletes a culture, while its id is still readable (`removed` is the SQL of the
+ * subquery selecting the ids going). Nothing may keep pointing at it: a pin on a species, place or faction (the text id
+ * has no foreign key, so the delete would leave it dangling and content_integrity would fail the deploy), or a
+ * `{{table:<id>}}` token in a campaign table's entry, which the engine rolls as "(missing table)" anyway, so that is the
+ * text the token becomes.
+ */
+export function pruneSql(removed) {
+  return [
+    '-- Nothing points at a culture that is going: its pins are cleared, and a {{table:<id>}} token becomes the engine\'s own "(missing table)".',
+    ...["library_species", "species", "locations", "factions"].map(
+      (table) => `update public.${table} set name_culture_id = null where name_culture_id in (${removed});`,
+    ),
+    "do $prune$",
+    "declare r record;",
+    "begin",
+    `  for r in select t.id from (${removed}) as t(id) loop`,
+    "    update public.roll_tables rt set entries = (",
+    "      select jsonb_agg(",
+    "        case when jsonb_typeof(x.e -> 'label') = 'string'",
+    "             then jsonb_set(x.e, '{label}', to_jsonb(replace(x.e ->> 'label', '{{table:' || r.id || '}}', '(missing table)')))",
+    "             else x.e end order by x.ord)",
+    "        from jsonb_array_elements(rt.entries) with ordinality as x(e, ord))",
+    "     where jsonb_typeof(rt.entries) = 'array' and rt.entries::text like '%{{table:' || r.id || '}}%';",
+    "  end loop;",
+    "end $prune$;",
+  ].join("\n");
+}
+
 const SPEC = {
   book: BOOK,
   idPrefix: ID_PREFIX,
@@ -234,9 +267,7 @@ const SPEC = {
   parse: parseCulture,
   upsertSql: cultureSql,
   afterUpsertSql: speciesSql,
-  // A species may not point at a culture the prune is about to delete.
-  beforePruneSql: (removed) =>
-    `-- A species never points at a culture that is going.\nupdate public.library_species set name_culture_id = null where name_culture_id in (${removed});`,
+  beforePruneSql: pruneSql,
 };
 
 /**
