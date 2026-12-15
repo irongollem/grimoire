@@ -14,7 +14,7 @@ export const AI_LEVEL_STOPS: readonly { value: AiLevel; label: string; descripti
     value: "search",
     label: "Smart search only",
     description:
-      "Finds things by meaning and checks your imports. Your campaign's text is sent to OpenAI or Google to index it; nothing is written for you.",
+      "Finds things by meaning and checks your imports. Your campaign's text is sent to AI providers to index and check it; nothing is written for you.",
   },
   {
     value: "everything",
