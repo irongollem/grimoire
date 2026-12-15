@@ -3,7 +3,7 @@
     <!-- Action bar -->
     <div class="flex items-center justify-between gap-2 mb-4">
       <h2 class="text-heading font-bold text-foreground">
-        {{ isNew ? "New Roll Table" : table?.name || form.name || "Loading…" }}
+        {{ heading }}
       </h2>
       <div class="flex items-center gap-2">
         <!-- View mode actions -->
@@ -30,7 +30,8 @@
             size="sm"
             :icon="IconSend"
             label="Send to the table"
-            :disabled="table.entries.length === 0"
+            :disabled="table.entries.length === 0 || isCulture"
+            :tooltip="isCulture ? CULTURE_ASK_REASON : undefined"
             @click="askOpen = true"
           />
           <AppButton
@@ -85,8 +86,18 @@
           <!-- Description -->
           <p v-if="table.description" class="text-body text-muted-foreground italic">{{ table.description }}</p>
 
+          <!-- A culture reads as its patterns and its parts (#1449, frame 12). -->
+          <CultureEditor
+            v-if="isCulture"
+            v-model:patterns="culturePatterns"
+            v-model:entries="form.entries"
+            :culture-id="table.id"
+            :culture-name="table.name"
+            readonly
+          />
+
           <!-- Entry list (read-only) -->
-          <div class="space-y-2">
+          <div v-else class="space-y-2">
             <div class="flex items-center justify-between">
               <h3 class="text-heading-sm font-bold text-foreground">Entries ({{ table.entries.length }})</h3>
               <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
@@ -133,7 +144,12 @@
               />
             </div>
             <div class="flex items-start gap-3">
-              <div class="space-y-1.5">
+              <!-- What a table is is fixed when it is made: an ordinary table's entries have no slot or concept to become parts with. -->
+              <div v-if="isNew" class="space-y-1.5">
+                <span class="block text-eyebrow font-semibold text-muted-foreground">Kind</span>
+                <SegmentedControl v-model="kind" :options="KINDS" size="md" aria-label="Kind" />
+              </div>
+              <div v-if="!isCulture" class="space-y-1.5">
                 <span class="block text-eyebrow font-semibold text-muted-foreground">Rolled as</span>
                 <SegmentedControl v-model="rolledAs" :options="ROLLED_AS" size="md" aria-label="Rolled as" />
               </div>
@@ -157,7 +173,14 @@
           </div>
 
           <!-- Entries -->
-          <div class="space-y-2">
+          <CultureEditor
+            v-if="isCulture"
+            v-model:patterns="culturePatterns"
+            v-model:entries="form.entries"
+            :culture-id="id"
+            :culture-name="form.name"
+          />
+          <div v-else class="space-y-2">
             <div class="flex items-center justify-between">
               <h2 class="text-heading-sm font-bold text-foreground">Entries ({{ form.entries.length }})</h2>
               <AppButton
@@ -208,8 +231,8 @@
           <AppButton
             variant="primary"
             size="md"
-            :disabled="!rollableEntries.length || rangeError !== null || resolverLoading"
-            :tooltip="rangeError ?? undefined"
+            :disabled="!rollableEntries.length || rangeError !== null || resolverLoading || isCulture"
+            :tooltip="isCulture ? CULTURE_ROLL_REASON : (rangeError ?? undefined)"
             :icon="IconDiceRoll"
             label="Roll"
             @click="onRoll"
@@ -220,6 +243,8 @@
             variant="outline"
             size="md"
             block
+            :disabled="isCulture"
+            :tooltip="isCulture ? CULTURE_ROLL_REASON : undefined"
             label="Roll in the Familiar"
             @click="ask.openTable(id)"
           />
@@ -227,7 +252,10 @@
           <!-- Shared with the dashboard's roll-table widget (#764). -->
           <RollTableResult v-if="lastRoll" :result="lastRoll" />
 
-          <p class="text-caption-sm text-muted-foreground italic">
+          <p v-if="isCulture" class="text-caption-sm text-muted-foreground italic">
+            {{ CULTURE_ROLL_REASON }} · {{ form.entries.length }} {{ form.entries.length === 1 ? "part" : "parts" }}
+          </p>
+          <p v-else class="text-caption-sm text-muted-foreground italic">
             <template v-if="form.dice === null">Total weight {{ totalWeight(rollableEntries) }} · {{ rollableEntries.length }} {{ rollableEntries.length === 1 ? "entry" : "entries" }} · no die</template>
             <template v-else>{{ rollableEntries.length }} entries · die range 1–{{ dieMax }}</template>
           </p>
@@ -290,6 +318,12 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import RollTableEntryList from "@/components/dungeon-features/RollTableEntryList.vue";
 import RollTableEntryRow from "@/components/dungeon-features/RollTableEntryRow.vue";
+import CultureEditor from "@/components/dungeon-features/CultureEditor.vue";
+import {
+  DEFAULT_CULTURE_PATTERNS,
+  cultureProblem,
+  tidyParts,
+} from "@/lib/dungeon-features/cultureEditor";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
 import { entryRefKey } from "@/lib/tableQuestions/options";
 import TagInput from "@/components/common/controls/TagInput.vue";
@@ -350,6 +384,7 @@ const form = ref<RollTableForm>({
   entries: [],
   tags: [],
   ai_provenance: null,
+  name_patterns: null,
 });
 
 // Hydrate from server when the row loads (existing table view), and on Cancel
@@ -364,6 +399,7 @@ function hydrate() {
     entries:     t.entries.map((e) => ({ ...e })),
     tags:        [...t.tags],
     ai_provenance: t.ai_provenance ?? null,
+    name_patterns: t.name_patterns ? [...t.name_patterns] : null,
   };
 }
 watch(table, hydrate, { immediate: true });
@@ -371,6 +407,44 @@ function onCancel() {
   hydrate();
   editMode.value = false;
 }
+
+// ── Name culture (#1449) ──────────────────────────────────────────────────
+// A table with `name_patterns` is a culture: its entries are parts (text, slot, concept), edited as
+// two columns. It has no die, no ranges and no links, because none of them mean anything for a part.
+const isCulture = computed(() => form.value.name_patterns != null);
+const culturePatterns = computed({
+  get: () => form.value.name_patterns ?? [],
+  set: (v: string[]) => { form.value.name_patterns = v; },
+});
+const heading = computed(() => {
+  if (isNew.value) return isCulture.value ? "New Name Culture" : "New Roll Table";
+  const name = table.value?.name || form.value.name;
+  return name ? (isCulture.value ? `${name} · name parts` : name) : "Loading…";
+});
+const CULTURE_ROLL_REASON = "A culture's parts are not rolled one by one: names are built from it in the Familiar's Name card.";
+const CULTURE_ASK_REASON = "A culture is name parts, not a list the players can be asked to pick from.";
+
+const KINDS: { value: "table" | "culture"; label: string }[] = [
+  { value: "table", label: "Rolled table" },
+  { value: "culture", label: "Name culture" },
+];
+// What a new table was before it became a culture, so pressing back loses nothing typed.
+let stashed: { dice: RollTableDie | null; entries: RollTableEntry[] } | null = null;
+const kind = computed({
+  get: () => (isCulture.value ? "culture" : "table"),
+  set: (k: "table" | "culture") => {
+    if (k === "culture" && !isCulture.value) {
+      stashed = { dice: form.value.dice, entries: form.value.entries };
+      form.value.name_patterns = [...DEFAULT_CULTURE_PATTERNS];
+      form.value.dice = null;
+      form.value.entries = [];
+    } else if (k === "table" && isCulture.value) {
+      form.value.name_patterns = null;
+      form.value.dice = stashed?.dice ?? "1d8";
+      form.value.entries = stashed?.entries ?? [];
+    }
+  },
+});
 
 // ── Encounter picker options ───────────────────────────────────────────────
 const { data: encounters } = useEncounters();
@@ -436,11 +510,14 @@ const tableContext = computed<TableRefContext>(() => {
 });
 
 const rangeError = computed(() => {
+  // A culture has no die and no ranges; its parts have their own rule (`saveBlock`).
+  if (isCulture.value) return null;
   // Messages quote the label, so tokens are read out as names.
   const entries = form.value.entries.map((e) => ({ ...e, label: plainLabel(e.label, nameOf) }));
   return form.value.dice === null ? validateWeights(entries) : validateEntryRanges(entries, form.value.dice);
 });
 const saveBlock = computed(() => {
+  if (isCulture.value) return cultureProblem(culturePatterns.value, form.value.entries);
   if (rangeError.value) return rangeError.value;
   return form.value.entries.some((e) => tableRefsOf(e.label).includes(id.value)) ? TABLE_SELF_REFUSAL : null;
 });
@@ -538,6 +615,7 @@ async function onSave() {
   if (!form.value.name.trim() || saveBlock.value) return;
   saving.value = true;
   try {
+    if (isCulture.value) form.value.entries = tidyParts(form.value.entries);
     if (isNew.value) {
       await createTable({ ...form.value, notes: null });
     } else {
@@ -548,6 +626,7 @@ async function onSave() {
         form.value.name !== t.name ||
         !deepEqual(form.value.description, t.description) ||
         form.value.dice !== t.dice ||
+        !deepEqual(form.value.name_patterns, t.name_patterns ?? null) ||
         !deepEqual(form.value.entries, t.entries)
       );
       if (contentChanged) form.value.ai_provenance = markEdited(form.value.ai_provenance);

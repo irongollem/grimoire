@@ -192,3 +192,97 @@ describe("RollTableDetailView: die ranges or weights (#1449)", () => {
     expect(button(fresh, "Roll in the Familiar")).toBeUndefined();
   });
 });
+
+function culture(over: Partial<RollTable> = {}): RollTable {
+  return table({
+    name: "Coastal", dice: null, name_patterns: ["family", "given_short"],
+    entries: [
+      entry(1, { label: "Gull", slot: "start", concept: "bird", weight: 1 }),
+      entry(2, { label: "-wick", slot: "end", concept: "village", weight: 1 }),
+    ],
+    ...over,
+  });
+}
+const parts = (w: View) => w.findAll("[data-testid='culture-part']");
+const saveProblem = (w: View) => w.text();
+
+describe("RollTableDetailView: a name culture (#1449)", () => {
+  it("lists its starts and ends with their concepts, and hides the die, ranges and links", async () => {
+    mocks.table = culture();
+    const w = await mountView();
+    expect(w.text()).toContain("Coastal · name parts");
+    await press(w, "Edit");
+    const [start, end] = parts(w);
+    expect((start.findAll("input")[0].element as HTMLInputElement).value).toBe("Gull");
+    expect((start.findAll("input")[1].element as HTMLInputElement).value).toBe("bird");
+    expect((end.findAll("input")[0].element as HTMLInputElement).value).toBe("-wick");
+    expect(w.text()).not.toContain("Rolled as");
+    expect(w.find("select").exists()).toBe(false);
+  });
+
+  it("adds a start with its concept and saves it trimmed, and deletes a part", async () => {
+    mocks.table = culture();
+    const w = await mountView();
+    await press(w, "Edit");
+    await press(w, "Add a start");
+    const added = parts(w)[1].findAll("input");
+    await added[0].setValue(" Salt ");
+    await added[1].setValue("sea");
+    await w.findAll("button").find((b) => b.attributes("aria-label") === "Remove part")!.trigger("click");
+    await flushPromises();
+    await press(w, "Save");
+    expect(saved().entries.map((e) => [e.label, e.slot, e.concept])).toEqual([["-wick", "end", "village"], ["Salt", "start", "sea"]]);
+    expect(saved().entries.every((e) => e.weight === 1)).toBe(true);
+  });
+
+  // Bug caught: Save letting a part through with no concept.
+  it("blocks Save while a part has no concept, and says which part", async () => {
+    mocks.table = culture();
+    const w = await mountView();
+    await press(w, "Edit");
+    await press(w, "Add a start");
+    await parts(w)[1].findAll("input")[0].setValue("Salt");
+    expect(saveProblem(w)).toContain('"Salt" needs a concept');
+    expect(isOff(w, "Save")).toBe(true);
+    await press(w, "Save");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the last pattern turning off, leaving a culture with none.
+  it("keeps the last pattern on and says so", async () => {
+    mocks.table = culture({ name_patterns: ["family"] });
+    const w = await mountView();
+    await press(w, "Edit");
+    await press(w, "Start + End · family");
+    expect(w.text()).toContain("A culture needs at least one pattern.");
+    await press(w, "Save");
+    expect((mocks.update.mock.calls[0][0] as { update: { name_patterns: string[] } }).update.name_patterns).toEqual(["family"]);
+  });
+
+  // Bug caught: a culture offered to the players as a question, or rolled as a single syllable.
+  it("disables sending it to the table and rolling it, rather than hiding them", async () => {
+    mocks.table = culture();
+    const w = await mountView();
+    expect(isOff(w, "Send to the table")).toBe(true);
+    expect(isOff(w, "Roll")).toBe(true);
+    expect(isOff(w, "Roll in the Familiar")).toBe(true);
+  });
+
+  // Bug caught: the Kind choice leaving a new culture with a die, or no patterns.
+  it("creates a new culture with no die and the default patterns", async () => {
+    mocks.table = null;
+    const w = await mountView({ inlineNew: true });
+    await press(w, "Name culture");
+    expect(w.text()).not.toContain("Rolled as");
+    await w.get("input").setValue("Sandreach");
+    await press(w, "Create");
+    const row = mocks.create.mock.calls[0][0] as { dice: unknown; name_patterns: string[] };
+    expect([row.dice, row.name_patterns]).toEqual([null, ["family", "given_short"]]);
+  });
+
+  it("offers no Kind choice on a saved table", async () => {
+    const w = await mountView();
+    await press(w, "Edit");
+    expect(button(w, "Name culture")).toBeUndefined();
+  });
+});

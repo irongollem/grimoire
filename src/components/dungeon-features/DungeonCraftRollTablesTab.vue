@@ -67,7 +67,7 @@
             <h3 class="min-w-20 flex-1 text-heading-sm font-bold text-foreground leading-tight">{{ t.name }}</h3>
             <div class="flex shrink-0 items-center gap-1">
               <SourceBadge :source="isLibraryTable(t) ? t.source : undefined" class="max-w-22 truncate" />
-              <span class="text-label px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{{ dieLabel(t) }}</span>
+              <span class="text-label px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{{ badgeLabel(t) }}</span>
             </div>
           </div>
           <p v-if="t.description" class="text-caption text-muted-foreground italic line-clamp-2">{{ t.description }}</p>
@@ -112,7 +112,7 @@
           <span class="min-w-0 flex-1">
             <span class="block truncate text-heading-xs font-bold text-foreground">{{ t.name }}</span>
             <span class="block text-label text-muted-foreground">
-              <template v-if="tableBook(t)">{{ tableBook(t) }} · </template>{{ dieLabel(t) }} · {{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}
+              <template v-if="tableBook(t)">{{ tableBook(t) }} · </template>{{ badgeLabel(t) }} · {{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}
             </span>
           </span>
         </AppButton>
@@ -188,6 +188,8 @@ const rollTablesSearch    = ref("");
 const rollTablesDieFilter = ref("");
 
 const dieLabel = (t: RollTableEntryRow) => t.dice ?? "weighted";
+/** What a card's badge says: a name culture is "Names" (#1449), whatever die filter it falls under. */
+const badgeLabel = (t: RollTableEntryRow) => (t.name_patterns ? "Names" : dieLabel(t));
 
 const rollTableKey = (table: RollTableEntryRow) => table.id;
 

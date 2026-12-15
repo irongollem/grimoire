@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="flex items-center justify-between gap-2 mb-4">
-      <h2 class="text-heading font-bold text-foreground">{{ table?.name ?? "Roll Table" }}</h2>
+      <h2 class="text-heading font-bold text-foreground">{{ table ? (table.name_patterns ? `${table.name} · name parts` : table.name) : "Roll Table" }}</h2>
       <div class="flex shrink-0 items-center gap-2">
         <!-- A library table rolls where it is (#1449); copying is for editing. -->
         <AppButton v-if="table && canRoll" variant="outline" size="sm" label="Roll in the Familiar" @click="ask.openTable(table.id)" />
@@ -11,7 +11,7 @@
 
     <div v-if="isLoading" class="flex justify-center py-16"><LoadingSpinner /></div>
     <p v-else-if="!table" class="text-body text-muted-foreground italic">This roll table could not be found.</p>
-    <div v-else class="flex flex-col gap-4 max-w-2xl">
+    <div v-else class="flex flex-col gap-4" :class="table.name_patterns ? 'max-w-5xl' : 'max-w-2xl'">
       <!-- Read-only library banner (same shape as MonsterDetail's) -->
       <LibraryReadOnlyBanner
         :source="table.source"
@@ -26,7 +26,16 @@
 
       <p v-if="table.description" class="text-body text-muted-foreground italic">{{ table.description }}</p>
 
-      <div class="space-y-2">
+      <!-- A name culture reads as patterns and parts, not as a list of entries (#1449, frame 12). -->
+      <CultureEditor
+        v-if="table.name_patterns"
+        :patterns="table.name_patterns"
+        :entries="culturePartEntries"
+        :culture-id="table.id"
+        :culture-name="table.name"
+        readonly
+      />
+      <div v-else class="space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-heading-sm font-bold text-foreground">Entries ({{ table.entries.length }})</h3>
           <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
@@ -55,6 +64,7 @@
  * use: "Use in campaign" inserts an own table in the active campaign and hands
  * it to the tab, which selects it, as creating one does.
  */
+import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { useLibraryRollTable, useCopyLibraryRollTableToCampaign } from "@/composables/dungeon-features/useRollTables";
 import { useCampaignStore } from "@/stores/campaign";
@@ -63,8 +73,10 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import LibraryReadOnlyBanner from "@/components/common/entity/LibraryReadOnlyBanner.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
+import CultureEditor from "@/components/dungeon-features/CultureEditor.vue";
 import RollTableEntryList from "@/components/dungeon-features/RollTableEntryList.vue";
 import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import type { RollTableEntry } from "@/types/rollTable.types";
 import { referencesTables } from "@/lib/rollTables/refs";
 import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useAskUiStore } from "@/stores/ui/ask";
@@ -80,6 +92,10 @@ const { data: table, isLoading } = useLibraryRollTable(() => tableId);
 const { mutateAsync: useIt, isPending: using } = useCopyLibraryRollTableToCampaign();
 
 const ask = useAskUiStore();
+/** A library entry has no id; the parts list keys its rows on one. */
+const culturePartEntries = computed(() =>
+  (table.value?.entries ?? []).map((e, i): RollTableEntry => ({ ...e, id: `part-${i}`, encounter_id: null })),
+);
 const resolver = useTableResolver(() => referencesTables(table.value?.entries ?? []));
 const nameOf = (id: string) => resolver.nameOf(id) ?? (resolver.isLoading.value ? "…" : null);
 

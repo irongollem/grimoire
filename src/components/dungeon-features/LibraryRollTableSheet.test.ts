@@ -7,15 +7,26 @@ const openTable = vi.fn();
 const copy = vi.fn();
 
 const familiar = vi.hoisted(() => ({ open: true }));
+const culture = vi.hoisted(() => ({ on: false }));
 vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(familiar.open) }));
 vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable }) }));
 vi.mock("@/composables/dungeon-features/useRollTables", () => ({
   useLibraryRollTable: () => ({
-    data: ref({
-      id: "grimoire_rumours", name: "Rumours", description: null, dice: null, source: "grimoire-tables",
-      entries: [{ min: 1, max: 1, weight: 2, label: "A {{table:grimoire_names}} is missing", notes: null }],
-      tags: [], notes: null, created_at: "", updated_at: "",
-    }),
+    data: ref(culture.on
+      ? {
+          id: "grimoire_names_coastal", name: "Coastal", description: null, dice: null, source: "grimoire-names",
+          name_patterns: ["family", "given_short"],
+          entries: [
+            { min: 1, max: 1, weight: 1, label: "Gull", notes: null, slot: "start", concept: "bird" },
+            { min: 1, max: 1, weight: 1, label: "-wick", notes: null, slot: "end", concept: "village" },
+          ],
+          tags: [], notes: null, created_at: "", updated_at: "",
+        }
+      : {
+          id: "grimoire_rumours", name: "Rumours", description: null, dice: null, source: "grimoire-tables",
+          entries: [{ min: 1, max: 1, weight: 2, label: "A {{table:grimoire_names}} is missing", notes: null }],
+          tags: [], notes: null, created_at: "", updated_at: "",
+        }),
     isLoading: ref(false),
   }),
   useCopyLibraryRollTableToCampaign: () => ({ mutateAsync: copy, isPending: ref(false) }),
@@ -52,5 +63,27 @@ describe("LibraryRollTableSheet (#1449)", () => {
     });
     familiar.open = true;
     expect(w.text()).not.toContain("Roll in the Familiar");
+  });
+
+  // Bug caught: a library culture opened as a bare entry list (no Starts/Ends, no concepts), or with inputs a DM could type in
+  // and think they were editing the book (frame 12: the copy is the editable one).
+  it("shows a library culture as read-only starts and ends with their concepts", async () => {
+    const { createPinia } = await import("pinia");
+    culture.on = true;
+    const w = mount(LibraryRollTableSheet, {
+      props: { tableId: "grimoire_names_coastal" },
+      global: { plugins: [createPinia()], stubs: { LibraryReadOnlyBanner: true } },
+    });
+    culture.on = false;
+    expect(w.text()).toContain("Coastal · name parts");
+    const [start, end] = w.findAll("[data-testid='culture-part']");
+    expect(start.text()).toContain("Gull");
+    expect(start.text()).toContain("bird");
+    expect(end.text()).toContain("-wick");
+    expect(end.text()).toContain("village");
+    expect(w.find("input").exists()).toBe(false);
+    expect(w.text()).not.toContain("Add a start");
+    // Frame 12's Defaults card: this library culture is the default for a coast human.
+    expect(w.text()).toContain("Coast · every era");
   });
 });
