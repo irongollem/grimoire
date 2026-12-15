@@ -57,7 +57,7 @@
             type="button"
             class="relative flex flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-center transition-colors"
             :class="[
-              isActive(item.to)
+              navItemClaims(item, route.path)
                 ? 'border-primary/50 bg-primary/10 text-primary'
                 : 'border-border bg-card text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
               item.requiresCampaign && !hasCampaign ? 'pointer-events-none opacity-40' : '',
@@ -240,7 +240,7 @@ import ModeToggle from "./ModeToggle.vue";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import { IconAdd, IconBilling, IconBug, IconDownload, IconLogOut, IconMusic, IconNote, IconRefresh, IconShieldCheck, IconUserCircle } from "@/lib/icons";
-import { type NavItem } from "@/lib/nav";
+import { navItemClaims, type NavItem } from "@/lib/nav";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { updateAvailable, reloadApp } from "@/composables/useAppUpdate";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -310,10 +310,6 @@ const groups = computed(() =>
     .filter((group) => group.items.length > 0),
 );
 
-function isActive(to: string): boolean {
-  return route.path === to || route.path.startsWith(to + "/");
-}
-
 function navigate(item: NavItem) {
   emit("update:open", false);
   router.push(item.to);
@@ -332,8 +328,11 @@ async function signOut() {
 
 const hasDeck = computed(() => (deckPads.data.value ?? []).length > 0);
 
+// The deck only grows from here: a "full" deck stays full, and on /soundboard the deck is the page, so the row
+// just closes the sheet.
 function openDeck() {
   emit("update:open", false);
+  if (route.path === "/soundboard" || soundboardUi.deckSize === "full" || soundboardUi.deckSize === "deck") return;
   soundboardUi.deckSize = "deck";
 }
 

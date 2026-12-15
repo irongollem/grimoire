@@ -84,3 +84,25 @@ describe("End session with recap", () => {
     expect(wrapper.getComponent({ name: "AppModal" }).props("panelClass")).toContain("100%");
   });
 });
+
+describe("a session left running", () => {
+  // Bug: the notice left the phone's top bar for the sheet; if the sheet did not draw it or End it did not emit, a stale session could not be ended from a phone.
+  it("shows the notice and End it asks the chip to open the end question", async () => {
+    const wrapper = mount(SessionSheet, {
+      props: { open: true, title: "Session 7 live", elapsed: "30:00", staleSince: "2026-12-13T23:10:00Z" },
+      global: { stubs: { AppModal: { props: ["panelClass"], template: "<div><slot /></div>" }, ModalHeader: true, SessionSheetMusic: true, WhoIsHereList: true } },
+    });
+    expect(wrapper.get('[data-test="stale-session-notice"]').text()).toContain("Running since");
+    await wrapper.findAll("button").find((b) => b.text() === "End it")?.trigger("click");
+    expect(wrapper.emitted("end")).toHaveLength(1);
+    expect(h.endSession).not.toHaveBeenCalled();
+  });
+
+  it("draws no notice without staleSince", () => {
+    const wrapper = mount(SessionSheet, {
+      props: { open: true, title: "Session 7 live", elapsed: "0:08" },
+      global: { stubs: { AppModal: { props: ["panelClass"], template: "<div><slot /></div>" }, ModalHeader: true, SessionSheetMusic: true, WhoIsHereList: true } },
+    });
+    expect(wrapper.find('[data-test="stale-session-notice"]').exists()).toBe(false);
+  });
+});

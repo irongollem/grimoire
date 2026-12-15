@@ -73,7 +73,7 @@ The prefill is recomputed on each open, so a number set last week never outlives
 
 **End** — explicit only, via `end_campaign_session`. It closes the session row and nothing else (`20261030230228`): a running encounter stays `is_running` across sessions until the DM presses End combat, so the runner rehydrates it mid-fight next session, and quest threads keep their cursor. Players see a fight only while a session is open (read at query time, `private.campaign_in_session`, `20261214094438`), so ending the session hides it from them and continuing shows it again. `end_campaign_quest_session` was dropped along with the paused thread status.
 
-**Stale** — a session open past eight hours (#1437 release 1: a forgotten session buries the next week's) gets one inline `StaleSessionNotice` ("Running since Sun 11:03" and **End it**) under the live chip and on the dashboard's Sessions widget. **End it** opens the same three-choice `SessionEndDialog` as the chip's ✕. There is no modal on load: the old once-per-load `StaleSessionPrompt` was removed, the notice is its only successor.
+**Stale** — a session open past eight hours (#1437 release 1: a forgotten session buries the next week's) gets one `StaleSessionNotice` ("Running since Sun 11:03" and **End it**): inline under the live chip on desktop and in the More sheet, and on the dashboard's Sessions widget. On a phone it is not under the chip: the chip shows a caution glyph and a caution-tone clock, and the notice is in `SessionSheet`, which the chip opens (End it is there). **End it** opens the same three-choice `SessionEndDialog` as the chip's ✕. There is no modal on load: the old once-per-load `StaleSessionPrompt` was removed, the notice is its only successor.
 
 ## The live session sheet (#1437 t9)
 

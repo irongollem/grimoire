@@ -28,10 +28,13 @@
         class="min-w-0 flex-1 gap-2"
         data-test="session-chip"
         aria-haspopup="dialog"
-        :aria-label="`${liveLabel}, ${elapsed}: open the session`"
+        :aria-label="chipLabel"
         @click="openSheet"
       >
+        <!-- A session left running swaps the dot for a caution glyph: on a phone the notice itself lives in the sheet, and this is the cue to open it. -->
+        <IconWarning v-if="stale" class="h-3 w-3 shrink-0 text-tone-caution" data-test="stale-cue" aria-hidden="true" />
         <span
+          v-else
           class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
           :class="{ 'animate-pulse': !reduced }"
           aria-hidden="true"
@@ -48,7 +51,7 @@
         <!-- Elapsed time is what makes a session nobody ended obvious. A
              three-day-old clock reads as wrong on sight, where a lit segment
              never did. -->
-        <span class="shrink-0 font-mono text-2xs tabular-nums text-primary/90">{{ elapsed }}</span>
+        <span class="shrink-0 font-mono text-2xs tabular-nums" :class="stale ? 'text-tone-caution' : 'text-primary/90'">{{ elapsed }}</span>
       </AppButton>
       <AppButton
         variant="ghost"
@@ -63,9 +66,15 @@
         <IconClose class="h-3 w-3" />
       </AppButton>
     </div>
-    <!-- One quiet line, never a modal: a session forgotten overnight buries the next one. -->
-    <!-- On a phone the notice wraps inside the chip's own width: left to size itself it widened the top bar's chip and squeezed the page title ("At T…"). -->
-    <StaleSessionNotice v-if="isRunning && stale && startedAt" class="mt-1 px-1 max-md:w-0 max-md:min-w-full" :started-at="startedAt" @end="endOpen = true" />
+    <!-- One quiet line, never a modal: a session forgotten overnight buries the next one. A phone's top bar has no room
+         for it (it made the bar four lines tall), so at size sm it lives in the session sheet, one tap behind the chip. -->
+    <StaleSessionNotice
+      v-if="isRunning && stale && startedAt"
+      class="mt-1 px-1"
+      :class="{ 'max-md:hidden': size === 'sm' }"
+      :started-at="startedAt"
+      @end="endOpen = true"
+    />
   </div>
 
   <SessionSheet
@@ -73,6 +82,8 @@
     v-model:open="sheetOpen"
     :title="liveLabel"
     :elapsed="elapsed"
+    :stale-since="stale ? startedAt : null"
+    @end="endOpen = true"
   />
 
   <SessionEndDialog
@@ -97,10 +108,10 @@ import { useCampaignStore } from "@/stores/campaign";
 import { formatSessionElapsed, type StartSessionOptions } from "@/composables/campaign/useCampaignSession";
 import { useSessionActions } from "@/composables/sessions/useSessionActions";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
-import { isStaleSession } from "@/lib/sessions/staleSession";
+import { isStaleSession, runningSinceLabel } from "@/lib/sessions/staleSession";
 import { useEndRunningSession } from "@/composables/sessions/useEndRunningSession";
 import { prefersReducedMotion } from "@/lib/motion";
-import { IconClose } from "@/lib/icons";
+import { IconClose, IconWarning } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import StaleSessionNotice from "@/components/sessions/live/StaleSessionNotice.vue";
 import SessionEndDialog from "@/components/sessions/live/SessionEndDialog.vue";
@@ -157,4 +168,8 @@ async function confirmStart(options: StartSessionOptions) {
 // choice in the dialog is what ends it.
 const { endOpen, endPlain, endWithRecap } = useEndRunningSession();
 const stale = computed(() => isStaleSession(startedAt.value, now.value));
+const chipLabel = computed(() => {
+  const since = stale.value && startedAt.value ? `${runningSinceLabel(startedAt.value)}, ` : "";
+  return `${liveLabel.value}, ${elapsed.value}, ${since}open the session`;
+});
 </script>

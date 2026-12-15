@@ -4,11 +4,11 @@ import { shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 
-const env = vi.hoisted(() => ({ barNav: false, toggle: vi.fn() }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ meta: {}, query: {}, matched: [] }), useRouter: () => ({ push: vi.fn() }) }));
+const env = vi.hoisted(() => ({ barNav: false, toggle: vi.fn(), fullscreenMobile: false, mobile: false }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ meta: { fullscreenMobile: env.fullscreenMobile }, query: {}, matched: [] }), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useIsMobile: () => ref(false),
+  useIsMobile: () => ref(env.mobile),
   useIsBarNav: () => ref(env.barNav),
 }));
 vi.mock("@/composables/layout/useSidebarFold", () => ({ useDmSidebarFold: () => ({ folded: ref(true), toggle: env.toggle }) }));
@@ -27,11 +27,14 @@ import DefaultLayout from "./DefaultLayout.vue";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopBar from "@/components/layout/AppTopBar.vue";
 import DmBottomNav from "@/components/layout/DmBottomNav.vue";
+import CampaignChat from "@/components/chat/CampaignChat.vue";
 import { isMacPlatform } from "@/lib/hotkeys";
 import { useAppUiStore } from "@/stores/ui/app";
 
 afterEach(() => {
   env.barNav = false;
+  env.fullscreenMobile = false;
+  env.mobile = false;
   env.toggle.mockReset();
   document.body.innerHTML = "";
 });
@@ -76,6 +79,24 @@ describe("DefaultLayout and the sidebar (#1437)", () => {
     const w = shell(focus, keep);
     pressFold();
     expect(env.toggle).toHaveBeenCalledTimes(folds);
+    w.unmount();
+  });
+});
+
+describe("DefaultLayout and the edge chat tab (#1437 p2)", () => {
+  // Bug caught: two Chat entries on a phone (top bar button plus the edge tab), or the tab vanishing where it is
+  // the only way to chat: desktop, a full-screen phone page (no top bar) and a chromeless editor.
+  it.each([
+    { where: "a phone with the top bar", barNav: true, mobile: true, fullscreen: false, focus: false, hidden: true },
+    { where: "a desktop", barNav: false, mobile: false, fullscreen: false, focus: false, hidden: false },
+    { where: "a full-screen phone page", barNav: true, mobile: true, fullscreen: true, focus: false, hidden: false },
+    { where: "a chromeless editor on a bar device", barNav: true, mobile: false, fullscreen: false, focus: true, hidden: false },
+  ])("on $where the edge tab is hidden: $hidden", ({ barNav, mobile, fullscreen, focus, hidden }) => {
+    env.barNav = barNav;
+    env.mobile = mobile;
+    env.fullscreenMobile = fullscreen;
+    const w = shell(focus, "none");
+    expect(w.findComponent(CampaignChat).props("hideTab")).toBe(hidden);
     w.unmount();
   });
 });

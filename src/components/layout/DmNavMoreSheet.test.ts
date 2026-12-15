@@ -10,10 +10,11 @@ const campaign = await vi.hoisted(async () =>
     switchToCampaign: () => undefined,
   }),
 );
+const route = await vi.hoisted(async () => (await import("vue")).reactive({ path: "/" }));
 vi.mock("vue-router", async () => {
   const { h } = await import("vue");
   return {
-    useRoute: () => ({ path: "/" }),
+    useRoute: () => route,
     useRouter: () => ({ push: vi.fn() }),
     // Renders its target as an href so a test can read where a link goes.
     RouterLink: { props: ["to"], setup: (props: { to: unknown }) => () => h("a", { href: JSON.stringify(props.to) }) },
@@ -74,6 +75,7 @@ describe("DmNavMoreSheet", () => {
     quickCreate.remember("npc");
     deckPads.data = [];
     soundboardUi.deckSize = "row";
+    route.path = "/";
   });
 
   // Bug caught: with the phone's empty strip gone, a row that invites to an empty deck (or none at all once a deck plays).
@@ -91,6 +93,26 @@ describe("DmNavMoreSheet", () => {
     const wrapper = await open();
     await body().get('[data-test="sound-deck"]').trigger("click");
     expect(soundboardUi.deckSize).toBe("deck");
+    expect(wrapper.emitted("update:open")).toEqual([[false]]);
+  });
+
+  // Bug caught: the row shrinking a deck the DM had open to full size.
+  it("leaves a full deck full", async () => {
+    deckPads.data = [{ id: "p" }];
+    soundboardUi.deckSize = "full";
+    const wrapper = await open();
+    await body().get('[data-test="sound-deck"]').trigger("click");
+    expect(soundboardUi.deckSize).toBe("full");
+    expect(wrapper.emitted("update:open")).toEqual([[false]]);
+  });
+
+  // Bug caught: the row resizing the deck under the Soundboard page, where the deck is the page.
+  it("only closes More on the Soundboard page", async () => {
+    deckPads.data = [{ id: "p" }];
+    route.path = "/soundboard";
+    const wrapper = await open();
+    await body().get('[data-test="sound-deck"]').trigger("click");
+    expect(soundboardUi.deckSize).toBe("row");
     expect(wrapper.emitted("update:open")).toEqual([[false]]);
   });
 

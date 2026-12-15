@@ -24,7 +24,7 @@ Press **D** to step through the sizes. Each device remembers its own choice.
 
 **Peek.** From Tucked or Row, reach for the deck (rest the pointer on its top edge, swipe up on a phone, or press a number key) and it opens to Deck size over the page, then settles back by itself. It also peeks when audio starts on its own, such as an encounter's battle music or a room's ambience, so you always see what is playing and can stop it. You can switch peek off in the deck's settings.
 
-Until you have built a deck, the desktop dock is one quiet line, **Build your deck**, that takes you to the Soundboard page. On a phone that strip no longer shows on the dashboard: if you have sounds but no pads, the Soundboard page itself invites you to build the deck. Once a deck exists, the phone's deck handle works as before, and the **More** sheet has a **Sound deck** row that opens it. On the Soundboard page itself the deck is the page, so the dock steps aside.
+Until you have built a deck, the desktop dock is one quiet line, **Build your deck**, that takes you to the Soundboard page. On a phone that strip no longer shows on the dashboard: if you have sounds but no pads, the Soundboard page itself invites you to build the deck. Once a deck exists, the phone's deck handle works as before, and the **More** sheet has a **Sound deck** row that raises a smaller deck to a bigger size, leaves a full deck alone, and closes the sheet only on the Soundboard page. On the Soundboard page itself the deck is the page, so the dock steps aside.
 
 ## Pads, lanes and pages
 

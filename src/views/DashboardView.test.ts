@@ -1,8 +1,9 @@
 import { nextTick, reactive, type Ref } from "vue";
 import { shallowMount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import DashboardView from "./DashboardView.vue";
+import { topBarTitle } from "@/composables/layout/useTopBarTitle";
 import PartyBar from "@/components/party/PartyBar.vue";
 import StartSessionOffer from "@/components/sessions/StartSessionOffer.vue";
 import PrepGapsWidget from "@/components/dashboard/widgets/PrepGapsWidget.vue";
@@ -85,7 +86,19 @@ async function pressCustomize(wrapper: ReturnType<typeof mountView>) {
   await vi.dynamicImportSettled();
 }
 
-const mountView = () =>
+// Every mount registers a top-bar title for as long as it lives, so a test that never unmounts would
+// leave its title under the next one's.
+const mounted: Array<{ unmount: () => void }> = [];
+afterEach(() => {
+  for (const w of mounted.splice(0)) w.unmount();
+});
+
+const mountView = () => {
+  const w = mountViewRaw();
+  mounted.push(w);
+  return w;
+};
+const mountViewRaw = () =>
   shallowMount(DashboardView, {
     global: {
       stubs: {
@@ -145,6 +158,27 @@ describe("DashboardView", () => {
     expect(mountView().findComponent(StartSessionOffer).exists()).toBe(false);
     mocks.route.query = { view: "session" };
     expect(mountView().findComponent(StartSessionOffer).exists()).toBe(true);
+  });
+
+  // Bug caught: a phone's top bar reading the route's "Campaign Dashboard" (PageHeader's h1 is hidden below md),
+  // a title that ignores ?view= / the running session, or one left behind after the DM navigates away.
+  it("titles the phone top bar by its surface and gives it back on leaving", async () => {
+    mocks.route.query = {};
+    const wrapper = mountView();
+    expect(topBarTitle.value).toBe("Prep");
+
+    appUi.sessionRunning = true;
+    await nextTick();
+    expect(topBarTitle.value).toBe("At the table");
+
+    wrapper.unmount();
+    expect(topBarTitle.value).toBeNull();
+
+    // ?view= wins over the running session, as it does for the page.
+    mocks.route.query = { view: "prep" };
+    const pinned = mountView();
+    expect(topBarTitle.value).toBe("Prep");
+    pinned.unmount();
   });
 
   // A DM mid-session must be able to check the gaps without ending the table.

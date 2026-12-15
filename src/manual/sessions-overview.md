@@ -73,7 +73,7 @@ A toast says "Session ended." The session stays in your log. The toast has an **
 
 While a session runs, your reveals reach your players. A session you forgot to end is still broadcasting on Wednesday afternoon, so the reveal you make while prepping next week's dungeon lands in the party's chat.
 
-The live rail (under the session control) shows how long the session has been running, which is usually enough to notice. If one has been running for more than eight hours, a short line says so ("Running since Sun 11:03") under the session control and on the dashboard's Sessions widget, with an **End it** button. **End it** opens the same question as the ✕ on the session control: **End and write the recap**, **End without notes** or **Keep it running**. There is no pop-up on opening the app; the line stays until you end the session.
+The live rail (under the session control) shows how long the session has been running, which is usually enough to notice. If one has been running for more than eight hours, a short line says so ("Running since Sun 11:03") with an **End it** button: under the session control on a desktop and in the More sheet, and on the dashboard's Sessions widget. On a phone the line does not sit under the session chip (the top bar stays one line): the chip shows a caution glyph and a caution-coloured clock, and the line, with **End it**, is in the session sheet the chip opens. **End it** opens the same question as the ✕ on the session control: **End and write the recap**, **End without notes** or **Keep it running**. There is no pop-up on opening the app; the line stays until you end the session.
 
 ### Continuing a session
 
