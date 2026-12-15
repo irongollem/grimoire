@@ -288,6 +288,14 @@ describe("useAskRolls: Flesh this out with AI", () => {
     expect(h.draft.create).not.toHaveBeenCalled();
   });
 
+  // Bug caught: Flesh this out on a Tavern or Wilderness card landing on a quote of its own generator, which has nothing to run, so the AI route is a dead end.
+  it("switches the proposal to the generator that has the AI route when the draft names one", async () => {
+    const h = harness({ over: { fleshOut: () => ({ generator: "location", concept: "The Salt Lantern", inputs: { location_type: "tavern" } }) } });
+    await h.start();
+    h.rolls.fleshOut(h.id());
+    expect(h.owner().proposal).toMatchObject({ generator: "location", inputs: { location_type: "tavern" } });
+  });
+
   // Bug caught: Flesh this out replacing what the DM had written in the concept box with the rolled rows.
   it("appends the rolled rows to the DM's concept", async () => {
     const h = harness();
@@ -362,5 +370,73 @@ describe("useAskRolls: a roll that ends in a failed result", () => {
     await h.start();
     expect(h.thread.items.some((i) => i.kind === "rolled")).toBe(false);
     expect(h.land).toHaveBeenCalledWith(h.thread, { kind: "proposal", proposalItemId: 1 }, "NPC", result, expect.anything());
+  });
+});
+
+describe("useAskRolls: rows that follow another and rows that may be empty (#1449 round 4b)", () => {
+  const shop = (): Partial<RolledDraft> => ({
+    titleKey: null,
+    titleTemplate: "{family}'s {kind}",
+    parts: [part("family", "Harrow"), part("kind", "Chandler"), part("stock", "candles", { rollable: false, follows: "kind", optional: true }), part("keeper", "Mira, ferryman", { optional: true })],
+    reroll: (key, _seed, parts) => part(key, key === "stock" ? `wares of ${parts.find((p) => p.key === "kind")?.value}` : `${key}@new`, key === "stock" ? { rollable: false, follows: "kind", optional: true } : {}),
+  });
+
+  // Bug caught: rerolling a shop's kind leaving the old kind's stock on the card.
+  it("works a following row out again when the row it follows is rerolled", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    h.rolls.rerollRow(h.id(), "kind");
+    expect(values(h.card())).toMatchObject({ kind: "kind@new", stock: "wares of kind@new" });
+  });
+
+  // Bug caught: the stock following a kind the DM typed over only after the next roll.
+  it("works it out again when the row it follows is typed over", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    h.rolls.edit(h.id(), "kind", "Hatter");
+    expect(values(h.card()).stock).toBe("wares of Hatter");
+  });
+
+  // Bug caught: a following row the DM typed over (or pinned) being overwritten by the next change of its kind.
+  it("leaves a following row alone once the DM pinned it", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    h.rolls.edit(h.id(), "stock", "two barrels of pitch");
+    h.rolls.rerollRow(h.id(), "kind");
+    expect(values(h.card()).stock).toBe("two barrels of pitch");
+  });
+
+  // Bug caught: Roll again leaving the stock behind its kind (the stock row has no die, so Roll again never rerolls it itself).
+  it("Roll again moves the stock with the kind", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    h.rolls.rollAgain(h.id());
+    expect(values(h.card()).stock).toBe("wares of kind@new");
+  });
+
+  // Bug caught: a tavern with no keeper refused at Create ("Kept by is empty"), so the DM cannot make one without.
+  it("creates with an optional row empty while no title row names the thing", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    h.rolls.edit(h.id(), "keeper", "");
+    await h.rolls.create(h.id());
+    expect(h.draft.create).toHaveBeenCalledTimes(1);
+  });
+
+  // Bug caught: the optional exemption reaching a required row, so an emptied family name still saves a nameless shop.
+  it("still refuses an emptied required row", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    h.rolls.edit(h.id(), "family", " ");
+    await h.rolls.create(h.id());
+    expect(h.draft.create).not.toHaveBeenCalled();
+    expect(h.card().error).toBe("family is empty. Type something or roll it again.");
+  });
+
+  // Bug caught: the card's headline lost (the template not carried from the draft onto the card).
+  it("carries the draft's headline template onto the card", async () => {
+    const h = harness({ over: shop() });
+    await h.start();
+    expect(h.card().titleTemplate).toBe("{family}'s {kind}");
   });
 });

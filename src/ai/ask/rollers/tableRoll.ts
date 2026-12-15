@@ -31,7 +31,7 @@ export interface TableRollText {
 }
 
 /** A list of strings an entry carries in `stock`; anything else is no list. */
-function stockOf(entry: object | null): readonly string[] | undefined {
+export function stockOf(entry: object | null): readonly string[] | undefined {
   const stock: unknown = entry && "stock" in entry ? entry.stock : undefined;
   return Array.isArray(stock) && stock.every((item): item is string => typeof item === "string") ? stock : undefined;
 }

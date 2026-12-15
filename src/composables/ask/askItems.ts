@@ -166,6 +166,8 @@ export interface RolledItem {
   createLabel: string | null;
   /** The part whose value is the headline, or null. */
   titleKey: string | null;
+  /** The headline made of several rows, when `titleKey` is null (`RolledDraft.titleTemplate`). */
+  titleTemplate?: string;
   /** The draft's extra buttons, by label (Copy, Pin to a notice board). */
   actions: { label: string; doneLabel: string }[];
   /** The draft can hand its rows to the AI card: the card draws "Flesh this out with AI" when the campaign can ask in words. */
@@ -192,7 +194,7 @@ export interface RolledItem {
  * there may leave the others empty (a campaign with no species rolls an NPC without one, as Quick create did).
  */
 export function emptyRequiredPart(item: Pick<RolledItem, "parts" | "titleKey">): RolledItem["parts"][number] | undefined {
-  return item.parts.find((p) => p.value.trim() === "" && (item.titleKey === null || p.key === item.titleKey));
+  return item.parts.find((p) => p.value.trim() === "" && p.optional !== true && (item.titleKey === null || p.key === item.titleKey));
 }
 
 /** The sentence under a row nothing may be created from: the card says it, and `create` refuses on it. */

@@ -12,17 +12,18 @@ import { createRng } from "@/lib/rng";
 import type { RollNeedsBook, RolledPart } from "@/lib/ask/askRoll";
 import { npcSpecies } from "@/lib/canon/npcSpecies";
 import type { People } from "@/lib/canon/peoples";
-import type { Biome, Era } from "@/lib/names/biome";
+import { biomeOfPlace, type Biome, type Era } from "@/lib/names/biome";
 import { automaticCulture } from "@/lib/names/automatic";
 import { buildNames } from "@/lib/names/meaningful";
-import type { CulturePin } from "@/lib/names/resolve";
+import { pinsFromPlaceChain, type CulturePin } from "@/lib/names/resolve";
+import type { NameAsk } from "@/lib/names/patterns";
 import type { NameCulture } from "@/lib/names/types";
 import { BOOK_TABLE, TABLES_BOOK } from "@/lib/rollTables/tablesBook";
 import { partSeed, rollTablePart, type FindTable } from "@/ai/ask/rollers/tableRoll";
 import type { NpcInsert } from "@/types/npc.types";
 
 /** The book that ships the name cultures (the Name card's own: `useNameCultures`' `NAMES_BOOK`). */
-const NAMES_BOOK: RollNeedsBook = { slug: "grimoire-names", title: "Grimoire Names" };
+export const NAMES_BOOK: RollNeedsBook = { slug: "grimoire-names", title: "Grimoire Names" };
 
 /** What the roll reads from the campaign. */
 export interface NpcRollEnv {
@@ -62,6 +63,28 @@ const TABLE_PARTS = [
   { key: "hook", label: "Backstory hook", tableId: BOOK_TABLE.backstoryHooks },
 ] as const;
 
+/**
+ * A name from the culture the species and the place lead to, as the Name card resolves it (Automatic culture, Meaningful
+ * engine), as a `name` row; null when no culture is known or the culture has too few parts to build one. `ask` is
+ * the Name card's kind: "full" for a person, "family" for what a shop is named for.
+ */
+export function rollNamePart(names: NpcRollEnv["names"], species: string, seedValue: number, ask: NameAsk): RolledPart | null {
+  const wanted = species.trim().toLowerCase();
+  const speciesCultureId = names.speciesCultures.find((s) => s.label.trim().toLowerCase() === wanted)?.cultureId ?? null;
+  const { culture } = automaticCulture({
+    pins: names.pins,
+    speciesCultureId,
+    biome: names.biome,
+    era: names.era,
+    cultureById: names.cultureById,
+    all: names.cultures,
+  });
+  if (culture === null) return null;
+  const built = buildNames(culture, { kind: ask, count: 1, seed: seedValue, avoid: names.avoid })[0];
+  if (built === undefined) return null;
+  return { key: "name", label: "Name", value: built.text, source: `Grimoire Names · ${culture.name}`, rollable: true };
+}
+
 const given = (key: string, label: string, value: string): RolledPart => ({ key, label, value, source: null, rollable: false });
 const valueOf = (parts: readonly RolledPart[], key: string) => parts.find((p) => p.key === key)?.value ?? "";
 
@@ -81,23 +104,7 @@ export function rollNpc(env: NpcRollEnv, said: NpcGiven, seed: number): NpcRolle
     return { key: "species", label: "Species", value: rolled, source: rolled === "" ? null : "This campaign's peoples", rollable: rolled !== "" };
   }
 
-  /** The name part, from the culture the species and place lead to. Null when the culture has too few parts to build one. */
-  function namePart(species: string, partSeedValue: number): RolledPart | null {
-    const wanted = species.trim().toLowerCase();
-    const speciesCultureId = env.names.speciesCultures.find((s) => s.label.trim().toLowerCase() === wanted)?.cultureId ?? null;
-    const { culture } = automaticCulture({
-      pins: env.names.pins,
-      speciesCultureId,
-      biome: env.names.biome,
-      era: env.names.era,
-      cultureById: env.names.cultureById,
-      all: env.names.cultures,
-    });
-    if (culture === null) return null;
-    const built = buildNames(culture, { kind: "full", count: 1, seed: partSeedValue, avoid: env.names.avoid })[0];
-    if (built === undefined) return null;
-    return { key: "name", label: "Name", value: built.text, source: `Grimoire Names · ${culture.name}`, rollable: true };
-  }
+  const namePart = (speciesName: string, partSeedValue: number) => rollNamePart(env.names, speciesName, partSeedValue, "full");
 
   const species = speciesPart(partSeed(seed, "species"));
   const nameRolled = name === "" ? namePart(species.value, partSeed(seed, "name")) : given("name", "Name", name);
@@ -162,4 +169,72 @@ export function npcFleshOut(parts: readonly RolledPart[]): { concept: string; in
   ].filter((line) => line !== "").join(" ");
   // `name`, `race` and `role` are the NPC contract's own keys (the test holds them to its schema).
   return { concept, inputs: Object.fromEntries(Object.entries({ name, race, role }).filter(([, value]) => value !== "")) };
+}
+
+/** A place as the names engine reads it: its pins and its terrain, climate and kind. */
+export interface NamePlace {
+  id: string;
+  name: string;
+  parent_id: string | null;
+  name_culture_id?: string | null;
+  terrain: string | null;
+  climate: string | null;
+  location_type: string | null;
+}
+
+/**
+ * What the roll's name engine reads from the campaign, for a person (or a shop) at `place`: the place's pins and biome, the
+ * species cultures the Name card offers, and the names the campaign already uses (skipped, as the Name card and its die do).
+ * The NPC's roll and the keeper of a rolled tavern or shop are written from the same one.
+ */
+export function npcRollNames(input: {
+  cultures: readonly NameCulture[];
+  speciesCultures: NpcRollEnv["names"]["speciesCultures"];
+  era: Era;
+  place: NamePlace | null;
+  places: readonly NamePlace[];
+  taken: readonly { name: string }[];
+}): NpcRollEnv["names"] {
+  const withCulture = (p: NamePlace) => ({ ...p, name_culture_id: p.name_culture_id ?? null });
+  const placesById = new Map(input.places.map((p) => [p.id, withCulture(p)]));
+  const { place } = input;
+  return {
+    cultures: input.cultures,
+    cultureById: (id) => input.cultures.find((c) => c.id === id) ?? null,
+    pins: place ? pinsFromPlaceChain(withCulture(place), placesById) : [],
+    biome: place ? biomeOfPlace({ terrain: place.terrain, climate: place.climate, locationType: place.location_type }) : null,
+    era: input.era,
+    speciesCultures: input.speciesCultures,
+    avoid: new Set(input.taken.map((r) => r.name.trim().toLowerCase())),
+  };
+}
+
+/** A rolled person's record: the parts' row on top of what a person made by hand starts with. No provenance: it is not a model's (ruling Q3). */
+export function rolledNpcInsert(row: ReturnType<typeof npcRowFromParts>, campaignId: string, over: Partial<NpcInsert> = {}): NpcInsert {
+  return {
+    ...row,
+    campaign_id: campaignId,
+    alignment: null,
+    age: null,
+    appearance: null,
+    notes: null,
+    status: "alive",
+    relationship: "unknown",
+    portrait_url: null,
+    cutout_url: null,
+    portrait_focal_point: null,
+    tags: [],
+    stat_block: null,
+    location_id: null,
+    scriptorium_doc_id: null,
+    disguise_name: null,
+    disguise_portrait_url: null,
+    disguise_portrait_focal_point: null,
+    is_revealed: false,
+    audience: "nobody",
+    audience_members: [],
+    player_visible_fields: [],
+    ai_provenance: null,
+    ...over,
+  };
 }

@@ -8,7 +8,8 @@
  *  - a die rerolls that part alone (a new seed for it); a pin keeps it; Roll again rerolls every unpinned part;
  *  - a part's value can be typed over, and a typed-over part is kept (it counts as pinned);
  *  - Create saves the parts as they stand (`create`), and the rolled record has `ai_provenance` null (ruling Q3);
- *  - the preview may offer `fleshOut` (NPC only): the rows become the AI card's inputs, drawn only at Everything.
+ *  - the preview may offer `fleshOut`: the rows become the AI card's inputs, drawn only at Everything. A card whose own
+ *    generator has no AI route (Tavern, Shop, Wilderness encounter) names the one that has (`generator`: location, encounter).
  *
  * Seeds are the conversation's: it hands `roll` one seed, and `reroll` a fresh one per part, so a part's value is a pure
  * function of (its table, its seed) and a re-render never rerolls it.
@@ -28,6 +29,15 @@ export interface RolledPart {
   source: string | null;
   /** Whether a die is drawn on the row: false for a part nothing can reroll (a species the DM picked on the card). */
   rollable: boolean;
+  /**
+   * A row derived from another one (a shop's stock follows its kind): the card calls `reroll` for it again, whatever seed,
+   * whenever the row it follows is rerolled or typed over, unless the DM pinned or typed over this one. It has no die.
+   */
+  follows?: string;
+  /** Create does not refuse on this row being empty (a tavern with no keeper). */
+  optional?: true;
+  /** The record the row stands for, when it stands for one (a hoard's item: its catalogue reference). Create reads it; absent on a row that is only text. */
+  ref?: string;
 }
 
 /** A button on a rolled preview beyond Create / Roll again / Discard: Copy, "Pin to a notice board". Press once or many times as `repeatable` says. */
@@ -47,6 +57,11 @@ export interface RolledDraft {
   noun: string;
   /** The headline: the part whose value names the thing ("name"), or null for a card whose rows are the whole of it. */
   titleKey: string | null;
+  /**
+   * A headline made of several rows ("The {name_first} {name_second}"), `{key}` standing for the row of that key, used when
+   * `titleKey` is null. Rows it names are not optional; the card and Create both read it through `titleFromTemplate`.
+   */
+  titleTemplate?: string;
   parts: readonly RolledPart[];
   /** A fresh value for one part from a seed, given the other parts as they stand (a name that follows the species). Pure. */
   reroll(key: string, seed: number, parts: readonly RolledPart[]): RolledPart;
@@ -58,7 +73,7 @@ export interface RolledDraft {
   /** Extra buttons (Copy, Pin to a notice board). */
   actions?: readonly RolledAction[];
   /** The hand-off to the AI route: the proposal's concept and inputs the rows become. Absent where the generator has no AI route. */
-  fleshOut?(parts: readonly RolledPart[]): { concept: string; inputs: Record<string, unknown> };
+  fleshOut?(parts: readonly RolledPart[]): { concept: string; inputs: Record<string, unknown>; generator?: string };
 }
 
 /** A book whose tables the roll needs and the campaign has not switched on. */
@@ -86,4 +101,12 @@ export interface RollOnlyGenerator {
   id: RollOnlyId;
   /** Rolls from `seed`. Spends nothing. */
   roll(seed: number): Promise<RollOutcome>;
+}
+
+/** The headline a `titleTemplate` makes from the rows as they stand; a row that is not there or is empty reads as nothing. */
+export function titleFromTemplate(template: string, parts: readonly Pick<RolledPart, "key" | "value">[]): string {
+  return template
+    .replace(/\{(\w+)\}/g, (_match, key: string) => parts.find((p) => p.key === key)?.value.trim() ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 }

@@ -59,14 +59,12 @@ import { useItemIndex } from "@/composables/items/useItemIndex";
 import { mentionToken, mentionTokenPattern } from "@/lib/mentionToken";
 import type { ItemIndexEntry } from "@/types/item.types";
 import type { RollOutcome, RolledPart } from "@/lib/ask/askRoll";
-import { npcFleshOut, npcRowFromParts, rollNpc } from "@/ai/ask/adapters/npcRoll";
+import { npcFleshOut, npcRollNames, npcRowFromParts, rolledNpcInsert, rollNpc } from "@/ai/ask/adapters/npcRoll";
 import { untilReady } from "@/ai/ask/rollers/untilReady";
 import { useFamiliarTables } from "@/composables/ask/useFamiliarTables";
 import { speciesOptionsFrom } from "@/composables/names/useNameContext";
 import { cultureFromTable } from "@/composables/names/useNameCultures";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
-import { biomeOfPlace } from "@/lib/names/biome";
-import { pinsFromPlaceChain } from "@/lib/names/resolve";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { DEFAULT_ASSOCIATE } from "@/lib/npcGenerator/associate";
@@ -396,19 +394,17 @@ export function useNpcAskAdapter(): AskAdapter {
     const chosen = decided(read, choices);
     const form = formFor(read, chosen, read.race ?? "");
     const place = chosen.location;
-    const placesById = new Map((locations.value ?? []).map((l) => [l.id, { ...l, name_culture_id: l.name_culture_id ?? null }]));
     const rolled = rollNpc({
       find: tables.resolve,
       peoples: peoples.value,
-      names: {
+      names: npcRollNames({
         cultures: cultures.value,
-        cultureById: (id) => cultures.value.find((c) => c.id === id) ?? null,
-        pins: place ? pinsFromPlaceChain({ ...place, name_culture_id: place.name_culture_id ?? null }, placesById) : [],
-        biome: place ? biomeOfPlace({ terrain: place.terrain, climate: place.climate, locationType: place.location_type }) : null,
-        era: askUi.nameEra,
         speciesCultures: speciesOptionsFrom(species.data.value).map((s) => ({ label: s.label, cultureId: s.cultureId })),
-        avoid: new Set([...(npcs.value ?? []), ...(locations.value ?? []), ...(factions.value ?? [])].map((r) => r.name.trim().toLowerCase())),
-      },
+        era: askUi.nameEra,
+        place: place ?? null,
+        places: locations.value ?? [],
+        taken: [...(npcs.value ?? []), ...(locations.value ?? []), ...(factions.value ?? [])],
+      }),
     }, { name: form.name, race: read.race ?? "", role: read.role ?? "" }, seed);
     if (!rolled.ok) return "needsBook" in rolled ? { ok: false, needsBook: rolled.needsBook } : { ok: false, result: failedRun("NPC", rolled.error) };
 
@@ -418,33 +414,15 @@ export function useNpcAskAdapter(): AskAdapter {
     async function create(parts: readonly RolledPart[]): Promise<AskRunResult> {
       const row = npcRowFromParts(parts);
       if (row.name === "") return failedRun("NPC", "Give them a name first.");
-      const payload: NpcInsert = {
-        ...row,
-        campaign_id: campaignId!,
+      const payload: NpcInsert = rolledNpcInsert(row, campaignId!, {
         alignment: form.alignment || null,
         age: read.age === null ? null : String(read.age),
-        appearance: null,
         // The concept box is drawn only at Everything; below it a stale concept is a hidden field and must not reach the record.
         notes: campaign.canGenerate ? read.concept || null : null,
-        status: "alive",
         relationship: form.relationship,
-        portrait_url: null,
-        cutout_url: null,
-        portrait_focal_point: null,
-        tags: [],
         stat_block: template?.stat_block ?? null,
         location_id: form.location_id,
-        scriptorium_doc_id: null,
-        disguise_name: null,
-        disguise_portrait_url: null,
-        disguise_portrait_focal_point: null,
-        is_revealed: false,
-        audience: "nobody",
-        audience_members: [],
-        player_visible_fields: [],
-        // A rolled NPC is the DM's own table's work, not a model's: no provenance (ruling Q3).
-        ai_provenance: null,
-      };
+      });
       let created;
       try {
         created = await createNpc(payload);

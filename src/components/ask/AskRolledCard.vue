@@ -179,6 +179,7 @@
 import { computed, nextTick, ref } from "vue";
 import { IconCheck, IconDice, IconPin } from "@/lib/icons";
 import { creditsText } from "@/lib/ask/askCredits";
+import { titleFromTemplate } from "@/lib/ask/askRoll";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { emptyRequiredPart, rolledEmptyLine, type RolledItem, type RolledPress } from "@/composables/ask/askItems";
 import { useAuthStore } from "@/stores/auth";
@@ -199,7 +200,7 @@ const emit = defineEmits<{ press: [press: RolledPress] }>();
 const isMobile = useIsMobile();
 const auth = useAuthStore();
 
-const title = computed(() => item.parts.find((p) => p.key === item.titleKey)?.value.trim() || item.fallbackTitle);
+const title = computed(() => (item.titleTemplate ? titleFromTemplate(item.titleTemplate, item.parts) : item.parts.find((p) => p.key === item.titleKey)?.value.trim()) || item.fallbackTitle);
 /** A press is under way: nothing else on the card may be pressed. */
 const busy = computed(() => item.phase === "saving" || Object.values(item.doneActions).includes("running"));
 /** The first row with nothing in it: Create waits for it. */

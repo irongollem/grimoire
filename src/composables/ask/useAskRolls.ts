@@ -67,6 +67,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     card.noun = draft.noun;
     card.createLabel = draft.create && draft.action !== "" ? draft.action : null;
     card.titleKey = draft.titleKey;
+    card.titleTemplate = draft.titleTemplate;
     card.actions = (draft.actions ?? []).map((a) => ({ label: a.label, doneLabel: a.doneLabel }));
     card.canFleshOut = draft.fleshOut !== undefined;
     card.parts = draft.parts.map((p) => ({ ...p, pinned: false }));
@@ -150,7 +151,16 @@ export function useAskRolls(deps: AskRollsDeps) {
     if (!part) return;
     const next = draft.reroll(key, newSeed(), plain(card.parts));
     card.parts[index] = { ...next, key, pinned: part.pinned };
+    refollow(card, draft, key);
     actionsFresh(card);
+  }
+
+  /** The rows that follow `key` (a shop's stock follows its kind) are worked out again from it, unless the DM pinned or typed over them. */
+  function refollow(card: RolledItem, draft: RolledDraft, key: string) {
+    card.parts.forEach((part, index) => {
+      if (part.follows !== key || part.pinned) return;
+      card.parts[index] = { ...draft.reroll(part.key, 0, plain(card.parts)), key: part.key, pinned: false };
+    });
   }
 
   /** The die on one row: that row alone gets a new seed. */
@@ -174,6 +184,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     held.part.source = null;
     held.part.pinned = true;
     held.card.error = undefined;
+    refollow(held.card, held.draft, key);
     actionsFresh(held.card);
   }
 
@@ -285,7 +296,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     const handed = held.keep.draft.fleshOut(plain(held.card.parts));
     // The rolled rows follow what the DM already wrote in the concept box; they never replace it.
     const written = owner.proposal.concept.trim();
-    owner.proposal = { ...owner.proposal, concept: written === "" ? handed.concept : `${written}\n\n${handed.concept}`, inputs: { ...owner.proposal.inputs, ...handed.inputs } };
+    owner.proposal = { ...owner.proposal, ...(handed.generator === undefined ? {} : { generator: handed.generator }), concept: written === "" ? handed.concept : `${written}\n\n${handed.concept}`, inputs: { ...owner.proposal.inputs, ...handed.inputs } };
     owner.state = "quote";
     held.card.phase = "discarded";
     held.card.handedOff = true;

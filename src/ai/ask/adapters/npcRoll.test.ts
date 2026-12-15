@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ASK_GENERATORS } from "@edge-shared/agent/askContract";
-import { npcFleshOut, npcRowFromParts, rollNpc, type NpcRollEnv } from "./npcRoll";
+import { npcFleshOut, npcRollNames, npcRowFromParts, rolledNpcInsert, rollNpc, type NpcRollEnv } from "./npcRoll";
 import { BOOK_TABLE } from "@/lib/rollTables/tablesBook";
 import type { NameCulture } from "@/lib/names/types";
 import type { RolledPart } from "@/lib/ask/askRoll";
@@ -196,5 +196,30 @@ describe("npcFleshOut", () => {
     expect(Object.keys(inputs).length).toBeGreaterThan(0);
     for (const key of Object.keys(inputs)) expect(Object.keys(schema)).toContain(key);
     expect(inputs).toEqual({ name: "Mira Vale", race: "Dwarf", role: "Baker" });
+  });
+});
+
+describe("rolledNpcInsert and npcRollNames (#1449 round 4b: a tavern's keeper is made by them too)", () => {
+  // Bug caught: a rolled keeper saved as if a model wrote it (ruling Q3), or visible to the players on creation.
+  it("makes a record with no provenance, hidden from players, with what the caller overrides", () => {
+    const row = { name: "Mira", race: null, occupation: "ferryman", personality: null, voice: null, backstory: null };
+    const insert = rolledNpcInsert(row, "c1", { location_id: "place-1" });
+    expect(insert).toMatchObject({ name: "Mira", campaign_id: "c1", ai_provenance: null, audience: "nobody", is_revealed: false, location_id: "place-1", relationship: "unknown" });
+  });
+
+  // Bug caught: the names already in the campaign not being skipped for a keeper (a second "Mira Venn").
+  it("skips the names the campaign has, in any case", () => {
+    const names = npcRollNames({ cultures: [PLAIN], speciesCultures: [], era: "late medieval", place: null, places: [], taken: [{ name: " Al Rin " }] });
+    expect([...(names.avoid ?? [])]).toEqual(["al rin"]);
+  });
+
+  // Bug caught: the place's pinned culture not reaching the roll (a tavern in an elven town keeping a human-named keeper).
+  it("reads the pins of the place and its parents", () => {
+    const places = [
+      { id: "a", name: "Town", parent_id: null, name_culture_id: "elven", terrain: null, climate: null, location_type: "city" },
+      { id: "b", name: "Inn", parent_id: "a", name_culture_id: null, terrain: null, climate: null, location_type: "tavern" },
+    ];
+    const names = npcRollNames({ cultures: [PLAIN, ELVEN], speciesCultures: [], era: "late medieval", place: places[1], places, taken: [] });
+    expect(names.pins.map((p) => p.cultureId)).toContain("elven");
   });
 });

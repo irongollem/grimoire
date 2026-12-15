@@ -33,6 +33,12 @@ for (const width of ["desktop", "phone"] as const) {
       expect(w.get('[data-testid="ask-rolled-title"]').text()).toBe("Mirela Voss");
     });
 
+    // Bug caught: a tavern's two name rows showing as "Tavern" (or one half) because the headline could only be one row.
+    it("heads the card with a template made of several rows", () => {
+      const w = card(base({ titleKey: null, titleTemplate: "The {name} {occupation}", fallbackTitle: "Tavern" }));
+      expect(w.get('[data-testid="ask-rolled-title"]').text()).toBe("The Mirela Voss Net-mender");
+    });
+
     // Bug caught: a draft that names no part showing an empty headline.
     it("falls back to the generator's name when no part names the thing", () => {
       expect(card(base({ titleKey: null, fallbackTitle: "Trinket" })).get('[data-testid="ask-rolled-title"]').text()).toBe("Trinket");
