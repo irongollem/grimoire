@@ -3,10 +3,32 @@ import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-u
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const app = await vi.hoisted(async () => (await import("vue")).reactive({ dmMode: "prep" }));
-const campaign = await vi.hoisted(async () => (await import("vue")).reactive<{ activeCampaignId: string | null }>({ activeCampaignId: "c" }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/" }), useRouter: () => ({ push: vi.fn() }) }));
+const campaign = await vi.hoisted(async () =>
+  (await import("vue")).reactive<{ activeCampaignId: string | null; activeCampaign: null; switchToCampaign: () => void }>({
+    activeCampaignId: "c",
+    activeCampaign: null,
+    switchToCampaign: () => undefined,
+  }),
+);
+vi.mock("vue-router", async () => {
+  const { h } = await import("vue");
+  return {
+    useRoute: () => ({ path: "/" }),
+    useRouter: () => ({ push: vi.fn() }),
+    // Renders its target as an href so a test can read where a link goes.
+    RouterLink: { props: ["to"], setup: (props: { to: unknown }) => () => h("a", { href: JSON.stringify(props.to) }) },
+  };
+});
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => app }));
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: false, isAppAdmin: false }) }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: false, isAppAdmin: false, user: null }) }));
+vi.mock("@/composables/campaign/useCampaignPresence", () => ({ useCampaignPresence: () => ({ onlineUsers: { value: [] } }) }));
+vi.mock("@/composables/campaign/useCampaigns", () => ({
+  useDmCampaigns: () => ({ data: { value: [] }, isLoading: { value: false } }),
+  useDmArchivedCampaigns: () => ({ data: { value: [] } }),
+  useClaimOrphanedData: () => ({ mutateAsync: vi.fn(), isPending: { value: false } }),
+  useRestoreCampaign: () => ({ mutateAsync: vi.fn(), isPending: { value: false } }),
+}));
+vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: { value: true } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 vi.mock("@/stores/scratchpad", () => ({ useScratchpadStore: () => ({ toggle: vi.fn() }) }));
 vi.mock("@/composables/nav/useVisibleNav", () => ({ useVisibleNav: () => ({ groups: { value: [] } }) }));
@@ -18,7 +40,6 @@ vi.mock("@/composables/usePrefetchOnIntent", () => ({ usePrefetchOnIntent: () =>
 vi.mock("@/composables/useBreakpoint", () => ({ useAbove: () => ({ value: false }), useIsTouch: () => ({ value: false }) }));
 vi.mock("./SessionRail.vue", () => ({ default: { render: () => null } }));
 vi.mock("./ModeToggle.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/layout/CampaignSwitcher.vue", () => ({ default: { render: () => null } }));
 
 import DmNavMoreSheet from "./DmNavMoreSheet.vue";
 import type { BarCreateAction } from "@/composables/useBarCreate";
@@ -83,6 +104,18 @@ describe("DmNavMoreSheet", () => {
     await open({ label: "New Set", run: vi.fn() });
     expect(buttonNamed("New Set")).toBeDefined();
     expect(quickButton().exists()).toBe(false);
+  });
+
+  // Bug caught: Campaign settings unreachable on a phone once it left the page list for the gear, which the
+  // switcher this sheet embeds must carry; and the gear navigating with no campaign to configure.
+  it("has the campaign settings gear, locked without a campaign", async () => {
+    await open();
+    const gear = () => body().get('[data-testid="campaign-settings-gear"]');
+    expect(gear().attributes("href")).toContain("campaign-settings");
+    campaign.activeCampaignId = null;
+    await flushPromises();
+    expect(gear().attributes("disabled")).toBeDefined();
+    expect(gear().attributes("href")).toBeUndefined();
   });
 
   // Bug caught: "Edit bar" leaves this sheet open under the editor.

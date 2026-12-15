@@ -17,19 +17,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import { campaignInitials } from "@/lib/campaignInitials";
 import { useAppUiStore } from "@/stores/ui/app";
 
 const { campaignName } = defineProps<{ campaignName: string }>();
 
 const appUi = useAppUiStore();
 
-/** "The Kind Country" is KC: a leading article says nothing about which campaign this is. */
-const initials = computed(() => {
-  const words = campaignName.split(/\s+/).filter(Boolean);
-  const telling = words.length > 1 && /^(the|an?)$/i.test(words[0]) ? words.slice(1) : words;
-  return telling
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0].toUpperCase())
-    .join("");
-});
+const initials = computed(() => campaignInitials(campaignName));
 </script>
