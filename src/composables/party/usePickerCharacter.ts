@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useRoute, useRouter, type RouteLocationRaw } from "vue-router";
+import { useRoute, useRouter, type RouteLocationRaw, type RouterHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useMyCharacters, useParty } from "@/composables/party/useParty";
@@ -96,7 +96,8 @@ export function usePickerCharacter() {
 
   /** Where to go after changing `m`. */
   function afterChangeRoute(m: PartyMember): RouteLocationRaw {
-    const back: unknown = router.options.history.state.back;
+    // vue-router 5.7 types `options.history` as a Pick without `state`; the router holds the createWebHistory() object.
+    const back: unknown = (router.options.history as RouterHistory).state.back;
     return pickerReturnRoute({
       isOtherCharacter: isOtherCharacter.value,
       campaignId: m.campaign_id,
