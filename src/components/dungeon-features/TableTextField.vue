@@ -61,6 +61,7 @@
  * rolls. The DOM is rebuilt only when the model is not what was typed here, so
  * the caret survives every keystroke.
  */
+import { useEventListener } from "@vueuse/core";
 import { computed, onMounted, ref, useId, useTemplateRef, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { fieldVariants } from "@/components/common/controls/fieldVariants";
@@ -159,6 +160,14 @@ function place() {
     ? { position: "fixed", left, bottom: `${window.innerHeight - rect.top + 4}px` }
     : { position: "fixed", left, top: `${rect.bottom + 4}px` };
 }
+
+// The list is fixed to the screen, so it follows the field when the page moves
+// under it, as it does when a phone's keyboard opens.
+function follow() {
+  if (mention.value) place();
+}
+useEventListener(window, "scroll", follow, { capture: true, passive: true });
+useEventListener(window.visualViewport, "resize", follow);
 
 function onInput() {
   emitTyped();

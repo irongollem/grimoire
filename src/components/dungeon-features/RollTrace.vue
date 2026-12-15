@@ -3,7 +3,7 @@
     <li v-for="(node, index) in root.children" :key="index" class="flex flex-col gap-1">
       <p class="text-body text-foreground">
         ↳ {{ node.tableName }}<template v-if="!node.problem">: {{ node.text }}</template>
-        <span v-if="node.problem && PROBLEM_WORDS[node.problem]" class="text-caption text-muted-foreground italic">
+        <span v-if="node.problem && PROBLEM_WORDS[node.problem]" class="ml-1 text-caption text-muted-foreground italic">
           {{ PROBLEM_WORDS[node.problem] }}
         </span>
       </p>

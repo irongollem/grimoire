@@ -151,6 +151,15 @@ describe("TableTextField", () => {
     expect(box(w).textContent).toContain("@Lanes");
   });
 
+  it("keeps the @ list under the field when the page scrolls", async () => {
+    const w = mountField("");
+    await type(w, "@trin");
+    box(w).getBoundingClientRect = () => new DOMRect(20, 70, 200, 30);
+    window.dispatchEvent(new Event("scroll"));
+    await w.vm.$nextTick();
+    expect(document.body.querySelector<HTMLElement>('[role="listbox"]')?.style.top).toBe("104px");
+  });
+
   it("redraws when the model is changed from outside", async () => {
     const w = mountField("Fog");
     await w.setProps({ modelValue: "Rain" });

@@ -7,7 +7,7 @@
         <AppButton as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" data-testid="ask-beta" />
       </div>
       <!-- Wraps under the name rather than off a narrow sheet: with Shelf there are four controls. -->
-      <div class="ml-auto flex items-center gap-1">
+      <div class="ml-auto flex items-center gap-3">
         <AppButton
           v-if="voice.shown"
           variant="ghost"

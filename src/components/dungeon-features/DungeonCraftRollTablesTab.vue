@@ -62,8 +62,9 @@
           class="h-full flex-col items-start justify-start rounded-lg p-3 text-left"
           @click="selectedRollTableId = t.id"
         >
-          <div class="flex items-start justify-between gap-2 mb-1 w-full">
-            <h3 class="flex-1 text-heading-sm font-bold text-foreground leading-tight">{{ t.name }}</h3>
+          <!-- The badges drop below the name on a narrow card rather than squeeze it to a word a line. -->
+          <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1 w-full">
+            <h3 class="min-w-20 flex-1 text-heading-sm font-bold text-foreground leading-tight">{{ t.name }}</h3>
             <div class="flex shrink-0 items-center gap-1">
               <SourceBadge :source="isLibraryTable(t) ? t.source : undefined" class="max-w-22 truncate" />
               <span class="text-label px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{{ dieLabel(t) }}</span>
