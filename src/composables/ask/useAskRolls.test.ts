@@ -238,6 +238,36 @@ describe("useAskRolls: the extra buttons", () => {
     expect(h.card().actionErrors[0]).toBeUndefined();
   });
 
+  // Bug caught: "Copied" staying on a new rumour after the die, so the new text could not be copied.
+  it.each([
+    ["the die", (h: ReturnType<typeof harness>) => h.rolls.rerollRow(h.id(), "quirk")],
+    ["typing over a row", (h: ReturnType<typeof harness>) => h.rolls.edit(h.id(), "quirk", "Bites coins")],
+    ["Roll again", (h: ReturnType<typeof harness>) => h.rolls.rollAgain(h.id())],
+  ])("makes the button new again after %s", async (_name, change) => {
+    const run = vi.fn<RolledAction["run"]>().mockResolvedValue({ label: "Copy", ok: true, credits: 0 });
+    const h = harness({ over: { actions: [action(run)] } });
+    await h.start();
+    await h.rolls.runAction(h.id(), 0);
+    expect(h.card().doneActions[0]).toBe("done");
+    change(h);
+    expect(h.card().doneActions).toEqual({});
+    await h.rolls.runAction(h.id(), 0);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  // Bug caught: a Copy that was still running when the text changed marking the NEW text "Copied".
+  it("does not mark the new text done when the change came while the action ran", async () => {
+    let finish!: () => void;
+    const run = vi.fn<RolledAction["run"]>(() => new Promise((resolve) => { finish = () => resolve({ label: "Copy", ok: true, credits: 0 }); }));
+    const h = harness({ over: { actions: [action(run)] } });
+    await h.start();
+    const pressed = h.rolls.runAction(h.id(), 0);
+    h.rolls.edit(h.id(), "quirk", "Bites coins");
+    finish();
+    await pressed;
+    expect(h.card().doneActions[0]).toBeUndefined();
+  });
+
   // Bug caught: an action throwing leaving it "running" for good.
   it("treats a thrown action as failed", async () => {
     const h = harness({ over: { actions: [action(vi.fn(async () => { throw new Error("x"); }))] } });

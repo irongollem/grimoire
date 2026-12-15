@@ -134,6 +134,15 @@ export function useAskRolls(deps: AskRollsDeps) {
     return part ? { ...held, part, draft: held.keep.draft } : null;
   }
 
+  /** What a Copy or a Pin would act on now: the rows' values, so an action finishing after a change knows its work is stale. */
+  const valuesOf = (card: RolledItem) => JSON.stringify(card.parts.map((p) => p.value));
+
+  /** A changed value makes every extra button new again: "Copied" and "Pinned" described the old text. */
+  function actionsFresh(card: RolledItem) {
+    card.doneActions = {};
+    card.actionErrors = {};
+  }
+
   /** A new value for one part, from a seed made now and the other parts as they stand; the pin stays as the DM left it. */
   function rerollOne(card: RolledItem, draft: RolledDraft, key: string) {
     const index = card.parts.findIndex((p) => p.key === key);
@@ -141,6 +150,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     if (!part) return;
     const next = draft.reroll(key, newSeed(), plain(card.parts));
     card.parts[index] = { ...next, key, pinned: part.pinned };
+    actionsFresh(card);
   }
 
   /** The die on one row: that row alone gets a new seed. */
@@ -164,6 +174,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     held.part.source = null;
     held.part.pinned = true;
     held.card.error = undefined;
+    actionsFresh(held.card);
   }
 
   /** Roll again: every row not pinned gets a new seed; a pinned or typed-over row is left as it is. */
@@ -241,6 +252,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     if (state === "running" || state === "done") return;
     held.card.doneActions[index] = "running";
     delete held.card.actionErrors[index];
+    const acted = valuesOf(held.card);
     let part;
     try {
       part = await action.run(plain(held.card.parts));
@@ -251,6 +263,8 @@ export function useAskRolls(deps: AskRollsDeps) {
       return;
     }
     if (!deps.alive(thread)) return;
+    // The text changed while it ran: what it did belongs to the old text, and the button is new again.
+    if (valuesOf(held.card) !== acted) return;
     if (part.ok) held.card.doneActions[index] = "done";
     else {
       held.card.doneActions[index] = "failed";
