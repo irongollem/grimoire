@@ -66,11 +66,11 @@ describe("HearthWaitingCard", () => {
     expect(text).not.toContain("very_rare");
   });
 
-  // Bug caught: the catalogue entry of an unidentified drop telling the player what it is.
-  it("never opens the catalogue entry of an unidentified drop", async () => {
+  // Bug caught: no details on an unidentified drop, or details that tell what it is.
+  it("opens an unidentified drop's details as unidentified", async () => {
     const wrapper = render({ row: row("item", { ...potion, is_identified: false }) });
     await press(wrapper, "Show details");
-    expect(wrapper.find('[data-testid="details"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="details"]').attributes("data-unidentified")).toBe("true");
   });
 
   // Bug caught: a drop under Need or Greed taken outright, or no way to enter the roll from the Hearth.

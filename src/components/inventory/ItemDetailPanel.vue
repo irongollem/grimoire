@@ -438,7 +438,7 @@ import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import ItemStatBlock from "@/components/inventory/ItemStatBlock.vue";
 import GiveToMenu from "@/components/items/GiveToMenu.vue";
 import { rowGiveDescriptor } from "@/components/inventory/rowLoot";
-import { itemSummaryLine, type EquipOption } from "@/components/inventory/itemDetailSummary";
+import { itemSummaryLine, type EquipOption, visibleCost } from "@/components/inventory/itemDetailSummary";
 import LibraryGearList from "@/components/items/LibraryGearList.vue";
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -530,7 +530,8 @@ const sellPrice = ref<Coins>({});
 const sellHasPrice = computed(() => hasCoins(sellPrice.value));
 
 function openSell() {
-  sellPrice.value = (props.vaultItem?.cost ? parsePrice(props.vaultItem.cost) : null) ?? {};
+  const cost = visibleCost(props.vaultItem, localIdentified.value);
+  sellPrice.value = (cost ? parsePrice(cost) : null) ?? {};
   sellOpen.value = true;
 }
 

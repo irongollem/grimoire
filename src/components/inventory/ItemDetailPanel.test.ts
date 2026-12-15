@@ -554,3 +554,18 @@ describe("ItemDetailPanel — who drops and who gives (#1437 t7)", () => {
     expect(w.emitted("given")).toHaveLength(1);
   });
 });
+
+describe("ItemDetailPanel sale price", () => {
+  const amulet = { id: "item-1", name: "Amulet", item_type: "wondrous_item", rarity: "very_rare", cost: "4000 gp", charges: null, mechanics: {} };
+  const asked = async (is_identified: boolean) => {
+    const wrapper = mountWith(makeInv({ is_identified }), amulet);
+    await findButton(wrapper, "List for Sale").trigger("click");
+    return wrapper.findComponent({ name: "CoinInput" }).props("modelValue");
+  };
+
+  // Bug caught: "List for Sale" filling in the price of an item nobody has identified.
+  it("fills in the catalogue price only once the item is identified", async () => {
+    expect(await asked(false)).toEqual({});
+    expect(await asked(true)).toEqual({ gp: 4000 });
+  });
+});

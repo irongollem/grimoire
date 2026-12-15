@@ -173,10 +173,10 @@ const { lowArt } = useLowArt();
 const { shownArt } = useHideAiArt();
 const art = computed(() => (lowArt.value ? null : shownArt(item.value?.image_url)));
 
-/** The catalogue entry behind the drop. None while it is unidentified, since the entry says what it is. */
+/** The catalogue entry behind the drop; `unidentified` decides how much of it the details say. */
 const detailsRef = computed(() => {
   const d = item.value;
-  if (!d || d.is_identified === false) return null;
+  if (!d) return null;
   return inventoryItemRef({ item_id: d.item_id, library_item_id: d.library_item_id ?? null, base_library_item_id: d.base_library_item_id ?? null });
 });
 const hasDetails = computed(() => !!(art.value || item.value?.description || detailsRef.value));

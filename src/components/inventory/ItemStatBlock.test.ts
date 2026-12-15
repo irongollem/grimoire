@@ -19,3 +19,16 @@ describe("ItemStatBlock armor class", () => {
     expect(show({ armor: null }).text()).not.toContain("Armor Class");
   });
 });
+
+describe("ItemStatBlock cost", () => {
+  const block = (rarity: Item["rarity"], isIdentified: boolean) =>
+    mount(ItemStatBlock, { props: { item: item({ rarity, cost: "4,000 gp", weight: 3 }), isIdentified }, global: { stubs: { WeaponMasteryBadge: true } } }).text();
+
+  // Bug caught: an unidentified magic item's price saying it is magic.
+  it("shows no cost for an unidentified magic item, and keeps what can be told by holding it", () => {
+    expect(block("very_rare", false)).not.toContain("4,000 gp");
+    expect(block("very_rare", false)).toContain("Weight");
+    expect(block("very_rare", true)).toContain("4,000 gp");
+    expect(block("mundane", false)).toContain("4,000 gp");
+  });
+});
