@@ -64,8 +64,9 @@ const SHAPES: Record<PlayerNavShape, { link: string; active: string; idle: strin
     active: "nav-link-active",
     idle: "text-muted-foreground hover:text-foreground hover:bg-muted",
     icon: "h-5 w-5",
-    count: "ml-auto",
-    dot: "ml-auto",
+    // Drawn before the label in the markup, and moved to the far end of the row.
+    count: "order-last ml-auto",
+    dot: "order-last ml-auto",
     label: "",
   },
   glyph: {

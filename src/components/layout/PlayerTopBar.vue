@@ -1,5 +1,5 @@
 <template>
-  <header class="relative h-14 border-b border-border bg-card flex items-center px-3 gap-2 md:px-4 md:gap-3 shrink-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-h-11 md:pointer-coarse:[&_button]:min-w-11">
+  <header class="relative h-14 border-b border-border bg-card flex items-center px-3 gap-2 md:px-4 md:gap-3 shrink-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-h-11 md:pointer-coarse:[&_button]:min-w-11 max-sm:gap-1 max-sm:px-2">
     <!-- The page's name lives here and nowhere else: a player page draws no
          heading of its own, so its content starts under this bar instead of
          under a title block a third of a screen tall (the maintainer, 14 Nov
@@ -29,10 +29,12 @@
     <!-- The wordmark: Adventurer's Rest keeps it on a phone (it is the front
          door, not a page in a campaign); every page keeps it from md up. -->
     <!-- A sidebar carries both the wordmark and the campaigns button itself. -->
-    <div v-if="nav !== 'sidebar'" class="flex min-w-0 items-center gap-2 shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
-      <BrandLogo class="h-7 w-auto shrink-0" />
+    <div v-if="nav !== 'sidebar'" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="pageTitle && !onHome ? 'hidden md:flex' : ''">
+      <!-- Gives way on a narrow phone, so the triggers at the far end stay on screen. -->
+      <BrandLogo class="h-7 w-auto min-w-0 object-contain object-left sm:shrink-0" />
       <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
       <AppButton
+        v-if="nav !== null"
         variant="ghost"
         size="inline-caption"
         class="hidden min-w-0 max-w-48 italic lg:inline-flex pointer-coarse:min-h-11"

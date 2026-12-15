@@ -24,7 +24,7 @@
           v-else-if="query"
           variant="ghost"
           size="icon-xs"
-          class="absolute right-2 top-1/2 -translate-y-1/2"
+          class="absolute right-2 top-1/2 -translate-y-1/2 pointer-coarse:right-0 pointer-coarse:h-11 pointer-coarse:w-11"
           :icon="IconClose"
           aria-label="Clear search"
           @click="clear"

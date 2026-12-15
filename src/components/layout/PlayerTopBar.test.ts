@@ -88,7 +88,8 @@ describe("PlayerTopBar by nav (#1437 y5)", () => {
     ["sidebar", false],
     ["rail", true],
     ["bar", true],
-    [null, true],
+    // No campaign: nothing to name and nothing to switch to.
+    [null, false],
   ] as const)("on %s shows the campaigns button: %s", (nav, shown) => {
     expect(render(nav).find('[data-testid="header-campaigns"]').exists()).toBe(shown);
   });

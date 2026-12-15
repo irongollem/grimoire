@@ -764,7 +764,8 @@ export const ICON_SIZE_CLASS: Record<ButtonIconSize, string> = {
   lg: "h-5 w-5",
 };
 
-export const ICON_TOUCH_TARGET = "max-md:h-11 max-md:w-11";
+// A finger needs 44px on a tablet as much as on a phone, whatever its width.
+export const ICON_TOUCH_TARGET = "max-md:h-11 max-md:w-11 pointer-coarse:h-11 pointer-coarse:w-11";
 
 /**
  * The dark scrim a control wears when it floats over card artwork.
