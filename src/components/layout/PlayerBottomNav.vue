@@ -6,25 +6,15 @@
     <div class="flex items-stretch justify-around">
 
       <!-- A phone pins the first 4; sm and up pins the first 7. -->
-      <RouterLink
+      <PlayerNavLink
         v-for="(item, i) in tabletNav"
         :key="item.id"
-        v-prefetch="item.to"
-        :to="item.to"
-        class="relative flex-col items-center justify-center gap-0.5 flex-1 py-2.5 sm:py-3 transition-colors"
-        :class="[i < MOBILE_NAV_SLOTS ? 'flex' : 'hidden sm:flex', isActive(item.to) ? 'text-primary' : 'text-muted-foreground']"
-      >
-        <component :is="item.icon" class="h-5 w-5 shrink-0" />
-        <!-- The Hearth says how much is waiting, so a claim, a rest or a handout is not missed from another page. -->
-        <span
-          v-if="item.id === 'hearth' && count > 0"
-          data-testid="waiting-count"
-          class="absolute top-0.5 left-1/2 ml-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-caption-sm font-bold leading-none text-destructive-foreground"
-          :aria-label="`${count} waiting`"
-        >{{ count }}</span>
-        <span v-else-if="unreadPaths.includes(item.to)" class="absolute top-1.5 left-1/2 ml-1.5 h-2 w-2 rounded-full bg-destructive" aria-label="New" />
-        <span class="text-label md:text-xs">{{ item.label }}</span>
-      </RouterLink>
+        :item="item"
+        shape="bar"
+        :count="count"
+        :unread="unreadPaths.includes(item.to)"
+        :class="i < MOBILE_NAV_SLOTS ? 'flex' : 'hidden sm:flex'"
+      />
 
       <!-- More button (always) -->
       <button
@@ -46,12 +36,11 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
 import { IconGridView } from '@/lib/icons';
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
-import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
-import { MOBILE_NAV_SLOTS, TABLET_NAV_SLOTS, isNavItemActive } from "@/lib/playerNav";
+import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
+import { MOBILE_NAV_SLOTS, TABLET_NAV_SLOTS } from "@/lib/playerNav";
 
 const { showMore, unreadPaths } = defineProps<{
   showMore: boolean;
@@ -63,8 +52,6 @@ const emit = defineEmits<{
   'open-more': [];
 }>();
 
-const vPrefetch = usePrefetchOnIntent();
-const route = useRoute();
 const { sortedNav } = usePlayerNavPrefs();
 
 // No session start: the badge leaves loot out rather than load the chat history on every player page (#999).
@@ -78,8 +65,4 @@ const tabletNav = computed(() => sortedNav.value.slice(0, TABLET_NAV_SLOTS));
 const newPaths = computed(() => (count.value > 0 ? [...unreadPaths, "/play"] : unreadPaths));
 const moreUnreadMobile = computed(() => newPaths.value.some((p) => !mobileNav.value.some((i) => i.to === p)));
 const moreUnreadTablet = computed(() => newPaths.value.some((p) => !tabletNav.value.some((i) => i.to === p)));
-
-function isActive(to: string): boolean {
-  return isNavItemActive(to, route.path);
-}
 </script>

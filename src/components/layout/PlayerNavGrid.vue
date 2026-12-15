@@ -15,21 +15,15 @@
     </AppButton>
 
     <div class="grid grid-cols-4 sm:grid-cols-7 gap-1">
-      <RouterLink
+      <PlayerNavLink
         v-for="item in sortedNav"
         :key="item.id"
-        v-prefetch="item.to"
-        :to="item.to"
-        class="relative flex flex-col items-center gap-1.5 rounded-xl px-1 py-3 transition-colors"
-        :class="isActive(item.to)
-          ? 'bg-primary/15 text-primary'
-          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'"
-        @click="$emit('close')"
-      >
-        <component :is="item.icon" class="h-5 w-5 shrink-0" />
-        <EntityNewDot :is-new="unreadPaths.includes(item.to)" size="sm" class="absolute top-2 left-1/2 ml-2" />
-        <span class="text-label md:text-xs text-center leading-tight">{{ item.label }}</span>
-      </RouterLink>
+        :item="item"
+        shape="grid"
+        :count="count"
+        :unread="unreadPaths.includes(item.to)"
+        @click="emit('close')"
+      />
     </div>
 
     <button
@@ -45,14 +39,12 @@
 </template>
 
 <script setup lang="ts">
-import { useRoute } from "vue-router";
 import { IconChevronRight, IconNavCampaign, IconRefresh } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
+import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
-import { isNavItemActive } from "@/lib/playerNav";
+import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import { updateAvailable, reloadApp } from "@/composables/useAppUpdate";
-import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 
 const { unreadPaths, campaignName, characterName } = defineProps<{
   /** Nav paths with something new (usePlayerUnread). */
@@ -66,11 +58,6 @@ const emit = defineEmits<{
   'open-campaigns': [];
 }>();
 
-const vPrefetch = usePrefetchOnIntent();
-const route = useRoute();
 const { sortedNav } = usePlayerNavPrefs();
-
-function isActive(to: string): boolean {
-  return isNavItemActive(to, route.path);
-}
+const { count } = useHearthWaiting();
 </script>

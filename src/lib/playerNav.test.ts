@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ALL_PLAYER_NAV, defaultPlayerNav, isCaster, isNavItemActive } from "./playerNav";
+import { ALL_PLAYER_NAV, defaultPlayerNav, groupPlayerNav, isCaster, isNavItemActive } from "./playerNav";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 describe("isNavItemActive", () => {
@@ -48,5 +48,36 @@ describe("defaultPlayerNav", () => {
     const ids = defaultPlayerNav(caster).map((i) => i.id);
     expect(ids.slice(0, 5)).toEqual(lead);
     expect([...ids].sort()).toEqual(ALL_PLAYER_NAV.map((i) => i.id).sort());
+  });
+});
+
+describe("groupPlayerNav", () => {
+  const pick = (...ids: string[]) => ids.flatMap((id) => ALL_PLAYER_NAV.filter((item) => item.id === id));
+
+  // Bug caught: the sidebar listing each group in config order, so a player's saved order applies to the bar only.
+  it("keeps the saved order inside each group, in the design's group order", () => {
+    const groups = groupPlayerNav(pick("rules", "journal", "atlas", "hearth", "bestiary", "calendar"));
+    expect(groups.map((g) => [g.id, g.items.map((i) => i.id)])).toEqual([
+      ["play", ["journal", "hearth"]],
+      ["world", ["atlas", "calendar"]],
+      ["rules", ["rules", "bestiary"]],
+    ]);
+  });
+
+  // Bug caught: a "Between sessions" heading with nothing under it in a campaign with the Workshop and Interlude off.
+  it("leaves out a group with nothing in it", () => {
+    expect(groupPlayerNav(pick("home")).map((g) => g.id)).toEqual(["foot"]);
+  });
+
+  // Design frame y5 (Desktop): which tab sits under which heading. Bug caught: a tab filed under the wrong one.
+  it("files the tabs as the design lists them", () => {
+    const byGroup = Object.fromEntries(groupPlayerNav(defaultPlayerNav(true)).map((g) => [g.id, g.items.map((i) => i.id).sort()]));
+    expect(byGroup).toEqual({
+      play: ["character", "hearth", "inventory", "journal", "spells"],
+      world: ["atlas", "calendar", "factions", "party", "web"],
+      rules: ["bestiary", "rules"],
+      between: ["crafting", "downtime"],
+      foot: ["fallen", "home"],
+    });
   });
 });
