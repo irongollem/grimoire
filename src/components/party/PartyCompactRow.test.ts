@@ -10,8 +10,7 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
   useUseAwarenessRolls: () => ({ isPending: { value: false }, mutate: () => undefined }),
 }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none") }) }));
-// Worn gear or a feature has raised the stored Wisdom of 10 to 16.
-vi.mock("@/composables/party/useMemberScores", () => ({ useMemberScores: () => ({ scoresOf: () => ({ str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10 }) }) }));
+vi.mock("@/composables/party/useSkillNumbers", () => ({ useCampaignSkills: () => ({ passiveOf: () => 13 }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 15, acBreakdownFor: () => ({ total: 15, parts: [{ label: "Base", value: 15 }], notes: [] }) }) }));
 
 const hero = (over: Partial<PartyMember> = {}) =>
@@ -25,9 +24,8 @@ const mountRow = (member: PartyMember) =>
 describe("PartyCompactRow", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  // Bug: the row reads the stored scores, so it disagrees with the card and the sheet.
-  it("works passive Perception from the scores in effect", () => {
-    // PHB 2014 "Passive Checks": 10 + the Wisdom (Perception) modifier, +3 at 16.
+  // Bug: the row works the number out for itself, so it disagrees with the card and the sheet (`useSkillNumbers` owns it).
+  it("prints the passive Perception the one derivation gives", () => {
     expect(mountRow(hero()).find("[data-passive-perception]").text()).toBe("13");
   });
 

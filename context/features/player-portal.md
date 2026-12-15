@@ -215,7 +215,7 @@ One paper card, laid out like the head of the 2024 character sheet (`PlayerChara
 - Only beasts the player has discovered (or the DM has pinned) appear as eligible forms
 - CR cap follows D&D 5e rules (level / 2, min 1/8; Circle of Moon: level / 3, min 1)
 - Fly/swim speed locked below level 8
-- Beast's STR/DEX/CON replace the player's; INT/WIS/CHA are retained
+- Beast's STR/DEX/CON replace the player's; INT/WIS/CHA are retained, and the beast's skill and save proficiencies are gained (see party-characters.md, "Wild Shape numbers")
 - Active wildshape state (beast HP, name, AC) persisted in `party_members.wildshape_state`
 
 **Character creation and edit:**

@@ -96,7 +96,7 @@ const canWhisperDm = computed(() => {
 });
 
 function profLevel(key: keyof SkillProficiencies) {
-  return member.skill_proficiencies?.[key] ?? "none";
+  return rolls.skillLevel(key);
 }
 function answerFor(skill: (typeof SKILLS)[number]) {
   return rolls.check(skill.ability, skill.key);

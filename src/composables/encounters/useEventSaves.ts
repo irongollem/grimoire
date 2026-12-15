@@ -4,7 +4,6 @@ import { liveState } from "@/composables/encounters/useEncounterLive";
 import { useRollsAtTheRoll, type InFight } from "@/composables/party/useRollsAtTheRoll";
 import { useToast } from "@/composables/useToast";
 import { supabase } from "@/lib/supabase";
-import { savingThrowEntries } from "@/rules/characterChecks";
 import { d20Subject, type D20Creature, type D20Extras } from "@/rules/d20";
 import { effectPrompts, type EffectPrompt } from "@/rules/effectPrompts";
 import { withFightEffects } from "@/rules/fight/fightEffects";
@@ -26,8 +25,7 @@ export function useOwnSaveRoll() {
   const { promptRoll } = usePromptedRoll();
   return (member: PartyMember, ability: AbilityKey, inFight?: InFight): Promise<number | null> =>
     withRolls(member, async (rolls) => {
-      const scores = rolls.creature().abilityScores;
-      const entry = scores === undefined ? undefined : savingThrowEntries(member, scores)?.[ability];
+      const entry = rolls.saveEntry(ability as SaveAbility);
       if (entry === undefined) return null;
       const result = await promptRoll({ counts: { 20: 1 }, label: `${ability.toUpperCase()} Save`, ...rolls.args(rolls.save(ability as SaveAbility), entry.bonus) });
       return result ? result.total : null;

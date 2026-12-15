@@ -50,7 +50,9 @@ import { searchFinds } from "../../../src/rules/hide.ts";
 import { hideResult, searchable, watchersOf } from "../../../src/rules/fight/hiding.ts";
 import { isHostileTo } from "../../../src/rules/fight/sides.ts";
 import { isOnBoard } from "../../../src/rules/fight/terrain/options/scene.ts";
-import { playerSkillBonus } from "../../../src/rules/fight/playerSheet.ts";
+import { playerPassiveScore, playerSkillCheck } from "../../../src/rules/fight/playerSheet.ts";
+import { withFightEffects } from "../../../src/rules/fight/fightEffects.ts";
+import type { D20Roll } from "../../../src/systems/dnd5e/engine/effects.types.ts";
 import { keptD20 } from "../../../src/rules/fight/resolution/context.ts";
 import { statBlockSkillBonus } from "../../../src/rules/skillCheck.ts";
 import type { AppliedCondition } from "../../../src/types/condition.types.ts";
@@ -129,28 +131,47 @@ function creatureTypeOf(c: RunCombatant, env: ResolveEnv) {
   return row === undefined ? null : row.monster_type;
 }
 
+/** A skill check as the server rolls it: the number before any effect, and what the roll is. */
+interface SkillCheck {
+  base: number;
+  test: D20Roll;
+}
+
 /**
- * A creature's bonus on a skill check: a character's from their sheet, anyone else's from its stat block (the listed skill, else the ability
- * modifier). Null when neither can be read.
+ * A creature's skill check: a character's from their sheet (`playerSkillCheck`), anyone else's from its stat block (the listed
+ * skill, else the ability modifier). Null when neither can be read.
  */
-function skillBonusOf(c: RunCombatant, skill: keyof SkillProficiencies, env: ResolveEnv): number | null {
+function skillCheckOf(c: RunCombatant, skill: keyof SkillProficiencies, env: Pick<ResolveEnv, "players" | "sources">): SkillCheck | null {
   if (c.type === "player" && c.party_member_id !== undefined) {
-    const sheet = playerSkillBonus(env.players, c.party_member_id, skill);
+    const sheet = playerSkillCheck(env.players, c.party_member_id, skill);
     if (sheet !== null) return sheet;
   }
   const block = statBlockOf(c, env.sources);
-  return block === null ? null : statBlockSkillBonus(block, skill);
+  return block === null ? null : { base: statBlockSkillBonus(block, skill), test: { roll: "check", skill } };
 }
 
-/** PHB 2014 ch. 7 "Passive Perception": 10 plus the Perception bonus. A creature the server cannot read watches with 10, the score of a creature with no bonus. */
-const passivePerceptionOf = (c: RunCombatant, env: ResolveEnv): number => 10 + (skillBonusOf(c, "perception", env) ?? 0);
+/**
+ * PHB 2014 ch. 7 "Passive Checks": 10 plus everything added to a Perception check, 5 more or less with advantage or
+ * disadvantage on it. A character's is the sheet's own derivation (`playerPassiveScore`), under the conditions and applied
+ * events of the fight; anyone else's is 10 plus their stat block's bonus. A creature the server cannot read watches with 10,
+ * the score of a creature with no bonus.
+ */
+export function passivePerceptionOf(c: RunCombatant, env: Pick<ResolveEnv, "players" | "sources">): number {
+  if (c.type === "player" && c.party_member_id !== undefined) {
+    const sheet = playerPassiveScore(env.players, c.party_member_id, "perception", withFightEffects({ conditions: c.conditions }, c));
+    if (sheet !== null) return sheet;
+  }
+  return 10 + (skillCheckOf(c, "perception", env)?.base ?? 0);
+}
 
 /**
  * A creature's skill check (Stealth to hide, Perception to search) as the server's own roll, posted to the campaign log like any other; returns
- * the total. Judged like every d20 it rolls (`rollOwnD20`): its conditions, a character's features and a DM's ruling for its next roll.
+ * the total. Judged like every d20 it rolls (`rollOwnD20`): its conditions, a character's features, worn gear and custom rules, and a DM's
+ * ruling for its next roll. A creature the server cannot read rolls with no bonus.
  */
-async function rollSkill(skill: "stealth" | "perception", label: string, bonus: number, who: RunCombatant, state: FightState, env: ResolveEnv): Promise<number> {
-  return (await rollOwnD20(env, who, state.ruleset, { roll: "check", skill }, label, bonus)).total;
+async function rollSkill(skill: "stealth" | "perception", label: string, who: RunCombatant, state: FightState, env: ResolveEnv): Promise<number> {
+  const check = skillCheckOf(who, skill, env) ?? { base: 0, test: { roll: "check", skill } as const };
+  return (await rollOwnD20(env, who, state.ruleset, check.test, label, check.base)).total;
 }
 
 /** A turn goes against the note when the model puts its probability at or above this (the threshold `optionsAllowedByNote` rules out at). */
@@ -536,7 +557,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
         // RULE hide (PHB 2014 ch. 7 "Hiding", SRD 5.2 "Hide"): a Dexterity (Stealth) check, made where the creature ended its walk. Armour that
         // gives disadvantage on Stealth is not modelled, so the die is rolled straight.
         const hider = next.combatants.find((c) => c.instance_id === mover.instance_id) as RunCombatant;
-        const total = await rollSkill("stealth", "Stealth", skillBonusOf(hider, "stealth", env) ?? 0, hider, state, env);
+        const total = await rollSkill("stealth", "Stealth", hider, state, env);
         const foes = next.combatants.filter((c) => c.instance_id !== mover.instance_id && c.hp > 0 && isHostileTo(mover, c, env.factions));
         const watchers = watchersOf(hider, foes, next.combatants.filter(isOnBoard), env.map);
         const result = hideResult(mover.name, total, state.ruleset, watchers.map((w) => ({ name: w.name, passive: passivePerceptionOf(w, env) })));
@@ -557,7 +578,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
           turnTaken.outcome = `${mover.name} searches and finds no one.`;
           break;
         }
-        const total = await rollSkill("perception", "Perception", skillBonusOf(searcher, "perception", env) ?? 0, searcher, state, env);
+        const total = await rollSkill("perception", "Perception", searcher, state, env);
         const found = reached.filter((t) => searchFinds(total, t.conditions.find((c) => c.name === HIDDEN) as AppliedCondition, state.ruleset));
         for (const t of found) apply({ type: "remove_condition", instanceId: t.instance_id, name: HIDDEN });
         turnTaken.outcome = found.length === 0 ? `${mover.name} searches (Perception ${total}) and finds no one.` : `${mover.name} searches (Perception ${total}) and finds ${found.map((t) => t.name).join(" and ")}.`;

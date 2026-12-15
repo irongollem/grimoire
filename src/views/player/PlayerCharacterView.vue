@@ -59,7 +59,7 @@
             :scores="effectiveScores"
             :saves="saves"
             :roll-mode-picker="true"
-            :check-bonus="abilityCheckBonus"
+            :check-extras="abilityCheckExtras"
             @roll-ability="rollAbility"
             @roll-save="rollSave"
           />
@@ -288,7 +288,7 @@ const {
   effectiveScores,
   overrideScores,
   saves,
-  abilityCheckBonus,
+  abilityCheckExtras,
   lastRoll,
   onChildRoll,
   rollAbility,

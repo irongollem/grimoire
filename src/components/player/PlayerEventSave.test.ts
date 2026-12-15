@@ -19,9 +19,8 @@ vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: h.toastErro
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
   useRollsAtTheRoll: () => async (_m: unknown, roll: (r: unknown) => Promise<unknown>) =>
-    roll({ creature: () => ({ abilityScores: { dex: 14 } }), save: () => "normal", args: () => ({ modifier: 2 }) }),
+    roll({ saveEntry: () => ({ bonus: 2 }), save: () => "normal", args: () => ({ modifier: 2 }) }),
 }));
-vi.mock("@/rules/characterChecks", () => ({ savingThrowEntries: () => ({ dex: { bonus: 2 } }) }));
 
 import PlayerEventSave from "./PlayerEventSave.vue";
 

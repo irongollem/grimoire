@@ -9,6 +9,8 @@ vi.mock("@/composables/party/useCharacterRolls", () => ({ useCharacterD20: () =>
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2014") }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useMemberArmorClass: () => ({ ac: { value: 15 } }) }));
 
+vi.mock("@/composables/party/useSkillNumbers", () => ({ useMemberSkills: () => ({ passive: () => 10 }) }));
+
 import { useMemberVitals } from "./useMemberVitals";
 
 const character = (over: Partial<PartyMember> = {}): PartyMember =>

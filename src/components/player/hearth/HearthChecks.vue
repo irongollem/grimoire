@@ -23,7 +23,7 @@
           :scores="effectiveScores"
           :saves="saves"
           :roll-mode-picker="true"
-          :check-bonus="abilityCheckBonus"
+          :check-extras="abilityCheckExtras"
           @roll-ability="sheet.rollAbility"
           @roll-save="sheet.rollSave"
         />
@@ -63,7 +63,7 @@ const { member, sheet } = defineProps<{
   /** The turn's rolls, owned by the Hearth, which shows their toast. */
   sheet: ReturnType<typeof useCharacterRolls>;
 }>();
-const { effectiveScores, saves, abilityCheckBonus } = sheet;
+const { effectiveScores, saves, abilityCheckExtras } = sheet;
 
 const open = ref(false);
 const panelId = useId();

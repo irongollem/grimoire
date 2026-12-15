@@ -473,8 +473,8 @@ function classicSongsPlugin(): Plugin {
  * The measurement prints on every build, so the trend is visible in CI logs
  * long before the ceiling is reached.
  *
- * MEASURE IT WITH `vercel build --prod`, NEVER `npm run build`. The two
- * disagree, and only one of them ships:
+ * `vercel build --prod` IS WHAT SHIPS. `npm run build` once disagreed with it
+ * by far more than the debug ids (8 Sep 2026):
  *
  *     npm run build         38 files, 580.5 kB
  *     vercel build --prod   28 files, 608.6 kB  <- what ships
@@ -487,9 +487,9 @@ function classicSongsPlugin(): Plugin {
  * BELOW the real payload and the release job failed on every push to main
  * until it was corrected.
  *
- * SENTRY_AUTH_TOKEN is NOT the variable, though it looks like one: it flips
- * `sourcemap` to "hidden" (see `build` below) and changes nothing about the
- * boot graph — 38 files and 580.5 kB either way.
+ * SENTRY_AUTH_TOKEN does not change what is measured: the Sentry plugin writes
+ * the same debug ids and release name into the chunks with or without it
+ * (#1446). The token only turns on source maps and their upload.
  *
  * ONE TRAP WHEN MEASURING. `vercel build` runs `npm install` itself and leaves
  * node_modules in a different state than `npm ci` does, which silently changes
@@ -601,7 +601,7 @@ function bootBudgetPlugin(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   /**
    * Source-map upload for error tracking (#644).
    *
@@ -718,11 +718,14 @@ export default defineConfig(({ mode }) => {
       // After swPlugin: it only reads the finished dist/, and failing here
       // should not leave a half-written service worker behind.
       bootBudgetPlugin(),
-      // Last: it needs the finished bundle. Skipped entirely without a token, so
-      // `npm run build` stays a zero-configuration command for contributors and
-      // for the CI gate in release.yml (which builds only to prove the build works
-      // — a PR branch has no business minting production releases).
-      ...(sentryAuthToken
+      // Every build runs it, token or not (#1446): it writes a debug-id snippet
+      // and the release name into the chunks, about 2.3 kB gzip of the boot
+      // payload. Left out without a token, CI measured less than what ships, and
+      // a commit that passed the boot budget there failed in the release job
+      // with the database already migrated (14 Dec 2026). Without a token it
+      // uploads nothing and creates no release, so a contributor's build and the
+      // CI gate need no configuration.
+      ...(command === "build"
         ? [
             sentryVitePlugin({
               authToken: sentryAuthToken,
@@ -730,12 +733,15 @@ export default defineConfig(({ mode }) => {
               // missing env var here would fail *silently* by uploading nothing.
               org: "crocode-bv",
               project: "dungeon-grimoire",
-              release: { name: release || undefined },
-              // The maps are uploaded and then deleted from `dist/`, so they are
-              // never served — Sentry un-minifies, the public never sees source.
-              sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+              release: { name: release || undefined, create: Boolean(sentryAuthToken) },
+              sourcemaps: {
+                upload: Boolean(sentryAuthToken),
+                // The maps are uploaded and then deleted from `dist/`, so they are
+                // never served — Sentry un-minifies, the public never sees source.
+                filesToDeleteAfterUpload: sentryAuthToken ? ["./dist/**/*.map"] : [],
+              },
               // Expect exactly two "could not determine a source map
-              // reference" warnings, for `preload-helper` and
+              // reference" warnings in a release build, for `preload-helper` and
               // `rolldown-runtime`. Checked (6 Oct 2026, 583 chunks): those are
               // the only chunks with no `.map` sidecar, because they are
               // generated glue with no original source. There is nothing to map
@@ -743,6 +749,9 @@ export default defineConfig(({ mode }) => {
               // thing worth looking at. (`_plugin-vue_export-helper` was on this
               // list until it began shipping a map of its own.)
               telemetry: false,
+              // Without a token it would warn on every build that it uploads
+              // nothing, which is what was asked of it.
+              silent: !sentryAuthToken,
               // A failed upload must never fail a deploy. The worst case is one
               // release with minified stack traces; taking the whole frontend
               // down over it would be the more expensive outage by far.

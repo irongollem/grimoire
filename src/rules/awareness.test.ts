@@ -66,18 +66,18 @@ describe("an advantage on the check", () => {
   // Bug: only disadvantage was read, so a feature's advantage on Perception kept the first die and lost the better of the two.
   it("keeps the higher of the two stored dice and says why", () => {
     const dice = { d20: 4, d20Second: 15 };
-    const reading = readAwareness(base, dice, { features: keen, ruleset: "2014" });
+    const reading = readAwareness(base, dice, { features: keen });
     expect([reading.die, reading.total, reading.mode]).toEqual([15, 20, "advantage"]);
     expect(explainAwareness(dice, reading)).toBe("higher of 4 and 15 (advantage: Keen Senses) + 5");
   });
   it("advantage from a feature and Poisoned's disadvantage are a straight roll", () => {
-    const reading = readAwareness(poisoned, { d20: 4, d20Second: 15 }, { features: keen, ruleset: "2014" });
+    const reading = readAwareness(poisoned, { d20: 4, d20Second: 15 }, { features: keen });
     expect([reading.die, reading.mode]).toEqual([4, "normal"]);
   });
   // Bug: Jack of All Trades added twice (once in the bonus, once again as a condition-aware check), or a feature's bonus on a proficient skill ignored.
   it("counts a feature's bonus on a proficient check once", () => {
     const observant = held("o", "Observant", { kind: "d20_bonus", test: { roll: "check", skills: ["perception"] }, add: [{ kind: "flat", value: 2 }] });
-    expect(readAwareness(base, { d20: 10, d20Second: 10 }, { features: observant, ruleset: "2014" }).total).toBe(10 + 5 + 2);
+    expect(readAwareness(base, { d20: 10, d20Second: 10 }, { features: observant }).total).toBe(10 + 5 + 2);
   });
 });
 
@@ -93,23 +93,23 @@ describe("explainAwareness keeps a flat penalty out of the mode's reasons", () =
 describe("formatAwarenessUse", () => {
   it("lists totals per character, leaving out characters whose roll was null (first rolls)", () => {
     const text = formatAwarenessUse([
-      { name: "Mira", member: base, jack: NO_JACK, used: { d20: 10, d20Second: 2 } },
-      { name: "Bram", member: base, jack: NO_JACK, used: null },
+      { name: "Mira", member: base, creature: NO_JACK, used: { d20: 10, d20Second: 2 } },
+      { name: "Bram", member: base, creature: NO_JACK, used: null },
     ]);
     expect(text).toBe("Awareness used: Mira 15");
   });
 
   it("returns null when every use was a first roll, so no toast shows", () => {
-    expect(formatAwarenessUse([{ name: "Bram", member: base, jack: NO_JACK, used: null }])).toBeNull();
+    expect(formatAwarenessUse([{ name: "Bram", member: base, creature: NO_JACK, used: null }])).toBeNull();
   });
 
   it("flags nat 20 and nat 1 off the die that counts, not the total or the first die", () => {
     const text = formatAwarenessUse([
-      { name: "A", member: base, jack: NO_JACK, used: { d20: 20, d20Second: 3 } },
+      { name: "A", member: base, creature: NO_JACK, used: { d20: 20, d20Second: 3 } },
       // The first die is a 20, but disadvantage makes the 1 count.
-      { name: "B", member: poisoned, jack: NO_JACK, used: { d20: 20, d20Second: 1 } },
+      { name: "B", member: poisoned, creature: NO_JACK, used: { d20: 20, d20Second: 1 } },
       // Total 20 but the die is 15: no flag.
-      { name: "C", member: base, jack: NO_JACK, used: { d20: 15, d20Second: 20 } },
+      { name: "C", member: base, creature: NO_JACK, used: { d20: 15, d20Second: 20 } },
     ]);
     expect(text).toBe("Awareness used: A 25 (nat 20), B 6 (nat 1, disadvantage), C 20");
   });

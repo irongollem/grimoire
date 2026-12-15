@@ -60,9 +60,8 @@ import { FORAGE_TERRAINS, isRationRow, planProvisions, rationItemIds, type Forag
 import { daysWithoutFoodAllowed } from "@/rules/rations";
 import { getExhaustionLevel } from "@/rules/conditions";
 import { abilityMod } from "@/rules/abilityScore";
-import { skillCheckBonus } from "@/rules/skillCheck";
 import { useMemberScores } from "@/composables/party/useMemberScores";
-import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
 import { formatTravelTime } from "@/rules/travelPace";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
@@ -145,7 +144,7 @@ watch(isSlow, (slow) => {
 });
 
 const dc = computed(() => FORAGE_TERRAINS.find((t) => t.id === terrain.value)?.dc ?? FORAGE_TERRAINS[1].dc);
-const { jackFor: jackOf } = useCampaignJackOfAllTrades();
+const { bonusOf: skillOf } = useCampaignSkills();
 // The scores in effect (gear and features over the stored ones): Constitution and Wisdom here are what the character has, not what is written.
 const { scoresOf } = useMemberScores();
 
@@ -173,7 +172,7 @@ const provisions = computed(() => {
           dc: dc.value,
           foragers: travellers.value
             .filter((m) => foragerIds.value.includes(m.id))
-            .map((m) => ({ id: m.id, survivalBonus: skillCheckBonus({ ...m, ...scoresOf(m) }, "survival", jackOf(m)), wisModifier: abilityMod(scoresOf(m).wis) })),
+            .map((m) => ({ id: m.id, survivalBonus: skillOf(m, "survival"), wisModifier: abilityMod(scoresOf(m).wis) })),
         }
       : null,
     roll,

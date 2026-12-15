@@ -1,4 +1,5 @@
-import { skillCheckAnswer, type JackOfAllTrades, type SkillCheckSource } from "@/rules/skillCheck";
+import type { D20Extras } from "@/rules/d20";
+import { standingCheck, type SkillCheckSource } from "@/rules/skillCheck";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { reasonLabels } from "@/systems/dnd5e/engine/reasons";
 import type { AppliedCondition } from "@/types/condition.types";
@@ -20,7 +21,7 @@ export interface AwarenessReading {
   total: number;
   /** The die that counts: the first; the lower of the two under disadvantage; the higher under advantage. */
   die: number;
-  /** Everything added to the die: the check bonus (Jack of All Trades included) and what the conditions add (2024 Exhaustion, -2 per level). */
+  /** Everything added to the die: the check bonus (features, worn gear and custom rules included) and what the conditions add (2024 Exhaustion, -2 per level). */
   bonus: number;
   /** The mode the character's conditions and features give the check right now. */
   mode: RollMode;
@@ -32,13 +33,13 @@ export interface AwarenessReading {
 
 /**
  * A kept Perception roll read the way the character's own sheet rolls Perception, as the
- * character stands at the moment it is used: the check answered whole by the engine (`skillCheckAnswer`): the check
- * bonus (Jack of All Trades included), the mode from conditions and features (Frightened, Poisoned, and 2014
+ * character stands at the moment it is used: the check answered whole by the engine (`standingCheck`): the check
+ * bonus (Jack of All Trades, worn gear and custom rules included), the mode from conditions, gear and features (Frightened, Poisoned, and 2014
  * Exhaustion, PHB 2014 / SRD 5.2 "Conditions") and the 2024 Exhaustion penalty to every d20 test (SRD 5.2 "Exhaustion").
  * The dice were rolled hours earlier, which is why the conditions are read here and not when they were rolled.
  */
-export function readAwareness(member: AwarenessSource, dice: AwarenessDice, jack: JackOfAllTrades): AwarenessReading {
-  const answer = skillCheckAnswer(member, "perception", { ...jack, ruleset: member.ruleset }, { conditions: member.conditions });
+export function readAwareness(member: AwarenessSource, dice: AwarenessDice, creature: D20Extras): AwarenessReading {
+  const answer = standingCheck(member, "perception", member.ruleset, { ...creature, conditions: member.conditions });
   if (answer === null) throw new Error("perception is not a skill");
   const die = answer.mode === "disadvantage" ? Math.min(dice.d20, dice.d20Second) : answer.mode === "advantage" ? Math.max(dice.d20, dice.d20Second) : dice.d20;
   return { total: die + answer.modifier, die, bonus: answer.modifier, mode: answer.mode, modeReasons: reasonLabels(answer.reasons.filter((r) => r.effect.kind === "d20_mode"), answer.mode), bonusReasons: reasonLabels(answer.reasons.filter((r) => r.effect.kind !== "d20_mode")) };
@@ -59,8 +60,8 @@ export function explainAwareness(dice: AwarenessDice, reading: AwarenessReading)
 export interface AwarenessUse {
   name: string;
   member: AwarenessSource;
-  /** The character's Jack of All Trades, read from its class rows. */
-  jack: JackOfAllTrades;
+  /** What the character brings to a d20: its features, worn gear and custom rules. */
+  creature: D20Extras;
   /** The dice that were used; null when the character had no roll yet. */
   used: AwarenessDice | null;
 }
@@ -74,7 +75,7 @@ export function formatAwarenessUse(uses: readonly AwarenessUse[]): string | null
   const parts: string[] = [];
   for (const use of uses) {
     if (use.used === null) continue;
-    const reading = readAwareness(use.member, use.used, use.jack);
+    const reading = readAwareness(use.member, use.used, use.creature);
     const notes = [
       reading.die === 20 ? "nat 20" : reading.die === 1 ? "nat 1" : null,
       reading.mode === "normal" ? null : reading.mode,

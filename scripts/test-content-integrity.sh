@@ -156,7 +156,7 @@ insert into library_spells
   (id, name, level, school, casting_time, "range", duration,
    conceptual_key, ruleset, source_document_key, source_record_key)
 values ('srd_guard_test_light', 'Guard Test Light', 0, 'evocation', '1 action', 'Touch', '1 hour',
-   'guard_test_light', '2014', 'srd-2014', 'guard_test_light');
+   'guard_test_light', '2014', 'guard-test', 'guard_test_light');
 
 insert into campaigns (id, user_id, name) values ('$C', '$U', 'Guard Test Campaign');
 insert into encounters (id, user_id, campaign_id, name, item_ids)
@@ -177,5 +177,33 @@ if [ -n "$(echo "$quiet" | tr -d '[:space:]')" ]; then
   echo "$quiet" >&2
   fail "guard reported a violation for rows that are valid (false positive — this would fail a production deploy)"
 fi
+
+# ---------------------------------------------------------------------------
+# Case 3 - an official feature naming a missing spell is caught once the SRD
+# spells are installed. Case 2 holds the other half: before they are, the
+# official rows that migrations alone create are left alone (#1438).
+# Only an official row is planted here, so the label can come from nothing else.
+# ---------------------------------------------------------------------------
+official=$(psql "$DB_URL" -tAq -v ON_ERROR_STOP=1 <<SQL
+begin;
+
+insert into library_spells
+  (id, name, level, school, casting_time, "range", duration,
+   conceptual_key, ruleset, source_document_key, source_record_key)
+values ('srd_guard_test_installed', 'Guard Test Installed', 0, 'evocation', '1 action', 'Touch', '1 hour',
+   'guard_test_installed', '2014', 'srd-2014', 'guard_test_installed');
+
+insert into class_features (id, user_id, name, kind, mechanics)
+values ('e0000000-0000-4000-8000-000000000005', null, 'Guard Test Official Trait', 'species_trait',
+  jsonb_build_object('grants', jsonb_build_object('spells',
+    jsonb_build_array(jsonb_build_object('spell_id', 'srd_guard_test_official_missing')))));
+
+\i $CHECK_FILE
+rollback;
+SQL
+)
+
+echo "$official" | grep -q 'class_features.mechanics.grants.spells\[\].spell_id' \
+  || fail "guard did not report an official feature granting a missing spell once the SRD spells are installed"
 
 echo "content integrity guard: catches planted damage, silent on valid rows"
