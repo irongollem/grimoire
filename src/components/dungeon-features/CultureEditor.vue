@@ -5,10 +5,17 @@
       <h3 class="text-eyebrow font-semibold text-muted-foreground">Patterns</h3>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Patterns">
         <template v-for="p in CULTURE_PATTERNS" :key="p.id">
-          <span
+          <!-- A library culture's pattern, not a control: the button's own look, as a span that takes no press. -->
+          <AppButton
             v-if="readonly && patterns.includes(p.id)"
-            class="rounded-full border border-border bg-card px-3 py-1 text-label-lg text-foreground"
-          >{{ p.label }}</span>
+            as="span"
+            variant="subtle"
+            size="sm"
+            shape="pill"
+            surface="card"
+            :label="p.label"
+            data-testid="culture-pattern-chip"
+          />
           <AppButton
             v-else-if="!readonly"
             variant="subtle"

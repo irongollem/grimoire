@@ -8,6 +8,8 @@
     data-testid="name-culture-picker"
     @update:model-value="emit('update:modelValue', $event === '' ? null : String($event))"
   >
+    <!-- A pinned culture still on its way is what the select shows, not the null label (which would claim the pin is gone). -->
+    <option v-if="loading" :value="modelValue">Loading…</option>
     <option value="">{{ nullLabel }}</option>
     <option v-if="missing && modelValue !== null" :value="modelValue">(missing culture)</option>
     <optgroup v-for="group in cultures.groups.value" :key="group.label" :label="group.label">
@@ -38,5 +40,7 @@ const emit = defineEmits<{ "update:modelValue": [value: string | null] }>();
 
 const cultures = useNameCultures();
 /** Only once both lists are in: a culture still on its way is not a missing one. */
+/** A pin is set and the lists are not in yet. */
+const loading = computed(() => modelValue !== null && !cultures.loaded.value);
 const missing = computed(() => modelValue !== null && cultures.loaded.value && cultures.cultureById(modelValue) === null);
 </script>
