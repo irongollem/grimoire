@@ -97,7 +97,7 @@ The table itself is `components/rules/ScreenReferenceTable.vue`, extracted from 
 
 **Weather (`WeatherWidget.vue`, #1088)** — today's weather where the party is, the moons and a five-day outlook, all computed from the calendar. Picker-only, `maxInstances: 1`, no settings. See Weather under the calendar feature.
 
-**Roll a table (`RollTableWidget.vue`)** — one saved roll table (#120's entity), rolled in place. Configurable, `maxInstances: 4`, picker-only. The entity had existed for months reachable only from Dungeon Craft, which is where you _build_ a wandering-monster table; this is where you use one.
+**Roll a table (`RollTableWidget.vue`)** — one saved roll table (#120's entity), rolled in place. Configurable, `maxInstances: 4`, picker-only. The entity had existed for months reachable only from Dungeon Craft (since #1437 n3 it is Library → Roll Tables), which is where you _build_ a wandering-monster table; this is where you use one.
 
 `src/lib/dashboard/rollTableCard.ts` resolves in **three** states, not two, and that is the difference from the DM screen card: a roll table is a campaign row, so its id can be valid at save time and gone by the next read (deleted, or a campaign switch). `none` = the campaign has no tables; `ready`; `missing` = the layout names one this campaign does not have. A `missing` card **says so and rolls nothing** — substituting the next table would have it roll something the DM never asked for while looking exactly as if it had. An _unconfigured_ card falls to the first table by name, so a freshly added card works before anyone opens the gear; that fallback is a default, not a choice, which is why the settings picker shows empty rather than pre-selecting it.
 

@@ -83,6 +83,17 @@ describe("useDmNavPrefs", () => {
     expect(routes(prefs.groups.value, "world")).toEqual(world);
   });
 
+  // Bug caught: a page added to the registry after an order was saved lands at the top or end of its group
+  // (or is dropped) instead of right after the page that precedes it by default.
+  it("places a page the saved order has never seen after its default predecessor", async () => {
+    localStorage.setItem(
+      "grimoire:dm-nav:a",
+      JSON.stringify({ order: ["/codex", "/vault", "/monsters"], hidden: [], folds: {} }),
+    );
+    const library = routes((await load()).groups.value, "library");
+    expect(library.indexOf("/roll-tables")).toBe(library.indexOf("/vault") + 1);
+  });
+
   // Bug caught: hiding a page shuffles the saved order, its own group's or another's.
   it("moves nothing when a page is hidden, and keeps it in place in the editor", async () => {
     const prefs = await load();

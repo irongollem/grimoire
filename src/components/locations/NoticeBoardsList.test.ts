@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useVirtualGridViewport } from "@/components/common/list/virtualGridTestViewport";
-import DungeonCraftNoticeBoardsTab from "./DungeonCraftNoticeBoardsTab.vue";
+import NoticeBoardsList from "./NoticeBoardsList.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { useListLayout } from "@/composables/useListLayout";
 
@@ -35,12 +35,12 @@ const stubs = {
 };
 
 async function mountTab() {
-  const w = mount(DungeonCraftNoticeBoardsTab, { global: { stubs } });
+  const w = mount(NoticeBoardsList, { global: { stubs } });
   await flushPromises();
   return w;
 }
 
-describe("DungeonCraftNoticeBoardsTab low art", () => {
+describe("NoticeBoardsList low art", () => {
   beforeEach(() => setActivePinia(createPinia()));
   afterEach(() => {
     useLowArt().setLowArt(false);

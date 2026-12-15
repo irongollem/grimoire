@@ -198,7 +198,7 @@ a heading never appears over an empty grid.
 
 ### Dungeon Building
 
-- **Dungeon Craft** — tabbed hub at `/dungeon-craft` for all dungeon prep tools
+- **Dungeon Craft** — three-tab hub at `/dungeon-craft` (Features, Traproom, Enigmarium: "Traps, puzzles and dungeon features"); Roll Tables are `/roll-tables`, Loot Tables a tab of the Item Vault, Notice Boards a tab of the Atlas (#1437 n3)
 - **Dungeon Features** — secret doors, hazards, enigmas; a shared Grimoire library (#1060)
 - **Traps** — full trigger/effect/detection/disable fields; interactive CR Advisor calculator (5 dimensions → CR range + XP + reference benchmarks)
 - **Puzzles** — DM controls hint reveals per-hint; `read_aloud` field; player portal receives realtime updates via Supabase Realtime; `shared_hints[]` array with per-hint Eye toggle

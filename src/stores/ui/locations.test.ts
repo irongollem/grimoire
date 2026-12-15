@@ -56,6 +56,24 @@ describe("Atlas filters", () => {
   });
 });
 
+describe("Notice boards tab filters", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  // Bug: the boards search lights no Clear, or the Atlas Clear wipes it (and the other way round).
+  it("a search lights Clear and Clear empties it, apart from the places filters", () => {
+    const store = useLocationsUiStore();
+    expect(store.noticeBoardsHasActiveFilters).toBe(false);
+    store.noticeBoardsSearch = "inn";
+    store.locationsSearch = "keep";
+    expect(store.noticeBoardsHasActiveFilters).toBe(true);
+    store.resetNoticeBoardsFilters();
+    expect([store.noticeBoardsSearch, store.noticeBoardsHasActiveFilters, store.locationsSearch]).toEqual(["", false, "keep"]);
+  });
+});
+
 describe("Atlas tree expansion", () => {
   beforeEach(() => {
     localStorage.clear();

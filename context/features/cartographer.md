@@ -10,11 +10,10 @@ It is a **publishing tool**: it produces artifacts that are consumed elsewhere (
 
 ### Two entry points
 
-Cartographer is reachable from two places in the nav — both open the same editor:
+Cartographer is reachable from the Make group in the nav (desktop), and a place's site map opens it. Until #1437 n3 it was also a tab of Dungeon Craft; that tab is gone and `/dungeon-craft?tab=cartographer` redirects to `/cartographer`:
 
 | Entry point       | Where in nav                | Mental framing                                                      |
 | ----------------- | --------------------------- | ------------------------------------------------------------------- |
-| Dungeon Craft tab | `/dungeon-craft` (6th tab)  | "I'm prepping a dungeon" — map authoring sits next to traps/puzzles |
 | Publishing Tools  | Make group in sidebar | "I'm making a printable/exportable artifact"                        |
 
 Routes (all):
@@ -22,7 +21,7 @@ Routes (all):
 - `/cartographer` — list of source maps (`dungeon_maps`)
 - `/cartographer/new` — new map, opens the editor
 - `/cartographer/:id` — editor for an existing map
-- `/dungeon-craft?tab=cartographer` — the DC hub tab (same list view, embedded)
+- `/dungeon-craft?tab=cartographer` — redirects to `/cartographer` (the DC hub tab was removed in #1437 n3)
 
 After save/delete, navigate to `/cartographer` (per the post-mutation rule in CLAUDE.md).
 

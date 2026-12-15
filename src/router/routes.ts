@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from "vue-router";
 import { CANON_PART_PATTERN } from "@/lib/canon/canonParts";
+import { dungeonCraftTabRedirect } from "./dungeonCraftRedirect";
 
 export const routes: RouteRecordRaw[] = [
   // ── Root ──────────────────────────────────────────────────────────────
@@ -716,22 +717,39 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: "Item" },
   },
 
-  // Dungeon Craft (tabbed hub: features + traps + puzzles)
+  // Dungeon Craft (tabbed hub: features + traps + puzzles; the other old tabs redirect to their own pages)
   {
     path: "/dungeon-craft",
     name: "dungeon-craft",
     component: () => import("@/views/dungeon-features/DungeonCraftView.vue"),
     meta: { requiresAuth: true, title: "Dungeon Craft" },
+    beforeEnter: dungeonCraftTabRedirect,
   },
   { path: "/dungeon-features", redirect: "/dungeon-craft" },
   { path: "/traps",            redirect: { path: "/dungeon-craft", query: { tab: "traps" } } },
   { path: "/puzzles",          redirect: { path: "/dungeon-craft", query: { tab: "puzzles" } } },
-  { path: "/roll-tables",      redirect: { path: "/dungeon-craft", query: { tab: "roll-tables" } } },
-  { path: "/loot-tables",      redirect: { path: "/dungeon-craft", query: { tab: "loot-tables" } } },
-  { path: "/notice-boards",    redirect: { path: "/dungeon-craft", query: { tab: "notice-boards" } } },
+  { path: "/loot-tables",      redirect: { path: "/vault", query: { tab: "loot-tables" } } },
+  { path: "/notice-boards",    redirect: { path: "/locations", query: { tab: "notice-boards" } } },
 
-  { path: "/roll-tables/new", redirect: { path: "/dungeon-craft", query: { tab: "roll-tables" } } },
-  { path: "/roll-tables/:id", redirect: { path: "/dungeon-craft", query: { tab: "roll-tables" } } },
+  // Roll Tables: a page of its own (#1437); the detail views live beside the other dungeon craft details.
+  {
+    path: "/roll-tables",
+    name: "roll-tables",
+    component: () => import("@/views/rollTables/RollTablesView.vue"),
+    meta: { requiresAuth: true, title: "Roll Tables" },
+  },
+  {
+    path: "/roll-tables/new",
+    name: "roll-table-new",
+    component: () => import("@/views/dungeon-features/RollTableDetailView.vue"),
+    meta: { requiresAuth: true, title: "New Roll Table" },
+  },
+  {
+    path: "/roll-tables/:id",
+    name: "roll-table-detail",
+    component: () => import("@/views/dungeon-features/RollTableDetailView.vue"),
+    meta: { requiresAuth: true, title: "Roll Table" },
+  },
 
   // Cartographer — tile-based map editor (M1 skeleton; see context/features/cartographer.md)
   {

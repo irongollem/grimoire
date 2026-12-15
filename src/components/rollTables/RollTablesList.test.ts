@@ -1,9 +1,12 @@
+import { createRouter, createMemoryHistory, RouterLink } from "vue-router";
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks, useVirtualGridViewport } from "@/components/common/list/virtualGridTestViewport";
 import { sourceLabel } from "@/lib/library/sourceLabel";
-import DungeonCraftRollTablesTab from "./DungeonCraftRollTablesTab.vue";
+import { useRollTablesUiStore } from "@/stores/ui/rollTables";
+import RollTablesList from "./RollTablesList.vue";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
 
 function table(overrides: Partial<RollTable> = {}): RollTable {
@@ -53,18 +56,6 @@ vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn(), fromError: (e: unknown) => String(e) }),
 }));
 
-const LibraryRollTableSheetStub = {
-  props: ["tableId"],
-  emits: ["done", "used"],
-  template: `<div data-testid="library-sheet">{{ tableId }}</div>`,
-};
-
-const RollTableDetailViewStub = {
-  props: ["inlineId", "inlineNew"],
-  emits: ["done"],
-  template: `<div data-testid="detail-view" />`,
-};
-
 // The tab always passes `copy-label="roll table"` to the grid (#598), so the
 // grid always mounts CopyToCampaignDialog — even while closed — and its setup
 // unconditionally calls useDmCampaigns(), which needs a real query client.
@@ -73,9 +64,16 @@ const RollTableDetailViewStub = {
 // DungeonCraftEntityGrid.test.ts).
 useVirtualGridViewport();
 
+const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:rest(.*)*", component: { template: "<div />" } }] });
+let pinia = createPinia();
+beforeEach(() => {
+  pinia = createPinia();
+  setActivePinia(pinia);
+});
+
 function mountTab() {
-  return mount(DungeonCraftRollTablesTab, {
-    global: { stubs: { RollTableDetailView: RollTableDetailViewStub, LibraryRollTableSheet: LibraryRollTableSheetStub, CopyToCampaignDialog: true } },
+  return mount(RollTablesList, {
+    global: { plugins: [pinia, router], stubs: { CopyToCampaignDialog: true } },
   });
 }
 
@@ -83,35 +81,29 @@ function findExact(wrapper: ReturnType<typeof mountTab>, text: string) {
   return wrapper.findAll("button").find((b) => b.text() === text);
 }
 
-function findCardButton(wrapper: ReturnType<typeof mountTab>, name: string) {
-  return wrapper.findAll("button").find((b) => b.text().includes(name));
-}
-
-describe("DungeonCraftRollTablesTab — bulk scope suppresses the inline detail swap (#875)", () => {
+describe("RollTablesList — rows are links, bulk scope stays (#875)", () => {
   beforeEach(() => {
     mocks.tables = [table()];
     mocks.library = [];
   });
 
-  it("opens the inline detail view on a normal click when not selecting", async () => {
+  it("links a card to its own page instead of opening anything inline", async () => {
     const wrapper = mountTab();
     await flushMicrotasks();
-    await findCardButton(wrapper, "Forest Encounters")!.trigger("click");
-    expect(wrapper.find('[data-testid="detail-view"]').exists()).toBe(true);
+    const link = wrapper.findAllComponents(RouterLink).find((l) => l.text().includes("Forest Encounters"));
+    expect(link?.props("to")).toBe("/roll-tables/00000000-0000-4000-8000-0000000000a1");
   });
 
-  it("does not open the inline detail view when the card is clicked while selecting", async () => {
+  it("selects the card instead of following it while selecting", async () => {
     const wrapper = mountTab();
-
+    await flushMicrotasks();
     await findExact(wrapper, "Select")!.trigger("click");
-    await findCardButton(wrapper, "Forest Encounters")!.trigger("click");
-
-    expect(wrapper.find('[data-testid="detail-view"]').exists()).toBe(false);
+    await wrapper.findAll("a").find((b) => b.text().includes("Forest Encounters"))!.trigger("click");
     expect(wrapper.text()).toContain("1 selected");
   });
 });
 
-describe("DungeonCraftRollTablesTab — library tables (#1060)", () => {
+describe("RollTablesList — library tables (#1060)", () => {
   const libraryTable = (overrides: Partial<LibraryRollTable> = {}): LibraryRollTable => ({
     id: "grimoire_forest_road",
     name: "Forest Road",
@@ -131,23 +123,12 @@ describe("DungeonCraftRollTablesTab — library tables (#1060)", () => {
     mocks.library = [libraryTable()];
   });
 
-  it("lists library tables badged with their book and opens one in the read-only sheet", async () => {
+  it("lists library tables badged with their book and links one to its slug page", async () => {
     const wrapper = mountTab();
     await flushMicrotasks();
     expect(wrapper.text()).toContain("Grimoire Dungeon Craft");
-    await findCardButton(wrapper, "Forest Road")!.trigger("click");
-    expect(wrapper.find('[data-testid="library-sheet"]').text()).toBe("grimoire_forest_road");
-    expect(wrapper.find('[data-testid="detail-view"]').exists()).toBe(false);
-  });
-
-  it("selects the own copy once the sheet reports it used", async () => {
-    const wrapper = mountTab();
-    await flushMicrotasks();
-    await findCardButton(wrapper, "Forest Road")!.trigger("click");
-    wrapper.findComponent(LibraryRollTableSheetStub).vm.$emit("used", "11111111-1111-4111-8111-111111111111");
-    await wrapper.vm.$nextTick();
-    expect(wrapper.find('[data-testid="library-sheet"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="detail-view"]').exists()).toBe(true);
+    const link = wrapper.findAllComponents(RouterLink).find((l) => l.text().includes("Forest Road"));
+    expect(link?.props("to")).toBe("/roll-tables/grimoire_forest_road");
   });
 
   it("hides a library table shadowed by an own table of the same name", async () => {
@@ -158,7 +139,7 @@ describe("DungeonCraftRollTablesTab — library tables (#1060)", () => {
   });
 });
 
-describe("DungeonCraftRollTablesTab — finding a table", () => {
+describe("RollTablesList — finding a table", () => {
   const tbl = (n: number, over: Partial<RollTable>) => table({ id: `00000000-0000-4000-8000-0000000000d${n}`, ...over });
   beforeEach(() => {
     mocks.library = [];
@@ -218,5 +199,30 @@ describe("DungeonCraftRollTablesTab — finding a table", () => {
     const wrapper = mountTab();
     await flushMicrotasks();
     expect(wrapper.text()).not.toContain("Forest Encounters");
+  });
+});
+
+describe("RollTablesList — filter state lives in the store", () => {
+  beforeEach(() => {
+    mocks.library = [];
+    mocks.tables = [
+      table({ id: "00000000-0000-4000-8000-0000000000d1", name: "Forest Encounters", dice: "1d20" }),
+      table({ id: "00000000-0000-4000-8000-0000000000d2", name: "Tavern Rumours", dice: "1d6" }),
+    ];
+  });
+
+  it("keeps a search across a remount and Clear resets it", async () => {
+    const first = mountTab();
+    await flushMicrotasks();
+    await first.get('input[type="search"]').setValue("tavern");
+    first.unmount();
+
+    const second = mountTab();
+    await flushMicrotasks();
+    expect(second.text()).not.toContain("Forest Encounters");
+    await second.findAll("button").find((b) => b.text() === "Clear")!.trigger("click");
+    await flushMicrotasks();
+    expect(second.text()).toContain("Forest Encounters");
+    expect(useRollTablesUiStore().rollTablesHasActiveFilters).toBe(false);
   });
 });

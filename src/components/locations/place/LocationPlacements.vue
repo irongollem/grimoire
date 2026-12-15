@@ -127,9 +127,8 @@ function nameOf(p: LocationPlacementWithEntity): string {
   }
 }
 
-// Roll tables have no dedicated detail route today — `/roll-tables/:id`
-// redirects into the Dungeon Craft hub's Roll Tables tab, same as the
-// Familiar's roll table Create, which lands on the same route.
+// Every kind has a detail route of its own: roll tables at `/roll-tables/:id`
+// (a page of their own since #1437 n3), loot tables and notice boards likewise.
 function hrefOf(p: LocationPlacementWithEntity): string {
   switch (kindOf(p)) {
     case "trap": return `/traps/${p.trap_id ?? p.library_trap_id}`;

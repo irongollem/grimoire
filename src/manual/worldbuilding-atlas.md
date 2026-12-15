@@ -19,6 +19,10 @@ The Atlas is Grimoire's location system: every place in your world, nested as de
 | Vague container | World, Plane, Continent, Region or Country: too broad to be a single map pin, so the Atlas pins straight through them to the nearest concrete place inside. |
 | Interior space | A Room or Grounds: bound to its site's floor plan rather than pinned on a map of its own. |
 
+## Places and Notice boards
+
+The Atlas page has two tabs: **Places | Notice boards** (`/locations?tab=notice-boards`). Places is the tree described below; **Notice boards** lists the boards you have pinned for your players. See [Atlas: Notice Boards](#atlas-notice-boards). A place's own page has a **Notice boards here** line with **+ New notice board here**, which makes a board already hung at that place.
+
 ## Browsing the tree
 
 The Atlas is a two-pane explorer: a **location tree** on the left, and a **place pane** on the right showing whatever you've selected. Below a tablet width the two panes swap instead of sharing the screen: tap **All places** to go back to the tree.
@@ -100,6 +104,7 @@ Below the description, a place's **Overview** gathers what the place is carrying
 - **Progress**: three buttons, **Explored**, **Cleared** and **Looted**. A press marks the place; press it again to take it back. Quests can react to these marks, and a place you walk the party into is marked Explored for you.
 - **Loot**: what is waiting in the place. **Add loot** prepares an entry, and a drop sends it to the party's chat.
 - **Prepared Here**: traps, dungeon features, roll tables and loot you have placed at this place.
+- **Notice boards here**: the boards hung at this place, with **+ New notice board here**.
 - **Roads from here**: see the next section.
 - **People in the Area**, **Encounters Here** and **Currently Here** (the party members standing there).
 - **Canon here**: clues and passages of your campaign canon that belong to the place, with a **Found** tick and a **Tell the party** button. See [Canon](#canon).
@@ -114,7 +119,7 @@ A road joins two places and says how far it is, the way a book writes "Neverwint
 2. In **Where does it lead?**, pick the other place.
 3. Type **How far** and choose the unit (miles or km). Give it **Its name** if you like ("the coast road").
 4. Choose **The going** (A road, A track, A river or The sea) and **The ground** it crosses, which slows the party if it is hard going.
-5. If you have roll tables in Dungeon Craft, **Its encounter table** says what may be met on the way.
+5. If you have roll tables (**Library → Roll Tables**), **Its encounter table** says what may be met on the way.
 6. Press **Add road**.
 
 A road shows on both of its places. When both ends are pinned on one map with a scale, the form offers the map's straight-line distance with **Use it**, but the figure you type is the one that is kept. A road cannot be edited: remove it with the bin icon and add it again.
@@ -158,6 +163,7 @@ Players reach a read-only, tree-shaped Atlas at **Atlas** in the Player Portal, 
 ## Related
 
 - [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon)
+- [Atlas: Notice Boards](#atlas-notice-boards)
 - [Factions](#factions)
 - [Pantheon: Gods & Deities](#pantheon-gods-deities)
 - [Calendar System](#calendar-system)

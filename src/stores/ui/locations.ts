@@ -32,6 +32,14 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     locationsFilterType.value = "all";
   }
 
+  // Notice boards tab (the Atlas's second tab): a name search over the boards list.
+  const noticeBoardsSearch = ref("");
+  const noticeBoardsHasActiveFilters = computed(() => noticeBoardsSearch.value !== "");
+
+  function resetNoticeBoardsFilters() {
+    noticeBoardsSearch.value = "";
+  }
+
   // Atlas explorer (DM) — which branches are open, which place is selected, and
   // whether its pane is showing contents or the map. Expansion is not a filter,
   // so `resetLocationsFilters` deliberately leaves it alone: clearing a search
@@ -194,6 +202,9 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     locationsFilterType,
     locationsHasActiveFilters,
     resetLocationsFilters,
+    noticeBoardsSearch,
+    noticeBoardsHasActiveFilters,
+    resetNoticeBoardsFilters,
     locationsExpanded,
     locationsSelectedId,
     locationsRecent,

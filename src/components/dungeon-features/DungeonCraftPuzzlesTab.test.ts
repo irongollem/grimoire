@@ -70,7 +70,7 @@ vi.mock("@/composables/useToast", () => ({
 // CopyToCampaignDialog always mounts here (the tab always passes `copy-label`,
 // #598), and its own setup unconditionally calls useDmCampaigns(), which needs
 // a real query client this suite doesn't stand up — stubbed away, same as
-// DungeonCraftRollTablesTab.test.ts.
+// RollTablesList.test.ts.
 useVirtualGridViewport();
 
 function libraryPuzzle(overrides: Partial<LibraryPuzzle> = {}): LibraryPuzzle {

@@ -17,11 +17,11 @@
   >
     <template #filters>
       <AppButton
-        v-if="dungeonFeaturesUi.noticeBoardsHasActiveFilters"
+        v-if="locationsUi.noticeBoardsHasActiveFilters"
         variant="subtle"
         size="body"
         label="Clear"
-        @click="dungeonFeaturesUi.resetNoticeBoardsFilters()"
+        @click="locationsUi.resetNoticeBoardsFilters()"
       />
     </template>
     <template #card="{ item: board }">
@@ -82,7 +82,7 @@ import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { RouterLink, useRouter } from "vue-router";
 import { useCampaignNoticeBoardPins, useNoticeBoards } from "@/composables/noticeBoards/useNoticeBoards";
-import { useDungeonFeaturesUiStore } from "@/stores/ui/dungeonFeatures";
+import { useLocationsUiStore } from "@/stores/ui/locations";
 import { IconNoticeBoard } from "@/lib/icons";
 import { toPinFace } from "@/lib/noticeBoard/faces";
 import { usePresented } from "@/composables/campaign/usePresentation";
@@ -95,7 +95,7 @@ import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import NoticeBoardStateChip from "@/components/noticeBoard/NoticeBoardStateChip.vue";
 import NoticeBoardPin from "@/components/noticeBoard/NoticeBoardPin.vue";
 import NoticeBoardSurface from "@/components/noticeBoard/NoticeBoardSurface.vue";
-import DungeonCraftEntityGrid from "./DungeonCraftEntityGrid.vue";
+import DungeonCraftEntityGrid from "@/components/dungeon-features/DungeonCraftEntityGrid.vue";
 
 const router = useRouter();
 const { lowArt } = useLowArt();
@@ -107,12 +107,12 @@ const BOARD_LEDGER = [
   { label: "Notices", track: "minmax(0,1fr)" },
   { label: "State", track: "8rem" },
 ];
-const dungeonFeaturesUi = useDungeonFeaturesUiStore();
+const locationsUi = useLocationsUiStore();
 const { data: boards, isLoading: boardsLoading } = useNoticeBoards();
 // One read of the campaign's pins feeds every card's preview, instead of a request per board.
 const { data: allPins } = useCampaignNoticeBoardPins();
 // Filter state lives in the UI store so it survives opening a board and coming back.
-const { noticeBoardsSearch } = storeToRefs(dungeonFeaturesUi);
+const { noticeBoardsSearch } = storeToRefs(locationsUi);
 
 const boardKey = (board: NoticeBoard) => board.id;
 

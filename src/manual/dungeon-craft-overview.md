@@ -3,13 +3,13 @@ title: "Dungeon Craft: Overview"
 section: Dungeon Craft
 section_order: 9
 order: 0
-summary: What Dungeon Craft contains and when to use each of its seven tabs.
-keywords: dungeon craft, overview, traps, traproom, puzzles, enigmarium, roll tables, loot tables, notice boards, features, cartographer, hidden doors, library, sources, sourcebook, generate
+summary: What Dungeon Craft contains (traps, puzzles and dungeon features) and where roll tables, loot tables, notice boards and the Cartographer went.
+keywords: dungeon craft, overview, traps, traproom, puzzles, enigmarium, roll tables, loot tables, notice boards, features, cartographer, hidden doors, library, sources, sourcebook, generate, moved
 ---
 
-Use **Dungeon Craft** to prepare the secrets, hazards, puzzles, tables and maps of an adventure in one place. It is a hub of seven tools. Find it under **Library → Dungeon Craft** in the sidebar. It isn't just for dungeons: use it any time you want scripted hazards, interactive puzzles, random tables, a loot drop, a board of notices for the party, or a tile-based map.
+Use **Dungeon Craft** to prepare the secrets, hazards and puzzles of an adventure in one place. It is a hub of three tools (its description reads "Traps, puzzles and dungeon features"). Find it under **Library → Dungeon Craft** in the sidebar. It isn't just for dungeons: use it any time you want scripted hazards, interactive puzzles or hidden features.
 
-## The seven tabs
+## The three tabs
 
 ### Features
 
@@ -23,37 +23,32 @@ Full mechanical trap definitions: type, trigger, detection and disarm DCs, damag
 
 Rich puzzle definitions with setup text, skill checks, ordered hints you reveal one at a time, a locked solution, and outcomes for success and failure. Reveal a puzzle to specific party members and they see it live in the Player Portal. See [Dungeon Craft: Puzzles](#dungeon-craft-puzzles).
 
-### Roll Tables
+## Where the other tools went
 
-Custom random tables for any die (d4 through d100). Roll directly in Grimoire and see the result. Link table entries to encounters: clicking a rolled entry opens the encounter sheet directly. See [Dungeon Craft: Roll Tables](#dungeon-craft-roll-tables).
+Roll Tables, Loot Tables, Notice Boards and the Cartographer used to be tabs here. Each now lives where you reach for it:
 
-### Loot Tables
+- **Roll Tables** is its own item in the sidebar's Library group, between **Item Vault** and **Character Codex**. See [Roll Tables](#roll-tables).
+- **Loot Tables** is a tab of the **Item Vault**: **Items | Loot tables**. See [Vault: Loot Tables](#vault-loot-tables).
+- **Notice Boards** is a tab of the **Atlas**: **Places | Notice boards**. See [Atlas: Notice Boards](#atlas-notice-boards).
+- The **Cartographer** is under **Make → Cartographer** only (desktop). A place's site map still opens it. See [Cartographer: Overview](#cartographer-overview).
 
-Define loot drop tables with specific items, random-rarity items, and currency pools. Roll for loot, preview results, and drop the chest directly to campaign chat for players to claim. See [Dungeon Craft: Loot Tables](#dungeon-craft-loot-tables).
-
-### Notice Boards
-
-Cork and plank boards where you pin notes, wanted posters, sealed letters and pictures. A notice can carry a quest and a handout, which reach the whole party when a player takes it at the table. Show a board to your players, or present it to open it on every screen, and hang it at a place in your Atlas. See [Dungeon Craft: Notice Boards](#dungeon-craft-notice-boards).
-
-### Cartographer
-
-Grimoire's tile-based map editor, embedded here as a seventh tab so map-drawing sits next to the rest of your dungeon prep. It's the same editor as the standalone **Make → Cartographer** entry in the sidebar (desktop only): both open the same list of maps. See [Cartographer: Overview](#cartographer-overview).
+Old links and bookmarks to the former tabs (`/dungeon-craft?tab=roll-tables` and the others) take you to the new homes.
 
 ## Ready-made content: Dungeon Craft sources
 
-The Features, Traproom, Enigmarium and Roll Tables tabs can show a library of ready-made entries. It is off until you turn it on: click the **book icon** at the top of the page (**Manage Dungeon Craft sources for this campaign**) and enable the books you want. Enabling a book turns it on for all four kinds at once, for this campaign only. Library traps and features can be used as they are or copied with **Customize**; a library puzzle or roll table is copied into your campaign with **Use in campaign**. Loot Tables, Notice Boards and Cartographer have no library.
+The Features, Traproom and Enigmarium tabs can show a library of ready-made entries. It is off until you turn it on: click the **book icon** at the top of the page (**Manage Dungeon Craft sources for this campaign**) and enable the books you want. Enabling a book turns it on for all of its kinds at once, for this campaign only, including the library roll tables that the Roll Tables page shows. Library traps and features can be used as they are or copied with **Customize**; a library puzzle or roll table is copied into your campaign with **Use in campaign**.
 
 ## AI generators
 
-Traproom, Enigmarium, Roll Tables, and Loot Tables each have a **Generate** button that opens the Familiar on the right with a card for that entity type. Features has its own **Generate** button too, described on its page. Generation spends AI credits; each generator's page describes its cost and inputs.
+Traproom, Enigmarium and Features each have a **Generate** button that opens the Familiar on the right with a card for that entity type. Generation spends AI credits; each generator's page describes its cost and inputs. Roll tables and loot tables have their own **Generate** buttons on their own pages.
 
 ## Placing things in your world
 
-Traps, Features, Roll Tables, and Loot Tables can each be dropped into one or more Atlas rooms: the same trap template can sit in several places, and a room's own page lists everything placed there. Each entity's detail page has a **Placed In** panel for this; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon) for the reverse view (a room listing what's placed in it) and for how the Cartographer's Publish step can place things automatically from a drawing. Puzzles work differently: a puzzle names its own **Location** and **Dungeon Feature** anchor directly on its own page, since a puzzle is a one-off instance rather than a reusable template.
+Traps and Features (and, from their own pages, roll tables and loot tables) can each be dropped into one or more Atlas rooms: the same trap template can sit in several places, and a room's own page lists everything placed there. Each entity's detail page has a **Placed In** panel for this; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon) for the reverse view (a room listing what's placed in it) and for how the Cartographer's Publish step can place things automatically from a drawing. Puzzles work differently: a puzzle names its own **Location** and **Dungeon Feature** anchor directly on its own page, since a puzzle is a one-off instance rather than a reusable template.
 
 ## Moving things between campaigns
 
-On the Traproom, Enigmarium, Roll Tables, and Loot Tables tabs, click **Select** to enter multiple-selection mode, then use the bar that appears to **Move** or **Copy** the selected entries to a different campaign you DM. Each entity's own page also has a **Copy to campaign…** action for one at a time. Features has no bulk move/copy on its grid.
+On the Traproom and Enigmarium tabs, click **Select** to enter multiple-selection mode, then use the bar that appears to **Move** or **Copy** the selected entries to a different campaign you DM. Each entity's own page also has a **Copy to campaign…** action for one at a time. Features has no bulk move/copy on its grid.
 
 ## Campaign scope
 

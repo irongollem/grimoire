@@ -27,7 +27,7 @@ The sidebar (or, on a phone/tablet, the bottom bar's **More** sheet) is organize
 | --- | --- |
 | **Run** | What you touch at the table: Dashboard, Party, Encounters, Sessions, Soundboard, Notes, Workshop, Interlude, and Table (when the AI table is open to you). |
 | **World** | The campaign's own records: NPCs, Atlas, Quests, Factions, Pantheon, Canon, Web and Calendar. |
-| **Library** | The 5e material a campaign draws on: Reliquary (DM screen, rules, this manual), Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft and Hall of Heroes. Not gated to a campaign: you can browse it before picking one. |
+| **Library** | The 5e material a campaign draws on: Reliquary (DM screen, rules, this manual), Bestiary, Spellbook, Item Vault, Roll Tables, Character Codex, Dungeon Craft and Hall of Heroes. Not gated to a campaign: you can browse it before picking one. |
 | **Make** | Tools that produce something to print, hand out or show: Gallery, Scriptorium, Illuminator, Character Sheet, Card Forge, The Mint, Simulacrum, Book Nook and Cartographer. Everything except Gallery and Scriptorium is desktop-only (A4/letter output isn't practical on a phone). |
 
 **Campaign settings** is the gear beside the campaign name. You can reorder and hide pages: see [Finding Your Way Around](#finding-your-way-around).
@@ -77,7 +77,7 @@ Nothing on this page: it's the DM's front door. Once they join via your invite l
 > If you've never run a session here before, do steps 1–3 above before anything else: an empty campaign with no players invited is the single biggest reason a first session stalls.
 
 - Free gets the full DM and player experience by hand, with modest limits on how much you can create: see [Billing & Subscription](#billing-subscription). **AI generation works on Free too**, billed to credits, once the campaign's AI Assistant toggle is on; Pro adds a monthly credit allowance. See [AI Generation & Credits](#ai-generation-credits).
-- The Library group (Reliquary, Bestiary, Spellbook, Item Vault, Character Codex, Dungeon Craft, Hall of Heroes) is visible even with no campaign selected: browse it while you're still deciding what to build.
+- The Library group (Reliquary, Bestiary, Spellbook, Item Vault, Roll Tables, Character Codex, Dungeon Craft, Hall of Heroes) is visible even with no campaign selected: browse it while you're still deciding what to build.
 
 ## Related
 

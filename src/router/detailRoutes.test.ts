@@ -68,3 +68,28 @@ describe.each(NESTED_LISTS)("$label detail route", ({ list, detail, siblings }) 
     expect(router.resolve(list.path).meta.fullscreenMobile).toBeUndefined();
   });
 });
+
+// Dungeon Craft shrank to three tabs (#1437): Roll Tables is its own page, and the other old tabs redirect out.
+describe("Roll Tables and the old Dungeon Craft tabs", () => {
+  // Bug caught: the old /roll-tables/:id redirect record left in place, bouncing a table to Dungeon Craft.
+  it("resolves a roll table by id to its detail route", () => {
+    const resolved = router.resolve("/roll-tables/abc");
+    expect(resolved.name).toBe("roll-table-detail");
+    expect(resolved.params.id).toBe("abc");
+    expect(router.resolve("/roll-tables/new").name).toBe("roll-table-new");
+    expect(router.resolve("/roll-tables").name).toBe("roll-tables");
+  });
+
+  // Bug caught: beforeEnter not wired, so ?tab=cartographer renders a Features page.
+  it("sends an old Dungeon Craft tab link to its new home", async () => {
+    const r = createRouter({ history: createMemoryHistory(), routes });
+    const guard = r.resolve("/dungeon-craft?tab=cartographer").matched.at(-1)?.beforeEnter;
+    expect(guard).toBeTypeOf("function");
+    expect((guard as (to: unknown) => unknown)(r.resolve("/dungeon-craft?tab=cartographer"))).toEqual({ path: "/cartographer" });
+  });
+
+  it("redirects the loot-table and notice-board lists to their new pages", () => {
+    expect(router.resolve("/loot-tables").matched.at(-1)?.redirect).toEqual({ path: "/vault", query: { tab: "loot-tables" } });
+    expect(router.resolve("/notice-boards").matched.at(-1)?.redirect).toEqual({ path: "/locations", query: { tab: "notice-boards" } });
+  });
+});

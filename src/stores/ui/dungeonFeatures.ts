@@ -1,30 +1,8 @@
-// Loot Tables tab filters and Dungeon Craft filters.
+// Dungeon Craft (Dungeon Features) filters. Loot-table, notice-board and roll-table filters live with their pages.
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 
 export const useDungeonFeaturesUiStore = defineStore("ui:dungeonFeatures", () => {
-  // Loot Tables tab filters
-  const lootTablesSearch = ref("");
-  const lootTablesTierFilter = ref("");
-
-  const lootTablesHasActiveFilters = computed(
-    () => lootTablesSearch.value !== "" || lootTablesTierFilter.value !== "",
-  );
-
-  function resetLootTablesFilters() {
-    lootTablesSearch.value = "";
-    lootTablesTierFilter.value = "";
-  }
-
-  // Notice Boards tab filters
-  const noticeBoardsSearch = ref("");
-  const noticeBoardsHasActiveFilters = computed(() => noticeBoardsSearch.value !== "");
-
-  function resetNoticeBoardsFilters() {
-    noticeBoardsSearch.value = "";
-  }
-
-  // Dungeon Craft (Dungeon Features) UI state
   const dungeonFeaturesSearch = ref("");
   const dungeonFeaturesFilterType = ref("");
 
@@ -38,13 +16,6 @@ export const useDungeonFeaturesUiStore = defineStore("ui:dungeonFeatures", () =>
   }
 
   return {
-    lootTablesSearch,
-    lootTablesTierFilter,
-    lootTablesHasActiveFilters,
-    resetLootTablesFilters,
-    noticeBoardsSearch,
-    noticeBoardsHasActiveFilters,
-    resetNoticeBoardsFilters,
     dungeonFeaturesSearch,
     dungeonFeaturesFilterType,
     dungeonFeaturesHasActiveFilters,

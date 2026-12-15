@@ -11,7 +11,7 @@ const offersNone = () => false;
 const PAGES = [
   "/dashboard", "/notes", "/canon", "/quests", "/calendar", "/npcs", "/locations", "/encounters", "/soundboard",
   "/table", "/party", "/factions", "/deities", "/web", "/crafting", "/downtime", "/sessions", "/campaign/settings",
-  "/rules", "/monsters", "/spells", "/vault", "/codex", "/dungeon-craft", "/hall-of-heroes", "/gallery",
+  "/rules", "/monsters", "/spells", "/vault", "/codex", "/roll-tables", "/dungeon-craft", "/hall-of-heroes", "/gallery",
   "/scriptorium", "/illuminator", "/character-sheet", "/forge", "/tokens", "/minis", "/book-nook", "/cartographer",
 ];
 

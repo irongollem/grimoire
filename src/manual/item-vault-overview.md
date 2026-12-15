@@ -19,6 +19,10 @@ Use the **Vault** to build and hand out items. It is your library of item templa
 | Shared / library item | A published item your account did not create: read-only until you clone it |
 | Identification | Magic items can show players a mundane appearance/description until the DM identifies them |
 
+## Items and Loot tables
+
+The Vault page has two tabs: **Items | Loot tables** (`/vault?tab=loot-tables`). Items is the template list described below. The **Loot tables** tab holds your drop tables (a hoard, a monster's drop), with **Generate** and **New Loot Table**. See [Vault: Loot Tables](#vault-loot-tables).
+
 ## Browsing and filtering
 
 The list filters by:
@@ -130,6 +134,7 @@ Clicking any item row or slot opens its **detail panel**, which, once identified
 
 ## Related
 
+- [Vault: Loot Tables](#vault-loot-tables)
 - [Item Tags Overview](#item-tags-overview)
 - [Ranged Weapons & Ammunition](#ranged-weapons-ammunition)
 - [Containers](#containers)

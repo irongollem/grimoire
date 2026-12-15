@@ -45,7 +45,7 @@ describe("featureForPath", () => {
     for (const path of [
       "/dashboard", "/quests/abc", "/npcs", "/locations/abc/map", "/locations/abc/table",
       "/notes", "/soundboard", "/hall-of-heroes", "/play", "/play/journal", "/play/atlas", "/play/party",
-      "/play/home", "/play/fallen", "/campaign/settings", "/dungeon-craft", "/cartographer",
+      "/play/home", "/play/fallen", "/campaign/settings", "/dungeon-craft", "/cartographer", "/roll-tables", "/roll-tables/abc",
     ]) {
       expect(featureForPath(path), path).toBeNull();
     }

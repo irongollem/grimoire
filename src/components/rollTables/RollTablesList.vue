@@ -1,23 +1,5 @@
 <template>
-  <!-- A library table opens read only; "Use in campaign" selects the copy -->
-  <LibraryRollTableSheet
-    v-if="selectedRollTableId && isLibraryId(selectedRollTableId)"
-    :table-id="selectedRollTableId"
-    @done="closeInlineRollTable"
-    @used="selectedRollTableId = $event"
-  />
-
-  <!-- Inline detail: editing or creating a table -->
-  <RollTableDetailView
-    v-else-if="selectedRollTableId || inlineNewRollTable"
-    :inline-id="selectedRollTableId ?? undefined"
-    :inline-new="inlineNewRollTable"
-    @done="closeInlineRollTable"
-  />
-
-  <!-- List -->
   <DungeonCraftEntityGrid
-    v-else
     :items="rollTables"
     :is-loading="rollTablesLoading"
     v-model:search="rollTablesSearch"
@@ -33,7 +15,7 @@
     table="roll_tables"
     :ids="rollTableFilteredIds"
     copy-label="roll table"
-    @empty-action="inlineNewRollTable = true"
+    @empty-action="router.push('/roll-tables/new')"
   >
     <template #filters>
       <AppSelect
@@ -45,6 +27,13 @@
         <option value="">All Dice</option>
         <option v-for="d in ROLL_TABLE_DICE" :key="d" :value="d">{{ d }}</option>
       </AppSelect>
+      <AppButton
+        v-if="rollTablesUi.rollTablesHasActiveFilters"
+        variant="subtle"
+        size="body"
+        label="Clear"
+        @click="rollTablesUi.resetRollTableFilters()"
+      />
     </template>
     <template #card="{ item: t, selecting, isSelected, toggle }">
       <BulkSelectableCard
@@ -58,7 +47,7 @@
           surface="card"
           block
           class="h-full flex-col items-start justify-start rounded-lg p-3 text-left"
-          @click="selectedRollTableId = t.id"
+          :to="`/roll-tables/${t.id}`"
         >
           <div class="flex items-start justify-between gap-2 mb-1 w-full">
             <h3 class="flex-1 text-heading-sm font-bold text-foreground leading-tight">{{ t.name }}</h3>
@@ -72,10 +61,7 @@
         </AppButton>
       </BulkSelectableCard>
     </template>
-    <!--
-      A roll table opens inline in this tab (no route), so the row is not an
-      EntityListRow link: it is the same button the card is, laid out as a line.
-    -->
+    <!-- The row is the same link the card is, laid out as a line. -->
     <template #row="{ item: t, selecting, isSelected, toggle }">
       <BulkSelectableCard
         :selected="isSelected(t.id)"
@@ -88,7 +74,7 @@
           surface="card"
           block
           class="justify-start gap-3 rounded-lg p-4 text-left"
-          @click="selectedRollTableId = t.id"
+          :to="`/roll-tables/${t.id}`"
         >
           <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted">
             <IconDice class="h-5 w-5 text-muted-foreground/40" />
@@ -109,7 +95,10 @@
 import { useDungeonCraftBooksOffered } from "@/composables/library/useEnabledSources";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import SourceBadge from "@/components/common/entity/SourceBadge.vue";
-import { ref, computed } from "vue";
+import { computed } from "vue";
+import { storeToRefs } from "pinia";
+import { useRouter } from "vue-router";
+import { useRollTablesUiStore } from "@/stores/ui/rollTables";
 import { useLibraryRollTables, useRollTables } from "@/composables/dungeon-features/useRollTables";
 import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
 import { ROLL_TABLE_DICE } from "@/types/rollTable.types";
@@ -118,19 +107,9 @@ import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import BulkSelectableCard from "@/components/common/list/BulkSelectableCard.vue";
-import DungeonCraftEntityGrid from "./DungeonCraftEntityGrid.vue";
-import LibraryRollTableSheet from "./LibraryRollTableSheet.vue";
-import RollTableDetailView from "@/views/dungeon-features/RollTableDetailView.vue";
+import DungeonCraftEntityGrid from "@/components/dungeon-features/DungeonCraftEntityGrid.vue";
 
-const selectedRollTableId = ref<string | null>(null);
-const inlineNewRollTable  = ref(false);
-
-function closeInlineRollTable() {
-  selectedRollTableId.value = null;
-  inlineNewRollTable.value  = false;
-}
-
-defineExpose({ selectedRollTableId, inlineNewRollTable, closeInlineRollTable });
+const router = useRouter();
 
 // An empty list with Grimoire's books on offer means none is switched on (#1060).
 const booksOffered = useDungeonCraftBooksOffered();
@@ -152,8 +131,9 @@ const isLibraryTable = (t: RollTableEntryRow): t is LibraryRollTable => isLibrar
 const { labelFor } = useSourceTitles();
 /** The book a library table is from; an own table has none. */
 const tableBook = (t: RollTableEntryRow) => (isLibraryTable(t) ? labelFor(t.source) : null);
-const rollTablesSearch    = ref("");
-const rollTablesDieFilter = ref("");
+// Filter state lives in the UI store so it survives opening a table and coming back.
+const rollTablesUi = useRollTablesUiStore();
+const { rollTablesSearch, rollTablesDieFilter } = storeToRefs(rollTablesUi);
 
 const rollTableKey = (table: RollTableEntryRow) => table.id;
 

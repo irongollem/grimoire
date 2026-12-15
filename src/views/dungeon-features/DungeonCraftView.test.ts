@@ -40,13 +40,13 @@ beforeEach(() => {
   mocks.system = "dnd5e-2024";
 });
 
-// #934: dungeon features, traps and loot tables are written by generators the server
-// refuses in a Generic campaign (`generate-entity-text` "feature", `generate-trap`, `generate-loot`).
+// #934: dungeon features and traps are written by generators the server
+// refuses in a Generic campaign (`generate-entity-text` "feature", `generate-trap`).
 describe("DungeonCraftView generate buttons", () => {
   it.each([
     ["features", "dungeon_feature"],
     ["traps", "trap"],
-    ["loot-tables", "loot_table"],
+    ["puzzles", "puzzle"],
   ] as const)("the %s tab offers Generate in a 5e campaign and opens its card in the Familiar", async (tab, generatorId) => {
     const w = mountView(tab);
     const button = w.findAll("button").find((b) => b.text() === "Generate");
@@ -55,17 +55,24 @@ describe("DungeonCraftView generate buttons", () => {
     expect(useAskUiStore().pendingGenerator).toMatchObject({ generatorId });
   });
 
-  it.each(["features", "traps", "loot-tables"])("the %s tab offers no Generate in a Generic campaign", (tab) => {
+  it.each(["features", "traps"])("the %s tab offers no Generate in a Generic campaign", (tab) => {
     mocks.system = "generic";
     const w = mountView(tab);
     expect(w.findAll("button").some((b) => b.text() === "Generate")).toBe(false);
     expect(w.findAll("button").some((b) => b.text().startsWith("New"))).toBe(true);
   });
 
-  // Roll tables are written by a generator that has no rules in it: Generic keeps it.
-  it("keeps the roll-table Generate in a Generic campaign", () => {
+  // Puzzles are written by a generator that has no rules in it: Generic keeps it.
+  it("keeps the puzzle Generate in a Generic campaign", () => {
     mocks.system = "generic";
-    const w = mountView("roll-tables");
+    const w = mountView("puzzles");
     expect(w.findAll("button").some((b) => b.text() === "Generate")).toBe(true);
+  });
+
+  // Bug caught: a legacy tab value (the route redirects most, a same-route query change does not) rendering the Puzzles
+  // branch, the template's v-else, instead of Features.
+  it("falls back to Features for a tab it no longer has", () => {
+    const w = mountView("roll-tables");
+    expect(w.findAll("button").some((b) => b.text() === "New Feature")).toBe(true);
   });
 });

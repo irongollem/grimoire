@@ -35,6 +35,7 @@ import {
   IconNavSpellbook,
   IconNavTable,
   IconNavWorkshop,
+  IconTable,
 } from "@/lib/icons";
 import type { Component } from "vue";
 import type { GameFeature } from "@/systems/registry";
@@ -221,7 +222,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Atlas",
         to: "/locations",
-        aliases: ["locations", "places"],
+        aliases: ["locations", "places", "notice boards"],
         singular: "location",
         icon: IconNavAtlas,
         description: "Realms, cities & dungeons",
@@ -328,11 +329,19 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Item Vault",
         shortLabel: "Items",
         to: "/vault",
-        aliases: ["items", "magic items", "equipment"],
+        aliases: ["items", "magic items", "equipment", "loot tables", "treasure"],
         singular: "item",
         feature: "item-vault",
         icon: IconNavItemVault,
         description: "Equipment & magic items",
+      },
+      {
+        label: "Roll Tables",
+        to: "/roll-tables",
+        aliases: ["random tables", "rumours", "weather", "encounter table"],
+        singular: "roll table",
+        icon: IconTable,
+        description: "Rumours, weather, encounters and any table you roll on",
       },
       {
         label: "Character Codex",
@@ -348,9 +357,9 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Dungeon Craft",
         plain: "traps and puzzles",
         to: "/dungeon-craft",
-        aliases: ["traps", "puzzles", "roll tables"],
+        aliases: ["traps", "puzzles", "secret doors", "hazards"],
         icon: IconNavDungeonCraft,
-        description: "Secret doors, traps, hazards & dungeon enigmas",
+        description: "Traps, puzzles and dungeon features",
       },
       {
         label: "Hall of Heroes",
