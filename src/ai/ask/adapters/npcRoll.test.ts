@@ -51,6 +51,25 @@ function rolled(e: NpcRollEnv, said = nothing, seed = 7) {
   return result;
 }
 
+const MIXED = { ...culture("mixed", ["al", "be", "co", "da", "el", "fa", "ga", "ha"], ["rin", "mon", "vel", "dar", "sen", "tho"]), patterns: ["given_short" as const, "given_family" as const] };
+
+describe("rollNpc names", () => {
+  // Bug caught: the rolled NPC getting a one-word name ("Oak") where the culture has a two-word pattern, as the name die avoids.
+  it("rolls a full, two-word name wherever the culture has one", () => {
+    const e = env({}, { cultures: [MIXED], cultureById: () => MIXED });
+    for (let seed = 1; seed <= 25; seed++) {
+      expect(rolled(e, nothing, seed).parts[0].value, `seed ${seed}`).toContain(" ");
+    }
+  });
+
+  // Bug caught: a rolled name equal to a person, place or faction already in the campaign.
+  it("skips a name the campaign already has", () => {
+    const first = rolled(env(), nothing, 9).parts[0].value;
+    const again = rolled(env({}, { avoid: new Set([first.toLowerCase()]) }), nothing, 9).parts[0].value;
+    expect(again).not.toBe(first);
+  });
+});
+
 describe("rollNpc", () => {
   // Bug caught: a campaign without the Grimoire Tables book rolling blank rows instead of asking to switch it on.
   it("asks for the Tables book when one of its tables is not switched on", () => {

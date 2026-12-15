@@ -381,6 +381,10 @@ export function useNpcAskAdapter(): AskAdapter {
     const campaignId = campaign.activeCampaignId;
     if (!campaignId) return { ok: false, result: failedRun("NPC", "No active campaign selected.") };
     tablesWanted.value = true;
+    // The names already in the campaign are skipped, as the Name card and the name die do, so the people, places and
+    // factions are read before the roll, whatever the proposal ties the NPC to.
+    lookupsWanted.value = true;
+    peopleWanted.value = true;
     // Sets what the proposal's ties wait on; the roll waits for them (and the tables) to be read, then reads again.
     understand(proposal);
     const settled = await untilReady(
@@ -403,6 +407,7 @@ export function useNpcAskAdapter(): AskAdapter {
         biome: place ? biomeOfPlace({ terrain: place.terrain, climate: place.climate, locationType: place.location_type }) : null,
         era: askUi.nameEra,
         speciesCultures: speciesOptionsFrom(species.data.value).map((s) => ({ label: s.label, cultureId: s.cultureId })),
+        avoid: new Set([...(npcs.value ?? []), ...(locations.value ?? []), ...(factions.value ?? [])].map((r) => r.name.trim().toLowerCase())),
       },
     }, { name: form.name, race: read.race ?? "", role: read.role ?? "" }, seed);
     if (!rolled.ok) return "needsBook" in rolled ? { ok: false, needsBook: rolled.needsBook } : { ok: false, result: failedRun("NPC", rolled.error) };

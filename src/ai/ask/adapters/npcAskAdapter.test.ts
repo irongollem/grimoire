@@ -524,6 +524,14 @@ describe("useNpcAskAdapter", () => {
       expect(result?.parts.reduce((sum, p) => sum + p.credits, 0)).toBe(0);
     });
 
+    // Bug caught: the roll not passing the campaign's people to the name builder, so it could roll a name an NPC already has.
+    it("does not roll a name a person in the campaign already has", async () => {
+      const first = (await drafted({}, undefined, 11)).parts.find((p) => p.key === "name")!.value;
+      state.npcs = [{ id: "n-existing", name: first.toUpperCase() }];
+      const again = (await drafted({}, undefined, 11)).parts.find((p) => p.key === "name")!.value;
+      expect(again).not.toBe(first);
+    });
+
     // Bug caught: a rolled NPC saved as if a model wrote it (ruling Q3: provenance is for AI output only).
     it("saves with no AI provenance, and the rolled quirk, voice and want in their own fields", async () => {
       const draft = await drafted();

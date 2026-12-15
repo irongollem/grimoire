@@ -94,7 +94,7 @@ export function rollNpc(env: NpcRollEnv, said: NpcGiven, seed: number): NpcRolle
       all: env.names.cultures,
     });
     if (culture === null) return null;
-    const built = buildNames(culture, { kind: "both", count: 1, seed: partSeedValue, avoid: env.names.avoid })[0];
+    const built = buildNames(culture, { kind: "full", count: 1, seed: partSeedValue, avoid: env.names.avoid })[0];
     if (built === undefined) return null;
     return { key: "name", label: "Name", value: built.text, source: `Grimoire Names · ${culture.name}`, rollable: true };
   }
