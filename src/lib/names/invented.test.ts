@@ -32,6 +32,14 @@ describe("buildInvented", () => {
     expect(buildInvented({ training: TRAINING, kind: "both", count: 3, seed: 1 }).every((n) => n.words.length === 2 && n.engine === "invented")).toBe(true);
     expect(buildInvented({ training: TRAINING, kind: "family", count: 3, seed: 1 }).every((n) => n.words.length === 1)).toBe(true);
   });
+  // Bug caught: the default minimum length dropping, letting two-letter words (vorra's "ra" tail run) out as names.
+  it("never invents a word shorter than three letters with the default bounds", () => {
+    const training = ["vorra", "zanra", "kelra", "ravel", "ranik", "zakel", "zamir", "kenor", "korin"];
+    const words = [1, 2, 3, 4, 5, 6].flatMap((seed) => buildInvented({ training, kind: "both", count: 20, seed }).flatMap((n) => n.words));
+    expect(words.length).toBeGreaterThan(0);
+    // "ra" and "za" are reachable (a start "^ra" and an ending "ra$" are both in the data); only the minimum keeps them out.
+    expect(words.every((w) => w.length >= 3)).toBe(true);
+  });
   it("skips avoided names and keeps the batch unique", () => {
     const first = buildInvented({ training: TRAINING, kind: "given", count: 8, seed: 2 });
     const avoid = new Set(first.map((n) => n.text.toLowerCase()));
