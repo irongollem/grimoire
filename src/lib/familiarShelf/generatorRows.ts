@@ -1,6 +1,7 @@
 /**
- * The shelf's AI rows (#1449): every generator a DM can start from nothing, opening the card its page's Generate button
- * opens. A generator that works on an existing record (`fill`, or a `target`) or in its own screen is not here.
+ * The shelf's AI rows (#1449): every generator a DM can start from nothing and that has no analog twin, opening the card
+ * its page's Generate button opens. NPC is not here: it is an analog row (`analogRows`), shown at every stop. A generator
+ * that works on an existing record (`fill`, or a `target`) or in its own screen is not here either.
  */
 import type { Component } from "vue";
 import { ASK_GENERATORS, type AskGenerator } from "@edge-shared/agent/askContract";
@@ -23,8 +24,11 @@ import {
 } from "@/lib/icons";
 import type { ShelfSource } from "@/lib/familiarShelf/shelf";
 
+/** NPC has its own analog row (`analogRows`), so it is not listed a second time here. */
+const ANALOG = ["npc"];
+
 /** The first rows shown, in this order; the rest follow in the catalogue's own. */
-const FIRST = ["npc", "monster", "spell", "quest_hooks", "music_track"];
+const FIRST = ["monster", "spell", "quest_hooks", "music_track"];
 
 /** Where the catalogue's noun is not the word for a list of things to make. */
 const LABELS: Readonly<Record<string, string>> = {
@@ -68,7 +72,7 @@ const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(
 export const generatorRows: ShelfSource = ({ canAskInWords, offers, openGenerator }) => {
   if (!canAskInWords) return [];
   // `filter` hands back a copy, so sorting it leaves the catalogue's order alone.
-  return ASK_GENERATORS.filter((g) => startsFromNothing(g) && (!g.fiveE || offers("stat-blocks")))
+  return ASK_GENERATORS.filter((g) => startsFromNothing(g) && !ANALOG.includes(g.id) && (!g.fiveE || offers("stat-blocks")))
     .sort((a, b) => rank(a) - rank(b))
     .map((g) => ({
       id: g.id,

@@ -44,6 +44,11 @@ import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { FREE_ASKS_PER_DAY, type AskReportDraft } from "@edge-shared/agent/askContract";
 import { useAskAdapters } from "@/ai/ask/useAskAdapters";
 import { useAskConversation, type AskNotice } from "@/composables/ask/useAskConversation";
+import type { RolledPress } from "@/composables/ask/askItems";
+import { useRumourRoller } from "@/ai/ask/rollers/useRumourRoller";
+import { useTrinketRoller } from "@/ai/ask/rollers/useTrinketRoller";
+import type { RollOnlyGenerator, RollOnlyId } from "@/lib/ask/askRoll";
+import { useEnableSource } from "@/composables/library/useEnabledSources";
 import { stopVoiceLines } from "@/composables/voices/useVoiceLineSpeech";
 import { primeAudioMeter } from "@/composables/voices/audioMeter";
 import { loadLastAskConversation } from "@/composables/ask/askHistory";
@@ -96,7 +101,11 @@ const words = useCanAskInWords();
 /** The DM asked for the shelf back over the conversation; any choice or new words returns to the thread. */
 const shelfAsked = ref(false);
 
+const enableSource = useEnableSource();
+
 const convo = useAskConversation({
+  // "Switch it on" on a rolled card whose book is not on for the campaign (Grimoire Tables): its roll runs again after.
+  enableBook: async (book) => { await enableSource.mutateAsync({ source_slug: book.slug, source_title: book.title }); },
   canAskInWords: () => words.value,
   bind: useStatBlockBinder(),
   campaignId: () => campaign.activeCampaignId,
@@ -130,6 +139,31 @@ useAskPendingTable({
   rolled: (table, roll) => convo.addTableRoll(table, roll),
   failed: (message) => convo.fail(message),
 });
+
+// A generator that is only rolled (Rumour, Trinket): its rolled card opens straight, free, with nothing to type. Built
+// here, in setup, but they read nothing until a roll asks (the panel is mounted on every page).
+const rollers: Record<RollOnlyId, RollOnlyGenerator> = { rumour: useRumourRoller(), trinket: useTrinketRoller() };
+watch(
+  () => ui.pendingRoller,
+  (pending) => {
+    const taken = pending ? ui.takePendingRoller() : null;
+    if (taken === null) return;
+    shelfAsked.value = false;
+    void convo.rollOnly(rollers[taken]);
+  },
+  { immediate: true },
+);
+
+// The shelf's Weather row: today's sky as a card in the thread, read from the calendar when drawn.
+watch(
+  () => ui.pendingWeather,
+  (pending) => {
+    if (!pending || !ui.takePendingWeather()) return;
+    shelfAsked.value = false;
+    convo.addWeather();
+  },
+  { immediate: true },
+);
 
 // The shelf's Names row asks for a Name card: it joins the thread, free, with nothing to type.
 watch(
@@ -259,7 +293,8 @@ const surfaceHandlers = {
   cancel: convo.cancel,
   adjust: convo.adjust,
   concept: convo.setConcept,
-  quick: (id: number) => void convo.quick(id),
+  roll: (id: number) => void convo.roll(id),
+  "roll-press": (id: number, press: RolledPress) => void convo.pressRoll(id, press),
   create: (id: number) => void convo.createPreview(id),
   again: (id: number) => void convo.againPreview(id),
   act: (id: number, section: number, row: number) => void convo.actOnRow(id, section, row),

@@ -10,6 +10,8 @@ import { _resetModalStack, useModalStack } from "@/components/common/overlays/mo
 const notice = vi.hoisted(() => ({ answer: true }));
 vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("vue-router", async () => ({ useRoute: () => ({ fullPath: "/x", path: "/x", query: {}, meta: {} }), useRouter: () => ({ push: vi.fn() }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
+// The panel makes the mutation "Switch it on" runs (a rolled card whose book is off); no query client is behind these tests.
+vi.mock("@/composables/library/useEnabledSources", () => ({ useEnableSource: () => ({ mutateAsync: vi.fn(async () => undefined) }) }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(true) }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}), drawerTransition: () => ({}), prefersReducedMotion: () => true }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ openOutOfCredits: vi.fn() }) }));
@@ -29,6 +31,19 @@ vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p da
 vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => ref(true) }));
 vi.mock("@/components/ask/FamiliarShelf.vue", () => ({ __esModule: true, default: { template: "<div />" } }));
 vi.mock("@/composables/ask/useFamiliarTables", () => ({ useFamiliarTables: () => ({ ready: ref(false), failed: ref(false), resolve: () => null }) }));
+
+// The Rumour and Trinket rollers read tables, items and notice boards (they have their own tests); here a roll lands one fixed part.
+const rolledPart = { key: "rumour", label: "Rumour", value: "Fog rolls in", source: "Grimoire Tables · Rumours", rollable: true };
+const fakeRoller = (id: "rumour" | "trinket") => ({
+  id,
+  roll: async () => ({ ok: true as const, draft: { action: "", noun: id, titleKey: null, parts: [{ ...rolledPart, key: id }], reroll: (_key: string, _seed: number, parts: readonly unknown[]) => parts[0] } }),
+});
+vi.mock("@/ai/ask/rollers/useRumourRoller", () => ({ useRumourRoller: () => fakeRoller("rumour") }));
+vi.mock("@/ai/ask/rollers/useTrinketRoller", () => ({ useTrinketRoller: () => fakeRoller("trinket") }));
+// A rolled rumour's board chooser reads the notice boards; no query client is behind these tests.
+vi.mock("@/ai/ask/rollers/useRumourPin", () => ({ useRumourPin: () => ({ loadBoards: async () => [], pinRumour: vi.fn() }) }));
+// The Weather card reads the calendar, and has its own tests.
+vi.mock("@/components/ask/AskWeatherCard.vue", () => ({ __esModule: true, default: { template: '<div data-testid="weather-card-stub" />' } }));
 
 import AskPanel from "./AskPanel.vue";
 

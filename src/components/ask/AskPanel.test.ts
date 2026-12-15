@@ -16,6 +16,8 @@ const replace = vi.fn();
 const notice = vi.hoisted(() => ({ answer: true }));
 vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("vue-router", async () => ({ useRoute: () => route, useRouter: () => ({ push, replace }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
+// The panel makes the mutation "Switch it on" runs (a rolled card whose book is off); no query client is behind these tests.
+vi.mock("@/composables/library/useEnabledSources", () => ({ useEnableSource: () => ({ mutateAsync: vi.fn(async () => undefined) }) }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(false) }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}), drawerTransition: () => ({}), prefersReducedMotion: () => true }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ openOutOfCredits: vi.fn() }) }));
@@ -89,6 +91,19 @@ vi.mock("@/composables/tableQuestions/useEntryPictures", async () => {
   const { ref: r } = await import("vue");
   return { useEntryPictures: () => r(new Map()) };
 });
+
+// The Rumour and Trinket rollers read tables, items and notice boards (they have their own tests); here a roll lands one fixed part.
+const rolledPart = { key: "rumour", label: "Rumour", value: "Fog rolls in", source: "Grimoire Tables · Rumours", rollable: true };
+const fakeRoller = (id: "rumour" | "trinket") => ({
+  id,
+  roll: async () => ({ ok: true as const, draft: { action: "", noun: id, titleKey: null, parts: [{ ...rolledPart, key: id }], reroll: (_key: string, _seed: number, parts: readonly unknown[]) => parts[0] } }),
+});
+vi.mock("@/ai/ask/rollers/useRumourRoller", () => ({ useRumourRoller: () => fakeRoller("rumour") }));
+vi.mock("@/ai/ask/rollers/useTrinketRoller", () => ({ useTrinketRoller: () => fakeRoller("trinket") }));
+// A rolled rumour's board chooser reads the notice boards; no query client is behind these tests.
+vi.mock("@/ai/ask/rollers/useRumourPin", () => ({ useRumourPin: () => ({ loadBoards: async () => [], pinRumour: vi.fn() }) }));
+// The Weather card reads the calendar, and has its own tests.
+vi.mock("@/components/ask/AskWeatherCard.vue", () => ({ __esModule: true, default: { template: '<div data-testid="weather-card-stub" />' } }));
 
 import AskPanel from "./AskPanel.vue";
 
@@ -576,6 +591,30 @@ describe("AskPanel without words (#1449)", () => {
     const w = mount(AskPanel, { global: { stubs } });
     await settle();
     expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "names", cultureId: "c1" }]);
+    w.unmount();
+  });
+
+  // Bug caught: the shelf's Rumour or Trinket row asking the panel for a card nobody opens, or opening the AI route's quote.
+  it.each(["rumour", "trinket"] as const)("opens a rolled card for %s straight from the shelf, once", async (id) => {
+    const ui = useAskUiStore();
+    ui.openRoller(id);
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "rolled", source: { kind: "only", generator: id }, phase: "ready" }]);
+    expect(ui.pendingRoller).toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  // Bug caught: the Weather row opening nothing, or a card that is asked twice.
+  it("opens the Weather card from the shelf, once", async () => {
+    const ui = useAskUiStore();
+    ui.openWeather();
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "weather" }]);
+    expect(w.find('[data-testid="weather-card-stub"]').exists()).toBe(true);
+    expect(ui.pendingWeather).toBe(false);
     w.unmount();
   });
 

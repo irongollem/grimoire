@@ -72,7 +72,8 @@
       @cancel="emit('cancel', $event)"
       @adjust="(id, inputs) => emit('adjust', id, inputs)"
       @concept="(id, text) => emit('concept', id, text)"
-      @quick="emit('quick', $event)"
+      @roll="emit('roll', $event)"
+      @roll-press="(id, press) => emit('roll-press', id, press)"
       @create="emit('create', $event)"
       @again="emit('again', $event)"
       @act="(id, section, row) => emit('act', id, section, row)"
@@ -109,6 +110,7 @@ import { creditsText } from "@/lib/ask/askCredits";
 import FamiliarAvatar from "@/components/ask/FamiliarAvatar.vue";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import type { AskItem } from "@/composables/ask/useAskConversation";
+import type { RolledPress } from "@/composables/ask/askItems";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AskThread from "@/components/ask/AskThread.vue";
 import AskGreeting from "@/components/ask/AskGreeting.vue";
@@ -160,7 +162,8 @@ const emit = defineEmits<{
   cancel: [itemId: number];
   adjust: [itemId: number, inputs: Record<string, unknown>];
   concept: [itemId: number, text: string];
-  quick: [itemId: number];
+  roll: [itemId: number];
+  "roll-press": [itemId: number, press: RolledPress];
   create: [previewId: number];
   again: [previewId: number];
   act: [previewId: number, section: number, row: number];

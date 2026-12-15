@@ -32,10 +32,10 @@ describe("FamiliarShelf", () => {
     ];
   });
 
-  // Bug caught: an AI generator offered to a campaign that may not ask a model.
-  it("offers no AI rows without words, only Names and the tables", () => {
+  // Bug caught: an AI generator offered to a campaign that may not ask a model, or the analog rows hidden at No AI.
+  it("offers no AI rows without words, only the analog rows and the tables", () => {
     const w = shelf(false);
-    expect(makeIds(w)).toEqual(["names"]);
+    expect(makeIds(w)).toEqual(["names", "npc", "rumour", "trinket", "weather"]);
     expect(w.find('[data-testid="shelf-ai"]').exists()).toBe(false);
     expect(tableNames(w)).toHaveLength(2);
   });
@@ -43,8 +43,9 @@ describe("FamiliarShelf", () => {
   // Bug caught: the first set out of the design's order, unmarked, or the rest unreachable.
   it("shows a short marked set first, and the rest on request", async () => {
     const w = shelf(true);
-    expect(makeIds(w)).toEqual(["names", "npc", "monster", "spell", "quest_hooks", "music_track"]);
+    expect(makeIds(w)).toEqual(["names", "npc", "rumour", "trinket", "weather", "monster", "spell", "quest_hooks", "music_track", "item"]);
     expect(w.findAll('[data-testid="shelf-ai"]')).toHaveLength(5);
+    expect(makeIds(w).filter((id) => id === "npc")).toHaveLength(1);
     await w.get('[data-testid="shelf-more-make"]').trigger("click");
     expect(makeIds(w)).toContain("puzzle");
   });
@@ -68,6 +69,29 @@ describe("FamiliarShelf", () => {
     const ui = useAskUiStore();
     expect(ui.pendingNames).toEqual({ cultureId: null });
     expect(ui.focusRequest).toBe(0);
+  });
+
+  // Bug caught: Rumour or Trinket opening nothing, or a card that needs a text box; Weather asking for one.
+  it.each([["rumour", "rumour"], ["trinket", "trinket"]] as const)("opens %s straight on its rolled card", async (row, id) => {
+    await shelf(false).get(`[data-testid="shelf-row-${row}"]`).trigger("click");
+    const ui = useAskUiStore();
+    expect(ui.pendingRoller).toBe(id);
+    expect(ui.focusRequest).toBe(0);
+  });
+
+  it("opens the Weather card without a text box", async () => {
+    await shelf(false).get('[data-testid="shelf-row-weather"]').trigger("click");
+    const ui = useAskUiStore();
+    expect(ui.pendingWeather).toBe(true);
+    expect(ui.focusRequest).toBe(0);
+  });
+
+  // Bug caught: the NPC row gated on words, so No AI had no way to the Roll route.
+  it("opens the NPC card from the unmarked NPC row at No AI", async () => {
+    const w = shelf(false);
+    await w.get('[data-testid="shelf-row-npc"]').trigger("click");
+    expect(useAskUiStore().pendingGenerator).toEqual({ generatorId: "npc" });
+    expect(w.get('[data-testid="shelf-row-npc"]').find('[data-testid="shelf-ai"]').exists()).toBe(false);
   });
 
   it("opens a generator's card as its page's button does", async () => {

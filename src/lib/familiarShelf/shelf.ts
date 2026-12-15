@@ -5,6 +5,8 @@
  */
 import type { Component } from "vue";
 import type { GameFeature } from "@/systems/registry";
+import type { RollOnlyId } from "@/lib/ask/askRoll";
+import { analogRows } from "@/lib/familiarShelf/analogRows";
 import { generatorRows } from "@/lib/familiarShelf/generatorRows";
 import { nameRow } from "@/lib/familiarShelf/nameRow";
 
@@ -29,12 +31,19 @@ export interface ShelfContext {
   openGenerator: (generatorId: string) => void;
   /** Opens a Name card in the thread. */
   openNames: () => void;
+  /** Opens a rolled card straight on a generator that is only rolled (Rumour, Trinket). */
+  openRoller: (id: RollOnlyId) => void;
+  /** Opens the Weather card: today's sky for the party's place. */
+  openWeather: () => void;
 }
 
 export type ShelfSource = (context: ShelfContext) => ShelfRow[];
 
-/** Order is the shelf's order within a group: Names leads Make (design frame 01), then the generators. */
-const SOURCES: readonly ShelfSource[] = [nameRow, generatorRows];
+/**
+ * Order is the shelf's order within a group (design frame 01): Name, then the analog rows (NPC, Rumour, Trinket, Weather),
+ * which every stop of the AI slider shows, then the AI-marked generators that have no analog twin, which only Everything shows.
+ */
+const SOURCES: readonly ShelfSource[] = [nameRow, analogRows, generatorRows];
 
 export const SHELF_GROUP_LABEL: Record<ShelfGroup, string> = { make: "Make", advise: "Advise", roll: "Roll a table" };
 

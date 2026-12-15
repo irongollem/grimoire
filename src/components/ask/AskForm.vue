@@ -79,11 +79,13 @@ const NAME_DIE: Readonly<Record<string, string>> = { npc: "name" };
 /** An enum this short is chips; a longer one is a searchable pick. */
 const CHIP_LIMIT = 6;
 
-const { generator, inputs, boxed = false } = defineProps<{
+const { generator, inputs, boxed = false, without = [] } = defineProps<{
   generator: AskGenerator;
   inputs: Record<string, unknown>;
   /** The card has a concept box above this form: with no inputs, the box is the thing to set and nothing is said. */
   boxed?: boolean;
+  /** Inputs not drawn, and not dropped either: what only the AI route reads, on a card short of Everything (#1449). */
+  without?: readonly string[];
 }>();
 const emit = defineEmits<{ update: [inputs: Record<string, unknown>] }>();
 
@@ -94,7 +96,7 @@ watch(unavailable, (gone) => {
   if ([...gone].some((key) => key in inputs)) emit("update", pruneHidden(generator, inputs, gone));
 }, { immediate: true });
 
-const rows = computed(() => formRows(generator, inputs, unavailable.value));
+const rows = computed(() => formRows(generator, inputs, new Set([...unavailable.value, ...without])));
 const open = ref(new Set<string>());
 function toggle(name: string) {
   const next = new Set(open.value);

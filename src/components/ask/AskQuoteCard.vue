@@ -18,7 +18,7 @@
       data-testid="ask-concept"
       @update:model-value="emit('concept', $event)"
     />
-    <p v-else-if="item.proposal.concept" class="whitespace-pre-line text-caption text-muted-foreground">{{ item.proposal.concept }}</p>
+    <p v-else-if="item.proposal.concept && !aiOff" class="whitespace-pre-line text-caption text-muted-foreground">{{ item.proposal.concept }}</p>
 
     <!-- A generator that works in its own screen has nothing to quote: Ask opens it with the request filled in. -->
     <template v-if="screen">
@@ -37,7 +37,7 @@
 
     <template v-else-if="quote">
       <!-- A card a button opened reads concept, form, ledger, total, buttons; one the model proposed keeps ledger, total, Adjust's form, buttons. -->
-      <AskForm v-if="item.origin === 'button' && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :boxed="conceptField !== null" @update="emit('adjust', $event)" />
+      <AskForm v-if="item.origin === 'button' && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :boxed="conceptField !== null" :without="aiOnlyInputs" @update="emit('adjust', $event)" />
       <!-- The ledger: what Ask understood, and what each part costs. -->
       <dl class="flex flex-col gap-1 text-body">
         <div v-for="line in ledgerLines" :key="line.choice?.key ?? line.label" class="flex items-baseline gap-2">
@@ -63,33 +63,46 @@
         </div>
       </dl>
       <template v-if="item.origin !== 'button'">
-        <div class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
+        <div v-if="!aiOff" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
           <span>Total</span>
           <span class="tabular-nums">{{ totalText }}</span>
         </div>
-        <AskForm v-if="adjusting && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" @update="emit('adjust', $event)" />
+        <AskForm v-if="adjusting && item.state === 'quote'" :generator="generator" :inputs="item.proposal.inputs" :without="aiOnlyInputs" @update="emit('adjust', $event)" />
       </template>
 
       <!-- The price and the button. On a phone, for a card a button opened, they stay at the foot of the sheet while the form scrolls. -->
       <div :class="pinned ? 'sticky bottom-0 -mx-3 -mb-2.5 flex flex-col gap-2 border-t border-border bg-card px-3 pb-2.5 pt-2' : 'flex flex-col gap-2.5'" data-testid="ask-foot">
-        <div v-if="item.origin === 'button'" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
+        <div v-if="item.origin === 'button' && !aiOff" class="flex items-baseline justify-between border-t border-foreground/60 pt-1 text-body font-semibold" data-testid="ask-total">
           <span>Total</span>
           <span class="tabular-nums">{{ totalText }}</span>
         </div>
 
-        <!-- A gate that says no replaces the gilt button with its reason, and the way past it. -->
-        <div v-if="quote.block && !waitingForWords" class="flex flex-col gap-1.5" role="alert" data-testid="ask-block">
-          <p class="text-body">{{ quote.block.message }}</p>
-          <div v-if="quote.block.reason === 'credits'" class="flex gap-2">
+        <!-- A gate that says no replaces the gilt button with its reason, and the way past it. Roll is not behind it: it spends nothing. -->
+        <div v-if="blocked" class="flex flex-col gap-1.5" role="alert" data-testid="ask-block">
+          <p class="text-body">{{ quote.block?.message }}</p>
+          <div v-if="quote.block?.reason === 'credits'" class="flex gap-2">
             <AppButton variant="primary" size="sm" label="Get credits" @click="emit('credits', quote.total ?? 1)" />
           </div>
-          <div v-else-if="quote.block.reason === 'quota'" class="flex gap-2">
+          <div v-else-if="quote.block?.reason === 'quota'" class="flex gap-2">
             <AppButton variant="primary" size="sm" label="Upgrade to Pro" @click="emit('upgrade')" />
           </div>
         </div>
-        <div v-else class="flex flex-wrap items-center gap-2">
+        <!-- A card with a no-AI route has two at its foot: Roll (free, always) and Write it with AI (only where a model may be asked, never greyed). -->
+        <div v-if="!blocked || canRoll" class="flex flex-wrap items-center gap-2">
           <AppButton
+            v-if="canRoll && !working"
             variant="primary"
+            size="sm"
+            :icon="IconDice"
+            :class="{ 'min-h-11': pinned }"
+            label="Roll · free"
+            :disabled="rollWaiting"
+            data-testid="ask-roll"
+            @click="emit('roll')"
+          />
+          <AppButton
+            v-if="!aiOff && !blocked"
+            :variant="canRoll ? 'outline' : 'primary'"
             size="sm"
             :loading="working || waitingForPrice"
             :disabled="working || waitingForPrice || waitingForWords"
@@ -102,18 +115,8 @@
           <AppButton v-if="!working && item.origin !== 'button'" variant="subtle" size="sm" label="Adjust" :active="adjusting" @click="adjusting = !adjusting" />
           <AppButton v-if="!working" variant="ghost" size="sm" label="Cancel" data-testid="ask-cancel" @click="emit('cancel')" />
         </div>
-        <!-- The no-AI route, for a generator that has one: the same inputs, nothing asked of a model, nothing spent. -->
-        <AppButton
-          v-if="adapter?.quick && !working"
-          variant="subtle"
-          size="sm"
-          class="self-start"
-          :class="{ 'min-h-11': pinned }"
-          label="Quick create · no AI"
-          :disabled="quickWaiting"
-          data-testid="ask-quick"
-          @click="emit('quick')"
-        />
+        <!-- Nothing here can be rolled and no model may be asked: the card says so rather than offering a button that does nothing. -->
+        <AiOffNotice v-if="aiOff && !canRoll" />
       </div>
     </template>
   </section>
@@ -132,7 +135,8 @@ import { askGenerator, type AskGenerator } from "@edge-shared/agent/askContract"
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { askGeneratorPage } from "@/composables/ask/askRecordRoute";
 import type { AskItem } from "@/composables/ask/useAskConversation";
-import { isWaitingForWords, quickWaitsOnLoad } from "@/composables/ask/askItems";
+import { AI_ONLY_INPUTS, AI_ONLY_LINES, isWaitingForWords, rollWaitsOnLoad } from "@/composables/ask/askItems";
+import { IconDice } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 import AskConceptBox from "@/components/ask/AskConceptBox.vue";
@@ -150,7 +154,7 @@ const emit = defineEmits<{
   cancel: [];
   adjust: [inputs: Record<string, unknown>];
   concept: [text: string];
-  quick: [];
+  roll: [];
   decide: [key: string, on: boolean];
   credits: [needed: number];
   upgrade: [];
@@ -168,13 +172,25 @@ const pageRoute = computed(() => askGeneratorPage(item.proposal.generator));
 const quote = computed(() => adapter.value?.quote(item.proposal, item.choices) ?? null);
 
 /** The concept box, for a card a button opened and a generator that describes one. */
-const conceptField = computed(() => (item.origin === "button" ? generator.value?.concept ?? null : null));
+const conceptField = computed(() => (item.origin === "button" && !aiOff ? generator.value?.concept ?? null : null));
+/** The card has the route that asks no model. */
+const canRoll = computed(() => adapter.value?.roll !== undefined);
+/** What only the AI route reads: not drawn short of Everything, where Roll is the whole of the card. */
+const aiOnlyInputs = computed(() => (aiOff ? AI_ONLY_INPUTS[item.proposal.generator] ?? [] : []));
+/** A gate says no to the AI route: its reason replaces the gilt button. Never short of Everything, where there is no such button. */
+const blocked = computed(() => !aiOff && quote.value?.block != null && !waitingForWords.value);
 /** A required concept still empty: the gilt button is disabled, and says nothing more than the empty box does. */
 const waitingForWords = computed(() => isWaitingForWords(item, quote.value));
-/** The lists the quote reads (places, people, ties) have not arrived: Quick create would drop what they resolve. */
-const quickWaiting = computed(() => quickWaitsOnLoad(quote.value));
+/** The lists the quote reads (places, people, ties) have not arrived: Roll would drop what they resolve. */
+const rollWaiting = computed(() => rollWaitsOnLoad(quote.value));
 /** What the quote says; a card a button opened drops the line that only repeats the concept box above it. */
-const ledgerLines = computed(() => (quote.value?.lines ?? []).filter((l) => !(item.origin === "button" && l.repeatsConcept)));
+const ledgerLines = computed(() =>
+  (quote.value?.lines ?? []).filter((l) => {
+    if (item.origin === "button" && l.repeatsConcept) return false;
+    // Short of Everything: no price, no line restating the concept or an AI-only input; the DM's yes or no on a tie stays.
+    return !aiOff || (l.credits === null && l.repeatsConcept !== true && !(AI_ONLY_LINES[item.proposal.generator] ?? []).includes(l.label));
+  }),
+);
 /** On a phone the total and the button stay at the foot of the sheet while the form scrolls. */
 const pinned = computed(() => isMobile.value && item.origin === "button");
 
@@ -185,9 +201,10 @@ const totalText = computed(() => {
   if (quote.value === null) return "";
   return quote.value.total === null ? "…" : creditsText(quote.value.total);
 });
-/** The gilt button: drawn only inside the branch where the generator is known. */
+/** The gilt button: drawn only inside the branch where the generator is known. A generator that can also be rolled says "Write it with AI". */
 function buttonText(known: AskGenerator): string {
-  if (quote.value === null || quote.value.total === null) return known.action;
-  return `${known.action} · ${creditsText(quote.value.total)}`;
+  const action = canRoll.value ? "Write it with AI" : known.action;
+  if (quote.value === null || quote.value.total === null) return action;
+  return `${action} · ${creditsText(quote.value.total)}`;
 }
 </script>

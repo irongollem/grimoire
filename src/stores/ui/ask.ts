@@ -7,6 +7,7 @@ import { useStorage } from "@vueuse/core";
 import type { AskRecordRef } from "@edge-shared/agent/askContract";
 import type { AskBind } from "@/lib/ask/askBind";
 import { DEFAULT_ERA, ERAS, type Era } from "@/lib/names/biome";
+import type { RollOnlyId } from "@/lib/ask/askRoll";
 import type { NameKind } from "@/lib/names/types";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 
@@ -46,6 +47,10 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   const pendingTable = ref<string | null>(null);
   /** The Name card was asked for (the shelf's Names row; #1449): the panel takes it once and opens the card in its thread. */
   const pendingNames = ref<PendingNames | null>(null);
+  /** A generator that is only rolled (Rumour, Trinket) asked for from the shelf (#1449): the panel takes it once and opens its rolled card. */
+  const pendingRoller = ref<RollOnlyId | null>(null);
+  /** The Weather card asked for from the shelf (#1449): the panel takes it once and opens the card. */
+  const pendingWeather = ref(false);
   /**
    * What the Name card remembers across cards and sessions (#1449). The era is the table's own setting of time, picked
    * here and never stored on the campaign; the kind and the engine are the DM's last choice. A stored value that is no
@@ -119,6 +124,36 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
+  /** Opens the Familiar on a rolled card for Rumour or Trinket. Free; asks for no text box, like a table roll. */
+  function openRoller(id: RollOnlyId) {
+    open.value = true;
+    everOpened.value = true;
+    hasUnread.value = false;
+    pendingRoller.value = id;
+  }
+
+  /** Takes the waiting roller once: a second call, or a remount, gets null, so the card is never opened twice. */
+  function takePendingRoller(): RollOnlyId | null {
+    const id = pendingRoller.value;
+    pendingRoller.value = null;
+    return id;
+  }
+
+  /** Opens the Familiar on the Weather card. Free; asks for no text box. */
+  function openWeather() {
+    open.value = true;
+    everOpened.value = true;
+    hasUnread.value = false;
+    pendingWeather.value = true;
+  }
+
+  /** Takes the waiting Weather request once: a second call, or a remount, gets false. */
+  function takePendingWeather(): boolean {
+    const pending = pendingWeather.value;
+    pendingWeather.value = false;
+    return pending;
+  }
+
   /** Opens the Familiar on the walk through the canon: the first question is asked, nothing is charged. */
   function openWalk() {
     openPanel();
@@ -166,5 +201,5 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
-  return { pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
+  return { pendingRoller, openRoller, takePendingRoller, pendingWeather, openWeather, takePendingWeather, pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
 });

@@ -433,3 +433,9 @@ export function climateAt(
   // column's own default rather than throw while rendering the Hearth.
   return { climate: isClimate(campaignClimate) ? campaignClimate : "temperate", sourceId: null };
 }
+
+/** What a weather surface says when it has no sky to draw: no campaign, or a place with no weather (#1449: the dashboard widget and the Familiar's card say it alike). */
+export function weatherEmptyText(source: { climate: Climate } | null): string {
+  if (!source) return "No campaign selected.";
+  return source.climate === "underground" ? "No sky underground." : "No weather for this date.";
+}

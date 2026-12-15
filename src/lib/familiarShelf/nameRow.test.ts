@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { shelfRows } from "./shelf";
 
 const names = (canAskInWords: boolean, openNames = vi.fn()) =>
-  shelfRows({ canAskInWords, offers: () => true, openGenerator: vi.fn(), openNames }).filter((r) => r.id === "names");
+  shelfRows({ canAskInWords, offers: () => true, openGenerator: vi.fn(), openNames, openRoller: vi.fn(), openWeather: vi.fn() }).filter((r) => r.id === "names");
 
 describe("the Names row", () => {
   // Bug caught: the row gated on words like the AI rows, so a No AI campaign had no way to a Name card; or marked AI.
@@ -21,7 +21,7 @@ describe("the Names row", () => {
 
   // Bug caught: Names sorted after the generators; design frame 01 leads Make with it.
   it("leads Make", () => {
-    const rows = shelfRows({ canAskInWords: true, offers: () => true, openGenerator: vi.fn(), openNames: vi.fn() });
+    const rows = shelfRows({ canAskInWords: true, offers: () => true, openGenerator: vi.fn(), openNames: vi.fn(), openRoller: vi.fn(), openWeather: vi.fn() });
     expect(rows[0].id).toBe("names");
   });
 });

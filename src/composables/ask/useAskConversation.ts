@@ -6,7 +6,7 @@
  * cannot make a second record). Lives in the panel's scope, which stays mounted while the panel is merely hidden,
  * so a running turn or generation carries on.
  */
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { restoredItems, type StoredTurn } from "@/lib/ask/askRestore";
 import { creditsText } from "@/lib/ask/askCredits";
 import {
@@ -22,14 +22,16 @@ import { useAiUseGate } from "@/composables/ai/useAiUseGate";
 import { readEventStream } from "@/lib/agentStream/readEventStream";
 import { parseAskEvent } from "@/lib/agentStream/parseAskEvent";
 import { isPreviewAdapter, type AskRunResult } from "@/lib/ask/askAdapter";
+import type { RollNeedsBook, RollOnlyGenerator } from "@/lib/ask/askRoll";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { BIND_RECORD_TYPE, type AskBinder } from "@/lib/ask/askBind";
 import type { PendingGenerator } from "@/stores/ui/ask";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import { sendToAskTurn, type AskTransport } from "./askTransport";
-import { AI_OFF_MESSAGE, findItem, partsCredits, quickWaitsOnLoad, type AskItem, type AskThreadState, type NewItem, type ReplyItem } from "./askItems";
+import { AI_OFF_MESSAGE, findItem, partsCredits, rollWaitsOnLoad, type AskItem, type AskThreadState, type NewItem, type ReplyItem, type RolledSource } from "./askItems";
 import { useAskInterview } from "./useAskInterview";
 import { useAskPreviews } from "./useAskPreviews";
+import { useAskRolls } from "./useAskRolls";
 import { useAskWalk, type AskWalkPorts } from "./useAskWalk";
 import { useAskWalkPorts } from "./useAskWalkPorts";
 import { WALK_WAY_QUESTION } from "@/lib/ask/askWalkCopy";
@@ -90,6 +92,10 @@ export interface AskConversationDeps {
   walk?: AskWalkPorts;
   /** Ties a made record to what a page's card asked (`AskBind`); without it a card's bind is ignored. */
   bind?: AskBinder;
+  /** Switches the book a roll needs on for the campaign ("Switch it on" on a rolled card); without it the card offers nothing to switch. */
+  enableBook?: (book: RollNeedsBook) => Promise<void>;
+  /** A whole number to seed one rolled part; replaceable so a test can read the seeds. */
+  newSeed?: () => number;
 }
 
 const NOT_ANSWERED = "Your Familiar could not answer that. Try again.";
@@ -139,7 +145,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   const threads = new Map<string, AskThreadState>();
   const keyOf = (): string => deps.campaignId() ?? "";
   function freshThread(): AskThreadState {
-    const thread: AskThreadState = { campaignId: keyOf(), items: reactive<AskItem[]>([]) as AskItem[], held: new Map(), sessionId: undefined, restored: false };
+    const thread: AskThreadState = { campaignId: keyOf(), items: reactive<AskItem[]>([]) as AskItem[], held: new Map(), rolls: new Map(), sessionId: undefined, restored: false };
     threads.set(thread.campaignId, thread);
     return thread;
   }
@@ -204,7 +210,22 @@ export function useAskConversation(deps: AskConversationDeps) {
     alive,
     adapters: deps.adapters,
     land: (thread, item, result, from) => land(thread, item, result, from), canAskInWords: () => deps.canAskInWords() });
-  const { generating, holding } = previews;
+  const { holding } = previews;
+
+  const rolls = useAskRolls({
+    items,
+    thread: () => current,
+    alive,
+    push: (item, thread) => pushTo(item, thread),
+    canAskInWords: () => deps.canAskInWords(),
+    land: (thread, source, noun, result, from) => landRoll(thread, source, noun, result, from),
+    ...(deps.enableBook ? { enableBook: deps.enableBook } : {}),
+    startedAt: () => deps.routePath(),
+    campaignName: () => deps.campaignName(),
+    ...(deps.newSeed ? { newSeed: deps.newSeed } : {}),
+  });
+  /** A generation or a save is in flight: credits are being spent or a record written, so starting over must wait for it. */
+  const generating = computed(() => previews.generating.value || rolls.saving.value);
 
   /** Adds to a thread (the one on screen unless a run that started in another says so). */
   function pushTo(item: NewItem, thread: AskThreadState = current): AskItem {
@@ -466,6 +487,11 @@ export function useAskConversation(deps: AskConversationDeps) {
     push({ kind: "names", seed: freshNameSeed(), ...(cultureId === undefined ? {} : { cultureId }) });
   }
 
+  /** The Weather card: today's sky for the party's place, drawn from the calendar; it holds nothing. */
+  function addWeather() {
+    push({ kind: "weather" });
+  }
+
   /** "Roll 6 more" on a Name card: a fresh seed, so the six names are replaced. */
   function rerollNames(itemId: number) {
     const item = find(itemId, "names");
@@ -500,12 +526,12 @@ export function useAskConversation(deps: AskConversationDeps) {
   function openGenerator(pending: PendingGenerator) {
     if (!askGenerator(pending.generatorId)) return;
     if (deps.canAskInWords()) return pushGeneratorCard(pending);
-    // Short of Everything only a card with a route that asks no model opens (the NPC's Quick create). The door is
+    // Short of Everything only a card with a route that asks no model opens (the NPC's Roll). The door is
     // here so that a page button nobody gated cannot put an AI card in front of the DM.
     const thread = current;
     void deps.adapters.loadAdapter(pending.generatorId).then((adapter) => {
       if (!alive(thread)) return;
-      if (adapter && !isPreviewAdapter(adapter) && adapter.quick) pushGeneratorCard(pending, thread);
+      if (adapter?.roll) pushGeneratorCard(pending, thread);
       else pushTo({ kind: "error", message: AI_OFF_MESSAGE }, thread);
     });
   }
@@ -559,23 +585,50 @@ export function useAskConversation(deps: AskConversationDeps) {
     if (item?.state === "quote") item.state = "cancelled";
   }
 
-  async function confirm(itemId: number) {
-    await launch(itemId, "run");
-  }
-
-  /** The card's "Quick create": the generator's no-AI route, which asks no model and spends nothing. */
-  async function quick(itemId: number) {
-    await launch(itemId, "quick");
-  }
-
-  async function launch(itemId: number, how: "run" | "quick") {
+  /**
+   * The card's Roll: the generator's route that asks no model and spends nothing (#1449). It lands a rolled card to pick
+   * at, and nothing is saved until Create. No notice, no credits, no quota: those belong to the AI route. It does wait
+   * while the quote is still reading what its inputs name, or a press before the people and places loaded would drop them.
+   * The proposal's state is the guard (a second press, or a press after Create, finds it no longer a quote).
+   */
+  async function roll(itemId: number) {
     const first = find(itemId, "proposal");
     if (first?.state !== "quote") return;
-    if (how === "run" && !deps.canAskInWords()) return;
+    // The answers as they stand at the press.
+    const choices = { ...first.choices };
+    let adapter = deps.adapters.adapterFor(first.proposal.generator);
+    // The card is drawn only once its adapter is here; the wait is for a press that beats the load.
+    if (!adapter) adapter = await deps.adapters.loadAdapter(first.proposal.generator);
+    // Look again after the wait: a second press, a cancel or a new conversation may have got in first.
+    const item = find(itemId, "proposal");
+    if (item?.state !== "quote" || !adapter?.roll) return;
+    const { proposal } = item;
+    const generator = askGenerator(proposal.generator);
+    if (!generator) return;
+    if (rollWaitsOnLoad(adapter.quote(proposal, choices))) return;
+    const rolling = adapter.roll.bind(adapter);
+    item.state = "previewing";
+    push({ kind: "confirmed", text: "You chose: Roll, no AI" });
+    await rolls.start({ source: { kind: "proposal", proposalItemId: item.id }, fallbackTitle: generator.noun, run: (seed) => rolling(proposal, choices, seed) });
+  }
+
+  /** A generator that is only rolled (Trinket, Rumour) opens straight on its rolled card: no quote, no proposal. */
+  async function rollOnly(generator: RollOnlyGenerator) {
+    await rolls.start({ source: { kind: "only", generator: generator.id }, fallbackTitle: generator.id.charAt(0).toUpperCase() + generator.id.slice(1), run: (seed) => generator.roll(seed) });
+  }
+
+  async function confirm(itemId: number) {
+    await launch(itemId);
+  }
+
+  async function launch(itemId: number) {
+    const first = find(itemId, "proposal");
+    if (first?.state !== "quote") return;
+    if (!deps.canAskInWords()) return;
     // The answers as they stand at the press: a change after it, or while the notice is asked, cannot reach the run.
     const choices = { ...first.choices };
-    // Quick create asks no model, so only the AI route needs the notice; a "Not now" leaves the quote as it was.
-    if (how === "run" && !(await ensureAiNotice())) return;
+    // A "Not now" leaves the quote as it was.
+    if (!(await ensureAiNotice())) return;
     // The card is drawn only once its adapter is here, so this is a plain read; the wait is for a press that beats the load.
     let adapter = deps.adapters.adapterFor(first.proposal.generator);
     if (!adapter) {
@@ -584,25 +637,16 @@ export function useAskConversation(deps: AskConversationDeps) {
     }
     const item = find(itemId, "proposal");
     // The setting may have changed while the notice was up or the adapter loaded.
-    if (item?.state !== "quote" || (how === "run" && !deps.canAskInWords())) return;
+    if (item?.state !== "quote" || !deps.canAskInWords()) return;
     const { proposal } = item;
     const generator = askGenerator(proposal.generator);
     if (!generator || !adapter) return;
-    let confirmed: string;
-    if (how === "quick") {
-      // Nothing is priced, so a credit or quota block on the AI route does not apply. What the quote is still reading
-      // does: a press before the people and places have loaded would drop the ids they resolve.
-      if (!adapter.quick) return;
-      if (quickWaitsOnLoad(adapter.quote(proposal, choices))) return;
-      confirmed = `You chose: Quick create, no AI`;
-    } else {
-      const quote = adapter.quote(proposal, choices);
-      // The button is disabled in these states; the guard is for a press that races a re-quote.
-      if (quote.block !== null) return;
-      const price = quote.total === null ? null : creditsText(quote.total);
-      if (price === null) return;
-      confirmed = `You confirmed: ${generator.action} · ${price}`;
-    }
+    const quote = adapter.quote(proposal, choices);
+    // The button is disabled in these states; the guard is for a press that races a re-quote.
+    if (quote.block !== null) return;
+    const price = quote.total === null ? null : creditsText(quote.total);
+    if (price === null) return;
+    const confirmed = `You confirmed: ${generator.action} · ${price}`;
     if (ran.has(proposal.proposalId)) return;
     ran.add(proposal.proposalId);
     item.state = "running";
@@ -612,7 +656,7 @@ export function useAskConversation(deps: AskConversationDeps) {
     const thread = current;
     let result: AskRunResult;
     try {
-      if (how === "run" && isPreviewAdapter(adapter)) {
+      if (isPreviewAdapter(adapter)) {
         const outcome = await adapter.preview(proposal, choices);
         if (outcome.ok) {
           item.credits = partsCredits(outcome.preview.parts);
@@ -626,12 +670,8 @@ export function useAskConversation(deps: AskConversationDeps) {
           return;
         }
         result = outcome.result;
-      } else if (how === "quick" && adapter.quick) {
-        result = await adapter.quick(proposal, choices);
-      } else if (!isPreviewAdapter(adapter)) {
-        result = await adapter.run(proposal, choices);
       } else {
-        return;
+        result = await adapter.run(proposal, choices);
       }
     } catch {
       item.state = "failed";
@@ -660,6 +700,21 @@ export function useAskConversation(deps: AskConversationDeps) {
     }
     void tie(thread, item, result);
     deps.onFinished?.({ name, noun: generator.noun, review, route: result.route, ...(result.open ? { open: result.open } : {}), credits: from.credits, campaign: from.campaignName, startedAt: from.startedAt });
+  }
+
+  /**
+   * A saved roll's end, or a roll that ended in a failed result: lands like an AI run's (the same result card, "Mirela Voss
+   * is ready. Open NPC") with nothing charged. A card from a proposal goes through `land`, which also ties the record to a
+   * page's bind; a roll-only card has no proposal, so its result is pushed here.
+   */
+  function landRoll(thread: AskThreadState, source: RolledSource, noun: string, result: AskRunResult, from: { startedAt: string; campaignName: string }) {
+    if (source.kind === "proposal") {
+      const owner = findItem(thread.items, source.proposalItemId, "proposal");
+      if (owner) return land(thread, owner, result, { ...from, credits: 0 });
+    }
+    const name = result.record?.name ?? noun;
+    if (alive(thread)) pushTo({ kind: "result", name, noun, review: false, record: result.record, route: result.route, ...(result.links ? { links: result.links } : {}), ...(result.open ? { open: result.open } : {}), ...(result.picture ? { picture: result.picture } : {}), parts: result.parts.map((p) => ({ ...p })) }, thread);
+    deps.onFinished?.({ name, noun, review: false, route: result.route, ...(result.open ? { open: result.open } : {}), credits: 0, campaign: from.campaignName, startedAt: from.startedAt });
   }
 
   /**
@@ -708,7 +763,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   /** The conversation's id on the server once its first turn has begun (what Ooru's clips are kept under), read when asked. */
   const sessionId = (): string | null => current.sessionId ?? null;
 
-  return { items, addNames, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, quick, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
+  return { items, addNames, addWeather, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, roll, rollOnly, pressRoll: rolls.press, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
 }
 
 /** A whole number to seed one batch of names; the only place a Name card asks for chance. */

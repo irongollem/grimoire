@@ -52,6 +52,7 @@ export function askGeneratorPage(generatorId: string): string | null {
  * list"). Null for one whose result is not a record in a list of its own (a voice line).
  */
 const GENERATOR_LIST: Record<string, string> = {
+  npc: "/npcs",
   encounter: "/encounters",
   loot_table: "/dungeon-craft?tab=loot-tables",
   roll_table: "/dungeon-craft?tab=roll-tables",

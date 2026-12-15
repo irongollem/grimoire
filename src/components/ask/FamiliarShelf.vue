@@ -122,7 +122,7 @@ const allTables = ref(false);
 // A search over candidates, not a filter of a list on the page: it lives and dies with the shelf.
 const search = ref("");
 
-const rows = computed(() => shelfRows({ canAskInWords: words, offers, openGenerator: (id) => generator.open(id), openNames: () => ui.openNames() }));
+const rows = computed(() => shelfRows({ canAskInWords: words, offers, openGenerator: (id) => generator.open(id), openNames: () => ui.openNames(), openRoller: (id) => ui.openRoller(id), openWeather: () => ui.openWeather() }));
 const groups = computed(() =>
   (["make", "advise", "roll"] as ShelfGroup[]).flatMap((id) => {
     const all = rows.value.filter((r) => r.group === id);

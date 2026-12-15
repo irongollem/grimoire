@@ -64,7 +64,7 @@
         @cancel="emit('cancel', item.id)"
         @adjust="emit('adjust', item.id, $event)"
         @concept="emit('concept', item.id, $event)"
-        @quick="emit('quick', item.id)"
+        @roll="emit('roll', item.id)"
         @decide="(key, on) => emit('decide', item.id, key, on)"
         @credits="emit('credits', $event)"
         @upgrade="emit('upgrade')"
@@ -82,8 +82,16 @@
         @discard="emit('discard', item.id)"
         @pick="(key, value) => emit('pick', item.id, key, value)"
       />
+      <AskRolledCard
+        v-else-if="item.kind === 'rolled'"
+        :item="item"
+        :flesh-credits="fleshCredits(item)"
+        :ai-off="aiOff"
+        @press="emit('roll-press', item.id, $event)"
+      />
       <AskTableCard v-else-if="item.kind === 'table'" :item="item" @rolled="(table, roll) => emit('rolled', item.id, table, roll)" />
       <AskNameCard v-else-if="item.kind === 'names'" :item="item" @again="emit('names-again', item.id)" />
+      <AskWeatherCard v-else-if="item.kind === 'weather'" />
       <AskReportCard v-else-if="item.kind === 'report'" :report="item.report" @review="emit('review', item.report)" />
       <p v-else-if="item.kind === 'confirmed'" class="text-caption text-muted-foreground">{{ item.text }}</p>
       <AskResultCard
@@ -140,6 +148,8 @@ import AskPending from "@/components/ask/AskPending.vue";
 import AskPreviewCard from "@/components/ask/AskPreviewCard.vue";
 import AskConceptBox from "@/components/ask/AskConceptBox.vue";
 import AskForm from "@/components/ask/AskForm.vue";
+import AskRolledCard from "@/components/ask/AskRolledCard.vue";
+import type { RolledItem, RolledPress } from "@/composables/ask/askItems";
 import { askGenerator } from "@edge-shared/agent/askContract";
 import { canAnimate } from "@/lib/motion";
 import AskResultCard from "@/components/ask/AskResultCard.vue";
@@ -154,6 +164,8 @@ import type { WalkStopRef } from "@/lib/canon/canonWalk";
 
 // A rolled table brings the reads of what its entries name, so its card loads when there is one.
 const AskTableCard = defineAsyncComponent(() => import("@/components/ask/AskTableCard.vue"));
+// The Weather card brings the calendar and the weather engine, so it loads when there is one.
+const AskWeatherCard = defineAsyncComponent(() => import("@/components/ask/AskWeatherCard.vue"));
 // The Name card brings the name engine and the reads of cultures, places and people, so it loads when there is one.
 const AskNameCard = defineAsyncComponent(() => import("@/components/ask/AskNameCard.vue"));
 
@@ -178,7 +190,8 @@ const emit = defineEmits<{
   cancel: [itemId: number];
   adjust: [itemId: number, inputs: Record<string, unknown>];
   concept: [itemId: number, text: string];
-  quick: [itemId: number];
+  roll: [itemId: number];
+  "roll-press": [itemId: number, press: RolledPress];
   create: [previewId: number];
   again: [previewId: number];
   act: [previewId: number, section: number, row: number];
@@ -238,6 +251,14 @@ function againFor(id: number): { price: number | null; blocked: boolean } {
   const proposal = proposalOf(id);
   const quote = proposal ? adapters.adapterFor(proposal.proposal.generator)?.quote(proposal.proposal, proposal.choices) : undefined;
   return { price: quote?.total ?? null, blocked: quote?.block != null };
+}
+
+/** What handing a rolled card to the AI card would cost: the owning proposal's quote total, or null (no proposal, no price yet). */
+function fleshCredits(item: RolledItem): number | null {
+  if (item.source.kind !== "proposal") return null;
+  const proposalItemId = item.source.proposalItemId;
+  const proposal = proposalOf(proposalItemId);
+  return (proposal ? adapters.adapterFor(proposal.proposal.generator)?.quote(proposal.proposal, proposal.choices).total : null) ?? null;
 }
 
 /** The name a run landed under, for the link it leaves behind. */

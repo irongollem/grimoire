@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 import type { AskItem } from "@/composables/ask/useAskConversation";
 vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p data-testid="ask-greeting-stub" />' } }));
@@ -46,6 +47,14 @@ describe("AskThread", () => {
     const w = thread([{ kind: "proposal", id: 1, proposal, state: "running", choices: {} }]);
     expect(w.find('[data-testid="ask-pending"]').exists()).toBe(true);
     expect(w.find('[data-testid="ask-quote"]').exists()).toBe(false);
+  });
+
+  // Bug caught: a rolled card drawn as nothing (a kind the chain does not know), or its presses reaching the panel without the card's id.
+  it("draws a rolled card and passes its presses up with its id", async () => {
+    const rolled = { kind: "rolled", id: 7, source: { kind: "only", generator: "trinket" }, phase: "ready", fallbackTitle: "Trinket", noun: "trinket", createLabel: "Add as item", titleKey: null, actions: [], canFleshOut: false, parts: [{ key: "what", label: "What", value: "A bent key", source: null, rollable: true, pinned: false }], doneActions: {}, actionErrors: {} } satisfies AskItem;
+    const w = mount(AskThread, { props: { items: [rolled], adapters }, global: { stubs, plugins: [createPinia()] } });
+    await w.get('[data-testid="ask-rolled-again"]').trigger("click");
+    expect(w.emitted("roll-press")).toEqual([[7, { type: "again" }]]);
   });
 
   it("draws a proposal still waiting for the DM as its quote", () => {
@@ -152,5 +161,14 @@ describe("AskThread with AI off (#1449)", () => {
     expect(w.findAll("[data-card]").map((c) => [c.attributes("data-card"), c.attributes("data-off")])).toEqual(
       ["quote", "result", "ideas", "preview", "walk"].map((name) => [name, "true"]),
     );
+  });
+
+  // Bug caught: a `weather` item falling through the card chain and drawing nothing.
+  it("draws the Weather card for a weather item", async () => {
+    const WeatherStub = { template: '<section data-testid="weather-stub" />' };
+    vi.doMock("@/components/ask/AskWeatherCard.vue", () => ({ default: WeatherStub }));
+    const w = mount(AskThread, { props: { items: [{ kind: "weather", id: 1 }] satisfies AskItem[], adapters }, global: { stubs: { AskWeatherCard: WeatherStub } } });
+    await new Promise((r) => setTimeout(r));
+    expect(w.find('[data-testid="weather-stub"]').exists()).toBe(true);
   });
 });
