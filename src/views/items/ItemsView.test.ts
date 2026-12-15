@@ -24,7 +24,7 @@ const mocks = await vi.hoisted(async () => {
   moveScope: vi.fn(async () => ({ moved: 3 })),
   isMovingScope: false,
   activeCampaignName: "Icewind Dale" as string | null,
-  aiEnabled: false,
+  canGenerate: false,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   });
@@ -71,7 +71,7 @@ vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
     activeCampaign: mocks.activeCampaignName ? { name: mocks.activeCampaignName } : null,
     activeCampaignId: "campaign-1",
-    get canGenerate() { return mocks.aiEnabled; },
+    get canGenerate() { return mocks.canGenerate; },
   }),
 }));
 vi.mock("@/composables/useToast", () => ({
@@ -224,14 +224,14 @@ describe("ItemsView — AI off", () => {
   });
 
   it("hides the Generate button when the campaign's AI is off", () => {
-    mocks.aiEnabled = false;
+    mocks.canGenerate = false;
     expect(findButton(mountView(), "Generate")).toBeUndefined();
   });
 
   it("shows the Generate button when AI is on", () => {
-    mocks.aiEnabled = true;
+    mocks.canGenerate = true;
     expect(findButton(mountView(), "Generate")).toBeDefined();
-    mocks.aiEnabled = false;
+    mocks.canGenerate = false;
   });
 });
 

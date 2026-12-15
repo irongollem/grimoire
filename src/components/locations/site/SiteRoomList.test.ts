@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   loot: { value: [] as Array<Record<string, unknown>> },
   moveParty: vi.fn((_request: unknown) => Promise.resolve(true)),
   updateLocation: vi.fn((_input: unknown, opts?: { onSuccess?: () => void; onError?: (e: Error) => void }) => opts?.onSuccess?.()),
-  aiEnabled: { value: false },
+  canGenerate: { value: false },
   canSpend: vi.fn(async () => true),
   fill: vi.fn(),
   toastError: vi.fn(),
@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get canGenerate() { return mocks.aiEnabled.value; },
+    get canGenerate() { return mocks.canGenerate.value; },
     activeCampaign: {},
   }),
 }));
@@ -81,7 +81,7 @@ describe("SiteRoomList", () => {
     mocks.updateLocation.mockClear();
     mocks.fill.mockReset();
     mocks.toastError.mockReset();
-    mocks.aiEnabled.value = false;
+    mocks.canGenerate.value = false;
   });
 
   it("sends the DM to the site's Overview, where rooms are added, when there are none yet", () => {
@@ -267,7 +267,7 @@ describe("SiteRoomList", () => {
 
     // Bug caught (beyond the save): the roll was written to the draft but the open editor kept showing the old text.
     it("puts the roll into the editor and saves provenance as generated when untouched", async () => {
-      mocks.aiEnabled.value = true;
+      mocks.canGenerate.value = true;
       mocks.fill.mockResolvedValue(generated);
       const wrapper = mount(SiteRoomList, { props: baseProps([room({ description: null })]), global: { stubs: { ...stubs, RichTextEditor: MountOnceEditor } } });
       await openFill(wrapper);
@@ -286,7 +286,7 @@ describe("SiteRoomList", () => {
     });
 
     it("marks the provenance edited when the DM changed the roll before saving", async () => {
-      mocks.aiEnabled.value = true;
+      mocks.canGenerate.value = true;
       mocks.fill.mockResolvedValue(generated);
       const wrapper = mount(SiteRoomList, { props: baseProps([room({ description: null })]), global: { stubs } });
       await openFill(wrapper);
@@ -302,7 +302,7 @@ describe("SiteRoomList", () => {
     });
 
     it("does not roll when the credit gate refuses", async () => {
-      mocks.aiEnabled.value = true;
+      mocks.canGenerate.value = true;
       mocks.canSpend.mockResolvedValueOnce(false);
       const wrapper = mount(SiteRoomList, { props: baseProps([room({ description: null })]), global: { stubs } });
       await openFill(wrapper);
@@ -349,7 +349,7 @@ describe("SiteRoomList", () => {
     });
 
     it("passes the DM's steer to the roll, and leaves the editor alone when the roll returns nothing", async () => {
-      mocks.aiEnabled.value = true;
+      mocks.canGenerate.value = true;
       mocks.fill.mockResolvedValue(null);
       const wrapper = mount(SiteRoomList, { props: baseProps(unwritten()), global: { stubs } });
       await open(wrapper);

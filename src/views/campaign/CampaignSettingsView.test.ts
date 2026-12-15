@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CampaignSettingsView from "./CampaignSettingsView.vue";
 
 const mocks = vi.hoisted(() => ({
-  aiEnabled: true,
+  canGenerate: true,
   isOwner: true,
   query: {} as Record<string, string>,
   replace: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ replace: mocks.replace }),
 }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ activeCampaign: { id: "c1", name: "Test" }, canGenerate: mocks.aiEnabled, isOwner: mocks.isOwner }),
+  useCampaignStore: () => ({ activeCampaign: { id: "c1", name: "Test" }, canGenerate: mocks.canGenerate, isOwner: mocks.isOwner }),
 }));
 
 const stub = (name: string) => ({ name, template: `<div data-stub="${name}" />` });
@@ -58,7 +58,7 @@ function labels(wrapper: ReturnType<typeof mountView>) {
 describe("CampaignSettingsView tabs", () => {
   beforeEach(() => {
     mocks.waiting = 0;
-    mocks.aiEnabled = true;
+    mocks.canGenerate = true;
     mocks.isOwner = true;
     mocks.codex = true;
     mocks.query = {};
@@ -111,8 +111,8 @@ describe("CampaignSettingsView tabs", () => {
   });
 
   it("falls back to Details for an old ?tab=import link, with AI on or off, rather than rendering the importer", () => {
-    for (const aiEnabled of [true, false]) {
-      mocks.aiEnabled = aiEnabled;
+    for (const canGenerate of [true, false]) {
+      mocks.canGenerate = canGenerate;
       mocks.query = { tab: "import" };
       const w = mountView();
       expect(w.find('[data-stub="DocumentImportTab"]').exists()).toBe(false);

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   paint: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true,
+  canGenerate: true,
   canCreate: true,
   affordable: true,
   offersStatBlocks: true,
@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get canGenerate() { return state.aiEnabled; },
+    get canGenerate() { return state.canGenerate; },
     activeCampaignId: "c1",
     activeCampaign: { name: "Late in the Kind Country" },
     todayYear: 1495,
@@ -98,7 +98,7 @@ describe("useNpcAskAdapter", () => {
     mocks.createNpc.mockReset().mockResolvedValue({ id: "npc-9" });
     mocks.applyNpcLinks.mockReset().mockResolvedValue([]);
     mocks.applyGeneratorLinks.mockReset().mockResolvedValue([]);
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.canCreate = true;
     state.affordable = true;
     state.offersStatBlocks = true;
@@ -229,7 +229,7 @@ describe("useNpcAskAdapter", () => {
     state.affordable = false;
     expect(useNpcAskAdapter().quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;
-    state.aiEnabled = false;
+    state.canGenerate = false;
     const adapter = useNpcAskAdapter();
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
     await adapter.run(proposal());

@@ -4,13 +4,13 @@ import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreateItem: vi.fn(), paint: vi.fn() }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, affordable: true, offers5e: true,
+  canGenerate: true, affordable: true, offers5e: true,
   /** `kind:id` to name for the records the ties name; undefined while "reading". */
   linkNames: new Map<string, string>() as Map<string, string> | undefined,
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -49,7 +49,7 @@ describe("useItemAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreateItem.mockReset().mockResolvedValue(saved());
     mocks.paint.mockReset();
-    Object.assign(state, { aiEnabled: true, affordable: true, offers5e: true, linkNames: new Map() });
+    Object.assign(state, { canGenerate: true, affordable: true, offers5e: true, linkNames: new Map() });
   });
 
   describe("links", () => {
@@ -101,9 +101,9 @@ describe("useItemAskAdapter", () => {
   });
 
   it("blocks once per gate: AI off, no 5e rules, a short balance, and a missing description", () => {
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(useItemAskAdapter().quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.offers5e = false;
     expect(useItemAskAdapter().quote(proposal()).block?.reason).toBe("system");
     state.offers5e = true;

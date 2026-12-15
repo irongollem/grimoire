@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
   npc: vi.fn(), monster: vi.fn(), spell: vi.fn(), event: vi.fn(), create: vi.fn(),
   error: { value: null as string | null },
 }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, busy: false }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, busy: false }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({
@@ -53,7 +53,7 @@ describe("the sheet adapters", () => {
     for (const key of Object.keys(opened)) delete opened[key];
     Object.values(mocks).forEach((m) => "mockReset" in m && m.mockReset());
     mocks.error.value = null;
-    Object.assign(state, { aiEnabled: true, affordable: true, busy: false });
+    Object.assign(state, { canGenerate: true, affordable: true, busy: false });
   });
 
   // Bug caught: Generate on the editor made a record and navigated away, as the dialog never did.

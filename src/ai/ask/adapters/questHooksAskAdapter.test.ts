@@ -4,7 +4,7 @@ import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), clearCompleted: vi.fn(), create: vi.fn() }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, canCreate: true, affordable: true, error: "" as string,
+  canGenerate: true, canCreate: true, affordable: true, error: "" as string,
   party: undefined as { level: number }[] | undefined,
   npcs: undefined as { id: string; name: string; occupation: string | null; relationship: string | null }[] | undefined,
   places: undefined as { id: string; name: string }[] | undefined,
@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 const generating = vi.hoisted(() => ({ value: false }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 2, affordable: () => state.affordable }),
@@ -64,7 +64,7 @@ describe("useQuestHooksAskAdapter", () => {
     mocks.clearCompleted.mockReset();
     mocks.create.mockReset().mockResolvedValue({ questId: "q1", beatsCreated: 2 });
     Object.assign(state, {
-      aiEnabled: true, canCreate: true, affordable: true, error: "",
+      canGenerate: true, canCreate: true, affordable: true, error: "",
       party: [{ level: 3 }, { level: 4 }],
       npcs: [{ id: NPC, name: "Mara", occupation: "Smith", relationship: "ally" }],
       places: [{ id: PLACE, name: "Thornkeep" }],
@@ -80,9 +80,9 @@ describe("useQuestHooksAskAdapter", () => {
 
   it("blocks on AI off, quota and a short balance, and generates nothing", async () => {
     const adapter = useQuestHooksAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.canCreate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("quota");
     state.canCreate = true;

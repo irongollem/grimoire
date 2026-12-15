@@ -152,7 +152,7 @@ serve(serveUser(async ({ user, req }) => {
   const load = await loadAiCampaign<SearchCampaign>(admin, campaignId, user.id, {
     call: null,
     columns: ["game_system"],
-      });
+  });
   if (!load.ok) return load.response;
   const campaign = load.campaign;
   // No AI: nothing of this campaign is sent, so the query is not embedded either.

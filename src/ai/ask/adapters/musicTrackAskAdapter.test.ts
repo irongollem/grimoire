@@ -3,11 +3,11 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, busy: false, multiplier: 1.5 }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, busy: false, multiplier: 1.5 }));
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get canGenerate() { return state.aiEnabled; },
+    get canGenerate() { return state.canGenerate; },
     activeCampaign: { name: "Sugarwell" },
     activeCampaignId: "c1",
   }),
@@ -54,7 +54,7 @@ describe("useMusicTrackAskAdapter", () => {
     scene.entities = [];
     scene.loading = false;
     scene.byText = {};
-    Object.assign(state, { aiEnabled: true, affordable: true, busy: false, multiplier: 1.5 });
+    Object.assign(state, { canGenerate: true, affordable: true, busy: false, multiplier: 1.5 });
   });
 
   it("quotes the Generate tab's price: the row times the audio multiplier, rounded up", () => {
@@ -65,9 +65,9 @@ describe("useMusicTrackAskAdapter", () => {
 
   it("blocks on AI off, a short balance, and an empty description", () => {
     const adapter = useMusicTrackAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

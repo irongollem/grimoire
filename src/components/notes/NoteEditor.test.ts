@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 
 const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn(), claim: vi.fn(), }));
-const state = vi.hoisted(() => ({ aiEnabled: true }));
+const state = vi.hoisted(() => ({ canGenerate: true }));
 const route = await vi.hoisted(async () => (await import("vue")).reactive({ query: {} as Record<string, string> }));
 
 vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -13,7 +13,7 @@ vi.mock("@/composables/useUnsavedGuard", () => ({ useUnsavedGuard: () => ({ allo
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: mocks.open }) }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaignId: "camp-1" }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaignId: "camp-1" }),
 }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ textProvider: ref("openai"), imageProvider: ref("openai") }) }));
 vi.mock("@/composables/notes/useNotes", () => ({
@@ -74,7 +74,7 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
     mocks.update.mockReset();
     mocks.create.mockReset();
     mocks.claim.mockReset();
-    state.aiEnabled = true;
+    state.canGenerate = true;
   });
 
   // Bug caught (#1292 PR 6c): the reveal control's value dropped on save (or written to the dropped player_visible_to list),
@@ -156,17 +156,17 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
   });
 
   it("does not open the chronicle card for a link when AI is off", async () => {
-    state.aiEnabled = false;
+    state.canGenerate = false;
     route.query = { chronicler: "1" };
     mountEditor(null);
     await flushPromises();
     expect(mocks.open).not.toHaveBeenCalled();
-    state.aiEnabled = true;
+    state.canGenerate = true;
     route.query = {};
   });
 
   it("opens nothing while AI is off", async () => {
-    state.aiEnabled = false;
+    state.canGenerate = false;
     const wrapper = mountEditor(note());
     expect(press(wrapper, "Write Chronicle")).toBeUndefined();
     expect(press(wrapper, "Generate scene illustration")).toBeUndefined();

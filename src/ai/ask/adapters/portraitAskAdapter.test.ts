@@ -4,12 +4,12 @@ import type { AskProposal, AskRecordType } from "@edge-shared/agent/askContract"
 
 const mocks = vi.hoisted(() => ({ paint: vi.fn() }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, affordable: true, busy: false, paintingAny: false,
+  canGenerate: true, affordable: true, busy: false, paintingAny: false,
   subject: undefined as unknown, error: null as unknown,
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get canGenerate() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" }, activeCampaignId: "c1" }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" }, activeCampaignId: "c1" }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -43,7 +43,7 @@ const subject = (over: Record<string, unknown> = {}) => ({ kind: "npc", id: "t1"
 describe("usePortraitAskAdapter", () => {
   beforeEach(() => {
     mocks.paint.mockReset().mockResolvedValue("https://img/odo.webp");
-    Object.assign(state, { aiEnabled: true, affordable: true, busy: false, paintingAny: false, subject: subject(), error: null });
+    Object.assign(state, { canGenerate: true, affordable: true, busy: false, paintingAny: false, subject: subject(), error: null });
   });
 
   it("quotes what the paint flow shows, and says so when it replaces a picture", () => {
@@ -70,9 +70,9 @@ describe("usePortraitAskAdapter", () => {
 
   it("blocks on AI off and a short balance", () => {
     const adapter = usePortraitAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
   });
