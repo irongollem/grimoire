@@ -1,12 +1,13 @@
 <template>
   <div class="flex h-full min-h-0 w-full flex-col">
-    <header class="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
+    <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border bg-muted/30 px-4 py-2.5">
       <div class="flex min-w-0 items-center gap-2">
         <FamiliarAvatar class="size-11" :speaking="speaking" :level="beakLevel" />
         <h2 class="text-heading font-semibold text-foreground">Familiar</h2>
         <AppButton as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" data-testid="ask-beta" />
       </div>
-      <div class="flex items-center gap-1">
+      <!-- Wraps under the name rather than off a narrow sheet: with Shelf there are four controls. -->
+      <div class="ml-auto flex items-center gap-1">
         <AppButton
           v-if="voice.shown"
           variant="ghost"
@@ -20,7 +21,17 @@
           data-testid="ask-voice"
           @click="emit('voice', !voice.on)"
         />
-        <AppButton variant="ghost" size="inline" label="New conversation" :disabled="startingOverBlocked" data-testid="ask-new" @click="emit('new')" />
+        <AppButton
+          v-if="items.length > 0"
+          variant="ghost"
+          size="inline"
+          label="Shelf"
+          :active="shelf"
+          :aria-pressed="shelf"
+          data-testid="ask-shelf"
+          @click="emit('shelf', !shelf)"
+        />
+        <AppButton variant="ghost" size="inline" :label="words ? 'New conversation' : 'Clear'" :disabled="startingOverBlocked" data-testid="ask-new" @click="emit('new')" />
         <AppButton v-if="!docked" variant="ghost" size="icon-xs" :icon="IconClose" icon-size="md" aria-label="Close the Familiar" data-testid="ask-close" @click="emit('close')" />
       </div>
     </header>
@@ -38,7 +49,15 @@
 
     <AskInterviewLine v-if="interview?.active" :can-turn="interview.told" @turn="emit('interview-turn')" @leave="emit('interview-leave')" />
 
+    <!-- The shelf stands in for the thread: before anything is said, and when asked for again. -->
+    <div v-if="showShelf" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3" data-testid="ask-shelf-view">
+      <AskGreeting v-if="words" />
+      <FamiliarShelf :words="words" />
+    </div>
+
+    <!-- Kept mounted behind the shelf, so it scrolls to and focuses what a choice on the shelf adds. -->
     <AskThread
+      v-show="!showShelf"
       :items="items"
       :walk="walk"
       :adapters="adapters"
@@ -63,6 +82,7 @@
       @leave="(id, i) => emit('leave', id, i)"
       @credits="emit('credits', $event)"
       @upgrade="emit('upgrade')"
+      @rolled="(id, table, roll) => emit('rolled', id, table, roll)"
       @review="emit('review', $event)"
       @walk-way="(id, way) => emit('walk-way', id, way)"
       @walk-decide="emit('walk-decide')"
@@ -74,13 +94,13 @@
       @walk-next="emit('walk-next', $event)"
     />
 
-    <AskComposer ref="composer" :running="running" :line="allowanceLine" :placeholder="(walk ? composerPlaceholder(walk) : null) ?? (interview?.active ? INTERVIEW_PLACEHOLDER : null)" @send="emit('send', $event)" />
+    <AskComposer v-if="words" ref="composer" :running="running" :line="allowanceLine" :placeholder="(walk ? composerPlaceholder(walk) : null) ?? (interview?.active ? INTERVIEW_PLACEHOLDER : null)" @send="emit('send', $event)" />
   </div>
 </template>
 
 <script setup lang="ts">
-/** The panel's face: header, where-from chip, the thread and the composer. State and wiring belong to AskPanel. */
-import { computed, ref } from "vue";
+/** The panel's face: header, where-from chip, the shelf or the thread, and the composer. State and wiring belong to AskPanel. */
+import { computed, defineAsyncComponent, ref } from "vue";
 import type { AskChoice, AskReportDraft } from "@edge-shared/agent/askContract";
 import { IconClose, IconMute, IconVolume } from "@/lib/icons";
 import { creditsText } from "@/lib/ask/askCredits";
@@ -89,13 +109,22 @@ import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import type { AskItem } from "@/composables/ask/useAskConversation";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AskThread from "@/components/ask/AskThread.vue";
+import AskGreeting from "@/components/ask/AskGreeting.vue";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import AskComposer from "@/components/ask/AskComposer.vue";
 import AskWalkProgress from "@/components/ask/AskWalkProgress.vue";
 import AskInterviewLine from "@/components/ask/AskInterviewLine.vue";
 import { composerPlaceholder, INTERVIEW_PLACEHOLDER, type AskWalkView } from "@/lib/ask/askWalkCopy";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
 
+// The shelf brings the tables' reads with it, so it loads when first drawn.
+const FamiliarShelf = defineAsyncComponent(() => import("@/components/ask/FamiliarShelf.vue"));
+
 const props = defineProps<{
+  /** A model may be asked here (`useCanAskInWords`): the greeting, the composer and "New conversation" go with it. */
+  words: boolean;
+  /** The DM asked for the shelf back over a conversation. */
+  shelf: boolean;
   /** In the right-hand dock, whose tab strip closes it: no close of its own. */
   docked?: boolean;
   items: AskItem[];
@@ -119,6 +148,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   new: [];
+  shelf: [shown: boolean];
+  rolled: [itemId: number, table: { name: string; dice: string | null }, roll: RollTableRollResult];
   close: [];
   send: [text: string];
   choose: [itemId: number, choice: AskChoice];
@@ -161,6 +192,8 @@ const voiceLabel = computed(() => {
   // Priced by the minute of speech, said as such: "a minute" alone read like a line that charges while it is silent.
   return props.voice.perMinute === null ? base : `${base} · about ${creditsText(props.voice.perMinute)} per minute of speech, charged only while it reads`;
 });
+
+const showShelf = computed(() => props.shelf || props.items.length === 0);
 
 const composer = ref<InstanceType<typeof AskComposer> | null>(null);
 defineExpose({ focus: () => composer.value?.focus() });

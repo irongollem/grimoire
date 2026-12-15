@@ -39,7 +39,7 @@ vi.mock("@/composables/canon/useClueWhere", () => ({ useClueWhere: () => ref(() 
 vi.mock("@/composables/canon/useCanonPassages", () => ({ useCanonPassages: () => ({ data: passages }) }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session }) }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: party }) }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => ref(true) }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => ref(true) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 
 vi.mock("@/composables/canon/useCanonArcs", () => ({ useCanonArcs: () => ({ data: ref([]), isSuccess: ref(true) }) }));

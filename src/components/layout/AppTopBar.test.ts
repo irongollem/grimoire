@@ -8,7 +8,7 @@ vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ currentRole: "player" }) }));
 vi.mock("@/stores/ui/lookup", () => ({ useLookupUiStore: () => ({}) }));
 vi.mock("@/composables/layout/useCanLookUp", () => ({ useCanLookUp: () => ({ value: false }) }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => ({ value: false }) }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ({ value: false }) }));
 
 import AppTopBar from "./AppTopBar.vue";
 

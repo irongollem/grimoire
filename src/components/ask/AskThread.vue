@@ -1,6 +1,5 @@
 <template>
   <div ref="scroller" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3" data-testid="ask-thread">
-    <AskGreeting v-if="items.length === 0" />
     <div v-for="item in items" :key="item.id" :data-ask-item="item.id" class="flex flex-col">
       <!-- The DM's words, right-aligned and in the hand. -->
       <div v-if="item.kind === 'user'" class="flex justify-end">
@@ -81,6 +80,7 @@
         @discard="emit('discard', item.id)"
         @pick="(key, value) => emit('pick', item.id, key, value)"
       />
+      <AskTableCard v-else-if="item.kind === 'table'" :item="item" @rolled="(table, roll) => emit('rolled', item.id, table, roll)" />
       <AskReportCard v-else-if="item.kind === 'report'" :report="item.report" @review="emit('review', item.report)" />
       <p v-else-if="item.kind === 'confirmed'" class="text-caption text-muted-foreground">{{ item.text }}</p>
       <AskResultCard
@@ -121,13 +121,12 @@
 
 <script setup lang="ts">
 /** The conversation: one block per thing said, drawn by kind. It holds no state; the conversation does. */
-import { nextTick, ref, watch } from "vue";
+import { defineAsyncComponent, nextTick, ref, watch } from "vue";
 import type { AskChoice, AskReportDraft } from "@edge-shared/agent/askContract";
 import { isPreviewAdapter } from "@/lib/ask/askAdapter";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import type { AskItem } from "@/composables/ask/useAskConversation";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
-import AskGreeting from "@/components/ask/AskGreeting.vue";
 import AskReply from "@/components/ask/AskReply.vue";
 import AskRead from "@/components/ask/AskRead.vue";
 import AskIdeas from "@/components/ask/AskIdeas.vue";
@@ -145,7 +144,11 @@ import AskUpsell from "@/components/ask/AskUpsell.vue";
 import AskWalkQuestion from "@/components/ask/AskWalkQuestion.vue";
 import AskWalkBlock from "@/components/ask/AskWalkBlock.vue";
 import type { AskWalkView } from "@/lib/ask/askWalkCopy";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
+
+// A rolled table brings the reads of what its entries name, so its card loads when there is one.
+const AskTableCard = defineAsyncComponent(() => import("@/components/ask/AskTableCard.vue"));
 
 const { items, adapters, running = false, replayable = false, playingText = null, walk = undefined } = defineProps<{
   items: AskItem[];
@@ -178,6 +181,7 @@ const emit = defineEmits<{
   credits: [needed: number];
   upgrade: [];
   review: [report: AskReportDraft];
+  rolled: [itemId: number, table: { name: string; dice: string | null }, roll: RollTableRollResult];
   "walk-way": [itemId: number, way: "sections" | "story"];
   "walk-decide": [];
   "walk-ideas": [];

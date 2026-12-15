@@ -14,7 +14,7 @@ vi.mock("@/composables/canon/useCanonEntries", () => ({
 vi.mock("@/composables/canon/useCanonClues", () => ({ useCanonClues: () => ({ data: clues }) }));
 const route = vi.hoisted(() => ({ query: {} as Record<string, string> }));
 vi.mock("vue-router", () => ({ useRoute: () => route }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => ref(true) }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => ref(true) }));
 
 import SecretsChapter from "./SecretsChapter.vue";
 import { useCanonUiStore } from "@/stores/ui/canon";

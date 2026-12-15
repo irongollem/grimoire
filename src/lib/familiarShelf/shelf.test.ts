@@ -1,0 +1,21 @@
+import { describe, expect, it, vi } from "vitest";
+import { ASK_GENERATORS, askGenerator } from "@edge-shared/agent/askContract";
+import { shelfRows } from "./shelf";
+
+const rows = (stats: boolean) => shelfRows({ canAskInWords: true, offers: () => stats, openGenerator: vi.fn() }).map((r) => r.id);
+
+describe("shelfRows", () => {
+  // Bug caught: a generator that fills an existing record, needs a target or works in its own screen offered from
+  // nothing, where its card could only fail.
+  it("offers only what can be made from nothing", () => {
+    const offered = rows(true).map((id) => askGenerator(id)!);
+    expect(offered.filter((g) => g.ending === "fill" || g.ending === "screen" || g.target)).toEqual([]);
+    expect(offered.length).toBe(ASK_GENERATORS.filter((g) => (g.ending === "record" || g.ending === "review") && !g.target).length);
+  });
+
+  // Bug caught: 5e generators offered in a campaign whose system has no stat blocks.
+  it("fences the 5e generators where the system has no stat blocks", () => {
+    expect(rows(false).filter((id) => askGenerator(id)!.fiveE)).toEqual([]);
+    expect(rows(false)).toContain("npc");
+  });
+});

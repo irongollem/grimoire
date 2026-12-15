@@ -1,0 +1,39 @@
+/**
+ * The Familiar's shelf (#1449): what it offers before anything is said. A row is added by a source in `SOURCES`; a group
+ * no source fills is not drawn. Roll tables are not a source: they are the DM's own data, read and searched by the
+ * shelf itself.
+ */
+import type { Component } from "vue";
+import type { GameFeature } from "@/systems/registry";
+import { generatorRows } from "@/lib/familiarShelf/generatorRows";
+
+export type ShelfGroup = "make" | "advise" | "roll";
+
+export interface ShelfRow {
+  id: string;
+  group: ShelfGroup;
+  label: string;
+  hint?: string;
+  /** Pressing it leads to a model: marked on screen, and only offered where words are. */
+  ai: boolean;
+  icon?: Component;
+  open: () => void;
+}
+
+/** What a source may ask about the campaign, and the ways a row can open something. */
+export interface ShelfContext {
+  canAskInWords: boolean;
+  offers: (feature: GameFeature) => boolean;
+  /** What a page's Generate button calls. */
+  openGenerator: (generatorId: string) => void;
+}
+
+export type ShelfSource = (context: ShelfContext) => ShelfRow[];
+
+const SOURCES: readonly ShelfSource[] = [generatorRows];
+
+export const SHELF_GROUP_LABEL: Record<ShelfGroup, string> = { make: "Make", advise: "Advise", roll: "Roll a table" };
+
+export function shelfRows(context: ShelfContext): ShelfRow[] {
+  return SOURCES.flatMap((source) => source(context));
+}

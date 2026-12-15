@@ -15,6 +15,7 @@ async function ran({ result = made("monster"), binder, withBind = true }: { resu
   const adapter: AskAdapter = { id: "monster", quote: () => ({ lines: [], total: 5, block: null }), run: vi.fn(async () => result) };
   const convo = useAskConversation({
     campaignId: () => "c1",
+    canAskInWords: () => true,
     campaignName: () => "Kind Country",
     context: () => ({ route: "/canon/species" }),
     adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => adapter, screenFor: () => undefined },

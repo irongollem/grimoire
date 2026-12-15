@@ -11,7 +11,7 @@ const wide = ref(false);
 const canAsk = ref(true);
 vi.mock("@vueuse/core", async (importOriginal) => ({ ...(await importOriginal<object>()), useMediaQuery: () => wide }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useAbove: () => ref(true) }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => canAsk }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}) }));
 
 import SideDock from "./SideDock.vue";

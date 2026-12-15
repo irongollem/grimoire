@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { ASK_OFF_TOPIC_MESSAGE, type AskEvent, type AskProposal } from "@edge-shared/agent/askContract";
 import type { AskAdapter, AskPreview, AskPreviewAdapter, AskQuote, AskRunResult } from "@/lib/ask/askAdapter";
 import { fakeWalkPorts } from "@/test/askWalkPorts";
@@ -28,7 +28,7 @@ const okResult: AskRunResult = {
   parts: [{ label: "NPC", ok: true, credits: 4 }],
 };
 
-function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; quick?: AskAdapter["quick"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean } = {}) {
+function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; quick?: AskAdapter["quick"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean; words?: () => boolean } = {}) {
   const responses = [...(over.responses ?? [])];
   const transport = vi.fn(async () => responses.shift() ?? sse([done]));
   const run = vi.fn(over.run ?? (async () => okResult));
@@ -37,6 +37,7 @@ function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapte
   const onFinished = vi.fn();
   const deps: AskConversationDeps = {
     campaignId: over.campaignId ?? (() => "c1"),
+    canAskInWords: over.words ?? (() => true),
     campaignName: () => "Kind Country",
     context: () => ({ route: "/dashboard" }),
     adapters: { adapterFor: (id) => (id === "npc" && !over.lazy ? adapter : undefined), hasAdapter: () => false, loadAdapter: async (id) => (id === "npc" ? adapter : undefined), screenFor: () => undefined },
@@ -486,7 +487,7 @@ describe("useAskConversation: campaign, allowance and withheld proposals", () =>
     const outcomes = [async () => ({ ok: true as const, preview: first }), () => new Promise<{ ok: true; preview: AskPreview }>((r) => (release = r))];
     const adapter: AskPreviewAdapter = { id: "npc", quote: () => readyQuote, preview: () => (outcomes.shift() ?? outcomes[0])() };
     const convo = useAskConversation({
-      campaignId: () => campaign.value, campaignName: () => "K", context: () => ({ route: "/" }),
+      campaignId: () => campaign.value, canAskInWords: () => true, campaignName: () => "K", context: () => ({ route: "/" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined }, routePath: () => "/", walk: fakeWalkPorts().ports,
       transport: vi.fn(async () => sse([{ type: "propose", proposal }, done])),
     });
@@ -673,7 +674,7 @@ describe("useAskConversation: a card a button opened", () => {
       const quick = vi.fn(async () => okResult);
       const adapter: AskAdapter = { id: "npc", quote, run, quick };
       const convo = useAskConversation({
-        campaignId: () => "c1", campaignName: () => "K", context: () => ({ route: "/" }),
+        campaignId: () => "c1", canAskInWords: () => true, campaignName: () => "K", context: () => ({ route: "/" }),
         adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined }, routePath: () => "/", walk: fakeWalkPorts().ports, transport: vi.fn(async () => sse([done])),
       });
       convo.openGenerator({ generatorId: "npc", inputs: { related_npc_id: "n9", relation: "child" } });
@@ -725,6 +726,7 @@ describe("useAskConversation: a held generation", () => {
     const transport = vi.fn(async () => responses.shift() ?? sse([done]));
     const convo = useAskConversation({
       campaignId: () => "c1",
+      canAskInWords: () => true,
       campaignName: () => "Kind Country",
       context: () => ({ route: "/dashboard" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined },
@@ -938,7 +940,7 @@ describe("useAskConversation: a held generation", () => {
     void s;
     const adapter: AskPreviewAdapter = { id: "npc", quote: () => readyQuote, preview: () => pending };
     const convo = useAskConversation({
-      campaignId: () => "c1", campaignName: () => "K", context: () => ({ route: "/" }),
+      campaignId: () => "c1", canAskInWords: () => true, campaignName: () => "K", context: () => ({ route: "/" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined }, routePath: () => "/", walk: fakeWalkPorts().ports,
       transport: vi.fn(async () => sse([{ type: "propose", proposal }, done])),
     });
@@ -1003,6 +1005,13 @@ describe("the last conversation after a reload", () => {
     expect(convo.sessionId()).toBe("s-old");
     await convo.send("And the smith?");
     expect(transport).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "s-old" }), expect.anything());
+  });
+
+  // Bug caught (#1449): a campaign with AI off opening on an old AI conversation instead of the shelf.
+  it("brings nothing back where words may not be asked", async () => {
+    const { convo } = setup({ restore: async () => stored, words: () => false });
+    await flushPromises();
+    expect(convo.items.value).toEqual([]);
   });
 
   // Bug caught: a slow reload landing over what the DM had already typed and sent.
@@ -1137,5 +1146,94 @@ describe("useAskConversation: the AI-use notice (#1437 l5)", () => {
     notice.answer = false;
     await convo.quick(card.id);
     expect(quick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useAskConversation without words (#1449)", () => {
+  // Bug caught: a restored chip, a carried query or a prefill reaching `ask-turn` in a campaign that may not ask a
+  // model; a chip going quiet although nothing was sent.
+  it("starts no turn and leaves an ask chip open", async () => {
+    const words = ref(true);
+    const ask: AskEvent = { type: "ask", question: "Which?", choices: [{ label: "A", reply: "a" }] };
+    const { convo, transport } = setup({ words: () => words.value, responses: [sse([ask, done])] });
+    await convo.send("make me something");
+    words.value = false;
+    await nextTick();
+    transport.mockClear();
+
+    await convo.send("who is Mara");
+    const chips = convo.items.value.find((i) => i.kind === "ask");
+    convo.choose(chips!.id, { label: "A", reply: "a" });
+    convo.offerWays();
+
+    expect(transport).not.toHaveBeenCalled();
+    expect(chips).toMatchObject({ answered: false });
+    expect(convo.items.value.map((i) => i.kind)).toEqual(["user", "ask"]);
+  });
+
+  // Bug caught: the campaign's AI turned down while a turn streams, and the turn carrying on to the end.
+  it("aborts the running turn when words are lost", async () => {
+    const words = ref(true);
+    let signal: AbortSignal | undefined;
+    const { convo, transport } = setup({ words: () => words.value });
+    transport.mockImplementationOnce(((_body: unknown, s: AbortSignal) => {
+      signal = s;
+      return new Promise<Response>(() => undefined);
+    }) as never);
+    void convo.send("who is Mara");
+    await flushPromises();
+    expect(convo.running.value).toBe(true);
+
+    words.value = false;
+    await nextTick();
+
+    expect(signal?.aborted).toBe(true);
+    expect(convo.running.value).toBe(false);
+  });
+});
+
+describe("useAskConversation and the AI-use notice without words (#1449)", () => {
+  // Bug caught: a campaign that may not ask a model being shown the AI-use notice by a send it will drop.
+  it("asks no notice for words it will not send", async () => {
+    const ask = vi.fn(async () => true);
+    notice.ask = ask;
+    const { convo, transport } = setup({ words: () => false });
+    await convo.send("who is Mara");
+    expect(ask).not.toHaveBeenCalled();
+    expect(transport).not.toHaveBeenCalled();
+    notice.ask = null;
+  });
+
+  // Bug caught: the campaign's AI turned down while the notice was up, and the yes sending the words anyway.
+  it("sends nothing when words are lost while the notice is up", async () => {
+    const words = ref(true);
+    notice.ask = async () => {
+      words.value = false;
+      return true;
+    };
+    const { convo, transport } = setup({ words: () => words.value });
+    await convo.send("who is Mara");
+    expect(transport).not.toHaveBeenCalled();
+    expect(convo.items.value).toEqual([]);
+    notice.ask = null;
+  });
+});
+
+describe("useAskConversation table rolls (#1449)", () => {
+  const table = { id: "t1", name: "Rumours", dice: "1d6" };
+  const roll = (text: string) => ({ seed: 1, rolled: 1, entry: null, text, root: { tableId: "t1", tableName: "Rumours", sides: 6, rolled: 1, entry: null, text, children: [] } });
+
+  // Bug caught: every roll of the same table stacking a new card, so "Earlier" never fills; or a roll of a table
+  // rolled further up the thread landing in that old card, out of sight.
+  it("adds to the table's card only while it is the last thing in the thread", async () => {
+    const { convo } = setup();
+    convo.addTableRoll(table, roll("first"));
+    convo.addTableRoll(table, roll("second"));
+    expect(convo.items.value).toHaveLength(1);
+    expect(convo.items.value[0]).toMatchObject({ kind: "table", rolls: [{ text: "second" }, { text: "first" }] });
+
+    convo.fail("something else");
+    convo.addTableRoll(table, roll("third"));
+    expect(convo.items.value.map((i) => i.kind)).toEqual(["table", "error", "table"]);
   });
 });

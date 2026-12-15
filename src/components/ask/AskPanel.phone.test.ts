@@ -26,6 +26,10 @@ vi.mock("@/composables/ask/useAskWalkPorts", async () => {
 });
 vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p data-testid="ask-greeting-stub" />' } }));
 
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => ref(true) }));
+vi.mock("@/components/ask/FamiliarShelf.vue", () => ({ __esModule: true, default: { template: "<div />" } }));
+vi.mock("@/composables/ask/useFamiliarTables", () => ({ useFamiliarTables: () => ({ ready: ref(false), failed: ref(false), resolve: () => null }) }));
+
 import AskPanel from "./AskPanel.vue";
 
 const stubs = { Teleport: true, Transition: false, RouterLink: { template: "<a><slot /></a>" } };

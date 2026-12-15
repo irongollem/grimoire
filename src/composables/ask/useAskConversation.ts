@@ -25,6 +25,7 @@ import { isPreviewAdapter, type AskRunResult } from "@/lib/ask/askAdapter";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { BIND_RECORD_TYPE, type AskBinder } from "@/lib/ask/askBind";
 import type { PendingGenerator } from "@/stores/ui/ask";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import { sendToAskTurn, type AskTransport } from "./askTransport";
 import { findItem, partsCredits, quickWaitsOnLoad, type AskItem, type AskThreadState, type NewItem, type ReplyItem } from "./askItems";
 import { useAskInterview } from "./useAskInterview";
@@ -64,6 +65,8 @@ export type AskNotice = Omit<AskRunFinished, "startedAt">;
 
 export interface AskConversationDeps {
   campaignId: () => string | null;
+  /** Whether a model may be asked here (`useCanAskInWords`): without it nothing below ever starts a turn. */
+  canAskInWords: () => boolean;
   /** The active campaign's name, read at the confirm press. */
   campaignName: () => string;
   context: () => AskContext;
@@ -156,6 +159,8 @@ export function useAskConversation(deps: AskConversationDeps) {
     } catch {
       return;
     }
+    // Without words the Familiar opens on its shelf: an old conversation is the model's, and stays on the server.
+    if (!deps.canAskInWords()) return;
     if (found === null || !alive(thread) || thread.items.length > 0 || thread.sessionId !== undefined) return;
     thread.sessionId = found.sessionId;
     for (const item of restoredItems(found.turns)) pushTo(item.kind === "reply" ? { ...item, who: null } : item, thread);
@@ -217,14 +222,14 @@ export function useAskConversation(deps: AskConversationDeps) {
 
   /** "Design it with me" first asks how: the chips below it start the walk or the interview. No model is asked. */
   function offerWays() {
-    if (walk.active.value || interview.active.value) return;
+    if (!deps.canAskInWords() || walk.active.value || interview.active.value) return;
     push({ kind: "walk-choose", text: WALK_WAY_QUESTION, answered: false });
   }
 
   /** The DM's pick of a way. Once: a second press, or a pick after the chips went quiet, starts nothing. */
   function chooseWay(itemId: number, way: "sections" | "story") {
     const item = find(itemId, "walk-choose");
-    if (!item || item.answered) return;
+    if (!item || item.answered || !deps.canAskInWords()) return;
     item.answered = true;
     if (way === "sections") void walk.start();
     else interview.start();
@@ -364,7 +369,9 @@ export function useAskConversation(deps: AskConversationDeps) {
   /** Resolves false when the DM answered "Not now" to the AI-use notice: nothing was sent, so the panel keeps their words. */
   async function send(text: string): Promise<boolean> {
     const message = text.trim();
-    if (message === "" || running.value) return true;
+    // Without words there is no box to give the text back to, so it is dropped here: a restored chip, a carried query or
+    // a prefill never reaches `ask-turn`.
+    if (message === "" || running.value || !deps.canAskInWords()) return true;
     // The walk's words never start a turn: an answer to its question is the section's, and words typed over a draft
     // change that draft.
     if (walk.awaiting.value !== null) {
@@ -378,6 +385,8 @@ export function useAskConversation(deps: AskConversationDeps) {
     }
     // Before the message joins the thread or any ask chip is closed: a dropped send leaves the thread as it was.
     if (!(await ensureAiNotice())) return false;
+    // The setting may have changed while the notice was up.
+    if (!deps.canAskInWords()) return true;
     // Typing instead of pressing a chip answers the question too.
     for (const item of items.value) if (item.kind === "ask") item.answered = true;
     push({ kind: "user", text: message });
@@ -387,7 +396,7 @@ export function useAskConversation(deps: AskConversationDeps) {
 
   function choose(itemId: number, choice: AskChoice) {
     const item = find(itemId, "ask");
-    if (!item || item.answered || running.value) return;
+    if (!item || item.answered || running.value || !deps.canAskInWords()) return;
     item.answered = true;
     void send(choice.reply);
   }
@@ -423,6 +432,37 @@ export function useAskConversation(deps: AskConversationDeps) {
     items.value = current.items;
     if (parked === undefined) void restoreInto(current);
   });
+
+  // Words lost under a running turn (the campaign's AI turned down): it stops, and nothing waits on an answer.
+  watch(() => deps.canAskInWords(), (words) => {
+    if (words) return;
+    stopTurn();
+    walk.leave();
+    interview.leave();
+  });
+
+  // ── roll tables: free, no model, so none of the guards above apply ───────────────────────────────────────────
+
+  /** A roll joins the last card when that is already this table's, else it gets its own. */
+  function addTableRoll(table: { id: string; name: string; dice: string | null }, roll: RollTableRollResult) {
+    const last = current.items.at(-1);
+    if (last?.kind === "table" && last.tableId === table.id) rollAgain(last.id, table, roll);
+    else push({ kind: "table", tableId: table.id, tableName: table.name, dice: table.dice, rolls: [roll] });
+  }
+
+  /** "Roll again" on a card: in place, the earlier results kept under it. */
+  function rollAgain(itemId: number, table: { name: string; dice: string | null }, roll: RollTableRollResult) {
+    const item = find(itemId, "table");
+    if (!item) return;
+    item.tableName = table.name;
+    item.dice = table.dice;
+    item.rolls.unshift(roll);
+  }
+
+  /** A line in the thread saying something could not be done. */
+  function fail(message: string) {
+    push({ kind: "error", message });
+  }
 
   // ── what the DM does with a proposal ──────────────────────────────────────────────────────────────────────────
 
@@ -638,5 +678,5 @@ export function useAskConversation(deps: AskConversationDeps) {
   /** The conversation's id on the server once its first turn has begun (what Ooru's clips are kept under), read when asked. */
   const sessionId = (): string | null => current.sessionId ?? null;
 
-  return { items, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, quick, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
+  return { items, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, quick, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
 }

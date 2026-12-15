@@ -21,6 +21,7 @@ function setup(opts: Parameters<typeof fakeWalkPorts>[0] = {}) {
   const campaign = ref<string | null>("c1");
   const convo = useAskConversation({
     campaignId: () => campaign.value,
+    canAskInWords: () => true,
     campaignName: () => "Kind Country",
     context: () => ({ route: "/canon" }),
     adapters: { adapterFor: () => undefined, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined },

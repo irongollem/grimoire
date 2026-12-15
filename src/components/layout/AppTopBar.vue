@@ -9,7 +9,7 @@
     <LookUpButton testid="topbar-lookup" />
 
     <!-- Ask Grimoire sits beside Look up at every width (DM only). -->
-    <AskButton v-if="canAskHere" size="icon-sm" />
+    <AskButton v-if="canOpenFamiliar" size="icon-sm" />
 
     <!-- The session control. One implementation at both widths now: it used to
          be a segmented pair at md+ and a separate single-word pill on phones,
@@ -34,7 +34,7 @@ import { useAuthStore } from "@/stores/auth";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
 import AskButton from "@/components/ask/AskButton.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import SessionControl from "./SessionControl.vue";
 
 const route = useRoute();
@@ -42,5 +42,5 @@ const auth = useAuthStore();
 const isDm = computed(() => auth.currentRole === "dm");
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? "Grimoire");
-const canAskHere = useCanAsk();
+const canOpenFamiliar = useCanOpenFamiliar();
 </script>

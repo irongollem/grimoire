@@ -64,7 +64,7 @@ import HearthSection from "@/components/player/hearth/HearthSection.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanAskInWords } from "@/composables/ask/useFamiliarAccess";
 import { useNotes, useUpdateNote } from "@/composables/notes/useNotes";
 import { useClaimRecapNote } from "@/composables/sessions/useRecapNote";
 import { useToast } from "@/composables/useToast";
@@ -76,7 +76,7 @@ import type { CampaignSession } from "@/types/session.types";
 const { session } = defineProps<{ session: CampaignSession }>();
 
 const toast = useToast();
-const canAsk = useCanAsk();
+const canAsk = useCanAskInWords();
 const { data: notes } = useNotes();
 const linking = useUpdateNote();
 const claim = useClaimRecapNote();

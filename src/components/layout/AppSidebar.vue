@@ -34,7 +34,7 @@
     <div class="flex items-center gap-1.5 px-3 py-2 border-b border-border">
       <LookUpButton label-always testid="sidebar-lookup" class="min-w-0 flex-1 justify-start" />
       <!-- Ask Grimoire (DM only): mod+j opens it the way mod+k opens Look up. -->
-      <AskButton v-if="canAsk" />
+      <AskButton v-if="canOpenFamiliar" />
     </div>
 
     <!-- Navigation -->
@@ -227,14 +227,14 @@ import NavItem from "./NavItem.vue";
 import CampaignSwitcher from "./CampaignSwitcher.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
 import AskButton from "@/components/ask/AskButton.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
 import { useLazyMount } from "@/composables/useLazyMount";
 import SessionRail from "./SessionRail.vue";
 import ModeToggle from "./ModeToggle.vue";
 
 const auth = useAuthStore();
-const canAsk = useCanAsk();
+const canOpenFamiliar = useCanOpenFamiliar();
 const router = useRouter();
 const { canInstall, hasNativePrompt, install } = usePwaInstall();
 const { url: discordUrl, visible: showDiscord } = useDiscordInvite();

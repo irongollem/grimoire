@@ -29,10 +29,10 @@ vi.mock("@/composables/canon/useTableFacts", async () => {
   const { computed } = await import("vue");
   return { useTableFacts: () => ({ facts: { data: computed(() => tableFacts.value) } }) };
 });
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { ref } = await import("vue");
   const can = ref(true);
-  return { useCanAsk: () => can };
+  return { useCanAskInWords: () => can };
 });
 
 import type { CanonEntry } from "@/types/canon.types";

@@ -5,9 +5,9 @@ import SessionLogRow from "@/components/sessions/SessionLogRow.vue";
 import type { CampaignSession } from "@/types/session.types";
 import { NO_PLAN } from "@/test/sessionPlan";
 
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { ref } = await import("vue");
-  return { useCanAsk: () => ref(true) };
+  return { useCanAskInWords: () => ref(true) };
 });
 
 // AppButton and the title link render real RouterLinks, which need an injected

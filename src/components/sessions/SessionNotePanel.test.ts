@@ -9,9 +9,9 @@ vi.mock("@/composables/notes/useNotes", async () => {
   return { useNotes: () => ({ data: ref(h.notes) }), useUpdateNote: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }) };
 });
 const ai = vi.hoisted(() => ({ on: true }));
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { computed } = await import("vue");
-  return { useCanAsk: () => computed(() => ai.on) };
+  return { useCanAskInWords: () => computed(() => ai.on) };
 });
 vi.mock("@/composables/sessions/useRecapNote", () => ({ useClaimRecapNote: () => vi.fn() }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));

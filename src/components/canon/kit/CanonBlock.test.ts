@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { ref } = await import("vue");
   const can = ref(true);
-  return { useCanAsk: () => can };
+  return { useCanAskInWords: () => can };
 });
 
 import CanonBlock from "./CanonBlock.vue";

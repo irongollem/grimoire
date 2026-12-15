@@ -67,6 +67,26 @@ vi.mock("@/composables/canon/useCanonWalkSkips", () => ({ useCanonWalkSkipAction
 vi.mock("@/composables/ask/askHistory", () => ({ loadLastAskConversation: async () => null }));
 vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p data-testid="ask-greeting-stub" />' } }));
 
+// Who may ask in words (#1449); a test flips it.
+const words = ref(true);
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => words }));
+// The shelf reads tables, books and the game system, and has its own tests.
+vi.mock("@/components/ask/FamiliarShelf.vue", () => ({ __esModule: true, default: { template: '<div data-testid="shelf-stub" />' } }));
+// One campaign table behind the Familiar; `tables.ready` is the reads arriving.
+const tables = vi.hoisted(() => ({ arrive: () => undefined as void, hold: () => undefined as void }));
+vi.mock("@/composables/ask/useFamiliarTables", async () => {
+  const { computed, ref: r } = await import("vue");
+  const ready = r(true);
+  tables.arrive = () => { ready.value = true; };
+  tables.hold = () => { ready.value = false; };
+  const table = { id: "t1", name: "Rumours", dice: "1d6", entries: [{ min: 1, max: 6, label: "Fog rolls in" }] };
+  return { useFamiliarTables: () => ({ ready, failed: r(false), loaded: computed(() => ready.value), resolve: (id: string) => (id === "t1" ? table : null) }) };
+});
+vi.mock("@/composables/tableQuestions/useEntryPictures", async () => {
+  const { ref: r } = await import("vue");
+  return { useEntryPictures: () => r(new Map()) };
+});
+
 import AskPanel from "./AskPanel.vue";
 
 /** "Design it with me" asks how first: the walk begins on this press. */
@@ -82,6 +102,8 @@ describe("AskPanel", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     current = adapter;
+    words.value = true;
+    tables.arrive();
     confirmStartOver.mockClear().mockResolvedValue(true);
     transport.mockClear();
     push.mockClear();
@@ -471,6 +493,94 @@ describe("AskPanel", () => {
     transport.mockResolvedValueOnce(sse([{ type: "text", delta: "And Mirel keeps the books." }, done]));
     await ask(w);
     expect(w.getComponent(FamiliarAvatar).props("speaking")).toBe(true);
+    w.unmount();
+  });
+});
+
+describe("AskPanel without words (#1449)", () => {
+  const settle = async () => {
+    await flushPromises();
+    await vi.dynamicImportSettled();
+    await flushPromises();
+  };
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    words.value = false;
+    tables.arrive();
+    transport.mockClear();
+  });
+
+  // Bug caught: a composer, Ooru's greeting or the voice switch shown to a campaign that may not ask a model.
+  it("is the shelf alone: no composer, greeting or voice switch", async () => {
+    useAskUiStore().openPanel();
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ask-input"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-greeting-stub"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-voice"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Bug caught: a table asked for while the reads are on their way rolled never, or rolled again each time they refetch
+  // (or the panel remounts).
+  it("rolls a waiting table once, when the tables arrive", async () => {
+    tables.hold();
+    const ui = useAskUiStore();
+    ui.openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(false);
+
+    tables.arrive();
+    await settle();
+    tables.hold();
+    await settle();
+    tables.arrive();
+    await settle();
+
+    expect(w.findAll('[data-testid="ask-table-result"]').map((r) => r.text())).toEqual(["Fog rolls in"]);
+    expect(w.find('[data-testid="ask-table-earlier"]').exists()).toBe(false);
+    expect(ui.pendingTable).toBeNull();
+    w.unmount();
+  });
+
+  // Bug caught: a carried question starting the thread over and then sending nothing, so the DM's rolls vanish; or an
+  // unsent request lingering in the store to appear in a later campaign's box.
+  it("drops a carried question and an unsent request, keeping the thread", async () => {
+    const ui = useAskUiStore();
+    ui.openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+
+    ui.openPanel("who is Mara");
+    await settle();
+    ui.openPanel("about Mara", { send: false });
+    await settle();
+
+    expect(transport).not.toHaveBeenCalled();
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(true);
+    expect(ui.prefill).toBeNull();
+    expect(w.get('[data-testid="ask-new"]').text()).toBe("Clear");
+    w.unmount();
+  });
+
+  // Bug caught: no way back to the shelf from a conversation, or a choice made on it leaving the shelf over the result.
+  it("shows the shelf over the thread on request and returns to the thread on the next choice", async () => {
+    const ui = useAskUiStore();
+    ui.openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(false);
+
+    await w.get('[data-testid="ask-shelf"]').trigger("click");
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(true);
+
+    ui.openTable("t1");
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(false);
+    expect(w.findAll('[data-testid="ask-table-earlier"]')).toHaveLength(1);
     w.unmount();
   });
 });

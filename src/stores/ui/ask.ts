@@ -29,6 +29,8 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   const prefill = ref<string | null>(null);
   /** A generator's card to open in the thread (a page's Generate button); no question is sent and nothing is charged. */
   const pendingGenerator = ref<PendingGenerator | null>(null);
+  /** A roll table to roll in the thread (the shelf, a table's page, the list; #1449): the panel takes it once. */
+  const pendingTable = ref<string | null>(null);
   /** "Design it with me" asked for from a page (#1282): the panel takes it once and starts the walk in its thread. */
   const pendingWalk = ref(false);
   /** Rises each time the input should take focus (the hotkey, the button). */
@@ -49,6 +51,22 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   function openGenerator(generatorId: string, options: Omit<PendingGenerator, "generatorId"> = {}) {
     openPanel();
     pendingGenerator.value = { generatorId, ...options };
+  }
+
+  /** Opens the Familiar and rolls this table (a campaign's uuid or a library table's id) as a card. Free. */
+  function openTable(tableId: string) {
+    // Not `openPanel`: a roll has nothing to type, and asking for the input would raise a phone's keyboard over the card.
+    open.value = true;
+    everOpened.value = true;
+    hasUnread.value = false;
+    pendingTable.value = tableId;
+  }
+
+  /** Takes the waiting table once: a second call, or a remount, gets nothing, so it is never rolled twice. */
+  function takePendingTable(): string | null {
+    const id = pendingTable.value;
+    pendingTable.value = null;
+    return id;
   }
 
   /** Opens the Familiar on the walk through the canon: the first question is asked, nothing is charged. */
@@ -98,5 +116,5 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
-  return { pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
+  return { pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
 });

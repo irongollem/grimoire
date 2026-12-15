@@ -5,6 +5,7 @@
 import { askGenerator, type AskChoice, type AskIdea, type AskProposal, type AskRecordRef, type AskReportDraft } from "@edge-shared/agent/askContract";
 import type { AskBind } from "@/lib/ask/askBind";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { AskPreview, AskPreviewShown, AskQuote, AskResultLink, AskRunPart, AskRunResult } from "@/lib/ask/askAdapter";
 
 export type ResultPart = AskRunPart & { left?: boolean; retrying?: boolean };
@@ -116,6 +117,11 @@ export type AskItem =
    * pressed (or when the walk or the interview has begun), so the chips go quiet.
    */
   | { kind: "walk-choose"; id: number; text: string; answered: boolean }
+  /**
+   * A roll table rolled in the thread (#1449): free, no model. `rolls` is newest first; "Roll again" adds to the front.
+   * The name and die are kept so the card still reads when the table has been deleted.
+   */
+  | { kind: "table"; id: number; tableId: string; tableName: string; dice: string | null; rolls: RollTableRollResult[] }
   | { kind: "upsell"; id: number }
   | { kind: "error"; id: number; message: string };
 

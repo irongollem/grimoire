@@ -18,11 +18,11 @@
  * (a player's lens, generative AI off, a child account), so no page shows a button that leads nowhere.
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanAskInWords } from "@/composables/ask/useFamiliarAccess";
 import { IconGenerate } from "@/lib/icons";
 import { useAskUiStore } from "@/stores/ui/ask";
 
 const { request, label = "Suggest" } = defineProps<{ request: string; label?: string }>();
-const canAsk = useCanAsk();
+const canAsk = useCanAskInWords();
 const ask = useAskUiStore();
 </script>
