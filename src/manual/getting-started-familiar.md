@@ -54,6 +54,17 @@ After you confirm, the quote is replaced by a waiting block and you can keep ask
 
 Every **Generate** button in Grimoire opens the Familiar with that generator's card. The card asks what to make, shows its options and the price, and has the gilt button that creates it (or fills the sheet you are on). Nothing is charged until you press it.
 
+## Treasure for a tier of play
+
+The Familiar's shelf has a **Hoard** card that rolls coins and items for a tier of play, and a **Treasure budget** card under **Advise** that tells you what a tier is worth before you roll. Neither asks a model or costs credits, and both show at every AI setting.
+
+Pick a **tier of play** (it starts from your party's average level when you have one) and choose **Hoard** or **Individual**. The answer at the top updates as you change them:
+
+- A **hoard** shows the coins in your campaign's own coins, the range a roll can land in and the usual amount, then how many items it holds and the chance of each rarity. **Roll a hoard** in the foot opens the Hoard card with that tier filled in, so what you rolled always lies inside the range you read.
+- An **individual** is one creature's pocket: a tenth of a hoard's coins and a one in ten chance of a single item of the tier's lowest rarity. There is no Individual card to roll, so it has no Roll button.
+
+If your campaign's coins have no price coin to count in, the card gives the items and no coin number. The numbers are Grimoire's own simple rule, not the Dungeon Master's Guide's treasure tables.
+
 ## Free questions and credits
 
 Every account gets **five free questions a day**. The line under the box shows how many are left, for example "4 of 5 free questions left today". After the fifth, an answer costs what it used, charged in whole credits. If you cannot cover the next answer, the Familiar says "That was today's five free questions." and offers **Get credits** and **Upgrade to Pro**. The free five come back tomorrow.

@@ -2,8 +2,8 @@
  * The Hoard card's Roll route (#1449 round 4b), as pure logic: coins and items for a tier of play, with no model.
  *
  * THIS IS OUR OWN RULE. It is not the Dungeon Master's Guide's hoard tables and uses none of its numbers or its table
- * layout (the maintainer's licensing line); the constants below are the whole of it, held as data so a test and a reader
- * can see them. A hoard is:
+ * layout (the maintainer's licensing line); the numbers are the whole of it, held as data in
+ * `systems/dnd5e/treasure/treasureBudget.ts`, which the Treasure budget advisor reads too. A hoard is:
  *  - **Coins**, one row: `base x 2d6 / 7`, counted in the campaign's price coin (its default denomination), then made into
  *    the campaign's own coins with `makeChange`. `base` is 50, 500, 5000 and 50000 for tiers 1 to 4, so the average roll is
  *    the base itself.
@@ -17,47 +17,17 @@
  * Every part is a pure function of (its seed, the tier, the pool, the currency): nothing here reads a clock or `Math.random`.
  */
 import { createRng } from "@/lib/rng";
+import { coinAmount, HOARD_RARITIES, HOARD_RULES, tierForLevel, type HoardRarity, type HoardTier } from "@/systems/dnd5e/treasure/treasureBudget";
 import { formatCoins, makeChange, parsePrice, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
 import { drawByRarity } from "@/lib/dungeon-features/drawByRarity";
 import { itemRefColumns, splitItemRef } from "@/lib/itemRef";
 import { heldName } from "@/rules/items/heldItem";
 import { randomBaseRef } from "@/rules/items/randomBase";
-import { ITEM_RARITY_LABELS, type ItemIndexEntry, type ItemRarity } from "@/types/item.types";
+import { ITEM_RARITY_LABELS, type ItemIndexEntry } from "@/types/item.types";
 import type { RolledPart } from "@/lib/ask/askRoll";
 import { partSeed } from "@/ai/ask/rollers/tableRoll";
 import { hasCoins } from "@/lib/currency/currency";
 import type { LootPlacementInsert } from "@/types/quest.types";
-
-export type HoardTier = 1 | 2 | 3 | 4;
-
-/** The rarities a hoard may hold, lowest first: mundane and artifact are on no tier's list. */
-export const HOARD_RARITIES = ["common", "uncommon", "rare", "very_rare", "legendary"] as const satisfies readonly ItemRarity[];
-export type HoardRarity = (typeof HOARD_RARITIES)[number];
-
-interface TierRule {
-  /** The coin base, in the price coin, before the 2d6 / 7. */
-  coinBase: number;
-  /** The item count: 1d`sides` plus `plus`. */
-  items: { sides: number; plus: number };
-  /** Weights per rarity; they need not sum to 100 but do. */
-  weights: Readonly<Partial<Record<HoardRarity, number>>>;
-}
-
-/** Our rule, as data. Never the DMG's numbers. */
-export const HOARD_RULES: Readonly<Record<HoardTier, TierRule>> = {
-  1: { coinBase: 50, items: { sides: 3, plus: 0 }, weights: { common: 70, uncommon: 30 } },
-  2: { coinBase: 500, items: { sides: 4, plus: 0 }, weights: { common: 30, uncommon: 50, rare: 20 } },
-  3: { coinBase: 5000, items: { sides: 4, plus: 1 }, weights: { uncommon: 30, rare: 50, very_rare: 20 } },
-  4: { coinBase: 50000, items: { sides: 4, plus: 2 }, weights: { rare: 30, very_rare: 50, legendary: 20 } },
-};
-
-/** The highest party level each tier covers; 17 and up is tier 4 (`LOOT_TIERS` in the edge contract says the same in words). */
-const TIER_TOP_LEVEL: readonly [number, HoardTier][] = [[4, 1], [10, 2], [16, 3]];
-
-/** The tier a party level falls in. */
-export function tierForLevel(level: number): HoardTier {
-  return TIER_TOP_LEVEL.find(([top]) => level <= top)?.[1] ?? 4;
-}
 
 /** The card's `tier` input ("auto", "1" to "4") with the party's levels: `auto` and anything unreadable read the party; no party is tier 1. */
 export function resolveTier(pick: string | null, partyLevels: readonly number[]): HoardTier {
@@ -102,7 +72,7 @@ function coinsPart(env: HoardEnv, tier: HoardTier, seed: number): RolledPart {
   const rng = createRng(seed);
   const roll = dice(rng, 6) + dice(rng, 6);
   const priceCoin = env.currency.denominations.find((d) => d.key === env.currency.default_key)?.value ?? 1;
-  const value = Math.max(1, Math.round((HOARD_RULES[tier].coinBase * roll) / 7)) * priceCoin;
+  const value = coinAmount(tier, roll) * priceCoin;
   return { key: "coins", label: "Coins", value: formatCoins(makeChange(value, env.currency), env.currency), source: sourceLine(tier), rollable: true };
 }
 

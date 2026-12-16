@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { coinValue } from "@/lib/currency/currency";
 import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 import type { ItemRarity, ItemType } from "@/types/item.types";
+import { coinBudget, HOARD_RARITIES, HOARD_RULES, tierForLevel, type HoardTier } from "@/systems/dnd5e/treasure/treasureBudget";
 import {
-  HOARD_RARITIES, HOARD_RULES, NO_ITEM_TEXT, hoardPlacementRows, itemCount, readHoard, rerollHoardPart, resolveTier, rollHoard, tierForLevel,
-  type HoardEnv, type HoardPoolItem, type HoardTier,
+  NO_ITEM_TEXT, hoardPlacementRows, itemCount, readHoard, rerollHoardPart, resolveTier, rollHoard,
+  type HoardEnv, type HoardPoolItem,
 } from "./hoardRoll";
 
 const item = (id: string, rarity: ItemRarity, extra: Partial<HoardPoolItem> = {}): HoardPoolItem =>
@@ -52,6 +53,20 @@ describe("the rule's data", () => {
     for (const tier of tiers) for (const rarity of Object.keys(HOARD_RULES[tier].weights)) expect(HOARD_RARITIES).toContain(rarity);
     expect(HOARD_RARITIES).not.toContain("mundane");
     expect(HOARD_RARITIES).not.toContain("artifact");
+  });
+});
+
+describe("the Treasure budget advisor's range", () => {
+  // Bug caught: the roll and the advisor drifting apart (a copy of the formula in one of them): a rolled hoard's coins must lie in the stated range.
+  it.each(tiers)("tier %i coins always lie inside coinBudget", (tier) => {
+    const { low, high } = coinBudget(tier);
+    for (const seed of seeds) {
+      const read = readHoard(rollHoard(env(), tier, seed), env());
+      if (!read.ok) throw new Error("unreadable");
+      const gold = coinValue(read.coins, DND5E_CURRENCY) / 100;
+      expect(gold).toBeGreaterThanOrEqual(low);
+      expect(gold).toBeLessThanOrEqual(high);
+    }
   });
 });
 
