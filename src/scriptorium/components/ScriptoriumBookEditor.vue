@@ -274,13 +274,15 @@ const router = useRouter();
 const { confirm } = useConfirm();
 const toast = useToast();
 
-// ── The shell steps aside (sidebar and top bar) while a book is open ────────
+// ── While a book is open the top bar steps aside; the sidebar stays, as the rail (#1437) ──
 const appUi = useAppUiStore();
 onMounted(() => {
   appUi.editorFocus = true;
+  appUi.focusSidebar = "rail";
 });
 onBeforeUnmount(() => {
   appUi.editorFocus = false;
+  appUi.focusSidebar = "none";
 });
 // Files the session dropped leave storage when the editor closes, after the last saves have landed,
 // so undo could reach them all session. Flushing here (the children's own unmount flush then finds

@@ -1,7 +1,7 @@
 <template>
   <DashboardWidget
     :title="title"
-    to="/dungeon-craft?tab=roll-tables"
+    to="/roll-tables"
     action-label="Tables →"
     :loading="resolution === null"
     :empty="resolution !== null && resolution.state !== 'ready'"

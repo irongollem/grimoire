@@ -12,6 +12,8 @@ const rings = vi.hoisted(() => ({
   reconcile: [] as ((campaignId: string) => void)[],
 }));
 
+const usage = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count: usage.count }));
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: net.invoke } } }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "campaign-1" }) }));
 vi.mock("@/composables/useToast", () => ({
@@ -189,6 +191,30 @@ describe("useFightCommands", () => {
     await flushPromises();
     await done;
     expect(sent().map((b) => b.commands.map((c) => c.type))).toEqual([["adjust_hp"], ["start"]]);
+  });
+
+  it("counts a started, ended or abandoned fight only after the server answered, and no other lifecycle command", async () => {
+    attach();
+    net.invoke.mockResolvedValue({ data: answer(20, 5), error: null });
+    const { api } = mountComposable();
+    await flushPromises();
+    usage.count.mockClear();
+    await api.lifecycle({ type: "start", sessionId: null, surprised: [] });
+    await api.lifecycle({ type: "make_live", sessionId: "s1" });
+    await api.lifecycle({ type: "abandon" });
+    await api.lifecycle({ type: "end_combat", siteId: null });
+    expect(usage.count.mock.calls).toEqual([["action", "fight_start"], ["action", "fight_abandon"], ["action", "fight_end"]]);
+  });
+
+  it("does not count a lifecycle command the server refused", async () => {
+    attach();
+    net.invoke.mockResolvedValue({ data: answer(20, 5), error: null });
+    const { api } = mountComposable();
+    await flushPromises();
+    usage.count.mockClear();
+    net.invoke.mockResolvedValue(refusal(409, "No."));
+    await expect(api.lifecycle({ type: "start", sessionId: null, surprised: [] })).rejects.toThrow();
+    expect(usage.count).not.toHaveBeenCalled();
   });
 
   it("fails if a runner that ended its fight still answers the sheets' rings with a sync (the DM was told their changes were lost)", async () => {

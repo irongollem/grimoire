@@ -1,9 +1,10 @@
 <template>
-  <div v-if="!location" class="flex flex-1 items-center justify-center p-8">
-    <p class="max-w-xs text-center text-body text-muted-foreground italic">
-      Pick a place to see what is inside it.
-    </p>
-  </div>
+  <AtlasRecentPlaces
+    v-if="!location"
+    :index="index"
+    :ids="recentIds"
+    @select="$emit('select', $event)"
+  />
 
   <div v-else class="flex min-h-0 flex-1 flex-col">
     <!--
@@ -332,6 +333,7 @@ import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import TabBar from "@/components/common/controls/TabBar.vue";
+import AtlasRecentPlaces from "@/components/locations/atlas/AtlasRecentPlaces.vue";
 import AtlasScaleRail from "@/components/locations/atlas/AtlasScaleRail.vue";
 import AtlasSiteMapMode from "@/components/locations/atlas/AtlasSiteMapMode.vue";
 import PlaceMapEmpty from "@/components/locations/atlas/PlaceMapEmpty.vue";
@@ -373,9 +375,11 @@ import type { AtlasIndex, AtlasRow } from "@/lib/locations/tree";
 import { LOCATION_TYPE_COLORS, LOCATION_TYPE_LABELS } from "@/types/location.types";
 import type { Location, LocationSummary } from "@/types/location.types";
 
-const { index, location, paneMode, todayYear } = defineProps<{
+const { index, location, recentIds = [], paneMode, todayYear } = defineProps<{
   index: AtlasIndex;
   location: Location | null;
+  /** Places opened lately, newest first, listed while none is picked. */
+  recentIds?: string[];
   paneMode: "places" | "map";
   todayYear: number;
 }>();

@@ -33,3 +33,20 @@ describe("ChatLootChestMessage low art (#1179)", () => {
     expect(w.text()).toContain("Moonblade");
   });
 });
+
+describe("ChatLootChestMessage rarity", () => {
+  const chest = (isDM: boolean) =>
+    mount(ChatLootChestMessage, {
+      props: {
+        messageId: "m1", senderName: "DM", isDM,
+        meta: { ...meta, rolled_atoms: [...meta.rolled_atoms, { atom_id: "a2", type: "item", item_name: "Rope", item_rarity: "mundane" }] } as LootChestMetadata,
+      },
+    }).text();
+
+  // Bug caught: a chest naming the rarity of an item that arrives unidentified, or hiding what the DM rolled.
+  it("says only a mundane item's rarity to a player, and every rarity to the DM", () => {
+    expect(chest(false)).not.toContain("Rare");
+    expect(chest(false)).toContain("Mundane");
+    expect(chest(true)).toContain("Rare");
+  });
+});

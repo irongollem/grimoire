@@ -1,9 +1,11 @@
 import { nextTick, reactive, type Ref } from "vue";
 import { shallowMount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import DashboardView from "./DashboardView.vue";
+import { topBarTitle } from "@/composables/layout/useTopBarTitle";
 import PartyBar from "@/components/party/PartyBar.vue";
+import StartSessionOffer from "@/components/sessions/StartSessionOffer.vue";
 import PrepGapsWidget from "@/components/dashboard/widgets/PrepGapsWidget.vue";
 import SessionWidget from "@/components/dashboard/widgets/SessionWidget.vue";
 import NextSessionWidget from "@/components/dashboard/widgets/NextSessionWidget.vue";
@@ -84,7 +86,19 @@ async function pressCustomize(wrapper: ReturnType<typeof mountView>) {
   await vi.dynamicImportSettled();
 }
 
-const mountView = () =>
+// Every mount registers a top-bar title for as long as it lives, so a test that never unmounts would
+// leave its title under the next one's.
+const mounted: Array<{ unmount: () => void }> = [];
+afterEach(() => {
+  for (const w of mounted.splice(0)) w.unmount();
+});
+
+const mountView = () => {
+  const w = mountViewRaw();
+  mounted.push(w);
+  return w;
+};
+const mountViewRaw = () =>
   shallowMount(DashboardView, {
     global: {
       stubs: {
@@ -137,6 +151,34 @@ describe("DashboardView", () => {
     const wrapper = mountView();
     await vi.dynamicImportSettled();
     expect(wrapper.findComponent(PartyBar).exists()).toBe(true);
+  });
+
+  // Bug caught: a table view opened with no session running says nothing, or the offer sits over prep.
+  it("offers to start a session on the table view only", () => {
+    expect(mountView().findComponent(StartSessionOffer).exists()).toBe(false);
+    mocks.route.query = { view: "session" };
+    expect(mountView().findComponent(StartSessionOffer).exists()).toBe(true);
+  });
+
+  // Bug caught: a phone's top bar reading the route's "Campaign Dashboard" (PageHeader's h1 is hidden below md),
+  // a title that ignores ?view= / the running session, or one left behind after the DM navigates away.
+  it("titles the phone top bar by its surface and gives it back on leaving", async () => {
+    mocks.route.query = {};
+    const wrapper = mountView();
+    expect(topBarTitle.value).toBe("Prep");
+
+    appUi.sessionRunning = true;
+    await nextTick();
+    expect(topBarTitle.value).toBe("At the table");
+
+    wrapper.unmount();
+    expect(topBarTitle.value).toBeNull();
+
+    // ?view= wins over the running session, as it does for the page.
+    mocks.route.query = { view: "prep" };
+    const pinned = mountView();
+    expect(topBarTitle.value).toBe("Prep");
+    pinned.unmount();
   });
 
   // A DM mid-session must be able to check the gaps without ending the table.
@@ -231,14 +273,14 @@ describe("DashboardView", () => {
     await nextTick();
 
     const keys = frames().map((frame) => frame.props("entry").key);
-    expect(keys.slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+    expect(keys.slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
 
     await pressCustomize(wrapper);
     expect(frames()).toHaveLength(0);
     // Saved on the way out rather than lost with the pending debounce.
     expect(mocks.saveLayout).toHaveBeenCalled();
     const saved = mocks.saveLayout.mock.calls.at(-1)?.[0] as DashboardLayoutEntry[];
-    expect(saved.map((entry) => entry.key).slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+    expect(saved.map((entry) => entry.key).slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
   });
 
   // The aria-live region is the only feedback a screen-reader user gets, and
@@ -249,7 +291,7 @@ describe("DashboardView", () => {
     await pressCustomize(wrapper);
     wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("move", "prep-gaps", 1);
     await nextTick();
-    expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 8.");
+    expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 10.");
   });
 
   // Removing takes the widget off the grid; nothing is deleted, so it has to
@@ -352,7 +394,7 @@ describe("DashboardView", () => {
 
         wrapper.unmount();
         expect(mocks.saveLayout).toHaveBeenCalledTimes(1);
-        expect(savedKeys().slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+        expect(savedKeys().slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
       } finally {
         vi.useRealTimers();
       }
@@ -377,7 +419,7 @@ describe("DashboardView", () => {
       await nextTick();
 
       const keys = wrapper.findAllComponents(DashboardCustomizeFrame).map((frame) => frame.props("entry").key);
-      expect(keys.slice(0, 2)).toEqual(["quests", "prep-gaps"]);
+      expect(keys.slice(0, 2)).toEqual(["to-flesh-out", "prep-gaps"]);
     });
   });
 

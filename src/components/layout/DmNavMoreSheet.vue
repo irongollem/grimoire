@@ -1,27 +1,46 @@
 <template>
-  <MobileSheet :open="open" title="All sections" @update:open="emit('update:open', $event)">
+  <MobileSheet :open="open" title="All sections" show-until="sidenav" @update:open="emit('update:open', $event)">
     <!-- Active campaign + switcher — the desktop sidebar (hidden sidenav:flex)
          is the only other place this lives, so mobile/PWA DMs get it here.
          Full-bleed to align with the sheet's title divider. -->
     <CampaignSwitcher class="-mx-4 mb-4" />
 
-    <!-- Context-aware create — the create path in Play mode (whose center FAB
-         is the dice roller, not "+"). Shown whenever the page on screen offers
-         one (useBarCreate). -->
-    <AppButton
-      v-if="create"
-      variant="primary"
-      size="lg"
-      block
-      class="mb-4 font-bold"
-      :icon="IconAdd"
-      icon-size="md"
-      :label="create.label"
-      @click="onCreate"
-    />
+    <!-- The create path in Play mode, whose center FAB is the dice roller, not
+         "+". Quick create stays on the page; the page's own "New …" (from
+         useBarCreate) shows beside it only where the sheet does not cover it. -->
+    <div v-if="pageCreate || hasCampaign" class="mb-4 flex flex-col gap-2">
+      <AppButton
+        v-if="pageCreate"
+        variant="primary"
+        size="lg"
+        block
+        class="font-bold"
+        :icon="IconAdd"
+        icon-size="md"
+        :label="pageCreate.label"
+        @click="onCreate"
+      />
+      <AppButton
+        v-if="hasCampaign"
+        :variant="pageCreate ? 'outline' : 'primary'"
+        size="lg"
+        block
+        class="font-bold"
+        :icon="IconAdd"
+        icon-size="md"
+        label="Quick create"
+        data-test="quick-create"
+        @click="onQuickCreate"
+      />
+    </div>
 
     <!-- The campaign session -->
-    <SessionRail size="md" class="mb-4" />
+    <div class="mb-4">
+      <SessionRail size="md" />
+      <p v-if="appUi.dmMode !== 'play'" class="mt-1.5 px-1 text-caption-sm text-muted-foreground">
+        The table bar shows while a session runs.
+      </p>
+    </div>
 
     <!-- All sections as icon tiles, grouped by area -->
     <div class="flex flex-col gap-4">
@@ -38,7 +57,7 @@
             type="button"
             class="relative flex flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-center transition-colors"
             :class="[
-              isActive(item.to)
+              navItemClaims(item, route.path)
                 ? 'border-primary/50 bg-primary/10 text-primary'
                 : 'border-border bg-card text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
               item.requiresCampaign && !hasCampaign ? 'pointer-events-none opacity-40' : '',
@@ -49,7 +68,7 @@
             <component :is="item.icon" class="h-5 w-5 shrink-0" />
             <span class="text-label leading-tight">{{ item.label }}</span>
             <AppButton v-if="item.beta" as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" />
-            <!-- Gold dot: pinned to the bar for the active mode -->
+            <!-- Gold dot: on the bar for the active mode -->
             <span
               v-if="barRoutes.includes(item.to)"
               class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary"
@@ -60,9 +79,18 @@
       </div>
     </div>
 
-    <p class="mt-4 px-1 text-center text-caption-sm text-muted-foreground/60">
-      Dot = currently pinned to the {{ appUi.dmMode === "play" ? "session" : "prep" }} bar.
-    </p>
+    <div class="mt-4 flex items-center justify-center gap-3 px-1">
+      <p class="text-caption-sm text-muted-foreground/60">
+        Dot = on the {{ appUi.dmMode === "play" ? "session" : "prep" }} bar.
+      </p>
+      <AppButton
+        variant="subtle"
+        size="xs"
+        label="Edit bar"
+        data-test="edit-bar"
+        @click="emit('update:open', false); emit('edit-bar')"
+      />
+    </div>
 
     <AppButton
       v-if="updateAvailable"
@@ -74,6 +102,20 @@
       icon-size="md"
       label="Reload to update"
       @click="reloadApp"
+    />
+
+    <!-- The phone deck's way open now that its empty strip is gone (#1437): only once there is a deck to open. -->
+    <AppButton
+      v-if="hasDeck"
+      variant="menu"
+      size="md"
+      block
+      class="mt-4 gap-3"
+      :icon="IconMusic"
+      icon-size="md"
+      label="Sound deck"
+      data-test="sound-deck"
+      @click="openDeck"
     />
 
     <AppButton
@@ -197,27 +239,30 @@ import SessionRail from "./SessionRail.vue";
 import ModeToggle from "./ModeToggle.vue";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { useSubscription } from "@/composables/billing/useSubscription";
-import { IconAdd, IconBilling, IconBug, IconDownload, IconLogOut, IconNote, IconRefresh, IconShieldCheck, IconUserCircle } from "@/lib/icons";
-import { type NavItem } from "@/lib/nav";
+import { IconAdd, IconBilling, IconBug, IconDownload, IconLogOut, IconMusic, IconNote, IconRefresh, IconShieldCheck, IconUserCircle } from "@/lib/icons";
+import { navItemClaims, type NavItem } from "@/lib/nav";
 import { useVisibleNav } from "@/composables/nav/useVisibleNav";
 import { updateAvailable, reloadApp } from "@/composables/useAppUpdate";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useSoundboardUiStore } from "@/stores/ui/soundboard";
+import { useDeckPads } from "@/composables/soundboard/useDeckPads";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useScratchpadStore } from "@/stores/scratchpad";
 import { useAbove } from "@/composables/useBreakpoint";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 import type { BarCreateAction } from "@/composables/useBarCreate";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
 const { open = false, barRoutes = [], create = null } = defineProps<{
   open?: boolean;
-  /** Routes pinned to the bottom bar for the current mode (gets a gold dot). */
+  /** Routes on the bottom bar for the current mode (gets a gold dot). */
   barRoutes?: string[];
   /** Context-aware create action for the current section, or null if none. */
   create?: BarCreateAction | null;
 }>();
 
-const emit = defineEmits<{ "update:open": [boolean] }>();
+const emit = defineEmits<{ "update:open": [boolean]; "edit-bar": [] }>();
 
 // Deferred — a dialog most sessions never open should not be entry-chunk
 // weight. Latched rather than mirrored so a half-typed report survives a
@@ -234,6 +279,8 @@ const vPrefetch = usePrefetchOnIntent();
 const route = useRoute();
 const router = useRouter();
 const appUi = useAppUiStore();
+const soundboardUi = useSoundboardUiStore();
+const deckPads = useDeckPads();
 const campaignStore = useCampaignStore();
 const auth = useAuthStore();
 const scratchpad = useScratchpadStore();
@@ -241,6 +288,9 @@ const { isPro } = useSubscription();
 const { canInstall, hasNativePrompt, install } = usePwaInstall();
 
 const hasCampaign = computed(() => !!campaignStore.activeCampaignId);
+const quickCreate = useQuickCreate();
+/** The page's own create, where Quick create does not stand in for it. */
+const pageCreate = computed(() => (create?.quick ? null : create));
 
 // Drive the grid off the real nav registry. `desktopOnly` items (A4/letter
 // output tools) are impractical on phone-sized viewports but a tablet has the
@@ -260,10 +310,6 @@ const groups = computed(() =>
     .filter((group) => group.items.length > 0),
 );
 
-function isActive(to: string): boolean {
-  return route.path === to || route.path.startsWith(to + "/");
-}
-
 function navigate(item: NavItem) {
   emit("update:open", false);
   router.push(item.to);
@@ -280,9 +326,23 @@ async function signOut() {
   router.push({ name: "login" });
 }
 
-function onCreate() {
-  if (!create) return;
+const hasDeck = computed(() => (deckPads.data.value ?? []).length > 0);
+
+// The deck only grows from here: a "full" deck stays full, and on /soundboard the deck is the page, so the row
+// just closes the sheet.
+function openDeck() {
   emit("update:open", false);
-  create.run();
+  if (route.path === "/soundboard" || soundboardUi.deckSize === "full" || soundboardUi.deckSize === "deck") return;
+  soundboardUi.deckSize = "deck";
+}
+
+function onCreate() {
+  emit("update:open", false);
+  pageCreate.value?.run();
+}
+
+function onQuickCreate() {
+  emit("update:open", false);
+  quickCreate.open(create?.quick, create?.run);
 }
 </script>

@@ -86,11 +86,12 @@
         :expanded="locationsUi.locationsExpanded"
         :selected-id="selectedId"
         :matches="matches"
+        :text-only-ids="textOnlyIds"
         :is-filtered="locationsUi.locationsHasActiveFilters"
         :total-count="allLocations.length"
         :today-year="todayYear"
         @select="select"
-        @toggle="locationsUi.toggleLocationExpanded"
+        @toggle="toggle"
         @collapse-all="locationsUi.collapseAllLocations()"
         @collapse-tree="foldTree"
       />
@@ -191,6 +192,7 @@
         v-else
         :index="index"
         :location="selected"
+        :recent-ids="recentIds"
         :pane-mode="locationsUi.locationsPaneMode"
         :today-year="todayYear"
         @select="select"
@@ -222,8 +224,9 @@ import {
 import { useBelow } from "@/composables/useBreakpoint";
 import { IconChevronLeft, IconChevronRight, IconNavAtlas } from "@/lib/icons";
 import { isSiteType } from "@/lib/locations/tiers";
-import { ancestorIds, buildAtlasIndex } from "@/lib/locations/tree";
+import { ancestorIds, buildAtlasIndex, loneBranchChain } from "@/lib/locations/tree";
 import { chooseMatchTerm } from "@/lib/locations/matchTerm";
+import { rankLocationMatches } from "@/lib/locations/searchRank";
 import { scrollParentOf } from "@/lib/scrollParent";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLocationsUiStore } from "@/stores/ui/locations";
@@ -281,7 +284,7 @@ onBeforeUnmount(stopDrag);
 const locationsUi = useLocationsUiStore();
 const route = useRoute();
 const router = useRouter();
-const { todayYear } = storeToRefs(useCampaignStore());
+const { todayYear, activeCampaignId } = storeToRefs(useCampaignStore());
 const { data: locations, isLoading } = useAllLocations();
 
 const allLocations = computed(() => locations.value ?? []);
@@ -334,9 +337,8 @@ const { treeFolded, resultsOpen, foldTree, unfoldTree, closeResults } =
 const searchText = computed(() => locationsUi.locationsSearch);
 const { matchedIds: textMatchedIds, matchedTerm } = useLocationTextSearch(searchText);
 
-const matches = computed(() => {
+const rankedMatches = computed(() => {
   if (!locationsUi.locationsHasActiveFilters) return [];
-  const type = locationsUi.locationsFilterType;
   // One term for name, tag and text matching alike, so the list moves in one
   // step when the database answer lands and never mixes two terms.
   const { term, useTextMatches } = chooseMatchTerm(
@@ -344,18 +346,46 @@ const matches = computed(() => {
     matchedTerm.value,
     LOCATION_TEXT_SEARCH_MIN_LENGTH,
   );
-  const q = term.toLowerCase();
-  return allLocations.value.filter((loc) => {
-    if (type !== "all" && loc.location_type !== type) return false;
-    if (!q) return true;
-    // Name and tags are on the slim list; description and notes are matched in
-    // the database (`useLocationTextSearch`) and arrive as ids.
-    return (
-      loc.name.toLowerCase().includes(q) ||
-      loc.tags.some((t) => t.toLowerCase().includes(q)) ||
-      (useTextMatches && textMatchedIds.value.has(loc.id))
-    );
+  // Name and tags are on the slim list; description and notes are matched in
+  // the database (`useLocationTextSearch`) and arrive as ids.
+  return rankLocationMatches(allLocations.value, {
+    term,
+    type: locationsUi.locationsFilterType,
+    textIds: useTextMatches ? textMatchedIds.value : new Set<string>(),
   });
+});
+const matches = computed(() => rankedMatches.value.map((m) => m.loc));
+const textOnlyIds = computed(
+  () => new Set(rankedMatches.value.filter((m) => m.textOnly).map((m) => m.loc.id)),
+);
+
+/**
+ * Enter in the search box: the best match for what is typed now. The drawn list
+ * waits for the database to answer the settled term, so a quick Enter after
+ * retyping would otherwise open a match of the previous term.
+ */
+function openFirstMatch() {
+  if (!locationsUi.locationsHasActiveFilters) return;
+  const term = locationsUi.locationsSearch.trim();
+  const [first] = rankLocationMatches(allLocations.value, {
+    term,
+    type: locationsUi.locationsFilterType,
+    textIds: matchedTerm.value === term ? textMatchedIds.value : new Set<string>(),
+  });
+  if (first) select(first.loc.id);
+}
+defineExpose({ openFirstMatch });
+
+/** Opening a branch opens the lone branches inside it; closing closes only itself. */
+function toggle(id: string) {
+  const opening = !locationsUi.locationsExpanded.has(id);
+  locationsUi.toggleLocationExpanded(id);
+  if (opening) locationsUi.revealLocationPath(loneBranchChain(index.value, id));
+}
+
+const recentIds = computed(() => {
+  const campaignId = activeCampaignId.value;
+  return campaignId ? (locationsUi.locationsRecent[campaignId]?.ids ?? []) : [];
 });
 
 /**
@@ -376,15 +406,40 @@ function select(id: string) {
 }
 
 function clearSelection() {
-  // Forget it too, or "All places" would be undone by the restore below the
-  // next time the Atlas is opened — an exit the user cannot take.
-  locationsUi.locationsLastSelectedId = null;
+  // Stop restoring it too, or "All places" would be undone by the restore below
+  // the next time the Atlas is opened — an exit the user cannot take.
+  if (activeCampaignId.value) locationsUi.stopRestoringPlace(activeCampaignId.value);
   // Every per-place mode flag goes with the place it was opened for — left
   // in place, `edit` would attach themselves to whatever the
   // DM selects next, editing a place they never asked to.
   const { at: _discarded, edit: _e, ...rest } = route.query;
   router.push({ query: rest });
 }
+
+/**
+ * A tree nobody has opened yet in this campaign, whose top level has a single
+ * branch, opens down that branch: otherwise every visit starts with the same
+ * two clicks. Written into the stored set rather than derived, so every branch
+ * stays collapsible, and decided once per campaign per visit, so "Collapse all"
+ * is not undone under the DM's hand.
+ *
+ * Registered before the watchers that follow: revealing the selected place
+ * writes expanded ids, and this has to look before they do.
+ */
+const autoOpened = new Set<string>();
+watch(
+  index,
+  (idx) => {
+    const campaignId = activeCampaignId.value;
+    if (!campaignId || idx.byId.size === 0 || autoOpened.has(campaignId)) return;
+    autoOpened.add(campaignId);
+    if ([...locationsUi.locationsExpanded].some((id) => idx.byId.has(id))) return;
+    const [root, ...others] = idx.rootIds.filter((id) => idx.childIds.has(id));
+    if (root === undefined || others.length > 0) return;
+    locationsUi.revealLocationPath([root, ...loneBranchChain(idx, root)]);
+  },
+  { immediate: true },
+);
 
 /**
  * Arriving at a bare `/locations` reopens the place you were last on.
@@ -395,31 +450,35 @@ function clearSelection() {
  * user made, and pushing it would put a place they never clicked into history
  * and make Back bounce between the list and it.
  *
- * Once only. After this the absence of `at` means the user cleared the
- * selection, and reasserting it would take away the way out.
+ * Once per campaign per visit. After this the absence of `at` means the user
+ * cleared the selection, and reasserting it would take away the way out.
  */
-let restoredLastSelection = false;
+const restored = new Set<string>();
+// A campaign switched under the open Atlas leaves the old campaign's place in
+// the URL, which would block the restore: drop it, and let the new one restore.
+watch(activeCampaignId, (campaignId, previous) => {
+  if (!campaignId || !previous) return;
+  restored.delete(campaignId);
+  const { at, edit: _edit, ...rest } = route.query;
+  if (at !== undefined) router.replace({ query: rest });
+});
 watch(
   [() => route.query.at, index],
   ([at, idx]) => {
-    if (restoredLastSelection || typeof at === "string") return;
-    const remembered = locationsUi.locationsLastSelectedId;
-    if (!remembered) return;
+    const campaignId = activeCampaignId.value;
+    if (!campaignId || restored.has(campaignId) || typeof at === "string") return;
     // The index is empty until the locations query resolves, and this watcher
-    // runs immediately. Treating that first empty tick as "the place is gone"
-    // both skips the restore and throws the memory away — so wait for the data
-    // before letting the index answer. An account with genuinely no locations
+    // runs immediately. Treating that first empty tick as the answer would skip
+    // the restore, so wait for the data. An account with genuinely no locations
     // renders the empty state, which never reaches here.
     if (idx.byId.size === 0) return;
-    restoredLastSelection = true;
-    // A remembered id can still outlive the place: deleted, or belonging to a
-    // campaign that is no longer the active one. Now that the index is loaded
-    // it is the authority, so an id it does not know is forgotten.
-    if (!idx.byId.has(remembered)) {
-      locationsUi.locationsLastSelectedId = null;
-      return;
-    }
-    router.replace({ query: { ...route.query, at: remembered } });
+    restored.add(campaignId);
+    const recent = locationsUi.locationsRecent[campaignId];
+    // A remembered id can still outlive the place (deleted). The loaded index
+    // is the authority, so an id it does not know is passed over.
+    const last = recent?.restore ? recent.ids[0] : undefined;
+    if (!last || !idx.byId.has(last)) return;
+    router.replace({ query: { ...route.query, at: last } });
   },
   { immediate: true },
 );
@@ -432,9 +491,10 @@ watch(
     // Only remember a real place. Clearing is handled by `clearSelection`, so a
     // null here is either the empty list or an id that no longer resolves —
     // neither of which should overwrite a good memory.
-    if (id) {
-      locationsUi.locationsLastSelectedId = id;
-      restoredLastSelection = true;
+    const campaignId = activeCampaignId.value;
+    if (id && campaignId) {
+      locationsUi.rememberPlace(campaignId, id);
+      restored.add(campaignId);
     }
     // Opening a place also opens the branch holding it, so dismissing a search
     // leaves the tree showing where you actually are rather than collapsed —

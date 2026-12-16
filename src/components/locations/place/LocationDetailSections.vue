@@ -121,6 +121,14 @@
       <SiteRoomsPanel :location-id="location.id" />
     </section>
 
+    <!-- Notice boards hanging here (frame Craft.png card 3, #1437 n3): the way in to a
+         place's boards, with "+ New notice board here". They are placements, so Prepared
+         Here below still lists them with their note and remove controls. -->
+    <section class="flex flex-col gap-2">
+      <h2 class="text-heading-sm font-bold text-foreground">Notice boards</h2>
+      <LocationNoticeBoards :location-id="location.id" />
+    </section>
+
     <!-- Prepared Here — traps, dungeon features, roll tables and loot
          tables anchored to this room (#788). No location-type gate: a trap
          in a tavern's back room is exactly as valid as one in a dungeon
@@ -244,6 +252,7 @@ import LocationDoors from "@/components/locations/place/LocationDoors.vue";
 import LocationJourney from "@/components/locations/place/LocationJourney.vue";
 import LocationRoadsPanel from "@/components/locations/place/LocationRoadsPanel.vue";
 import LocationLootPanel from "@/components/locations/place/LocationLootPanel.vue";
+import LocationNoticeBoards from "@/components/locations/place/LocationNoticeBoards.vue";
 import LocationPlacements from "@/components/locations/place/LocationPlacements.vue";
 import LocationSortPanel from "@/components/locations/atlas/LocationSortPanel.vue";
 import LocationStateControls from "@/components/locations/place/LocationStateControls.vue";

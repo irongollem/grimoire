@@ -84,12 +84,14 @@ const { showUntil = "md" } = defineProps<{
    * phone frames (#872) run the cockpit's Prep / What-happens-next sheets and
    * the site handoff's Rooms sheet up to `xl`, where their desktop rail
    * returns, and the Advance sheet and thread sheet only up to `sm`.
+   * `sidenav` is for the bottom bar's own sheets, which live as long as the bar
+   * does: a touch tablet keeps the bar well above `md`.
    */
   showUntil?: keyof typeof HIDE_FROM;
 }>();
 
 // Static strings on purpose: Tailwind only emits classes it can read.
-const HIDE_FROM = { sm: "sm:hidden", md: "md:hidden", lg: "lg:hidden", xl: "xl:hidden" } as const;
+const HIDE_FROM = { sm: "sm:hidden", md: "md:hidden", lg: "lg:hidden", xl: "xl:hidden", sidenav: "sidenav:hidden" } as const;
 </script>
 
 <style scoped>

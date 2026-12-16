@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   riders: [] as unknown[],
 }));
 
+vi.mock("@/components/items/GiveToMenu.vue", () => ({
+  default: { name: "GiveToMenu", props: ["item", "disabled"], emits: ["given"], template: "<div class='give-to' />" },
+}));
 vi.mock("@/composables/items/usePartyInventory", () => ({
   useUpdateInventoryItem: () => ({ mutateAsync: mocks.updateItem }),
 }));
@@ -516,5 +519,53 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
     answer();
     await flushPromises();
     expect(wrapper.emitted("consume")).toEqual([["inv-1"]]);
+  });
+});
+
+describe("ItemDetailPanel — who drops and who gives (#1437 t7)", () => {
+  const sword = { id: "item-1", rarity: "rare", image_url: "true.png", mundane_image_url: "plain.png", tags: [] } as unknown as Item;
+  const giveTo = (w: VueWrapper) => w.findComponent({ name: "GiveToMenu" });
+  const labels = (w: VueWrapper) => w.findAllComponents({ name: "AppButton" }).map((b) => b.props("label"));
+
+  // Fails if the DM keeps "Drop to chat", or a player is offered the DM's menu.
+  it("gives a player Drop to chat and the DM Give to…, never both", () => {
+    const player = mountPanel(makeInv());
+    expect(labels(player)).toContain("Drop to chat");
+    expect(giveTo(player).exists()).toBe(false);
+
+    mocks.isDM = true;
+    const dm = mountPanel(makeInv({ quantity: 3 }), { vaultItem: sword });
+    expect(labels(dm)).not.toContain("Drop to chat");
+    expect(giveTo(dm).props("item")).toMatchObject({ quantity: 3, rarity: "rare", source: { kind: "party", id: "inv-1" } });
+  });
+
+  // Fails if the menu reads the row's own flag: the panel holds the row as opened, so the true art would reach the chat.
+  it("hands out an item hidden a moment ago as unidentified", async () => {
+    mocks.isDM = true;
+    const w = mountPanel(makeInv({ is_identified: true }), { vaultItem: sword, canIdentify: true });
+    await findButton(w, "Unidentify").trigger("click");
+    expect(giveTo(w).props("item")).toMatchObject({ isIdentified: false });
+  });
+
+  it("tells the pack when the row has been given", () => {
+    mocks.isDM = true;
+    const w = mountPanel(makeInv());
+    giveTo(w).vm.$emit("given");
+    expect(w.emitted("given")).toHaveLength(1);
+  });
+});
+
+describe("ItemDetailPanel sale price", () => {
+  const amulet = { id: "item-1", name: "Amulet", item_type: "wondrous_item", rarity: "very_rare", cost: "4000 gp", charges: null, mechanics: {} };
+  const asked = async (is_identified: boolean) => {
+    const wrapper = mountWith(makeInv({ is_identified }), amulet);
+    await findButton(wrapper, "List for Sale").trigger("click");
+    return wrapper.findComponent({ name: "CoinInput" }).props("modelValue");
+  };
+
+  // Bug caught: "List for Sale" filling in the price of an item nobody has identified.
+  it("fills in the catalogue price only once the item is identified", async () => {
+    expect(await asked(false)).toEqual({});
+    expect(await asked(true)).toEqual({ gp: 4000 });
   });
 });

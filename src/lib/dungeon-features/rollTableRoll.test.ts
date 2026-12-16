@@ -136,3 +136,16 @@ describe("rollOnTable — die-size mapping", () => {
     expect(high.entry).toEqual(entry);
   });
 });
+
+describe("rollOnTable with a library table", () => {
+  // Bug: the roll demanded a full RollTable (id, user_id, entry ids), so a library table could not be rolled.
+  it("rolls entries that have no id or encounter", () => {
+    stubRandom([randAt(2, 6)]);
+    const result = rollOnTable({
+      dice: "1d6",
+      entries: [{ min: 1, max: 2, label: "Wolves", notes: null }, { min: 3, max: 6, label: "Nothing", notes: null }],
+    });
+    expect(result.rolled).toBe(2);
+    expect(result.entry?.label).toBe("Wolves");
+  });
+});

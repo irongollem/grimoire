@@ -15,7 +15,7 @@ vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => fight }));
 vi.mock("@/composables/sessions/useSessionActions", () => ({ useSessionActions: () => ({ isRunning }) }));
-vi.mock("@/composables/nav/useVisibleNav", () => ({ useVisibleNav: () => ({ items: computed(() => navItems.value) }) }));
+vi.mock("@/composables/nav/useVisibleNav", () => ({ useVisibleNav: () => ({ pages: computed(() => navItems.value) }) }));
 vi.mock("vue-router", async () => {
   const actual = await vi.importActual<typeof import("vue-router")>("vue-router");
   const { routes } = await import("@/router/routes");
@@ -44,7 +44,7 @@ describe("useLookupCommands", () => {
   it("offers a player no actions", () => {
     auth.isDM = false;
     fight.started = true;
-    expect(["new", "session", "initiative"].flatMap(actionsFor)).toEqual([]);
+    expect(["new", "session", "initiative", "quick"].flatMap(actionsFor)).toEqual([]);
   });
 
   // Bug caught: "Roll initiative" with no fight on, a command with nothing to roll for.
@@ -52,6 +52,13 @@ describe("useLookupCommands", () => {
     expect(actionsFor("initiative")).toEqual([]);
     fight.started = true;
     expect(actionsFor("initiative")).toEqual(["Roll initiative"]);
+  });
+
+  // Bug caught: Look up with no way to the quick-create sheet, or offering it with no campaign to file into.
+  it("offers Quick create only with a campaign", () => {
+    expect(actionsFor("quick")).toEqual(["Quick create"]);
+    campaign.activeCampaignId = null;
+    expect(actionsFor("quick")).toEqual([]);
   });
 
   // Bug caught: the two session commands swapped, or both offered.
@@ -89,13 +96,30 @@ describe("useLookupCommands", () => {
     expect(actionsFor("initiative")).toEqual([]);
   });
 
+  // Bug caught: Look up not finding a tab page (Loot tables, Notice boards) because the nav hides its row.
+  it("finds a tab page as a page of its own", () => {
+    const pagesFor = (text: string) => {
+      query.value = text;
+      return useLookupCommands(query).pages.value.map((page) => page.to);
+    };
+    expect(pagesFor("loot")).toContain("/loot-tables");
+    expect(pagesFor("notice")).toContain("/notice-boards");
+  });
+
+  // Bug caught: the maps list (the Cartographer's only phone door) gone from a phone's Look up.
+  it("keeps the Cartographer on a phone", () => {
+    wide.value = false;
+    query.value = "cartographer";
+    expect(useLookupCommands(query).pages.value.map((page) => page.to)).toContain("/cartographer");
+  });
+
   // Bug caught: a phone offered the pages (and their New) that its own navigation leaves out.
   it("leaves desktop-only pages out on a phone", () => {
     const offered = () => {
-      query.value = "cartographer";
+      query.value = "mint";
       return [...useLookupCommands(query).pages.value, ...useLookupCommands(query).actions.value].map((row) => row.label);
     };
-    expect(offered()).toContain("Cartographer");
+    expect(offered()).toContain("The Mint");
     wide.value = false;
     expect(offered()).toEqual([]);
   });

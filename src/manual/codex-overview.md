@@ -7,7 +7,7 @@ summary: The compendium of species, backgrounds, classes, archetypes, and abilit
 keywords: codex, character codex, species, race, background, class, archetype, subclass, ability, feature, feat, compendium, sources, library, import, open5e, homebrew, adventurer's rest, character pool, durable character, attach, detach, clone, copy, champions, set active
 ---
 
-The **Character Codex** (**Compendium → Character Codex** in the sidebar) is the rulebook behind character creation for your table. It holds every species, background, class, archetype, ability and feat your players can pick from. You build and curate it here; players read it, and pick from it, while creating or levelling their own characters. Every tab has a layout toggle at the top right, switching between cards and rows, and its own search and filters.
+The **Character Codex** (**Library → Character Codex** in the sidebar) is the rulebook behind character creation for your table. It holds every species, background, class, archetype, ability and feat your players can pick from. You build and curate it here; players read it, and pick from it, while creating or levelling their own characters. Every tab has a layout toggle at the top right, switching between cards and rows, and its own search and filters.
 
 ## Key ideas
 
@@ -61,7 +61,7 @@ A character belongs to its **player**, not to a campaign. Every player has a per
 - **Continue**: jump straight into an attached character's campaign.
 - **Detach** (in the card's `...` menu): return an attached character to the resting pool. Their current location and initiative clear; everything else (level, inventory, notes) travels with them.
 - **Make a copy** (in the `...` menu): copy the character's full sheet, classes, and known spells into a new, unattached character in the same pool. Companions, party inventory, tracker state, and notes do **not** copy: the copy starts fresh at the table.
-- **Attach** (unattached characters only): pick one of the player's campaigns to bring the character into.
+- **Join a campaign** (unattached characters only): pick one of the player's campaigns to bring the character into.
 - **Edit** / **Delete** (unattached characters only, in the `...` menu): edit the sheet without a campaign context, or permanently remove the character. A character on the Hall of the Fallen cannot be deleted.
 
 Wanting the same character at two different tables means making a copy: the two diverge from that point on, on purpose. A player can also have more than one character **attached to the same campaign** at once (a backup character, say); the **Champions** page lists all of a player's characters in the current campaign. **Set active** changes which one is linked to their seat at the table, **Level up** and **Edit** act on a character, and a character the DM has handed over for a session shows under **Looking after**, with **Play**. Characters the DM has made available show under **Available from your DM**.

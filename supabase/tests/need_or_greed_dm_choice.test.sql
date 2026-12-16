@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(10);
 
 -- Need or Greed asks the DM at every drop (20261117234419): roll, free to grab, or
 -- give to one character. These hold the server to the three answers, and hold the
@@ -60,26 +60,19 @@ select set_config('request.jwt.claim.sub', 'a7710000-0000-4000-8000-000000000002
 select throws_ok($$ select public.claim_item_drop('a7710000-0000-4000-8000-000000000102', 'Bram', 'a7710000-0000-4000-8000-000000000022', null) $$,
   'P0001', 'Cannot claim an item to a member you do not control', 'a player cannot claim a drop into another player''s pack');
 
--- ── give_item_drop ───────────────────────────────────────────────────────────
-select throws_ok($$ select public.give_item_drop('a7710000-0000-4000-8000-000000000010', 'a7710000-0000-4000-8000-000000000021', 'P1', 'dropped Ruby', (select meta from drop_meta)) $$,
+-- ── give_item (hero) ───────────────────────────────────────────────────────────
+select throws_ok($$ select public.give_item('a7710000-0000-4000-8000-000000000010', 'hero', 'a7710000-0000-4000-8000-000000000021', 1, 'P1', (select meta from drop_meta)) $$,
   '42501', 'Only the DM can give a drop', 'a player cannot give a drop, even to their own character');
 
 select set_config('request.jwt.claim.sub', 'a7710000-0000-4000-8000-000000000001', true);
-select throws_ok($$ select public.give_item_drop('a7710000-0000-4000-8000-000000000010', 'a7710000-0000-4000-8000-000000000029', 'DM', 'dropped Ruby', (select meta from drop_meta)) $$,
+select throws_ok($$ select public.give_item('a7710000-0000-4000-8000-000000000010', 'hero', 'a7710000-0000-4000-8000-000000000029', 1, 'DM', (select meta from drop_meta)) $$,
   '22023', 'That character is not in this campaign', 'the DM cannot give into a character at another table');
-select throws_ok($$ select public.give_item_drop('a7710000-0000-4000-8000-000000000010', 'a7710000-0000-4000-8000-000000000021', 'DM', 'dropped Ruby', (select meta || '{"quantity":0}' from drop_meta)) $$,
+select throws_ok($$ select public.give_item('a7710000-0000-4000-8000-000000000010', 'hero', 'a7710000-0000-4000-8000-000000000021', 0, 'DM', (select meta from drop_meta)) $$,
   '22023', 'Give at least one', 'a give of nothing is refused');
 
-create temporary table given (id uuid) on commit drop;
-grant insert, select on given to authenticated;
-insert into given select (public.give_item_drop('a7710000-0000-4000-8000-000000000010', 'a7710000-0000-4000-8000-000000000021', 'DM', 'dropped Ruby',
-  (select meta || '{"roll":{"seconds":1,"closes_at":"2000-01-01T00:00:00Z","entries":[],"resolved_at":null,"outcome":null}}' from drop_meta))).id;
-select ok(not (select metadata ? 'roll' from public.campaign_messages where id = (select id from given)),
-  'a given drop never rolls, even when the client sent a roll');
-select is((select metadata->>'claimed_party_member_id' from public.campaign_messages where id = (select id from given)),
-  'a7710000-0000-4000-8000-000000000021', 'a given drop is claimed for the character in the same call');
-select is((select metadata->>'quantity_remaining' from public.campaign_messages where id = (select id from given)),
-  '0', 'nothing is left of a given drop for anyone else to grab');
+select ok((public.give_item('a7710000-0000-4000-8000-000000000010', 'hero', 'a7710000-0000-4000-8000-000000000021', 1, 'DM',
+  (select meta || '{"roll":{"seconds":1,"closes_at":"2000-01-01T00:00:00Z","entries":[],"resolved_at":null,"outcome":null}}' from drop_meta))).id is null,
+  'a given item is quiet: no drop is posted, so nothing can roll or be grabbed by anyone else');
 reset role;
 select is((select count(*)::int from public.party_inventory
            where carried_by = 'a7710000-0000-4000-8000-000000000021' and name = 'Ruby'),

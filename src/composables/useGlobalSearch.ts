@@ -221,6 +221,8 @@ async function searchAll(query: string, campaignId: string | null, ownerId: stri
     factionsRes,
     deitiesRes,
     canonRes,
+    rollTablesRes,
+    libraryRollTablesRes,
   ] = await Promise.all([
     skip("note", () => campaignId
       ? supabase.from("notes").select("id, title").eq("campaign_id", campaignId).ilike("title", q).limit(LIMIT)
@@ -266,6 +268,12 @@ async function searchAll(query: string, campaignId: string | null, ownerId: stri
     skip("canon", () => campaignId
       ? supabase.from("canon_entries").select("id, title").eq("campaign_id", campaignId).ilike("title", q).limit(LIMIT)
       : Promise.resolve({ data: [] as { id: string; title: string }[], error: null })),
+    // Roll tables (#1437): the DM's own, then Grimoire's of the enabled sources. No ruleset
+    // filter, as the Roll Tables page itself has none.
+    skip("roll_table", () => supabase.from("roll_tables").select("id, name").or(campaignScopeFilter(campaignId, user.id, ownerId)).ilike("name", q).limit(LIMIT)),
+    scope.slugs.length === 0 || !wants("roll_table")
+      ? Promise.resolve(noRows)
+      : supabase.from("library_roll_tables").select("id, name").ilike("name", q).in("source", scope.slugs).limit(LIMIT),
   ]);
 
   // One failing table must not blank the others. Each failure goes to Sentry
@@ -285,6 +293,8 @@ async function searchAll(query: string, campaignId: string | null, ownerId: stri
     { kind: "faction", label: "Factions", res: factionsRes },
     { kind: "deity", label: "Deities", res: deitiesRes },
     { kind: "canon", label: "Canon", res: canonRes },
+    { kind: "roll_table", label: "Roll tables", res: rollTablesRes },
+    { kind: "roll_table", label: "Roll tables", res: libraryRollTablesRes },
   ].filter((r) => wants(r.kind as SearchKind));
   const failedReads = reads.filter((r) => r.res.error);
   for (const { label, res } of failedReads) reportHandledError(res.error, "global-search", { group: label });
@@ -392,6 +402,19 @@ async function searchAll(query: string, campaignId: string | null, ownerId: stri
         route: searchRoute("canon", r.id),
         matchedBy: "name" as const,
       })),
+    },
+    {
+      type: "roll_table",
+      label: "Roll tables",
+      items: (() => {
+        const own = (rollTablesRes.data ?? []) as { id: string; name: string }[];
+        const ownNames = new Set(own.map((r) => r.name.trim().toLowerCase()));
+        const library = ((libraryRollTablesRes.data ?? []) as { id: string; name: string }[])
+          .filter((r) => !ownNames.has(r.name.trim().toLowerCase()));
+        return [...own, ...library]
+          .slice(0, LIMIT)
+          .map((r) => ({ id: r.id, name: r.name, route: searchRoute("roll_table", r.id), matchedBy: "name" as const }));
+      })(),
     },
   ];
 

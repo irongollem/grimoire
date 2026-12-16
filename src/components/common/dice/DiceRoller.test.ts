@@ -57,3 +57,14 @@ describe("DiceRoller roll options", () => {
     expect(wrapper.get(".adv-row").findAll("button").map((b) => b.text())).toEqual(["DIS", "Normal", "ADV"]);
   });
 });
+
+describe("DiceRoller trigger", () => {
+  // The DM's bottom bar styles the trigger through these classes (DmBottomNav); without them
+  // its raised gold dice button falls back to a small bordered square.
+  it("carries the class the bottom bar styles, and marks it while open", async () => {
+    const wrapper = await openPanel();
+    expect(wrapper.get('button[aria-label="Dice Roller"]').classes()).toEqual(
+      expect.arrayContaining(["dice-trigger", "is-open"]),
+    );
+  });
+});

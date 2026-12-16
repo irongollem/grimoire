@@ -37,7 +37,7 @@
 
     <!-- ── Phone (<md): compact rows / grid, as the bestiary does ────── -->
     <template v-else-if="mobileLayout">
-      <MobileEntityMetaRow :shown="rows.length" :total="total" plural="spells" />
+      <MobileEntityMetaRow :shown="total" :total="scopeTotal" plural="spells" />
       <EntityMobileGrid :items="rows" :item-key="spellKey" :layout="layout">
         <template #default="{ item: spell }">
           <BulkSelectableCard
@@ -421,7 +421,7 @@ function mobileSubtitle(spell: SpellBrowseRow): string {
 }
 
 const {
-  rows, total, selectableIds, ready, hasNextPage, isFetchingNextPage, fetchNextPage, isLoading, error,
+  rows, total, scopeTotal, selectableIds, ready, hasNextPage, isFetchingNextPage, fetchNextPage, isLoading, error,
 } = useSpellBrowse(() => ({
   search,
   level: levelFilter,

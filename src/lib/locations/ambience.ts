@@ -1,5 +1,5 @@
 import type { Location } from "@/types/location.types";
-import { isSilenceTheme } from "@/lib/audio/audioThemes";
+import { isSilenceTheme, SILENCE_THEME } from "@/lib/audio/audioThemes";
 
 /**
  * The inheritance rule (epic #868, story S7 — "a room that sounds like
@@ -82,4 +82,17 @@ export function resolveInheritedTheme(
   }
 
   return NONE;
+}
+
+/**
+ * What leaving a place's theme blank gives it, in words for the picker's blank
+ * choice. Asked of the parent, so the place's own current theme never answers.
+ */
+export function describeBlankTheme(
+  parentId: string | null,
+  byId: ReadonlyMap<string, AmbienceLocationLike>,
+): string {
+  const above = parentId === null ? NONE : resolveInheritedTheme(parentId, byId);
+  if (above.from === null) return "Nothing plays here";
+  return `Now: ${above.theme === null ? SILENCE_THEME : above.theme}, from ${above.from.name}`;
 }

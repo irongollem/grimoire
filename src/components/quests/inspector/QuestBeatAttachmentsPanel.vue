@@ -43,7 +43,8 @@
           <AppSelect v-model="attachmentType" class="min-w-0" aria-label="Attachment type">
             <option v-for="type in supportedTypes" :key="type" :value="type">{{ adapterLabel(type) }}</option>
           </AppSelect>
-          <EntityCombobox v-if="attachmentType !== 'check'" v-model="refId" class="min-w-0" :options="options" :placeholder="`Find ${adapterLabel(attachmentType).toLowerCase()}…`" />
+          <QuestBeatAudioField v-if="audioType !== null" v-model="refId" :type="audioType" />
+          <EntityCombobox v-else-if="attachmentType !== 'check'" v-model="refId" class="min-w-0" :options="options" :placeholder="`Find ${adapterLabel(attachmentType).toLowerCase()}…`" />
           <AppSelect v-else v-model="checkSkill" class="min-w-0" aria-label="Skill">
             <option v-for="skill in SKILL_OPTIONS" :key="skill" :value="skill">{{ skill }}</option>
           </AppSelect>
@@ -87,8 +88,6 @@ import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { useScriptoriumDocuments } from "@/scriptorium/public/composables/useScriptorium";
 import { isDocumentUsableIn } from "@/scriptorium/public/lib/documentScope";
-import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
-import { useSounds } from "@/composables/soundboard/useSounds";
 import { QUEST_BEAT_ATTACHMENT_ADAPTERS } from "@/lib/quests/attachments";
 import { questLinkHref, withQuestReturnTo } from "@/lib/quests/navigation";
 import { drawerTransition } from "@/lib/motion";
@@ -100,6 +99,8 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import QuestBeatAudioField from "@/components/quests/inspector/QuestBeatAudioField.vue";
+import type { ConcreteSoundType } from "@/lib/audio/soundPickerRows";
 
 /**
  * Frame 10's "Who and what is here": what is placed at the beat, one row each,
@@ -148,28 +149,34 @@ const { data: npcs } = useNpcs();
 const { data: factions } = useAllFactions();
 const { data: items } = useItemIndex();
 const { data: monsters } = useMonsterIndex();
-const { data: sounds } = useSounds();
-const { data: playlists } = usePlaylists();
 const { data: notes } = useNotes();
 const { data: documents } = useScriptoriumDocuments();
 
-const options = computed<Array<{ id: string; name: string; match_text?: string }>>(() => ({
+/** The kinds chosen by ear in `QuestBeatAudioField` rather than the combobox. */
+const audioType = computed<ConcreteSoundType | null>(() => {
+  const type = attachmentType.value;
+  return type === "sound" || type === "audio_scene" || type === "playlist" ? type : null;
+});
+
+type ComboOption = { id: string; name: string; match_text?: string };
+const comboOptions = computed<Record<Exclude<QuestBeatAttachmentType, ConcreteSoundType>, ComboOption[]>>(() => ({
   encounter: (encounters.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   check: [],
   npc: (npcs.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   faction: (factions.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   item: (items.value ?? []).map((row) => ({ id: row.id, name: row.name, match_text: row.match_text })),
   monster: (monsters.value ?? []).map((row) => ({ id: row.id, name: row.name })),
-  sound: (sounds.value ?? []).map((row) => ({ id: row.id, name: row.name })),
-  audio_scene: (playlists.value ?? []).filter((row) => row.playlist_type === "ambient").map((row) => ({ id: row.id, name: row.name })),
-  playlist: (playlists.value ?? []).filter((row) => row.playlist_type === "music").map((row) => ({ id: row.id, name: row.name })),
   note: (notes.value ?? []).map((row) => ({ id: row.id, name: row.title })),
   // Only handouts usable in the quest's own campaign — account-wide docs plus
   // that campaign's — never another campaign's private prose (#597, #915).
   handout: (documents.value ?? [])
     .filter((row) => isDocumentUsableIn(row, props.beat.campaign_id))
     .map((row) => ({ id: row.id, name: row.title })),
-}[attachmentType.value]));
+}));
+const options = computed<ComboOption[]>(() => {
+  const type = attachmentType.value;
+  return type === "sound" || type === "audio_scene" || type === "playlist" ? [] : comboOptions.value[type];
+});
 const CREATE_URLS: Record<Exclude<QuestBeatAttachmentType, "check">, string> = {
   encounter: "/encounters/new",
   npc: "/npcs/new",

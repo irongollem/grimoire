@@ -33,7 +33,11 @@ const ART_ENTRIES_KEY = ["library-art-overrides", "monster", "entries"] as const
  *  no row are absent from the map. */
 export function usePlayerMonstersByIds(
   ids: MaybeRefOrGetter<readonly (string | null | undefined)[]>,
-): { data: ComputedRef<Map<string, PlayerVisibleMonster>>; isLoading: ComputedRef<boolean> } {
+): {
+  data: ComputedRef<Map<string, PlayerVisibleMonster>>;
+  isLoading: ComputedRef<boolean>;
+  isError: ComputedRef<boolean>;
+} {
   const tableUi = useTableUiStore();
   const auth = useAuthStore();
   const campaign = useCampaignStore();
@@ -83,5 +87,7 @@ export function usePlayerMonstersByIds(
       ? dm.isLoading.value
       : libraryQuery.isLoading.value || artQuery.isLoading.value || projectionQuery.isLoading.value,
   );
-  return { data, isLoading };
+  // Art only dresses a creature that was read, so its failure is not one of the creature's.
+  const isError = computed(() => (viewerIsDm() ? dm.isError.value : libraryQuery.isError.value || projectionQuery.isError.value));
+  return { data, isLoading, isError };
 }

@@ -1,7 +1,9 @@
 // Module-level state is intentional — singleton shared between PlayerLayout and PlayerSettingsView.
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import { ref, computed } from "vue";
-import { ALL_PLAYER_NAV, playerNavItemOffered, type PlayerNavItem } from "@/lib/playerNav";
+import { applySavedOrder } from "@/lib/savedOrder";
+import { ref, computed, watch } from "vue";
+import { ALL_PLAYER_NAV, defaultPlayerNav, isCaster, playerNavItemOffered } from "@/lib/playerNav";
+import { useParty } from "@/composables/party/useParty";
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useAuthStore } from "@/stores/auth";
@@ -48,31 +50,21 @@ export function loadNavOrder(): string[] {
   return ids;
 }
 
-/**
- * Applies a saved id order. Listed items come first in saved order; items the
- * order does not mention (new tabs) keep their default relative order after the
- * last listed item that precedes them by default, so the result is deterministic.
- */
-export function applyNavOrder(items: readonly PlayerNavItem[], order: readonly string[]): PlayerNavItem[] {
-  if (order.length === 0) return [...items];
-  const saved = new Map(order.map((id, i) => [id, i]));
-  const result: PlayerNavItem[] = [];
-  const known = items.filter((item) => saved.has(item.id));
-  known.sort((a, b) => (saved.get(a.id) ?? 0) - (saved.get(b.id) ?? 0));
-  result.push(...known);
-  // Insert each unlisted item right after the item that precedes it by default.
-  items.forEach((item, i) => {
-    if (saved.has(item.id)) return;
-    const prev = i > 0 ? items[i - 1] : null;
-    const at = prev ? result.findIndex((r) => r.id === prev.id) : -1;
-    result.splice(at + 1, 0, item);
-  });
-  return result;
-}
-
 const navOrder = ref<string[]>(loadNavOrder());
 
-const sortedNav = computed(() => applyNavOrder(ALL_PLAYER_NAV, navOrder.value));
+// Whether each character casts, as last seen: the party arrives after the bar is drawn, and tabs that swap places under a
+// thumb on every reload are worse than a guess one visit old.
+const casterKey = (memberId: string) => `grimoire_nav_caster:${memberId}`;
+
+/** The character this account plays (or the DM previews), from the party list the player layout already reads. */
+export function useSeatMember() {
+  const auth = useAuthStore();
+  const tableUi = useTableUiStore();
+  const memberId = computed(() => tableUi.playingAsMemberId ?? auth.linkedPartyMemberId);
+  const { data: party } = useParty(() => !!memberId.value);
+  const member = computed(() => party.value?.find((m) => m.id === memberId.value) ?? null);
+  return { memberId, member };
+}
 
 export function usePlayerNavPrefs() {
   // A tab for a module the DM has switched off must not appear in the portal.
@@ -83,6 +75,26 @@ export function usePlayerNavPrefs() {
   const { offers } = useGameSystem();
   const auth = useAuthStore();
   const tableUi = useTableUiStore();
+  const { memberId, member } = useSeatMember();
+
+  watch(
+    member,
+    (m) => {
+      if (!m) return;
+      try {
+        safeLocalStorage().setItem(casterKey(m.id), isCaster(m.spell_slots) ? "1" : "0");
+      } catch {
+        // Storage unavailable: the next load starts from the non-caster order.
+      }
+    },
+    { immediate: true },
+  );
+
+  const caster = computed(() => {
+    if (member.value) return isCaster(member.value.spell_slots);
+    return !!memberId.value && safeLocalStorage().getItem(casterKey(memberId.value)) === "1";
+  });
+  const sortedNav = computed(() => applySavedOrder(defaultPlayerNav(caster.value), navOrder.value, (item) => item.id));
 
   const visibleNav = computed(() => {
     // No campaign membership (#729): every campaign-scoped tab would only

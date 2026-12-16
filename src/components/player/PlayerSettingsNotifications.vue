@@ -49,7 +49,7 @@
         <AppButton
           variant="subtle"
           surface="muted"
-          size="sm"
+          size="md"
           :active="diceMode === 'tool'"
           @click="setDiceMode('tool')"
         >
@@ -58,7 +58,7 @@
         <AppButton
           variant="subtle"
           surface="muted"
-          size="sm"
+          size="md"
           :active="diceMode === 'physical'"
           @click="setDiceMode('physical')"
         >

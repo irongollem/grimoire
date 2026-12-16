@@ -7,7 +7,7 @@ summary: Catalogue the gods of your world, their domains, symbols and lore, grou
 keywords: pantheon, deity, deities, god, gods, goddess, domain, cleric, symbol, holy symbol, alignment, worship, worshippers, religion, divine, portfolio, epithet, titles, connections, patron deity, populate
 ---
 
-Pantheons and deities are Grimoire's two thin, sibling world-building modules for divine lore: the gods your clerics pray to, the domains they grant, and the pantheons that group them. Find them under **Campaign → Pantheon** in the sidebar, which opens the **deity** list (`/deities`); the pantheon list sits one click away at its own **Pantheons** button. A deity opens as a read-only sheet: press **Edit** to change it and **View** to go back. Its **DM notes** and its **Connections** sit below the lore.
+Pantheons and deities are Grimoire's two thin, sibling world-building modules for divine lore: the gods your clerics pray to, the domains they grant, and the pantheons that group them. Find them under **World → Pantheon** in the sidebar, which opens the **deity** list (`/deities`); the pantheon list sits one click away at its own **Pantheons** button. A deity opens as a read-only sheet: press **Edit** to change it and **View** to go back. Its **DM notes** and its **Connections** sit below the lore.
 
 ## Key ideas
 

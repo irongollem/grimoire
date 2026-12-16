@@ -7,7 +7,7 @@ summary: Write, design, and export campaign books and handouts on the page itsel
 keywords: scriptorium, book, books, new book, new handout, write a book, homebrewery, markdown import, from this campaign, notice board, pin up, give to players, document, publish, pdf, print, export, template, furniture, decoration, paged, theme, page break, stat block, cover, book kit, footer, zoom, picture, illuminator, drop cap, handout
 ---
 
-The **Scriptorium** produces print-quality campaign materials (adventure modules, spell compendiums, monster bestiaries, handouts, session recaps) that look like an actual rulebook, not a text export. Find it in the sidebar under **Publish → Scriptorium**. Writing needs a tablet or desktop screen. On a phone, Scriptorium is a reader; see "On a phone" below.
+The **Scriptorium** produces print-quality campaign materials (adventure modules, spell compendiums, monster bestiaries, handouts, session recaps) that look like an actual rulebook, not a text export. Find it in the sidebar under **Make → Scriptorium**. Writing needs a tablet or desktop screen. On a phone, Scriptorium is a reader; see "On a phone" below.
 
 You write directly on the finished, paginated page. The page you see is the page that prints: page breaks, columns, footers and pictures are where they will be on paper. The Scriptorium owns pagination, columns, fonts and page numbering, so you never lay those out by hand.
 

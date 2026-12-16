@@ -95,6 +95,11 @@ describe("live sync registries", () => {
     expect(silent).toEqual([]);
   });
 
+  // Bug: a drop, a split or a claim on another device never reaching the Hearth's open-loot read.
+  it("refreshes the open loot when a chat message rings", () => {
+    expect(SIGNAL_KEYS.get("campaign_messages")).toContain("open-loot");
+  });
+
   it("refreshes the DM's and the players' notes from either notes signal", () => {
     for (const signal of ["notes", "notes_player"]) {
       expect(SIGNAL_KEYS.get(signal), signal).toEqual(expect.arrayContaining(["notes", PLAYER_NOTES_KEY]));

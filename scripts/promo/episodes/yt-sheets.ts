@@ -90,7 +90,7 @@ export const ytSheets: Episode = {
       account: "player",
       caption: "Every number, at the top",
       narration:
-        "At the top are her name, class and level, and the numbers you need most. Armour class sits in the shield, then initiative, speed, proficiency bonus and hit dice. Under them are her hit points on a meter, with buttons to take damage or heal. Rest and Sleep, for short and long rests, sit beside any conditions she is under.",
+        "At the top are her name, class and level. Under them are her hit points on a meter, with buttons to take damage or heal, then Short rest and Long rest, and any conditions she is under. Below those are the numbers you need most: armour class in the shield, then initiative, speed, proficiency bonus and hit dice.",
       async run({ hold, scroll }) {
         await hold(4000);
         await scroll(240, 2000);

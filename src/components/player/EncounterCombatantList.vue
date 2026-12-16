@@ -55,8 +55,9 @@
           </div>
 
           <div class="flex-1 min-w-0 self-center">
-            <div class="flex items-center gap-2 overflow-hidden">
-              <span class="combatant-name text-heading-xs font-semibold text-foreground truncate min-w-0">{{ combatant.name }}</span>
+            <!-- The name is never squeezed: the chips wrap under it, and a long name takes a second line. -->
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="combatant-name text-heading-xs font-semibold text-foreground min-w-0 max-w-full wrap-break-word">{{ combatant.name }}</span>
               <span
                 class="pc-npc-badge shrink-0 text-label px-1.5 py-0.5 rounded font-bold"
                 :class="combatant.type === 'player' ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'"

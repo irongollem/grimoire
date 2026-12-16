@@ -1,12 +1,13 @@
 <template>
   <!--
-    Mobile-only (<md) meta row for entity list screens: an italic
-    "N of M {plural}". The rows/grid toggle lives in the page header
-    (`ListLayoutToggle`), not here.
+    The count line of an entity list: an italic "M {plural}", or
+    "N of M {plural}" when fewer are shown than exist. One of one keeps the
+    long form, which needs no singular. The rows/grid toggle lives in the page
+    header (`ListLayoutToggle`), not here.
   -->
   <div class="py-2">
     <p class="text-body italic text-muted-foreground">
-      {{ shown }} of {{ total }} {{ plural }}
+      {{ shown === total && total !== 1 ? total : `${shown} of ${total}` }} {{ plural }}
     </p>
   </div>
 </template>

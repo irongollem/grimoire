@@ -61,7 +61,7 @@ import { useAppUiStore } from "@/stores/ui/app";
 
 /**
  * The frame every Play screen shares (#1125 decision 9, frames 09 and 10): a bar, a list on the left, the map in the
- * middle and a card on the right, and the whole window. A fight (PlayLayout) and exploring a site (SiteExploreView)
+ * middle and a card on the right, filling the window. A fight (PlayLayout) and exploring a site (SiteExploreView)
  * fill the slots, which is what lets the one screen turn from one into the other without the frame moving.
  *
  * With no props it is the three columns of a wide screen (the right one resizable). The fight narrows it: `showLeft`
@@ -79,13 +79,16 @@ const { showLeft = true, cardOpen = true, cardMode = "column" } = defineProps<{
 
 const { detailWidth, startMouse, startTouch } = useDetailResize(320);
 
-// The Play screen is the whole window: the app's sidebar and top bar give way (as for Edit map), and the bar's
-// back link is the way out. This holds at every width, a phone and a fight with no map included.
+// The Play screen takes the window: the app's top and bottom bars give way (as for Edit map), and the bar's back
+// link is the way out. This holds at every width, a phone and a fight with no map included. The sidebar stays where
+// the device shows one, opening as the rail (#1437).
 const appUi = useAppUiStore();
 onMounted(() => {
   appUi.editorFocus = true;
+  appUi.focusSidebar = "rail";
 });
 onBeforeUnmount(() => {
   appUi.editorFocus = false;
+  appUi.focusSidebar = "none";
 });
 </script>

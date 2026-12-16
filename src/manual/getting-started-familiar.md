@@ -13,8 +13,8 @@ It is there for the DM, in campaigns with AI switched on.
 
 ## Where to find it
 
-- The **Ask your Familiar** button sits beside search: in the sidebar on a desktop, in the top bar on a tablet or phone. A small dot on it means a result you have not seen yet is waiting.
-- Press **Cmd+J** (Mac) or **Ctrl+J** (Windows and Linux) from any DM screen. Cmd+K or Ctrl+K opens Look up, whose last row hands your words to the Familiar.
+- The **Ask your Familiar** button sits beside search in the sidebar on a desktop. On a tablet or phone there is no Ask button in the top bar: open **Look up** (the search button) and its last row, **Ask the Familiar**, is there even before you type. The search button shows a small dot when an answer is ready. On every device a dot on the button means a result you have not seen yet is waiting.
+- Press **Cmd+J** (Mac) or **Ctrl+J** (Windows and Linux) from any DM screen. Cmd+K or Ctrl+K opens Look up, whose last row hands your words to the Familiar (Cmd+J still opens the Familiar directly).
 - In search, type two or more characters and the first row of the results reads **Ask your Familiar**, with your words under it. Pick it, or press Cmd/Ctrl+Enter, and the Familiar opens and gets your question. Plain Enter still searches as it always did.
 
 On a desktop the Familiar opens as a column beside the page. On a phone it is a sheet above the bottom bar. It knows which page you are on and which record you have open, so you can say "give her a rival" without naming her. **New conversation** starts fresh.

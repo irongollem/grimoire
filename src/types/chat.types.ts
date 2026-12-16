@@ -153,9 +153,23 @@ export type ItemDropMetadata = {
   roll_mode?: LootRollMode;
 };
 
+/**
+ * A coin split the DM made (`split_coins`): every member's share is already in their purse and the drop is
+ * stamped claimed, so it is never claimable. A recipient only acknowledges it ("Got it", `ack_coin_split`),
+ * which appends their party member id to `acks`. `remainder` is what did not divide evenly.
+ */
+export type CoinSplit = {
+  share: Coins;
+  remainder: Coins;
+  members: Array<{ party_member_id: string; name: string }>;
+  acks: string[];
+};
+
 export type CurrencyDropMetadata = {
   label: string | null;
   coins: Coins;
+  /** Present only on a split the DM made; see `CoinSplit`. The database strips a client-forged one. */
+  split?: CoinSplit;
   claimed_by_user_id: string | null;
   claimed_by_name: string | null;
   claimed_party_member_id: string | null;

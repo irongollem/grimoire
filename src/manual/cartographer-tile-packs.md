@@ -7,7 +7,7 @@ summary: Upload your own map art or generate a tile pack with AI, and share it w
 keywords: cartographer, tile pack, tile packs, tileset, art pack, custom tiles, upload, zip, manifest, webp, share pack, generate tiles, AI tiles, credits, retries, style proof, pro
 ---
 
-Open **Tile Packs** (a button on the Cartographer's map list, **Publish → Cartographer**) to manage your own custom map art. Grimoire also ships a set of built-in packs that admins illustrate over time: those appear directly in the map editor's pack picker and aren't managed from this page.
+Open **Tile Packs** (a button on the Cartographer's map list, **Make → Cartographer**) to manage your own custom map art. Grimoire also ships a set of built-in packs that admins illustrate over time: those appear directly in the map editor's pack picker and aren't managed from this page.
 
 ## Key ideas
 

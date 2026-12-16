@@ -109,7 +109,7 @@ const selectedId = ref<string | null>(null);
 const adding = ref(false);
 const isDeleting = ref(false);
 
-const goToList = () => router.push("/dungeon-craft?tab=notice-boards");
+const goToList = () => router.push("/locations?tab=notice-boards");
 
 function takerName(memberId: string | null): string | null {
   if (memberId === null) return null;

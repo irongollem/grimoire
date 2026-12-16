@@ -21,7 +21,7 @@
     — it has to win against the link covering the whole row.
   -->
   <!--
-    Low art ledger line (#1179, frame 03): a row of the sheet EntityCollection
+    Ledger line (#1179, frame 03; low art, or a list's `ledgerAlways`): a row of the sheet EntityCollection
     draws, 40 px with a dotted rule, the name first and the cells in the list's
     tracks. Below lg the cells fold: the name, any tab, actions and chevron on
     the first line, the rest as an italic line under it.
@@ -49,6 +49,8 @@
         :class="statusClass ?? 'bg-muted-foreground/40'"
         aria-hidden="true"
       />
+      <!-- The diamond's colour says nothing without sight of it. -->
+      <span v-if="statusLabel" class="sr-only">{{ statusLabel }}</span>
       <p class="truncate text-label font-bold text-foreground">{{ title }}</p>
       <template v-for="(cell, i) in cells" :key="`m${i}`">
         <BookmarkTab v-if="isTab(cell)" class="lg:hidden" size="sm" inline v-bind="cell.tab" />
@@ -149,6 +151,7 @@ const {
   locked = false,
   cells = [],
   statusClass = null,
+  statusLabel = null,
 } = defineProps<{
   /** Where the whole row navigates. */
   to: string;
@@ -164,16 +167,18 @@ const {
   maxTags?: number;
   /** Over quota: greys the row out and removes its link. */
   locked?: boolean;
-  /** Low art ledger: one entry per column after the name, in the list's order. */
+  /** Ledger line: one entry per column after the name, in the list's order. */
   cells?: readonly LedgerCell[];
-  /** Low art ledger: the status diamond's colour class (alive, dead). */
+  /** Ledger line: the status diamond's colour class (alive, dead). */
   statusClass?: string | null;
+  /** Ledger line: the status in words, for those who cannot see the colour. */
+  statusLabel?: string | null;
 }>();
 
 const { lowArt } = useLowArt();
-// Set by EntityCollection only when low art is on and the list named columns.
+// Non-null only when EntityCollection, the one provider, draws its rows as a ledger.
 const injected = inject(LEDGER_TEMPLATE_KEY, null);
-const ledgerTemplate = computed(() => (lowArt.value && injected ? injected.value : null));
+const ledgerTemplate = computed(() => injected?.value ?? null);
 
 type TabCell = Extract<LedgerCell, { tab: unknown }>;
 function isTab(cell: LedgerCell): cell is TabCell {

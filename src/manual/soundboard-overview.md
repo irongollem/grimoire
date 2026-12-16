@@ -7,7 +7,7 @@ summary: The deck, a grid of sound pads docked under every page, for music, ambi
 keywords: soundboard, deck, pad, lane, take, sound, sound effects, music, ambient, ambience, scene, spotify, playlist, page, mixer, volume, hush, launchpad, midi, controller, trim, effects, filter, cast, chromecast, carplay, bluetooth, direct output, stutter, upload audio, add sound, board settings, share music
 ---
 
-Use the Soundboard to play music, ambience and effects at the table without leaving the page you are on. It is an instrument you play at the table. Its **deck** is one grid of pads, docked at the bottom of every page, so the rain, the tavern song and the door slam are always one tap away, whatever you are looking at. You build the deck on the **Soundboard** page (**Campaign → Soundboard** in the sidebar, `/soundboard`).
+Use the Soundboard to play music, ambience and effects at the table without leaving the page you are on. It is an instrument you play at the table. Its **deck** is one grid of pads, docked at the bottom of every page, so the rain, the tavern song and the door slam are always one tap away, whatever you are looking at. You build the deck on the **Soundboard** page (**Run → Soundboard** in the sidebar, `/soundboard`).
 
 ## The deck
 
@@ -24,7 +24,7 @@ Press **D** to step through the sizes. Each device remembers its own choice.
 
 **Peek.** From Tucked or Row, reach for the deck (rest the pointer on its top edge, swipe up on a phone, or press a number key) and it opens to Deck size over the page, then settles back by itself. It also peeks when audio starts on its own, such as an encounter's battle music or a room's ambience, so you always see what is playing and can stop it. You can switch peek off in the deck's settings.
 
-Until you have built a deck, the dock is one quiet line, **Build your deck**, that takes you to the Soundboard page. On the Soundboard page itself the deck is the page, so the dock steps aside.
+Until you have built a deck, the desktop dock is one quiet line, **Build your deck**, that takes you to the Soundboard page. On a phone that strip no longer shows on the dashboard: if you have sounds but no pads, the Soundboard page itself invites you to build the deck. Once a deck exists, the phone's deck handle works as before, and the **More** sheet has a **Sound deck** row that raises a smaller deck to a bigger size, leaves a full deck alone, and closes the sheet only on the Soundboard page. On the Soundboard page itself the deck is the page, so the dock steps aside.
 
 ## Pads, lanes and pages
 
@@ -46,6 +46,17 @@ A fight can start its own music, a quest beat can cue a sound, and the party arr
 - The lane's rule applies. A fight's music fades out the Music pad you had playing, and pressing a Music pad takes over from the fight.
 
 Once you change or stop the music yourself, it is yours: when the fight ends, the deck leaves your choice alone. To pick which lane takes what, click a lane's name on the Soundboard page while the deck is editing, and set **Plays here by itself**.
+
+### Choosing what starts by itself
+
+A place and a fight's battle music do not name one track. They name a **theme label**, the same word you tag a scene, playlist or sound with. Choosing one opens a list of your labels, each showing which scenes, playlists or sounds it would play, so you can pick by ear:
+
+- **Listen** plays a choice on your device only. Nothing reaches the table, and what the deck is playing is left alone.
+- **A new label:** type a word that is not in the list yet and use it. Nothing plays for it until you tag something with it.
+- **On a place** (the **Ambient** field), the list holds only labels on ambient scenes and ambient sounds. It also offers **Silence**, to keep the place quiet on purpose, and **Use the place above**, to inherit from the nearest themed place it sits inside.
+- **On an encounter** (**Battle music**), the list holds only labels on music playlists and music sounds, plus **No battle music**.
+
+A quest beat places one particular sound, scene or playlist instead of a label. Its picker lists those by name, with the same **Listen**.
 
 A **pad** is one of three things:
 

@@ -34,8 +34,6 @@ vi.mock("vue-router", () => ({
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/soundboard/useSoundboardPlaylists", () => ({ usePlaylists: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => ({ data: ref([]) }) }));
 
 // LocationEditor now passes @mention items to its description RichTextEditor
 // (epic #932, story 3); mocked at this boundary rather than pulling in the
@@ -70,7 +68,7 @@ const stubs = {
   RichTextEditor: true,
   TagInput: true,
   EntityCombobox: true,
-  ThemeInput: true,
+  ThemeField: true,
   CampaignScopeField: true,
   LocationHierarchyPanel: true,
   SiteLevelAssignment: true,

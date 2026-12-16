@@ -32,8 +32,9 @@ describe("useLookupUiStore across campaigns", () => {
     setActivePinia(createPinia());
     const lookup = useLookupUiStore();
     lookup.show({ kind: "npc", id: "n1" });
+    lookup.showRow({ kind: "item", id: "i1", name: "Rope", note: "your inventory" });
     campaign.activeCampaignId = "c2";
     await nextTick();
-    expect(lookup.subject).toBeNull();
+    expect([lookup.subject, lookup.playerSubject]).toEqual([null, null]);
   });
 });

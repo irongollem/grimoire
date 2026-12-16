@@ -115,7 +115,13 @@ function position(target: HTMLElement, popover: HTMLDivElement) {
   }
 }
 
+/** A control whose popup is open says nothing: its tooltip would sit on top of what it just opened. */
+function hasOpenPopup(el: HTMLElement): boolean {
+  return el.hasAttribute("aria-haspopup") && el.getAttribute("aria-expanded") === "true";
+}
+
 function show(target: HTMLElement, text: string) {
+  if (hasOpenPopup(target)) return;
   const popover = ensurePopover();
   popover.textContent = "";
   // Render multi-line text — split on \n so chip tooltips like
@@ -221,6 +227,9 @@ function startMutationObserver() {
     for (const m of mutations) {
       if (m.type === "attributes" && m.attributeName === "title" && m.target instanceof HTMLElement) {
         promoteTitle(m.target);
+      } else if (m.type === "attributes" && m.target === activeEl && m.target instanceof HTMLElement) {
+        // Its popup opened from under a tooltip already showing.
+        if (hasOpenPopup(m.target)) hide(true);
       } else if (m.type === "childList") {
         m.addedNodes.forEach((n) => {
           if (n instanceof HTMLElement) promoteAllTitles(n);
@@ -232,7 +241,7 @@ function startMutationObserver() {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["title"],
+    attributeFilter: ["title", "aria-expanded"],
   });
   return obs;
 }

@@ -20,6 +20,13 @@
         <option value="">All Types</option>
         <option v-for="t in DUNGEON_FEATURE_TYPES" :key="t" :value="t">{{ t }}</option>
       </AppSelect>
+      <AppButton
+        v-if="featuresUi.dungeonFeaturesHasActiveFilters"
+        variant="subtle"
+        size="body"
+        label="Clear"
+        @click="featuresUi.resetDungeonFeaturesFilters()"
+      />
     </template>
     <template #card="{ item: feature }">
       <DungeonCraftCard
@@ -53,7 +60,9 @@
 <script setup lang="ts">
 import { useDungeonCraftBooksOffered } from "@/composables/library/useEnabledSources";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
-import { ref, computed } from "vue";
+import { computed } from "vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
+import { useDungeonFeaturesUiStore } from "@/stores/ui/dungeonFeatures";
 import { useRouter } from "vue-router";
 import { useDungeonFeatureIndex } from "@/composables/dungeon-features/useDungeonFeatures";
 import { isLibraryFeature } from "@/lib/dungeon-features/library";
@@ -91,8 +100,16 @@ const emptyDescription = computed(() =>
 );
 
 const { data: features, isLoading: featuresLoading } = useDungeonFeatureIndex();
-const featuresSearch     = ref("");
-const featuresTypeFilter = ref("");
+// The filters live in the domain store so they survive leaving the page (CLAUDE.md, Filter State Pattern).
+const featuresUi = useDungeonFeaturesUiStore();
+const featuresSearch = computed({
+  get: () => featuresUi.dungeonFeaturesSearch,
+  set: (value: string) => { featuresUi.dungeonFeaturesSearch = value; },
+});
+const featuresTypeFilter = computed({
+  get: () => featuresUi.dungeonFeaturesFilterType,
+  set: (value: string) => { featuresUi.dungeonFeaturesFilterType = value; },
+});
 
 // ── Placed in (#868, S8, frame 11) ────────────────────────────────────────────
 const featureIds = computed(() => (features.value ?? []).map((f) => f.id));

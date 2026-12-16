@@ -8,7 +8,7 @@ import type { Episode, ShotContext } from "../types.ts";
  * on camera has a token nobody knows until it exists). It must look like a UUID: the Adventurer's Rest join box
  * checks that shape before it accepts a pasted code.
  */
-const JOIN_TOKEN = "7c1f2e3a-5b4d-4c6e-9a8f-0b1c2d3e4f5a";
+const JOIN_TOKEN = "00000000-0000-4000-8000-000000000001";
 
 /** The label typed into the invite form; `setup/yt-getting-started.ts` removes invites that carry it. */
 const INVITE_LABEL = "For Alice";

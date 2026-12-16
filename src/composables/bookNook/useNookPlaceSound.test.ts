@@ -80,10 +80,15 @@ describe("a nook's sound is its place's ambience", () => {
     scope.stop();
   });
 
-  it("a themeless place says in the field what it inherits", () => {
-    // Bug: an empty field read as "no sound" while the inn in fact plays Sugarwell's tavern.
+  it("says what a blank theme would give, whatever is set now", async () => {
+    // Bug: an empty field read as "no sound" while the inn in fact plays Sugarwell's tavern, or the
+    // blank choice described the inn's own theme instead of what clearing it gives.
+    locations.value = [town, { ...inn, audio_theme: "hearth" }, cellar];
     const { sound, scope } = mountSound();
-    expect(sound.placeholder.value).toBe("tavern (from Sugarwell)");
+    expect(sound.blankDetail.value).toBe("Now: tavern, from Sugarwell");
+    sound.draft.theme = "storm";
+    await nextTick();
+    expect(sound.blankDetail.value).toBe("Now: tavern, from Sugarwell");
     scope.stop();
   });
 

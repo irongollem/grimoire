@@ -60,7 +60,7 @@ export const DM_NOTE_ENTITIES: Readonly<Record<DmNoteEntityType, DmNoteEntry>> =
     type: "roll_table",
     label: "Roll table",
     store: column("roll_tables", "notes"),
-    route: () => ({ path: "/dungeon-craft", query: { tab: "roll-tables" } }),
+    route: (id) => `/roll-tables/${id}`,
   },
   location: { type: "location", label: "Location", store: column("locations", "notes"), route: (id) => placeRoute(id) },
   deity: { type: "deity", label: "Deity", store: entityNote("deities"), route: (id) => `/deities/${id}` },

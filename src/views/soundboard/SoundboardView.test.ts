@@ -24,6 +24,7 @@ function pad(id: string, pageId: string, lane: number, row: number, over: Partia
 
 const pages = ref<SoundboardPage[]>([]);
 const pagesReady = ref(true);
+const soundRows = ref<{ id: string }[]>([{ id: "s1" }]);
 const padRows = ref<SoundboardPadWithTakes[]>([]);
 const kinds = ref<Record<string, "sound" | "scene" | "playlist">>({});
 const route = reactive<{ query: Record<string, string> }>({ query: {} });
@@ -52,7 +53,7 @@ vi.mock("@/composables/useHotkeys", () => ({
 }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: toastError, fromError: (_e: unknown, f: string) => f }) }));
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate: ref(true) }) }));
-vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => ({ data: ref([{ id: "s1" }]), isPending: ref(false) }) }));
+vi.mock("@/composables/soundboard/useSounds", () => ({ useSounds: () => ({ data: soundRows, isPending: ref(false) }) }));
 vi.mock("@/composables/soundboard/useSoundboardPlaylists", () => ({ usePlaylists: () => ({ data: playlists }) }));
 vi.mock("@/composables/soundboard/useSoundboardPages", () => ({
   useSoundboardPages: () => ({ data: pages, isSuccess: pagesReady }),
@@ -122,6 +123,23 @@ function mountView(extraStubs: Record<string, unknown> = {}, attach = false) {
   return wrapper;
 }
 
+describe("the Build your deck invitation", () => {
+  // Bug caught: the phone strip's invitation lost with its strip, or shown over a deck that already has pads.
+  it("shows with sounds and no pads, and not with pads", () => {
+    padRows.value = [];
+    expect(mountView().find("[data-testid='deck-invite']").text()).toContain("Pin sounds to your deck to play them from any page.");
+    padRows.value = [pad("p", "pg-a", 0, 0)];
+    expect(mountView().find("[data-testid='deck-invite']").exists()).toBe(false);
+  });
+
+  // Bug caught: the invitation stacked on day one's "No sounds yet", which already leads.
+  it("is absent with no sounds, where the day-one state leads", () => {
+    padRows.value = [];
+    soundRows.value = [];
+    expect(mountView().find("[data-testid='deck-invite']").exists()).toBe(false);
+  });
+});
+
 const grid = (w: VueWrapper) => w.findComponent({ name: "DeckGrid" });
 const drop = (w: VueWrapper, lane: number, row: number, data: Record<string, string>) =>
   grid(w).vm.$emit("drop", { lane, row, event: { dataTransfer: { getData: (t: string) => data[t] ?? "" } } });
@@ -136,6 +154,7 @@ beforeEach(() => {
     pad("b-pad", "pg-b", 2, 0),
   ];
   kinds.value = { "scene-pad": "scene" };
+  soundRows.value = [{ id: "s1" }];
   route.query = {};
   screen.wide = true;
   playlists.value = [];

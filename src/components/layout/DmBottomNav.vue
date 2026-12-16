@@ -57,14 +57,14 @@
           type="button"
           class="flex flex-col items-center gap-0.5 py-1.5 transition-colors md:w-22 md:shrink-0"
           :class="
-            isActive(slot.tab.to) ? 'text-primary' : 'text-muted-foreground'
+            navItemClaims(slot.tab, route.path) ? 'text-primary' : 'text-muted-foreground'
           "
           v-prefetch="slot.tab.to"
           @click="go(slot.tab.to)"
         >
           <span class="relative flex h-6 w-6 items-center justify-center">
             <span
-              v-if="isActive(slot.tab.to)"
+              v-if="navItemClaims(slot.tab, route.path)"
               class="absolute -inset-x-3 -inset-y-0.75 rounded-full bg-primary/15"
             />
             <component
@@ -80,30 +80,33 @@
     </div>
   </nav>
 
-  <!-- More sheet — every section, grouped, with the Prep/Play toggle + a
-       context-aware "New …" action (the only create path in Play mode). -->
+  <!-- More sheet — every section, grouped, with the Prep/Play toggle + the
+       create actions (the only create path in Play mode). -->
   <DmNavMoreSheet
     v-if="isDm"
     v-model:open="moreOpen"
     :bar-routes="barRoutes"
     :create="barCreateAction"
+    @edit-bar="editBar"
   />
+  <DmBarEditor v-if="isDm && editorMounted" v-model:open="editorOpen" />
 </template>
 
 <script setup lang="ts">
-import { useTableAccess } from "@/composables/campaign/useTableAccess";
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   IconMore,
   IconAdd,
 } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
+import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useGameSystem } from "@/composables/rules/useGameSystem";
-import { sessionTabs, type NavItem } from "@/lib/nav";
-import { useAbove } from "@/composables/useBreakpoint";
+import { navItemClaims, pathUnder, type NavItem } from "@/lib/nav";
+import { useDmBarPrefs } from "@/composables/nav/useDmBarPrefs";
+import { useLazyMount } from "@/composables/useLazyMount";
 import { barCreateAction, barNavMounted } from "@/composables/useBarCreate";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 import { usePrefetchOnIntent } from "@/composables/usePrefetchOnIntent";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
 import DmNavMoreSheet from "./DmNavMoreSheet.vue";
@@ -112,19 +115,31 @@ const vPrefetch = usePrefetchOnIntent();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const { open: tableOpen } = useTableAccess();
 const appUi = useAppUiStore();
-
-const { offers } = useGameSystem();
+const campaignStore = useCampaignStore();
+const quickCreate = useQuickCreate();
 
 const isDm = computed(() => auth.currentRole === "dm");
 
 const moreOpen = ref(false);
+const editorOpen = ref(false);
+// Deferred: most visits never edit the bar, and this component is in the boot.
+const DmBarEditor = defineAsyncComponent(() => import("./DmBarEditor.vue"));
+const editorMounted = useLazyMount(editorOpen);
 // A link inside the sheet (the live rail, the session sheet's recap) leads away from it.
 watch(
   () => route.path,
-  () => (moreOpen.value = false),
+  () => {
+    moreOpen.value = false;
+    editorOpen.value = false;
+  },
 );
+
+// One sheet at a time: More closes before the editor opens.
+function editBar() {
+  moreOpen.value = false;
+  editorOpen.value = true;
+}
 
 // The bar's height depends on its font and the safe area, so it is measured
 // and published as `--bar-nav-height` on <html> for the layers that sit on it
@@ -157,19 +172,10 @@ onBeforeUnmount(() => {
   barNavMounted.value = false;
 });
 
-// The pools live in the nav registry alongside the sidebar's own ordering, so
-// a label or icon cannot say one thing here and another there — see
-// SESSION_TAB_ROUTES for why the bar's order ignores the sidebar's groups.
-const tabs = computed(() => sessionTabs(appUi.dmMode === "play" ? "play" : "prep", offers, tableOpen.value));
-
-// Bar-mode viewport width decides how much of the pool actually shows: 8
-// slots (6 tabs + FAB + More) fit at md (768), 10 at lg (1024), 12 at xl
-// (1280). Below md (a phone) only the first 3 tabs show, as before.
-const mdUp = useAbove("md");
-const lgUp = useAbove("lg");
-const xlUp = useAbove("xl");
-const visibleTabCount = computed(() => (xlUp.value ? 10 : lgUp.value ? 8 : mdUp.value ? 6 : 3));
-const visibleTabs = computed(() => tabs.value.slice(0, visibleTabCount.value));
+// The DM's saved order over the default pools (SESSION_TAB_ROUTES), cut to what
+// this width holds: 3 on a phone, then 6, 8 and 10 at md, lg and xl.
+const { barSize, barItems } = useDmBarPrefs();
+const visibleTabs = computed(() => barItems(appUi.dmMode === "play" ? "play" : "prep").slice(0, barSize.value));
 
 // The More-sheet gold dot marks only tabs actually visible on the bar.
 const barRoutes = computed(() => visibleTabs.value.map((t) => t.to));
@@ -203,28 +209,27 @@ const barStyle = {
   paddingBottom: "calc(0.375rem + env(safe-area-inset-bottom))",
 } as const;
 
-function isActive(to: string): boolean {
-  return route.path === to || route.path.startsWith(to + "/");
-}
-
 // Whether any tab actually shown in the bar is active. When false, the
 // current route only lives in the More sheet, so More itself must read
 // active — otherwise sheet-only sections (e.g. /soundboard) light up nothing.
 const shownTabActive = computed(() =>
-  barSlots.value.some((s) => s.kind === "tab" && isActive(s.tab.to)),
+  barSlots.value.some((s) => s.kind === "tab" && navItemClaims(s.tab, route.path)),
 );
 const moreActive = computed(() => moreOpen.value || !shownTabActive.value);
 
 function go(to: string) {
-  if (!isActive(to)) router.push(to);
+  if (!pathUnder(route.path, to)) router.push(to);
 }
 
-// The center "+" creates in the section on screen, through the page's own
-// handler (`useBarCreate`). A section with nothing to create opens the More
-// grid instead.
+// The center "+" creates without leaving the page where the quick-create sheet
+// covers the section (its "Full form" is the page's own handler), through that
+// handler where it does not (`useBarCreate`), and opens the sheet on the last
+// type where the page offers nothing. With no campaign there is nothing to put
+// a record in, so the sheet stays shut and the More grid opens instead.
 function onCreate() {
   const action = barCreateAction.value;
-  if (action) action.run();
+  if (action && !action.quick) action.run();
+  else if (campaignStore.activeCampaignId) quickCreate.open(action?.quick, action?.run);
   else moreOpen.value = true;
 }
 </script>
@@ -242,33 +247,5 @@ function onCreate() {
 }
 .dm-nav-dice :deep(.dice-trigger svg) {
   @apply h-6 w-6;
-}
-/* The roller's foldout defaults to an absolute, right-anchored w-72 panel.
-   Anchored to the centered FAB that runs off-screen on a phone, so dock it as a
-   full-width foldout above the bar instead (matching the More sheet's feel).
-   This block applies whenever the bar is showing (barnav — touch devices and
-   narrow windows), not just on phones; the media query below narrows it back
-   down for tablet-width barnav viewports. */
-.dm-nav-dice :deep(.dice-panel) {
-  position: fixed;
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  top: auto;
-  width: auto;
-  margin: 0;
-  max-height: calc(100dvh - 9rem);
-  overflow-y: auto;
-}
-
-/* A full-bleed foldout is right on a phone but wrong on a 1366px tablet —
-   center a fixed-width panel above the FAB instead. */
-@media (width >= 48rem) {
-  .dm-nav-dice :deep(.dice-panel) {
-    left: 50%;
-    right: auto;
-    width: 24rem;
-    transform: translateX(-50%);
-  }
 }
 </style>

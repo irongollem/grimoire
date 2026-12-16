@@ -7,7 +7,7 @@ summary: Browse, filter and customize monsters, choose which sourcebooks appear,
 keywords: bestiary, monsters, creatures, stat block, compendium, srd, library, open5e, custom, customize, filter, search, source, sourcebook, scope, reveal, share, visibility, hide, select, copy, grid, list
 ---
 
-The Bestiary is your monster compendium: every stat block available to your campaign, from the built-in SRD library to content from other published sourcebooks to monsters you've written yourself. Use it to find a creature fast, make your own version of one, and decide which creatures your players have actually met. Find it at **Compendium → Bestiary** in the sidebar.
+The Bestiary is your monster compendium: every stat block available to your campaign, from the built-in SRD library to content from other published sourcebooks to monsters you've written yourself. Use it to find a creature fast, make your own version of one, and decide which creatures your players have actually met. Find it at **Library → Bestiary** in the sidebar.
 
 ## Key ideas
 

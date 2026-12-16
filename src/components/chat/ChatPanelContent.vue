@@ -126,6 +126,7 @@
             v-else-if="msg.type === 'loot_chest'"
             :message-id="msg.id"
             :meta="msg.metadata as LootChestMetadata"
+            :is-d-m="auth.isDM"
             :sender-name="msg.sender_name"
             :linked-party-member-id="auth.linkedPartyMemberId"
             @claim-loot-chest="emit('claim-loot-chest', $event)"

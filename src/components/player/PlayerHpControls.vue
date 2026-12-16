@@ -5,6 +5,7 @@
        44px floor on a phone and relax from md up. -->
   <div class="flex flex-wrap items-center gap-1.5">
     <AppInput
+      ref="amountInput"
       v-model.number="hpInput"
       type="number"
       tone="muted"
@@ -15,18 +16,19 @@
       aria-label="Amount"
       class="w-16"
       @keydown="blockInvalidChars"
+      @keydown.enter="applyIntent"
       @focus="($event.target as HTMLInputElement).select()"
     />
-    <AppButton variant="tinted" :size="controlSize" tone="danger" emphasis="soft" label="Damage" @click="applyDamage" />
-    <AppButton variant="tinted" :size="controlSize" tone="success" emphasis="soft" label="Heal" @click="applyHeal" />
+    <AppButton v-if="intent !== 'heal'" variant="tinted" :size="controlSize" tone="danger" emphasis="soft" label="Damage" @click="applyDamage" />
+    <AppButton v-if="intent !== 'damage'" variant="tinted" :size="controlSize" tone="success" emphasis="soft" label="Heal" @click="applyHeal" />
     <AppButton v-if="!compact" variant="tinted" :size="controlSize" tone="info" emphasis="soft" label="Temp" @click="applyTempHp" />
     <!-- A hit on someone at 0 HP is a death save failure, two from a critical hit: it matters only here. -->
-    <AppCheckbox v-if="hitsDyingBody && !compact" v-model="criticalHit" size="sm" label-role="label" label="Critical hit" class="whitespace-nowrap" />
+    <AppCheckbox v-if="hitsDyingBody && !compact && intent !== 'heal'" v-model="criticalHit" size="sm" label-role="label" label="Critical hit" class="whitespace-nowrap" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, useTemplateRef } from "vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { sameConditions } from "@/rules/conditions";
@@ -41,13 +43,18 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { useBelow } from "@/composables/useBreakpoint";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
+import { count } from "@/lib/usage/usageBuffer";
 
-const { member, wildshape, compact = false } = defineProps<{
+const { member, wildshape, compact = false, intent } = defineProps<{
   member: PartyMember;
   wildshape?: WildshapeState;
   /** The strip's short form: no Temp button and no critical-hit box. */
   compact?: boolean;
+  /** The entry opened for one thing (the Hearth's "− Damage" / "+ Heal"): only that button and Temp, and Enter applies it. */
+  intent?: "damage" | "heal";
 }>();
+/** An amount was taken to be written, so an entry opened for it can close. */
+const emit = defineEmits<{ applied: [] }>();
 
 // 44px on a phone; the DM tracker's own size from md up, where the header's
 // column is narrow and the pointer or an iPad thumb has room to spare.
@@ -58,6 +65,12 @@ const { mutateAsync: updateMember } = useUpdatePartyMember();
 const { concentrationAfterDamage } = useConcentration();
 
 const hpInput = ref<number | null>(null);
+const amountInput = useTemplateRef("amountInput");
+defineExpose({ focus: () => amountInput.value?.focus() });
+function applyIntent() {
+  if (intent === "damage") void applyDamage();
+  else if (intent === "heal") void applyHeal();
+}
 
 function blockInvalidChars(e: KeyboardEvent) {
   if (["+", "-", "e", "E", ".", ","].includes(e.key)) e.preventDefault();
@@ -90,7 +103,11 @@ const dyingInput = computed(() => ({
 /** The typed amount once the maximum is known; when it cannot be, the amount goes back in the box and nothing is written. */
 async function takeWritableAmount(): Promise<number | null> {
   const amount = takeHpAmount();
-  if (amount === null || (await readyToWrite())) return amount;
+  if (amount === null) return null;
+  if (await readyToWrite()) {
+    emit("applied");
+    return amount;
+  }
   hpInput.value = amount;
   toast.error(HP_MAX_UNKNOWN);
   return null;
@@ -116,6 +133,7 @@ async function applyDamage() {
   if (out.saves.failures !== member.death_save_failures) update.death_save_failures = out.saves.failures;
   if (!sameConditions(out.conditions, member.conditions)) update.conditions = out.conditions;
   await updateMember({ id: member.id, update });
+  count("action", "sheet_damage");
   const message = describeDamageOutcome(member.name, dmg, out.outcome);
   if (message) toast.info(message);
 
@@ -133,6 +151,7 @@ async function applyHeal() {
     await updateMember({ id: member.id, update: {
       wildshape_state: { ...wildshape, beast_hp: out.beast_hp },
     }});
+    count("action", "sheet_heal");
     return;
   }
   const update: PartyMemberUpdate = { current_hp: out.current_hp };
@@ -144,10 +163,12 @@ async function applyHeal() {
     update.conditions = out.conditions;
   }
   await updateMember({ id: member.id, update });
+  count("action", "sheet_heal");
 }
 async function applyTempHp() {
   const amount = takeHpAmount();
   if (amount === null) return;
+  emit("applied");
   // Temp HP doesn't stack — a smaller new source never replaces a bigger pool.
   await updateMember({ id: member.id, update: { temp_hp: betterTempHp(member.temp_hp, amount) } });
 }

@@ -27,6 +27,12 @@ const mocks = vi.hoisted(() => ({
   add: vi.fn(),
   remove: vi.fn(),
   toastError: vi.fn(),
+  mobile: false,
+  counts: null as { total: number; scopeTotal: number } | null,
+}));
+vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/useBreakpoint")>()),
+  useIsMobile: () => ref(mocks.mobile),
 }));
 vi.mock("@/composables/library/useSourceTitles", () => ({
   useSourceTitles: () => ({
@@ -39,7 +45,8 @@ vi.mock("@/composables/spells/useSpellBrowse", () => ({
     mocks.filters.push(filters());
     return {
       rows: ref(mocks.rows),
-      total: ref(mocks.rows.length),
+      total: ref(mocks.counts?.total ?? mocks.rows.length),
+      scopeTotal: ref(mocks.counts?.scopeTotal ?? mocks.rows.length),
       selectableIds: ref(mocks.rows.filter((r) => r.is_own && !r.is_shared).map((r) => r.id)),
       ready: ref(true),
       hasNextPage: ref(false),
@@ -386,5 +393,20 @@ describe("SpellList in low art (#1179)", () => {
     setLowArt(false);
     const w = await mountList();
     expect(w.find("img").exists()).toBe(true);
+  });
+});
+
+describe("SpellList — phone count", () => {
+  afterEach(() => {
+    mocks.mobile = false;
+    mocks.counts = null;
+  });
+
+  it("counts the matches out of every spell, not the pages loaded so far", async () => {
+    mocks.rows = [makeSpell()];
+    mocks.mobile = true;
+    mocks.counts = { total: 120, scopeTotal: 400 };
+    const wrapper = await mountList();
+    expect(wrapper.text()).toContain("120 of 400 spells");
   });
 });

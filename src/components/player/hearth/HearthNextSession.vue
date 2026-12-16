@@ -30,7 +30,7 @@
         :options="RSVP_OPTIONS"
         size="md"
         block
-        class="mt-1"
+        class="mt-1 pointer-coarse:[&_button]:min-h-11"
         role="group"
         aria-label="Can you make it?"
         :disabled="tableUi.playingAs"

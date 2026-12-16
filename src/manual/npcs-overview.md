@@ -22,14 +22,20 @@ The NPC Tracker is the roster of every named person in your campaign: allies, en
 
 ## Finding NPCs
 
-The list is a responsive card grid (1 column on phones, up to 4 on wide desktop screens). A layout toggle at the end of the header buttons switches between cards and compact rows. Each card shows the portrait, name, a status dot, a relationship badge, species/occupation, location, and up to 3 tags. Two icon buttons sit over the portrait: **Edit** and the reveal (eye) button.
+The list shows cards or compact rows; the layout toggle at the end of the header buttons switches between them. It opens on cards, and on rows on a phone or while a session is running. The choice you make for the table (phone or running session) is remembered apart from the one you make while preparing.
+
+A card grid has 2 columns on phones and up to 4 on wide desktop screens. Each card shows the portrait, the name (on up to two lines), species and occupation, a status dot and a relationship badge. On wider screens a card also shows the location and up to 3 tags, with two icon buttons over the portrait: **Edit** and the reveal (eye) button. On a phone, a card shared with players carries an eye mark.
+
+A compact row is one line per NPC: name, relationship, place, occupation and tags, with a small diamond coloured by status. On narrower screens the details fold onto a second line under the name.
+
+The count above the list says how many NPCs you have, such as "269 NPCs", or "12 of 269 NPCs" when a search or filter hides some.
 
 The filter bar offers:
 
 - **Search NPCs…**: matches name, disguise name, species, occupation, location, and tags.
-- **Status** and **Relationship** toggle groups.
+- **Status** and **Relationship** toggle groups. The status choice for an NPC whose fate you have not set is **Status unknown**.
 - An **All locations** combobox (includes NPCs in child locations of the one you pick).
-- A **Connected to…** combobox: shows only NPCs with a per-player connection note for the chosen party member.
+- A **Connected to…** combobox: shows only NPCs with a connection to the chosen party member.
 - **Sort**, by Location or by Name.
 
 On a phone the search box sits on top and the other filters open from the filter button beside it, with **Clear all** and a **Show N** button at the foot. The header buttons sit in a **More actions** menu.

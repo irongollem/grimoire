@@ -57,10 +57,10 @@
             @toggle="$emit('toggle', $event)"
           />
           <p
-            v-if="parentNameOf(loc)"
+            v-if="subLineOf(loc)"
             class="truncate pl-7 text-caption-sm text-muted-foreground/70 italic"
           >
-            in {{ parentNameOf(loc) }}
+            {{ subLineOf(loc) }}
           </p>
         </li>
       </ul>
@@ -91,17 +91,27 @@ import type { AtlasIndex, AtlasRow } from "@/lib/locations/tree";
 import type { LocationSummary } from "@/types/location.types";
 import { IconChevronLeft } from "@/lib/icons";
 
-const { index, expanded, selectedId, matches, isFiltered, totalCount, todayYear } =
-  defineProps<{
-    index: AtlasIndex;
-    expanded: ReadonlySet<string>;
-    selectedId: string | null;
-    /** Flat match list, used only while a filter is active. */
-    matches: LocationSummary[];
-    isFiltered: boolean;
-    totalCount: number;
-    todayYear: number;
-  }>();
+const {
+  index,
+  expanded,
+  selectedId,
+  matches,
+  textOnlyIds = new Set<string>(),
+  isFiltered,
+  totalCount,
+  todayYear,
+} = defineProps<{
+  index: AtlasIndex;
+  expanded: ReadonlySet<string>;
+  selectedId: string | null;
+  /** Flat match list, best match first, used only while a filter is active. */
+  matches: LocationSummary[];
+  /** Matches found only in a place's description or notes. */
+  textOnlyIds?: ReadonlySet<string>;
+  isFiltered: boolean;
+  totalCount: number;
+  todayYear: number;
+}>();
 
 defineEmits<{
   select: [id: string];
@@ -128,9 +138,13 @@ function flatRow(loc: LocationSummary): AtlasRow {
   };
 }
 
-/** Null rather than "" — a top-level place has no parent, it does not have a blank one. */
-function parentNameOf(loc: LocationSummary): string | null {
-  if (!loc.parent_id) return null;
-  return index.byId.get(loc.parent_id)?.name ?? null;
+/** Why the row is listed and where it sits; null when there is nothing to add. */
+function subLineOf(loc: LocationSummary): string | null {
+  const parent = loc.parent_id ? index.byId.get(loc.parent_id)?.name : undefined;
+  const parts = [
+    parent ? `in ${parent}` : null,
+    textOnlyIds.has(loc.id) ? "mentioned in its text" : null,
+  ].filter((part) => part !== null);
+  return parts.length ? parts.join(" · ") : null;
 }
 </script>

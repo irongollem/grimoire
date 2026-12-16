@@ -2,6 +2,8 @@
   <AppModal :open="open" align="sheet" panel-class="max-h-[min(85dvh,100%)]" @close="close">
     <ModalHeader :title="title" :subtitle="`Running for ${elapsed}`" closeable @close="close" />
 
+    <StaleSessionNotice v-if="staleSince" class="px-5 pt-3" :started-at="staleSince" @end="emit('end')" />
+
     <div v-if="session" class="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-4">
       <section class="flex flex-col gap-2">
         <h3 class="text-label-lg font-semibold">Quick note</h3>
@@ -22,7 +24,7 @@
 
     <div class="shrink-0 border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       <p v-if="noteUnsaved" role="alert" class="pb-2 text-caption text-destructive">
-        The note could not be saved, so the session is still running. Try again, or end it with the ✕ on the session pill.
+        The note could not be saved, so the session is still running. Try again in a moment.
       </p>
       <AppButton
         variant="primary"
@@ -45,6 +47,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import WhoIsHereList from "@/components/party/WhoIsHereList.vue";
+import StaleSessionNotice from "@/components/sessions/live/StaleSessionNotice.vue";
 import SessionSheetMusic from "@/components/sessions/live/SessionSheetMusic.vue";
 import SessionSheetNote from "@/components/sessions/live/SessionSheetNote.vue";
 import { useNotes } from "@/composables/notes/useNotes";
@@ -54,14 +57,16 @@ import { useSessionActions } from "@/composables/sessions/useSessionActions";
 import { sessionRecapRoute } from "@/lib/sessions/sessionRoutes";
 
 /** The running session, behind its chip: a quick note, who is here, what is playing, and the way to end it. */
-const { open, title, elapsed } = defineProps<{
+const { open, title, elapsed, staleSince = null } = defineProps<{
   open: boolean;
   /** The chip's own words and clock, so the two cannot disagree. */
   title: string;
   elapsed: string;
+  /** When the session started, if it has been left running past the stale threshold: draws the notice here, where a phone's chip has no room for it. */
+  staleSince?: string | null;
 }>();
 
-const emit = defineEmits<{ "update:open": [boolean] }>();
+const emit = defineEmits<{ "update:open": [boolean]; end: [] }>();
 
 const route = useRoute();
 const router = useRouter();

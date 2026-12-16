@@ -12,8 +12,10 @@ vi.mock("@/components/sessions/live/SessionSheet.vue", () => {
   return {
     __esModule: true,
     default: defineComponent({
-      props: ["open"],
-      setup: (props) => () => h("div", { "data-test": "sheet", "data-open": String(props.open) }),
+      name: "SessionSheet",
+      props: ["open", "staleSince"],
+      emits: ["end"],
+      setup: (props) => () => h("div", { "data-test": "sheet", "data-open": String(props.open), "data-stale": String(props.staleSince) }),
     }),
   };
 });
@@ -141,6 +143,43 @@ describe("a session left running", () => {
   it("shows no notice for a session within the threshold", () => {
     state.startedAt.value = hoursAgo(1);
     expect(mountWithEnd().find('[data-test="stale-session-notice"]').exists()).toBe(false);
+    state.startedAt.value = null;
+  });
+
+  // Bug: the notice moved off the phone's bar into the sheet; "End it" there must open the same end question.
+  it("the sheet's End it opens the end question and the sheet gets the start time", async () => {
+    state.startedAt.value = hoursAgo(30);
+    const wrapper = mountWithEnd();
+    await wrapper.get('[data-test="session-chip"]').trigger("click");
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(wrapper.get('[data-test="sheet"]').attributes("data-stale")).toBe(state.startedAt.value);
+    wrapper.findComponent({ name: "SessionSheet" }).vm.$emit("end");
+    await flushPromises();
+    expect(wrapper.findComponent({ name: "SessionEndDialog" }).props("open")).toBe(true);
+    state.startedAt.value = null;
+  });
+
+  // Bug: a phone's bar went four lines tall; sm hides the inline notice at max-md, md (More sheet) keeps it.
+  it.each([
+    ["sm", true],
+    ["md", false],
+  ] as const)("at size %s the inline notice is hidden on a phone: %s", (size, hidden) => {
+    state.startedAt.value = hoursAgo(30);
+    const wrapper = mount(SessionControl, { props: { size }, global: { stubs: { SessionStartDialog: true, SessionEndDialog: endDialog } } });
+    expect(wrapper.get('[data-test="stale-session-notice"]').classes().includes("max-md:hidden")).toBe(hidden);
+    state.startedAt.value = null;
+  });
+
+  // Bug: with the notice off the bar, nothing on the chip said the session was forgotten.
+  it("a stale session shows the cue and names the start in the chip's label; a fresh one does not", () => {
+    state.startedAt.value = hoursAgo(30);
+    const stale = mountWithEnd();
+    expect(stale.find('[data-test="stale-cue"]').exists()).toBe(true);
+    expect(stale.get('[data-test="session-chip"]').attributes("aria-label")).toContain("Running since");
+    state.startedAt.value = hoursAgo(1);
+    const fresh = mountWithEnd();
+    expect(fresh.find('[data-test="stale-cue"]').exists()).toBe(false);
     state.startedAt.value = null;
   });
 });

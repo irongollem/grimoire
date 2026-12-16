@@ -7,8 +7,12 @@
     action-label="Quest log →"
     :loading="isLoading"
     :empty="!rows.length"
-    empty-text="Nothing is missing. Every prepared beat has what it needs."
   >
+    <template #empty>
+      <!-- A failed read is not "nothing is missing". -->
+      <p v-if="failed" class="text-body text-destructive">Quests could not be loaded.</p>
+      <p v-else class="text-body text-muted-foreground italic">Nothing is missing. Every prepared beat has what it needs.</p>
+    </template>
     <div class="divide-y divide-border">
       <RouterLink
         v-for="row in rows"
@@ -23,6 +27,7 @@
           <p class="text-caption text-muted-foreground italic">{{ row.reason }}</p>
         </div>
         <AppButton
+          v-if="row.count"
           as="span"
           variant="tinted"
           tone="caution"
@@ -57,12 +62,20 @@ import DashboardWidget from "../DashboardWidget.vue";
  * the flow. The count cannot say which, so the copy here says "not ready to
  * run" rather than naming a cause it does not know.
  *
+ * A quest with **no beats** has nothing to run at all and ranks with the gaps.
+ * The board only summarises a quest that has beats, loot or an unlock rule, so
+ * a missing summary means no beats, but only once the summaries have arrived.
+ *
  * **Undispatched loot** is a reward the party earned that never reached them.
  * Gaps sort above it: a beat that cannot run blocks the evening, an
  * undelivered reward only disappoints afterwards.
  */
-const { data: quests, isLoading: questsLoading } = useQuests();
-const { data: summaries, isLoading: summariesLoading } = useQuestBoardSummaries();
+const { data: quests, isLoading: questsLoading, isError: questsFailed } = useQuests();
+const { data: summaries, isLoading: summariesLoading, isError: summariesFailed } = useQuestBoardSummaries();
+// A refetch that fails over cached data still has something to show.
+const failed = computed(
+  () => (questsFailed.value && !quests.value) || (summariesFailed.value && !summaries.value),
+);
 const isLoading = computed(() => questsLoading.value || summariesLoading.value);
 
 const rows = computed(() => {
@@ -75,6 +88,9 @@ const rows = computed(() => {
       const loot = summary?.undispatchedLootCount ?? 0;
       if (gaps) {
         return { quest, count: gaps, reason: `${gaps} beat${gaps === 1 ? "" : "s"} not ready to run`, rank: 0 };
+      }
+      if (summaries.value && !summary?.beatSegments.length) {
+        return { quest, count: 0, reason: "No beats yet", rank: 0 };
       }
       if (loot) {
         return { quest, count: loot, reason: `${loot} reward${loot === 1 ? "" : "s"} never handed out`, rank: 1 };

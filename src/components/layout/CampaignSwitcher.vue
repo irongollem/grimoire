@@ -1,10 +1,12 @@
 <template>
   <div class="px-3 py-3 border-b border-border" v-bind="$attrs">
+    <!-- The row is what the dropdown hangs from, so it spans the gear too. -->
+    <div class="relative flex items-center gap-1.5">
     <!-- Active campaign + switcher — show immediately if we have a stored campaign ID,
          even before the campaigns list finishes loading -->
     <div
       v-if="campaigns.length > 0 || campaignStore.activeCampaignId"
-      class="relative"
+      class="min-w-0 flex-1"
     >
       <AppButton
         variant="menu"
@@ -231,7 +233,7 @@
     </div>
 
     <!-- No campaigns yet — only show after loading confirms there are truly none -->
-    <div v-else-if="!campaignsLoading" class="px-2 py-1">
+    <div v-else-if="!campaignsLoading" class="min-w-0 flex-1 px-2 py-1">
       <p class="text-caption text-muted-foreground italic mb-2">
         No campaigns yet.
       </p>
@@ -242,6 +244,23 @@
         :icon="IconAdd"
         label="Create Campaign"
         @click="startCreate"
+      />
+    </div>
+
+      <!-- Campaign settings, where the campaign is named (#1437). No `to` while locked: a link ignores `disabled`. -->
+      <AppButton
+        variant="subtle"
+        size="icon-sm"
+        class="ml-auto shrink-0 pointer-coarse:size-11"
+        :to="settingsLocked ? undefined : { name: 'campaign-settings' }"
+        :disabled="settingsLocked"
+        :active="route.name === 'campaign-settings'"
+        :aria-current="route.name === 'campaign-settings' ? 'page' : undefined"
+        :icon="settingsLocked ? IconLock : IconNavSettings"
+        icon-size="md"
+        aria-label="Campaign settings"
+        :tooltip="settingsLocked ? 'Select a campaign to access Settings' : 'Campaign settings'"
+        data-testid="campaign-settings-gear"
       />
     </div>
   </div>
@@ -258,9 +277,10 @@
 
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, watch } from "vue";
-import { IconAdd, IconArchive, IconChevronDown, IconDownload, IconNavCampaign, IconSettingsAlt, IconUploadCloud } from '@/lib/icons';
+import { useRoute } from "vue-router";
+import { IconAdd, IconArchive, IconChevronDown, IconDownload, IconLock, IconNavCampaign, IconNavSettings, IconSettingsAlt, IconUploadCloud } from '@/lib/icons';
 import { useLazyMount } from "@/composables/useLazyMount";
-import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence";
+import { useOnlineOthers } from "@/components/layout/useOnlineOthers";
 import { useAuthStore } from "@/stores/auth";
 import {
   useDmCampaigns,
@@ -280,13 +300,10 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 defineOptions({ inheritAttrs: false });
 
 const campaignStore = useCampaignStore();
-const { onlineUsers } = useCampaignPresence();
 const auth = useAuthStore();
-
-const onlineCount = computed(() => {
-  const others = onlineUsers.value.filter((u) => u.user_id !== auth.user?.id);
-  return new Set(others.map((u) => u.user_id)).size;
-});
+const route = useRoute();
+const onlineCount = useOnlineOthers();
+const settingsLocked = computed(() => !campaignStore.activeCampaignId);
 
 const { data: campaignList, isLoading: campaignsLoading } = useDmCampaigns();
 const { data: archivedList } = useDmArchivedCampaigns();

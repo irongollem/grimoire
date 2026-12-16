@@ -16,6 +16,7 @@
       />
       <ListCreateButton
         label="New Quest"
+        quick="quest"
         mobile-label="Quest"
         @click="handleNew"
       />

@@ -4,7 +4,8 @@ import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 
 export interface CombatTurnLine {
   round: number;
-  status: "your-turn" | "up-next" | "waiting";
+  /** `absent`: the fight runs and my character is not in it. */
+  status: "your-turn" | "up-next" | "waiting" | "absent";
   /** The visible combatant acting immediately before me; null when that one is hidden, unknown, or I am not in the order. */
   afterName: string | null;
 }
@@ -40,7 +41,7 @@ export function combatTurnLine(
     : (sorted[state.active_combatant_index] ?? null);
 
   const myIdx = myPartyMemberId ? sorted.findIndex((c) => c.party_member_id === myPartyMemberId) : -1;
-  if (myIdx === -1) return { round, status: "waiting", afterName: null };
+  if (myIdx === -1) return { round, status: "absent", afterName: null };
 
   const mine = sorted[myIdx];
   // First in the order: nobody precedes me this round, so there is no "after".

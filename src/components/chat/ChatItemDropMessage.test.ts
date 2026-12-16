@@ -119,10 +119,15 @@ describe("ChatItemDropMessage low art (#1179)", () => {
 describe("ChatItemDropMessage details of an unidentified drop", () => {
   const thrown = (is_identified: boolean | undefined) => meta({ library_item_id: "lib_dagger", ...(is_identified === undefined ? {} : { is_identified }) });
 
-  // Bug caught: "Show Details" opening the library entry of an unidentified thrown weapon, which names its magic.
-  it("offers a player no details while the drop is unidentified, and the DM still gets them", () => {
-    expect(button(mountCard(thrown(false)), "Show Details")).toBeUndefined();
-    expect(button(mountCard(thrown(false), { isDM: true }), "Show Details")).toBeDefined();
+  // Bug caught: a card with no details at all for an unidentified drop, or one that opens the whole entry.
+  it("offers a player the unidentified details, and the DM the whole entry", () => {
+    const panel = (extra: Record<string, unknown>) =>
+      mount(ChatItemDropMessage, {
+        props: { meta: thrown(false), messageId: "m1", senderName: "DM", timeLabel: "10:00", expanded: true, ...extra } as never,
+        global: { stubs: { ChatItemDropDetails: { name: "DetailsStub", props: ["itemId", "unidentified"], template: "<div />" } } },
+      }).findComponent({ name: "DetailsStub" });
+    expect(panel({}).props("unidentified")).toBe(true);
+    expect(panel({ isDM: true }).props("unidentified")).toBe(false);
   });
 
   it("offers details of an identified drop, and of one that says nothing about it", () => {
@@ -151,5 +156,33 @@ describe("ChatItemDropMessage hide AI art (#1178)", () => {
 
   it("paints an AI-made picture while the switch is off", () => {
     expect(mountCard(meta({ image_url: AI })).find("img").attributes("src")).toBe(AI);
+  });
+});
+
+describe("ChatItemDropMessage rarity", () => {
+  const rare = { item_rarity: "very_rare", library_item_id: "srd_flame-tongue" };
+  const card = (over: Partial<ItemDropMetadata>, extra: Record<string, unknown> = {}) =>
+    mount(ChatItemDropMessage, {
+      props: { meta: meta(over), messageId: "m1", senderName: "DM", timeLabel: "10:00", expanded: true, ...extra } as never,
+      global: { stubs: { ChatItemDropDetails: { name: "DetailsStub", props: ["itemId", "unidentified"], template: "<div />" } } },
+    });
+  const hidden = (w: ReturnType<typeof card>) => w.findComponent({ name: "DetailsStub" }).props("unidentified");
+
+  // Bug caught: a free or Need or Greed card naming the rarity of an item nobody has identified.
+  it("leaves it off for a player while the item will arrive unidentified, in its details too", () => {
+    const w = card(rare);
+    expect(w.text()).not.toContain("Very Rare");
+    expect(hidden(w)).toBe(true);
+  });
+
+  // Bug caught: the rarity gone from an identified drop, or from the DM's own view.
+  it("says it for an identified item, a mundane one, and to the DM", () => {
+    const known = card({ ...rare, is_identified: true });
+    expect(known.text()).toContain("Very Rare");
+    expect(hidden(known)).toBe(false);
+    expect(card({ item_rarity: "mundane" }).text()).toContain("Mundane");
+    const dm = card(rare, { isDM: true });
+    expect(dm.text()).toContain("Very Rare");
+    expect(hidden(dm)).toBe(false);
   });
 });

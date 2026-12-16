@@ -117,17 +117,16 @@ import { postgrestMessage, useChatSendFailure } from "@/composables/campaign/cha
 import { useQueryClient } from "@tanstack/vue-query";
 import { useAddInventoryItem } from "@/composables/items/usePartyInventory";
 import { resolveItemById, useItemsByIds } from "@/composables/items/useItemsByIds";
-import { useSpeaker } from "@/composables/party/useSpeaker";
 import { useParty } from "@/composables/party/useParty";
 import { useNpcs } from "@/composables/npcs/useNpcs";
 import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { getNpcPlayerFace } from "@/lib/npcPlayerFace";
-import { useLootRollClock } from "@/composables/campaign/useLootRollClock";
+import { useLootClaims } from "@/composables/campaign/useLootClaims";
 import type { RollResult } from "@/lib/dice/dice";
 import { mightBeAnswered, type StoredMention } from "@/lib/chat/chatMentions";
 import { sendChatLine } from "./chatSend";
 import { useAiUseGate } from "@/composables/ai/useAiUseGate";
-import type { ItemDropMetadata, LootRollChoice, CurrencyDropMetadata, VendorOfferMetadata, PlayerOfferMetadata, LootChestMetadata } from "@/types/chat.types";
+import type { ItemDropMetadata, LootRollChoice, VendorOfferMetadata, PlayerOfferMetadata, LootChestMetadata } from "@/types/chat.types";
 import { canAfford, hasCoins, type Coins } from "@/lib/currency/currency";
 import { knownCoins } from "@/lib/dungeon-features/lootTableRoll";
 import { useAdjustPurse } from "@/composables/items/usePurseWrites";
@@ -226,7 +225,7 @@ const docked = computed(() => isDesktop.value && dockOpen.value);
 const auth = useAuthStore();
 const campaign = useCampaignStore();
 const { ensureAiNotice } = useAiUseGate();
-const { messages, unreadMessages, loading, loadingOlder, hasOlder, loadOlder, ensureMessage, sendMessage, askCharacterReply, sendRoll, claimItemDrop, grabItemDrop, chooseLootRoll, resolveLootRoll, claimCurrencyDrop, claimLootChestAtom, sendVendorOffer, claimVendorOffer, claimPlayerOffer, deleteMessage, deleteAllMessages, myUserId } =
+const { messages, unreadMessages, loading, loadingOlder, hasOlder, loadOlder, ensureMessage, sendMessage, askCharacterReply, sendRoll, claimItemDrop, claimLootChestAtom, sendVendorOffer, claimVendorOffer, claimPlayerOffer, deleteMessage, deleteAllMessages, myUserId } =
   useCampaignMessages();
 const toast = useToast();
 const { reportChatFailure, reportMessageFailure } = useChatSendFailure();
@@ -238,7 +237,6 @@ const { reportChatFailure, reportMessageFailure } = useChatSendFailure();
 const chatOpen = () => appUi.chatOpen;
 const { data: members } = useCampaignMembers(chatOpen);
 const { data: party }    = useParty(chatOpen);
-const { speakerName } = useSpeaker(chatOpen);
 // Both lookups below resolve an item a chat message already names, so they read exactly
 // those items by id, with no source or edition filter (#961), and only while the panel is open.
 const namedItemIds = computed(() =>
@@ -341,105 +339,32 @@ watch(() => appUi.chatFocusRequest, () => {
   if (appUi.chatFocusMessageId) void ensureMessage(appUi.chatFocusMessageId).catch(() => { /* chat keeps its current window */ });
 });
 
-function resolveClaimerName(): string {
-  if (appUi.dmTalkAsNpcName) return appUi.dmTalkAsNpcName;
-  if (auth.linkedPartyMemberId) {
-    const character = (party.value ?? []).find(p => p.id === auth.linkedPartyMemberId);
-    if (character?.name) return speakerName(character);
-  }
-  return auth.publicName ?? 'Someone';
-}
-
-async function handleClaim({ messageId, intoStash }: { messageId: string; intoStash: boolean }) {
-  const msg = messages.value.find(m => m.id === messageId);
-  if (!msg || msg.type !== 'item_drop') return;
-  const meta = msg.metadata as ItemDropMetadata;
-  if (meta.claimed_by_user_id) return;
-
-  const partyMemberId = intoStash ? null : (auth.linkedPartyMemberId ?? null);
-  const claimerName = resolveClaimerName();
-
-  // claim_item_drop now stamps the claim AND inserts the party_inventory row in
-  // one transaction (identification/container flags derived from the drop meta),
-  // so a tab close / network drop can no longer mark it claimed yet lose the item.
-  try {
-    await claimItemDrop(messageId, claimerName, partyMemberId);
-  } catch {
-    return; // already claimed by someone else or RLS denied — nothing delivered
-  }
-  void queryClient.invalidateQueries({ queryKey: ["party-inventory"] });
-  void queryClient.invalidateQueries({ queryKey: ["items"] });
-}
-
-async function handleGrab({ messageId, qty, intoStash }: { messageId: string; qty: number; intoStash: boolean }) {
-  const msg = messages.value.find(m => m.id === messageId);
-  if (!msg || msg.type !== 'item_drop') return;
-
-  const partyMemberId = intoStash ? null : (auth.linkedPartyMemberId ?? null);
-  const claimerName = resolveClaimerName();
-
-  // grab_item_drop now records the grab AND delivers the quantity — auto-stacking
-  // onto an existing carried backpack/belt row, or inserting a new one — atomically,
-  // so a tab close can't record the grab yet lose the item.
-  try {
-    await grabItemDrop(messageId, qty, claimerName, partyMemberId);
-  } catch {
-    return; // stack exhausted or RLS denied — nothing delivered
-  }
-  void queryClient.invalidateQueries({ queryKey: ["party-inventory"] });
-  void queryClient.invalidateQueries({ queryKey: ["items"] });
-}
-
+const loot = useLootClaims({ enabled: chatOpen });
+const { resolveClaimerName } = loot;
 // Every open client nudges the server at a roll's deadline; the RPC is idempotent.
-useLootRollClock(messages, async (messageId) => {
-  const meta = await resolveLootRoll(messageId);
-  refreshAfterRoll(meta);
-  return meta;
-});
+loot.watchRollClock(messages);
 
-/** A roll that settled with winners moved items into inventories. */
-function refreshAfterRoll(meta: ItemDropMetadata) {
-  if (meta.roll?.outcome !== 'won') return;
-  void queryClient.invalidateQueries({ queryKey: ["party-inventory"] });
-  void queryClient.invalidateQueries({ queryKey: ["items"] });
-}
-
-async function handleLootRollChoose({ messageId, choice }: { messageId: string; choice: LootRollChoice }) {
-  const partyMemberId = auth.linkedPartyMemberId;
-  if (!partyMemberId) return;
-  try {
-    refreshAfterRoll(await chooseLootRoll(messageId, partyMemberId, choice));
-  } catch (e) {
-    reportChatFailure(e, "enter that roll, it may have closed");
-  }
-}
-
-async function handleLootRollEnd({ messageId }: { messageId: string }) {
-  try {
-    refreshAfterRoll(await resolveLootRoll(messageId));
-  } catch (e) {
-    reportChatFailure(e, "end the roll");
-  }
-}
-
-async function handleClaimCurrency({ messageId }: { messageId: string }) {
+function handleClaim({ messageId, intoStash }: { messageId: string; intoStash: boolean }) {
   const msg = messages.value.find(m => m.id === messageId);
-  if (!msg || msg.type !== 'currency_drop') return;
-  const meta = msg.metadata as CurrencyDropMetadata;
-  if (meta.claimed_by_user_id) return;
+  if (msg) return loot.claimItem(msg, intoStash);
+}
 
-  const partyMemberId = auth.linkedPartyMemberId ?? null;
-  const claimerName = resolveClaimerName();
+function handleGrab({ messageId, qty, intoStash }: { messageId: string; qty: number; intoStash: boolean }) {
+  const msg = messages.value.find(m => m.id === messageId);
+  if (msg) return loot.grabItem(msg, qty, intoStash);
+}
 
-  // claim_currency_drop now credits the claimer's purse atomically inside the
-  // same transaction that stamps the claim (clamped to non-negative ints), so a
-  // tab close / network drop can no longer mark it claimed yet lose the coins.
-  try {
-    await claimCurrencyDrop(messageId, claimerName, partyMemberId);
-  } catch {
-    return; // lost the race (already claimed) or RLS denied — nothing credited
-  }
-  void queryClient.invalidateQueries({ queryKey: ["party"] });
+function handleLootRollChoose({ messageId, choice }: { messageId: string; choice: LootRollChoice }) {
+  return loot.chooseRoll(messageId, choice);
+}
+
+function handleLootRollEnd({ messageId }: { messageId: string }) {
+  return loot.endRoll(messageId);
+}
+
+function handleClaimCurrency({ messageId }: { messageId: string }) {
+  const msg = messages.value.find(m => m.id === messageId);
+  if (msg) return loot.claimCurrency(msg);
 }
 
 async function handleSendVendorOffer(payload: { description: string; itemName: string | null; itemId: string | null; price: Coins }) {

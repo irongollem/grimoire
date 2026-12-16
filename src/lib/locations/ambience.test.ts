@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveInheritedTheme, type AmbienceLocationLike } from "@/lib/locations/ambience";
+import { describeBlankTheme, resolveInheritedTheme, type AmbienceLocationLike } from "@/lib/locations/ambience";
 
 function place(over: Partial<AmbienceLocationLike> & { id: string }): AmbienceLocationLike {
   return { parent_id: null, audio_theme: null, name: over.id, ...over };
@@ -99,5 +99,29 @@ describe("resolveInheritedTheme", () => {
       place({ id: "b", parent_id: "a" }),
     );
     expect(resolveInheritedTheme("a", byId)).toEqual({ theme: null, from: null, kind: "none" });
+  });
+});
+
+describe("describeBlankTheme", () => {
+  it("names what the places above give, not the theme the place has now", () => {
+    // Bug: resolving from the place itself offered "Now: shrine" as what clearing its own theme would give.
+    const byId = index(
+      place({ id: "keep", name: "Blackkeep", audio_theme: "dungeon" }),
+      place({ id: "shrine", parent_id: "keep", audio_theme: "choir" }),
+    );
+    expect(describeBlankTheme("keep", byId)).toBe("Now: dungeon, from Blackkeep");
+  });
+
+  it("says an inherited silence is silence, and whose", () => {
+    // Bug: a silent ancestor resolves to a null theme, which read as "Now: null".
+    const byId = index(place({ id: "crypt", name: "Crypt", audio_theme: "Silence" }));
+    expect(describeBlankTheme("crypt", byId)).toBe("Now: silence, from Crypt");
+  });
+
+  it("says nothing plays when no place above has a theme", () => {
+    // Bug: a top-level place or a themeless chain offered an empty "Now: , from".
+    const byId = index(place({ id: "field" }));
+    expect(describeBlankTheme("field", byId)).toBe("Nothing plays here");
+    expect(describeBlankTheme(null, byId)).toBe("Nothing plays here");
   });
 });

@@ -11,7 +11,8 @@
       data-testid="roll-with-chip-button"
       @click="open = !open"
     >
-      <span class="md:hidden">Roll: {{ SHORT[nextRollMode] }}</span>
+      <!-- The phone bar also holds the page's name: the usual mode is not spelled out there. -->
+      <span class="md:hidden">{{ nextRollMode === "normal" ? "Roll" : `Roll: ${SHORT[nextRollMode]}` }}</span>
       <span class="hidden md:inline">Roll with: {{ LONG[nextRollMode] }}</span>
     </AppButton>
 
@@ -41,7 +42,7 @@ const RollWithBody = defineAsyncComponent(() => import("@/components/player/Roll
 // were two more files and about 3 kB before anyone touched the chip (#1437 perf budgets).
 const AnchoredPanel = defineAsyncComponent(() => import("@/components/common/overlays/AnchoredPanel.vue"));
 const LONG: Readonly<Record<string, string>> = { normal: "Normal", advantage: "Advantage", disadvantage: "Disadvantage" };
-const SHORT: Readonly<Record<string, string>> = { normal: "Normal", advantage: "Adv.", disadvantage: "Disadv." };
+const SHORT: Readonly<Record<string, string>> = { advantage: "Adv.", disadvantage: "Disadv." };
 
 const auth = useAuthStore();
 const { data: party } = useParty();

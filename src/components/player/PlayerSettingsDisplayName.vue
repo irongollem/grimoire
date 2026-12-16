@@ -10,7 +10,7 @@
         data-1p-ignore
         data-lpignore="true"
         tone="default"
-        size="body"
+        size="md"
         class="flex-1"
       />
       <AppButton

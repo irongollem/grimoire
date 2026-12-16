@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter } from "vue";
+import type { QuickCreateType } from "@/quickCreate/public/useQuickCreate";
 
 /**
  * The page's own create action, lent to the DM bottom bar.
@@ -20,6 +21,8 @@ import { computed, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter } 
 export interface BarCreateAction {
   label: string;
   run: () => void;
+  /** Set where the record can be jotted in the quick-create sheet: the bar opens that, and `run` is its full form. */
+  quick?: QuickCreateType;
 }
 
 interface Entry {

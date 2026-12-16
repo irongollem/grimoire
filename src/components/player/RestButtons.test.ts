@@ -61,7 +61,7 @@ beforeEach(() => { calls.updateFails = false; calls.savesFail = false; calls.aft
 
 describe("RestButtons confirming a rest", () => {
   async function shortRest(w: ReturnType<typeof mountButtons>) {
-    await w.find('button[aria-label="Rest"]').trigger("click");
+    await w.find('button[aria-label="Short rest"]').trigger("click");
     await w.find(".confirm").trigger("click");
     await new Promise((r) => setTimeout(r));
   }
@@ -97,7 +97,7 @@ describe("RestButtons confirming a rest", () => {
   it("writes the maximum the character has once Exhaustion has eased", async () => {
     calls.dialog = [{}, "full"];
     const w = mountButtons({ conditions: [{ name: "Exhaustion", level: 5 }] as never });
-    await w.find('button[aria-label="Sleep"]').trigger("click");
+    await w.find('button[aria-label="Long rest"]').trigger("click");
     await w.find(".confirm").trigger("click");
     await flushPromises();
     expect(written()).toMatchObject({ current_hp: 15, conditions: [expect.objectContaining({ level: 4 })] });
@@ -139,7 +139,7 @@ describe("RestButtons after a rest, when a custom rule calls for a save", () => 
       effects: [{ kind: "prompt_save", trigger: "long_rest", ability: "con", on_fail: [{ kind: "note", text: "Gain a level of Exhaustion" }], dc: [{ kind: "flat", value: 10 }, { kind: "tracker" }] }],
     }],
   };
-  async function rest(w: ReturnType<typeof mountButtons>, label: "Rest" | "Sleep") {
+  async function rest(w: ReturnType<typeof mountButtons>, label: "Short rest" | "Long rest") {
     await w.find(`button[aria-label="${label}"]`).trigger("click");
     await w.find(".confirm").trigger("click");
     await new Promise((r) => setTimeout(r));
@@ -149,7 +149,7 @@ describe("RestButtons after a rest, when a custom rule calls for a save", () => 
   // Bug caught: a rule's rest save defined and never asked, so the DC and the roll button never reached the player.
   it("lists the save with its DC and source, and what a failure does, after a long rest", async () => {
     const w = mountButtons(frozen);
-    await rest(w, "Sleep");
+    await rest(w, "Long rest");
     expect(dialogText()).toContain("This rest calls for a save");
     expect(dialogText()).toContain("Constitution save, DC 13, from Cold: Frozen");
     expect(dialogText()).toContain("On a failure: ");
@@ -160,7 +160,7 @@ describe("RestButtons after a rest, when a custom rule calls for a save", () => 
   it("asks nothing after a rest the rule does not name", async () => {
     document.body.innerHTML = "";
     const w = mountButtons(frozen);
-    await rest(w, "Rest");
+    await rest(w, "Short rest");
     expect(dialogText()).not.toContain("This rest calls for a save");
     w.unmount();
   });
@@ -168,7 +168,7 @@ describe("RestButtons after a rest, when a custom rule calls for a save", () => 
   // Bug caught: the roll skipped the character's own save roll (its modifiers, modes), or never said whether it passed.
   it("rolls the save through the character's own roll and says whether it passed", async () => {
     const w = mountButtons(frozen);
-    await rest(w, "Sleep");
+    await rest(w, "Long rest");
     const roll = Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Roll");
     roll?.click();
     await new Promise((r) => setTimeout(r));
@@ -214,7 +214,7 @@ describe("RestButtons handing on what the rest recharged", () => {
   it("passes the items the rest recharged to the dialog, and clears them when read", async () => {
     calls.restResult = { items_recharged: [{ id: "i1", name: "Wand", regained: 4, left: 6, max: 7 }, { id: 5 }] };
     const w = mountButtons();
-    await w.find('button[aria-label="Rest"]').trigger("click");
+    await w.find('button[aria-label="Short rest"]').trigger("click");
     await w.find(".confirm").trigger("click");
     await flushPromises();
     const dialog = w.findComponent(Dialog);

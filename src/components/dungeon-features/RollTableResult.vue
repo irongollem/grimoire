@@ -39,7 +39,10 @@
  * owns its trigger; this owns the answer.
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
-import type { RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import type { RollableEntry, RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
 
-defineProps<{ result: RollTableRollResult }>();
+defineProps<{
+  /** A library entry has no `encounter_id`, so the jump is optional. */
+  result: RollTableRollResult<RollableEntry & { label: string; notes?: string | null; encounter_id?: string | null }>;
+}>();
 </script>

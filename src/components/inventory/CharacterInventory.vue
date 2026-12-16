@@ -167,6 +167,7 @@
       @unequip="unequipOpenItem"
       @equip="equipSelected"
       @drop-to-chat="dropSelectedToChat"
+      @given="selectedInv = null"
       @sell="handleSell"
       @consume="handleConsume"
     >
@@ -233,6 +234,7 @@ import type { InventorySlot, PartyInventoryItem } from "@/types/inventory.types"
 import type { Item } from "@/types/item.types";
 import type { PartyMember } from "@/types/party.types";
 import ItemDetailPanel from "@/components/inventory/ItemDetailPanel.vue";
+import { provideRowLoot } from "@/components/inventory/rowLoot";
 import InventoryCatalogueActions from "@/components/inventory/InventoryCatalogueActions.vue";
 import PlayerPaperDoll from "@/components/player/PlayerPaperDoll.vue";
 import PlayerCoinPurse from "@/components/player/PlayerCoinPurse.vue";
@@ -272,6 +274,10 @@ const { data: projection } = usePlayerItemProjection(() => ({ enabled: !auth.isD
 const { items: playerItems } = useStoredItemRefs(() => (auth.isDM ? [] : inventoryRefs.value), projection);
 const allItems = computed(() => (auth.isDM ? dmItems.value : playerItems.value));
 const toast = useToast();
+
+// The DM hands a row out with "Give to…" (#1437 t7).
+const itemsByRef = computed(() => new Map(allItems.value.map((it) => [it.id, it] as const)));
+provideRowLoot((row) => itemsByRef.value.get(inventoryItemRef(row) ?? ""));
 
 const resolvedMemberId = computed(() => memberId);
 const member = computed<PartyMember | null>(

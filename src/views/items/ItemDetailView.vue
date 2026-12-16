@@ -7,7 +7,7 @@
       <!-- SRD/shared items are strictly read-only in the vault; cloning mints
            an owned, editable copy that shadows the shared row afterwards.
            Read-only is about editing, not handing out: every action in the
-           Hand out menu takes a library id (`itemRefColumns`, the drop's
+           "Give to…" menu takes a library id (`itemRefColumns`, the drop's
            `library_item_id`, the base picker of #1359), so a DM hands out an
            iron ingot without cloning it first. -->
       <template v-if="!isNewItem && isShared">

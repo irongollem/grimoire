@@ -3,6 +3,14 @@
     <div v-if="isPending" class="flex justify-center py-2">
       <BannerLoader class="h-5" />
     </div>
+    <!-- Unidentified: what a pack shows of it, through the pack's own pieces (ItemDetailPanel). -->
+    <div v-else-if="item && unidentified" class="flex flex-col gap-2 mb-2">
+      <p class="text-caption font-semibold text-foreground">{{ itemSummaryLine(item, false) }}</p>
+      <ItemStatBlock :item="item" :is-identified="false" omit-summary-rows />
+      <div v-if="item.mundane_description" class="text-xs leading-snug">
+        <RichTextViewer :content="item.mundane_description" />
+      </div>
+    </div>
     <template v-else-if="item">
       <!-- Stat block -->
       <div
@@ -86,6 +94,8 @@
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import { computed } from "vue";
 import { armorText } from "@/lib/items/armorText";
+import ItemStatBlock from "@/components/inventory/ItemStatBlock.vue";
+import { itemSummaryLine } from "@/components/inventory/itemDetailSummary";
 import { useItem, useResolvedItem, usePlayerItemProjection } from "@/composables/items/useItems";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { entryIdOf, splitItemRef } from "@/lib/itemRef";
@@ -99,7 +109,11 @@ import {
   RARITY_VAR,
 } from "@/types/item.types";
 
-const props = defineProps<{ itemId: string }>();
+const props = defineProps<{
+  itemId: string;
+  /** The drop will arrive unidentified: say only what the reader would see of it in their own pack. */
+  unidentified?: boolean;
+}>();
 
 // Base-table lookup (owner RLS — resolves for the DM, always null for a
 // player) combined with the player-visible projection (resolves once the

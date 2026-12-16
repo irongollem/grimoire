@@ -20,7 +20,10 @@
         <AppButton variant="chip" size="xs" label="Cursed" :active="ui.packsCursed" :aria-pressed="ui.packsCursed" @click="ui.packsCursed = !ui.packsCursed" />
         <AppButton v-if="ui.packsHasActiveFilters" variant="link" size="inline-xs" label="Clear" @click="ui.resetPacksFilters()" />
       </div>
-      <AppButton class="ml-auto" variant="primary" size="sm" :icon="IconAdd" label="Add item" :disabled="adding" @click="adding = true" />
+      <div class="ml-auto flex items-center gap-1.5">
+        <AppButton v-if="isRealDm" variant="subtle" size="sm" class="pointer-coarse:min-h-11" :icon="IconCoins" label="Give coins…" @click="givingCoins = true" />
+        <AppButton variant="primary" size="sm" :icon="IconAdd" label="Add item" :disabled="adding" @click="adding = true" />
+      </div>
     </header>
 
     <PacksAddItem v-if="adding" :members="party" @close="adding = false" />
@@ -58,6 +61,7 @@
         </div>
       </template>
     </AppModal>
+    <GiveCoinsDialog v-if="isRealDm" :open="givingCoins" @close="givingCoins = false" />
   </section>
 </template>
 
@@ -77,11 +81,11 @@ import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
-import { IconAdd, IconInventory } from "@/lib/icons";
+import { IconAdd, IconCoins, IconInventory } from "@/lib/icons";
 import { useBelow } from "@/composables/useBreakpoint";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
+import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePartyInventory, useRemoveInventoryItem, useUpdateInventoryItem } from "@/composables/items/usePartyInventory";
 import { useGiveInventoryItem } from "@/composables/items/useGiveInventory";
@@ -104,6 +108,8 @@ import PackColumn, { type PackColumnData } from "./PackColumn.vue";
 import type { PackGiveTarget } from "./PackRowMenu.vue";
 import PacksAddItem from "./PacksAddItem.vue";
 import PacksAnswer from "./PacksAnswer.vue";
+import GiveCoinsDialog from "./GiveCoinsDialog.vue";
+import { rowGiveDescriptor } from "@/components/inventory/rowLoot";
 import { useMemberScores } from "@/composables/party/useMemberScores";
 
 /** Packs that share the width; more than this scroll sideways inside the section. */
@@ -118,13 +124,15 @@ const InventoryCatalogueActions = defineAsyncComponent(() => import("@/component
 const auth = useAuthStore();
 const campaign = useCampaignStore();
 const tableUi = useTableUiStore();
-const canConvert = computed(() => auth.isDM && !tableUi.playingAs);
+/** The DM at their own table, not playing a character. */
+const isRealDm = computed(() => auth.isDM && !tableUi.playingAs);
+const givingCoins = ref(false);
 const conversionRow = ref<PartyInventoryItem | null>(null);
 const conversionBusy = ref(false);
 const { data: catalogue } = useItemIndex(() => ({ enabled: conversionRow.value !== null }));
 
 function openConversion(row: PartyInventoryItem) {
-  if (!canConvert.value || row.campaign_id !== campaign.activeCampaignId || inventoryItemRef(row)) return;
+  if (!isRealDm.value || row.campaign_id !== campaign.activeCampaignId || inventoryItemRef(row)) return;
   conversionRow.value = row;
 }
 
@@ -132,15 +140,16 @@ function closeConversion() {
   if (!conversionBusy.value) conversionRow.value = null;
 }
 
-watch([() => campaign.activeCampaignId, canConvert], () => {
+watch([() => campaign.activeCampaignId, isRealDm], () => {
   conversionRow.value = null;
   conversionBusy.value = false;
+  givingCoins.value = false;
 });
 
 const ui = usePartyUiStore();
 const { confirm } = useConfirm();
 const toast = useToast();
-const { dropItem } = useDropItem();
+const { sendItemDrop } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { data: inventory, isLoading, isError } = usePartyInventory();
 const { mutate: giveItem } = useGiveInventoryItem();
@@ -257,9 +266,10 @@ function columnProps(column: PackColumnData) {
     faded: search.value.active && !matches,
     startOpen: search.value.active ? matches : column.memberId === null,
     rarityOf,
-    canConvert: canConvert.value,
+    canConvert: isRealDm.value,
     isDmOnly,
     giveTargetsFor,
+    lootFor: isRealDm.value ? lootFor : undefined,
   };
 }
 
@@ -267,6 +277,10 @@ function giveTargetsFor(row: PartyInventoryItem): PackGiveTarget[] {
   return [{ id: null, name: "Party stash" }, ...party.map((m) => ({ id: m.id, name: m.name }))].filter(
     (t) => t.id !== row.carried_by,
   );
+}
+
+function lootFor(row: PartyInventoryItem) {
+  return rowGiveDescriptor(row, itemOf(row));
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────────
@@ -305,11 +319,11 @@ function attune(row: PartyInventoryItem) {
   updateItem({ id: row.id, update: { is_attuned: !row.is_attuned } }, onUpdateError);
 }
 
+/** A player's "Drop in chat"; the DM gives with "Give to…" instead. */
 async function dropToChat(row: PartyInventoryItem) {
   // Post first, remove after: a failed post must not cost the party the item.
   try {
-    // False: the DM cancelled the Need or Greed prompt; nothing was posted, so the row stays.
-    if (!(await dropItem(row.name, inventoryItemRef(row), row.quantity, rarityOf(row), { quality: row.quality }))) return;
+    await sendItemDrop(row.name, inventoryItemRef(row), row.quantity, rarityOf(row), { quality: row.quality });
   } catch (e) {
     reportChatFailure(e, "drop the item to the chat");
     return;

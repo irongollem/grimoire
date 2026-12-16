@@ -7,7 +7,7 @@ summary: Create mechanical and magical traps with damage, saves, DCs, CR balanci
 keywords: trap, traps, traproom, hazard, dc, damage, save, cr, cr advisor, mechanical, magical, trigger, detect, disarm, generate, ai, glyph, placed in, library, customize, sources, copy
 ---
 
-Use traps to prepare hazards once and reuse them. A trap is a fully defined mechanical entry that can be linked to encounters, dropped into rooms on your Atlas sites, and shown in the runner during combat. Find them under **Compendium → Dungeon Craft**, the **Traproom** tab.
+Use traps to prepare hazards once and reuse them. A trap is a fully defined mechanical entry that can be linked to encounters, dropped into rooms on your Atlas sites, and shown in the runner during combat. Find them under **Library → Dungeon Craft**, the **Traproom** tab.
 
 ## Key ideas
 

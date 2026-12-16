@@ -20,6 +20,32 @@ async function fetchLibraryRules(ruleset: RulesetKey): Promise<LibraryRule[]> {
   return data as LibraryRule[];
 }
 
+const COMPENDIUM_LIMIT = 5;
+
+/** The Compendium's rules of one edition whose name holds what was typed, taken literally (`%` and `_` are not wildcards). */
+export async function searchLibraryRules(ruleset: RulesetKey, q: string): Promise<LibraryRule[]> {
+  const literal = q.replace(/[\\%_]/g, "\\$&");
+  const { data, error } = await supabase
+    .from("library_rules")
+    .select("*")
+    .eq("ruleset", ruleset)
+    .ilike("name", `%${literal}%`)
+    .order("name", { ascending: true })
+    .limit(COMPENDIUM_LIMIT);
+  if (error) throw error;
+  return data as LibraryRule[];
+}
+
+export function useLibraryRuleSearch(term: MaybeRefOrGetter<string>) {
+  const { ruleset } = useTableRuleset();
+  return useQuery({
+    queryKey: computed(() => [LIBRARY_KEY, "search", ruleset.value, toValue(term)] as const),
+    queryFn: ({ queryKey: [, , rs, q] }) => searchLibraryRules(rs, q),
+    enabled: () => toValue(term).length >= 2,
+    staleTime: Infinity,
+  });
+}
+
 export function useLibraryRules() {
   const { ruleset } = useTableRuleset();
   return useQuery({

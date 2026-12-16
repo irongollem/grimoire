@@ -176,7 +176,7 @@ export function useAllSpecies() {
     queryFn: ({ queryKey: [, rs] }) => fetchAllSpecies(rs),
     staleTime: Infinity,
   });
-  const { slugs: enabledSlugs, isLoading: sourcesLoading } = useLibrarySourceSlugs();
+  const { slugs: enabledSlugs, isLoading: sourcesLoading, isError: sourcesFailed } = useLibrarySourceSlugs();
 
   const libraryQuery = useQuery({
     queryKey: computed(() => [LIBRARY_QUERY_KEY, enabledSlugs.value, ruleset.value] as const),
@@ -196,7 +196,9 @@ export function useAllSpecies() {
     () => customQuery.isLoading.value || sourcesLoading.value || libraryQuery.isLoading.value,
   );
 
-  return { data, isLoading };
+  const isError = computed(() => customQuery.isError.value || sourcesFailed.value || libraryQuery.isError.value);
+
+  return { data, isLoading, isError };
 }
 
 /** {@link useAllSpecies} narrowed to what the active campaign permits: the DM's

@@ -12,188 +12,176 @@
         : 'bottom-[var(--bar-nav-height,calc(4.5rem+env(safe-area-inset-bottom)))] border-t')"
     :style="open ? { height: shown === 'full' ? '100dvh' : '70dvh' } : undefined"
   >
-    <!-- Nothing built yet. -->
-    <RouterLink
-      v-if="empty"
-      to="/soundboard"
-      class="flex h-11 items-center justify-center gap-2 text-label font-semibold text-muted-foreground"
+    <!-- The grabber: tap to open, drag to resize. -->
+    <button
+      type="button"
+      class="flex w-full shrink-0 touch-none items-center justify-center gap-2 text-label font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      :class="folded ? 'h-7' : 'h-8'"
+      :aria-label="open ? 'Deck size: drag to resize' : `Open the deck${playing > 0 ? `, ${playing} playing` : ''}`"
+      data-testid="deck-grabber"
+      @pointerdown="onGrabStart"
+      @pointerup="onGrabEnd"
+      @pointercancel="grabY = null"
     >
-      <IconMusic class="h-3.5 w-3.5" aria-hidden="true" />
-      Build your deck
-    </RouterLink>
+      <span class="h-1 w-9 rounded-full bg-border" aria-hidden="true" />
+      <span v-if="shown === 'tucked'">{{ playing > 0 ? `${playing} playing` : "Deck" }}</span>
+    </button>
 
-    <template v-else>
-      <!-- The grabber: tap to open, drag to resize. -->
-      <button
-        type="button"
-        class="flex w-full shrink-0 touch-none items-center justify-center gap-2 text-label font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        :class="folded ? 'h-7' : 'h-8'"
-        :aria-label="open ? 'Deck size: drag to resize' : `Open the deck${playing > 0 ? `, ${playing} playing` : ''}`"
-        data-testid="deck-grabber"
-        @pointerdown="onGrabStart"
-        @pointerup="onGrabEnd"
-        @pointercancel="grabY = null"
-      >
-        <span class="h-1 w-9 rounded-full bg-border" aria-hidden="true" />
-        <span v-if="shown === 'tucked'">{{ playing > 0 ? `${playing} playing` : "Deck" }}</span>
-      </button>
+    <!-- Folded: four pads and Hush, only while there is a reason to have them to hand. -->
+    <div v-if="shown === 'row'" class="flex items-stretch gap-2 px-3 pb-2">
+      <DeckGrid
+        class="min-w-0 flex-1"
+        headers="hidden"
+        :lanes="snapshot.lanes"
+        :cells="snapshot.cells"
+        :rows="1"
+        :lane-start="0"
+        :lane-count="4"
+        size="sm"
+        :tool="snapshot.tool"
+        :editing="false"
+        :hold-to-edit="false"
+        @press="(p) => deck.dispatch({ type: 'press', ...p })"
+        @release="(p) => deck.dispatch({ type: 'release', ...p })"
+        @keep="(p) => deck.dispatch({ type: 'keep', ...p })"
+        @pad-volume="(p) => deck.dispatch({ type: 'padVolume', ...p })"
+      />
+      <AppButton
+        variant="outline"
+        size="sm"
+        class="min-h-11 shrink-0 self-stretch"
+        :active="snapshot.hush"
+        :icon="IconHush"
+        label="Hush"
+        tooltip="Everything drops to a murmur while you talk"
+        :aria-pressed="snapshot.hush"
+        @pointerdown="hushGesture.begin()"
+        @pointerup="hushGesture.end()"
+        @pointercancel="hushGesture.end()"
+        @pointerleave="hushGesture.end()"
+        @contextmenu.prevent
+        @click="hushGesture.onClick($event)"
+      />
+    </div>
 
-      <!-- Folded: four pads and Hush, only while there is a reason to have them to hand. -->
-      <div v-if="shown === 'row'" class="flex items-stretch gap-2 px-3 pb-2">
-        <DeckGrid
-          class="min-w-0 flex-1"
-          headers="hidden"
-          :lanes="snapshot.lanes"
-          :cells="snapshot.cells"
-          :rows="1"
-          :lane-start="0"
-          :lane-count="4"
-          size="sm"
-          :tool="snapshot.tool"
-          :editing="false"
-          :hold-to-edit="false"
-          @press="(p) => deck.dispatch({ type: 'press', ...p })"
-          @release="(p) => deck.dispatch({ type: 'release', ...p })"
-          @keep="(p) => deck.dispatch({ type: 'keep', ...p })"
-          @pad-volume="(p) => deck.dispatch({ type: 'padVolume', ...p })"
-        />
+    <!-- Open: the whole deck, four lanes at a time. -->
+    <template v-else-if="open">
+      <div class="flex shrink-0 items-center gap-1 px-3 pb-1">
+        <div class="flex min-w-0 flex-1 gap-1 overflow-x-auto" role="tablist" aria-label="Pages">
+          <AppButton
+            v-for="(page, index) in snapshot.pages"
+            :key="page.id"
+            variant="ghost"
+            size="sm"
+            role="tab"
+            class="min-h-11 shrink-0"
+            :active="index === snapshot.pageIndex"
+            :aria-selected="index === snapshot.pageIndex"
+            :label="page.name"
+            @click="deck.dispatch({ type: 'page', index })"
+          />
+        </div>
+        <DeckSettingsPopover />
         <AppButton
-          variant="outline"
-          size="sm"
-          class="min-h-11 shrink-0 self-stretch"
-          :active="snapshot.hush"
-          :icon="IconHush"
-          label="Hush"
-          tooltip="Everything drops to a murmur while you talk"
-          :aria-pressed="snapshot.hush"
-          @pointerdown="hushGesture.begin()"
-          @pointerup="hushGesture.end()"
-          @pointercancel="hushGesture.end()"
-          @pointerleave="hushGesture.end()"
-          @contextmenu.prevent
-          @click="hushGesture.onClick($event)"
+          variant="ghost"
+          size="icon-sm"
+          class="size-11"
+          :icon="IconChevronDown"
+          aria-label="Fold the deck"
+          tooltip="Fold the deck"
+          @click="fold"
         />
       </div>
 
-      <!-- Open: the whole deck, four lanes at a time. -->
-      <template v-else-if="open">
-        <div class="flex shrink-0 items-center gap-1 px-3 pb-1">
-          <div class="flex min-w-0 flex-1 gap-1 overflow-x-auto" role="tablist" aria-label="Pages">
-            <AppButton
-              v-for="(page, index) in snapshot.pages"
-              :key="page.id"
-              variant="ghost"
-              size="sm"
-              role="tab"
-              class="min-h-11 shrink-0"
-              :active="index === snapshot.pageIndex"
-              :aria-selected="index === snapshot.pageIndex"
-              :label="page.name"
-              @click="deck.dispatch({ type: 'page', index })"
-            />
-          </div>
-          <DeckSettingsPopover />
-          <AppButton
-            variant="ghost"
-            size="icon-sm"
-            class="size-11"
-            :icon="IconChevronDown"
-            aria-label="Fold the deck"
-            tooltip="Fold the deck"
-            @click="fold"
-          />
-        </div>
+      <div class="shrink-0 overflow-x-auto px-3 pb-2"><DeckNowChips /></div>
 
-        <div class="shrink-0 overflow-x-auto px-3 pb-2"><DeckNowChips /></div>
+      <div
+        v-if="snapshot.lockedTool !== 'play'"
+        class="mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-md border border-primary/60 bg-primary/10 py-1 ps-3 pe-1 text-label font-semibold"
+        role="status"
+        data-testid="deck-lock-banner"
+      >
+        <span class="min-w-0 flex-1 truncate">{{ lockText }}</span>
+        <AppButton
+          variant="outline"
+          size="sm"
+          class="min-h-11"
+          label="Done"
+          @click="deck.dispatch({ type: 'tool', tool: snapshot.lockedTool, phase: 'toggle' })"
+        />
+      </div>
 
+      <!-- Two windows of four lanes; the browser does the swiping, so a drag never fires a pad twice. -->
+      <div
+        ref="pager"
+        class="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+        data-testid="deck-pager"
+        @scroll.passive="onPagerScroll"
+      >
         <div
-          v-if="snapshot.lockedTool !== 'play'"
-          class="mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-md border border-primary/60 bg-primary/10 py-1 ps-3 pe-1 text-label font-semibold"
-          role="status"
-          data-testid="deck-lock-banner"
+          v-for="start in WINDOWS"
+          :key="start"
+          class="min-h-0 w-full shrink-0 snap-start overflow-y-auto overscroll-contain px-3"
+          :data-lane-start="start"
         >
-          <span class="min-w-0 flex-1 truncate">{{ lockText }}</span>
-          <AppButton
-            variant="outline"
+          <DeckGrid
+            headers="sticky"
+            :lanes="snapshot.lanes"
+            :cells="snapshot.cells"
+            :rows="snapshot.rows"
+            :lane-start="start"
+            :lane-count="LANES_PER_WINDOW"
             size="sm"
-            class="min-h-11"
-            label="Done"
-            @click="deck.dispatch({ type: 'tool', tool: snapshot.lockedTool, phase: 'toggle' })"
-          />
-        </div>
-
-        <!-- Two windows of four lanes; the browser does the swiping, so a drag never fires a pad twice. -->
-        <div
-          ref="pager"
-          class="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
-          data-testid="deck-pager"
-          @scroll.passive="onPagerScroll"
-        >
-          <div
-            v-for="start in WINDOWS"
-            :key="start"
-            class="min-h-0 w-full shrink-0 snap-start overflow-y-auto overscroll-contain px-3"
-            :data-lane-start="start"
-          >
-            <DeckGrid
-              headers="sticky"
-              :lanes="snapshot.lanes"
-              :cells="snapshot.cells"
-              :rows="snapshot.rows"
-              :lane-start="start"
-              :lane-count="LANES_PER_WINDOW"
-              size="sm"
-              :tool="snapshot.tool"
-              :editing="false"
-              :hold-to-edit="false"
-              @press="(p) => deck.dispatch({ type: 'press', ...p })"
-              @release="(p) => deck.dispatch({ type: 'release', ...p })"
-              @keep="(p) => deck.dispatch({ type: 'keep', ...p })"
-              @pad-volume="(p) => deck.dispatch({ type: 'padVolume', ...p })"
-            />
-          </div>
-        </div>
-
-        <div class="flex shrink-0 items-center justify-between gap-2 px-3 text-caption text-muted-foreground">
-          <span>{{ pagerText }}</span>
-          <div class="flex items-center">
-          <button
-            v-for="start in WINDOWS"
-            :key="start"
-            type="button"
-            class="size-11 grid place-items-center focus-visible:outline-2 focus-visible:outline-ring"
-            :aria-label="`Lanes ${start + 1} to ${start + LANES_PER_WINDOW}`"
-            :aria-current="windowStart === start"
-            @click="goToWindow(start)"
-          >
-            <span class="h-1.5 rounded-full transition-all" :class="windowStart === start ? 'w-5 bg-primary' : 'w-1.5 bg-border'" />
-          </button>
-          </div>
-        </div>
-
-        <div class="shrink-0 px-3 pb-2">
-          <DeckToolStrip
             :tool="snapshot.tool"
-            :locked-tool="snapshot.lockedTool"
-            :controls="ui.deckControls"
-            layout="row"
-            :show-keys="false"
-            @tool="(p) => deck.dispatch({ type: 'tool', ...p })"
+            :editing="false"
+            :hold-to-edit="false"
+            @press="(p) => deck.dispatch({ type: 'press', ...p })"
+            @release="(p) => deck.dispatch({ type: 'release', ...p })"
+            @keep="(p) => deck.dispatch({ type: 'keep', ...p })"
+            @pad-volume="(p) => deck.dispatch({ type: 'padVolume', ...p })"
           />
         </div>
+      </div>
 
-        <div class="shrink-0 px-3 pb-3">
-          <DeckTransport
-            :paused="snapshot.paused"
-            :hush="snapshot.hush"
-            :master-volume="snapshot.masterVolume"
-            @pause-all="deck.dispatch({ type: 'pauseAll' })"
-            @fade-all="deck.dispatch({ type: 'fadeAll' })"
-            @hush="({ phase }) => deck.dispatch({ type: 'hush', phase })"
-            @master="(value) => deck.dispatch({ type: 'master', value })"
-          />
+      <div class="flex shrink-0 items-center justify-between gap-2 px-3 text-caption text-muted-foreground">
+        <span>{{ pagerText }}</span>
+        <div class="flex items-center">
+        <button
+          v-for="start in WINDOWS"
+          :key="start"
+          type="button"
+          class="size-11 grid place-items-center focus-visible:outline-2 focus-visible:outline-ring"
+          :aria-label="`Lanes ${start + 1} to ${start + LANES_PER_WINDOW}`"
+          :aria-current="windowStart === start"
+          @click="goToWindow(start)"
+        >
+          <span class="h-1.5 rounded-full transition-all" :class="windowStart === start ? 'w-5 bg-primary' : 'w-1.5 bg-border'" />
+        </button>
         </div>
-      </template>
+      </div>
+
+      <div class="shrink-0 px-3 pb-2">
+        <DeckToolStrip
+          :tool="snapshot.tool"
+          :locked-tool="snapshot.lockedTool"
+          :controls="ui.deckControls"
+          layout="row"
+          :show-keys="false"
+          @tool="(p) => deck.dispatch({ type: 'tool', ...p })"
+        />
+      </div>
+
+      <div class="shrink-0 px-3 pb-3">
+        <DeckTransport
+          :paused="snapshot.paused"
+          :hush="snapshot.hush"
+          :master-volume="snapshot.masterVolume"
+          @pause-all="deck.dispatch({ type: 'pauseAll' })"
+          @fade-all="deck.dispatch({ type: 'fadeAll' })"
+          @hush="({ phase }) => deck.dispatch({ type: 'hush', phase })"
+          @master="(value) => deck.dispatch({ type: 'master', value })"
+        />
+      </div>
     </template>
   </section>
 </template>
@@ -206,7 +194,7 @@ import { useDeck } from "@/composables/soundboard/useDeck";
 import { useDeckPeek } from "@/composables/soundboard/useDeckPeek";
 import { useDockBottom } from "@/composables/soundboard/useDockBottom";
 import { useHotkeys } from "@/composables/useHotkeys";
-import { IconChevronDown, IconHush, IconMusic } from "@/lib/icons";
+import { IconChevronDown, IconHush } from "@/lib/icons";
 import { prefersReducedMotion } from "@/lib/motion";
 import { DECK_SIZES, type DeckSize, type DeckTool } from "@/lib/audio/deck/deckSurface";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -227,8 +215,6 @@ import { createTapOrHold } from "./tapOrHold";
  * z-45: above the bar (z-40), below sheets, modals and toasts (z-50), so the
  * More sheet covers it rather than the other way round.
  */
-
-const { empty = false } = defineProps<{ empty?: boolean }>();
 
 const deck = useDeck();
 const snapshot = deck.snapshot;
@@ -258,7 +244,7 @@ const shown = computed<DeckSize>(() => {
   if (wanted !== "row") return wanted;
   return app.dmMode === "play" || playing.value > 0 ? "row" : "tucked";
 });
-const open = computed(() => !empty && (shown.value === "deck" || shown.value === "full"));
+const open = computed(() => shown.value === "deck" || shown.value === "full");
 const folded = computed(() => !open.value);
 
 const root = useTemplateRef<HTMLElement>("root");

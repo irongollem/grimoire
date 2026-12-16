@@ -1,6 +1,9 @@
 <template>
   <Teleport to="body">
-    <div class="fixed inset-x-0 bottom-0 z-300 flex flex-col items-center gap-2 p-4 pointer-events-none sm:items-end">
+    <!-- Above the DM bottom bar and the sound deck, so a toast never covers the "+" or a pad. -->
+    <div
+      class="fixed inset-x-0 bottom-[calc(var(--bar-nav-height,0px)+var(--dock-bottom,0px))] z-300 flex flex-col items-center gap-2 p-4 pointer-events-none sm:items-end"
+    >
       <TransitionGroup name="toast">
         <div
           v-for="t in toasts"

@@ -138,12 +138,8 @@
           </div>
         </div>
 
-        <!-- Ambient theme — asks the soundboard for an ambient playlist tagged
-             with this label when the location is opened. ThemeInput, not
-             EntityCombobox: EntityCombobox can only commit one of its given
-             `options` (typing a value with no match is discarded on blur),
-             which rules out "type a new label" — the exact case this field
-             exists for, since a DM may tag a playlist for it afterwards. -->
+        <!-- Ambient theme: the label the soundboard answers with an ambient
+             scene. Plays by hand or with the party, never on opening the place. -->
         <div class="flex items-start gap-2">
           <span
             class="text-label-lg font-semibold text-muted-foreground shrink-0 w-16 flex items-center gap-1 pt-1.5"
@@ -151,13 +147,15 @@
             <IconWind class="h-3.5 w-3.5" />Ambient
           </span>
           <div class="flex-1 flex flex-col gap-1">
-            <ThemeInput
+            <ThemeField
               v-model="audioTheme"
-              :suggestions="themeOptions"
-              placeholder="dungeon, tavern, storm…"
+              slot="ambient"
+              title="Ambient"
+              blank-title="Use the place above"
+              :blank-detail="blankThemeDetail"
             />
             <p class="text-caption text-muted-foreground">
-              The ambient scene tagged with this theme plays when you press Play ambience on this place, and on its own while the party is here during a session. If no scene has the tag, nothing plays. Leave it blank to use the nearest themed parent's, or pick "silence" to keep this place quiet.
+              The ambient scene or sound with this label plays when you press Play ambience on this place, and on its own while the party is here during a session.
             </p>
           </div>
         </div>
@@ -295,7 +293,7 @@ import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
-import ThemeInput from "@/components/common/controls/ThemeInput.vue";
+import ThemeField from "@/components/soundboard/picker/ThemeField.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import LocationHierarchyPanel from "@/components/locations/atlas/LocationHierarchyPanel.vue";
 import SiteLevelAssignment from "@/components/locations/site/SiteLevelAssignment.vue";
@@ -309,9 +307,7 @@ import { useAutosave } from "@/composables/useAutosave";
 import { draftValueEqual, useRecordDraft } from "@/composables/useRecordDraft";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
 import { useNpcs } from "@/composables/npcs/useNpcs";
-import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
-import { useSounds } from "@/composables/soundboard/useSounds";
-import { collectThemes } from "@/lib/audio/audioThemes";
+import { describeBlankTheme } from "@/lib/locations/ambience";
 import EntityCalendarSection from "@/components/calendar/EntityCalendarSection.vue";
 import {
   useAllLocations,
@@ -563,17 +559,11 @@ const npcLocationIds = computed(() => {
   return collectDescendantIds(props.location.id, allLocations.value);
 });
 
-// ── Ambient theme suggestions — every label already in use, so a DM re-uses
-// existing playlist tags instead of guessing at spelling. ──────────────────
-const { data: playlists } = usePlaylists();
-const { data: sounds } = useSounds();
-// `undefined` here is "still loading", which is a real state rather than a null
-// to be papered over — an empty suggestion list is the correct thing to show
-// until the queries land.
-const themeOptions = computed(() =>
-  collectThemes(
-    playlists.value === undefined ? [] : playlists.value,
-    sounds.value === undefined ? [] : sounds.value,
+// What a blank ambient theme gives this place, under the parent picked in the form.
+const blankThemeDetail = computed(() =>
+  describeBlankTheme(
+    selectedParentId.value,
+    new Map((allLocations.value ?? []).map((l) => [l.id, l])),
   ),
 );
 const saving = ref(false);

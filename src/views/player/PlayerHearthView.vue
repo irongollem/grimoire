@@ -1,9 +1,21 @@
 <template>
-  <div class="mx-auto w-full max-w-xl pb-8 lg:max-w-6xl">
+  <!-- The columns follow the room the page has, not the window: an open fight panel takes a third of a tablet. -->
+  <div class="hearth-page mx-auto w-full max-w-xl pb-8 lg:max-w-6xl">
     <header class="mb-4 px-1">
       <!-- The phone header already names the page; wider screens have no such title. -->
       <p class="hidden text-eyebrow text-muted-foreground md:block">Hearth</p>
-      <h1 class="hearth-title text-heading-lg leading-tight md:text-display">{{ campaignName }}</h1>
+      <h1 class="hearth-title text-heading-lg leading-tight md:text-display">
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 text-left pointer-coarse:min-h-11"
+          aria-haspopup="dialog"
+          @click="appUi.playerCampaignsOpen = true"
+        >
+          <span>{{ campaignName }}</span>
+          <IconChevronDown class="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      </h1>
+      <p v-if="member" class="text-caption text-muted-foreground">{{ identity }}</p>
     </header>
 
     <!-- Not settled yet: a returning player must not see the welcome page flash
@@ -20,33 +32,15 @@
 
     <HearthFirstVisit v-else-if="!member" class="hearth-board" />
 
-    <!-- At the table. DOM order is the phone's reading order; from lg the
-         three wrappers are columns: [vitals, spellcasting] [checks]
-         [waiting, right now, session note]. -->
-    <div v-else-if="isRunning" class="hearth-board hearth-stack hearth-live">
-      <HearthLiveBanner :started-at="startedAt" :member-id="member.id" :number="session?.number ?? null" :title="session?.title ?? null" />
-      <!-- A character handed over (#1059): what the sheet says, with its button. -->
-      <CharacterCaretakingNotice :member="member" class="hearth-wide torn hearth-paper" />
-      <HearthTableQuestions :member="member" class="hearth-wide" />
-      <HearthLevelToSpend class="hearth-wide" />
-      <div class="hearth-col">
-        <HearthWhileAway :member="member" active-only />
-        <HearthVitals :member="member" />
-        <HearthSpellcasting :member="member" />
-      </div>
-      <div class="hearth-col">
-        <HearthChecks :member="member" />
-      </div>
-      <div class="hearth-col">
-        <HearthWaiting :started-at="startedAt" />
-        <HearthRightNow />
-        <HearthQuickNote :started-at="startedAt" />
-      </div>
-    </div>
+    <HearthAtTheTable v-else-if="isRunning" :member="member" :started-at="startedAt" :session-number="session?.number ?? null" :session-title="session?.title ?? null" />
 
     <!-- Between sessions: [date, character] [next session, new for you]
          [quests, notes], which read top to bottom as the phone order. -->
     <div v-else class="hearth-board hearth-stack">
+      <!-- A rest can be called outside a session; with no call the card draws nothing. -->
+      <div class="hearth-wide hearth-rest">
+        <HearthRestCard v-if="restMounted" :member="member" />
+      </div>
       <CharacterCaretakingNotice :member="member" class="hearth-wide torn hearth-paper" />
       <HearthTableQuestions :member="member" class="hearth-wide" />
       <HearthLevelToSpend class="hearth-wide" />
@@ -69,24 +63,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, defineAsyncComponent } from "vue";
+import { useLazyMount } from "@/composables/useLazyMount";
+import { IconChevronDown } from "@/lib/icons";
+import { classLabel } from "@/lib/party/classLabel";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
-import HearthChecks from "@/components/player/hearth/HearthChecks.vue";
 import HearthCharacterCard from "@/components/player/hearth/HearthCharacterCard.vue";
 import HearthDateStrip from "@/components/player/hearth/HearthDateStrip.vue";
 import HearthFirstVisit from "@/components/player/hearth/HearthFirstVisit.vue";
 import HearthLevelToSpend from "@/components/player/hearth/HearthLevelToSpend.vue";
-import HearthLiveBanner from "@/components/player/hearth/HearthLiveBanner.vue";
 import HearthNewForYou from "@/components/player/hearth/HearthNewForYou.vue";
 import HearthNextSession from "@/components/player/hearth/HearthNextSession.vue";
 import HearthNotes from "@/components/player/hearth/HearthNotes.vue";
 import HearthQuests from "@/components/player/hearth/HearthQuests.vue";
-import HearthQuickNote from "@/components/player/hearth/HearthQuickNote.vue";
-import HearthRightNow from "@/components/player/hearth/HearthRightNow.vue";
 import HearthTableQuestions from "@/components/player/hearth/HearthTableQuestions.vue";
-import HearthSpellcasting from "@/components/player/hearth/HearthSpellcasting.vue";
-import HearthVitals from "@/components/player/hearth/HearthVitals.vue";
-import HearthWaiting from "@/components/player/hearth/HearthWaiting.vue";
 import HearthWhileAway from "@/components/player/hearth/HearthWhileAway.vue";
 import CharacterCaretakingNotice from "@/components/player/caretaking/CharacterCaretakingNotice.vue";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
@@ -107,22 +97,32 @@ import { usePlayerSessionState } from "@/composables/campaign/useCampaignSession
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAppUiStore } from "@/stores/ui/app";
 import { useCalendarStore } from "@/stores/calendar";
 import { isBlankCalendar } from "@/settings/index";
 import { useTableUiStore } from "@/aiTable/public/table";
+import "@/components/player/hearth/hearth-layout.css";
 import type { PartyMember } from "@/types/party.types";
+
+// Everything a running session draws is one chunk, so none of it loads with the between-sessions page.
+const HearthAtTheTable = defineAsyncComponent(() => import("@/components/player/hearth/HearthAtTheTable.vue"));
+// The rest card brings the whole rest dialog with it, so it loads with the first call and no sooner.
+const HearthRestCard = defineAsyncComponent(() => import("@/components/player/hearth/HearthRestCard.vue"));
 
 /**
  * The player's home: three states picked for them, never toggled. No character
  * yet is the first-visit page; a running session is the at-the-table page; any
- * other time is between sessions. Phones get one column; from `lg` (tablets,
- * which players mostly hold in landscape) the same sections form three
- * columns. The columns are grouped so that reading them in DOM order is the
- * phone's order too: focus and screen-reader order never differ from what is
- * on screen, which an `order`-based reshuffle would break.
+ * other time is between sessions. Phones get one column in DOM order; from `lg`
+ * (tablets, which players mostly hold in landscape) the sections form three
+ * columns. Between sessions the columns are consecutive runs of that order. At
+ * the table they are placed by grid instead: the phone reads in the order of a
+ * turn, which puts "Right now" and the note last, while the tablet frame shows
+ * them under "Waiting for you" in the first column, so there the keyboard visits
+ * them after the other two columns.
  */
 const auth = useAuthStore();
 const tableUi = useTableUiStore();
+const appUi = useAppUiStore();
 const campaign = useCampaignStore();
 const calendar = useCalendarStore();
 const hasCalendar = computed(() => !isBlankCalendar(calendar.adapter));
@@ -146,6 +146,9 @@ const isSettling = computed(
     (!!member.value && !!campaign.activeCampaignId && !session.value && !sessionFailed.value),
 );
 
+const isRunning = computed(() => session.value?.isRunning === true);
+const startedAt = computed(() => session.value?.startedAt ?? null);
+
 // Start the sections' reads with the view, not when the sections mount. The
 // sections wait behind `isSettling` (party, then session), which put these a
 // full round late although each needs only the campaign, the member id or the
@@ -154,7 +157,7 @@ const isSettling = computed(
 // moves when the requests start. Reads whose arguments come from the late
 // responses (species by id, the wild-shape beast, stored item refs resolved
 // from the inventory, unread markers over the quests) stay in their sections.
-useCharacterClasses(memberId);
+const { data: classRows } = useCharacterClasses(memberId);
 // What the character's armour class is worked out from: the gear, and this character's own features (the reads the header's Jack of All Trades makes), never the campaign's.
 useWornGear();
 useMemberGrants(member);
@@ -172,56 +175,24 @@ usePlayerCalendarEventsRange(
 // The Hearth does not mount the notes list when playing a character (they are the
 // player's private notes), so neither may this read.
 useMyRecentNotes(3, () => !tableUi.playingAs);
-const isRunning = computed(() => session.value?.isRunning === true);
-const startedAt = computed(() => session.value?.startedAt ?? null);
+
+// Latched: the call clears as the rest is taken, and the saves and recharged items that follow are the card's to show.
+const restMounted = useLazyMount(computed(() => !!member.value?.rest_called));
+
+/** "Bram, Fighter 4 (Battle Master)". Several classes already carry their levels. */
+const identity = computed(() => {
+  const m = member.value;
+  if (!m) return "";
+  const rows = classRows.value;
+  const only = rows?.length === 1 ? rows[0] : undefined;
+  const label = classLabel(only ? [{ ...only, class_name: `${only.class_name} ${only.levels}` }] : rows, { subclass: true });
+  return label ? `${m.name}, ${label}` : m.name;
+});
 </script>
 
 <style scoped>
 .hearth-title {
   margin: 0;
   font-family: "Cinzel", Georgia, serif;
-}
-
-/* The board the notices are pinned to; its ground and edge live in
-   hearth-paper.css with the papers. A phone has no board (maintainer, 14 Oct
-   2026): the papers sit on the page, which the narrow screen cannot spare a
-   frame of padding from. */
-@media (min-width: 48rem) {
-  .hearth-board {
-    padding: 1rem;
-    border-radius: 0.75rem;
-  }
-}
-
-/* Phone: the column wrappers vanish and every section is an item of one flex
-   column, in DOM order. From lg the wrappers become real columns. */
-.hearth-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.hearth-col {
-  display: contents;
-}
-
-@media (min-width: 64rem) {
-  .hearth-board {
-    padding: 1.25rem;
-  }
-  .hearth-stack {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-  }
-  .hearth-col {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    min-width: 0;
-  }
-  .hearth-live > :first-child,
-  .hearth-wide {
-    grid-column: 1 / -1;
-  }
 }
 </style>

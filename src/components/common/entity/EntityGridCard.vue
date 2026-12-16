@@ -38,16 +38,7 @@
       @click="emit('activate')"
     />
 
-    <div
-      v-if="locked"
-      class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 bg-background/80 backdrop-blur-sm"
-    >
-      <IconLock class="h-4 w-4 text-muted-foreground" />
-      <p class="text-label font-semibold text-muted-foreground">Locked</p>
-      <RouterLink to="/billing" class="text-label text-primary/80 transition-colors hover:text-primary">
-        Upgrade to access
-      </RouterLink>
-    </div>
+    <CardLockOverlay v-if="locked" />
 
     <template v-if="artFree">
       <BookmarkTab
@@ -174,10 +165,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import BookmarkTab from "@/components/common/entity/BookmarkTab.vue";
+import CardLockOverlay from "@/components/common/entity/CardLockOverlay.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
-import { IconLock } from "@/lib/icons";
 import { rememberModalOrigin } from "@/lib/modalOrigin";
 
 const { to, imageUrl = null, focalPoint = null, activates = false, plate = true } = defineProps<{

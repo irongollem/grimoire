@@ -201,6 +201,19 @@ describe("SoundDeck host", () => {
     w.unmount();
   });
 
+  // Bug caught: the phone's "Build your deck" strip coming back over an empty deck.
+  it("draws no phone strip over an empty deck on the bar nav, and the sheet once pads exist", async () => {
+    isBarNav.value = true;
+    pads.value = [];
+    const w = host();
+    expect(w.find("[data-testid='phone']").exists()).toBe(false);
+    expect(w.find("[data-testid='dock']").exists()).toBe(false);
+    pads.value = [{}];
+    await nextTick();
+    expect(w.find("[data-testid='phone']").exists()).toBe(true);
+    w.unmount();
+  });
+
   it("reaches for the deck when a key 1 to 8 fires a pad in any row, and still sends the press", () => {
     // Keys follow the row in view, so a peek keyed on row 0 would stop opening the deck once the bar moved down.
     const w = host();

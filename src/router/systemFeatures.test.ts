@@ -27,6 +27,11 @@ describe("featureForPath", () => {
     expect(featureForPath(path)).toBe(feature);
   });
 
+  // Bug caught: Loot tables and Notice boards gated behind a feature a system lacks, so Generic loses them.
+  it.each(["/loot-tables", "/loot-tables/abc", "/notice-boards/abc"])("%s is neutral", (path) => {
+    expect(featureForPath(path)).toBeNull();
+  });
+
   // Bug caught: first-match-wins would give the level-up page the broader
   // `party` feature, hiding it only where the party is gone.
   it("lets the longest prefix win", () => {
@@ -45,7 +50,7 @@ describe("featureForPath", () => {
     for (const path of [
       "/dashboard", "/quests/abc", "/npcs", "/locations/abc/map", "/locations/abc/table",
       "/notes", "/soundboard", "/hall-of-heroes", "/play", "/play/journal", "/play/atlas", "/play/party",
-      "/play/home", "/play/fallen", "/campaign/settings", "/dungeon-craft", "/cartographer",
+      "/play/home", "/play/fallen", "/campaign/settings", "/dungeon-craft", "/cartographer", "/roll-tables", "/roll-tables/abc",
     ]) {
       expect(featureForPath(path), path).toBeNull();
     }

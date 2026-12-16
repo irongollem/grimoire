@@ -45,7 +45,7 @@
             <div class="flex-1 min-w-0">
               <div class="flex items-baseline gap-2">
                 <span class="text-body font-semibold text-foreground truncate">{{ atom.item_name }}</span>
-                <span v-if="atom.item_rarity" class="text-eyebrow text-muted-foreground shrink-0">{{ atom.item_rarity }}</span>
+                <span v-if="atom.item_rarity && (isDM || isKnown(atom))" class="text-eyebrow text-muted-foreground shrink-0">{{ itemRarityLabel(atom.item_rarity) }}</span>
               </div>
               <span v-if="atomClaim(atom.atom_id)" class="text-caption-sm text-muted-foreground italic">
                 claimed by {{ atomClaim(atom.atom_id)!.claimed_by_name }}
@@ -107,13 +107,16 @@ import { useHideAiArt } from '@/composables/ai/useHideAiArt';
 import { IconCoins, IconPackage, IconPackageOpen } from '@/lib/icons';
 import CoinAmount from '@/components/currency/CoinAmount.vue';
 import FocalImage from '@/components/common/media/FocalImage.vue';
-import type { LootChestMetadata, LootChestClaim } from '@/types/chat.types';
+import type { LootChestAtom, LootChestMetadata, LootChestClaim } from '@/types/chat.types';
+import { dropIsIdentified } from '@/lib/items/dropIdentified';
+import { itemRarityLabel } from '@/types/item.types';
 
 const {
   messageId,
   meta,
   senderName,
   linkedPartyMemberId = null,
+  isDM = false,
 } = defineProps<{
   messageId: string;
   meta: LootChestMetadata;
@@ -121,7 +124,12 @@ const {
   /** The viewer's linked character. Claiming needs one — the item/coins have
    *  nowhere to go without it, and claiming anyway destroys the reward. */
   linkedPartyMemberId?: string | null;
+  /** The DM rolled the chest and reads every rarity. */
+  isDM?: boolean;
 }>();
+
+/** A claimed chest item is identified only when it is mundane, so only that one's rarity is said. */
+const isKnown = (atom: LootChestAtom) => dropIsIdentified({ item_rarity: atom.item_rarity ?? null });
 
 const { lowArt } = useLowArt();
 const { shownArt } = useHideAiArt();

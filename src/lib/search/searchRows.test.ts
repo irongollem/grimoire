@@ -66,4 +66,14 @@ describe("mergeAllGroups", () => {
     );
     expect(merged.map((g) => g.type)).toEqual([TIES_GROUP, "npc", "party_member", "deity", "quest"]);
   });
+
+  // Bug: the semantic merge only knows GROUP_ORDER, so a roll_table group was silently dropped from the results.
+  it("keeps the roll table group, last", () => {
+    const merged = mergeAllGroups([group("roll_table", "r"), group("npc", "a"), group("quest", "d")], []);
+    expect(merged.map((g) => g.type)).toEqual(["npc", "quest", "roll_table"]);
+  });
+
+  it("opens a roll table on its page", () => {
+    expect(searchRoute("roll_table", "grimoire_wild_magic")).toBe("/roll-tables/grimoire_wild_magic");
+  });
 });

@@ -173,6 +173,27 @@
           </div>
 
           <template v-else>
+            <!-- Sounds but no pads: the invitation the phone's "Build your deck" strip used to carry (#1437). -->
+            <div
+              v-if="showDeckInvite"
+              class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-border bg-card px-4 py-3"
+              data-testid="deck-invite"
+            >
+              <div class="min-w-0 flex-1 basis-56">
+                <h3 class="text-label font-semibold text-foreground">Build your deck</h3>
+                <p class="text-caption text-muted-foreground">Pin sounds to your deck to play them from any page.</p>
+              </div>
+              <AppButton
+                v-if="!isWide && !locked"
+                variant="primary"
+                size="sm"
+                :icon="IconList"
+                label="Open library"
+                data-testid="deck-invite-library"
+                @click="libraryOpen = true"
+              />
+            </div>
+
             <!-- The frame says which state the deck is in: a solid oxblood rule while locked, a dashed gilt one while
                  editing, each with its tab. -->
             <div
@@ -461,6 +482,10 @@ const showEmptyState = computed(
   () => !isPending.value && (sounds.value ?? []).length === 0 && allPads.value.length === 0,
 );
 
+/** Sounds to pin but nothing pinned: zero sounds keeps the day-one state above. */
+const showDeckInvite = computed(
+  () => !isPending.value && (sounds.value ?? []).length > 0 && allPads.value.length === 0,
+);
 
 // Locked, the deck is the snapshot as it is. Editing, empty rows wait beneath the lowest pad so there is somewhere to
 // put the next one. A guest stays visible (it is audio playing, and pressing it stops it); its slot is still free to

@@ -10,6 +10,8 @@ const { fake } = await vi.hoisted(async () => {
   return { fake: createSupabaseFake() };
 });
 const state = vi.hoisted(() => ({ testRun: false, slow: false }));
+const usage = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count: usage.count }));
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/composables/encounters/useTestRun", () => ({ useTestRun: () => ({ active: () => state.testRun, sheets: (s: unknown) => s }) }));
 vi.mock("@/composables/party/useHpMax", async () => ({ HP_MAX_UNKNOWN: "not loaded", ...(await import("@/test/hpMaxFake")).hpMaxFake() }));
@@ -82,6 +84,15 @@ describe("useTakeRest", () => {
     expect(outcome.status).toBe("rest-refused");
     expect(rpcCalls()).toHaveLength(0);
     expect(fake.calls.filter((c) => c.kind === "table")).toEqual([]);
+  });
+
+  // Bug caught: the wrong rest named, or a refused rest counted as taken.
+  it.each([["short", "rest_short"], ["long", "rest_long"]] as const)("counts a %s rest as %s once it is taken, and not a refused one", async (rest, name) => {
+    usage.count.mockClear();
+    await seam().takeRest(hero({ current_hp: 0, death_save_failures: 3 }), rest, { hitDice: {}, healing: 0 });
+    expect(usage.count).not.toHaveBeenCalled();
+    await seam().takeRest(hero(), rest, { hitDice: {}, healing: 0 });
+    expect(usage.count.mock.calls).toEqual([["action", name]]);
   });
 
   // Bug caught: a rest answering the DM's call running even after somebody else took it.

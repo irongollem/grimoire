@@ -9,6 +9,7 @@
       tone="primary"
       size="icon-sm"
       :active="isOpen"
+      :class="['dice-trigger', { 'is-open': isOpen }]"
       :icon="IconDiceRoll"
       icon-size="md"
       aria-label="Dice Roller"

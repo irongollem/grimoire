@@ -57,8 +57,9 @@
 
     <!-- Inline actions: only where there is a hover and room. Phones and touch screens get the overflow menu. -->
     <div class="hidden [@media(hover:hover)]:sm:flex items-center gap-2 shrink-0">
-      <!-- Drop to chat -->
+      <!-- Drop to chat; the DM has "Give to…" beside the row's menu instead (#1437 t7) -->
       <AppButton
+        v-if="!loot"
         variant="ghost"
         fill="tone"
         tone="caution"
@@ -139,6 +140,7 @@ import { computed } from "vue";
 import { IconAdd, IconArrowUp, IconDelete, IconDocument, IconDrag, IconMinus, IconScissors, IconShop } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ItemRowMenu, { type GiveTarget, type MoveTarget } from "./ItemRowMenu.vue";
+import { useRowLoot } from "./rowLoot";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import type { InventoryLocation, PartyInventoryItem } from "@/types/inventory.types";
 import type { PartyMember } from "@/types/party.types";
@@ -169,6 +171,8 @@ defineEmits<{
   'use-as-container': [item: PartyInventoryItem];
   'give': [item: PartyInventoryItem, toMemberId: string, quantity: number | null];
 }>();
+
+const loot = useRowLoot(() => props.item);
 
 function fmtW(v: number): string {
   const r = Math.round(v * 10) / 10;

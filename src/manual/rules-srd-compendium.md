@@ -7,7 +7,7 @@ summary: Browse or search the WotC SRD ruleset, synced for both the 2014 and 202
 keywords: compendium, srd, rules, rules text, look up a rule, search rules, browse, 2014, 2024, ruleset, grapple, conditions, reference
 ---
 
-The **Compendium** tab in the Reliquary (**Compendium → Reliquary**, then the **Compendium** tab) contains the WotC SRD text (genuinely SRD, not the broader mix of publishers the rest of Grimoire's shared content draws on), browsable or searchable without leaving the app. It's synced for both the 2014 and 2024 editions and scoped to whichever ruleset your active campaign uses.
+The **Compendium** tab in the Reliquary (**Library → Reliquary**, then the **Compendium** tab) contains the WotC SRD text (genuinely SRD, not the broader mix of publishers the rest of Grimoire's shared content draws on), browsable or searchable without leaving the app. It's synced for both the 2014 and 2024 editions and scoped to whichever ruleset your active campaign uses.
 
 ## Browsing
 

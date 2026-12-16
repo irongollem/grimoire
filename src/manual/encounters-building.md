@@ -7,7 +7,7 @@ summary: Design encounters with combatants, factions, events, loot, traps, pre-p
 keywords: encounter, builder, new encounter, combatant, roster, faction, event, loot, trap, difficulty, xp, cr, boss, legendary, lair, token, battlefield, setup, generator, ai, mark done, finished, reopen, start fight, done, autosave
 ---
 
-Use the Encounter Builder to prepare a fight before you run it: who's in it, what happens automatically, what it's worth in loot, and how hard it actually is. Everything you set here carries straight into the live Encounter Runner. Find it at **Campaign → Encounters** in the sidebar (`/encounters`).
+Use the Encounter Builder to prepare a fight before you run it: who's in it, what happens automatically, what it's worth in loot, and how hard it actually is. Everything you set here carries straight into the live Encounter Runner. Find it at **Run → Encounters** in the sidebar (`/encounters`).
 
 ## Key ideas
 
@@ -34,6 +34,10 @@ The name is the heading at the top of the page, and is required. The rest is in 
 - **DESCRIPTION**: rich text for scene-setting, terrain, and objectives.
 - **LOCATION**: link to an Atlas location. This also decides which battle map the encounter can use: see [Encounter Map](#encounter-map-battle-map-fog-of-war).
 - A quest this encounter belongs to shows as a **Part of Quest** card and links straight to it, once you've linked the encounter from the quest side.
+
+### Battle music
+
+In the **Battle music** section, the field is what starting combat plays. The field opens a list of the labels on your music playlists and music sounds, each showing what it would play, with **Listen** (plays on your device only). You can also use a new label and tag something with it later, or choose **No battle music** to leave the audio as it is. See [Soundboard](#soundboard).
 
 ### Party Members and Companions
 
@@ -87,8 +91,8 @@ Two checkboxes per event:
 
 ### Loot
 
-- Linked vault items, each with quantity **+**/**−** and a **Drop to chat** button.
-- Currency pools: a label (placeholder "Label (e.g. Iron Chest)…") plus an amount for each of the campaign's coins, and a **Drop** button to post the pool to chat (disabled while every coin value is 0).
+- Linked vault items, each with quantity **+**/**−** and **Give to…** (free to grab, Need or Greed, the party stash or one hero).
+- Currency pools: a label (placeholder "Label (e.g. Iron Chest)…") plus an amount for each of the campaign's coins, and **Give coins…** to split the pool between the party, leave it as one pile for the first to take, or give it to one hero (disabled while every coin value is 0).
 
 Use **Add loot item…** or **Add currency pool** to add either.
 

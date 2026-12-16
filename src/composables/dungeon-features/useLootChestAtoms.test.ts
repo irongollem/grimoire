@@ -13,7 +13,14 @@ vi.mock("@/composables/items/useItemsByIds", () => ({
   useItemsByIds: (ids: { value: readonly string[] }) => {
     read.ids.push(ids.value);
     return {
-      data: { value: new Map([["chest", { id: "chest", rarity: "common", tags: ["container"] }]]) },
+      data: {
+        value: new Map<string, object>([
+          ["chest", { id: "chest", rarity: "common", tags: ["container"] }],
+          ["amulet", { id: "amulet", rarity: "rare", tags: [], mundane_image_url: "/amulet-plain.webp" }],
+          ["blank", { id: "blank", rarity: "rare", tags: [], mundane_image_url: null }],
+          ["rope", { id: "rope", rarity: "mundane", tags: [], mundane_image_url: null }],
+        ]),
+      },
       isLoading: { value: false },
     };
   },
@@ -30,7 +37,7 @@ describe("useLootChestAtoms", () => {
     expect(read.ids[0]).toEqual(["chest", "rope"]);
     expect(atoms.value).toHaveLength(3);
     expect(atoms.value[0]).toMatchObject({ item_id: "chest", item_rarity: "common", item_is_container: true });
-    expect(atoms.value[2]).toMatchObject({ item_id: "rope", item_rarity: null, item_is_container: false });
+    expect(atoms.value[2]).toMatchObject({ item_id: "rope", item_rarity: "mundane", item_is_container: false });
   });
 
   it("makes an atom of a currency drop and none of an unresolved hit", () => {
@@ -47,5 +54,14 @@ describe("useLootChestAtoms", () => {
     const { atoms } = useLootChestAtoms(ref<RolledLootEntry[]>([foreign, mixed]));
     expect(atoms.value).toHaveLength(1);
     expect(atoms.value[0]).toMatchObject({ coins: { sp: 2 } });
+  });
+});
+
+describe("useLootChestAtoms pictures", () => {
+  // Bug caught: a chest showing the true picture of an item that arrives unidentified.
+  it("puts the mundane art on an item that will arrive unidentified, and the true art on a mundane one", () => {
+    const rolled: RolledLootEntry[] = ["amulet", "blank", "rope"].map((id) => ({ ...item(id, 1), item_image_url: `/${id}-true.webp` }) as RolledLootEntry);
+    const { atoms } = useLootChestAtoms(ref(rolled));
+    expect(atoms.value.map((a) => a.item_image_url)).toEqual(["/amulet-plain.webp", null, "/rope-true.webp"]);
   });
 });

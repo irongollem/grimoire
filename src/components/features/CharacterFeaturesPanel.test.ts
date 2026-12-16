@@ -127,7 +127,7 @@ describe("CharacterFeaturesPanel species traits (#1305 wave 3)", () => {
     expect(wrapper.text()).toContain("Species traits");
     expect(wrapper.text()).toContain("Half-Orc");
     const card = wrapper.findAll("article").find((a) => a.text().includes("Relentless Endurance"));
-    expect(card?.text()).toContain("1 / 1");
+    expect(card?.find('button[aria-label="Relentless Endurance: spend use 1"]').exists()).toBe(true);
   });
 
   it("puts a subrace's traits under the subrace, and no species heading when the character has no traits", () => {

@@ -78,7 +78,29 @@ describe("EntityCollection", () => {
       expect(w.get("[data-vg]").attributes("data-estimate")).toBe("98");
     });
 
-    // Bug: the ledger shows outside low art.
+    // Bug: a list that asked for the ledger in every mode gets card rows unless low art is on.
+    it("draws the ledger with low art off when ledgerAlways is set", () => {
+      const w = mountIt("rows", { ledger, ledgerAlways: true });
+      expect(w.find("[data-ledger-head]").exists()).toBe(true);
+      expect(w.get("[data-vg]").attributes("data-estimate")).toBe("41");
+    });
+
+    // Bug: ledgerAlways turns the gallery into the art-free grid with low art off.
+    it("leaves the grid alone under ledgerAlways", () => {
+      const w = mountIt("grid", { ledger, ledgerAlways: true });
+      expect(w.find("[data-ledger-head]").exists()).toBe(false);
+      expect(w.get("[data-vg]").attributes("data-columns")).toBe("3");
+      expect(w.get("[data-vg]").attributes("data-estimate")).toBe("250");
+    });
+
+    // Bug: ledgerAlways without column specs draws a sheet with no columns.
+    it("keeps plain rows under ledgerAlways when the list names no ledger", () => {
+      const w = mountIt("rows", { ledgerAlways: true });
+      expect(w.find("[data-ledger-head]").exists()).toBe(false);
+      expect(w.get("[data-vg]").attributes("data-estimate")).toBe("98");
+    });
+
+    // Bug: the ledger shows outside low art for a list that did not ask for it.
     it("draws no heads with low art off", () => {
       const w = mountIt("rows", { ledger });
       expect(w.find("[data-ledger-head]").exists()).toBe(false);

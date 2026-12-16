@@ -9,7 +9,7 @@ keywords: cartographer, dungeon map, battle map, tile map, map editor, draw a ma
 
 Use the **Cartographer** to draw a dungeon or any room-and-corridor map yourself. It is Grimoire's tile-based map editor. Draw rooms cell by cell, place walls and doors, stamp furniture and objects, annotate areas, and export the result as a polished image, or publish it into an Atlas site, where Grimoire reads the rooms and doors straight out of your drawing.
 
-Find it two ways: **Compendium → Dungeon Craft**, the **Cartographer** tab (works on phone and desktop); or **Publish → Cartographer** in the sidebar (desktop only) at `/cartographer`. Both open the same list of maps. Maps are independent of campaigns: any map can be published to any Atlas site, and you can have as many as you need.
+Find it under **Make → Cartographer** in the sidebar at `/cartographer`; on a phone it is in the **More** sheet and in **Look up**, and opens the maps list; a place's site map also opens it. (Until #1437 n3 it was also a tab of Dungeon Craft; that tab is gone and old `/dungeon-craft?tab=cartographer` links go to `/cartographer`.) Maps are independent of campaigns: any map can be published to any Atlas site, and you can have as many as you need.
 
 ## Getting started
 

@@ -7,7 +7,7 @@ summary: Browsing, sourcing, and scoping your campaign's spell compendium.
 keywords: spell, spells, spellbook, compendium, overview, browse, search, filter, school, level, class, source, sourcebook, library, scope, campaign, generate, known by, cast by, reference spell, copy, scriptorium
 ---
 
-Use the **Spellbook** to look spells up and to write your own. It is your campaign's spell compendium (**Compendium → Spellbook** in the sidebar): published spells alongside anything you write yourself. Every spell here can be assigned to classes, linked from items, cast by NPCs, and learned by player characters.
+Use the **Spellbook** to look spells up and to write your own. It is your campaign's spell compendium (**Library → Spellbook** in the sidebar): published spells alongside anything you write yourself. Every spell here can be assigned to classes, linked from items, cast by NPCs, and learned by player characters.
 
 ## Key ideas
 

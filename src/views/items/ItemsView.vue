@@ -76,6 +76,8 @@
       </ListFilterBar>
     </template>
 
+    <VaultTabs />
+
     <BulkScopeBar
       v-if="selecting"
       :count="selectedCount"
@@ -124,6 +126,7 @@ import ListFilterSelect from "@/components/common/list/ListFilterSelect.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
 import { useListLayout } from "@/composables/useListLayout";
+import VaultTabs from "@/components/items/VaultTabs.vue";
 import ItemList from "@/components/items/ItemList.vue";
 import BulkScopeBar from "@/components/common/list/BulkScopeBar.vue";
 import CopyToCampaignDialog from "@/components/common/overlays/CopyToCampaignDialog.vue";
@@ -140,6 +143,7 @@ import { useCampaignStore } from "@/stores/campaign";
 const itemsUi = useItemsUiStore();
 const { open: openGenerator } = useOpenGenerator();
 const layout = useListLayout("items", "grid");
+
 const search = computed({
   get: () => itemsUi.vaultSearch,
   set: (v) => { itemsUi.vaultSearch = v; },

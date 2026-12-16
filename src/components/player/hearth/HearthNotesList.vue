@@ -3,7 +3,7 @@
     <template #end>
       <RouterLink
         :to="{ name: 'play-journal', query: { tab: 'mine' } }"
-        class="inline-flex items-center gap-1 text-eyebrow text-primary hover:underline"
+        class="inline-flex items-center gap-1 text-eyebrow text-primary hover:underline pointer-coarse:min-h-11"
       >
         <IconAdd class="h-3.5 w-3.5" aria-hidden="true" />New entry
       </RouterLink>

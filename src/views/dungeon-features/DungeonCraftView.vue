@@ -1,5 +1,5 @@
 <template>
-  <PageHeader title="Dungeon Craft" description="Secret doors, traps, hazards & dungeon enigmas">
+  <PageHeader title="Dungeon Craft" description="Traps, puzzles and dungeon features">
     <template #title-suffix>
       <ManualHelpLink :page="manualPage" />
     </template>
@@ -8,10 +8,9 @@
       <!-- Library books (#1060): opt-in per campaign, as the Bestiary's are. The
            popover opens as a sheet on a phone; the header has no overflow menu. -->
       <SourcesPickerPanel
-        v-if="showSources"
         title="Dungeon Craft Sources"
         cue-key="dungeon-craft"
-        description="Enabled sources add their traps, features, puzzles and roll tables to Dungeon Craft. Nothing to download."
+        description="Enabled sources add their traps, features and puzzles to Dungeon Craft. The same books also carry roll tables, which appear on the Roll Tables page. Nothing to download."
         empty-message="No sources available yet. Ask your admin to seed the Dungeon Craft library."
         :available-sources="availableSourceData"
         :is-loading="sourcesLoading"
@@ -63,63 +62,6 @@
         />
       </template>
 
-      <!-- Roll Tables tab actions -->
-      <template v-else-if="activeTab === 'roll-tables'">
-        <template v-if="!rollTablesTabRef?.selectedRollTableId && !rollTablesTabRef?.inlineNewRollTable">
-          <ListActionButton
-            v-if="isAiEnabled"
-            :icon="IconGenerate"
-            label="Generate"
-            @click="openGenerator('roll_table')"
-          />
-          <ListCreateButton
-            label="New Roll Table"
-            mobile-label="Roll Table"
-            @click="newRollTable"
-          />
-        </template>
-        <AppButton
-          v-else
-          size="md"
-          variant="outline"
-          label="← All Tables"
-          @click="rollTablesTabRef?.closeInlineRollTable()"
-        />
-      </template>
-
-      <!-- Loot Tables tab actions -->
-      <template v-else-if="activeTab === 'loot-tables'">
-        <ListActionButton
-          v-if="rulesAiAvailable"
-          :icon="IconGenerate"
-          label="Generate"
-          @click="openGenerator('loot_table')"
-        />
-        <ListCreateButton
-          label="New Loot Table"
-          mobile-label="Loot Table"
-          @click="router.push('/loot-tables/new')"
-        />
-      </template>
-
-      <!-- Notice Boards tab actions -->
-      <template v-else-if="activeTab === 'notice-boards'">
-        <ListCreateButton
-          label="New Notice Board"
-          mobile-label="Board"
-          @click="router.push('/notice-boards/new')"
-        />
-      </template>
-
-      <!-- Cartographer tab actions -->
-      <template v-else-if="activeTab === 'cartographer'">
-        <ListCreateButton
-          label="New Map"
-          mobile-label="Map"
-          @click="router.push('/cartographer/new')"
-        />
-      </template>
-
       <!-- Puzzles tab actions -->
       <template v-else>
         <ListActionButton
@@ -135,8 +77,7 @@
         />
       </template>
 
-      <!-- The tab's own list layout; the Cartographer tab and an open roll table have no list to switch. -->
-      <ListLayoutToggle v-if="showLayoutToggle" v-model="activeLayout" />
+      <ListLayoutToggle v-model="activeLayout" />
     </template>
 
     <!-- Tab bar -->
@@ -145,10 +86,6 @@
     <!-- Tab content -->
     <DungeonCraftFeaturesTab v-if="activeTab === 'features'" />
     <DungeonCraftTrapsTab v-else-if="activeTab === 'traps'" />
-    <DungeonCraftRollTablesTab v-else-if="activeTab === 'roll-tables'" ref="rollTablesTabRef" />
-    <DungeonCraftLootTablesTab v-else-if="activeTab === 'loot-tables'" />
-    <DungeonCraftNoticeBoardsTab v-else-if="activeTab === 'notice-boards'" />
-    <DungeonCraftCartographerTab v-else-if="activeTab === 'cartographer'" />
     <DungeonCraftPuzzlesTab v-else />
   </PageHeader>
 </template>
@@ -176,10 +113,6 @@ import TabBar from "@/components/common/controls/TabBar.vue";
 import DungeonCraftFeaturesTab from "@/components/dungeon-features/DungeonCraftFeaturesTab.vue";
 import DungeonCraftTrapsTab from "@/components/dungeon-features/DungeonCraftTrapsTab.vue";
 import DungeonCraftPuzzlesTab from "@/components/dungeon-features/DungeonCraftPuzzlesTab.vue";
-import DungeonCraftRollTablesTab from "@/components/dungeon-features/DungeonCraftRollTablesTab.vue";
-import DungeonCraftLootTablesTab from "@/components/dungeon-features/DungeonCraftLootTablesTab.vue";
-import DungeonCraftNoticeBoardsTab from "@/components/dungeon-features/DungeonCraftNoticeBoardsTab.vue";
-import DungeonCraftCartographerTab from "@/components/dungeon-features/DungeonCraftCartographerTab.vue";
 
 const route  = useRoute();
 const router = useRouter();
@@ -191,18 +124,16 @@ const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 const { offers } = useGameSystem();
 const rulesAiAvailable = computed(() => isAiEnabled.value && offers("rules-ai"));
 
-type Tab = "features" | "traps" | "puzzles" | "roll-tables" | "loot-tables" | "notice-boards" | "cartographer";
+type Tab = "features" | "traps" | "puzzles";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "features",     label: "Features" },
-  { id: "traps",        label: "Traproom" },
-  { id: "puzzles",      label: "Enigmarium" },
-  { id: "roll-tables",  label: "Roll Tables" },
-  { id: "loot-tables",  label: "Loot Tables" },
-  { id: "notice-boards", label: "Notice Boards" },
-  { id: "cartographer", label: "Cartographer" },
+  { id: "features", label: "Features" },
+  { id: "traps",    label: "Traproom" },
+  { id: "puzzles",  label: "Enigmarium" },
 ];
 
-const VALID_TABS: Tab[] = ["features", "traps", "puzzles", "roll-tables", "loot-tables", "notice-boards", "cartographer"];
+// A tab this page no longer has (roll-tables, loot-tables, ... are redirected by the
+// route, see router/dungeonCraftRedirect.ts) falls back to Features.
+const VALID_TABS: Tab[] = TABS.map((t) => t.id);
 const rawTab = route.query.tab as string | undefined;
 const activeTab = ref<Tab>(
   VALID_TABS.includes(rawTab as Tab) ? (rawTab as Tab) : "features",
@@ -213,54 +144,26 @@ const TAB_LAYOUTS = {
   features: useListLayout("dungeon-features", "grid"),
   traps: useListLayout("traps", "grid"),
   puzzles: useListLayout("puzzles", "grid"),
-  "roll-tables": useListLayout("roll-tables", "grid"),
-  "loot-tables": useListLayout("loot-tables", "grid"),
-  "notice-boards": useListLayout("notice-boards", "grid"),
 } as const;
 
 const activeLayout = computed<ListLayout>({
-  get: () => (activeTab.value === "cartographer" ? "grid" : TAB_LAYOUTS[activeTab.value].value),
+  get: () => TAB_LAYOUTS[activeTab.value].value,
   set: (value) => {
-    if (activeTab.value !== "cartographer") TAB_LAYOUTS[activeTab.value].value = value;
+    TAB_LAYOUTS[activeTab.value].value = value;
   },
 });
 
-const showLayoutToggle = computed(() => {
-  if (activeTab.value === "cartographer") return false;
-  if (activeTab.value === "roll-tables") {
-    return !rollTablesTabRef.value?.selectedRollTableId && !rollTablesTabRef.value?.inlineNewRollTable;
-  }
-  return true;
-});
-
-// The library's four kinds are the first four tabs; Loot Tables, Notice Boards and the Cartographer have none.
-const showSources = computed(() => !["loot-tables", "notice-boards", "cartographer"].includes(activeTab.value));
 const { data: availableSourceData, isLoading: sourcesLoading } = useAvailableLibraryDungeonCraftSources();
 
 const MANUAL_PAGE_BY_TAB: Record<Tab, string> = {
   features: "dungeon-craft-features",
   traps: "dungeon-craft-traps",
   puzzles: "dungeon-craft-puzzles",
-  "roll-tables": "dungeon-craft-roll-tables",
-  "loot-tables": "dungeon-craft-loot-tables",
-  "notice-boards": "dungeon-craft-notice-boards",
-  cartographer: "cartographer-overview",
 };
 const manualPage = computed(() => MANUAL_PAGE_BY_TAB[activeTab.value]);
 
-// Template ref for roll-tables tab (exposes inline-detail state for header actions)
-const rollTablesTabRef = ref<InstanceType<typeof DungeonCraftRollTablesTab> | null>(null);
-
-function newRollTable() {
-  rollTablesTabRef.value?.closeInlineRollTable();
-  if (rollTablesTabRef.value) rollTablesTabRef.value.inlineNewRollTable = true;
-}
-
-// The phone bottom-nav "+" on the Roll Tables tab.
-
 function setActiveTab(tab: Tab) {
   activeTab.value = tab;
-  rollTablesTabRef.value?.closeInlineRollTable();
   router.replace({ query: tab === "features" ? {} : { tab } });
 }
 </script>

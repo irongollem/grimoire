@@ -5,6 +5,7 @@ import { ref } from "vue";
 import EncounterDetail from "./EncounterDetail.vue";
 import EncounterCombatants from "./EncounterCombatants.vue";
 import StartFightButton from "./StartFightButton.vue";
+import EncounterLoot from "./EncounterLoot.vue";
 import type { CombatantDef, Encounter } from "@/types/encounter.types";
 
 const mocks = vi.hoisted(() => ({
@@ -50,9 +51,6 @@ vi.mock("@/composables/encounters/useEncounterLive", () => ({
 }));
 vi.mock("@/composables/quests/useQuests", () => ({ useQuestsForEncounter: () => none() }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useUpdateCampaign: () => mutation(vi.fn()) }));
-vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({}) }));
-vi.mock("@/composables/campaign/useLootDropChoice", () => ({ useDropItem: () => ({}) }));
-vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({}) }));
 vi.mock("@/composables/encounters/abandonFight", () => ({ abandonFight: vi.fn() }));
 
 const stored = {
@@ -113,6 +111,26 @@ describe("EncounterDetail: Start fight", () => {
     await expect(Promise.all([prepare(wrapper), prepare(wrapper)])).resolves.toEqual(["new", "new"]);
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ combatants: roster }));
+    wrapper.unmount();
+  });
+});
+
+describe("EncounterDetail: loot given away", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    mocks.update.mockResolvedValue(stored);
+  });
+
+  // Fails if giving some of a stack empties it (or leaves all of it), or if the removal waits for the debounce.
+  it("takes only what was given off the loot and saves at once", async () => {
+    const wrapper = shallowMount(EncounterDetail, {
+      props: { encounter: { ...stored, item_ids: ["rope", "gem", "rope", "rope"] } },
+      global: { renderStubDefaultSlot: true },
+    });
+    wrapper.findComponent(EncounterLoot).vm.$emit("given-item", { id: "rope", count: 2 });
+    await flushPromises();
+    expect(mocks.update).toHaveBeenCalledWith({ id: "e1", update: expect.objectContaining({ item_ids: ["gem", "rope"] }) });
     wrapper.unmount();
   });
 });

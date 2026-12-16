@@ -12,7 +12,7 @@ export type LookupSubject =
   | { kind: "condition"; name: string; level?: number };
 
 /** The kinds Look up can read in place; any other shows its search line and a way to its page. */
-export const LOOKUP_READER_KINDS = ["spell", "monster", "item", "npc", "party_member"] as const satisfies readonly SearchKind[];
+export const LOOKUP_READER_KINDS = ["spell", "monster", "item", "npc", "party_member", "roll_table"] as const satisfies readonly SearchKind[];
 export type LookupReaderKind = (typeof LOOKUP_READER_KINDS)[number];
 
 /** What a subject is called on screen when its record says no more. */
@@ -28,6 +28,7 @@ export const LOOKUP_KIND_LABELS: Record<SearchKind | "condition", string> = {
   deity: "Deity",
   quest: "Quest",
   canon: "Canon",
+  roll_table: "Roll table",
   condition: "Condition",
 };
 

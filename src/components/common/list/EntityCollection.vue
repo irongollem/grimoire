@@ -1,5 +1,5 @@
 <template>
-  <!-- Low art, rows with a ledger spec: one sheet, column heads, then the lines. -->
+  <!-- Rows with a ledger spec, in low art or `ledgerAlways`: one sheet, column heads, then the lines. -->
   <div v-if="ledgerOn" class="overflow-hidden rounded-lg border border-border bg-card">
     <div
       class="hidden items-center gap-x-3 border-b border-border px-4 py-2 text-eyebrow text-muted-foreground lg:grid"
@@ -62,7 +62,7 @@
  * is 82 (the h-12 emblem decides). The estimate only steers the scrollbar and
  * scroll restoration until rows are measured.
  *
- * Phones keep `EntityMobileGrid`, which has its own measured card heights.
+ * Phone card layouts keep `EntityMobileGrid`, which has its own measured card heights.
  *
  * Low art (#1179) changes the metrics, never the slots, and only for a list
  * that passes `ledger`: that prop is the list's opt-in to low art as a whole,
@@ -74,6 +74,11 @@
  * spec ignore
  * `gridColumns` and `gridRowEstimate` and pack art-free catalogue cards at a
  * 14.5rem minimum.
+ *
+ * `ledgerAlways` (#1437) draws the rows of a list with a `ledger` as that sheet
+ * with low art off too; the grid is unaffected. Below lg each line folds in two
+ * within the same 40 px. A list that wants the ledger on a phone uses this
+ * component there, not `EntityMobileGrid`.
  */
 import { computed, provide, ref } from "vue";
 import VirtualGrid from "@/components/common/list/VirtualGrid.vue";
@@ -92,6 +97,7 @@ const {
   rowColumns = 1,
   ledger,
   ledgerActions,
+  ledgerAlways = false,
   artFreeRowEstimate = ART_FREE_CARD_PX,
 } = defineProps<{
   items: T[];
@@ -105,11 +111,13 @@ const {
   rowEstimate?: number;
   /** Items per line in the rows layout. */
   rowColumns?: number;
-  /** Low art's columns after the name; without it rows stay rows (#1179). */
+  /** The ledger's columns after the name; without it rows stay rows (#1179). */
   ledger?: readonly LedgerColumn[];
   /** The ledger's last track, for a list whose rows carry buttons in `#actions`: the width
    *  of the widest set plus the chevron. Without it the track holds the chevron alone. */
   ledgerActions?: string;
+  /** Draw the rows as the ledger with low art off too (needs `ledger`). */
+  ledgerAlways?: boolean;
   /** The art-free card's row height in px before it is measured, when the list's cards
    *  carry more than the usual eyebrow, name, one line and foot (an NPC's place and tags). */
   artFreeRowEstimate?: number;
@@ -122,10 +130,10 @@ defineSlots<{
 
 const { lowArt } = useLowArt();
 
-/** One ledger line: 40 px plus its dotted rule. */
+/** One ledger line: 40 px plus its dotted rule, folded in two below lg or not (measured). */
 const LEDGER_LINE_PX = 41;
 
-const ledgerOn = computed(() => lowArt.value && layout === "rows" && !!ledger);
+const ledgerOn = computed(() => layout === "rows" && !!ledger && (lowArt.value || ledgerAlways));
 const template = computed(() => (ledgerOn.value && ledger ? ledgerTemplate(ledger, ledgerActions) : null));
 provide(LEDGER_TEMPLATE_KEY, template);
 

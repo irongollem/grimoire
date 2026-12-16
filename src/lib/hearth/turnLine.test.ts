@@ -82,8 +82,8 @@ describe("combatTurnLine", () => {
     const line = combatTurnLine({ ...base, active_combatant_index: 0, combatants_live: [me, ally].map((x) => ({ ...x, initiative: x === me ? 20 : 5 })) }, "me");
     expect(line).toEqual({ round: 2, status: "your-turn", afterName: null });
   });
-  it("waits when I am not in the fight", () => {
-    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, "me")?.status).toBe("waiting");
-    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, null)?.status).toBe("waiting");
+  it("tells a character who is not in the fight from one waiting in it", () => {
+    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, "me")?.status).toBe("absent");
+    expect(combatTurnLine({ ...base, combatants_live: [goblin, ally] }, null)?.status).toBe("absent");
   });
 });

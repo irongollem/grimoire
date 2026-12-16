@@ -8,7 +8,7 @@
         </div>
         <AppButton variant="tinted" tone="arcane" emphasis="soft" size="md" :loading="ending" label="End concentration" @click="drop" />
       </div>
-      <PlayerSpellSlotStrip v-if="hasSlots" :spell-slots="member.spell_slots" @set-used="setSlotUsed" />
+      <PlayerSpellSlotStrip v-if="hasSlots" flat :spell-slots="member.spell_slots" @set-used="setSlotUsed" />
     </div>
   </HearthSection>
 </template>

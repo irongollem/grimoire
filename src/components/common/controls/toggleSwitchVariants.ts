@@ -34,7 +34,8 @@
  */
 export const SWITCH_SIZES_MAP = {
   md: { track: "h-5 w-9", knob: "h-3.5 w-3.5", off: "translate-x-0", on: "translate-x-4" },
-  lg: { track: "h-6 w-11", knob: "h-5 w-5", off: "translate-x-0", on: "translate-x-5" },
+  // A finger gets 44px: the switch is drawn the same, its hit area reaches past the track.
+  lg: { track: "h-6 w-11 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3", knob: "h-5 w-5", off: "translate-x-0", on: "translate-x-5" },
 } as const;
 
 export type SwitchSize = keyof typeof SWITCH_SIZES_MAP;

@@ -7,7 +7,7 @@
       placeholder="Jot something down…"
     />
     <div class="flex justify-end">
-      <AppButton variant="subtle" size="sm" label="Add to journal" :disabled="scratch.isBlank.value" @click="addToJournal" />
+      <AppButton variant="subtle" size="sm" class="pointer-coarse:min-h-11" label="Add to journal" :disabled="scratch.isBlank.value" @click="addToJournal" />
     </div>
   </div>
 </template>

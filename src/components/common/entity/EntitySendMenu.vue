@@ -91,7 +91,7 @@
  *
  * Not to be confused with `ItemSendMenu`, which sends an *item* to the table
  * (stash, a player, chat) rather than the record elsewhere. It was labelled
- * "Send to…" too until #895; it is "Hand out…" now, because an item header
+ * "Send to…" too until #895; it is "Give to…" now (#1437 t7), because an item header
  * shows one of the two in view mode and the other in edit mode, and a label
  * that changes meaning when you press Edit is a collision even though the two
  * triggers never appear at once.

@@ -1,5 +1,5 @@
 <template>
-  <!-- No overflow-hidden here: the Attach menu opens below the action row, past
+  <!-- No overflow-hidden here: the join menu opens below the action row, past
        the card's bottom edge, and clipping the card clipped the menu to a
        sliver, so a pool character could not be attached at all. Nothing in the
        card needs the clip; the portrait rounds itself. -->
@@ -48,7 +48,7 @@
         <!-- Actions -->
         <div class="flex flex-wrap items-center gap-1.5 mt-2">
           <template v-if="attachedCampaign">
-            <AppButton variant="primary" size="md" label="Continue" @click="continueCharacter" />
+            <AppButton variant="primary" size="md" class="pointer-coarse:min-h-11" label="Continue" @click="continueCharacter" />
             <OverflowMenu :label="`More actions for ${character.name}`" :items="menuItems" @select="onMenu" />
           </template>
           <template v-else>
@@ -56,7 +56,8 @@
               <AppButton
                 variant="primary"
                 size="md"
-                label="Attach"
+                class="pointer-coarse:min-h-11"
+                label="Join a campaign"
                 @click="showAttachPicker = !showAttachPicker"
               />
               <div
@@ -74,7 +75,7 @@
                   block
                   :label="tableLabel(c)"
                   :disabled="attaching"
-                  class="justify-start text-left whitespace-normal"
+                  class="justify-start text-left whitespace-normal pointer-coarse:min-h-11"
                   @click="attachTo(c)"
                 />
               </div>
@@ -112,6 +113,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { FALLEN_DELETE_REASON, hasMemorialInEffect, useWallMemorials } from "@/composables/memorials/useMemorials";
 import { useAttachCharacter, useDetachCharacter, useCloneCharacter, useDeletePoolCharacter } from "@/composables/party/useCharacterPool";
+import { useSetActiveCharacter } from "@/composables/party/useParty";
 import { StartingEquipmentError } from "@/composables/party/useCharacterEquipmentSeeding";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
@@ -145,6 +147,7 @@ const toast = useToast();
 
 const { mutateAsync: attachChar, isPending: attaching } = useAttachCharacter();
 const { mutateAsync: detachChar, isPending: detaching } = useDetachCharacter();
+const { mutateAsync: takeSeat } = useSetActiveCharacter();
 const { mutateAsync: cloneChar, isPending: cloning } = useCloneCharacter();
 const { mutateAsync: deleteChar, isPending: deleting } = useDeletePoolCharacter();
 const { data: wall } = useWallMemorials();
@@ -220,10 +223,19 @@ const showAttachPicker = ref(false);
 const attachRoot = useTemplateRef<HTMLDivElement>("attachRoot");
 onClickOutside(attachRoot, () => { showAttachPicker.value = false; });
 
+// Continue opens this character, so with two at one table the seat moves to the one that was asked for (#1437 y6).
 async function continueCharacter() {
   if (!attachedCampaign) return;
   campaignStore.switchToCampaign(attachedCampaign);
   await auth.refreshMembership(attachedCampaign.id);
+  if (auth.linkedPartyMemberId !== character.id) {
+    try {
+      await takeSeat(character.id);
+    } catch (e) {
+      toast.error(toast.fromError(e, "Couldn't switch characters."));
+      return;
+    }
+  }
   await router.push({ name: "play" });
 }
 

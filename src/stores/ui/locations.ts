@@ -8,6 +8,16 @@ import { safeLocalStorage } from "@/lib/safeLocalStorage";
 // two atlases cannot drift.
 export const EXPANDED_CAP = 500;
 
+export const RECENT_PLACES_CAP = 8;
+export const RECENT_CAMPAIGNS_CAP = 12;
+
+export interface RecentPlaces {
+  /** Places opened in this campaign, newest first. The head is the last one. */
+  ids: string[];
+  /** Whether arriving on a bare Atlas reopens the head. */
+  restore: boolean;
+}
+
 export const useLocationsUiStore = defineStore("ui:locations", () => {
   // Locations (Atlas) UI state — DM
   const locationsSearch = ref("");
@@ -20,6 +30,14 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
   function resetLocationsFilters() {
     locationsSearch.value = "";
     locationsFilterType.value = "all";
+  }
+
+  // Notice boards tab (the Atlas's second tab): a name search over the boards list.
+  const noticeBoardsSearch = ref("");
+  const noticeBoardsHasActiveFilters = computed(() => noticeBoardsSearch.value !== "");
+
+  function resetNoticeBoardsFilters() {
+    noticeBoardsSearch.value = "";
   }
 
   // Atlas explorer (DM) — which branches are open, which place is selected, and
@@ -56,16 +74,40 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
   // folded for good after a reload.
   const locationsTreeCollapsed = useStorage("grimoire:atlas:treeCollapsed", false, safeLocalStorage());
 
-  // The place the Atlas was left on. Selection itself lives in the URL
+  // The places opened lately, per campaign. Selection itself lives in the URL
   // (`/locations?at=<id>`) so that Back walks the trail of places visited, and
   // that is worth keeping — but it means leaving the Atlas by the sidebar and
   // returning through a bare `/locations` dropped the place you were looking
-  // at. This remembers it so arriving with no `at` can restore one.
+  // at. The head of a campaign's list is what arriving with no `at` restores,
+  // and the whole list fills the empty pane.
   //
   // Stored, not session state: coming back to the map you were reading is the
   // same kind of durable preference as the tree's fold, and it should survive a
-  // reload rather than only a Back.
-  const locationsLastSelectedId = useStorage<string | null>("grimoire:atlas:lastSelected", null, safeLocalStorage());
+  // reload rather than only a Back. Keys are kept in order of use, so the cap
+  // drops the campaigns left alone longest.
+  const locationsRecent = useStorage<Record<string, RecentPlaces>>("grimoire:atlas:recent", {}, safeLocalStorage());
+
+  function writeRecent(campaignId: string, recent: RecentPlaces) {
+    const { [campaignId]: _previous, ...others } = locationsRecent.value;
+    locationsRecent.value = Object.fromEntries([
+      ...Object.entries(others).slice(1 - RECENT_CAMPAIGNS_CAP),
+      [campaignId, recent],
+    ]);
+  }
+
+  function rememberPlace(campaignId: string, id: string) {
+    const earlier = locationsRecent.value[campaignId]?.ids ?? [];
+    writeRecent(campaignId, {
+      ids: [id, ...earlier.filter((x) => x !== id)].slice(0, RECENT_PLACES_CAP),
+      restore: true,
+    });
+  }
+
+  /** The DM went back to "All places": stay there, but keep the list. */
+  function stopRestoringPlace(campaignId: string) {
+    const recent = locationsRecent.value[campaignId];
+    if (recent) writeRecent(campaignId, { ids: recent.ids, restore: false });
+  }
 
   function rememberExpanded(ids: string[]) {
     locationsExpandedIds.value = ids.slice(-EXPANDED_CAP);
@@ -78,7 +120,7 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     );
   }
 
-  /** Opens every ancestor so a deep location can be revealed and selected. */
+  /** Opens these branches, leaving any already open as they are. */
   function revealLocationPath(ancestorIds: readonly string[]) {
     const missing = ancestorIds.filter((id) => !locationsExpandedIds.value.includes(id));
     if (missing.length) rememberExpanded([...locationsExpandedIds.value, ...missing]);
@@ -160,9 +202,14 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     locationsFilterType,
     locationsHasActiveFilters,
     resetLocationsFilters,
+    noticeBoardsSearch,
+    noticeBoardsHasActiveFilters,
+    resetNoticeBoardsFilters,
     locationsExpanded,
     locationsSelectedId,
-    locationsLastSelectedId,
+    locationsRecent,
+    rememberPlace,
+    stopRestoringPlace,
     locationsPaneMode,
     locationsTreeCollapsed,
     toggleLocationExpanded,

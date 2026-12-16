@@ -26,6 +26,8 @@ export const PARTY_MEMBER_MEMORIES_KEY = "party-member-memories";
 export const CHARACTER_CARETAKERS_KEY = "character-caretakers";
 /** Root of the owner's "while you were away" lines (#1059): the hand-over and chat rings refresh it. */
 export const WHILE_AWAY_KEY = "while-away";
+/** Root of the Hearth's open-loot read (#1437 t7): the table's drops, splits and offers still waiting on this player. A chat message rings it. */
+export const OPEN_LOOT_KEY = "open-loot";
 /** Every [secret] block in the campaign, for the NPC memory picker (#1053); any entity that can hold one rings it. */
 export const CAMPAIGN_SECRETS_KEY = "campaign-secrets";
 /** Root of the kin link queries (#1083), and of the players' kin projection that the same ring refreshes. */
@@ -216,7 +218,8 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   campaign_members: ["campaign-members", "campaigns", "my-memberships", PLAYER_SONGS_KEY],
   // A line a caretaker sends for a character reaches its owner's Hearth as it
   // is sent (#1059); the query is mounted only while there is a hand-over.
-  campaign_messages: ["loot_placements", WHILE_AWAY_KEY],
+  // OPEN_LOOT_KEY: the Hearth's "Waiting for you" reads the open drops, splits and offers by this narrow query (#1437 t7).
+  campaign_messages: ["loot_placements", WHILE_AWAY_KEY, OPEN_LOOT_KEY],
 };
 
 /** Every signal and its keys, exactly one entry per signal. Exported for the

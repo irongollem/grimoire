@@ -99,6 +99,19 @@ describe("the tours' anchors", () => {
   });
 });
 
+describe("the sidebar's anchors on the rail", () => {
+  // Bug caught: the DM sidebar folds to a rail and a tour step anchored on the full sidebar alone is dropped silently.
+  // (`dm-session` is the dashboard's Session widget, on the page in both states.)
+  it.each(["SidebarNav", "RailNav"])("%s carries the nav the tour's `aside nav` step points at", (file) => {
+    expect(readFileSync(`${process.cwd()}/src/components/layout/${file}.vue`, "utf8")).toMatch(/<nav\b/);
+  });
+
+  it("carries the account-menu anchor in both the full row and the rail's avatar", () => {
+    const menu = readFileSync(`${process.cwd()}/src/components/layout/AccountMenu.vue`, "utf8");
+    expect(menu.match(/data-tour="account-menu"/g)).toHaveLength(2);
+  });
+});
+
 describe("isAnchorAvailable", () => {
   it("is false when the selector matches nothing", () => {
     expect(isAnchorAvailable('[data-tour="ghost"]')).toBe(false);

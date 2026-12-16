@@ -7,7 +7,7 @@ summary: Keep the organisations of your world, who belongs to them, how they sta
 keywords: faction, factions, organisation, organization, membership, member, role, relation, connections, guild, government, religion, cult, house, noble house, lineage, succession, heir, seat, descent, party standing, reputation, populate, emblem, crest
 ---
 
-Factions are the organisations of your world: guilds, governments, cults, criminal networks, mercenary companies, secret societies and noble houses. A faction records who belongs to it, how it regards the party, how it feels about other factions, the places it holds and the gods it prays to. Find the list under **Campaign → Factions** in the sidebar.
+Factions are the organisations of your world: guilds, governments, cults, criminal networks, mercenary companies, secret societies and noble houses. A faction records who belongs to it, how it regards the party, how it feels about other factions, the places it holds and the gods it prays to. Find the list under **World → Factions** in the sidebar.
 
 ## Key ideas
 
