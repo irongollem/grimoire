@@ -216,6 +216,14 @@ describe("a rolled shop", () => {
     expect(r.reroll("stock", 0, typed(parts, "kind", "Hatter")).value).toBe(NO_STOCK);
   });
 
+  // Bug caught: Create stocking the current kind's wares while a pinned Stock row still shows the old kind's.
+  it("a pinned stock row keeps its wares when the kind is rerolled: Create stocks what the row shows", () => {
+    const { r, parts } = shopOf("Chandler");
+    const kindRerolled = parts.map((p) => (p.key === "kind" ? { ...p, value: "Fletcher" } : p));
+    expect(part(kindRerolled, "stock").value).toContain("Item candle");
+    expect(r.plan(kindRerolled).stock.map((i) => i.id)).toEqual(["candle", "rope", "tallow", "wick", "lamp"].map((k) => `id-${k}`));
+  });
+
   // Bug caught: wares the DM typed over being thrown away, or turned into catalogue rows matched by name.
   it("a stock row typed over is the DM's words in the description, with no catalogue rows", () => {
     const { r, parts } = shopOf("Chandler");

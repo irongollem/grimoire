@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   addStoreItems: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
-  canGenerate: true,
   locations: undefined as { id: string; name: string; parent_id: string | null; terrain: string | null; climate: string | null; location_type: string | null }[] | undefined,
   npcs: undefined as { id: string; name: string }[] | undefined,
   itemsLoading: false,
@@ -19,7 +18,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaignId: "c1", activeCampaign: { name: "Late in the Kind Country" } }),
+  useCampaignStore: () => ({ activeCampaignId: "c1", activeCampaign: { name: "Late in the Kind Country" } }),
 }));
 vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ nameEra: "late medieval" }) }));
 vi.mock("@/composables/canon/useCampaignPeoples", () => ({ useCampaignPeoples: () => ({ peoples: { value: [] } }) }));
@@ -49,13 +48,13 @@ const { BOOK_TABLE } = await import("@/lib/rollTables/tablesBook");
 
 const PARENT = "00000000-0000-4000-8000-0000000000d1";
 const KEEPER = "00000000-0000-4000-8000-0000000000b1";
-const proposal = (generator: string, inputs: Record<string, unknown> = {}, concept = ""): AskProposal => ({ proposalId: "p1", generator, concept, inputs });
+const proposal = (generator: string, inputs: Record<string, unknown> = {}): AskProposal => ({ proposalId: "p1", generator, concept: "", inputs });
 const dieTable = (id: string, labels: string[], extra: (i: number) => object = () => ({})) => ({
   id, name: id, dice: `1d${labels.length}`, entries: labels.map((label, i) => ({ id: `${id}${i}`, min: i + 1, max: i + 1, label, ...extra(i) })),
 });
 
-async function drafted(kind: "tavern" | "shop", inputs: Record<string, unknown> = {}, choices?: Record<string, boolean>, concept = "") {
-  const outcome = await usePlaceRollAdapter(kind).roll(proposal(kind, inputs, concept), choices, 5);
+async function drafted(kind: "tavern" | "shop", inputs: Record<string, unknown> = {}, choices?: Record<string, boolean>) {
+  const outcome = await usePlaceRollAdapter(kind).roll(proposal(kind, inputs), choices, 5);
   if (!outcome.ok) throw new Error(`expected a draft: ${JSON.stringify(outcome)}`);
   return outcome.draft;
 }
@@ -67,7 +66,6 @@ describe("the Tavern and Shop roll adapter", () => {
     mocks.createNpc.mockResolvedValue({ id: "npc-1" });
     mocks.updateLocation.mockResolvedValue({});
     mocks.addStoreItems.mockResolvedValue(undefined);
-    state.canGenerate = true;
     state.locations = [{ id: PARENT, name: "Harrow", parent_id: null, terrain: null, climate: null, location_type: "city" }];
     state.npcs = [{ id: KEEPER, name: "Mira Venn" }];
     state.items = [
@@ -169,6 +167,20 @@ describe("the Tavern and Shop roll adapter", () => {
       const result = await draft.create?.(draft.parts);
       expect(result?.record).toMatchObject({ id: "place-1" });
       expect(result?.parts.find((p) => !p.ok)).toMatchObject({ label: "Keeper", error: expect.stringContaining("boom") });
+      expect(result?.parts.find((p) => !p.ok)?.error).toContain("without its keeper");
+      expect(mocks.updateLocation).not.toHaveBeenCalled();
+    });
+
+    // Bug caught: a keeper that was made but not linked reported as "saved without its keeper" though they stand in the place.
+    it("says the keeper is saved but not linked when only the link to the place fails", async () => {
+      mocks.updateLocation.mockRejectedValue(new Error("link boom"));
+      const draft = await drafted("tavern");
+      const result = await draft.create?.(draft.parts);
+      expect(mocks.createNpc).toHaveBeenCalled();
+      const failed = result?.parts.filter((p) => !p.ok) ?? [];
+      expect(failed).toHaveLength(1);
+      expect(failed[0].error).toContain("saved but not linked");
+      expect(failed[0].error).not.toContain("without its keeper");
     });
 
     // Bug caught: a failed place save (the plan's limit) throwing, or reporting a record, so the card shows a saved tavern that is not.
@@ -178,19 +190,6 @@ describe("the Tavern and Shop roll adapter", () => {
       const result = await draft.create?.(draft.parts);
       expect(result?.record).toBeNull();
       expect(mocks.createNpc).not.toHaveBeenCalled();
-    });
-
-    // Bug caught: a steering line typed at Everything, then the slider lowered, saved as the place's notes though its box is hidden.
-    it("saves the concept as notes only at Everything", async () => {
-      const at = async () => {
-        mocks.createLocation.mockClear();
-        const draft = await drafted("tavern", {}, undefined, "A dockside inn");
-        await draft.create?.(draft.parts);
-        return mocks.createLocation.mock.calls[0][0].notes;
-      };
-      expect(await at()).not.toBeNull();
-      state.canGenerate = false;
-      expect(await at()).toBeNull();
     });
   });
 

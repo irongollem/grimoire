@@ -18,8 +18,14 @@ const encounter = specOf(CRAFT_GENERATORS, "encounter");
 /** The encounter's "Where" picker, without its aside: that line names the table a fight uses, which a wilderness roll does not. */
 const { aside: _aside, ...where } = encounter.inputs.location_id;
 
-/** A tavern and a shop take what a place takes, except the kind of place: they are that kind already. */
-const { location_type: _kindOfPlace, ...placeInputs } = location.inputs;
+/**
+ * A tavern and a shop are rolled from tables: they take only where they sit and who keeps them. The place's art, map sketch
+ * and links are drawn by a model (the roll saves no picture), and a roll has no concept to steer.
+ */
+const placeInputs: Record<string, AskInputSchema> = {
+  parent_id: location.inputs.parent_id,
+  keeper_npc_id: location.inputs.keeper_npc_id,
+};
 
 const habitat: AskInputSchema = {
   type: "string",
@@ -34,15 +40,11 @@ export const ANALOG_GENERATORS: readonly AskGenerator[] = [
     id: "tavern", action: "Create tavern", noun: "tavern", ending: "record",
     describe: "A tavern or inn rolled from tables: a name, a look, the thing it is known for. Never proposed by the model.",
     inputs: placeInputs,
-    opened: { image: true },
-    concept: { label: "Anything to steer it", placeholder: "A dockside inn that smugglers use…", max: 1000 },
   },
   {
     id: "shop", action: "Create shop", noun: "shop", ending: "record",
     describe: "A shop rolled from tables: a name, what it sells, a quirk. Never proposed by the model.",
     inputs: placeInputs,
-    opened: { image: true },
-    concept: { label: "Anything to steer it", placeholder: "A herbalist who only sells at night…", max: 1000 },
   },
   {
     id: "hoard", action: "Save hoard", noun: "hoard", ending: "record", fiveE: true,
@@ -57,7 +59,7 @@ export const ANALOG_GENERATORS: readonly AskGenerator[] = [
     opened: { tier: "auto" },
   },
   {
-    id: "wilderness", action: "Start as encounter", noun: "encounter", ending: "record", fiveE: true,
+    id: "wilderness", action: "Start this as an encounter", noun: "encounter", ending: "record", fiveE: true,
     describe: "A random wilderness encounter for a habitat. Never proposed by the model.",
     inputs: {
       location_id: where,

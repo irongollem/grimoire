@@ -56,7 +56,7 @@ export interface PlacePlan {
   /** Plain sentences for the description. */
   description: string;
   keeper: KeeperPlan;
-  /** The catalogue items the shop starts with (none for a tavern, for a typed-over stock row, or when none resolve). */
+  /** The catalogue items the shop starts with (none for a tavern, for a typed-over stock row, and exactly the row's wares otherwise; or when none resolve). */
   stock: StockItem[];
 }
 
@@ -116,6 +116,9 @@ export function rollPlace(kind: PlaceRollKind, env: PlaceRollEnv, seed: number):
 
   const givenKeeper = (): RolledPart => ({ key: "keeper", label: "Kept by", value: env.keeper === null ? "" : env.keeper.name, source: null, rollable: false, optional: true });
 
+  // The items behind each stock row, by the row's text (as the keepers are): a pinned Stock row keeps its wares when the kind is rerolled.
+  const stocks = new Map<string, StockItem[]>();
+
   /** The wares of a kind: the items its entry's `stock` marks that this campaign's books hold, in draft order, at most five. */
   function stockFor(kindValue: string): { value: string; items: StockItem[] } {
     const entries = env.find(BOOK_TABLE.shopKinds)?.entries ?? [];
@@ -126,7 +129,9 @@ export function rollPlace(kind: PlaceRollKind, env: PlaceRollEnv, seed: number):
   }
 
   function stockPart(kindValue: string): RolledPart {
-    return { key: "stock", label: "Stock", value: stockFor(kindValue).value, source: sourceLine("Shop kinds"), rollable: false, follows: "kind", optional: true };
+    const wares = stockFor(kindValue);
+    stocks.set(wares.value, wares.items);
+    return { key: "stock", label: "Stock", value: wares.value, source: sourceLine("Shop kinds"), rollable: false, follows: "kind", optional: true };
   }
 
   function kindPart(partSeedValue: number): RolledPart | null {
@@ -198,7 +203,7 @@ export function rollPlace(kind: PlaceRollKind, env: PlaceRollEnv, seed: number):
     const stock = current.find((p) => p.key === "stock");
     // A stock row the DM typed over (no table credited) is their words, not catalogue items: it goes in the description.
     const typed = stock !== undefined && stock.source === null ? text(current, "stock") : "";
-    const items = stock !== undefined && stock.source !== null ? stockFor(text(current, "kind")).items : [];
+    const items = stock !== undefined && stock.source !== null ? stocks.get(text(current, "stock")) ?? [] : [];
     const description = [sentence(text(current, "kind")), sentence(text(current, "quirk")), typed === "" ? "" : `Stock: ${sentence(typed)}`]
       .filter((line) => line !== "")
       .join(" ");

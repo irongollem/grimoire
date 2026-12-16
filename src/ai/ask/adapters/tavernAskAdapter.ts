@@ -76,7 +76,7 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
     if (keeperId !== null) peopleWanted.value = true;
     const parent = parentId === null ? null : locations.value?.find((l) => l.id === parentId) ?? null;
     const keeper = keeperId === null ? null : npcs.value?.find((n) => n.id === keeperId) ?? null;
-    return { parent, keeper: keeper ? { id: keeper.id, name: keeper.name } : null, concept: proposal.concept.trim() };
+    return { parent, keeper: keeper ? { id: keeper.id, name: keeper.name } : null };
   }
 
   function quote(proposal: AskProposal, choices?: AskChoices): AskQuote {
@@ -131,7 +131,7 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
     async function create(parts: readonly RolledPart[]): Promise<AskRunResult> {
       const plan = rolled.ok ? rolled.plan(parts) : null;
       if (plan === null || plan.name === "") return failedRun(noun, "Give it a name first.");
-      return savePlace(plan, { campaignId: campaignId!, parentId: parent?.id ?? null, concept: read.concept });
+      return savePlace(plan, { campaignId: campaignId!, parentId: parent?.id ?? null });
     }
 
     return {
@@ -154,7 +154,7 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
     };
   }
 
-  async function savePlace(plan: PlacePlan, where: { campaignId: string; parentId: string | null; concept: string }): Promise<AskRunResult> {
+  async function savePlace(plan: PlacePlan, where: { campaignId: string; parentId: string | null }): Promise<AskRunResult> {
     const { type, noun } = KINDS[kind];
     const existingKeeper = plan.keeper.kind === "existing" ? plan.keeper.id : null;
     let place;
@@ -165,8 +165,7 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
         description: plan.description === "" ? null : toTiptapJson(plan.description),
         player_summary: null,
         tags: [],
-        // The steering box is drawn only at Everything; below it a stale one is a hidden field and must not reach the record.
-        notes: campaign.canGenerate && where.concept !== "" ? toTiptapJson(where.concept) : null,
+        notes: null,
         era_start: null,
         era_end: null,
         parent_id: where.parentId,
@@ -196,13 +195,21 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
 
     const parts: AskRunPart[] = [{ label: noun, ok: true, credits: 0 }];
     if (plan.keeper.kind === "new") {
+      let keeperId: string | null = null;
       try {
-        const keeper = await createNpc(rolledNpcInsert(plan.keeper.row, where.campaignId, { location_id: place.id }));
-        await updateLocation({ id: place.id, update: { npc_owner_id: keeper.id } });
-        parts.push({ label: `Keeper: ${plan.keeper.row.name}`, ok: true, credits: 0 });
+        keeperId = (await createNpc(rolledNpcInsert(plan.keeper.row, where.campaignId, { location_id: place.id }))).id;
       } catch (e) {
         const message = isQuotaExceeded(e) ? "You have reached your limit of NPCs on this plan." : e instanceof Error ? e.message : "The keeper could not be saved.";
         parts.push({ label: "Keeper", ok: false, credits: 0, error: `${noun} saved without its keeper: ${message}` });
+      }
+      if (keeperId !== null) {
+        try {
+          await updateLocation({ id: place.id, update: { npc_owner_id: keeperId } });
+          parts.push({ label: `Keeper: ${plan.keeper.row.name}`, ok: true, credits: 0 });
+        } catch (e) {
+          // The person exists and stands in the place; only the link that makes them its keeper is missing.
+          parts.push({ label: `Keeper: ${plan.keeper.row.name}`, ok: false, credits: 0, error: `Keeper saved but not linked to the ${noun.toLowerCase()}: ${e instanceof Error ? e.message : "the link could not be saved."}` });
+        }
       }
     } else if (plan.keeper.kind === "existing") {
       parts.push({ label: "Keeper", ok: true, credits: 0 });

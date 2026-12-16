@@ -19,16 +19,15 @@ describe("the analog generators (#1449 round 4b)", () => {
     }
   });
 
-  // Bug caught: a second, drifted copy of the place inputs (a Tavern losing its "Kept by" picker, or asking the kind of place).
-  it("give a tavern and a shop the place's inputs minus the kind of place", () => {
+  // Bug caught: a Tavern losing its "Kept by" picker, or inheriting the Location's AI-drawn art, map sketch or links, or a concept box the roll ignores.
+  it.each(["tavern", "shop"])("give the %s Where and Kept by only, with no concept box and nothing a model draws", (id) => {
     const place = askGenerator("location")!.inputs;
-    for (const id of ["tavern", "shop"]) {
-      const inputs = askGenerator(id)!.inputs;
-      expect(inputs.location_type, id).toBeUndefined();
-      expect(inputs.parent_id).toBe(place.parent_id);
-      expect(inputs.keeper_npc_id).toBe(place.keeper_npc_id);
-      expect(Object.keys(inputs)).toEqual(Object.keys(place).filter((k) => k !== "location_type"));
-    }
+    const generator = askGenerator(id)!;
+    expect(Object.keys(generator.inputs)).toEqual(["parent_id", "keeper_npc_id"]);
+    expect(generator.inputs.parent_id).toBe(place.parent_id);
+    expect(generator.inputs.keeper_npc_id).toBe(place.keeper_npc_id);
+    expect(generator.concept).toBeUndefined();
+    expect(generator.opened).toBeUndefined();
   });
 
   // Bug caught: the encounter's "Uses <table> here" aside on the wilderness card, which would name the wrong table.
@@ -50,7 +49,7 @@ describe("the analog generators (#1449 round 4b)", () => {
   it("each end in a record, with an action and a noun", () => {
     for (const id of IDS) expect(ASK_GENERATORS.filter((g) => g.id === id)).toHaveLength(1);
     expect(IDS.map((id) => [askGenerator(id)!.action, askGenerator(id)!.noun])).toEqual([
-      ["Create tavern", "tavern"], ["Create shop", "shop"], ["Save hoard", "hoard"], ["Start as encounter", "encounter"],
+      ["Create tavern", "tavern"], ["Create shop", "shop"], ["Save hoard", "hoard"], ["Start this as an encounter", "encounter"],
     ]);
     for (const id of IDS) expect(askGenerator(id)!.ending).toBe("record");
   });
