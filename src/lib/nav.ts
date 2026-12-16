@@ -295,7 +295,7 @@ export const NAV_GROUPS: NavGroup[] = [
         plain: "in-world dates",
         to: "/calendar",
         icon: IconNavCalendar,
-        description: "Faerûn timeline",
+        description: "Your world's dates and events",
         requiresCampaign: true,
       },
     ],
