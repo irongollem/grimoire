@@ -1,4 +1,4 @@
-import type { AiLevel } from "@edge-shared/aiCalls.ts";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 
 /**
  * How the three stops of a campaign's AI choice read on screen (#1449), in order. The wording is the maintainer's;

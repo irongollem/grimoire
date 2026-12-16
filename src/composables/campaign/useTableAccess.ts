@@ -2,7 +2,7 @@ import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
-import { levelAllows } from "@edge-shared/aiCalls.ts";
+import { levelAllows } from "@edge-shared/aiLevels.ts";
 
 /**
  * Whether the AI table is open in the active campaign (#1021; `feature_access`, migration `20261119125826`).

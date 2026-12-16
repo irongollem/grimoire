@@ -162,7 +162,7 @@ import { childrenOf, type AtlasIndex } from "@/lib/locations/tree";
 import type { DarknessLevel } from "@/types/dungeonMap.types";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
-import { levelAllows } from "@edge-shared/aiCalls.ts";
+import { levelAllows } from "@edge-shared/aiLevels.ts";
 import { useCampaignById } from "@/composables/campaign/useCampaigns";
 import type { Location, LocationSummary } from "@/types/location.types";
 

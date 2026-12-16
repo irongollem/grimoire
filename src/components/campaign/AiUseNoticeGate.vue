@@ -46,7 +46,7 @@
 import { ref, watch } from "vue";
 import AiNoticeDialog from "@/components/campaign/AiNoticeDialog.vue";
 import { useCampaignStore } from "@/stores/campaign";
-import type { AiLevel } from "@edge-shared/aiCalls.ts";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { useAuthStore } from "@/stores/auth";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import { useAiAcknowledgements, type AiAcknowledgementKind } from "@/composables/ai/useAiAcknowledgements";

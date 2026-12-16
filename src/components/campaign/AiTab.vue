@@ -137,7 +137,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import StopSlider from "@/components/common/controls/StopSlider.vue";
 import HideAiArtRow from "@/components/campaign/HideAiArtRow.vue";
 import { AI_ALWAYS_THERE, AI_BELOW_EVERYTHING, AI_LEVEL_STOPS, AI_NONE_PICTURES, aiLevelDescription } from "@/data/aiLevels";
-import { effectiveAiLevel, type AiLevel } from "@edge-shared/aiCalls.ts";
+import { effectiveAiLevel, type AiLevel } from "@edge-shared/aiLevels.ts";
 
 const { isPro } = useSubscription();
 const { isChild } = useChildAccount();

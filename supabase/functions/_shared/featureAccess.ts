@@ -6,7 +6,7 @@
 // it must be quiet, so there is one gate and no second set of refusals to keep in step.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { levelAllows } from "./aiCalls.ts";
+import { levelAllows } from "./aiLevels.ts";
 
 export type GatedFeature = "ai_table";
 

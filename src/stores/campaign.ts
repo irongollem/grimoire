@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import type { Campaign } from "@/types/campaign.types";
-import { effectiveAiLevel, levelAllows, type AiLevel } from "@edge-shared/aiCalls.ts";
+import { effectiveAiLevel, levelAllows, type AiLevel } from "@edge-shared/aiLevels.ts";
 import { setPlayerSeat, setTheme } from "@/lib/themeRuntime";
 import { useAuthStore } from "@/stores/auth";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
@@ -254,7 +254,7 @@ export const useCampaignStore = defineStore("campaign", () => {
   // What this campaign allows (`campaigns.ai_level`, the three stops of #1449):
   // no AI, smart search only, or everything. Not chosen yet reads as smart search,
   // and no campaign as none. The server holds the same line per function
-  // (`_shared/aiCalls.ts`); these two only decide what is shown.
+  // (`_shared/aiCalls.ts`, its stops in `_shared/aiLevels.ts`); these two only decide what is shown.
   //
   // Both are false for a child account (#919), even one DMing its own campaign:
   // presentation only, the server is the real boundary (the edge functions'

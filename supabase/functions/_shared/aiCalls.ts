@@ -4,18 +4,9 @@
 // Function that reaches a model provider is listed here under exactly one tier, and gates on it server-side by naming
 // itself (`loadAiCampaign({ call })` or `allowsCall`). `aiCalls.test.ts` walks every function's imports and fails on
 // one that reaches a provider and is not listed, or is listed and never gates. Edge and browser code both read this
-// (`@edge-shared/aiCalls.ts`), so it imports nothing.
+// (`@edge-shared/aiCalls.ts`); the stops themselves are in `aiLevels.ts`, which the browser reads at boot.
 
-/** The three stops, lowest first. Stored as `campaigns.ai_level`; null is "not chosen yet". */
-export const AI_LEVELS = ["none", "search", "everything"] as const;
-export type AiLevel = (typeof AI_LEVELS)[number];
-
-/**
- * The least stop that allows a call: "search" finds, ranks, reads and checks text the DM wrote and writes nothing new
- * of its own (allowed at Smart search only and Everything); "everything" makes something: writes, paints, composes,
- * speaks or answers (allowed at Everything only). A making call may use retrieval inside itself.
- */
-export type AiTier = "search" | "everything";
+import { levelAllows, type AiTier } from "./aiLevels.ts";
 
 export type AiCall =
   | { tier: AiTier; what: string }
@@ -87,17 +78,6 @@ export type AiCallName = keyof typeof AI_CALLS;
 export type GatedCallName = {
   [K in AiCallName]: (typeof AI_CALLS)[K]["tier"] extends "outside" ? never : K;
 }[AiCallName];
-
-/** The stop a campaign behaves as. Unchosen (null) is Smart search only; anything unrecognised is No AI. */
-export function effectiveAiLevel(stored: unknown): AiLevel {
-  if (stored === null) return "search";
-  return (AI_LEVELS as readonly unknown[]).includes(stored) ? (stored as AiLevel) : "none";
-}
-
-export function levelAllows(stored: unknown, tier: AiTier): boolean {
-  const level = effectiveAiLevel(stored);
-  return level === "everything" || level === tier;
-}
 
 /** Whether a campaign storing `stored` allows this function's call. */
 export function allowsCall(stored: unknown, call: GatedCallName): boolean {

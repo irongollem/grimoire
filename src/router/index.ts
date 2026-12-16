@@ -6,7 +6,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
-import { levelAllows } from "@edge-shared/aiCalls.ts";
+import { levelAllows } from "@edge-shared/aiLevels.ts";
 import { systemOffers } from "@/systems/registry";
 import { featureForPath } from "./systemFeatures";
 import { campaignOwnerKey, fetchCampaignOwner, fetchTableAccess, tableAccessKey, TABLE_ACCESS_STALE_MS } from "@/composables/campaign/useTableAccess";

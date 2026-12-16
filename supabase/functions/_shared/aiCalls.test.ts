@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AI_CALLS, effectiveAiLevel, levelAllows, type AiCall } from "./aiCalls.ts";
+import { AI_CALLS, type AiCall } from "./aiCalls.ts";
+import { effectiveAiLevel, levelAllows } from "./aiLevels.ts";
 
 const FUNCTIONS = resolve(process.cwd(), "supabase/functions");
 /** A file that talks to a model provider, by the host it calls. */

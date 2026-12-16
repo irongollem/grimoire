@@ -62,7 +62,7 @@ import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import type { AiLevel } from "@edge-shared/aiCalls.ts";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 

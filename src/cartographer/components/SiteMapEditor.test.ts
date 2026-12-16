@@ -1,4 +1,4 @@
-import type { AiLevel } from "@edge-shared/aiCalls.ts";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { flushPromises, mount } from "@vue/test-utils";
 import { computed, defineComponent, h, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -70,7 +70,7 @@ import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import HideAiArtRow from "@/components/campaign/HideAiArtRow.vue";
 import StopSlider from "@/components/common/controls/StopSlider.vue";
 import { AI_LEVEL_STOPS, AI_NONE_PICTURES, aiLevelDescription } from "@/data/aiLevels";
-import type { AiLevel } from "@edge-shared/aiCalls.ts";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { useAiAcknowledgements, type AiAcknowledgementKind } from "@/composables/ai/useAiAcknowledgements";
 import { AI_USE_NOTICE_VERSION, AI_LIKENESS_NOTICE_VERSION, AI_PRO_REOFFER_NOTICE_VERSION } from "@/lib/legal";
 
