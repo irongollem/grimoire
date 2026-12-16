@@ -189,6 +189,7 @@
  */
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { historyBack } from "@/lib/historyBack";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
@@ -233,8 +234,8 @@ const backTo = computed(() => {
   // A picker is opened from more than one page (the editor, a notice, Features), and a player with no campaign has no
   // Character page to be sent to: it goes back where it was opened from (`meta.backToOrigin`).
   if (route.meta.backToOrigin) {
-    const from: unknown = router.options.history.state.back;
-    if (typeof from === "string" && from.startsWith("/play")) return from;
+    const from = historyBack(router);
+    if (from?.startsWith("/play")) return from;
     if (nav === null) return "/play/home";
   }
   if (typeof route.meta.back === "string") return route.meta.back;
