@@ -67,4 +67,6 @@ export function isConsumableItemType(itemType: string): boolean {
 export interface ItemPriceContext {
   rarity: string;
   consumable: boolean;
+  /** The editor's Cost text right now ("" when none), so Apply can say it replaces something. */
+  cost: string;
 }

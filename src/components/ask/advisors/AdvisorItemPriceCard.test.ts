@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { mount } from "@vue/test-utils";
 import { computed, ref } from "vue";
+import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 import type { CurrencyConfig } from "@/lib/currency/currency";
 import AdvisorItemPriceCard from "./AdvisorItemPriceCard.vue";
 
-const h = vi.hoisted(() => ({ bound: true, start: undefined as undefined | { rarity: string; consumable: boolean }, apply: vi.fn(), currency: null as unknown }));
+const h = vi.hoisted(() => ({ bound: true, start: undefined as undefined | { rarity: string; consumable: boolean; cost?: string }, apply: vi.fn(), currency: null as unknown }));
 vi.mock("@/ai/ask/useAdvisorTarget", () => ({ useAdvisorTarget: () => ({ bound: computed(() => h.bound), start: () => h.start, apply: h.apply }) }));
 vi.mock("@/composables/currency/useCurrency", () => ({ useCurrency: () => ({ currency: ref(h.currency) }) }));
 
@@ -16,6 +17,7 @@ const mountCard = () => mount(AdvisorItemPriceCard, { props: { item } });
 
 describe("AdvisorItemPriceCard", () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     h.bound = true;
     h.start = undefined;
     h.currency = DND5E_CURRENCY;
@@ -45,6 +47,30 @@ describe("AdvisorItemPriceCard", () => {
     expect(w.get('[data-testid="ask-advisor-apply"]').text()).toBe("Apply to item (4,000 gp)");
     await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
     expect(h.apply).toHaveBeenCalledWith("4000 gp");
+  });
+
+  // Bug caught: Apply silently overwriting a Cost the DM typed, with nothing saying so.
+  it("shows the current Cost and says Apply replaces it", () => {
+    h.start = { rarity: "rare", consumable: false, cost: "50 gp" };
+    const w = mountCard();
+    expect(w.text()).toContain("Now: 50 gp.");
+    expect(w.get('[data-testid="ask-advisor-apply"]').text()).toBe("Replace cost with 4,000 gp");
+  });
+
+  // Bug caught: an empty Cost read as a cost, so "Now:" and "Replace" show on an item with nothing to replace.
+  it("shows no Now line and the plain Apply label when no cost is set", () => {
+    h.start = { rarity: "rare", consumable: false, cost: "" };
+    const w = mountCard();
+    expect(w.text()).not.toContain("Now:");
+    expect(w.get('[data-testid="ask-advisor-apply"]').text()).toBe("Apply to item (4,000 gp)");
+  });
+
+  // Bug caught: offering Apply for a Cost that already is the price (also written another way: grouping, case).
+  it("offers no Apply when the Cost already equals the suggested price", () => {
+    h.start = { rarity: "rare", consumable: false, cost: "4,000 GP" };
+    const w = mountCard();
+    expect(w.find('[data-testid="ask-advisor-apply"]').exists()).toBe(false);
+    expect(w.text()).toContain("Cost already matches");
   });
 
   // Bug caught: Apply drawn on a card the shelf opened, with no form to write into.

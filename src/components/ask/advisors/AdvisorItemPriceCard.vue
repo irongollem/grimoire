@@ -4,7 +4,7 @@
     title="Item price"
     :headline="headline"
     :working="working"
-    :apply-label="bound && suggested !== null ? `Apply to item (${say(suggested)})` : null"
+    :apply-label="applyLabel"
     @apply="apply(suggested ?? '')"
   >
     <div class="flex flex-col gap-3">
@@ -34,6 +34,7 @@ import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { useAdvisorTarget } from "@/ai/ask/useAdvisorTarget";
 import type { AskItem } from "@/composables/ask/askItems";
 import { useCurrency } from "@/composables/currency/useCurrency";
+import { coinValue, parsePrice } from "@/lib/currency/currency";
 import { advisorMeta } from "@/lib/ask/askAdvisor";
 import { rarityPriceAdvice, type ItemPriceContext } from "@/systems/dnd5e/currency/rarityPriceHints";
 import { ITEM_RARITIES, ITEM_RARITY_LABELS, type ItemRarity } from "@/types/item.types";
@@ -50,9 +51,25 @@ const consumable = ref(from?.consumable ?? false);
 /** Thousands are grouped for reading ("200,000 gp", as the editor's hint writes it); the value Apply writes stays plain. */
 const say = (price: string) => price.replace(/\d{4,}/g, (n) => Number(n).toLocaleString("en-US"));
 
+/** The editor's Cost when the card opened ("" when none). */
+const currentCost = (from?.cost ?? "").trim();
+
 const advice = computed(() => rarityPriceAdvice(rarity.value, consumable.value, currency.value));
 const label = computed(() => ITEM_RARITY_LABELS[rarity.value]);
 const suggested = computed(() => (advice.value.kind === "price" ? advice.value.price : null));
+
+/** The Cost already says the suggested price (compared as coin value, so "4000 gp" and "4,000 GP" agree). */
+const costMatches = computed(() => {
+  if (!currentCost || suggested.value === null) return false;
+  const a = parsePrice(currentCost, currency.value);
+  const b = parsePrice(suggested.value, currency.value);
+  return a !== null && b !== null && coinValue(a, currency.value) === coinValue(b, currency.value);
+});
+
+const applyLabel = computed(() => {
+  if (!bound.value || suggested.value === null || costMatches.value) return null;
+  return currentCost ? `Replace cost with ${say(suggested.value)}` : `Apply to item (${say(suggested.value)})`;
+});
 
 const headline = computed(() => {
   const a = advice.value;
@@ -63,6 +80,13 @@ const headline = computed(() => {
 });
 
 const working = computed<string[]>(() => {
+  const lines = priceLines();
+  if (bound.value && currentCost) lines.push(`Now: ${say(currentCost)}.`);
+  if (costMatches.value) lines.push("Cost already matches.");
+  return lines;
+});
+
+function priceLines(): string[] {
   const a = advice.value;
   if (a.kind === "price") {
     return a.consumable
@@ -73,5 +97,5 @@ const working = computed<string[]>(() => {
   if (a.kind === "priceless") return ["An artifact is not for sale; name its price in a quest, not in coins."];
   if (a.kind === "no-coins") return [`${label.value} items have a guideline price in gold pieces, which your coins cannot write whole, so no price is suggested.`];
   return ["Pick a rarity."];
-});
+}
 </script>

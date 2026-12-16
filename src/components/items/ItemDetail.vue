@@ -598,7 +598,7 @@ const { offers } = useGameSystem();
 const { open: openPriceAdvisor } = useAdvisorOpen<string, ItemPriceContext>(
   "item-price",
   {
-    context: () => ({ rarity: rarity.value, consumable: isConsumableItemType(itemType.value) }),
+    context: () => ({ rarity: rarity.value, consumable: isConsumableItemType(itemType.value), cost: cost.value }),
     apply: (price) => {
       cost.value = price;
     },

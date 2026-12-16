@@ -374,7 +374,13 @@ describe("ItemDetail Advise on price", () => {
     const w = open(base({ item_type: "potion", rarity: "uncommon" }));
     await advise(w).trigger("click");
     expect(h.openAdvisor).toHaveBeenCalled();
-    expect(h.filler?.context()).toEqual({ rarity: "uncommon", consumable: true });
+    expect(h.filler?.context()).toEqual({ rarity: "uncommon", consumable: true, cost: "" });
+  });
+
+  // Bug caught: the card not knowing the Cost the editor already holds, so Apply overwrites it unannounced.
+  it("hands the card the Cost text the form holds now", async () => {
+    open(base({ cost: "50 gp" }));
+    expect(h.filler?.context()).toMatchObject({ cost: "50 gp" });
   });
 
   // Bug caught: Apply writing nowhere, or saving the item instead of filling the Cost field.
