@@ -1,7 +1,9 @@
 /*
- * Gradient noise and fBm for terrain (#1456). The guarantee: refining a window never moves what the coarser
- * level drew. Octave j has wavelength 2^j m and is exactly 0 on every multiple of it, so the octaves a level
- * leaves out (j <= lod) add nothing at that level's nodes.
+ * Noise and fBm for terrain (#1456), built like midpoint displacement. The guarantee: refining a window never
+ * moves what the coarser level drew. Octave j lives on a lattice 2^j m apart. It gives the nodes new at that
+ * level a value of their own and adds exactly nothing on the coarser level's nodes (every second one), so a
+ * level-k node is finished once octave k has been added. The top octave has no coarser level and is random on
+ * every node: it is the ground everything else displaces.
  *
  * That rests on each octave's lattice sitting on the origin: no per-octave offset, rotation or domain warp
  * (each moves the zeros off the nodes), and no normalising by the amplitudes included, which would rescale the
@@ -32,41 +34,48 @@ const GRAD: readonly (readonly [number, number])[] = [
   [D, -D],
 ];
 
-/** No unit-gradient noise in 2D exceeds sqrt(2)/2; rounded up. */
-const GNOISE_MAX = 0.7072;
+/** How far a node's own value reaches either way, beside the slope through it. */
+const VALUE = 0.5;
+/** VALUE, plus sqrt(2)/2 which no unit-gradient noise in 2D exceeds, rounded up. */
+const OCTAVE_MAX = 1.2072;
 
 function fade(t: number): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
-function corner(seed: Seed, st: StageKey, cx: number, cy: number, j: number, dx: number, dy: number): number {
-  const g = GRAD[hash32(seed, st, cx, cy, j) & 7];
-  return g[0] * dx + g[1] * dy;
+/** What one lattice node contributes at (dx, dy) cells from it: its value and the slope through it. */
+function corner(seed: Seed, st: StageKey, cx: number, cy: number, j: number, dx: number, dy: number, top: boolean) {
+  const h = hash32(seed, st, cx, cy, j);
+  const g = GRAD[h & 7];
+  // Even both ways is a node of the level above, which must keep the value it already has.
+  const coarser = !top && (cx & 1) === 0 && (cy & 1) === 0;
+  const value = coarser ? 0 : VALUE * ((h >>> 8) / 8388608 - 1);
+  return value + g[0] * dx + g[1] * dy;
 }
 
-/** 2D gradient noise of wavelength 2^j m at (x, y) metres. */
-export function gnoise(seed: Seed, st: StageKey, x: number, y: number, j: number): number {
+/** One octave of wavelength 2^j m at (x, y) metres. `top` marks the coarsest octave of a sum. */
+export function octave(seed: Seed, st: StageKey, x: number, y: number, j: number, top = false): number {
   const w = stepOf(j);
   const ix = Math.floor(x / w);
   const iy = Math.floor(y / w);
   const fx = x / w - ix;
   const fy = y / w - iy;
   const u = fade(fx);
-  const n00 = corner(seed, st, ix, iy, j, fx, fy);
-  const n10 = corner(seed, st, ix + 1, iy, j, fx - 1, fy);
-  const n01 = corner(seed, st, ix, iy + 1, j, fx, fy - 1);
-  const n11 = corner(seed, st, ix + 1, iy + 1, j, fx - 1, fy - 1);
+  const n00 = corner(seed, st, ix, iy, j, fx, fy, top);
+  const n10 = corner(seed, st, ix + 1, iy, j, fx - 1, fy, top);
+  const n01 = corner(seed, st, ix, iy + 1, j, fx, fy - 1, top);
+  const n11 = corner(seed, st, ix + 1, iy + 1, j, fx - 1, fy - 1, top);
   const north = n00 + u * (n10 - n00);
   const south = n01 + u * (n11 - n01);
   return north + fade(fy) * (south - north);
 }
 
-/** The octaves longer than 2^lod m, coarsest first. */
+/** The top octave and every finer one down to wavelength 2^lod m, coarsest first. */
 export function fbm(seed: Seed, st: StageKey, x: number, y: number, spec: FbmSpec, lod: number): number {
   let sum = 0;
   let amp = 1;
-  for (let j = spec.top; j >= spec.bottom && j > lod; j--) {
-    sum += amp * gnoise(seed, st, x, y, j);
+  for (let j = spec.top; j >= spec.bottom && (j >= lod || j === spec.top); j--) {
+    sum += amp * octave(seed, st, x, y, j, j === spec.top);
     amp *= spec.gain;
   }
   return sum;
@@ -77,8 +86,8 @@ export function fbmResidual(spec: FbmSpec, lod: number): number {
   let omitted = 0;
   let amp = 1;
   for (let j = spec.top; j >= spec.bottom; j--) {
-    if (j <= lod) omitted += amp;
+    if (j < lod && j < spec.top) omitted += amp;
     amp *= spec.gain;
   }
-  return GNOISE_MAX * omitted;
+  return OCTAVE_MAX * omitted;
 }
