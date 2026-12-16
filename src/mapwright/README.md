@@ -2,10 +2,10 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel: no generator, screen or schema.
+Cartographer, not a mode of it. So far this slice is the kernel and the town generator: no drawing, screen or schema.
 
-`public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time). Nothing
-outside the slice reads it yet.
+`public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time) and
+`public/town.ts` the town recipe and model. Nothing outside the slice reads them yet.
 
 ## Space and detail
 
@@ -45,6 +45,22 @@ outside the slice reads it yet.
 - `flood(request)` spreads from many seeds over a finite lattice: drainage and flow, or realm borders.
 - `createKernelClient()` runs window and path jobs in a worker. A proposal is a function and cannot cross, so a
   generator that has one runs its own job. There is no cancel; drop a stale reply.
+
+## The town generator (`lib/town/`)
+
+`generateTown(recipe)` (`generate.ts`) returns the whole history of a town as plain data; `view.ts` cuts the
+moment a population shows (`townAt`, `sheetFor`, `roadRunsAt`). About 1 s and 7 MB of JSON for a fully grown
+town; nothing of it is stored.
+
+- **It never reads `recipe.population`.** So growing cannot move anything.
+- **Two clocks.** Stages work in raw time, which is spatial (when the town's edge gets there). `clock.ts` turns it
+  into `born` once, by ranking the houses: `born` is the same population for every town, 20,000 souls at 1.
+- **Roads carry their dates per vertex** (`since`). The great roads climb to avenue; every other road gets at most
+  one class more than it was laid with. An upgrade changes the class, never the line (the maintainer, 16 Dec 2026).
+- **Locks are a geometry snapshot** (`locks.ts`, `lockBlock`). They hold blocks, lots, houses and road stretches;
+  not yet a landmark, square or ward inside the block.
+- A pin beside a great road bends it round the pin's ground; only when that fails is the road routed afresh.
+- There is no worker job for it yet: `generateTown` is pure and JSON both ways, so the screen (story 6) adds one.
 
 ## Not here yet
 
