@@ -25,7 +25,7 @@ export const SOURCE = "grimoire-names";
 export const ID_PREFIX = "grimoire_names";
 const TOOL = "scripts/names/build-migration.mjs";
 
-/** The book the eleven cultures live in; `20261215151715_name_cultures` creates its row first, this keeps it current. */
+/** The book the eleven cultures live in; `20261216095330_name_cultures` creates its row first, this keeps it current. */
 export const BOOK = {
   key: SOURCE,
   title: "Grimoire Names",

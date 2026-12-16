@@ -180,7 +180,7 @@ records the decision and its current build status.
 `'search'` ("Smart search only"), `'everything'` ("Everything", the chooser's
 default) or `null` (not chosen yet; behaves as `'search'`). Only the owner may
 set it (`private.guard_campaign_owner_columns`). It replaced the boolean
-`campaigns.ai_enabled` in migration `20261215002755`, which dropped that column.
+`campaigns.ai_enabled` in migration `20261216095327`, which dropped that column.
 
 | Stop | What runs | What is sent to a provider |
 |---|---|---|

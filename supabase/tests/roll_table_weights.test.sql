@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(11);
 
--- Weighted roll tables (20261215032702, #1449): a table with no die is rolled by its entries' weights, and a
+-- Weighted roll tables (20261216095328, #1449): a table with no die is rolled by its entries' weights, and a
 -- question made from one rolls 1..total weight. Each test names the bug it fails on.
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)

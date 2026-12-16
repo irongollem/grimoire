@@ -1,7 +1,7 @@
 -- The demo copy refuses a name pin that points outside the template (#1449).
 --
 -- One Fact, One Place: no table or column is added. `locations`, `factions` and `species` each gained
--- `name_culture_id` (text: a campaign roll table's uuid, or a library id) in 20261215151715. copy_demo_template
+-- `name_culture_id` (text: a campaign roll table's uuid, or a library id) in 20261216095330. copy_demo_template
 -- checks references outside the template through uuid foreign keys only, so a pin to a roll table the template does
 -- not carry passed unchecked and every demo loader got a pin they cannot read. It now raises, the way its other two
 -- outside-reference checks do. Only the function body changes (create or replace): same security definer, same
