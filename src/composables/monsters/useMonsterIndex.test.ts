@@ -81,6 +81,15 @@ describe("useMonsterIndex", () => {
     expect(data.value?.map((m) => m.id)).toEqual(["srd_wolf"]);
   });
 
+  // Bug caught: the index not reading conceptual_key, so a table book's link to the 2024 wolf never finds the 2014 one.
+  it("reads each library row's conceptual key, the creature identity shared across rulesets", async () => {
+    fake.seed("library_monsters", [{ ...entry("srd_wolf", "Wolf"), conceptual_key: "wolf" }]);
+    const { data } = run(() => useMonsterIndex(() => ({ sides: "library" })));
+    await flushPromises();
+    expect(fake.calls.find((c) => c.target === "library_monsters")?.columns).toContain("conceptual_key");
+    expect(data.value?.[0]?.conceptual_key).toBe("wolf");
+  });
+
   const mine = (id: string, name: string, over: Record<string, unknown> = {}) => ({
     ...entry(id, name), open5e_import: false, campaign_id: null, user_id: "user-1", ...over,
   });

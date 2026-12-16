@@ -3,7 +3,8 @@ import { isPreviewAdapter, isRollOnlyAdapter, type AnyAskAdapter } from "@/lib/a
 // The wilderness adapter reads the Atlas, the Bestiary, the tables and the party through vue-query hooks, which need a component.
 vi.mock("@/composables/ask/useFamiliarTables", () => ({ useFamiliarTables: () => ({ ready: { value: false }, failed: { value: false }, resolve: () => null }) }));
 vi.mock("@/composables/locations/useLocations", () => ({ useAllLocations: () => ({ data: { value: undefined } }) }));
-vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => ({ data: { value: undefined } }) }));
+vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => ({ data: { value: undefined }, isLoading: { value: false } }) }));
+vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
 vi.mock("@/composables/encounters/useGenerateEncounter", () => ({ useGenerateEncounter: () => ({ saveStartedEncounter: vi.fn() }) }));
 
 import useWildernessAskAdapter from "./wildernessAskAdapter";

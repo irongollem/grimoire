@@ -116,7 +116,7 @@ Labels: **Trivial / Easy / Medium / Hard / Deadly / Legendary**, with a threshol
 
 ## Generating an encounter with AI
 
-Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost.
+Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Below Everything the list shows **Roll** instead: it opens a Wilderness encounter card that rolls a situation from the habitat of the place the party is in (or one you pick on the card), free. When the roll names a creature from your Bestiary, **Start this as an encounter** makes the encounter with that creature and a How many you can change; otherwise **Copy** keeps the text.
 
 1. Describe the fight in **What to make**: e.g. "Goblin ambush on the forest road, levels 3–5, a betrayal mid-fight".
 2. Pick a **Difficulty**: **Auto**, **Easy**, **Medium**, **Hard**, or **Deadly**.

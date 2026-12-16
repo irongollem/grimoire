@@ -213,6 +213,8 @@ export type MonsterUpdate = Partial<MonsterInsert>;
 export interface MonsterIndexEntry {
   id: string;
   name: string;
+  /** A library row's creature identity, the same across rulesets and books ("wolf"); absent on an own row. */
+  conceptual_key?: string | null;
   monster_type: MonsterType;
   size: MonsterSize;
   /** Lifted from `stat_block.challenge_rating`; null when a stat block carries none. */

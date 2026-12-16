@@ -70,6 +70,11 @@ export interface RolledDraft {
    * Absent on a draft that makes no record (a rumour: it is copied or pinned): the card draws no Create then.
    */
   create?(parts: readonly RolledPart[]): Promise<AskRunResult>;
+  /**
+   * Whether Create is offered for the rows as they stand (a wilderness situation that names no creature can only be
+   * copied). Asked again after every change; absent means always. `create` still refuses on its own: this only hides the button.
+   */
+  canCreate?(parts: readonly RolledPart[]): boolean;
   /** Extra buttons (Copy, Pin to a notice board). */
   actions?: readonly RolledAction[];
   /** The hand-off to the AI route: the proposal's concept and inputs the rows become. Absent where the generator has no AI route. */

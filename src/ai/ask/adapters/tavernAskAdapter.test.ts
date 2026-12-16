@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   canGenerate: true,
   locations: undefined as { id: string; name: string; parent_id: string | null; terrain: string | null; climate: string | null; location_type: string | null }[] | undefined,
   npcs: undefined as { id: string; name: string }[] | undefined,
+  itemsLoading: false,
   items: undefined as { id: string; name: string; conceptual_key: string | null; source_document_key: string | null; bases: null }[] | undefined,
   tables: [] as { id: string; name: string; dice: string | null; entries: unknown[]; name_patterns?: string[] | null }[],
 }));
@@ -40,7 +41,7 @@ vi.mock("@/composables/npcs/useNpcs", () => ({
   useCreateNpcInCampaign: () => ({ mutateAsync: mocks.createNpc }),
 }));
 vi.mock("@/composables/items/useStoreItems", () => ({ useAddStoreItems: () => ({ mutateAsync: mocks.addStoreItems }) }));
-vi.mock("@/composables/items/useItemIndex", () => ({ useItemIndex: () => ({ data: { get value() { return state.items; } } }) }));
+vi.mock("@/composables/items/useItemIndex", () => ({ useItemIndex: () => ({ data: { get value() { return state.items; } }, isLoading: { get value() { return state.itemsLoading; } } }) }));
 
 const { default: useTavernAskAdapter, usePlaceRollAdapter } = await import("./tavernAskAdapter");
 const { default: useShopAskAdapter } = await import("./shopAskAdapter");

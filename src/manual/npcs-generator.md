@@ -12,7 +12,7 @@ The NPC Generator makes NPCs faster than the full editor. You fill in a handful 
 ## Key ideas
 
 - **Roll** uses no AI and no credits, at every setting of the AI slider.
-- **Generate** needs the campaign set to **Everything** and enough credits to cover the cost. It works the same on every plan.
+- **Generate** needs the campaign set to **Everything** and enough credits to cover the cost. It works the same on every plan. Below Everything the NPC Tracker shows **Roll** in its place, which opens the same card with its free Roll route.
 - Everything you fill in on the card is a constraint the AI is told to respect, not just a starting point it might ignore.
 
 ## The card

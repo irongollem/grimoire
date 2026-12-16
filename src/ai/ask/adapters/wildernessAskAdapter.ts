@@ -16,11 +16,14 @@ import { askChoice, failedRun, saveFailure } from "@/ai/ask/adapters/askAdapterK
 import { askString, readAskInputs } from "@/ai/ask/askInputs";
 import { copyAction } from "@/ai/ask/rollers/copyAction";
 import { untilReady } from "@/ai/ask/rollers/untilReady";
+import { fetchConceptualKeys, linkedMonsterIds, resolveLinkedMonster } from "@/ai/ask/adapters/wildernessLinks";
+import { BOOK_TABLE } from "@/lib/rollTables/tablesBook";
 import { chooseHabitat, encounterPlan, habitatLabel, rollWilderness, wildernessFleshOut, type HabitatPlace } from "@/ai/ask/adapters/wildernessRoll";
 import { useFamiliarTables } from "@/composables/ask/useFamiliarTables";
 import { useGenerateEncounter } from "@/composables/encounters/useGenerateEncounter";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
+import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useToast } from "@/composables/useToast";
 
 export default function useWildernessAskAdapter(): AskRollAdapter {
@@ -32,7 +35,8 @@ export default function useWildernessAskAdapter(): AskRollAdapter {
   const { data: locations } = useAllLocations(() => lookupsWanted.value);
   const rollWanted = ref(false);
   const tables = useFamiliarTables(() => rollWanted.value);
-  const { data: monsters } = useMonsterIndex(() => ({ enabled: rollWanted.value }));
+  const { data: monsters, isLoading: monstersLoading } = useMonsterIndex(() => ({ enabled: rollWanted.value }));
+  const { ruleset } = useTableRuleset();
   const lookupsLoading = computed(() => lookupsWanted.value && locations.value === undefined);
 
   /** What the card says: the place when it is there and kept, and the habitat word. */
@@ -57,20 +61,24 @@ export default function useWildernessAskAdapter(): AskRollAdapter {
   async function roll(proposal: AskProposal, choices: AskChoices | undefined, seed: number): Promise<RollOutcome> {
     rollWanted.value = true;
     understand(proposal, choices);
-    const settled = await untilReady(() => tables.ready.value && !lookupsLoading.value && monsters.value !== undefined, () => tables.failed.value);
+    const settled = await untilReady(() => tables.ready.value && !lookupsLoading.value && !monstersLoading.value && monsters.value !== undefined, () => tables.failed.value);
     if (!settled) return { ok: false, result: failedRun("Encounter", "The tables could not be read. Try again.") };
     const read = understand(proposal, choices);
     if (read.habitat === null) {
       return { ok: false, result: failedRun("Encounter", "Pick a habitat on the card: this place does not say what land the party is crossing.") };
     }
     const bestiary = monsters.value ?? [];
+    // A link names one library row, which a campaign on the other ruleset cannot see: its creature key finds the visible twin.
+    let keys: Map<string, string>;
+    try {
+      keys = await fetchConceptualKeys(linkedMonsterIds(tables.resolve(BOOK_TABLE.wilderness[read.habitat.habitat])?.entries ?? []));
+    } catch {
+      return { ok: false, result: failedRun("Encounter", "The creatures could not be read. Try again.") };
+    }
     const rolled = rollWilderness(
       {
         find: tables.resolve,
-        monsterFor: (ref) => {
-          const found = bestiary.find((m) => m.id === ref.id);
-          return found === undefined ? null : { id: found.id, name: found.name };
-        },
+        monsterFor: (ref) => resolveLinkedMonster(ref, bestiary, keys, ruleset.value),
       },
       read.habitat.habitat,
       seed,
@@ -108,6 +116,11 @@ export default function useWildernessAskAdapter(): AskRollAdapter {
         parts: rolledParts,
         reroll,
         create,
+        // An entry with no creature of the Bestiary's offers Copy and Flesh this out, not an encounter.
+        canCreate: (current) => {
+          const situation = current.find((p) => p.key === "situation")?.value.trim();
+          return situation !== undefined && links.monsterOf(situation) !== null;
+        },
         actions: [copyAction("situation", toast)],
         fleshOut: (parts) => wildernessFleshOut(parts, placeId),
       },

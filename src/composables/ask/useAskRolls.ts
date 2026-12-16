@@ -62,15 +62,21 @@ export function useAskRolls(deps: AskRollsDeps) {
     return card.source.kind === "proposal" ? findItem(thread.items, card.source.proposalItemId, "proposal") : undefined;
   }
 
+  /** Create is drawn while the draft can save the rows as they stand (`canCreate`); a draft without it always can. */
+  function syncCreate(card: RolledItem, draft: RolledDraft) {
+    const offered = draft.create !== undefined && draft.action !== "" && (draft.canCreate?.(plain(card.parts)) ?? true);
+    card.createLabel = offered ? draft.action : null;
+  }
+
   /** The card with what a draft says. */
   function fill(card: RolledItem, draft: RolledDraft) {
     card.noun = draft.noun;
-    card.createLabel = draft.create && draft.action !== "" ? draft.action : null;
     card.titleKey = draft.titleKey;
     card.titleTemplate = draft.titleTemplate;
     card.actions = (draft.actions ?? []).map((a) => ({ label: a.label, doneLabel: a.doneLabel }));
     card.canFleshOut = draft.fleshOut !== undefined;
     card.parts = draft.parts.map((p) => ({ ...p, pinned: false }));
+    syncCreate(card, draft);
     card.needsBook = undefined;
     card.error = undefined;
     card.doneActions = {};
@@ -152,6 +158,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     const next = draft.reroll(key, newSeed(), plain(card.parts));
     card.parts[index] = { ...next, key, pinned: part.pinned };
     refollow(card, draft, key);
+    syncCreate(card, draft);
     actionsFresh(card);
   }
 
@@ -185,6 +192,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     held.part.pinned = true;
     held.card.error = undefined;
     refollow(held.card, held.draft, key);
+    syncCreate(held.card, held.draft);
     actionsFresh(held.card);
   }
 

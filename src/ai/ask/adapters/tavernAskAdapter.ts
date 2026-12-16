@@ -64,7 +64,7 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
   const peopleWanted = ref(false);
   const { data: npcs } = useNpcs(() => peopleWanted.value);
   const itemsWanted = ref(false);
-  const { data: itemIndex } = useItemIndex(() => ({ enabled: itemsWanted.value }));
+  const { data: itemIndex, isLoading: itemsLoading } = useItemIndex(() => ({ enabled: itemsWanted.value }));
   const lookupsLoading = computed(() => lookupsWanted.value && (locations.value === undefined || factions.value === undefined));
   const peopleLoading = computed(() => peopleWanted.value && npcs.value === undefined);
 
@@ -101,7 +101,7 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
     itemsWanted.value = kind === "shop";
     understand(proposal);
     const settled = await untilReady(
-      () => tables.ready.value && !lookupsLoading.value && !peopleLoading.value && (kind === "tavern" || itemIndex.value !== undefined),
+      () => tables.ready.value && !lookupsLoading.value && !peopleLoading.value && (kind === "tavern" || (!itemsLoading.value && itemIndex.value !== undefined)),
       () => tables.failed.value,
     );
     if (!settled) return { ok: false, result: failedRun(noun, "The tables could not be read. Try again.") };

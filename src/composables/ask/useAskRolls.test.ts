@@ -277,6 +277,19 @@ describe("useAskRolls: the extra buttons", () => {
   });
 });
 
+describe("useAskRolls: canCreate", () => {
+  // Bug caught: Create drawn for a roll that cannot be saved (a wilderness situation naming no creature), or left drawn after a reroll or edit changed the answer.
+  it("draws Create only while the draft can create the rows as they stand, and asks again after a change", async () => {
+    const h = harness({ over: { canCreate: (parts) => parts.some((p) => p.value.includes("Voss")) } });
+    await h.start();
+    expect(h.card().createLabel).toBe("Create NPC");
+    h.rolls.edit(h.id(), "name", "Nobody");
+    expect(h.card().createLabel).toBeNull();
+    h.rolls.edit(h.id(), "name", "Voss");
+    expect(h.card().createLabel).toBe("Create NPC");
+  });
+});
+
 describe("useAskRolls: Flesh this out with AI", () => {
   // Bug caught: the hand-off saving a record, or leaving the proposal a stale previewing state with its fields unchanged.
   it("hands the rows to the proposal as a quote and saves nothing", async () => {
