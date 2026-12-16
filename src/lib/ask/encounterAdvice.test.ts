@@ -84,6 +84,14 @@ describe("merged rows and unknown challenge ratings", () => {
     expect(creatureXpLine(null)).toBe("CR unknown · not counted");
   });
 
+  // Bug caught: a blank or "?" challenge rating read "CR ???" and was counted as a creature worth 0 XP.
+  it("treats a blank or unreadable challenge rating as unknown", () => {
+    expect(creatureXpLine("  ")).toBe("CR unknown · not counted");
+    expect(creatureXpLine("?")).toBe("CR unknown · not counted");
+    const a = adviseEncounter([goblins(3), { id: "x", name: "Mystery", cr: " ", count: 1 }], heroes(4, 3));
+    expect(a.difficulty).toMatchObject({ rawXp: 150, adjustedXp: 300, enemyCount: 3 });
+  });
+
   // Bug caught: a CR-less creature added XP or raised the group multiplier; 3 goblins (150 x2 = 300) plus one unknown must stay 300.
   it("leaves an unknown creature out of the XP and says so in the working", () => {
     const a = adviseEncounter([goblins(3), { id: "x", name: "Mystery", cr: null, count: 1 }], heroes(4, 3));

@@ -3,7 +3,7 @@
  * for a party and a list of creatures. There is no maths of its own here: the numbers come from `calculateDifficulty`,
  * the one calculation the encounter page and the Encounters list use. This only words and scales its result.
  */
-import { crLabel } from "@/lib/monsterDisplay";
+import { crLabel, crToNumber } from "@/lib/monsterDisplay";
 import { enemyFactionIds } from "@/rules/fight/sides";
 import { calculateDifficulty, crToXp, type DifficultyLabel, type DifficultyResult } from "@/types/encounter.types";
 
@@ -83,7 +83,7 @@ export function adviseEncounter(creatures: readonly AdviceCreature[], partyLevel
   }
   // A creature with no challenge rating counts nothing: it is left out of the sum (it would still raise the group multiplier)
   // and the working says how many were left out.
-  const counted = creatures.filter((c) => c.cr);
+  const counted = creatures.filter((c) => knownCr(c.cr) !== null);
   const skipped = creatures.length - counted.length;
   const skippedNote = skipped
     ? [`${skipped} creature${skipped === 1 ? " is" : "s are"} not counted: ${skipped === 1 ? "its" : "their"} challenge rating is unknown.`]
@@ -121,7 +121,13 @@ export function adviseEncounter(creatures: readonly AdviceCreature[], partyLevel
 
 /** What a creature row says under its name: "CR 1/4 · 50 XP each", in the app's CR text ("0.25" reads "1/4"). */
 export function creatureXpLine(cr: string | null): string {
-  return cr ? `${crLabel(cr)} · ${crToXp(cr).toLocaleString()} XP each` : "CR unknown · not counted";
+  const known = knownCr(cr);
+  return known === null ? "CR unknown · not counted" : `${crLabel(known)} · ${crToXp(known).toLocaleString()} XP each`;
+}
+
+/** A challenge rating the app can read as a number, trimmed; blank, "?" or other text a stat block has carried is unknown. */
+function knownCr(cr: string | null): string | null {
+  return cr !== null && crToNumber(cr) !== null ? cr.trim() : null;
 }
 
 /** Fill colour by word, as design tokens. */
