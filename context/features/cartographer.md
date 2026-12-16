@@ -1663,7 +1663,6 @@ Three more decisions by the maintainer on 16 Dec 2026, settled while the kernel 
 
 In the built town generator, on top of the above:
 
-- **Roads that are travelled a lot get upgraded** (the maintainer, 16 Dec 2026): the great roads, gate to market, climb to avenue as the frames draw them, because leaving them dirt makes no economic sense; every other road follows the one-step rule. A city grown from a hamlet keeps curving central roads, because there is no room for straight ones: an upgrade changes surface, width and drawing, never the route.
 - **The sheet and the largest town:** the generator works on a square 2.84 km a side whatever the sliders say, and `sheetFor` frames the part in use. Fully grown is up to 20,000 souls; some seeds run out of ground a little before that.
 
 Known limits of the canvas slices, so they are not mistaken for decisions: one fixed sheet size, which caps the "city" near 7,000 souls; roads that hug rivers closely; no brushing or pinning on the land; no deserts or ice brushed by hand; compass, trees and the title plate are stand-ins for hand-drawn art from the `/glyph` pipeline.
