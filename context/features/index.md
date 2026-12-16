@@ -195,7 +195,7 @@ a heading never appears over an empty grid.
 
 - **Item Vault** — dual-image identification system (mundane vs. identified portrait with focal point); weapon/armor stats; 2024 weapon mastery properties; magic properties (attunement, charges, recharge, arcane focus); container flag; bundle/pack auto-expansion; linked spells; shared dual-edition `library_items` table with per-user shadowing + clone-to-customize (#303)
 - **Player Inventory** — paper doll with 11 anatomical slots; attunement 3-pip tracker; carry weight bar with 4-tier burden portraits; size-based capacity from a trait row's carry `size` effect; extradimensional weight exclusion; drag-and-drop reordering; coin purse with chat drop; real-time sync
-- **Spellbook** — custom + Open5e import; Spell Level Advisor wizard; player view adapts to caster type (spellbook/prepared/known/none); multiclass-accurate slot computation
+- **Spellbook** — custom + Open5e import; Spell level advisor card in the Familiar; player view adapts to caster type (spellbook/prepared/known/none); multiclass-accurate slot computation
 - **Workshop** — crafting recipes with discipline, DC, time, tool proficiency check, critical fail ruins ingredient; per-player visibility; roll posts to campaign chat; cooking food variant
 
 ### Dungeon Building
